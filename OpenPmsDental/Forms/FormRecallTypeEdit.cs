@@ -19,6 +19,9 @@ namespace OpenPmsDental{
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		public RecallType RecallTypeCur;
+		///<summary>As the window read them, for its save.</summary>
+		private RecallType _recallTypeOld;
+		private List<RecallTrigger> _listRecallTriggersOld;
 		private List<RecallTrigger> _listRecallTriggers;
 		private Interval _intervalDefaultlOld;
 		private int _countForType;
@@ -39,6 +42,14 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRecallTypeEdit_Load(object sender, System.EventArgs e) {
+			//Half filled, Save would store an interval of 0 and no time pattern: a box that was never filled is no choice.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
+			_recallTypeOld=RecallTypeCur.Copy();
 			textDescription.Text=RecallTypeCur.Description;
 		 	_intervalDefaultlOld=RecallTypeCur.DefaultInterval;
 			comboSpecial.Items.Add(Lan.g(this,"none"));
@@ -48,6 +59,7 @@ namespace OpenPmsDental{
 			SetSpecialIdx();
 			_countForType=Recalls.GetCountForType(RecallTypeCur.RecallTypeNum);
 			_listRecallTriggers=RecallTriggers.GetForType(RecallTypeCur.RecallTypeNum);//works if 0, too.
+			_listRecallTriggersOld=_listRecallTriggers.ToList();
 			SetSpecialText();
 			FillTriggers();
 			if(PrefC.GetLong(PrefName.RecallTypeSpecialChildProphy)==RecallTypeCur.RecallTypeNum){
@@ -174,14 +186,13 @@ namespace OpenPmsDental{
 		private void butAddTrigger_Click(object sender,EventArgs e) {
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK){
 				return;
 			}
-			RecallTrigger recallTrigger=new RecallTrigger();
-			recallTrigger.CodeNum=formProcCodes.CodeNumSelected;
 			//RecallTypeNum handled during save.
-			_listRecallTriggers.Add(recallTrigger);
+			_listRecallTriggers.AddRange(formProcCodes.ListProcedureCodesSelected.Select(x => new RecallTrigger { CodeNum=x.CodeNum }));//CODES-SEVERAL: several at once
 			FillTriggers();
 		}
 
@@ -217,14 +228,19 @@ namespace OpenPmsDental{
 		private void butAddProc_Click(object sender,EventArgs e) {
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK){
 				return;
 			}
+			string procedures=string.Join(",",formProcCodes.ListProcedureCodesSelected.Select(x => x.ProcCode));//CODES-SEVERAL: several at once
 			if(!String.IsNullOrEmpty(RecallTypeCur.Procedures)){
-				RecallTypeCur.Procedures+=",";
+				procedures=RecallTypeCur.Procedures+","+procedures;
 			}
-			RecallTypeCur.Procedures+=ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected);
+			if(TextLimits.IsTooLong<RecallType>(procedures,nameof(RecallType.Procedures),Lan.g(this,"Procedures"))) {
+				return;//none of them, rather than a list that Save would refuse
+			}
+			RecallTypeCur.Procedures=procedures;
 			FillProcs();
 		}
 
@@ -300,6 +316,14 @@ namespace OpenPmsDental{
 
 		}
 
+		///<summary>What somebody else stored meanwhile as the type's interval, in this window's words.</summary>
+		private static string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			if(name!=nameof(RecallType.DefaultInterval)) {
+				return null;
+			}
+			return new Interval((int)value["Days"],(int)value["Weeks"],(int)value["Months"],(int)value["Years"]).ToString();
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(_textLimits.IsTooLong()) {
 				return;
@@ -367,10 +391,16 @@ namespace OpenPmsDental{
 					MessageBox.Show(ex.Message);
 					return;
 				}
+				//It is stored: Save pressed again, after something below was refused, changes this one and makes no second one.
+				RecallTypeCur.IsNew=false;
+				_recallTypeOld=RecallTypeCur.Copy();
+				_intervalDefaultlOld=RecallTypeCur.DefaultInterval;
 			}
 			else {
 				try {
-					RecallTypes.Update(RecallTypeCur);
+					if(!ChangedElsewhereL.TrySave(this,() => RecallTypes.Update(RecallTypeCur,_recallTypeOld),GetTextOfStored)) {
+						return;
+					}
 				}
 				catch(Exception ex){
 					MessageBox.Show(ex.Message);
@@ -378,7 +408,8 @@ namespace OpenPmsDental{
 				}
 			}
 			try {
-				RecallTriggers.SetForType(RecallTypeCur.RecallTypeNum,_listRecallTriggers);
+				RecallTriggers.SetForType(RecallTypeCur.RecallTypeNum,_listRecallTriggers,_listRecallTriggersOld);
+				_listRecallTriggersOld=_listRecallTriggers.ToList();
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
@@ -443,17 +474,14 @@ namespace OpenPmsDental{
 					}
 				}
 			})) {
-				//The recall type is saved: Save pressed again saves the same one.
-				RecallTypeCur.IsNew=false;
-				_intervalDefaultlOld=RecallTypeCur.DefaultInterval;
-				return;
+				return;//the recall type itself is saved
 			}
 			DataValid.SetInvalid(InvalidType.RecallTypes);
 			if(hasChanged){
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			//Ask user to update recalls for patients if they changed the DefaultInterval.
-			if(!RecallTypeCur.IsNew && _intervalDefaultlOld!=RecallTypeCur.DefaultInterval) {
+			if(_intervalDefaultlOld!=RecallTypeCur.DefaultInterval) {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Default interval has been changed.  "
 					+"Please note that this change will not affect patients with intervals that were set manually.\r\n"
 					+"Reset all other current patient intervals of this type?")) {
@@ -464,6 +492,7 @@ namespace OpenPmsDental{
 						MessageBox.Show(this,Lan.g(this,"The recall type was saved; the patients' intervals were not reset:")+" "+ex.Message);
 					}
 				}
+				_intervalDefaultlOld=RecallTypeCur.DefaultInterval;//asked once, also when the blockouts below are refused
 			}
 			if(ListTools.TryCompareList(_listDefsCur, _listDefsOld)) {
 				DialogResult=DialogResult.OK;
@@ -472,7 +501,7 @@ namespace OpenPmsDental{
 			//Update DefLinks if any Restricted-To Blockouts changed
 			List<long> listRestrictionBlockoutDefNums=_listDefsCur.Select(x => x.DefNum).ToList();
 			bool isSaved=SetupSaveL.TrySave(() => DefLinks.SetLinks(DefLinkType.RecallType,RecallTypeCur.RecallTypeNum,listRestrictionBlockoutDefNums,
-				DefLinks.GetListByFKey(RecallTypeCur.RecallTypeNum,DefLinkType.RecallType)));
+				_listDefsOld.ConvertAll(x => new DefLink { DefNum=x.DefNum,FKey=RecallTypeCur.RecallTypeNum,LinkType=DefLinkType.RecallType })));
 			if(!isSaved) {
 				return;//the recall type itself is saved; the window stays open to save its blockouts again
 			}

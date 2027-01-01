@@ -328,6 +328,9 @@ namespace ImagingCapture.Recovery {
 			if(item.IsOverdue) {
 				listNotes.Add("More than 30 days old.");
 			}
+			if(entry.IncompleteText!="") {
+				listNotes.Add(entry.IncompleteText);
+			}
 			if(entry.IsGray16) {
 				//Owner decisions 2026-11-01: into its own empty slot as 16-bit DICOM (design 7.8) when 16 bits are allowed for it there, otherwise
 				//("fall back to 8") as an explicit 8-bit copy in that slot; anywhere else, and reassigned, as an explicit 8-bit copy; the 16-bit
@@ -678,6 +681,7 @@ namespace ImagingCapture.Recovery {
 			add("Delivered",entry.Kind==CaptureFileKind.Journal ? entry.Delivered : "");
 			add("Size",entry.Width>0 ? entry.Width+" x "+entry.Height+", "+entry.BitsPerPixel+" bits per pixel" : "");
 			add("Bit depth",Session.CaptureBitDepthText.DescribeEntry(entry));
+			add("Incomplete",entry.IncompleteText);
 			add("File",entry.ImagePath);
 			return stringBuilder.ToString().TrimEnd();
 		}

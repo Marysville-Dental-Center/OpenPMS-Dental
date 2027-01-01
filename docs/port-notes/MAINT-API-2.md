@@ -33,4 +33,4 @@ window. `tests/MaintenanceTests` (`TestDb.AssemblyInitialize`) and the how-to sc
 ## For an office
 
 Update the OpenPMS API to the release that serves maintenance first, give every computer the API's address and certificate, then update the
-computers; a computer without an address cannot use maintenance. [How-to](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
+computers; a computer without an address cannot use maintenance. [How-to](../how-to/set-up-the-openpms-api.md).

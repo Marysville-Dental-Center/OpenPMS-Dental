@@ -98,3 +98,5 @@ Two fee tools run on one schedule	Value	fee	SecDateTEdit	#-#-# #:#:#	#-#-# 00:00
 Two fee tools run on one schedule	Value	securitylog	LogText	*New Fee: $990.60,*using the Copy Code tool in the Fee Tools window.	*New Fee: $900.55,*using the Copy Code tool in the Fee Tools window.	INS 26
 Two fee tools run on one schedule	Added	securitylog		PermType=64, *using the increase button in the Fee Tools window.*		INS 26
 Two fee tools run on one schedule	Added	securitylog		PermType=154, *LogText=Fee Updated, *		INS 26
+The treatment plans follow a discount plan, another one, none, and insurance	Value	securitylog	LogText	 has split*New carrier *	New carrier *	INS 43
+The treatment plans follow a discount plan, another one, none, and insurance	Value	securitylog	LogText	Carrier changes:*changed from '' to ''*	Carrier changes:*Carrier name changed from '' to '*'*	INS 43

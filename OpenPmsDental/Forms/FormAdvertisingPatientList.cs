@@ -197,6 +197,10 @@ namespace OpenPmsDental {
 				tablePatientInfoRaw=Patients.GetPatientsWithFirstLastAppointments(listPatientStatuses,false,listClinicNums,0,999,DateTime.MinValue,DateTime.MinValue,null,listPatNums:listPatNums);
 			}
 			else {//If we are using a standard filter, use the generic query
+				if(!textPatientAgeFrom.IsValid() || !textPatientAgeTo.IsValid()) {
+					MsgBox.Show(this,"Please fix data entry errors first.");
+					return null;
+				}
 				int patientAgeLowerBound=PIn.Int(textPatientAgeFrom.Text);
 				int patientAgeUpperBound=PIn.Int(textPatientAgeTo.Text);
 				int contactMethod=listBoxContactMethods.GetListSelected<int>().First();

@@ -56,6 +56,49 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.EnumPearlStatus.TimedOut,AnalysisSaves.GetStatus(Request()));
 		}
 
+		///<summary>Of an image that was sent, the program asks the service by the request's RequestId, and names it in each save. The image's view, by which it was read, has none: every save was refused, and no
+		///finding was ever stored.</summary>
+		[TestMethod]
+		public void ARequestReadByItsImage_HasItsRequestId() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images;
+			try {
+				_kit.Api.Documents[_path]["DateTSent"]="2026-03-04T10:15:00-08:00";
+				B.PearlRequest pearlRequest=B.PearlRequests.GetOneByDocNum(81);
+				Assert.AreEqual((81L,"request-1",B.EnumPearlStatus.Polling),(pearlRequest.DocNum,pearlRequest.RequestId,pearlRequest.RequestStatus));
+				Assert.AreEqual(2026,pearlRequest.DateTSent.Year);
+				B.PearlRequests.UpdateStatusForRequests(new List<B.PearlRequest> { pearlRequest },B.EnumPearlStatus.TimedOut);
+				FormsKit.AssertJson("{'RequestId':'request-1','Status':'TimedOut'}",_kit.GetBody());
+				_kit.Api.Documents[_path]=new JsonObject { ["DocNum"]=81,["Status"]=null,["RequestId"]=null,["Findings"]=new JsonArray() };
+				Assert.IsNull(B.PearlRequests.GetOneByDocNum(81),"never sent");
+				_kit.Api.Documents.Remove(_path);
+				Assert.IsNull(B.PearlRequests.GetOneByDocNum(81),"the image is gone");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		///<summary>An image goes to Pearl by itself right after it was stored, for each file of an import. When its request can't be read at that moment the import goes on with the next file: the thread that
+		///sends asks again, and tells the user when it gets no answer either.</summary>
+		[TestMethod]
+		public void ARequestThatCannotBeRead_DoesNotStopTheImport() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images;
+			try {
+				using Bitmap bitmap=new Bitmap(4,4);
+				B.Patient patient=new B.Patient { PatNum=5,FName="Ada",LName="Sampleton" };
+				B.Document document=new B.Document { DocNum=81,PatNum=5,FileName="sample.png" };
+				_kit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"forbidden","Not now.");
+				using(PearlBridge? pearl=PearlBridge.SetupPearlForSendingSingle(patient,document,bitmap)) {
+					Assert.AreEqual(81,pearl?.Document_.DocNum);
+				}
+				_kit.AssertRequests("GET /documents/81/Analysis");
+				Assert.IsNull(PearlBridge.SetupPearlForSendingSingle(patient,document,bitmap),"Read, and it is on its way already.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		///<summary>The image was moved between the read and the save: the save is made again, since what it says is of the request and not of the place.</summary>
 		[TestMethod]
 		public void AnImageThatIsChangedMeanwhile_DoesNotLoseItsAnswer() {

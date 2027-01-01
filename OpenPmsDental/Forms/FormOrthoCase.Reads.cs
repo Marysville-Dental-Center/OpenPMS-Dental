@@ -1,5 +1,5 @@
-// READS-ORTHO, part 2 (docs/port-notes/READS-ORTHO.md): Edit Ortho Case read through the OpenPMS API: one answer when it opens, nothing for a new case, and nothing again before it is saved or deleted. The payment
-// plan is asked for when its button is used. Off in this build, where the database answers; the window fills itself by the same code either way.
+// READS-ORTHO, part 2 (docs/port-notes/READS-ORTHO.md): Edit Ortho Case read through the OpenPMS API: one answer when it opens, nothing for a new case, and once more just before it is saved. The payment
+// plan is asked for when its button is used. With the area off, the database answers; the window fills itself by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,8 +14,10 @@ using PayPlan=OpenPmsDentalBusiness.PayPlan;
 
 namespace OpenPmsDental {
 	public partial class FormOrthoCase {
-		///<summary>Of the case as it was read; "" when the database is read.</summary>
-		private string _rowETag="";
+		///<summary>The case as it was read. Null for a new one, and when the database is read.</summary>
+		private OrthoCaseEditData? _orthoCaseEditData;
+		///<summary>With _orthoCaseEditData: saves the case beside what others changed in it.</summary>
+		private OrthoCaseSaver? _orthoCaseSaver;
 
 		///<summary>For a new case read through the API: the Account knows it, so nothing is asked.</summary>
 		public bool HasSecondaryInsuranceNew { get; set; }
@@ -34,9 +36,9 @@ namespace OpenPmsDental {
 				return false;
 			}
 			hasSecondaryInsurance=orthoCaseEditData.HasSecondaryInsurance;
-			_rowETag=orthoCaseEditData.RowETag;
-			_orthoCase=orthoCaseEditData.OrthoCase;
-			_orthoSchedule=orthoCaseEditData.OrthoSchedule;
+			_orthoCaseEditData=orthoCaseEditData;
+			_orthoCase=orthoCaseEditData.OrthoCase.Copy();
+			_orthoSchedule=orthoCaseEditData.OrthoSchedule.Copy();
 			if(!_orthoCase.IsTransfer) {
 				OrthoCaseProcedure? orthoCaseProcedureBanding=orthoCaseEditData.GetFirst(OrthoProcType.Banding);
 				_orthoProcLinkBanding=orthoCaseProcedureBanding?.Link;
@@ -73,7 +75,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				OrthoCasesApi.Delete(_orthoCase.OrthoCaseNum,_rowETag);
+				OrthoCasesApi.Delete(_orthoCase.OrthoCaseNum,_orthoCaseSaver?.RowETag??"");
 			}
 			catch(ApiException ex) {
 				throw new ApplicationException(ProcedureCalls.GetPlainText(ex),ex);

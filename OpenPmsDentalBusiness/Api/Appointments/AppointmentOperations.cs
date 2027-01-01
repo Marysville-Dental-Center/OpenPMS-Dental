@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 
 		private static readonly Lazy<string[]> _lazyOperationIds=new Lazy<string[]>(() => new[] {
 			//One appointment
-			ApiOperations.GetAppointment,ApiOperations.SaveAppointmentEdit,ApiOperations.CancelNewAppointment,ApiOperations.CancelUnsavedAppointment,
+			ApiOperations.GetAppointment,ApiOperations.GetAppointmentEdit,ApiOperations.SaveAppointmentEdit,ApiOperations.CancelNewAppointment,ApiOperations.CancelUnsavedAppointment,
 			ApiOperations.MoveAppointment,
 			ApiOperations.SchedulePlannedAppointment,ApiOperations.CreateRecallAppointment,ApiOperations.CreateFamilyRecallAppointments,ApiOperations.BreakAppointment,ApiOperations.UnscheduleAppointment,
 			ApiOperations.ResizeAppointment,ApiOperations.ChangeAppointmentProvider,ApiOperations.SetAppointmentType,ApiOperations.SetAppointmentField,

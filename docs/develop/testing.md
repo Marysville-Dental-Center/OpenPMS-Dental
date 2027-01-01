@@ -20,7 +20,7 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 | Independence from Open Dental Software, Inc. | `NoHqTests`: nothing calls Open Dental's servers, no registration keys, the brand texts | 140 |
 | Security | `DbConnectionSecurityTests`, `DbGrantsTests`, `CryptoTests`, `SshHostKeyTests`, `PrintGuardTests` | 380 |
 | The database | `ForkMigrationTests`, `InitSqlTests`, `P262SchemaTests`, `MaintenanceTests`, `InventoryTests` | 300 |
-| The program against the OpenPMS API | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself. `ApiTrialReadsTests`, `ApiTrialReportsTests`, `ApiTrialReportListsTests`: what the windows and reports read, both ways compared | 260 |
+| The program against the OpenPMS API, which it needs at a practice | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself. `ApiTrialReadsTests`, `ApiTrialReportsTests`, `ApiTrialReportListsTests`: what the windows and reports read, both ways compared | 260 |
 | What the program still asks the database with reading through the OpenPMS API on | [`tools/NoDatabaseWatch`](../../tools/NoDatabaseWatch/README.md): no suite of its own, it watches any suite and lists each question with its window | - |
 | The look and the layout | `UiRefreshTests` (every window on the layout grid, fonts and colours from the theme, calendars), `WindowChecksTests` (the program started and its windows checked) | 500 |
 | Build, libraries and release | `ReleaseFlowTests`, `ProjectFileTests`, `LibraryUpdateTests`, `LibraryBindingTests`, `NativeFirstTests`, `AttributionTests` | 700 |
@@ -51,7 +51,8 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   window, the error window's message; [port note FB-4](../port-notes/FB-4.md#fb-4e-the-staffs-follow-up-after-05)), `RPTPERIOD` (reports opened from Reports > Standard start with its period;
   [port note RPT-PERIOD](../port-notes/RPT-PERIOD.md)).
   `SampleDumpTool` (`UiRefreshTests`, opt-in `OPMS_SAMPLE_DUMP=<file>`) writes that dump on any machine from the screenshots' fictional
-  practice.
+  practice. `OPMS_WINDOW_CHECKS_DIRECT=1` checks the windows on the scratch database in a build that works through the OpenPMS API only.
+- **What needs a connected, unlocked screen**, and the galleries and guide pictures of a release: `tools/Make-ReleasePictures.ps1`, one step after the other (`-List` shows them, `-Only` repeats some).
 - **Measurements are opt-in, too.** `PerfTests` starts the program on a synthetic database of its own (5,000 patients, three years of
   appointments, generated X-rays) through a relay that counts every round trip to the database: `OPMS_PERF=1` and `OPMS_PERF_OUT`, a folder
   for its tables. `CountRoundTrips` gives the queries, round trips, bytes and image files of each click, the same on a busy computer;
@@ -64,7 +65,7 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   each track runs its build and the suites its change affects, and one `Full` run covers `main` once all the tracks have landed.
 - **Several runs at once.** Up to three test runs share the local MariaDB while memory, processor and disk have room, never two of the same test
   project. A run of `tools/run-tests.ps1` runs three projects at once itself, so it has the database to itself. A test that fails beside others is
-  repeated alone before it counts.
+  repeated alone before it counts. What red tests turned out to be, and how a complete run is done: [red-tests.md](red-tests.md).
 
 - **One suite in several processes.** The tests of `OpenPmsApiTests` change statics, show windows and use a scratch database, so inside a process they take
   turns. `tools/Invoke-TestSuite.ps1`, which `run-tests.ps1` uses for a project with a `TestParts.txt`, runs it in four processes at the same time and adds
@@ -84,6 +85,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Fu
 
 `Targeted` runs `NoHqTests` plus the named projects, `Core` runs everything but the slow migration and adoption projects, and `Full`
 runs everything.
+
+**Who still asks the database.** `DatabaseWaysTests` (`OpenPmsApiTests`, one to three minutes and 1.1 GB of memory, a Debug build only) reads the compiled program from its start, with every switch set to
+"through the OpenPMS API", and compares who can still reach the database with `tests/OpenPmsApiTests/DatabaseWays.tsv`: a class, and the method it calls. The list only gets shorter: a new call fails, and
+one that is gone has to leave it. After a change on purpose, write it anew with `OPMS_WRITE_DATABASE_WAYS=1` and look at the difference. Each switch has one value there: claims go out through the
+program's own connections, the server serves everything, and nothing of a patient is hidden from the user. What it does not see (reflection, plug-ins, type arguments and a few more) stands at the top of
+the test.
+
+## The start, slow answers, and the settings of a practice
+
+A program can pass every suite and every comparison and still have faults that show only when it is started as staff start it, since the tests go another way. So before a release, and after a change of the start, a module or the connection:
+
+| What a test did | What it hid | What to do |
+|---|---|---|
+| It handed the program a ready connection (`ApiConnection.TransportOverride`) | Everything that comes before the first question: the settings file, the certificate, the office CA. The program never read them, and every test was green | Let one test go the whole way, from a settings file with an address: `ComputerCertificateTests` does (`OpenPmsApiTests`). What `TransportOverride` proves is only what comes after the connection. The complete run hands one over too, so it says nothing about the start |
+| It had a database that could be asked, or a guard that answered for it | A question that is still sent to a database. On a computer without one the driver looks for a server on that computer, `DataConnection` takes it for a lost connection and tries for a minute, and then a `MySqlException` ends what was going on | Run the program with no database and without the tests' guard. Since 1.0.1 such a question is refused at once with `NoDatabaseException`, and the log names who asked (`WithoutDatabase`, installed by `ProgramEntry`; a test installs it itself, as `WithoutDatabaseTests` does). `Run-ApiTrial.ps1 -WithoutDatabase` finds who asks; it doesn't show what staff see then |
+| The answers came in a few milliseconds | What happens while "Loading..." stands there: it comes only after 150 ms (`ScreenLoadNotice.DelayDefault`), and draws a module that has never had a patient. A click that asks the same again when it takes longer | Slow every answer: `FakeApiServer.AnswerDelayMs`, once with 400 and once with 2000. Or hold one back and let it go when you want (`HoldReads` of the modules' tests), which is quicker and the same each time. Look at **the first opening after each start**, for each module by itself: later ones find everything drawn already. Count the questions of one press with quick and with slow answers; they must be the same number (`ApiClickMemoryTests` has one) |
+| It had the settings of the made-up practice | Whatever only another setting draws. A practice with a chart view ended the program where one without did not | Once each: with a chart view and without; clinics off and on; a program link with a button on the toolbars; EHR, and the ortho chart shown in the Chart. In a test, a row in the scratch database is enough |
+| It raised the event (`Click("gridFamily",row)`, or a handler by reflection) | What Windows does with the mouse: which control gets the second press of a double click when something lies over the list by then, what a pressed button does after its window is covered | Send the message to the control: `PostMessage` with `WM_LBUTTONDOWN`, as `PressMouse` in `FamilyModuleTests` and the keys in `AccessKeyTests` do. A raised event is right for what the handler does, and says nothing about whether it is reached |
+| It was built like the test, not like the program | `OpenPmsDentalBusiness` is built with overflow checks (`CheckForOverflowUnderflow`). A copy of a line of it in a small program of one's own ran well, and failed in the program | Call the program's own assembly from the test, or give the small program the same setting |
+
+**Last, the finished setup on a real computer.** One computer of a domain that has never had the program, with the setup file as it will be published: install it, start it, sign in without being asked, open each module with a patient, close it, and start it once more.
+Then look into [the two places where the program writes things down](../admin/when-a-computer-does-not-connect.md#where-the-program-writes-things-down). Nothing here replaces it: the certificate store, the domain and a mouse are only there.
 
 ## The fillers' results
 

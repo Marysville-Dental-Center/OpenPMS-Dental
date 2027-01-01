@@ -156,7 +156,12 @@ namespace OpenPmsDental {
 		}
 
 		private void comboUnearnedTypes_SelectionChangeCommitted(object sender,EventArgs e) {
-			long unearnedTypeOld=PaySplitCur.UnearnedType;
+			PaySplit paySplitBefore=PaySplitCur.Copy();
+			PayPlan payPlan=null;
+			if(PaySplitCur.PayPlanNum!=0 && !TryGetPayPlan(PaySplitCur.PayPlanNum,out payPlan)) {//told already: the type stays as it was
+				comboUnearnedTypes.SetSelectedDefNum(paySplitBefore.UnearnedType);
+				return;
+			}
 			if(comboUnearnedTypes.SelectedIndex>0) {
 				PaySplitCur.UnearnedType=comboUnearnedTypes.GetSelectedDefNum();
 			}
@@ -164,11 +169,23 @@ namespace OpenPmsDental {
 				PaySplitCur.UnearnedType=0;
 			}
 			//25.2: a plan prepayment stays on its plan only when that is a patient (dynamic) payment plan.
-			if(PaySplitCur.PayPlanNum!=0 && PaySplitPayPlanAttach.MustDetachForUnearnedType(GetPayPlan(PaySplitCur.PayPlanNum),PaySplitCur.UnearnedType)) {
+			if(PaySplitCur.PayPlanNum!=0 && PaySplitPayPlanAttach.MustDetachForUnearnedType(payPlan,PaySplitCur.UnearnedType)) {
 				DetachPayPlan();
 			}
-			//B-PAY: a plan prepayment pays no charge, and a split that stops being one pays a due charge again.
-			PaySplitPayPlanAttach.SetPayPlanChargeAfterTypeChange(PaySplitCur,unearnedTypeOld,GetPayPlanChargesDue,_procedure?.ProcNum??0,_adjustment?.AdjNum??0);
+			//B-PAY: a plan prepayment pays no charge, and a split that stops being one pays a due charge again: of the split's plan as AttachPayPlan gets them, or none when the plan is gone.
+			bool isRead=true;
+			PaySplitPayPlanAttach.SetPayPlanChargeAfterTypeChange(PaySplitCur,paySplitBefore.UnearnedType,() => {
+				List<PayPlanCharge> listPayPlanCharges=payPlan==null ? new List<PayPlanCharge>() : GetChargesDue(payPlan);
+				isRead=listPayPlanCharges!=null;
+				return listPayPlanCharges;
+			},_procedure?.ProcNum??0,_adjustment?.AdjNum??0);
+			if(!isRead) {//told already
+				PaySplitCur.UnearnedType=paySplitBefore.UnearnedType;
+				PaySplitCur.PayPlanChargeNum=paySplitBefore.PayPlanChargeNum;
+				PaySplitCur.PayPlanDebitType=paySplitBefore.PayPlanDebitType;
+				comboUnearnedTypes.SetSelectedDefNum(paySplitBefore.UnearnedType);
+				return;
+			}
 			if(_isEditAnyway || PrefC.GetBool(PrefName.AllowPrepayProvider)) {
 				return;
 			}
@@ -502,19 +519,26 @@ namespace OpenPmsDental {
 		///<summary>25.3: after a procedure or adjustment was attached, keeps the split's payment plan when that plan has the procedure or adjustment as
 		///production (and picks the plan's due charge for it); otherwise detaches the plan as 24.3 always did.</summary>
 		private void KeepOrDetachPayPlanForProduction() {
-			if(!PaySplitPayPlanAttach.CanKeepPayPlanForProduction(PaySplitCur.PayPlanNum,PaySplitCur.UnearnedType,_procedure,_adjustment?.AdjNum??0,
-				Facts==null ? (Func<List<PayPlan>>)null : GetPayPlansForProduction))
-			{
-				DetachPayPlan();
-				return;
+			bool isRead=true;
+			bool canKeep=PaySplitPayPlanAttach.CanKeepPayPlanForProduction(PaySplitCur.PayPlanNum,PaySplitCur.UnearnedType,_procedure,_adjustment?.AdjNum??0,Facts==null ? (Func<List<PayPlan>>)null : () => {
+				List<PayPlan> listPayPlans=GetPayPlansForProduction();
+				isRead=listPayPlans!=null;
+				return listPayPlans??new List<PayPlan>();
+			});
+			if(canKeep) {
+				isRead=TryGetPayPlan(PaySplitCur.PayPlanNum,out PayPlan payPlan);
+				if(payPlan!=null) {
+					isRead=AttachPayPlan(payPlan);
+					if(isRead) {
+						checkPayPlan.Checked=true;
+						return;
+					}
+				}
 			}
-			PayPlan payPlan=GetPayPlan(PaySplitCur.PayPlanNum);
-			if(payPlan==null) {
-				DetachPayPlan();
-				return;
+			DetachPayPlan();
+			if(!isRead) {
+				MsgBox.Show(this,"It could not be looked up whether this split can stay on its payment plan, so it was taken off. If it belongs there, check Attached to Payment Plan again.");
 			}
-			AttachPayPlan(payPlan);
-			checkPayPlan.Checked=true;
 		}
 
 		///<summary>Attaches procedure, sets the selected provider, and fills Procedure information.</summary>
@@ -608,25 +632,21 @@ namespace OpenPmsDental {
 			SetEnabledProc();
 		}
 
-		///<summary>Attaches this payment split to the payment plan passed in. Also attaches the split to the oldest payment plan charge due if present.</summary>
-		private void AttachPayPlan(PayPlan payPlan) {
-			//Always associate the payment split to the payment plan passed in.
-			PaySplitCur.PayPlanNum=payPlan.PayPlanNum;
+		///<summary>Attaches this payment split to the payment plan passed in. Also attaches the split to the oldest payment plan charge due if present. False: the charges cannot be read, which was said, and the
+		///split stays as it is: on the plan without its charge, the payment would not count for what is due.</summary>
+		private bool AttachPayPlan(PayPlan payPlan) {
 			//Get all charges that are due for that payment plan.
 			List<PayPlanCharge> listPayPlanChargesCurrent=GetChargesDue(payPlan);
+			if(listPayPlanChargesCurrent==null) {
+				return false;
+			}
+			//Always associate the payment split to the payment plan passed in.
+			PaySplitCur.PayPlanNum=payPlan.PayPlanNum;
 			//25.2/25.3: a plan prepayment pays no charge; otherwise the oldest due debit, preferring one for the split's procedure or adjustment.
 			//0 when none are due.
 			PaySplitCur.PayPlanChargeNum=PaySplitPayPlanAttach.GetPayPlanChargeNum(listPayPlanChargesCurrent,PaySplitCur.UnearnedType,
 				_procedure?.ProcNum??0,_adjustment?.AdjNum??0);
-		}
-
-		///<summary>B-PAY: the charges of the split's payment plan that are due (as AttachPayPlan gets them), or none when the plan is gone.</summary>
-		private List<PayPlanCharge> GetPayPlanChargesDue() {
-			PayPlan payPlan=PayPlans.GetOne(PaySplitCur.PayPlanNum);
-			if(payPlan==null) {
-				return new List<PayPlanCharge>();
-			}
-			return GetChargesDue(payPlan);
+			return true;
 		}
 
 		private void checkPayPlan_Click(object sender, System.EventArgs e) {
@@ -673,7 +693,9 @@ namespace OpenPmsDental {
 				checkPayPlan.Checked=false;
 				return;
 			}
-			AttachPayPlan(payPlanSelect);
+			if(!AttachPayPlan(payPlanSelect)) {//told already
+				checkPayPlan.Checked=false;
+			}
 		}
 
 		private string SecurityLogEntryHelper(string oldVal,string newVal,string textInLog) {
@@ -834,7 +856,7 @@ namespace OpenPmsDental {
 			if(IsNew) {
 				PaySplitCur=null;
 			}
-			if(PaySplitCur==null) {
+			if(PaySplitCur==null || _paySplitCopy==null) {//no copy: Load stopped before it was made, and nothing of the split was changed
 				return;
 			}
 			PaySplitCur.ClinicNum=_paySplitCopy.ClinicNum;

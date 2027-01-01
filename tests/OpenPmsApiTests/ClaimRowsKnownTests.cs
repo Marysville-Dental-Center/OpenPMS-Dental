@@ -210,6 +210,101 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(B.ClaimsPaymentRouted.IsNewPayment(B.ClaimsPaymentRouted.MakeByTotalWithoutTotalRow()));
 		}
 
+		///<summary>The claim's clinic went into its rows with a save, and the window stayed open: it had their new times with the old clinic, so that Edit Claim Procedure, opened from it, wrote the old one back.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AfterTheWindowsOwnSave_TheRowsHaveTheValuesOfTheirNewTimes(bool isReadLater) {
+			B.ClaimRowsKnown claimRowsKnown=new B.ClaimRowsKnown();
+			List<B.ClaimProc> listShown=ReadStored();
+			claimRowsKnown.Read(listShown);
+			B.ClaimProc claimProcShown=listShown.Single(x => x.ClaimProcNum==702);
+			claimProcShown.DoDelete=true;
+			Action? actionLater=null;
+			void Write(bool isDone) => B.ClaimProcsSeen.OwnWrite(listShown,ReadStored,() => {
+				Store(702,B.ClaimProcStatus.NotReceived,0);
+				_listStored.Single(x => x.ClaimProcNum==702).ClinicNum=5;
+				return isDone;
+			},() => isReadLater,x => actionLater=x,claimRowsKnown);
+			Write(isDone:true);
+			if(isReadLater) {
+				Assert.AreEqual(0L,claimProcShown.ClinicNum);
+				actionLater!();
+			}
+			B.ClaimProc claimProcStored=_listStored.Single(x => x.ClaimProcNum==702);
+			Assert.AreEqual(claimProcStored.SecDateTEdit,claimProcShown.SecDateTEdit);
+			Assert.AreEqual(5L,claimProcShown.ClinicNum);
+			Assert.IsTrue(claimProcShown.DoDelete,"Only the program's.");
+			Assert.IsTrue(claimRowsKnown.IsShownOlder,"The window draws them again.");
+			//Refused, or without an answer: nobody knows whose change it was, so it is not taken over.
+			claimProcShown.ClinicNum=2;
+			Write(isDone:false);
+			Assert.AreEqual(2L,claimProcShown.ClinicNum);
+			Assert.AreEqual(DateTime.MinValue,claimProcShown.SecDateTEdit);
+		}
+
+		///<summary>Edit Claim's Delete saves first and asks then: what is changed while its questions stand was deleted without a word, for example a claim that was sent meanwhile.</summary>
+		[TestMethod]
+		[DataRow("Nothing","")]
+		[DataRow("Sent","Claim Status")]
+		[DataRow("The note","Claim Note")]
+		[DataRow("A break in the note","")]
+		[DataRow("A row","its procedures and payments")]
+		[DataRow("Gone","")]
+		public void DeletingAClaim_ChangedWhileTheQuestionStood_IsRefused(string what,string textExpected) {
+			B.Claim claim=new B.Claim { ClaimNum=81,ClaimStatus="W",ClaimNote="Synthetic\r\nnote" };
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			B.ClaimRowsKnown claimRowsKnown=new B.ClaimRowsKnown();
+			claimRowsKnown.Read(ReadStored());
+			B.Claim? claimNow=claim.Copy();
+			switch(what) {
+				case "Sent":
+					claimNow.ClaimStatus="S";
+					break;
+				case "The note":
+					claimNow.ClaimNote="Synthetic other note";
+					break;
+				case "A break in the note":
+					claimNow.ClaimNote="Synthetic\nnote ";
+					break;
+				case "A row":
+					Store(702,B.ClaimProcStatus.Received,0);
+					break;
+				case "Gone":
+					claimNow=null;
+					break;
+			}
+			bool isToDelete=B.ClaimsLeftoversRouted.CheckBeforeDelete(81,claimSeen,claimRowsKnown,() => claimNow,ReadStored,out string eTag,out string errorText);
+			Assert.AreEqual(textExpected=="",isToDelete,errorText);
+			if(textExpected!="") {
+				StringAssert.StartsWith(errorText,"This claim was changed meanwhile");
+				StringAssert.Contains(errorText,textExpected);
+				return;
+			}
+			Fake.Answer("deleteClaimWithProcedures",call => new FakeAnswer { Status=204,Body="" });
+			Assert.IsTrue(B.ClaimsLeftoversRouted.DeleteClaim(81,out errorText,eTagRead:eTag),errorText);
+			Assert.AreEqual("\"5\"",Fake.Calls.Last().IfMatch);
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="getClaim"),"The version that was compared, and no other.");
+		}
+
+		///<summary>Delete's own save keeps a status that somebody else gave the claim meanwhile, and says nothing: such a claim is not deleted as if it had been seen. One that the window gave it itself is known.</summary>
+		[TestMethod]
+		public void AStatusThatTheWindowNeverShowed_IsNotKnown_ItsOwnIs() {
+			B.Claim claim=new B.Claim { ClaimNum=81,ClaimStatus="W" };
+			B.ClaimSeen claimSeen=new B.ClaimSeen(claim);
+			B.Claim claimNow=claim.Copy();
+			Assert.IsTrue(claimSeen.IsStatusKnown(claimNow));
+			claimNow.ClaimStatus="S";
+			B.Claim claimShown=claim.Copy();
+			Assert.AreEqual(0,claimSeen.Merge(claim,claimNow).Count);
+			claimSeen.Saved(claimShown,claim);
+			Assert.AreEqual("S",claim.ClaimStatus);
+			Assert.IsFalse(claimSeen.IsStatusKnown(claimNow));
+			claim.ClaimStatus="H";
+			claimSeen.Saved(claim,claim);
+			Assert.IsTrue(claimSeen.IsStatusKnown(claim));
+		}
+
 		///<summary>A window that closes with its save reads the rows only when it stays open after all.</summary>
 		[TestMethod]
 		public void ASaveThatClosesTheWindow_StaysOpen_TheRowsAreKnown() {

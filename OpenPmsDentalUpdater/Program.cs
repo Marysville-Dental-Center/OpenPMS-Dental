@@ -38,16 +38,8 @@ namespace OpenPmsDentalUpdater {
 					}
 					return RunTrust(folderProgram,updaterLog,isAfterInstall:false);
 				}
-				case "uninstall": {
-					try {
-						new ScServiceRegistrar(updaterLog.Write).Delete();
-					}
-					catch(Exception ex) when(ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) {
-						updaterLog.Write("uninstall: "+ex.GetType().Name);
-					}
-					new RegistryTrustedKeyStore().Clear();
-					return UpdaterSetup.EXIT_OK;
-				}
+				case "uninstall":
+					return UpdaterSetup.Uninstall(folderOwn,new ScServiceRegistrar(updaterLog.Write),new RegistryTrustedKeyStore(),updaterLog.Write);
 				case "service": {
 					if(!IsUpdaterFolder(folderOwn) || !ProgramFolderRules.IsUnderProgramFiles(folderOwn,folderProgramFiles)) {
 						updaterLog.Write("service: refused not-under-program-files");

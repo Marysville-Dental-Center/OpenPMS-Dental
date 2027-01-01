@@ -191,7 +191,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 188	OpenPmsDental/Forms/FormReplicationSetup.designer.cs	3	1	1	2
 189	OpenPmsDental/Forms/FormTaskOptions.designer.cs	5	0	0	0
 190	OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	5	0	0	0
-191	OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	3	0	2	0
 192	OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	4	1	0	0
 193	OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	1	4	0	3
 194	CentralManager/FormCentralConnectionGroupEdit.Designer.cs	2	0	2	0
@@ -289,7 +288,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 286	OpenPmsDental/Forms/FormSupplyUsageReport.Designer.cs	2	0	1	0
 287	OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	1	0	2	0
 288	OpenPmsDental/Forms/FormVitalsignEdit2014.Designer.cs	2	0	1	1
-289	OpenPmsDental/Forms/FormWikiListHistory.designer.cs	0	0	3	0
 290	OpenPmsDental/Forms/FormXchargeTrans.designer.cs	3	0	0	2
 291	OpenPmsDental/User Controls/Preferences/UserControlEnterpriseAccount.Designer.cs	3	0	0	0
 292	OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	3	0	0	2
@@ -417,9 +415,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 414	OpenPmsDental/Forms/FormTreatPlanEdit.designer.cs	0	2	0	0
 415	OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	2	0	0	0
 416	OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	0	2	0	1
-417	OpenPmsDental/Forms/FormWikiAllPages.designer.cs	1	0	1	0
-418	OpenPmsDental/Forms/FormWikiCompare.Designer.cs	2	0	0	0
-419	OpenPmsDental/Forms/FormWikiSearch.designer.cs	1	0	1	0
 420	OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	2	0	0	0
 421	OpenPmsDental/Main Modules/ControlManage.designer.cs	0	0	2	0
 422	OpenPmsDental/SheetFramework/SheetEditMobileCtrl.Designer.cs	2	0	0	1
@@ -659,11 +654,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 656	OpenPmsDental/Forms/FormUserEdit.designer.cs	1	0	0	0
 657	OpenPmsDental/Forms/FormUserPrefAdditional.designer.cs	0	0	1	0
 658	OpenPmsDental/Forms/FormWaitingRoom.Designer.cs	0	0	1	0
-659	OpenPmsDental/Forms/FormWikiDrafts.designer.cs	0	0	1	0
-660	OpenPmsDental/Forms/FormWikiHistory.designer.cs	0	0	1	0
-661	OpenPmsDental/Forms/FormWikiIncomingLinks.designer.cs	0	0	1	0
-662	OpenPmsDental/Forms/FormWikiListEdit.designer.cs	0	0	1	0
-663	OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	0	0	1	0
 664	OpenPmsDental/Forms/FormXConnectValidation.Designer.cs	0	0	1	0
 665	OpenPmsDental/Forms/FormXWeb.designer.cs	0	0	1	0
 666	OpenPmsDental/Forms/FormXchargeTokenTool.designer.cs	0	0	1	0

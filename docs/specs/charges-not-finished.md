@@ -1,6 +1,6 @@
 # Charges Not Finished: a run of finance, billing or late charges that did not get to its end
 
-Status (2026-12-25; specification 8f77b3a): built, and shown once the ledger is saved through the OpenPMS API. Part of [the ledger's move to the OpenPMS API](api-ledger.md), 4.14
+Status: built (2026-12-25; specification 8f77b3a), in version 1.0. Part of [the ledger's move to the OpenPMS API](api-ledger.md), 4.14
 ([port note](../port-notes/MA-ROUTE-LEDGER.md)). For staff: [Run billing charges through the OpenPMS API](../how-to/run-billing-charges-through-the-openpms-api.md#finance-billing-and-late-charges-that-are-not-finished).
 
 **The job.** Billing/Finance Charges and Late Charges charge many families in one run. Somebody stopped it, the server went away, or one family's account was busy. Staff ask: "Who was not charged, and how do I finish it without charging anybody

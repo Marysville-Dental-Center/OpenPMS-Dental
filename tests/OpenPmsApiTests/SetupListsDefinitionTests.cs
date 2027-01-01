@@ -30,6 +30,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			ApiRouting.FuncIsReadRoutedOverride=null;
 			_kit.Dispose();
 		}
 
@@ -53,9 +54,16 @@ namespace OpenPmsApi.Tests {
 				Documents["/hl7msgs/9"]["Note"]=(string)call.Body["Note"]!;
 				return Documents["/hl7msgs/9"].DeepClone();
 			},x => "/hl7msgs/9");
-			B.HL7Msgs.UpdateNote(9,"Synthetic note");
+			B.HL7Msg hL7MsgShown=new B.HL7Msg { HL7MsgNum=9,HL7Status=B.HL7MessageStatus.OutPending,Note="" };
+			B.HL7Msgs.UpdateNote(hL7MsgShown,"Synthetic note");
 			Assert.AreEqual("{\"Note\":\"Synthetic note\"}",_kit.GetBody().ToJsonString());
 			Assert.AreEqual("OutSent",(string)Documents["/hl7msgs/9"]["HL7Status"]!);
+			Assert.AreEqual("Synthetic note",hL7MsgShown.Note);
+			Documents["/hl7msgs/9"]["Note"]="Of somebody else";
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => B.HL7Msgs.UpdateNote(hL7MsgShown,"Mine"));
+			ex.Accept();
+			B.HL7Msgs.UpdateNote(hL7MsgShown,"Mine");
+			Assert.AreEqual("Mine",(string)Documents["/hl7msgs/9"]["Note"]!);
 		}
 
 		[TestMethod]
@@ -91,6 +99,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("This definition was changed on another computer. Close it and open it again to see the change.",
 				Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.Defs.Update(def,MakeDef(),null)).Message);
 			AssertRequests("GET /definitions/5");
+		}
+
+		///<summary>Setup Auto Notes, a category dragged to another: its name as the tree showed it was put back, when somebody else had changed it and this computer's lists knew that already.</summary>
+		[TestMethod]
+		public void AutoNoteCategory_Moved_DoesNotPutBackWhatSomebodyElseChanged() {
+			Lists.Serve(ApiOperations.UpdateDefinition,call => Documents["/definitions/5"].DeepClone(),x => "/definitions/5");
+			List<string> listShown=new List<string>();
+			OpenPmsDental.SetupSaveL.ActionShowOverride=listShown.Add;
+			try {
+				B.Def defNow=MakeDef();
+				defNow.ItemName="Renamed";
+				Documents["/definitions/5"]["ItemName"]="Renamed";
+				B.Defs.FillCacheFromTable(B.Crud.DefCrud.ListToTable(new List<B.Def> { defNow },"Def"));
+				Assert.IsFalse(OpenPmsDental.FormAutoNotes.TryMoveCategory(MakeDef(),"7"));
+				AssertRequests("GET /definitions/5");
+				Assert.AreEqual(1,listShown.Count);
+				Assert.IsTrue(OpenPmsDental.FormAutoNotes.TryMoveCategory(defNow.Copy(),"7"));
+				Assert.AreEqual("{\"ItemValue\":\"7\"}",_kit.GetBody().ToJsonString());
+			}
+			finally {
+				OpenPmsDental.SetupSaveL.ActionShowOverride=null;
+				B.Defs.ClearCache();
+			}
 		}
 
 		[TestMethod]
@@ -216,10 +247,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DefLinks_BecomeExactlyThese_NothingChanged_NothingSent() {
 			Lists.Serve(ApiOperations.SetDefLinks,x => new JsonObject { ["Items"]=new JsonArray() });
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.SetupLists;
+			Lists.Serve(ApiRowTables.Get<B.DefLink>().List!,call => new JsonObject { ["Items"]=new JsonArray(new[] { 11L,12L }.Select(x => (JsonNode?)ClinicalKit.ToJson(
+				new B.DefLink { DefLinkNum=x,DefNum=x,FKey=3,LinkType=B.DefLinkType.ClinicSpecialty })).ToArray()),["Next"]=null });
 			List<B.DefLink> listOld=new List<B.DefLink> { new B.DefLink { DefLinkNum=1,DefNum=11,FKey=3 },new B.DefLink { DefLinkNum=2,DefNum=12,FKey=3 } };
 			Assert.IsTrue(B.DefLinks.SetLinks(B.DefLinkType.ClinicSpecialty,3,new List<long> { 12,13 },listOld));
-			Assert.AreEqual("{\"DefNums\":[12,13],\"FKey\":3,\"LinkType\":\"ClinicSpecialty\"}",_kit.GetBody().ToJsonString());
-			AssertRequests("POST /deflinks/Set");
+			ClinicalKit.AssertJson("{\"DefNums\":[12,13],\"FKey\":3,\"LinkType\":\"ClinicSpecialty\"}",_kit.GetBody());
+			string[] arrayRequests=_kit.TakeRequests().ToArray();
+			Assert.AreEqual(2,arrayRequests.Length,"What is stored now, and the save.");
+			Assert.AreEqual("POST /deflinks/Set",arrayRequests[1]);
 			Assert.IsFalse(B.DefLinks.SetLinks(B.DefLinkType.ClinicSpecialty,3,new List<long> { 12,11 },listOld));
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 			Assert.ThrowsExactly<InvalidOperationException>(() => B.DefLinks.Insert(new B.DefLink()),"A single link would be written beside the API.");
@@ -231,6 +267,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Heartbeat_IsBackground_AndSaysWhoseComputerItIs() {
+			B.ForkSettings.ClearCache();//a database of another test has the row that also has the version said (Heartbeat_SaysTheVersion_OnceTheProgramsOnlySend)
 			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
 			ApiWorkstations.RecordHeartbeat(COMPUTER,"workstation-1");
 			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",_kit.GetBody().ToJsonString());
@@ -245,6 +282,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>The images on this computer that the server did not take. Only to a server that lists the feature.</summary>
 		[TestMethod]
 		public void Heartbeat_CanSayWhichImagesWereNotTaken() {
+			B.ForkSettings.ClearCache();
 			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
 			ApiWorkstations.SendHeartbeat(COMPUTER,"APPSERVER-1",imagesNotTaken:new RecordComputerHeartbeatRequestImagesNotTaken { Count=2,PatNums=new List<long> { 10,11 },
 				Oldest=new DateTimeOffset(2026,3,4,10,15,0,TimeSpan.FromHours(-8)) });

@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 			DictationRecords dictationRecords=new DictationRecords();
 			DictationHostParts dictationHostParts=new DictationHostParts(GetDictationSession,dictationRecords,new Microphones(),new RawInputButtons(),
 				() => new MicrophoneRecorder(),
-				(funcSession,speechSetupKnown) => SpeechSetup.Read(ApiConnection.GetAddress()!=null,x => Security.IsAuthorized(x,true),funcSession,
+				(funcSession,speechSetupKnown) => SpeechSetup.Read(x => Security.IsAuthorized(x,true),funcSession,
 					ApiConnection.ETags,speechSetupKnown),
 				() => new DictationOutbox(DictationOutbox.GetDefaultFolder(),ApiConnection.GetAddressText(),Security.CurUser.UserNum,TimeProvider.System))
 			{

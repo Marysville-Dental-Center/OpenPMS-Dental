@@ -1,5 +1,5 @@
 // READS-ORTHO, part 3 (docs/port-notes/READS-ORTHO.md): the coverages whose next automatic ortho claim is due, from listOrthoAutoClaims, made into the rows that PatPlans.GetOutstandingOrtho reads from the
-// database; and what an earlier try left of the rows that a claim is about to be made for, asked for all of them at once. Off in this build (ApiRouting.AreasReadInThisBuild).
+// database; and what an earlier try left of the rows that a claim is about to be made for, asked for all of them at once. By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

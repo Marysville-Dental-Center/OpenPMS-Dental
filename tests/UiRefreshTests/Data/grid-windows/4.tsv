@@ -24,7 +24,6 @@ OpenPmsDental.FormReconcileEdit	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormReplicationSetup	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormTaskOptions	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormTimeAdjustEdit	4	tool	UI-12-4 batch 2
-OpenPmsDental.FormWikiListHeaders	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormRpActivePatients	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormRpPPOwriteoffs	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormRpWriteoffSheet	4	tool	UI-12-4 batch 2
@@ -82,7 +81,6 @@ OpenPmsDental.FormSigButDefEdit	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormSupplyOrders	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormSupplyUsageReport	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormTimeCardSetup	4	tool	UI-12-4 batch 2
-OpenPmsDental.FormWikiListHistory	4	tool	UI-12-4 batch 2
 OpenPmsDental.FormXchargeTrans	4	tool	UI-12-4 batch 2
 OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizClinic	4	tool	UI-12-4 batch 2
 CentralManager.FormCentralReportSetup	4	tool	UI-12-4 batch 2

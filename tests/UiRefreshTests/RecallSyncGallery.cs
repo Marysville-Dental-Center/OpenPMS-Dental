@@ -74,7 +74,7 @@ namespace UiRefreshTests {
 			}
 			form.GetType().GetField("_listScheduledProcesses",FLAGS)!.SetValue(form,listRows);
 			form.GetType().GetMethod("ShowView",FLAGS)!.Invoke(form,new object[] {
-				InsuranceCheckSchedule.GetView(true,true,systemCapabilities,workflowJobIns,listRows,true) });
+				InsuranceCheckSchedule.GetView(true,systemCapabilities,workflowJobIns,listRows,true) });
 		}
 
 		private static void PrepareTypes(Form form,string state) {

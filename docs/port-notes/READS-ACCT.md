@@ -1,7 +1,9 @@
 # READS-ACCT: accounting and supplies, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What the windows of accounting and supplies read today, compared with the operations that will answer them, for the package of the office's windows (RD-7) of [reading through the OpenPMS API](../specs/api-reads.md#11-order-and-packages).
-How these windows save is in [api-accounting-time-supplies.md](../specs/api-accounting-time-supplies.md). **[Supplies](#8-built-supplies), [the time clock](#9-built-the-time-clock) and [accounting](#10-built-accounting) are built**, switched off.
+How these windows save is in [api-accounting-time-supplies.md](../specs/api-accounting-time-supplies.md). **[Supplies](#8-built-supplies), [the time clock](#9-built-the-time-clock) and [accounting](#10-built-accounting) are built**.
 
 **Compared:** the program at `68d002acb` with OpenPMS-Dental-API's specification at `4a54c43` (2026-12-27). By reading only: the service's code was not read, and nothing was run or measured.
 

@@ -33,3 +33,8 @@ tests/M2CLAIMFORMTests/ClaimFiles/** -text
 tests/StatementTests/Golden/csv-* -text
 # The updater's number ships as it is and is compared by its SHA-256 between two releases: no line-ending conversion (docs/port-notes/UPDATE-SVC.md).
 OpenPmsDentalUpdater/OpenPmsDentalUpdater.number.txt -text
+# The scripts that connect a computer and read a Windows account are stored with Windows line ends, which cmd needs, and the OpenPMS API server's package
+# takes them from a commit by their SHA-256: no line-ending conversion (docs/specs/public-install.md, section 5). Diffs and merges stay text.
+tools/workstation/connect.cmd -text
+tools/workstation/Connect-Workstation.ps1 -text
+tools/WindowsAccount/Read-WindowsAccount.ps1 -text

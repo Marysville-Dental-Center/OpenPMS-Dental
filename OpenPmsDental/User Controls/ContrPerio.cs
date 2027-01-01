@@ -76,6 +76,17 @@ namespace OpenPmsDental
 		private System.ComponentModel.Container components = null;
 		///<summary>Height of one row of probing. Gives a little extra room for bleeding.</summary> 
 		private int _heightProb;
+		///<summary>PERIO-MARKS (docs/specs/perio-marks.md): the room above a probing number for its marks, of the row's 15.</summary>
+		private const float HEIGHT_MARKS=6f;
+		///<summary>PERIO-MARKS: what a probing row and its marks get more where the chart fills a window that has the room for it, before everything grows.</summary>
+		private const float HEIGHT_MARKS_MORE=3f;
+		///<summary>HEIGHT_MARKS as the chart is drawn now.</summary>
+		private float _heightMarks;
+		///<summary>The size in pixels of a grown chart's numbers: as if the marks had got no room first, as far as what is left of their row lets it.</summary>
+		private float _pixelsNumber;
+		///<summary>The rows' places with no room added, for GetYNow.</summary>
+		private float[] _rowPosArrayPlain;
+		private int _heightShowingPlain;
 		///<summary>Height of one of the shorter rows (non probing).</summary> 
 		private int _heightShort;
 		///<summary>Because we want to stay on pixel alignment, and because scale varies, there will be some dead space at right and bottom.  This is the height not including that dead space.</summary> 
@@ -533,9 +544,9 @@ namespace OpenPmsDental
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Action ActionSaved { get; set; }
 
-		///<summary>Saves the exam's skipped teeth.</summary>
+		///<summary>Saves a change of the exam's skipped teeth: those after it, and those shown before it. Returns those that are stored then, with what somebody else marked meanwhile.</summary>
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-		public Action<long,List<int>> ActionSaveSkipped { get; set; }=PerioMeasures.SetSkipped;
+		public Func<long,List<int>,List<int>,List<int>> FuncSaveSkipped { get; set; }=PerioMeasures.ChangeSkipped;
 
 		///<summary>Returns true if the tooth has an implant that has not been removed. An implant procedure whose graphics are hidden counts as
 		///removed (Open Dental 24.4), so the tooth gets no "i" marker and is treated as missing again.</summary>
@@ -1108,19 +1119,16 @@ namespace OpenPmsDental
 				MessageBox.Show(Lan.g(this,"Please select teeth first."));
 				return;
 			}
-			List<int> listSkippedTeethOld=_listSkippedTeeth.ToList();
-			for(int i=0;i<selectedTeeth.Count;i++){
-				if(_listSkippedTeeth.Contains((int)selectedTeeth[i])){//if the tooth was already marked skipped
-					_listSkippedTeeth.Remove((int)selectedTeeth[i]);
-				}
-				else{//tooth was not already marked skipped
-					_listSkippedTeeth.Add((int)selectedTeeth[i]);
+			List<int> listSkippedTeeth=_listSkippedTeeth.ToList();
+			foreach(int intTooth in selectedTeeth) {
+				if(listSkippedTeeth.RemoveAll(x => x==intTooth)==0) {//tooth was not already marked skipped
+					listSkippedTeeth.Add(intTooth);
 				}
 			}
-			if(!ClinicalL.TrySave(() => ActionSaveSkipped(perioExamNum,_listSkippedTeeth))) {//MA-ROUTE-CHART
-				_listSkippedTeeth=listSkippedTeethOld;
+			if(!ClinicalL.TrySave(() => listSkippedTeeth=FuncSaveSkipped(perioExamNum,listSkippedTeeth,_listSkippedTeeth.ToList()))) {//MA-ROUTE-CHART
 				return;
 			}
+			_listSkippedTeeth=listSkippedTeeth;
 			selectedTeeth=new ArrayList();
 			Invalidate();
 			OptionChosen?.Invoke(this,EventArgs.Empty);//SCRIBE-5b: no cell was chosen
@@ -2354,21 +2362,48 @@ namespace OpenPmsDental
 			_heightProb=LayoutManager.Scale(15);
 			_heightShort=LayoutManager.Scale(12);
 			_heightTooth=LayoutManager.Scale(16);
+			_heightMarks=LayoutManager.ScaleF(HEIGHT_MARKS);
 			FillPosArrays();
+			_rowPosArrayPlain=_rowPosArray;
+			_heightShowingPlain=_heightShowing;
 			_perioChartFit=PerioChartFit.None;
+			int heightProbPlain=_heightProb;
+			float heightFactorPlain=1f;
 			if(_fitToSize){
+				heightFactorPlain=PerioChartFit.Compute(ClientSize.Width,ClientSize.Height,_widthLeft,_widthTooth,_heightShowing+1).HeightFactor;
+				int countRowsProbing=_rowsProbing6*_perioSequenceTypeArray.Length;
+				int heightMore=Math.Min(LayoutManager.Scale(HEIGHT_MARKS_MORE),(ClientSize.Height-1-_heightShowing)/countRowsProbing);
+				if(heightMore>0){
+					_heightProb+=heightMore;
+					_heightMarks+=heightMore;
+					FillPosArrays();
+				}
 				_perioChartFit=PerioChartFit.Compute(ClientSize.Width,ClientSize.Height,_widthLeft,_widthTooth,_heightShowing+1);
 			}
 			if(_perioChartFit.IsGrown){
 				float heightFactor=_perioChartFit.HeightFactor;
 				_widthLeft=PerioChartFit.GrowLength(_widthLeft,heightFactor);
 				_heightProb=PerioChartFit.GrowLength(_heightProb,heightFactor);
+				_heightMarks*=heightFactor;
 				_heightShort=PerioChartFit.GrowLength(_heightShort,heightFactor);
 				_heightTooth=PerioChartFit.GrowLength(_heightTooth,heightFactor);
 				_widthTooth=PerioChartFit.GrowToothWidth(_widthTooth,_perioChartFit.WidthFactor);
 				FillPosArrays();
 			}
+			_pixelsNumber=Math.Min(PerioChartFit.NumberPixels(heightProbPlain)*heightFactorPlain,(_heightProb-_heightMarks)*1.35f);//a digit is about 0.72 of its font's size
 			UpdateFitFonts();
+		}
+
+		///<summary>PERIO-MARKS: where a height of the chart without added room (factor 1) is now. The probing rows can have grown more than the others.</summary>
+		public float GetYNow(float yPlain){
+			float[] arrayPlain=_rowPosArrayPlain.Append(_heightShowingPlain).ToArray();
+			float[] arrayNow=_rowPosArray.Append(_heightShowing).ToArray();
+			Array.Sort(arrayPlain,arrayNow);
+			int idx=Array.FindLastIndex(arrayPlain,arrayPlain.Length-2,x => x<=yPlain);
+			if(idx<0){
+				return yPlain;
+			}
+			return arrayNow[idx]+(yPlain-arrayPlain[idx])*(arrayNow[idx+1]-arrayNow[idx])/(arrayPlain[idx+1]-arrayPlain[idx]);
 		}
 
 		///<summary>FB-2d (3.1): the grown label font and the typed numbers' font, or none at factor 1.</summary>
@@ -2378,7 +2413,7 @@ namespace OpenPmsDental
 				return;
 			}
 			_fontFit=new Font(Font.FontFamily,Font.Size*_perioChartFit.HeightFactor,Font.Style,Font.Unit);
-			_fontNumberFit=new Font(Font.FontFamily,PerioChartFit.NumberPixels(_heightProb),FontStyle.Regular,GraphicsUnit.Pixel);
+			_fontNumberFit=new Font(Font.FontFamily,_pixelsNumber,FontStyle.Regular,GraphicsUnit.Pixel);
 		}
 
 		private void DisposeFitFonts(){
@@ -2549,19 +2584,13 @@ namespace OpenPmsDental
 				}
 				stringFormat.Alignment=StringAlignment.Center;//center left/right
 				if(_perioSequenceTypeArray[GetSection(rowIndex)][GetSectionRow(rowIndex)]==PerioSequenceType.Probing){
-					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Plaque) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorPlaque),rectangleF.X+0,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
-					}
-					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Calculus) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorCalc),rectangleF.X+LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
-					}
-					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Blood) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorBlood),rectangleF.X+LayoutManager.ScaleF(5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
-					}
-					if((_perioCellArray[i,rowIndex].Bleeding & BleedingFlags.Suppuration) > 0){
-						e.Graphics.FillRectangle(new SolidBrush(_colorSuppuration),rectangleF.X+LayoutManager.ScaleF(7.5f)*_perioChartFit.WidthFactor,rectangleF.Y,LayoutManager.ScaleF(2.5f)*_perioChartFit.WidthFactor,LayoutManager.ScaleF(3.5f)*_perioChartFit.HeightFactor);
-					}
-					rectangleF=new RectangleF(rectangleF.X,rectangleF.Y+4*_perioChartFit.HeightFactor,rectangleF.Width,rectangleF.Height-4*_perioChartFit.HeightFactor);
+					//The first pixel each way is the grid's line, and in a grown chart the first two: the line in the middle is wider. A little stays free between the marks and the number.
+					int widthLine=_perioChartFit.IsGrown ? 2 : 1;
+					PerioMarks.Draw(e.Graphics,new RectangleF(rectangleF.X+widthLine,rectangleF.Y+1,rectangleF.Width-(widthLine==2 ? 2 : 0),_heightMarks-(_perioChartFit.IsGrown ? 2f : 1.5f)),_perioCellArray[i,rowIndex].Bleeding,
+						new PerioMarkColors(_colorPlaque,_colorCalc,_colorBlood,_colorSuppuration));
+					//The font brings a little room of its own above the digit, more where the number is not centred in what is left.
+					float heightAbove=_heightMarks-LayoutManager.ScaleF(_perioChartFit.IsGrown ? .8f*_perioChartFit.HeightFactor : 2f);
+					rectangleF=new RectangleF(rectangleF.X,rectangleF.Y+heightAbove,rectangleF.Width,rectangleF.Height-heightAbove);
 				}
 				if((_perioCellArray[i,rowIndex].Text==null || _perioCellArray[i,rowIndex].Text=="")
 						&& (_perioCellArray[i,rowIndex].OldText==null || _perioCellArray[i,rowIndex].OldText=="")){

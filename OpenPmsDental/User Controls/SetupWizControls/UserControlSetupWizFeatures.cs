@@ -72,7 +72,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 
 		private void ControlDone(object sender, EventArgs e) {
-			PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
+			IsSaveRefused=!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(
 					Prefs.UpdateBool(PrefName.EasyHideCapitation,!checkCapitation.Checked)
 					| Prefs.UpdateBool(PrefName.EasyHideMedicaid,!checkMedicaid.Checked)

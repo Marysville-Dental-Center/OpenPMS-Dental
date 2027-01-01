@@ -226,6 +226,7 @@ namespace OpenPmsDental {
 				else {
 					row.Cells.Add(dateReceived.ToShortDateString());
 				}
+				row.Tag=PIn.Long(_tableOrderItems.Rows[i]["SupplyOrderItemNum"].ToString());
 				gridItems.ListGridRows.Add(row);
 			}
 			gridItems.EndUpdate();
@@ -399,13 +400,19 @@ namespace OpenPmsDental {
 
 		private void gridItems_CellLeave(object sender,ODGridClickEventArgs e) {
 			int qtyOld=PIn.Int(_tableOrderItems.Rows[e.Row]["Qty"].ToString(),false);
-			int qtyNew=0;
-			try {
-				qtyNew=PIn.Int(gridItems.ListGridRows[e.Row].Cells[2].Text);//0 if not valid input
-			}
-			catch { }
+			string textQty=gridItems.ListGridRows[e.Row].Cells[2].Text;
+			string textPrice=gridItems.ListGridRows[e.Row].Cells[3].Text;
 			double priceOld=PIn.Double(_tableOrderItems.Rows[e.Row]["Price"].ToString());
-			double priceNew=PIn.Double(gridItems.ListGridRows[e.Row].Cells[3].Text);//0 if not valid input
+			if(!TypedNumberL.TryInt(textQty,out int qtyNew)) {
+				FillGridOrderItem(false);//what is stored
+				TypedNumberL.TellNotSaved(textQty,isWhole:true);
+				return;
+			}
+			if(!TypedNumberL.TryDouble(textPrice,out double priceNew)) {
+				FillGridOrderItem(false);
+				TypedNumberL.TellNotSaved(textPrice,isWhole:false);
+				return;
+			}
 			//if(e.Col==2){//Qty
 				//gridItems.ListGridRows[e.Row].Cells[2].Text=qtyNew.ToString();//Fix the cell formatting
 				//if(qtyOld==qtyNew){

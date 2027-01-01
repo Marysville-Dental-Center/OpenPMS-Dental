@@ -18,6 +18,8 @@ namespace OpenPmsDental{
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		private bool _hasChanged;
+		///<summary>Every box shows what is stored. Else nothing is checked or saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 
 		///<summary>Locally cached list of pay periods.</summary>
 		private List<PayPeriod> _listPayPeriods;
@@ -48,11 +50,16 @@ namespace OpenPmsDental{
 			checkClockEventAllowBreak.Checked=PrefC.GetBool(PrefName.ClockEventAllowBreak);
 			checkTimeCardUseLocal.Checked=PrefC.GetBool(PrefName.LocalTimeOverridesServerTime);
 			checkTimeCardADP.Checked=PrefC.GetBool(PrefName.TimeCardADPExportIncludesName);
-			Employees.RefreshCache();
-			FillGrid();
-			FillRules();
 			textADPRunIID.Text=PrefC.GetString(PrefName.ADPRunIID);
 			textADPCompanyCode.Text=PrefC.GetString(PrefName.ADPCompanyCode);
+			_isRead=TaskSideWindows.TryRead(this,() => {
+				Employees.RefreshCache();
+				FillGrid();
+				FillRules();
+			});
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		///<param name="isReadAgain">False: the cached list was read again just now.</param>
@@ -338,18 +345,33 @@ namespace OpenPmsDental{
 			FillGrid();
 		}
 
+		///<summary>Says what has to be corrected first. When the program logs off by itself nobody may be there: the window closes, and its user is told at the next sign-in.</summary>
+		private void StayOpen(FormClosingEventArgs e,string text) {
+			if(LogOffL.IsToldLater(Text+":\r\n"+text)) {
+				return;
+			}
+			MessageBox.Show(text);
+			e.Cancel=true;
+		}
+
 		private void FormPayPeriods_FormClosing(object sender,FormClosingEventArgs e) {
 			//validation on Form_Closing to account for if the user doesn't use the close button to close the form.
-			string errors=TimeCardRules.ValidateOvertimeRules();
+			if(!_isRead) {
+				return;
+			}
+			string errors="";
+			try {
+				errors=TimeCardRules.ValidateOvertimeRules();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//nobody could correct them now, and the time cards check them again
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Time Card Setup: the overtime rules were not checked as it closed: "+ex.ToLogLine());
+			}
 			if(!string.IsNullOrEmpty(errors)) {
-				errors="Fix the following errors:\r\n"+errors;
-				MessageBox.Show(errors);
-				e.Cancel=true;
+				StayOpen(e,"Fix the following errors:\r\n"+errors);
 			}
 			bool isAdpCodeValid=textADPCompanyCode.Text=="" || Regex.IsMatch(textADPCompanyCode.Text,"^[a-zA-Z0-9]{2,3}$");
 			if(!isAdpCodeValid) {
-				MsgBox.Show(this,"ADP Company Code must be two or three alpha-numeric characters.\r\nFix or clear before continuing.");
-				e.Cancel=true;
+				StayOpen(e,Lan.g(this,"ADP Company Code must be two or three alpha-numeric characters.\r\nFix or clear before continuing."));
 			}
 			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(isAdpCodeValid && Prefs.UpdateString(PrefName.ADPCompanyCode,textADPCompanyCode.Text)) {
@@ -358,7 +380,7 @@ namespace OpenPmsDental{
 				if(Prefs.UpdateString(PrefName.ADPRunIID,textADPRunIID.Text)) {
 					_hasChanged=true;
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 			}
 			if(_hasChanged) {

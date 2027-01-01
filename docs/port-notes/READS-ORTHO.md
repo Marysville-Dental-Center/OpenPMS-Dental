@@ -1,7 +1,9 @@
 # READS-ORTHO: the Ortho Chart, Edit Ortho Case, hardware and automatic ortho claims, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What the orthodontic windows read today, what one answer of the service has to bring in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
-Built so far, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty): the list of automatic ortho claims, Edit Ortho Case ([Part 8](#part-8-built)) the Ortho Chart ([Part 9](#part-9-the-ortho-chart-the-design)), the columns of the Ortho Chart and the ortho setup of a coverage.
+Built, in version 1.0: the list of automatic ortho claims, Edit Ortho Case ([Part 8](#part-8-built)) the Ortho Chart ([Part 9](#part-9-the-ortho-chart-the-design)), the columns of the Ortho Chart and the ortho setup of a coverage.
 
 **Compared:** the program at `a83bae2b3` with OpenPMS-Dental-API's specification at `0549752` (2026-12-28). By reading only: nothing was run or measured, and the service's code was not read.
 
@@ -103,7 +105,7 @@ That is up to 10 questions for one case, one after the other.
 
 A new case needs only the last line. The Account's answer has the patient's coverages (`Insurance`), so nothing has to be asked for it.
 
-**What makes it old:** `orthocase.*`, `orthoproclink.*`, `orthoplanlink.*`, `orthoschedule.updated`, `procedure.*`, `payplan.*`, `patplan.*`, for the patient. The window has fields that are typed into, so a change elsewhere is only told; the save is refused with 412 as now.
+**What makes it old:** `orthocase.*`, `orthoproclink.*`, `orthoplanlink.*`, `orthoschedule.updated`, `procedure.*`, `payplan.*`, `patplan.*`, for the patient. The window has fields that are typed into, so a change elsewhere is only told. What the save does about it is [below](#two-people-in-one-ortho-case).
 
 `saveOrthoCase`, `activateOrthoCase` and `deleteOrthoCase` name the Account. The window closes after each, so they need not name this answer. After the payment plan's window it is asked for once more.
 
@@ -162,14 +164,30 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 | Window | Operations | Calls | Area |
 |---|---|---|---|
 | Automatic ortho claims (`FormOrthoAutoClaims`) | `listOrthoAutoClaims` | 1 for each choice of clinics, more only for more than one page. Generate Claims: 1 for all rows chosen, 1 for each procedure that an earlier try left, and the list once afterwards | Claims |
-| Edit Ortho Case (`FormOrthoCase`), stored | `getOrthoCaseEdit` | 1. Save, Close and Delete read nothing before: `RowETag` goes with them | Procedures |
+| Edit Ortho Case (`FormOrthoCase`), stored | `getOrthoCaseEdit` | 1, and 1 just before Save and Close ([why](#two-people-in-one-ortho-case)). Delete reads nothing before: `RowETag` goes with it | Procedures |
 | Edit Ortho Case, new | none | 0: the Account says whether there is a second coverage | |
 | Ortho Chart (`FormOrthoChart`) | `getOrthoChartWindow` | 1 to 3 at the opening ([Part 9](#part-9-the-ortho-chart-the-design)); 1 for each change made elsewhere; Take Control 1 for the lock before, and 1 after the wait | Clinical |
 | Display Fields for the Ortho Chart (`FormDisplayFieldsOrthoChart`) | `listRecordUses` | 1 for each column that is taken off and stands on no other tab; without an answer it stays | Clinical |
 | Ortho setup of a coverage (`FormOrthoPat`) | `getPatient`, `listProcedures` | the patient only when Edit Insurance Plan opens it; the procedures (1, more for more than one page) only when a day for the next claim is saved | InsuranceSetup |
 | Payment plan of Edit Ortho Case | `getPayPlan` | 1 when its button is pressed for a plan that is linked, and 1 after the plan's window | |
 
-**In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, `Api/Clinical/OrthoChartReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
+### Two people in one ortho case
+
+`saveOrthoCase` takes the case with its whole schedule, and the version of the case's row doesn't change with the schedule, the banding procedure or the payment plan. So a save put back amounts that a colleague had changed meanwhile. The database's way wrote only what this user had changed.
+
+Edit Ortho Case reads the case once more just before Save and Close (`OrthoCaseSaver`, `OrthoCaseTerms.Merge`) and compares it with what it opened with:
+
+- **What this user did not touch** goes as it is stored now. "Touched" is what differs from the boxes as they were filled at the opening.
+- **The same field changed by both** to different values is refused with a message that names it; nothing is sent, and the window stays open. Transfer, banding procedure and banding date count as one.
+- **A save without an answer** goes first when Save is pressed again, word for word and with its key, as long as the case is stored as it was before that save or as that save leaves it. So the window's own work is not taken for somebody else's. What was typed since is saved after it, compared with what the first one left.
+- **When somebody else changed the case after a save without an answer**, that save doesn't go again: it may never have been done, and would put their amounts back. The new one is compared field by field: what is stored as the first one sent it is this window's own, unless it was sent only because somebody else had changed it.
+- **Amounts of both that no longer add up** to the fee are refused too, and so is a case that was closed meanwhile, or that got another payment plan.
+
+A change of the schedule alone between this reading and the save (a moment) is not noticed: the version of the row does not have it.
+
+**A mistyped box** is refused before anything is read or sent, with a message that names it (`FormOrthoCase.IsBoxMistyped`). What was typed stays there: it used to become 0.00 on leaving the box, and counted as 0 for the patient's portion and the visits. A linked box that was emptied because of it, or because of an amount that is too high, stays empty when it is left, so that nothing is worked out from a 0 there.
+
+**In the code:** `Api/Claims/OrthoAutoClaimReads.cs`, `Api/Procedures/OrthoCaseReads.cs`, `Api/Procedures/OrthoCaseMerge.cs`, `Api/Clinical/OrthoChartReads.cs`, and the windows' `.Reads.cs` files. The windows fill themselves by the same code both ways.
 
 **What is different from the database**
 
@@ -182,7 +200,7 @@ How the claims are made from the list; the medical and vaccine windows ([api-rea
 
 **Not read through the API yet:** what a claim is made from (plans, coverages, benefits, the patient), and the banding procedures to choose from (`FormProcBandingSelect`).
 
-**Tests:** `OrthoSetupWindowTests` for the last two windows. `OrthoAutoClaimWindowTests`, `OrthoCaseWindowTests` and `OrthoChartWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls.
+**Tests:** `OrthoSetupWindowTests` for the last two windows. `OrthoAutoClaimWindowTests`, `OrthoCaseWindowTests` and `OrthoChartWindowTests` open each window with a scratch database and a stand-in of the API over the same rows, compare all texts, rows and buttons both ways, and count the calls. `OrthoCaseMergeTests`: two people in one case, without a window.
 
 # Part 9. The Ortho Chart: the design
 

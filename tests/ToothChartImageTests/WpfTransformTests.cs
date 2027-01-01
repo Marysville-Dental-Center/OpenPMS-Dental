@@ -61,8 +61,8 @@ namespace ToothChartImageTests {
 					viewport3DVisual.Camera=ToothChartRenderer.CreateCamera(toothScene);
 					viewport3DVisual.Viewport=new System.Windows.Rect(0,0,toothScene.Size.Width,toothScene.Size.Height);
 					foreach(ToothSceneItem3D item in toothScene.Items3D) {
-						if(item.GroupType==ToothGroupType.LV) {
-							//LINGUAL-V (owner, 2026-12-22): the lingual Class V group is carved after the recording was made, so it has no recorded points; it
+						if(item.GroupType==ToothGroupType.LV || item.GroupType==ToothGroupType.LLV || item.GroupType==ToothGroupType.MLV || item.GroupType==ToothGroupType.DLV) {
+							//LINGUAL-V (owner, 2026-12-22): the lingual Class V band is cut after the recording was made, so it has no recorded points; it
 							//moves with its tooth's transform, which the tooth's other groups already compare.
 							continue;
 						}
@@ -71,8 +71,8 @@ namespace ToothChartImageTests {
 						modelVisual3D.Transform=new MatrixTransform3D(ToothChartRenderer.ToMatrix3D(item.Transform));
 						viewport3DVisual.Children.Add(modelVisual3D);
 						GeneralTransform3DTo2D generalTransform3DTo2D=modelVisual3D.TransformToAncestor(viewport3DVisual);
-						//Sample vertices: every 37th of the model.
-						for(int v=item.GroupIndex%37;v<toothGraphicModel.VertexNormals.Count;v+=37) {
+						//Sample vertices: every 37th of the model (those of the cuts come after them).
+						for(int v=item.GroupIndex%37;v<toothGraphicModel.CountVertexNormalsModel;v+=37) {
 							Vertex3f vertex=toothGraphicModel.VertexNormals[v].Vertex;
 							string key=GetTransformKey(indexScene,toothScene,item,v);
 							Assert.IsTrue(dictRecorded.TryGetValue(key,out PointF pointDirectX),"No recorded DirectX point for "+key.Replace("\t"," "));

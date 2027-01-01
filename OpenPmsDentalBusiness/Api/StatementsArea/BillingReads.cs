@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 4 and 5): the Billing List and the Statement window through the OpenPMS API (getBillingList, getStatementEdit): what is asked, and the answers made
 // into what the windows draw from the database today. The print batches are the API's already (ApiStatements.ListMailingsWaiting).
-// Off in this build (ApiRouting.AreasReadInThisBuild).
+// By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

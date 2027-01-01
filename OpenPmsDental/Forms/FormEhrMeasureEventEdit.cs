@@ -19,6 +19,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrMeasureEventEdit_Load(object sender,EventArgs e) {
+			//Stopped half-way, the box of the explanation was empty, and Save would store it so.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textDateTime.Text=_measureEventCur.DateTEvent.Year<1880 ? "" : _measureEventCur.DateTEvent.ToString();
 			Patient patCur=Patients.GetPat(_measureEventCur.PatNum);
 			if(patCur!=null) {

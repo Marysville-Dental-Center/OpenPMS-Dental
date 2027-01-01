@@ -27,7 +27,12 @@ namespace UpdaterServiceTests {
 			}
 			public void Start() {
 			}
+			public void SetStartManual() {
+			}
 			public void Delete() {
+			}
+			public string GetPathExe() {
+				return "";
 			}
 		}
 

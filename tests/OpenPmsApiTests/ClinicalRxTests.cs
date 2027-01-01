@@ -150,6 +150,7 @@ namespace OpenPmsApi.Tests {
 				MakePrescription(3,B.DoseSpotREST.PrescriptionStatus.Error),
 				MakePrescription(4,B.DoseSpotREST.PrescriptionStatus.Entered,prescriberId:99),
 				MakePrescription(5,B.DoseSpotREST.PrescriptionStatus.Printed,medicationStatus:B.DoseSpotREST.MedicationStatus.Inactive),
+				MakePrescription(6,B.DoseSpotREST.PrescriptionStatus.Deleted,prescriberId:99),
 				new B.DoseSpotMedicationWrapper(null,new B.DoseSpotSelfReported { SelfReportedMedicationId=8,DisplayName="Vitamin",MedicationStatus=B.DoseSpotREST.MedicationStatus.Active }),
 			};
 			_kit.Api.Serve(ApiOperations.SyncErxPrescriptions,call => new JsonObject { ["Changed"]=true,["DeletedRxNums"]=new JsonArray(),["StoppedMedicationPatNums"]=new JsonArray(),
@@ -166,7 +167,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("DoseSpot",(string)body["Service"]!);
 			JsonArray jsonArray=body["Prescriptions"]!.AsArray();
-			CollectionAssert.AreEqual(new[] { "1 Save","2 Delete","3 Ignore","4 Ignore","5 Save","8 Save" },jsonArray.Select(x => x!["ExternalId"]+" "+x["Do"]).ToList());
+			CollectionAssert.AreEqual(new[] { "1 Save","2 Delete","3 Ignore","4 Ignore","5 Save","6 Delete","8 Save" },jsonArray.Select(x => x!["ExternalId"]+" "+x["Do"]).ToList());
 			Assert.AreEqual("SentElect",(string)jsonArray[0]!["SendStatus"]!);
 			Assert.AreEqual(4,(long)jsonArray[0]!["ProvNum"]!);
 			Assert.IsTrue((bool)jsonArray[0]!["IsProvOrder"]!);
@@ -175,8 +176,23 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(jsonArray[0]!.AsObject().ContainsKey("Refills"),"What the service left out keeps its stored value.");
 			Assert.IsFalse((bool)jsonArray[4]!["IsNew"]!);
 			Assert.IsFalse((bool)jsonArray[4]!["IsActive"]!);
-			Assert.IsTrue((bool)jsonArray[5]!["IsSelfReported"]!);
+			Assert.IsTrue((bool)jsonArray[6]!["IsSelfReported"]!);
 			CollectionAssert.AreEqual(new[] { "301 Example 1","0 Vitamin" },listRxPatsNew.Select(x => x.RxNum+" "+x.Drug).ToList());
+		}
+
+		///<summary>With the lists read through the API this computer has the signed-in user's own numbers alone. Another user's prescriptions were left out without a word; the server asks DoseSpot then.</summary>
+		[TestMethod]
+		public void AnotherUsersPrescriber_IsNeverTakenForUnknown() {
+			System.Reflection.MethodInfo methodInfo=typeof(B.DoseSpot).GetMethod("GetPrescriber",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.ReferenceData || x==ApiArea.Clinical;
+			try {
+				Assert.IsTrue(ErxServer.IsAlwaysByServer());
+				Exception? exception=Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() => methodInfo.Invoke(null,new object[] { "70",new B.Patient { PatNum=5 } })).InnerException;
+				StringAssert.Contains(exception!.Message,"were not taken over");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 
 		///<summary>The API ends the medication of what is not active: one whose cancellation is only asked for, or was denied, goes on.</summary>

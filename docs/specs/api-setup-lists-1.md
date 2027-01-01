@@ -1,7 +1,9 @@
 # Setup lists, part 1, onto the OpenPMS API (API-MIGRATE, track M-A, part A1)
 
-Status (2026-12-22): **the program's side is built** (sections 5 and 7; [port note MA-ROUTE-1](../port-notes/MA-ROUTE-1.md)) against the specification `940405e`, and **switched off**: the area is
-in no release, so the program still saves these lists itself. Sections 3 and 4 say what each save does. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0; the program's side was built on 2026-12-22 (sections 5 and 7; [port note MA-ROUTE-1](../port-notes/MA-ROUTE-1.md)) against the specification `940405e`.
+Sections 3 and 4 say what each save does. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Inventory from the program's code of 2026-12-22 (`bb3c95a45`). The service reproduces the program's behaviour from this file.
 

@@ -154,6 +154,10 @@ namespace ApiTrialTests.Windows {
 				_requestRecorder=RoutedConnection.Connect(TrialSettings.ReadFile(_windowCrawlOrder.PathSettings),(ApiArea[])Enum.GetValues(typeof(ApiArea)));
 				ApiRouting.FuncIsReadRoutedOverride=x => true;
 			}
+			else {//its database alone, without a service, whatever the release saves and reads through one
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+			}
 			InProcChecks.PatNumStart=_windowCrawlOrder.PatNum;
 			Clickables.AptNum=_windowCrawlOrder.AptNum;
 			Clickables.ApptViewNum=_windowCrawlOrder.ApptViewNum;

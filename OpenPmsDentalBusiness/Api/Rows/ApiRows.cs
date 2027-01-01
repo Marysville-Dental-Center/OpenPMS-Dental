@@ -21,9 +21,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return new ApiRowAdapter<T>(ApiRowTables.Get(typeof(T)),FuncGetSessionOverride??ApiConnection.GetSession);
 		}
 
-		///<summary>Adds the row; its new key is put into it and returned.</summary>
-		public static long Insert<T>(T row) where T:TableBase {
-			return For<T>().Insert(row);
+		///<summary>Adds the row; its new key is put into it and returned. isOfClick: a click makes the row, so that the same click after a lost answer has another one: the same content, sent as the next save within a
+		///few minutes, is then taken for the same row (ApiKeptSaves.Get).</summary>
+		public static long Insert<T>(T row,bool isOfClick=false) where T:TableBase {
+			return For<T>().Insert(row,null,isOfClick);
 		}
 
 		///<summary>Saves what differs between the row and the one the window loaded, unless someone else changed the row since. Returns whether anything
@@ -72,8 +73,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return Insert(row,null);
 		}
 
-		///<summary>extra: members of the request that are no columns of the row.</summary>
-		public long Insert(T row,JsonObject? extra) {
+		///<summary>extra: members of the request that are no columns of the row. isOfClick: ApiRows.Insert.</summary>
+		public long Insert(T row,JsonObject? extra,bool isOfClick=false) {
 			ApiOperation apiOperation=Require(_apiRowTable.Create,"create");
 			CheckNotServed(row,(TableBase)Activator.CreateInstance(_apiRowTable.TypeRow)!);
 			JsonObject jsonObjectBody=ToCreate(row,ApiRowUse.Create);
@@ -83,7 +84,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			ApiSession apiSession=_funcGetSession();
 			//The key of an earlier try that got no answer goes with the row, also when the row was changed since: had that try reached the API, a new key
 			//would add the row twice, while the old one is refused (idempotency_mismatch).
-			ApiKeptSave apiKeptSave=apiSession.KeptSaves.Get(row)??new ApiKeptSave("","",jsonObjectBody);
+			string signature=isOfClick ? apiOperation.OperationId+" "+jsonObjectBody.ToJsonString() : "";
+			ApiKeptSave apiKeptSave=apiSession.KeptSaves.Get(row)??(isOfClick ? apiSession.KeptSaves.Get(new object(),signature) : null)??new ApiKeptSave(signature,"",jsonObjectBody);
 			ApiResponse<JsonObject> apiResponse=SendKept(apiSession,row,apiKeptSave,new ApiCall(apiOperation) { Body=jsonObjectBody,Query=_listQuery });
 			long key=GetAnswerKey(apiResponse.Value!,apiOperation.OperationId);
 			SetKey(row,key);

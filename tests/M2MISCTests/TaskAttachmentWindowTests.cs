@@ -105,8 +105,11 @@ namespace M2MISCTests {
 		[TestMethod]
 		public void EditWindow_ClosesItselfAfterSaveAndDelete_AndDiscardsWhenTheTaskIsGone() {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormTaskAttachmentEdit.cs");
-			//A non-modal window does not close when DialogResult is set: every DialogResult must be followed by Close().
-			MatchCollection matchCollection=Regex.Matches(code,@"DialogResult=DialogResult\.\w+;\s*\r?\n\s*(\S[^\r\n]*)");
+			//A non-modal window does not close when DialogResult is set: every DialogResult must be followed by Close(). While it loads it cannot close itself: there the call waits until it has loaded.
+			string methodLoad=GetMethod(code,"private void FormTaskAttachmentEdit_Load(");
+			StringAssert.Matches(methodLoad,new Regex(@"DialogResult=DialogResult\.Cancel;\s+if\(!Modal\) \{\s+OpeningWindow\.CloseLater\(this\);"));
+			Assert.AreEqual(1,Regex.Matches(methodLoad,@"DialogResult=DialogResult\.").Count);
+			MatchCollection matchCollection=Regex.Matches(code.Replace(methodLoad,""),@"DialogResult=DialogResult\.\w+;\s*\r?\n\s*(\S[^\r\n]*)");
 			Assert.IsTrue(matchCollection.Count>=4);
 			foreach(Match match in matchCollection) {
 				StringAssert.StartsWith(match.Groups[1].Value,"Close();",match.Value);

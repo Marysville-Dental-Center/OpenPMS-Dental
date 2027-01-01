@@ -89,6 +89,12 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		public void ForgetAnswers(string operationId) {
+			lock(_lock) {
+				_dictAnswers.Remove(operationId);
+			}
+		}
+
 		public static bool IsPath(string path) {
 			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal);
 		}

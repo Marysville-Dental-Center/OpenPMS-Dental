@@ -129,6 +129,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 					}
 				}
 			})) {
+				IsSaveRefused=true;
 				return;
 			}
 			if(changed) {

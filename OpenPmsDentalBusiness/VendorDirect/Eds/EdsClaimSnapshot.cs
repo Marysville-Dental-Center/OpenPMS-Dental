@@ -160,8 +160,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 			if(clearinghouseClin==null) {
 				return false;
 			}
-			return clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_4010
-				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
+			return clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
 				|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837_5010_med_inst;
 		}
 

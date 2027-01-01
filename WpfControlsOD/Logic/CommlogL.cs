@@ -32,13 +32,17 @@ namespace OpenPmsDental {
 				if(isTyped && listCommlogs.All(x => CommlogsKept.ForCurrentUser().Keep(x))) {
 					text+="\r\n"+Lans.g("FrmCommItem","It is kept on this computer and offered to you when you sign in here again.");
 				}
-				if(SetupListsL.ActionShowOverride!=null) {
-					SetupListsL.ActionShowOverride(text);
-				}
-				else {
-					MsgBox.Show(text);
-				}
+				Tell(text);
 				return false;
+			}
+		}
+
+		private static void Tell(string text) {
+			if(SetupListsL.ActionShowOverride!=null) {
+				SetupListsL.ActionShowOverride(text);
+			}
+			else {
+				MsgBox.Show(text);
 			}
 		}
 
@@ -65,7 +69,12 @@ namespace OpenPmsDental {
 				commlog??=new Commlog { IsNew=true,PatNum=commlogKept.PatNum,CommDateTime=commlogKept.CommDateTime,CommType=commlogKept.CommType,UserNum=Security.CurUser.UserNum };
 				FrmCommItem frmCommItem=new FrmCommItem(commlog);
 				frmCommItem.ShowKept(commlogKept);
-				if(Show(frmCommItem) || Ask(Lans.g("FrmCommItem","The commlog was not saved. Throw it away?"))) {
+				bool isSaved=Show(frmCommItem);
+				if(!isSaved && !frmCommItem.IsFilled) {//it could not be opened, and said why: nobody saw the text, and nobody chose to throw it away
+					Tell(Lans.g("FrmCommItem","The commlog could not be opened. It stays kept on this computer and is offered to you when you sign in here again."));
+					continue;
+				}
+				if(isSaved || Ask(Lans.g("FrmCommItem","The commlog was not saved. Throw it away?"))) {
 					commlogsKept.Delete(commlogKept);
 				}
 			}

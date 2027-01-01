@@ -144,6 +144,10 @@ namespace OpenPmsDental {
 		}
 
 		public DialogResult OpenSetup(IWin32Window owner) {
+			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {//the OpenPMS API does not have the accounts
+				MsgBox.Show(Lans.g("FormGlidewellSetup","The Glidewell accounts can't be changed here yet."));
+				return DialogResult.Cancel;
+			}
 			using FormGlidewellSetup formGlidewellSetup=new FormGlidewellSetup();
 			return formGlidewellSetup.ShowDialog(owner);
 		}

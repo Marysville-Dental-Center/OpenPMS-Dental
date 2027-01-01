@@ -262,9 +262,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Open PMS (docs/specs/scheduling-releases.md, section 3): a planned appointment's ASAP is its priority, so an open staff release of one taken
-		///off the list is lowered from ASAP to Routine too. Without an API address nothing is sent; a refusal is shown, the priority stays changed.</summary>
+		///off the list is lowered from ASAP to Routine too. A refusal is shown, the priority stays changed.</summary>
 		private void LowerReleasesOfPlanned(List<Appointment> listAppointmentsPlanned) {
-			if(listAppointmentsPlanned.Count==0 || !UserControlSchedulingRelease.IsShown()) {
+			if(listAppointmentsPlanned.Count==0) {
 				return;
 			}
 			int countFailed=0;

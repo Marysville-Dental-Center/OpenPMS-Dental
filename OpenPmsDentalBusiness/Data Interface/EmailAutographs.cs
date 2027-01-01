@@ -122,17 +122,18 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EmailAutographCrud.Insert(emailAutograph);
 		}
 		
-		///<summary>Updates an existing EmailAutograph in the database.</summary>
-		public static void Update(EmailAutograph emailAutograph){
+		///<summary>emailAutographOld: the autograph as the window read it. Only what differs from it is saved, and through the OpenPMS API ApiFieldsChangedException says that somebody else changed the same since.
+		///</summary>
+		public static void Update(EmailAutograph emailAutograph,EmailAutograph emailAutographOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAutograph);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailAutograph,emailAutographOld);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.UpdateAutograph(emailAutograph);//OS-EMAIL
+				Api.Email.ApiEmail.UpdateAutograph(emailAutograph,emailAutographOld);//OS-EMAIL
 				return;
 			}
-			Crud.EmailAutographCrud.Update(emailAutograph);
+			Crud.EmailAutographCrud.Update(emailAutograph,emailAutographOld);
 		}
 
 		///<summary>Delete on EmailAutograph from the database.</summary>

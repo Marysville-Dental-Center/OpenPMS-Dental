@@ -332,7 +332,7 @@ namespace OpenPmsDental {
 				Dispose();
 				return;
 			}
-			BeginInvoke(new Action(Close));
+			OpeningWindow.CloseLater(this);
 		}
 
 		private float GetScaleFit(){

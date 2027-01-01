@@ -71,6 +71,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public bool IsNewSchedule { get; set; }
 		///<summary>The dynamic window: all production on the plan.</summary>
 		public List<PayPlanLink> ListLinks { get; set; }=new List<PayPlanLink>();
+		///<summary>The dynamic window: the overridden amount of each stored link as the window read it, by PayPlanLinkNum. ListLinks has them as they are edited.</summary>
+		public IReadOnlyDictionary<long,double> DictOverridesRead { get; set; }=new Dictionary<long,double>();
+		///<summary>The dynamic window: the production of a link as its list shows it, "" when it does not know it. For a message.</summary>
+		public Func<PayPlanLink,string> FuncDescribe { get; set; }=x => "";
 		///<summary>The dynamic window's Locked box.</summary>
 		public bool IsLocked { get; set; }
 		///<summary>Close Plan: closes it in the same save.</summary>
@@ -88,6 +92,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class PayPlanSaves {
 		///<summary>What a refusal calls what someone else changed.</summary>
 		public const string What="payment plan";
+		private const string LAN="PayPlanSaves";
 		//The questions the program's windows ask before they save.
 		public const string CodeAmountsDiffer="amounts_differ";
 		public const string CodeCollectionsSuspended="collections_suspended";
@@ -119,12 +124,37 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return Save(ApiOperations.SaveStaticPayPlan,payPlanToSave,body,funcAsk,payPlanStored => {
 				//The window sends every charge: one that somebody else added would be deleted, one they changed changed back.
 				HashSet<string> hashSetCharges=new HashSet<string>(payPlanToSave.ListChargesOld.Select(ToText),StringComparer.Ordinal);
-				return hashSetCharges.SetEquals(payPlanStored.ListCharges.Select(ToText))
+				bool isUnchanged=hashSetCharges.SetEquals(payPlanStored.ListCharges.Select(ToText))
 					&& (!isInsurance || CodeBase.CompareDouble.IsEqual(payPlanStored.PayPlanCur.CompletedAmt,payPlanToSave.PayPlanOld!.CompletedAmt));
+				List<string> listChanged=GetProviderAndClinicChanged(payPlanToSave,payPlanStored);
+				return (isUnchanged && listChanged.Count==0,listChanged);
 			});
 		}
 
-		///<summary>The dynamic plan's window.</summary>
+		///<summary>The save puts its provider and its clinic on every charge of the plan. Compared with those that the charges had when the window read them, not with its boxes, which show the first charge's. In words for staff.</summary>
+		private static List<string> GetProviderAndClinicChanged(PayPlanToSave payPlanToSave,PayPlanStored payPlanStored) {
+			long clinicNum=LedgerCalls.ToClinic(payPlanToSave.ClinicNum);
+			bool isProvider=false;
+			bool isClinic=false;
+			foreach(PayPlanCharge payPlanCharge in payPlanStored.ListCharges) {
+				PayPlanCharge? payPlanChargeRead=payPlanToSave.ListChargesOld.Find(x => x.PayPlanChargeNum==payPlanCharge.PayPlanChargeNum);
+				if(payPlanChargeRead==null) {
+					continue;//told already
+				}
+				isProvider|=payPlanCharge.ProvNum!=payPlanChargeRead.ProvNum && payPlanCharge.ProvNum!=payPlanToSave.ProvNum;
+				isClinic|=payPlanCharge.ClinicNum!=payPlanChargeRead.ClinicNum && payPlanCharge.ClinicNum!=clinicNum;
+			}
+			List<string> listChanged=new List<string>();
+			if(isProvider) {
+				listChanged.Add(Lans.g(LAN,"Provider"));
+			}
+			if(isClinic) {
+				listChanged.Add(Lans.g(LAN,"Clinic"));
+			}
+			return listChanged;
+		}
+
+		///<summary>The dynamic plan's window. Its new links get the numbers that they are stored with: the next save sends them as the same ones, also when the plan could not be read again in between.</summary>
 		public static PayPlanStored SaveDynamic(PayPlanToSave payPlanToSave,Func<ApiQuestion,string?>? funcAsk) {
 			PayPlan payPlan=payPlanToSave.PayPlanCur;
 			JsonObject body=ToTerms(payPlanToSave);
@@ -137,11 +167,60 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			body["DynamicPayPlanTPOption"]=payPlan.DynamicPayPlanTPOption.ToString();
 			body["IsLocked"]=payPlanToSave.IsLocked;
 			body["Links"]=new JsonArray(payPlanToSave.ListLinks.Select(x => (JsonNode?)ToLink(x)).ToArray());
-			return Save(ApiOperations.SaveDynamicPayPlan,payPlanToSave,body,funcAsk,payPlanStored => {
-				//The window takes production off only by RemoveProduction: a stored link it does not have was added by somebody else, and would be deleted.
-				HashSet<long> hashSetLinks=new HashSet<long>(payPlanToSave.ListLinks.Select(x => x.PayPlanLinkNum));
-				return payPlanStored.ListLinks.All(x => hashSetLinks.Contains(x.PayPlanLinkNum));
+			PayPlanStored payPlanStoredNow=Save(ApiOperations.SaveDynamicPayPlan,payPlanToSave,body,funcAsk,payPlanStored => {
+				List<string> listChanged=GetProductionChanged(payPlanToSave,payPlanStored);
+				listChanged.AddRange(GetOverridesChanged(payPlanToSave,payPlanStored));
+				return (listChanged.Count==0,listChanged);
 			});
+			TakeLinks(payPlanToSave.ListLinks,payPlanStoredNow.ListLinks);
+			return payPlanStoredNow;
+		}
+
+		///<summary>listLinks: the window's, which its list of the production has too. A stored link is taken once, by what it is of.</summary>
+		private static void TakeLinks(List<PayPlanLink> listLinks,List<PayPlanLink> listLinksStored) {
+			List<PayPlanLink> listLinksNew=listLinksStored.FindAll(x => !listLinks.Exists(y => y.PayPlanLinkNum==x.PayPlanLinkNum));
+			foreach(PayPlanLink payPlanLink in listLinks.FindAll(x => x.PayPlanLinkNum==0)) {
+				PayPlanLink? payPlanLinkStored=listLinksNew.Find(x => x.LinkType==payPlanLink.LinkType && x.FKey==payPlanLink.FKey);
+				if(payPlanLinkStored==null) {
+					continue;//the next save says that it is not there
+				}
+				listLinksNew.Remove(payPlanLinkStored);
+				payPlanLink.PayPlanLinkNum=payPlanLinkStored.PayPlanLinkNum;
+				payPlanLink.PayPlanNum=payPlanLinkStored.PayPlanNum;
+				payPlanLink.SecDateTEntry=payPlanLinkStored.SecDateTEntry;
+			}
+		}
+
+		///<summary>The window takes production off only by RemoveProduction, after which its list is without it: a stored link that it does not have was added by somebody else, and would be deleted, and one that it has and is
+		///not stored was taken off by somebody else, and would come back.</summary>
+		private static List<string> GetProductionChanged(PayPlanToSave payPlanToSave,PayPlanStored payPlanStored) {
+			List<string> listChanged=payPlanToSave.ListLinks.FindAll(x => x.PayPlanLinkNum!=0 && !payPlanStored.ListLinks.Exists(y => y.PayPlanLinkNum==x.PayPlanLinkNum))
+				.ConvertAll(x => GetProductionText(payPlanToSave,x)+": "+Lans.g(LAN,"taken off the plan"));
+			if(payPlanStored.ListLinks.Exists(x => !payPlanToSave.ListLinks.Exists(y => y.PayPlanLinkNum==x.PayPlanLinkNum))) {
+				listChanged.Add(Lans.g(LAN,"Production")+": "+Lans.g(LAN,"added to the plan"));
+			}
+			return listChanged;
+		}
+
+		private static string GetProductionText(PayPlanToSave payPlanToSave,PayPlanLink payPlanLink) {
+			string text=payPlanToSave.FuncDescribe(payPlanLink);
+			return text=="" ? Lans.g(LAN,"Production") : text;
+		}
+
+		///<summary>The overridden amounts that are stored otherwise than the window read them, and than it saves now, in words for staff. Refused also when only somebody else changed one: the total, the schedule and what
+		///is signed in the window were made with the amount that it shows.</summary>
+		private static List<string> GetOverridesChanged(PayPlanToSave payPlanToSave,PayPlanStored payPlanStored) {
+			List<string> listChanged=new List<string>();
+			foreach(PayPlanLink payPlanLinkStored in payPlanStored.ListLinks) {
+				PayPlanLink? payPlanLink=payPlanToSave.ListLinks.Find(x => x.PayPlanLinkNum==payPlanLinkStored.PayPlanLinkNum);
+				if(payPlanLink==null || !payPlanToSave.DictOverridesRead.TryGetValue(payPlanLinkStored.PayPlanLinkNum,out double amountRead)
+					|| CompareDouble.IsEqual(payPlanLinkStored.AmountOverride,amountRead) || CompareDouble.IsEqual(payPlanLinkStored.AmountOverride,payPlanLink.AmountOverride))
+				{
+					continue;
+				}
+				listChanged.Add(GetProductionText(payPlanToSave,payPlanLink)+", "+string.Format(Lans.g(LAN,"Amount Override: {0} now, {1} in this window"),payPlanLinkStored.AmountOverride.ToStringNetFx("n"),payPlanLink.AmountOverride.ToStringNetFx("n")));
+			}
+			return listChanged;
 		}
 
 		private static JsonObject ToTerms(PayPlanToSave payPlanToSave) {
@@ -170,14 +249,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return body;
 		}
 
-		///<summary>funcIsUnchanged: whether the stored charges or links are the ones the window read.</summary>
-		private static PayPlanStored Save(ApiOperation apiOperation,PayPlanToSave payPlanToSave,JsonObject body,Func<ApiQuestion,string?>? funcAsk,Func<PayPlanStored,bool> funcIsUnchanged) {
+		///<summary>funcCompare: whether the stored charges or links are the ones the window read, and what is another now, in words for staff, where there are some.</summary>
+		private static PayPlanStored Save(ApiOperation apiOperation,PayPlanToSave payPlanToSave,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
+			Func<PayPlanStored,(bool isUnchanged,List<string> listChanged)> funcCompare)
+		{
 			PayPlan? payPlanOld=payPlanToSave.PayPlanOld;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlanToSave.PayPlanCur,apiOperation,body,funcAsk,null,
 				payPlanOld==null ? (Func<string>?)null : () => {
 					(PayPlanStored payPlanStored,string eTag)=Read(payPlanOld.PayPlanNum);
-					if(LedgerCalls.GetChanged(payPlanStored.PayPlanCur,payPlanOld).Count>0 || !funcIsUnchanged(payPlanStored)) {
-						throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
+					(bool isUnchanged,List<string> listChanged)=funcCompare(payPlanStored);
+					if(LedgerCalls.GetChanged(payPlanStored.PayPlanCur,payPlanOld).Count>0 || !isUnchanged) {
+						throw SetupListCalls.MakeChangedElsewhere(apiOperation,What,listChanged);
 					}
 					return eTag;
 				},isCreating:payPlanOld==null,what:What,eTagShown:payPlanOld==null ? "" : payPlanToSave.ETagShown).Value!;

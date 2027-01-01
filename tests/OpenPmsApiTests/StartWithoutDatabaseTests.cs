@@ -1,5 +1,5 @@
 ﻿// RD-9 (docs/port-notes/READS-RD9.md, section 8; docs/specs/api-reads.md, 10): the program's start without a database, up to the lists of the user who signed in: no database settings are there, and the
-// guard refuses every question to a database. Off in this build. Synthetic data only.
+// guard refuses every question to a database. So the program starts since version 1.0. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -23,6 +23,7 @@ using Microsoft.Win32;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -37,17 +38,26 @@ namespace OpenPmsApi.Tests {
 		private FakeApiServer _server=null!;
 		private ApiTransport _transport=null!;
 		private Userod? _userodWas;
+		///<summary>The server answers nothing at all.</summary>
+		private volatile bool _isAway;
+		///<summary>Who is linked to the one Windows account.</summary>
+		private volatile string _userLinked="12 alpha";
 
 		///<summary>A domain with one account, and one password for it.</summary>
 		private sealed class Directory:IDomainDirectory {
 			public DirectoryAccountState State=DirectoryAccountState.Active;
+			public volatile bool IsAway;
+			public string GuidOfDomain=GUID;
+			public string DomainOfUser="DC=example,DC=local";
+			///<summary>What the question about the account throws; null: it is answered.</summary>
+			public Exception? ExceptionOfState;
 
 			public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) {
 				return new DirectoryReply(accountName==Environment.UserName && password==PASSWORD ? DirectoryAnswer.Right : DirectoryAnswer.Wrong);
 			}
 
 			public DirectoryAccountState GetAccountState(string ldapPath,string accountName) {
-				return State;
+				return ExceptionOfState==null ? State : throw ExceptionOfState;
 			}
 
 			public List<DirectoryAccount> GetAccounts(string ldapPath) {
@@ -55,7 +65,10 @@ namespace OpenPmsApi.Tests {
 			}
 
 			public string GetDomainObjectGuid(string ldapPath) {
-				return GUID;
+				if(IsAway) {
+					throw new InvalidOperationException("The server is not operational.");
+				}
+				return GuidOfDomain;
 			}
 
 			public string GetDistinguishedName(string ldapPath) {
@@ -63,7 +76,7 @@ namespace OpenPmsApi.Tests {
 			}
 
 			public string GetDefaultNamingContext() {
-				return "DC=example,DC=local";
+				return DomainOfUser;
 			}
 		}
 
@@ -95,6 +108,7 @@ namespace OpenPmsApi.Tests {
 			ApiConnection.TransportOverride=null;
 			DomainLogin.Directory=null;
 			DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			StartAgainL.FuncShowOverride=null;
 			ApiLists.ForgetUser();
 			ListsStandIn.SwitchOff();
 			_transport.Dispose();
@@ -103,6 +117,9 @@ namespace OpenPmsApi.Tests {
 
 		private FakeRawAnswer? Answer(RecordedRequest recordedRequest) {
 			string path=recordedRequest.PathAndQuery;
+			if(_isAway) {
+				return new FakeRawAnswer { Status=503 };
+			}
 			object value;
 			if(path.EndsWith("/auth/signinscreen")) {
 				value=new AuthSignInScreen { IsBadgeAlone=false,Users=new List<AuthSignInScreenUser> { new AuthSignInScreenUser { UserNum=12,UserName="alpha" },new AuthSignInScreenUser { UserNum=15,UserName="zeta" } } };
@@ -111,7 +128,8 @@ namespace OpenPmsApi.Tests {
 				value=new AuthDirectory { Enabled=true,IsUsable=true,Path="LDAP://DC=example,DC=local",DomainObjectGuid=GUID,Unusable="" };
 			}
 			else if(path.Contains("/auth/directory")) {
-				List<AuthDirectoryUser> listUsers=new List<AuthDirectoryUser> { new AuthDirectoryUser { UserNum=12,UserName="alpha",DisplayName="alpha" } };
+				string[] arrayLinked=_userLinked.Split(' ');
+				List<AuthDirectoryUser> listUsers=new List<AuthDirectoryUser> { new AuthDirectoryUser { UserNum=long.Parse(arrayLinked[0]),UserName=arrayLinked[1],DisplayName=arrayLinked[1] } };
 				value=path.EndsWith("/Attempts") ? (object)new AuthDirectoryAttempt { Outcome="Recorded",Items=listUsers } : new AuthDirectoryUsers { Account=Environment.UserName,Items=listUsers };
 			}
 			else {
@@ -150,6 +168,42 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",Get("Sample Cat"),"Somebody else: the log-on window.");
 			dictUserNames.Clear();
 			Assert.AreEqual("",Get("Sample Ann"),"An account that is linked to nobody.");
+		}
+
+		///<summary>Whenever the start signs nobody in without asking, the log has one line with the step and the reason. It had none, and nobody could say why the log-on window came. No name in it.</summary>
+		[TestMethod]
+		public void WhyNobodyIsSignedInWithoutAsking_IsAlwaysInTheLog() {
+			const string TEXT="RD-9: the start signs nobody in without asking: ";
+			const string NAME="Sample account";
+			foreach((string expected,Action action,string domainUserFromCmd,string userName) in new (string,Action,string,string)[] {
+				("",() => { },"",""),
+				("the identifier of the domain at the login path could not be read: InvalidOperationException 0x80131509.",() => _directory.IsAway=true,"",""),
+				("the stored identifier of the domain is another one than the domain's.",() => _directory.GuidOfDomain="5f0c2a7e-1111-4c3b-9d2e-000000000002","",""),
+				("the domain at the login path gives no identifier.",() => _directory.GuidOfDomain="","",""),
+				("the login path is of another domain than the Windows user.",() => _directory.DomainOfUser="DC=other,DC=local","",""),
+				("the domain of the Windows user is not known.",() => _directory.DomainOfUser="","",""),
+				("the command line names another Windows account.",() => { },GUID+"\\"+NAME,""),
+				("the user named on the command line is none of the Windows account's.",() => { },"",NAME),
+				("the state of the Windows account is LockedOut.",() => _directory.State=DirectoryAccountState.LockedOut,"",""),
+				("the state of the Windows account is NoAnswer: TargetInvocationException 0x80131604, in it COMException 0x8007203A.",
+					() => _directory.ExceptionOfState=new TargetInvocationException(NAME,new System.Runtime.InteropServices.COMException(NAME,unchecked((int)0x8007203A))),"",""),
+			}) {
+				_directory.IsAway=false;
+				_directory.GuidOfDomain=GUID;
+				_directory.DomainOfUser="DC=example,DC=local";
+				_directory.State=DirectoryAccountState.Active;
+				_directory.ExceptionOfState=null;
+				action();
+				List<string> listLines=new List<string>();
+				List<KeyValuePair<long,string>> listUserNames=StartWithoutDatabase.GetUsersOfWindowsAccount(domainUserFromCmd,userName,listLines.Add);
+				Assert.AreEqual(expected=="" ? 1 : 0,listUserNames.Count,expected);
+				Assert.AreEqual(expected=="" ? "" : TEXT+expected,string.Join("\r\n",listLines));
+			}
+			_isAway=true;
+			List<string> listLinesAway=new List<string>();
+			Assert.AreEqual(0,StartWithoutDatabase.GetUsersOfWindowsAccount("","",listLinesAway.Add).Count);
+			StringAssert.StartsWith(listLinesAway.Single(),TEXT+"the users of the Windows account could not be read: ");
+			StringAssert.Contains(listLinesAway.Single(),"status=503");
 		}
 
 		///<summary>RD-9: the image folder is known after the sign-in, when the plug-ins are loaded: a newer copy goes beside the program under its versioned name, which the next start takes.</summary>
@@ -322,6 +376,42 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The log-on window's words, and what is wrong with the places of its parts: a text that is cut, one part over another, or a window smaller than it was designed.</summary>
+		private static (string texts,string problems) ReadLogOnWindow(Form form) {
+			OpenPmsDental.UI.CheckBox checkAccount=WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkUseDomainLogin");
+			Label label1=WindowRig.Get<Label>(form,"label1");
+			Label label2=WindowRig.Get<Label>(form,"label2");
+			List<string> listProblems=new List<string>();
+			void Check(string when) {
+				foreach(Label label in new[] { label1,label2 }) {
+					if(TextRenderer.MeasureText(label.Text,label.Font).Width>label.Width) {
+						listProblems.Add(when+": \""+label.Text+"\" is cut");
+					}
+				}
+				if(TextRenderer.MeasureText(checkAccount.Text,checkAccount.Font).Width+checkAccount.Height>checkAccount.Width) {
+					listProblems.Add(when+": \""+checkAccount.Text+"\" is cut");
+				}
+				Control[] arrayControls=new[] { "label1","label2","textPassword","listUser","textUser","textFilterName","labelFilterName","labelSwipeBadge","checkUseDomainLogin","butOK" }
+					.Select(x => WindowRig.Get<Control>(form,x)).Where(x => x.Visible).ToArray();
+				foreach(Control control in arrayControls) {
+					if(control.Left<0 || control.Right>control.Parent!.ClientSize.Width) {
+						listProblems.Add(when+": "+control.Name+" is outside");
+					}
+					listProblems.AddRange(arrayControls.Where(x => x!=control && x.Bounds.IntersectsWith(control.Bounds)).Select(x => when+": "+control.Name+" over "+x.Name));
+				}
+			}
+			if(form.ClientSize.Width<532*form.DeviceDpi/96) {
+				listProblems.Add("The window is narrower than designed.");
+			}
+			Check("list");
+			string texts=label1.Text+", "+label2.Text+", "+checkAccount.Text;
+			checkAccount.Checked=true;
+			Check("account");
+			texts+="; ticked: "+label1.Text;
+			checkAccount.Checked=false;
+			return (texts,string.Join("\r\n",listProblems));
+		}
+
 		private JsonElement GetSessionAsked() {
 			RecordedRequest recordedRequest=_server.GetRequests().Single(x => x.Method=="POST" && x.PathAndQuery.EndsWith("/auth/sessions"));
 			return JsonDocument.Parse(recordedRequest.Body).RootElement;
@@ -345,11 +435,14 @@ namespace OpenPmsApi.Tests {
 			_directory.State=DirectoryAccountState.Off;//whoever runs the program is not signed in by themselves
 			int countTries=0;
 			bool isKept=false;
+			string textsShown="";
+			string problems="";
 			(List<string> windows,List<string> messages)=Start(form => {
 				if(!(form is FormLogOn)) {
 					return false;
 				}
 				form.BeginInvoke(new Action(() => {
+					(textsShown,problems)=ReadLogOnWindow(form);
 					WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listUser").SelectedIndex=0;
 					System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=20 };
 					timer.Tick+=(sender,e) => {
@@ -373,11 +466,252 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,windows.Count(x => x==nameof(FormLogOn)));
 			Assert.IsFalse(messages.Any(x => x.Contains("Exception")),string.Join(" | ",messages));
 			Assert.AreEqual(1,messages.Count(x => x.Contains("The name or the password is wrong")),string.Join(" | ",messages));
+			Assert.AreEqual(1,messages.Count(x => x.Contains("the password that you use to sign in to Windows, not your old Open PMS password")),string.Join(" | ",messages));
+			Assert.AreEqual("User, Windows password, Type my Windows account; ticked: Windows account",textsShown);
+			Assert.AreEqual("",problems);
 			Assert.AreEqual(3,Security.CurUser.ProvNum);
 			Assert.AreEqual("Directory",GetSessionAsked().GetProperty("AuthMethod").GetString());
 			Assert.IsFalse(_server.GetRequests().Any(x => x.GetAllText().Contains(PASSWORD)),"No password reaches the API.");
 			Assert.AreEqual(2,_server.GetRequests().Count(x => x.PathAndQuery.EndsWith("/Attempts")),"Both attempts are counted.");
 		}
+
+		#region Nobody is left without a way on
+		///<summary>With the schedule read through the API, as in the release, and a folder of its own for the copy.</summary>
+		private static void WithCopy(bool isForWindowsUser,Action action) {
+			string folder=Path.Combine(Path.GetTempPath(),"opms-startcopy-"+Guid.NewGuid().ToString("N"));
+			ScheduleCopyFiles.FolderOverride=folder;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.ReferenceData || x==ApiArea.Appointments;
+			try {
+				ScheduleCopies.GetStore().Write(AppointmentsModuleTests.MakeCopy(12,DateTime.Today,isForWindowsUser),DateTime.Today);
+				action();
+			}
+			finally {
+				ScheduleCopyFiles.FolderOverride=null;
+				if(System.IO.Directory.Exists(folder)) {
+					System.IO.Directory.Delete(folder,recursive:true);
+				}
+			}
+		}
+
+		///<summary>The server is away in the morning: the copy stands beside Retry, for the Windows user it was made for and nobody else, and Retry goes on to the sign-in.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheStartWithoutAnAnswer_OffersTheCopyOfTheSchedule_BesideRetry() {
+			foreach(bool isForWindowsUser in new[] { true,false }) {
+				WithCopy(isForWindowsUser,() => {
+					bool isAnswering=false;
+					ApiConnection.ProgramGateCur=MakeGate(() => isAnswering ? Current() : throw new ApiUnavailableException("getProgramStatus","The OpenPMS API is not available right now."));
+					_isAway=true;//the copy's window looks whether it is back
+					List<string> listAsked=new List<string>();
+					StartAgainL.FuncShowOverride=(text,arrayLabels) => {
+						listAsked.Add(text+" ["+(arrayLabels==null ? "" : string.Join("|",arrayLabels))+"]");
+						if(arrayLabels!=null && listAsked.Count==1) {
+							return DialogResult.No;//the copy
+						}
+						isAnswering=true;
+						_isAway=false;
+						return arrayLabels==null ? DialogResult.Retry : DialogResult.Yes;
+					};
+					(List<string> windows,List<string> messages)=Start();
+					Assert.IsFalse(messages.Any(x => x.Contains("Exception")),string.Join(" | ",messages));
+					Assert.AreEqual(isForWindowsUser ? 2 : 1,listAsked.Count,"Asked again after the copy was closed.");
+					Assert.IsTrue(listAsked.All(x => x.StartsWith("The OpenPMS API is not available right now.",StringComparison.Ordinal)),listAsked[0]);
+					Assert.AreEqual(isForWindowsUser,listAsked[0].Contains("["+StartAgainL.TextRetry+"|Show the Copy of ",StringComparison.Ordinal),listAsked[0]);
+					Assert.AreEqual(isForWindowsUser,listAsked[0].Contains("a copy of your schedule",StringComparison.Ordinal),listAsked[0]);
+					Assert.AreEqual(isForWindowsUser ? 1 : 0,windows.Count(x => x==nameof(FormScheduleCopy)),string.Join(", ",windows));
+					Assert.AreEqual(12,Security.CurUser.UserNum,"Retry goes on.");
+				});
+				ApiLists.GetErrorOfUser(isWait:true);
+				ApiConnection.EndSession();
+				Security.CurUser=null;
+				Security.IsUserLoggedIn=false;
+			}
+		}
+
+		///<summary>After a log-off, also the automatic one, with the server or the domain away: the log-on window offers the copy. It must not ask the service for what it needs to say so.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheLogOnWindow_OffersTheCopy_AlsoWithWindowsAccountsOnly() {
+			SignInSource.Get().Open();//the program had started
+			foreach((bool isAway,bool isDomainAway,bool isForWindowsUser,bool isOffered) in new[] { (true,false,true,true),(false,true,true,true),(false,false,true,false),(true,false,false,false) }) {
+				string what="server away "+isAway+", domain away "+isDomainAway+", for this Windows user "+isForWindowsUser;
+				WithCopy(isForWindowsUser,() => {
+					_isAway=isAway;
+					_directory.IsAway=isDomainAway;
+					_server.ClearRequests();
+					string[] arrayRefusals=Array.Empty<string>();
+					try {
+						WindowRig.Run(() => {
+							WindowsFormsSynchronizationContext.AutoInstall=false;
+							SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+							using DatabaseGuard.Scope scope=DatabaseGuard.On();
+							using FormLogOn formLogOn=new FormLogOn(doClearCaches:true) { StartPosition=FormStartPosition.Manual,Location=new System.Drawing.Point(-6000,0),ShowInTaskbar=false };
+							formLogOn.Show();
+							Control butScheduleCopy=WindowRig.Get<Control>(formLogOn,"butScheduleCopy");
+							DateTime dateTimeEnd=DateTime.Now.AddSeconds(isOffered ? 30 : 2);
+							while(DateTime.Now<dateTimeEnd && !butScheduleCopy.Visible) {
+								Application.DoEvents();
+								Thread.Sleep(5);
+							}
+							Assert.AreEqual(isOffered,butScheduleCopy.Visible,what);
+							formLogOn.Close();
+							arrayRefusals=scope.Refusals;
+						});
+					}
+					finally {
+						_isAway=false;
+						_directory.IsAway=false;
+					}
+					Assert.AreEqual("",string.Join("\r\n",arrayRefusals),"Something asked a database: "+what);
+					if(isAway) {
+						Assert.IsFalse(_server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/auth/directory",StringComparison.Ordinal)),"Not asked where the domain is while the service is away: "+what);
+					}
+				});
+			}
+		}
+
+		///<summary>The Windows user is signed in without being asked, and the service gives them no session. The window says why, and the newest reason after Retry; somebody else can sign in from there.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARefusedSession_AtTheStart_LetsSomebodyElseLogOn() {
+			_lists.FuncAnswer=x => {
+				ApiConnection.GetSession();//as the service's lists, which come only with a session
+				return x;
+			};
+			_server.RefuseSessionsCode="client_not_trusted_for_users";
+			int step=0;
+			string textOther="";
+			string textFirst="";
+			string textAfterRetry="";
+			(List<string> windows,List<string> messages)=Start(form => {
+				if(!(form is FormConnectionLost) && !(form is FormLogOn)) {
+					return false;
+				}
+				System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=20 };
+				timer.Tick+=(sender,e) => {
+					if(!form.Visible) {
+						timer.Dispose();
+						return;
+					}
+					if(form is FormLogOn) {
+						if(step!=2 || !WindowRig.Get<Control>(form,"butOK").Enabled) {
+							return;
+						}
+						step=3;
+						WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listUser").SelectedIndex=1;
+						WindowRig.Get<Control>(form,"textPassword").Text=PASSWORD;
+						WindowRig.Call(form,"butOK_Click");
+						return;
+					}
+					Control labelErrMsg=WindowRig.Get<Control>(form,"labelErrMsg");
+					if(step==0) {
+						step=1;
+						textFirst=labelErrMsg.Text;
+						_server.RefuseSessionsCode="";
+						_server.LockedSeconds=240;
+						WindowRig.Call(form,"butRetry_Click");
+						return;
+					}
+					if(step==1 && WindowRig.Get<Control>(form,"butRetry").Enabled) {
+						step=2;
+						textAfterRetry=labelErrMsg.Text;
+						textOther=WindowRig.Get<Control>(form,"butOther").Visible+" "+WindowRig.Get<Control>(form,"butOther").Text;
+						_server.LockedSeconds=0;
+						_userLinked="15 zeta";
+						WindowRig.Call(form,"butOther_Click");
+					}
+				};
+				timer.Start();
+				return true;
+			});
+			Assert.IsFalse(messages.Any(x => x.Contains("Exception")),string.Join(" | ",messages));
+			Assert.AreEqual(3,step,string.Join(" | ",messages));
+			Assert.AreEqual("True Log On as Somebody Else",textOther);
+			StringAssert.Contains(textFirst,"has not registered this computer's certificate");
+			StringAssert.Contains(textAfterRetry,"Your user is locked until about","The newest reason, not the first one.");
+			StringAssert.EndsWith(textAfterRetry,"or let somebody else log on.","The start's own words.");
+			CollectionAssert.AreEqual(new[] { nameof(FormConnectionLost),nameof(FormLogOn) },windows.Where(x => x==nameof(FormConnectionLost) || x==nameof(FormLogOn)).ToArray());
+			Assert.AreEqual(15,Security.CurUser.UserNum);
+			Assert.IsTrue(Security.IsUserLoggedIn);
+		}
+
+		///<summary>Change User with a typed Windows account while the server is away says so, and the window goes on; with the server back the same button signs them in.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ChangeUser_WithATypedAccount_WhileTheServerIsAway_SaysSo() {
+			SignInSource.Get().Open();
+			Userod? userodPicked=null;
+			bool isDomainAuthenticated=false;
+			List<string> listMessages=WindowRig.Run(() => {
+				WindowsFormsSynchronizationContext.AutoInstall=false;
+				SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+				_isAway=true;
+				using FormLogOn formLogOn=new FormLogOn(isSimpleSwitch:true) { StartPosition=FormStartPosition.Manual,Location=new System.Drawing.Point(-6000,0),ShowInTaskbar=false };
+				formLogOn.Show();
+				void Press() {
+					WindowRig.Get<Control>(formLogOn,"textUser").Text=Environment.UserName;
+					WindowRig.Get<Control>(formLogOn,"textPassword").Text=PASSWORD;
+					WindowRig.Call(formLogOn,"butOK_Click");
+					DateTime dateTimeEnd=DateTime.Now.AddSeconds(60);
+					while(DateTime.Now<dateTimeEnd && !WindowRig.Get<Control>(formLogOn,"butOK").Enabled) {
+						Application.DoEvents();
+						Thread.Sleep(5);
+					}
+				}
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formLogOn,"checkUseDomainLogin").Checked=true;
+				Press();
+				Assert.IsNull(formLogOn.UserodSimpleSwitch);
+				_isAway=false;
+				Press();
+				userodPicked=formLogOn.UserodSimpleSwitch;
+				isDomainAuthenticated=formLogOn.IsDomainAuthenticated;
+			});
+			Assert.IsTrue(listMessages.Count>=2,"When it opened, and at OK: "+string.Join(" | ",listMessages));
+			Assert.IsFalse(listMessages.Any(x => x.Contains("Exception")),string.Join(" | ",listMessages));
+			Assert.AreEqual(12,userodPicked?.UserNum);
+			Assert.IsTrue(isDomainAuthenticated);
+		}
+
+		///<summary>Without a database the program starts none of its Windows services: the HL7 service refuses to run, and the updater starts with Windows, but for the moments when its setup replaces its files.</summary>
+		[TestMethod]
+		public void TheProgramsServices_AreNotStartedWithoutADatabase() {
+			string source=File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Main Modules","FormOpenDental.cs")).Replace("\r","");
+			Assert.AreEqual(1,source.Split("BeginODServiceStarterThread();").Length-1);
+			StringAssert.Contains(source,"if(!isWithoutDatabase) {\n\t\t\t\tBeginODServiceStarterThread();");
+		}
+
+		///<summary>IsSilentUpdate=true ended as if a word were missing on the command line (104), or as if the server were away (106). It has a code of its own, before any of the database's words are asked for.</summary>
+		[TestMethod]
+		public void ASilentUpdate_IsRefusedWithItsReason() {
+			Assert.IsTrue(StartWithoutDatabase.IsOn);
+			StringAssert.Contains(StartWithoutDatabase.GetRefusalOfSilentUpdate(),"IsSilentUpdate=true is not used any more");
+			StartWithoutDatabase.FuncIsOnOverride=() => false;
+			try {
+				Assert.AreEqual("",StartWithoutDatabase.GetRefusalOfSilentUpdate(),"With a database it goes on as before.");
+			}
+			finally {
+				StartWithoutDatabase.FuncIsOnOverride=null;
+			}
+			string source=File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Main Modules","FormOpenDental.cs"));
+			int refused=source.IndexOf("if(isSilentUpdate && RefuseSilentUpdate())",StringComparison.Ordinal);
+			Assert.IsTrue(refused>0 && refused<source.IndexOf("ExitCode=104;",StringComparison.Ordinal));
+			Assert.AreEqual(182,StartWithoutDatabase.EXIT_CODE_SILENT_UPDATE,"The guide names it.");
+		}
+
+		///<summary>The guides name the buttons as they are, for each way that the tests above go.</summary>
+		[TestMethod]
+		public void TheGuides_NameTheseWays() {
+			string Read(string name) => File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"docs","how-to",name));
+			string guideCopy=Read("schedule-copy.md");
+			string buttonCopy=ScheduleCopyTexts.GetButton(DateTime.Today.AddHours(10),DateTime.Today).Substring(0,"Show the Copy of".Length);
+			StringAssert.Contains(guideCopy,"**"+buttonCopy+"**");
+			StringAssert.Contains(guideCopy,"**"+StartAgainL.TextRetry+"**");
+			string guideAway=Read("when-the-server-is-away.md");
+			StringAssert.Contains(guideAway,"**"+buttonCopy+"**");
+			StringAssert.Contains(guideAway,"**"+StartAgainL.TextRetry+"**");
+			StringAssert.Contains(Read("sign-in.md"),"**Log On as Somebody Else**");
+		}
+		#endregion Nobody is left without a way on
 
 		#region The published release
 		///<summary>The service's two operations for a release, as an updater asks them.</summary>
@@ -432,6 +766,10 @@ namespace OpenPmsApi.Tests {
 				using(DatabaseGuard.Scope scope=DatabaseGuard.On()) {
 					Assert.AreEqual("0.7",ForkReleases.GetPublishedManifest(out string error)?.ReleaseVersion,error);
 					Assert.AreEqual(ReleaseSigning.ComputeFingerprint(arrayKey),ReleaseKeys.GetPublishedKeyRow()!.Fingerprint);
+					//This computer trusts no key, or not this test's: with signed releases only, as in this build, nothing is downloaded.
+					Assert.AreNotEqual("",ForkReleases.DownloadAndVerify(folderDownload).CodeRefused);
+					Assert.IsFalse(System.IO.Directory.Exists(folderDownload));
+					SignedReleasesOnly.FuncIsOnOverride=() => false;
 					ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(folderDownload);
 					Assert.IsTrue(releaseDownloadResult.IsOk,string.Join(" ",releaseDownloadResult.ListProblems));
 					Assert.AreEqual(0,scope.Refusals.Length);
@@ -444,6 +782,7 @@ namespace OpenPmsApi.Tests {
 				Assert.Throws<IOException>(() => ForkReleases.GetPublishedManifest(out _),"Never the database in its place.");
 			}
 			finally {
+				SignedReleasesOnly.FuncIsOnOverride=null;
 				ReleaseFromApi.FuncOpenOverride=null;
 				ReleaseFromApi.Forget();
 				System.IO.Directory.Delete(folder,true);

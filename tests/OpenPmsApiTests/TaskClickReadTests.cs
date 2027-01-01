@@ -146,6 +146,18 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /tasklists/Tree");
 		}
 
+		///<summary>Workflow, New job and Edit job: the field that names a task list. It asked the database, which a computer without one answered by ending the program.</summary>
+		[TestMethod]
+		public void TheTaskListsOfAWorkflowJob_AreAskedOfTheApi() {
+			ServeTree();
+			using DataConnectionBase.DatabaseGuard.Scope scope=DataConnectionBase.DatabaseGuard.On();
+			List<KeyValuePair<long,string>> listChoices=(List<KeyValuePair<long,string>>)typeof(OpenPmsDental.FormOpenDental).GetMethod("GetWorkflowChoices",BindingFlags.Static|BindingFlags.NonPublic)!
+				.Invoke(null,new object[] { B.Api.Workflow.WorkflowReferenceKind.TaskList })!;
+			Assert.AreEqual("3 Office,12 Front desk,15 Recalls,20 One,21 Other",string.Join(",",listChoices.Select(x => x.Key+" "+x.Value)));
+			_kit.AssertRequests("GET /tasklists/Tree");
+			Assert.AreEqual(0,scope.Refusals.Length);
+		}
+
 		///<summary>As TaskLists.IsAncestor, which asks the database for one list after the other: not above itself, and lists that are each other's parent have an end.</summary>
 		[TestMethod]
 		public void AListIsAbove_OnlyThoseBelowIt() {
@@ -182,6 +194,33 @@ namespace OpenPmsApi.Tests {
 				formTaskEdit.GetType().GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
 				return Task.CompletedTask;
 			});
+		}
+
+		///<summary>The task's window goes to its patient as it closes. With the server away the exception kept it open, at every try, and the main window with it.</summary>
+		[TestMethod]
+		public void GoTo_WithTheServerAway_ClosesTheTask() {
+			FieldInfo fieldInfo=typeof(FormOpenDental).GetField("_formOpenDentalSingleton",BindingFlags.Static|BindingFlags.NonPublic)!;
+			object? formOpenDentalBefore=fieldInfo.GetValue(null);
+			object formOpenDental=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental));
+			GC.SuppressFinalize(formOpenDental);
+			fieldInfo.SetValue(null,formOpenDental);//it asks for the patient first, and nothing else
+			try {
+				ApiSendAsyncTests.RunInWindow(form => {
+					using UserControlTasks userControlTasks=new UserControlTasks();
+					using FormTaskEdit formTaskEdit=new FormTaskEdit(MakeTask(31)) { TaskObjectTypeGoTo=B.TaskObjectType.Patient,KeyNumGoTo=6 };
+					_kit.Server.FuncRaw=x => new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+						Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TasksCommlog || x==ApiArea.Patients;
+					Assert.Throws<ApiException>(() => FormOpenDental.S_TaskGoTo(B.TaskObjectType.Patient,6));
+					System.ComponentModel.CancelEventArgs cancelEventArgs=new System.ComponentModel.CancelEventArgs();
+					userControlTasks.TaskGoToEvent(formTaskEdit,cancelEventArgs);
+					Assert.IsFalse(cancelEventArgs.Cancel);
+					return Task.CompletedTask;
+				});
+			}
+			finally {
+				fieldInfo.SetValue(null,formOpenDentalBefore);
+			}
 		}
 
 		///<summary>Go To of a task whose patient is gone ended in an error.</summary>

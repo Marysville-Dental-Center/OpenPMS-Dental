@@ -7,7 +7,6 @@ schedule it, with an urgency and the provider's needs. The release is part of th
 
 ## Before you start
 
-- The computer has the OpenPMS API's address ([set up the OpenPMS API](set-up-the-openpms-api.md)); without it, nothing here is shown.
 - The API offers scheduling releases. If it does not, the Scheduling tab says so and cannot be changed.
 - Releasing needs the **Appointment Create** permission.
 
@@ -51,7 +50,7 @@ A provider who releases much the same way each time keeps defaults: the operator
 Thursday) and how many days out a release stays open. A release made without operatories, times or a latest date takes them, whether
 it is made by hand or by an automatic rule. The provider has one set of defaults.
 
-1. Open **Lists** > **Providers**, select the provider and click **Edit**. With an OpenPMS API address the window has an **Online
+1. Open **Lists** > **Providers**, select the provider and click **Edit**. The window has an **Online
    Scheduling** tab.
 2. Choose the **Operatories**, type the **Times** one per line, the days then the hours (`Mo-Th 08:00-12:00`, `Fr 08:00-11:00`; no days
    for every day; empty for any time), and the **Latest date** in days (blank: the rule set's).

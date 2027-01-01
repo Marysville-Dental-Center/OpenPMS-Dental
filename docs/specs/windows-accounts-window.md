@@ -1,6 +1,6 @@
 # Windows Accounts: every user with their Windows account, in one window
 
-Status (2026-12-27): design; the gallery has not been approved yet. Part of [signing in with Windows accounts only](api-reads.md#85-the-first-sign-in-and-the-day-of-the-change), steps 3 and 4 of 8.5
+Status: built, in version 1.0; its gallery is [approved](../decisions/owner-questions.md). Part of [signing in with Windows accounts only](api-reads.md#85-the-first-sign-in-and-the-day-of-the-change), steps 3 and 4 of 8.5
 ([port note](../port-notes/SIGNIN-1.md)). For administrators: [Link users to their Windows accounts](../how-to/link-users-to-windows-accounts.md).
 
 **The job.** Before a practice signs in with Windows accounts only, an administrator sees to it that each person's user is linked to their account, and that the link works. Later the same window answers "who has no account yet?" and

@@ -41,7 +41,7 @@ namespace ImagingTests {
 			Assert.IsNull(PathInside.GetFilePath(null,"a.jpg"));
 		}
 
-		///<summary>Letters, images of sheets and claim forms, the wiki: a person may keep them in a folder of their own under the program's.</summary>
+		///<summary>Letters, images of sheets and claim forms, e-mails: a person may keep them in a folder of their own under the program's.</summary>
 		[TestMethod]
 		public void GetPathBelow_TakesFoldersOfTheirOwn() {
 			foreach(string name in ArrayNames.Concat(new[] { "sub\\a.jpg","sub/a.jpg","A.rvg\\A0000012","A.rvg\\A0000012\\","MedLabHL7\\Processed\\in 1.txt" })) {

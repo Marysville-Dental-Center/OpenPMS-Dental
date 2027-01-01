@@ -39,6 +39,9 @@ namespace ApiTrialTests {
 		public List<string> FindChanged() {
 			Dictionary<string,string> dictChecksums=ReadChecksums();
 			List<string> listChanged=dictChecksums.Where(x => _dictChecksums[x.Key]!=x.Value).Select(x => x.Key).ToList();
+			if(RoutedConnection.IsReadsOn) {
+				listChanged.Remove("signalod");//a program that reads its lists through the API writes no signals (EventSignals)
+			}
 			_dictChecksums=dictChecksums;
 			return listChanged;
 		}

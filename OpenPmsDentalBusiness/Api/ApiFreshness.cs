@@ -100,10 +100,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public DateTimeOffset DateTime { get; }
 		///<summary>The screen has been asked for in vain for a while.</summary>
 		public bool IsUnanswered { get; }
+		///<summary>A save of this computer is done and not in what is shown: it could not be read since, or that takes longer than usual.</summary>
+		public bool IsOwnSaveMissing { get; }
 
-		public ApiShownAsOf(DateTimeOffset dateTime,bool isUnanswered) {
+		public ApiShownAsOf(DateTimeOffset dateTime,bool isUnanswered,bool isOwnSaveMissing=false) {
 			DateTime=dateTime;
 			IsUnanswered=isUnanswered;
+			IsOwnSaveMissing=isOwnSaveMissing;
 		}
 	}
 
@@ -144,6 +147,10 @@ namespace OpenPmsDentalBusiness.Api {
 		private DateTimeOffset _dateTimeRight;
 		///<summary>When the first of the questions began that have had no answer since the last one that was shown; null: none.</summary>
 		private long? _timestampUnanswered;
+		///<summary>Since when a save of this computer is missing on the screen; null: none is.</summary>
+		private long? _timestampOwnMissing;
+		///<summary>It is missing since a save of an OK that is still saving: the last of its saves brings the screen, or asks for it.</summary>
+		private bool _isOwnMissingInOk;
 
 		///<summary>Something that has to be on the screen: one for each series, and there one for the saves of this computer and one for all else. The highest number stands for the lower ones.</summary>
 		private sealed class Need {
@@ -182,7 +189,10 @@ namespace OpenPmsDentalBusiness.Api {
 					if(_asOfShown==null) {
 						return null;
 					}
-					return new ApiShownAsOf(_dateTimeRight,_timestampUnanswered!=null && _timeProvider.GetElapsedTime(_timestampUnanswered.Value)>=ApiStreamWatch.TellAfter);
+					//With its answer here already it only waits for the drawing, for example under a dialog.
+					bool isOwnSaveMissing=_timestampOwnMissing!=null && !_isOwnMissingInOk && !_listSaves.Any(x => x.IsScreenHere)
+						&& (_timestampUnanswered!=null || _timeProvider.GetElapsedTime(_timestampOwnMissing.Value)>=ApiStreamWatch.TellOwnSaveAfter);
+					return new ApiShownAsOf(_dateTimeRight,_timestampUnanswered!=null && _timeProvider.GetElapsedTime(_timestampUnanswered.Value)>=ApiStreamWatch.TellAfter,isOwnSaveMissing);
 				}
 			}
 		}
@@ -267,6 +277,13 @@ namespace OpenPmsDentalBusiness.Api {
 					_countFailures=0;
 				}
 				AddNeed(new Need { IsUrgent=isRefresh,IsWholeAsked=isRefresh });
+			}
+		}
+
+		///<summary>Somebody sees the screen again, for which nothing was asked meanwhile: what a save of this computer waits for begins now.</summary>
+		public void NoteSeenAgain() {
+			lock(_lock) {
+				NoteOwnAwaitedAnew();
 			}
 		}
 
@@ -357,7 +374,9 @@ namespace OpenPmsDentalBusiness.Api {
 					if(!_listSaves.Contains(call)) {
 						throw new InvalidOperationException("This is no save, or it has ended already.");
 					}
+					bool isFirst=_timestampOwnMissing==null;
 					NoteOwn(call,asOf);
+					_isOwnMissingInOk|=isFirst && _timestampOwnMissing!=null;
 					call.IsScreenHere=isScreenHere;
 				}
 			}
@@ -488,6 +507,10 @@ namespace OpenPmsDentalBusiness.Api {
 				if(!_listSaves.Remove(call)) {
 					throw new InvalidOperationException("This save has ended already.");
 				}
+				if(_isOwnMissingInOk && !_listSaves.Any(x => x.IsDone)) {
+					_isOwnMissingInOk=false;
+					NoteOwnAwaitedAnew();
+				}
 				return;
 			}
 			if(_callRead!=call) {
@@ -495,6 +518,12 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			_callRead=null;
 			_timestampReadEnded=_timeProvider.GetTimestamp();
+		}
+
+		private void NoteOwnAwaitedAnew() {
+			if(_timestampOwnMissing!=null) {
+				_timestampOwnMissing=_timeProvider.GetTimestamp();
+			}
 		}
 
 		private void NoteFailure() {
@@ -527,6 +556,9 @@ namespace OpenPmsDentalBusiness.Api {
 				return;
 			}
 			need.Order=++_order;
+			if(need.IsOwn) {
+				_timestampOwnMissing??=_timeProvider.GetTimestamp();
+			}
 			Need? needSame=_listNeeds.FirstOrDefault(x => x.Series==need.Series && x.IsOwn==need.IsOwn);
 			if(needSame==null) {
 				_listNeeds.Add(need);
@@ -584,6 +616,10 @@ namespace OpenPmsDentalBusiness.Api {
 			_timestampUnanswered=null;
 			_orderShown=call.Order;
 			_listNeeds.RemoveAll(x => x.IsMetBy(call,asOf));
+			if(!_listNeeds.Any(x => x.IsOwn)) {
+				_timestampOwnMissing=null;
+				_isOwnMissingInOk=false;
+			}
 			_countFailures=0;
 			NoteBehind(call,asOf);
 		}

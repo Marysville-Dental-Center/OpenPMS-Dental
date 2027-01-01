@@ -122,6 +122,26 @@ namespace BPAYTests {
 			Assert.IsFalse(ClaimPayments.HasAutoDeposit(claimPaymentInBooks),"With an accounting transaction.");
 		}
 
+		///<summary>A mistyped amount went into the deposit's box too, where staff can't type: corrected, it stayed there, and Save refused the payment for good.</summary>
+		[TestMethod]
+		public void AMistypedAmount_IsRefused_AndCorrected_IsSaved() {
+			long depositNum=NewDeposit(130);
+			AddPatientPayment(30,depositNum);
+			ClaimPayment claimPayment=NewCheck(100,depositNum);
+			List<string> listMessages=Edit(claimPayment,false,x => {
+				LedgerWindowRig.Get<Control>(x,"textNote").Text="Corrected";
+				LeaveAmountAndSave(x,"1O0.00");
+				Assert.AreEqual("",ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).Note,"Not saved.");
+				Assert.IsFalse((bool)LedgerWindowRig.Call(x,"IsCardAllowed")!,"No card is run with it.");
+				LeaveAmountAndSave(x,"100.00");
+			},GoOn);
+			string messages=string.Join("\n",listMessages);
+			Assert.AreEqual("Corrected",ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).Note,messages);
+			Assert.AreEqual(130,AmountOf(depositNum),0.001,messages);
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Please fix data entry errors first.")),messages);
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Please enter a valid amount.")),messages);
+		}
+
 		///<summary>A check of 100.00 with patient payments of 20.00 and 30.00 on one slip. Leaving the amount as it was and Save changes nothing about the slip.</summary>
 		[TestMethod]
 		public void CheckOnASlipWithPatientPayments_TheSlipKeepsItsAmount() {
@@ -173,6 +193,45 @@ namespace BPAYTests {
 			Assert.AreEqual(1,listLines.Count,string.Join("\n",listLines));
 			StringAssert.Contains(listLines[0],"$100.00");
 			StringAssert.Contains(listLines[0],"$90.00");
+		}
+
+		///<summary>Save is the window's default button: Enter and ALT+S, with the amount still being typed, take it over as leaving the box does. The deposit kept the old amount.</summary>
+		[TestMethod]
+		public void AutomaticDeposit_FollowsTheAmountTypedLast_WithEnterAndWithAltS() {
+			foreach(char key in new[] { '\r','s' }) {
+				ClaimPayment claimPayment=NewCheck(100,NewDeposit(100));
+				List<string> listMessages=Edit(claimPayment,false,x => {
+					Control control=LedgerWindowRig.Get<Control>(x,"textAmount");
+					control.Focus();
+					control.Text="90.00";
+					LedgerWindowRig.Press(control,key);
+				},GoOn);
+				string messages="Key "+(int)key+". "+string.Join("\n",listMessages);
+				Assert.AreEqual(90,ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).CheckAmt,0.001,messages);
+				Assert.AreEqual(90,AmountOf(claimPayment.DepositNum),0.001,messages);
+			}
+		}
+
+		///<summary>The save is refused: the cursor is in the box again, and letters are typed there. On the button an S would save.</summary>
+		[TestMethod]
+		public void AfterARefusedSave_LettersGoIntoTheBox() {
+			foreach(char key in new[] { '\r','s' }) {
+				ClaimPayment claimPayment=NewCheck(100,NewDeposit(100));
+				List<string> listMessages=Edit(claimPayment,false,x => {
+					TextBox textBox=LedgerWindowRig.Get<TextBox>(x,"textAmount");
+					textBox.Focus();
+					textBox.Text="90.x";
+					textBox.Select(4,0);
+					LedgerWindowRig.Press(textBox,key);
+					LedgerWindowRig.Press(textBox,'d',isAlt:false);
+					LedgerWindowRig.Press(textBox,'s',isAlt:false);
+					Assert.AreEqual("90.xds",textBox.Text);
+					Assert.IsTrue(x.Visible);
+					Assert.AreEqual(DialogResult.None,x.DialogResult);
+				});
+				Assert.AreEqual(1,listMessages.Count(x => x.Contains("Please fix data entry errors first.")),"Key "+(int)key+". "+string.Join("\n",listMessages));
+				Assert.AreEqual(100,ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).CheckAmt,0.001);
+			}
 		}
 		#endregion Which deposit is an automatic one (59)
 

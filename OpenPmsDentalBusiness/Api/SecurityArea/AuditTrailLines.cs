@@ -112,7 +112,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			return _queue.CountQueued();
 		}
 
-		///<summary>Whether the lines go to the OpenPMS API, as what is printed does (PrintLog). False in this build.</summary>
+		///<summary>Whether the lines go to the OpenPMS API, as what is printed does (PrintLog). They do since version 1.0.</summary>
 		public static bool IsOn() {
 			return AuditTrails.IsOpeningRecordedByApi() && SecurityCalls.IsOn();
 		}

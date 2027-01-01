@@ -115,10 +115,19 @@ namespace OpenPmsApi.Tests {
 			B.OIDInternals.AddMissing(listOIDInternals);
 			Assert.AreEqual(Enum.GetValues<B.IdentifierType>().Length,listOIDInternals.Count);
 			List<B.OIDInternal> listOIDInternalsOld=listOIDInternals.Select(x => x.Copy()).ToList();
-			EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld);
+			List<B.OIDInternal> listStored=listOIDInternalsOld.Select(x => x.Copy()).ToList();
+			void Save() => EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld,() => listStored);
+			Save();
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 			listOIDInternals.First(x => x.IDType==B.IdentifierType.Patient).IDRoot="2.25.1.2";
-			EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld);
+			listStored.First(x => x.IDType==B.IdentifierType.Root).IDRoot="2.25.7";//of somebody else: it stays
+			Save();
+			ClinicalKit.AssertJson("{\"Items\":[{\"IDType\":\"Patient\",\"IDRoot\":\"2.25.1.2\"}]}",_kit.GetBody());
+			listStored.First(x => x.IDType==B.IdentifierType.Patient).IDRoot="2.25.9";
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(Save);
+			Assert.AreEqual("Patient",ex.Stored.Single().Key);
+			ex.Accept();
+			Save();
 			ClinicalKit.AssertJson("{\"Items\":[{\"IDType\":\"Patient\",\"IDRoot\":\"2.25.1.2\"}]}",_kit.GetBody());
 		}
 

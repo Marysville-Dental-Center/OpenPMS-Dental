@@ -103,6 +103,7 @@ namespace OpenPmsDental {
 		private void ToothChart_ApplySize() {
 			if(_rectangleToothChartLayout.IsEmpty) {
 				_panelToothChartGrip?.Hide();
+				toothChartWrapper.ResetView();
 				return;
 			}
 			ToothChart_ReadRatioIfNewUser();
@@ -143,6 +144,7 @@ namespace OpenPmsDental {
 				}
 			}
 			ToothChart_PlaceGrip();
+			ToothChartView_Place();
 		}
 
 		private void ToothChart_PlaceGrip() {

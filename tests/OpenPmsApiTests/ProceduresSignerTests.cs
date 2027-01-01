@@ -241,6 +241,31 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST /procedurelogs/Batch","POST /procedurelogs/Batch");
 		}
 
+		///<summary>One goes alone, and the others get no answer, or Cancel at the question whether they are the same ones as before: the one that is entered shows.</summary>
+		[TestMethod]
+		public void QuickCharge_OneAloneIsEntered_AndShows_WhateverBecomesOfTheOthers() {
+			_kit.ServeCreate();
+			List<ProcedureSave> listProcedureSaves=new List<ProcedureSave>();
+			for(int i=0;i<ApiSigner.MAX_SEVERAL+1;i++) {
+				_apiSigners.Change(1,20+i,isDomainAuthenticated:false);
+				listProcedureSaves.Add(MakeCharge("Of "+(20+i),_apiSigners.Get()));
+			}
+			List<ProcedureSave> MakeAgain() => listProcedureSaves.ConvertAll(x => MakeCharge(x.Procedure.BillingNote,x.Signer));
+			_kit.Api.ActionBeforeWrite=() => _kit.Api.ActionBeforeWrite=() => _kit.Api.CountAnswersToLose=10;//from the second request on
+			ProceduresEntered proceduresEntered=ProcedureSaves.CreateQuickCharges(MakeAgain(),(x,procedure) => null);
+			_kit.Api.CountAnswersToLose=0;
+			Assert.AreEqual(1,proceduresEntered.Entered.Count);
+			Assert.AreEqual(ApiSigner.MAX_SEVERAL,proceduresEntered.Refused.Count);
+			List<string> listAsked=new List<string>();
+			proceduresEntered=ProcedureSaves.CreateQuickCharges(MakeAgain(),(x,procedure) => {
+				listAsked.Add(x.Code);
+				return null;
+			});
+			Assert.AreEqual("entered_again",string.Join(",",listAsked));
+			Assert.AreEqual(1,proceduresEntered.Entered.Count);
+			Assert.AreEqual(0,proceduresEntered.Refused.Count);
+		}
+
 		///<summary>The window of a quick charge closes before its procedure is stored: its people stay signed in until then, and a change after a domain sign-in is logged with
 		///the number the procedure gets.</summary>
 		[TestMethod]
@@ -452,6 +477,42 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("This procedure was changed on another computer. Close it and open it again to see the change.",Assert.ThrowsExactly<ApiPreconditionFailedException>(() =>
 				GroupNotesApi.Save(procedureGroup,new GroupNoteSave { ProcDate=new DateTime(2026,12,22),ProcedureGroupOld=procedureOld },null)).Message);
 			_kit.AssertRequests("GET /procedurelogs/51");
+		}
+
+		///<summary>Its answer was lost, and its window was closed. In the next window somebody else signs: the first one's strokes would be stored as theirs. Nothing is sent, and the next press asks again.</summary>
+		[TestMethod]
+		[DataRow(9L)]
+		[DataRow(0L)]
+		public void GroupNote_SignedByAnotherOneSince_IsNotSentAgain(long userNumSince) {
+			int count=0;
+			_kit.Api.Serve(ApiOperations.CreateProcedureGroupNote,call => MakeGroupNote(50+ ++count));
+			ChangeUser();
+			ApiSigner apiSignerFirst=_apiSigners.Get()!;
+			if(userNumSince!=0) {
+				ChangeUser(userNumSince,box:2);
+			}
+			ApiSigner? apiSignerSince=userNumSince==0 ? null : _apiSigners.Get(2);
+			List<string> listAsked=new List<string>();
+			void Create(ApiSigner? apiSigner,string answer) {
+				B.Procedure procedureGroup=MakeProcedure(ProcedureSaves.PROCNUM_UNSAVED,x => { x.Note="For both."; x.ProcDate=new DateTime(2026,12,20); });
+				GroupNotesApi.Create(procedureGroup,new List<long> { 41,42 },new List<long>(),isLocked:false,MakeSignature(),apiSigner:apiSigner,funcAskAgain:x => {
+					listAsked.Add(x.Code);
+					return answer;
+				});
+			}
+			_kit.Api.CountAnswersToLose=10;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Create(apiSignerFirst,""));
+			_kit.Api.CountAnswersToLose=0;
+			_kit.TakeRequests();
+			for(int i=1;i<=2;i++) {
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => Create(apiSignerSince,OpenPmsDentalBusiness.Api.Ledger.EnteredAgain.ChoiceSame));
+				Assert.AreEqual(ProcedureCalls.CodeSignedByAnother,apiException.Code);
+				StringAssert.StartsWith(ProcedureCalls.GetUserText(apiException),"The first one was signed by another person");
+				Assert.AreEqual(i,listAsked.Count,"It is asked again each time.");
+			}
+			_kit.AssertRequests();
+			Create(apiSignerSince,OpenPmsDentalBusiness.Api.Ledger.EnteredAgain.ChoiceOther);
+			Assert.AreEqual(2,count);
 		}
 
 		private static JsonObject MakeGroupNote(long procNum) {

@@ -42,11 +42,6 @@ namespace OpenPmsDental {
 				textQuiet.Text=PredetSettings.GetQuietMinutes().ToString(CultureInfo.CurrentCulture);
 				SetFollowUpEnabled(false);
 				_predetClient=PredetL.CreateClient();
-				if(_predetClient==null) {
-					FillFollowUp(new PredetFollowUpRead { NotShownMessage=Lan.g(this,"This computer has no OpenPMS API address, so the follow-up settings the API "
-						+"keeps are not shown.") },new List<TaskList>());
-					return;
-				}
 				PredetClient predetClient=_predetClient;
 				List<TaskList> listTaskLists;
 				if(TaskReads.IsOn()) {//READS-SETUP: every task list in one answer

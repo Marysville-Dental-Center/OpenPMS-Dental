@@ -17,6 +17,9 @@ namespace OpenPmsDental {
 		public List<ProcAddEntry> ListProcAddEntries=new List<ProcAddEntry>();
 		///<summary>Set when DialogResult is OK: the TxPriorities DefNum for every new procedure, or 0 for no priority.</summary>
 		public long PriorityNum;
+		///<summary>Adds the rows with the priority, while the window is still open. False when they are not added: the user has been told, and everything that was picked stays, to be changed or added again.
+		///Null: the caller adds them after OK.</summary>
+		public Func<List<ProcAddEntry>,long,bool> FuncAdd;
 		private Patient _patient;
 		///<summary>The Active plan the procedures go to. Null when the patient has no treatment plan yet (an Active plan will be created).</summary>
 		private TreatPlan _treatPlan;
@@ -240,6 +243,9 @@ namespace OpenPmsDental {
 			}
 			ListProcAddEntries=_listProcAddEntries.Select(x => x.Copy()).ToList();
 			PriorityNum=comboPriority.GetSelectedDefNum();
+			if(FuncAdd!=null && !FuncAdd(ListProcAddEntries,PriorityNum)) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 	}

@@ -95,6 +95,23 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>A window that stands beside its module has saved. The module's scope ended when the window had opened, so the save told it nothing: it is asked for now, and nothing older than the save is drawn any
+		///more. The save's event would come a little later, and not at all while the service is away. Null, before the module is shown, does nothing.</summary>
+		///<param name="isSaved">Null: perhaps, for the window doesn't tell. It is asked for too, but nobody is told that something is stored (ApiShownAsOf.IsOwnSaveMissing). False: nothing to ask for.</param>
+		public static void NoteSaved(IApiSavedScreen? apiSavedScreen,bool? isSaved) {
+			if(apiSavedScreen==null || isSaved==false) {
+				return;
+			}
+			Tell(() => {
+				ApiFreshnessCall call=apiSavedScreen.BeginSave(isScreenNamed:false);
+				if(isSaved==null) {
+					apiSavedScreen.SaveFailed(call,isOutcomeUnknown:true);
+					return;
+				}
+				apiSavedScreen.SaveAnswered(call,null,null);
+			});
+		}
+
 		///<summary>Of several: the next save is the last one.</summary>
 		public void Last() {
 			if(_apiSavedScreen!=null) {

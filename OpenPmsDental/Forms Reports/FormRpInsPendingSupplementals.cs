@@ -191,7 +191,7 @@ namespace OpenPmsDental {
 			Family family=Patients.GetFamily(patient.PatNum);
 			PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 			if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
-				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,patient,family,() => { if(!IsDisposed) { FillGrid(); } });
+				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,patient,family,isSaved => { if(!IsDisposed) { FillGrid(); } });
 				return;
 			}
 			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,family);

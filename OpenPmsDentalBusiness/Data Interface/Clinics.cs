@@ -372,6 +372,14 @@ namespace OpenPmsDentalBusiness{
 			return isChanged;
 		}
 
+		///<summary>Closing the program, once the OpenPMS API's session has ended: what SaveClinicOfComputerBeforeSessionEnds has saved is not looked at again, which would open a new session.</summary>
+		public static void LogOffAfterSessionEnded() {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.SecurityArea.SecurityCalls.IsOn() || Api.SetupLists.SetupListCalls.IsDirect()) {
+				LogOff();
+			}
+		}
+
 		///<summary>Called when logging user off or closing opendental.</summary>
 		public static void LogOff() {
 			Meth.NoCheckMiddleTierRole();

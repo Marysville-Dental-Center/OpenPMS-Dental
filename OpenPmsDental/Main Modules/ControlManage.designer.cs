@@ -259,7 +259,6 @@ namespace OpenPmsDental {
 			this.butWorkflow.Size = new System.Drawing.Size(117, 26);
 			this.butWorkflow.TabIndex = 33;
 			this.butWorkflow.Text = "Workflow";
-			this.butWorkflow.Visible = false;
 			this.butWorkflow.Click += new System.EventHandler(this.butWorkflow_Click);
 			// 
 			// groupBox2

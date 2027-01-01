@@ -11,6 +11,8 @@ namespace OpenPmsDental {
 		private SigButDef[] _sigButDefArray;
 		private List<Computer> _listComputers;
 		private const int _maxNumButtonsInList=40;
+		///<summary>The lists were read. Else there is nothing to save as the window closes.</summary>
+		private bool _isRead;
 
 		///<summary></summary>
 		public FormMessagingButSetup()
@@ -24,6 +26,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMessagingButSetup_Load(object sender,EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			Reinitialize();
 		}
 
@@ -187,6 +196,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMessagingButSetup_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			if(!SetupListsL.TrySave(() => SigButDefs.UpdateButtonIndexIfChanged(_sigButDefArray))) {
 				string computerName=listComputers.SelectedIndex>0 ? _listComputers[listComputers.SelectedIndex-1].CompName : "";
 				_sigButDefArray=SigButDefs.GetByComputer(computerName);//Shown as stored; closing again closes.

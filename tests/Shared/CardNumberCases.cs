@@ -1,5 +1,5 @@
-// Card numbers typed into a note, and what is left of them (docs/specs/api-ledger.md, section 9, number 77). The program's own masking (CardNumberMaskTests) and the fork step for older notes
-// (CardNotesStepTests) are held to the same cases, which the OpenPMS API has too. The card networks' published test numbers and telephone numbers of the 555-01xx kind only.
+// Card numbers typed into a note, and what is left of them (docs/specs/api-ledger.md, section 9, number 77). The program's own masking (CardNumberMaskTests) is held to these
+// cases, which the OpenPMS API has too. The card networks' published test numbers and telephone numbers of the 555-01xx kind only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

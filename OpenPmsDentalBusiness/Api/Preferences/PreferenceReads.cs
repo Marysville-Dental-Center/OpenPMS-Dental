@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			if(Prefs.IsValueKnown(prefName.ToString()) || valueShown==null) {
 				return Prefs.UpdateString(prefName,valueNew);
 			}
+			if(PreferenceSave.IsRouted(prefName.ToString())) {
+				return PreferenceSave.SetShown(prefName.ToString(),valueNew,valueShown);
+			}
 			if(valueNew==valueShown) {
 				return false;
 			}

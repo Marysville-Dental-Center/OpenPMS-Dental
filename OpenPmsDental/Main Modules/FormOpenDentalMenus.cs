@@ -32,12 +32,10 @@ namespace OpenPmsDental{
 		private MenuItemOD _menuItemEditTestModeOverrides;
 		private MenuItemOD _menuItemEvaluations;
 		private MenuItemOD _menuItemFeeSchedGroups;
-		///<summary>API-1: Setup > Front Desk Devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk); the click needs Security Admin.
+		///<summary>API-1: Setup > Front Desk Devices, for somebody signed in (RefreshMenuFrontDesk); the click needs Security Admin.
 		///</summary>
 		private MenuItemOD _menuItemFrontDeskDevices;
-		///<summary>SCRIBE-1d: Setup > Dictation.</summary>
-		private MenuItemOD _menuItemDictation;
-		///<summary>API-1: File > Get a new PIN for the shared devices, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
+		///<summary>API-1: File > Get a new PIN for the shared devices, for somebody signed in (RefreshMenuFrontDesk).</summary>
 		private MenuItemOD _menuItemFrontDeskPin;
 		///<summary>Only available if Billing/Finance Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemFinanceCharges;
@@ -46,10 +44,6 @@ namespace OpenPmsDental{
 		///<summary>Only available if Late Charges are enabled on the Show Features window.</summary>
 		private MenuItemOD _menuItemLateCharges;
 		private MenuItemOD _menuItemNoAlerts;
-		///<summary>API-SET-3: Setup > Appointments > Online Scheduling, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
-		private MenuItemOD _menuItemOnlineScheduling;
-		///<summary>PREDET-2: Setup > Family / Insurance > Predeterminations, on a computer with an OpenPMS API address (RefreshMenuFrontDesk).</summary>
-		private MenuItemOD _menuItemPredeterminations;
 		private MenuItemOD _menuItemPatDashboards;
 		private MenuItemOD _menuItemPatPortalTransactions;
 		private MenuItemOD _menuItemPayloadMonitor;
@@ -192,8 +186,8 @@ namespace OpenPmsDental{
 			menuItemSetup.Add(menuItemManage);
 			LayoutSubMenuManage(menuItemManage);
 			//CRM-1: the CRM's setup (docs/specs/crm.md, 11.5; FormOpenDentalCrm.cs): its refresh settings and (UI-ORG-1) the Communication settings the
-			//OpenPMS API keeps; shown whenever this computer has an OpenPMS API address (docs/specs/ui-organization.md #13).
-			_menuItemSetupCrm=new MenuItemOD("CRM",menuItemSetupCrm_Click) { Available=false };
+			//OpenPMS API keeps (docs/specs/ui-organization.md #13).
+			_menuItemSetupCrm=new MenuItemOD("CRM",menuItemSetupCrm_Click) { Available=_isCrmShown };
 			menuItemSetup.Add(_menuItemSetupCrm);
 			menuItemSetup.AddSeparator();
 			//Forms and Notes-------------------------------------------------------------------------------------------------
@@ -220,13 +214,8 @@ namespace OpenPmsDental{
 			menuItemAppts.Add("Appointment Rules",menuItemApptRules_Click);
 			menuItemAppts.Add("Appointment Types",menuItemApptTypes_Click);
 			//API-SET-3: the online scheduling booking rule sets the OpenPMS API keeps, after Appointment Types (docs/specs/api-practice-settings.md,
-			//section 4; ui-organization.md #44): shown whenever this computer has an OpenPMS API address (U8), set again at each sign-in
-			//(RefreshMenuFrontDesk); the window says why when the API does not serve the rule sets.
-			_menuItemOnlineScheduling=new MenuItemOD("Online Scheduling",menuItemOnlineScheduling_Click);
-			bool hasApiAddress=false;
-			ODException.SwallowAnyException(() => hasApiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
-			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApiAddress);
-			menuItemAppts.Add(_menuItemOnlineScheduling);
+			//section 4; ui-organization.md #44); the window says why when the API does not serve the rule sets.
+			menuItemAppts.Add("Online Scheduling",menuItemOnlineScheduling_Click);
 			menuItemAppts.Add("Appointment Views",menuItemApptViews_Click);
 			menuItemAppts.Add("Confirmations",menuItemConfirmations_Click);
 			menuItemAppts.Add("Operatories",menuItemOperatories_Click);
@@ -248,12 +237,8 @@ namespace OpenPmsDental{
 			menuItemFamIns.Add("Patient Field Defs",menuItemPatFieldDefs_Click);
 			menuItemFamIns.Add("Payer IDs",menuItemPayerIDs_Click);
 			//PREDET-2: the Predet column's candidate codes and quiet time, and the follow-up settings the OpenPMS API keeps
-			//(docs/specs/predetermination-decision.md, section 2; ui-organization.md #45): shown whenever this computer has an OpenPMS API address.
-			_menuItemPredeterminations=new MenuItemOD("Predeterminations",menuItemPredeterminations_Click);
-			bool hasApiAddressFamIns=false;
-			ODException.SwallowAnyException(() => hasApiAddressFamIns=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
-			_menuItemPredeterminations.Available=hasApiAddressFamIns;
-			menuItemFamIns.Add(_menuItemPredeterminations);
+			//(docs/specs/predetermination-decision.md, section 2; ui-organization.md #45).
+			menuItemFamIns.Add("Predeterminations",menuItemPredeterminations_Click);
 			menuItemFamIns.Add("Required Fields",menuItemRequiredFields_Click);
 		}
 
@@ -273,10 +258,8 @@ namespace OpenPmsDental{
 			menuItemChart.Add("Auto Codes",menuItemAutoCodes_Click);
 			menuItemChart.Add("Auto Notes",menuItemAutoNotes_Click);
 			menuItemChart.Add("Code Groups",menuItemCodeGroups_Click);
-			//SCRIBE-1d: dictation's setup (docs/specs/scribe-1-dictation.md, section 8; ui-organization.md #76): shown whenever this computer has an
-			//OpenPMS API address (U8), set again at each sign-in (RefreshMenuFrontDesk).
-			_menuItemDictation=new MenuItemOD("Dictation",menuItemDictation_Click) { Available=false };
-			menuItemChart.Add(_menuItemDictation);
+			//SCRIBE-1d: dictation's setup (docs/specs/scribe-1-dictation.md, section 8; ui-organization.md #76).
+			menuItemChart.Add("Dictation",menuItemDictation_Click);
 			_menuItemEHR=new MenuItemOD("EHR",menuItemEHR_Click);
 			menuItemChart.Add(_menuItemEHR);
 			menuItemChart.Add("Laboratories",menuItemLaboratories_Click);
@@ -305,14 +288,9 @@ namespace OpenPmsDental{
 			menuItemManage.Add("Softphone",menuItemSoftphoneSettings_Click);
 			menuItemManage.Add("Tasks",menuItemTask_Click);
 			menuItemManage.Add("Time Cards",menuItemTimeCards_Click);
-			//API-2b: shown whenever this computer has an OpenPMS API address; the window says why when the API cannot serve workflow
-			//(docs/specs/openpms-api-mode.md, 3.7.1; owner, 2026-12-02). Set again at each sign-in (BeginWorkflowAlertsThread). UI-ORG-1: workflow's
+			//API-2b: the window says why when the API cannot serve workflow (docs/specs/openpms-api-mode.md, 3.7.1). UI-ORG-1: workflow's
 			//setup part (jobs, templates, settings); its daily part is the Manage module's Workflow button (docs/specs/ui-organization.md #6).
-			_menuItemWorkflow=new MenuItemOD("Workflow",menuItemWorkflow_Click);
-			bool hasApiAddress=false;
-			ODException.SwallowAnyException(() => hasApiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
-			_menuItemWorkflow.Available=OpenPmsDentalBusiness.Api.Workflow.WorkflowEntry.IsMenuShown(hasApiAddress);
-			menuItemManage.Add(_menuItemWorkflow);
+			menuItemManage.Add("Workflow",menuItemWorkflow_Click);
 		}
 
 		///<summary>Setup: Advanced Setup</summary>

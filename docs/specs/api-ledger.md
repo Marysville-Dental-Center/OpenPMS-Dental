@@ -1,6 +1,8 @@
 # The ledger onto the OpenPMS API (M-J): inventory and design
 
-Status (2026-12-24): built and **switched off** ([port note MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md); section 7.5 says what was built and where it differs from the design). Before that: inventory (track M-J of
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0, built 2026-12-24 ([port note MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md); section 7.5 says what was built and where it differs from the design). Before that: inventory (track M-J of
 [api-migration.md](api-migration.md), wave 4). Read against the program's `main` of 2026-12-22, the specification at `682c7be`
 (`tools/catalog`) and the service at `55c67c6` (`crates/api/src/routes/core`, `crates/core/src`). Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `PE` is
 `OpenPmsDentalBusiness/Db Multi Table/PaymentEdit.cs`, `PPE` is `OpenPmsDentalBusiness/Db Multi Table/PayPlanEdit.cs`, `B/` is `OpenPmsDentalBusiness/`, `F/` is
@@ -423,7 +425,7 @@ none, a person decides. The API may do it itself for the processors whose creden
 token and any number longer than four digits removed. (6) The reconcile job of Global Payments V1 writes the payment itself once its request came from an attempt, instead of
 only alerting.
 (7) Rule (5) is about the attempt's own record. `xwebresponse` keeps `Alias` as today, because the return in X-Web Transactions finds the card by it (`F/FormXWebTransactions.cs:310`), except in the
-answer to a card's deletion, where it is empty and the note is "Deleted CreditCard: <CreditCardNum>" (owner, 2026-12-23: "Yes, remove"); the older ones are fork step 2026122310's.
+answer to a card's deletion, where it is empty and the note is "Deleted CreditCard: <CreditCardNum>" (owner, 2026-12-23).
 **One payment for each approved charge** (bug 46). A payment has one approved charge or refund at most. A further sale or refund started from a payment that has one makes a payment of its own: same patient and clinic, the
 draft's splits, the processor's payment type, dated today, its own accounting transaction when the type is linked; the first one doesn't change. An authorization isn't a charge: the sale or capture that
 follows completes the same payment. CareCredit's page is refused for such a payment: "This payment already has an approved card transaction. Enter the CareCredit purchase as a new payment."
@@ -583,6 +585,10 @@ charge log lines. **`saveStaticPayPlan`** `{PayPlanNum or none, the plan's field
 charges; adjustments; plan; log. *Stop:* a plan whose charges are the old ones; the same request ends it. **A new static patient plan does not exist** (422): the program makes new patient plans as dynamic ones only;
 a static one is opened, saved, closed and deleted. **Clear, Recalculate and Close delete charges that have payments** and leave their splits with the number of a charge that is gone; the API keeps such a split on the plan, with `PayPlanChargeNum` 0. **No pre-made row:** production, templates and Sign & Print save first
 and get the number. The ortho case window does the same (M-B's `saveOrthoCase` takes `PayPlanNum`).
+
+**Somebody else's change** (both plan windows): the save goes with the version that the window read. When that is no longer the stored one, the program reads the plan and compares all that the save writes: its terms and
+charges, the provider and clinic of the charges, a dynamic plan's production and its overridden amounts. Anything that differs from what the window read, and from what it saves now, is refused with a message that names it, and nothing
+is written; also when only somebody else changed it, for the total, the schedule and what is signed were made without it. A save without an answer is sent again as it was, before anything is compared.
 
 ### 4.16 Dynamic payment plan (`F/FormPayPlanDynamic.cs:1494`, `PPE` 2057) → `saveDynamicPayPlan`
 
@@ -1048,11 +1054,8 @@ Found while routing ([MA-ROUTE-LEDGER](../port-notes/MA-ROUTE-LEDGER.md)), and f
       processor's label ("Ref Number", also in the user's language) or in a processor's line, if it stood there in the stored note already or a card run has just written it (`Payment.ProcessorNote`). A card number that
       staff type behind such a label is masked. The lists are in the [port note](../port-notes/MA-ROUTE-LEDGER.md#card-data-in-notes).
     - **Known:** a claim or check number alone that begins like a card number and has its length is taken for one, one time in ten.
-    - **Notes already written** (owner, 2026-12-24: "Yes, remove it" for the tokens of number 76, "yes" for the card numbers): fork step 2026122420 (`db/migrations/2026122420_card_data_in_notes.sql`) does the same to the
-      stored notes and receipts of payments, their copies in `xwebresponse` and `payconnectresponseweb`, the notes of insurance payments and saved cards, and the audit trail entries that quote a saved card's note. It is plain SQL: one expression finds the number and checks its
-      check digit. It is narrower than the program where it can't be undone: every number behind a processor's label and in a processor's line stays, since nobody can tell any more who typed it; every number that the patient's card transactions or the insurance payment's rows hold
-      stays; and in the note of an insurance payment a number in one group is masked only when something says that it is a card (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
-    - **Limits:** the step stores only whole texts, and names each note that it could not read to its end in the audit trail; the program refuses to save a note that it can't read within five seconds
+    - **Notes already written** stay as they are ([decision](../decisions/owner-questions.md#old-entries-and-notes-stay-as-written-2026-12-30)). Fork step 2026122420 has no statement.
+    - **Limits:** the program refuses to save a note that it can't read within five seconds
       ([port note](../port-notes/MA-ROUTE-LEDGER.md#card-data-in-notes)).
     - Commlogs, tasks, appointment notes and the family's financial note: number 80.
 78. `CardTransactionToVoid`, `F/FormPayment.cs`, `F/FormPayment.GlobalPaymentsV2.cs`: a void that reads its transaction's number out of a payment's note took the last one, so with two different transactions in the note it

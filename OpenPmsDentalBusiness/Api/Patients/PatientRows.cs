@@ -33,10 +33,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		LabOrder,
 		///<summary>Electronic prescriptions, by the program link of the service: the birth date.</summary>
 		Prescription,
-		///<summary>The age on another day than today, where the program works it out itself.</summary>
+		///<summary>The age on another day than today, where the program works it out itself with its own rows. A window takes it from PatientAges.</summary>
 		AgeOnADay,
-		///<summary>A school screening keeps the birth date itself. Until its save takes it from the patient.</summary>
-		Screening,
 		///<summary>The placement of an account with the collection agency, where the program sends it itself.</summary>
 		Collections,
 		///<summary>To find the value in a message's text and mask it there. It is never shown.</summary>
@@ -188,6 +186,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				}
 			}
 			patientLim.SetColumnsNotKnown(listNotKnown.ToArray());
+			patientLim.AgeTold=patient.AgeTold;//else the age of a birth date that the user may not see is an error, as in Edit Vaccine
 			return patientLim;
 		}
 

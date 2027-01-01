@@ -134,6 +134,7 @@ namespace ApiTrialTests.Actions {
 
 		public static void InWindow<T>(TrialContext trialContext,T form,Action<T> action) where T:Form {
 			trialContext.Say("Window",typeof(T).Name);
+			WindowParts.WaitForReads();//it opens with its fields off, before what it shows is there
 			try {
 				action(form);
 			}

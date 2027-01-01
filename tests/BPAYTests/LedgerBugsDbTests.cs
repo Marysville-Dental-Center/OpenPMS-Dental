@@ -139,6 +139,45 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>What is mistyped in the windows of payment plans is named, and nothing is done: an amount counted as 0, and a date as no date.</summary>
+		[TestMethod]
+		public void Plan_WithSomethingMistyped_DoesNothing() {
+			foreach((bool isDynamic,string control,string text,string method,string box) in new[] {
+				(false,"textAmount","3OO","butSave_Click","amount for 'Total Amount'"),
+				(false,"textAmount","3OO","gridCharges_CellDoubleClick","amount for 'Total Amount'"),
+				(false,"textCompletedAmt","1OO","butAdj_Click","amount for 'Tx Completed Amt'"),
+				(false,"textDate","13/45/2026","butDelete_Click","date for 'Date of Agreement'"),
+				(true,"textDate","13/45/2026","butDelete_Click","date for 'Date of Agreement'"),
+				(true,"textDateFirstPay","13/45/2026","butTemplates_Click","date for 'Date of First Payment'") })
+			{
+				string what=(isDynamic ? "Dynamic " : "Static ")+method;
+				Patient patient=BPayDb.CreatePatient("PlanTyped");
+				PayPlan payPlan=PayPlans.GetOne((isDynamic ? NewDynamicPlan(patient,new List<Procedure> { BPayDb.CreateProcedure(patient,ProcStat.C,100) }) : NewStaticPlan(patient)).PayPlanNum);
+				List<string> listWindows=new List<string>();
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					Form form=isDynamic ? (Form)new FormPayPlanDynamic(payPlan) : new FormPayPlan(payPlan);
+					LedgerWindowRig.WithOpen(form,() => {
+						LedgerWindowRig.Get<Control>(form,control).Text=text;
+						if(method=="gridCharges_CellDoubleClick") {
+							int row=LedgerWindowRig.Get<GridOD>(form,"gridCharges").ListGridRows.FindIndex(x => x.Tag is PayPlanCharge);
+							LedgerWindowRig.Call(form,method,null,new ODGridClickEventArgs(0,row,MouseButtons.Left));
+						}
+						else {
+							LedgerWindowRig.Call(form,method);
+						}
+						Assert.AreEqual(DialogResult.None,form.DialogResult,what);
+						Assert.AreEqual(text,LedgerWindowRig.Get<Control>(form,control).Text,what);
+					});
+				},text => DialogResult.OK,form => {
+					listWindows.Add(form.GetType().Name);
+					return false;
+				});
+				Assert.AreEqual(1,listMessages.Count(x => x.Contains("Please enter a valid "+box+".",StringComparison.Ordinal)),what+": "+string.Join(" | ",listMessages));
+				Assert.AreEqual(0,listWindows.Count,what+" opened "+string.Join(", ",listWindows));
+				Assert.IsNotNull(PayPlans.GetOne(payPlan.PayPlanNum),what);
+			}
+		}
+
 		///<summary>Create Schedule in locked time: refused before the old schedule is taken out of the window, where the next Save would have stored the plan without it.</summary>
 		[TestMethod]
 		public void OldPlan_CreateScheduleInLockedTime_KeepsTheOldOne() {

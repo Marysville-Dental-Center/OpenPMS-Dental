@@ -3,7 +3,8 @@
 Status: 2026-10-25, third revision after review (M1-Z r3), plus steps 0.11 and 7.1 (combined review, 2026-11-01), which since 2026-11-07
 list only the settings Open Dental has no name for (three; the others carry over under Open Dental's names, SWMAP); milestone M1 switch
 gate (M1-Z in [specs/port-backlog.md](../specs/port-backlog.md)). Brought up to date with the code on 2026-11-25 (RUNBOOK-R4): the fork steps
-up to 2026112451, the .NET 10 tools and setup, and the programs that share the database (steps 0.0.1, 0.4, 1.2 and 9).
+up to 2026112451, the .NET 10 tools and setup, and the programs that share the database (steps 0.0.1, 0.4, 1.2 and 9). Since the program works through the OpenPMS API, steps 0.4.1, 0.12 and 6.2 are new and 6.3, 7, 8 and 9 changed;
+these were not rehearsed yet.
 Rehearsed on synthetic data with [tools/AdoptionValidation](../../tools/AdoptionValidation/README.md); results in
 [m1-validation-report.md](../reports/m1-validation-report.md). The tool commands of steps 0.2, 1.1, 3.2 to 6.1 (everything before the program's first
 start), 10.1 and 10.2 are the commands the dry run ran, in its order, through a forwarded port as on the admin PC (step 0.0). The commands
@@ -11,6 +12,8 @@ on the database server itself (bash: steps 0.0, 3.1, 11.2 and Rollback 2 and 3) 
 step 0.6 (with the owner's agreement) or in the optional check of step 0.7, otherwise on the day.
 Background: [release-process.md](../develop/release-process.md) (version guard and adoption tool), [decoupling-plan.md](../specs/decoupling-plan.md) (ground rules),
 risks R1 and R2 in the backlog.
+
+> **Not for the public server yet.** The program works only with the practice's own OpenPMS API server, and the first version of that server ([OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)) is for practices that begin with Open PMS: it can't take over an adopted database yet. Until its guide says so, this page is for preparing and for a rehearsal on a copy.
 
 This is the procedure for the day an office switches. It is written for the office administrator, with a second person checking each
 step. Every step says what to run, where, what to expect, and what to do when the result is different. Names in angle brackets, such as
@@ -21,8 +24,8 @@ step. Every step says what to run, where, what to expect, and what to do when th
 
 Adoption converts a copy of the Open Dental 25.3.48 database into a database of this program, with the schema of Open Dental 26.2.0 (the
 version this program follows; Open Dental 24.3.63 and 26.2 databases are adopted the same way, and this runbook is written for 25.3.48). It is done once, by an administrator, on a
-**copy**; normal startup never adopts. `Adoption.Run` (run here by `AdoptionValidation adopt`; the program's Adopt Database window calls the
-same code):
+**copy**; normal startup never adopts. `Adoption.Run` (run here by `AdoptionValidation adopt`; the program itself has no
+connection to the database any more, so it can't adopt one):
 
 1. records the start in the `ForkAdoptedFrom` preference
 2. keeps the patient portal column `patient._portal_active_email` and its unique index `portal_active_email_uniq` exactly as they are (owner
@@ -72,13 +75,9 @@ same code):
    Security Admin, step 2026120701 gives Patient Services Setup to every user group that has Setup, and step 2026122701 gives Email Delete,
    which deleting a sent or received e-mail now asks for, to every user group. Step 2026121401 adds the
    clearinghouse **OpenPMS API** (an Open Dental database has none) and makes it the default for dental claims and eligibility (owner,
-   2026-12-14); the medical default and the office's other clearinghouses stay. Step 2026122220 removes the Social Security numbers that
-   Open Dental's form import wrote into the audit trail (the line then says only "SSN changed"; owner, 2026-12-22) and deletes those entries'
-   old hashes; the original database keeps them until it is retired. Step 2026122310 does the same with the tokens of saved cards that Open Dental
-   wrote into the audit trail (the line then says only "XChargeToken changed."; owner, 2026-12-23), and leaves only the card's number in the notes of
-   X-Web answers that deleted a card, without that card's token where the card is gone here too. Step 2026122420 removes such tokens from the notes of
-   payments and masks whole card numbers that were typed into the notes of payments, insurance payments and saved cards, all but the last four digits (owner, 2026-12-24). Step 2026122510 deletes three
-   settings of a clinic that were stored without the new clinic's number, and names each in the audit trail (owner, 2026-12-25). The settings step (2026110731) moves only rows that release 0.0 wrote under
+   2026-12-14); the medical default and the office's other clearinghouses stay. Audit trail entries, their old hashes, and the notes and
+   receipts of payments and saved cards stay as they were written (steps 2026122220, 2026122310 and 2026122420 have no statement). Step 2026122510 deletes three
+   settings of a clinic that were stored without the new clinic's number, and names each in the audit trail (owner, 2026-12-25). Step 2026123001 leaves the claims' data to the OpenPMS API; it does not run while a computer has Open PMS open. The settings step (2026110731) moves only rows that release 0.0 wrote under
    names of its own, which an Open Dental database never has, so it changes nothing here. Step 0.2 lists all these changes in advance
    (`migration-preview`); step 4 checks that adoption made exactly them.
 7. records the finish and adds a security log entry
@@ -99,7 +98,7 @@ gave (owner question Adoption 1, answered 2026-11-07; [port-notes/SWMAP.md](../p
 they are, and adoption does not change them. `migration-preview` lists them with the value this program will show (step 0.2); step 7.1
 compares them. Three settings of this program have no Open Dental setting in a 25.3.48 database; they start at their defaults.
 
-**Adoption does not carry over two things**, and `adopt` does not list them: the stored passwords (step 7), and those three settings of this
+**Adoption does not carry over three things**, and `adopt` does not list them: how people sign in (everybody signs in with a Windows account, steps 0.12 and 6.2), the stored passwords (step 7), and those three settings of this
 program (step 0.11), which Open Dental 25.3.48 has no preference for. The second person looks for them in Open Dental before the day (step
 0.11), most likely finds none, and anything found is set again in step 7.1.
 
@@ -107,12 +106,12 @@ program (step 0.11), which Open Dental 25.3.48 has no preference for. The second
 
 Starting this program and logging in writes to the database: this computer's row and its heartbeat, the Database Maintenance list, signals,
 login records, security log entries. Step 6.1 compares the adopted copy with its report from before adoption and accepts only the kinds of
-change adoption makes; nine tables, `preference`, `documentmisc`, `securitylog`, `securityloghash`, `displayreport`,
-`grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`, and the columns `program.Enabled`, `xwebresponse.PayNote` and `xwebresponse.Alias`, it can only accept as a whole, and step 4 has checked
+change adoption makes; nine tables, `preference`, `documentmisc`, `securitylog`, `clinicpref`, `displayreport`,
+`grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`, and the column `program.Enabled`, it can only accept as a whole, and step 4 has checked
 those row by row. So the copy, the adoption
 and that comparison are done with the
 command-line tools, exactly as rehearsed, and **nobody starts this program on `opendental_pms` until step 6.1 has passed**. From step 6.2 on,
-the program's own writes are normal use.
+the program's own writes are normal use. The same holds for the OpenPMS API server: it writes too, so **it is not connected to `opendental_pms` before step 6.1 has passed**.
 
 ## Where each command runs
 
@@ -145,6 +144,8 @@ owner's decision (validation report, "For the owner", item 5).
 | `opendental` | The Open Dental database to adopt (25.3.48 in this runbook). Use the real name from `FreeDentalConfig.xml` on any workstation. |
 | `opendental_pms` | The adopted copy. Any name works; it must not exist yet. |
 | `od_prep_pms` | The adopted copy of the preparation dry run (step 0.6, only with the owner's agreement). A name that must not exist yet. |
+| `<api-server>` | The computer of the practice that runs the OpenPMS API, with the port, as the workstations type it (step 0.12). It can be `<db-server>` itself. |
+| `<first-admin>` | The Open Dental user, with the Security Admin permission, who signs in first, and `<first-admin-account>`, that person's Windows account (step 0.12). |
 | `adoption_admin` | The MariaDB account the tools use (step 0.0.2). |
 | `<datadir>` | MariaDB's data folder on `<db-server>` (`@@datadir`, step 0.0.1; normally `/var/lib/mysql/`). The database `opendental` is the folder `<datadir>opendental`. The bash commands below write it as `/var/lib/mysql/`: if step 0.0.1 shows another folder, use that one instead, and the database's real name instead of `opendental`. |
 | `<backup>` | `/var/backups/opendental-adoption` on `<db-server>`: the folder copies and dumps of this procedure. Never inside `<datadir>`. |
@@ -358,14 +359,6 @@ The last lines are the Open Dental 25.4, 26.1 and 26.2 steps of item 6 and the f
   it the default for dental claims and eligibility (now dental N, eligibility N); ...` The adoption log says "Added the OpenPMS API
   clearinghouse" and "Made the OpenPMS API clearinghouse the default for dental claims and eligibility (2 preferences)": claims and
   eligibility go through the practice's OpenPMS API once it is set up ([how-to](../how-to/send-claims-through-the-openpms-api.md)).
-- `Step 2026122220 (Social Security numbers in the audit trail) removes them from N audit trail entries of imported forms: ... It deletes the N old
-  hash row(s) of those entries. ...` (or `... changes nothing: no audit trail entry of an imported form holds one.`). Counts only; no text of an
-  entry is shown.
-- `Step 2026122310 (card tokens in stored texts) removes them from N audit trail entries of credit cards: ... It deletes the N old hash row(s) of
-  those entries, and leaves only the card's number in the note of N X-Web answer(s) that deleted a card, and no token (Alias) in N of those answer(s), whose card is gone here too. ...` (or `... changes nothing: ...`).
-  Counts only.
-- `Step 2026122420 (card data in stored notes) removes card tokens and masks card numbers (the last four digits stay) in N note(s) of payments, N receipt(s) of payments, N note(s) of insurance payments, N copies of such notes in answers of X-Web and
-  Global Payments V1, N in answers of PayConnect, N note(s) of saved cards, N audit trail entry(ies) of saved cards; ... It deletes the N old hash row(s) of those entries. ...` (or `... changes nothing: ...`). Counts only.
 - `Step 2026122510 (settings of clinics stored without a clinic) deletes N clinicpref row(s) with ClinicNum 0 (...), which were meant for a new clinic, and writes N audit trail entry(ies) with their names and values. ...`
   (or `... changes nothing: ...`). Where it deletes some, look at the practice's own settings: claims and new patients without a clinic follow them from then on.
 - `Step 2026120701 (Patient Services Setup) adds N forkgrouppermission row(s) (FKey 0, no date limit; written into grouppermission, step 2026121241 moves them): PatientServicesSetup to N of the N user
@@ -442,8 +435,8 @@ office uses it. Write the list down, per computer.
 [server] `sudo mariadb -e "SELECT user,host FROM mysql.user"`, the jobs on `<db-server>` (`sudo crontab -l; ls /etc/cron.d /etc/cron.daily;
 systemctl list-timers --all --no-pager`), and ask each vendor. They are paused in step 1.2 and pointed at `opendental_pms` in step 9.
 
-**Planned:** with the next large release the program works through the OpenPMS API, which is then the one that writes the database. So ask each vendor now whether their program can read through the API in place of the database, and whether it writes
-anything: what it writes may go against the API's rules.
+The program works through the OpenPMS API, which is the one that writes the database. So ask each vendor whether their program can read through the API in place of the database, and whether it writes anything: what it writes may go against the API's
+rules.
 
 For each such program, also write down, from its configuration and its owner (vendor, or whoever wrote it):
 
@@ -473,10 +466,10 @@ For each such program, also write down, from its configuration and its owner (ve
 
 0.4.1. **What the practice gives up, or has to wait for.** Go through this with the owner before the day is set, and write the answers on the checklist:
 
-- **HL7 messages** (the services `OpenDentalHL7` of step 0.3, or a definition that is on under Setup > HL7): with them on, wait until the OpenPMS API exchanges them ([design](../specs/api-hl7.md)), or decide how that work is done meanwhile (step 2).
-- **User queries and report files of the practice's own (RDL): planned to end with the next large release.** List those that staff use, and which built-in report has the same figures. They are kept by the adoption and work until then.
-- **Windows accounts: planned to be the only way to sign in from the next large release on.** The practice needs a Windows domain and an account for each person ([how-to](../how-to/link-users-to-windows-accounts.md)). Without a domain, talk about it before the
-  move.
+- **HL7 messages** (the services `OpenDentalHL7` of step 0.3, or a definition that is on under Setup > HL7) **or eClinicalWorks:** stop here. This version does not install where they are on ([design](../specs/api-hl7.md)).
+- **A practice in Canada:** stop here. Adoption refuses its copy, and the program does not start there yet.
+- **User queries and report files of the practice's own (RDL) are not in this program.** List those that staff use, and which built-in report has the same figures. The saved queries stay in the database, but no window opens them.
+- **Everybody signs in with a Windows account.** The practice needs a Windows domain (Active Directory) of its own. Without one, stop: nobody could sign in.
 
 0.5. **Workstations.** For every computer that runs Open Dental, write down: its name, the Open Dental folder (usually
 `C:\Program Files (x86)\Open Dental`), and the server, database and user in that folder's `FreeDentalConfig.xml`. This list is used in steps
@@ -584,7 +577,7 @@ no patient data; keep the filled table with the checklist. Step 7.1 sets each va
 
 | # | Window and box (as this program names them) | Read from (package) | In Open Dental 25.3.48 (0.11) | Set in this program (7.1) | Initials |
 |---|---|---|---|---|---|
-| 1 | Preferences, Server Connections - General, Replication: "Write delay for signals (ms)" | `ReplicationSignalLookbackMs` (B-SERVER) | | | |
+| 1 | "Write delay for signals (ms)" of a replication set-up. The program has no window for it any more: such servers are set up on the API server | `ReplicationSignalLookbackMs` (B-SERVER) | nothing to look for | nothing to set | |
 | 2 | Report Setup, Misc Settings: "Include all procedures with no notes in the Incomplete Procedures Report" | `ReportsIncompleteProcsAllNoNotes` (B-SERVER) | | | |
 | 3 | Billing Defaults: "Print inserter barcode on statements" | `BillingStatementInserterBarcode` (B-PRINT) | | | |
 
@@ -601,17 +594,29 @@ column, so nothing is recorded here: `migration-preview` (step 0.2) lists what e
 | Preferences, Appointment - General, Appearance: "No provider time set: show the secondary provider color in the time bar" | B-APPT: `ApptUseSecProvTimeIfEmpty` | |
 | Preferences, Main Window - General, Miscellaneous: "Blur when switching between modules to prevent accidental clicking" | B-SHELL: `BlurModuleOnLoad` | |
 | Preferences, Manage - General, ERA: "Auto split ERAs with CARC denial codes listed above" | B-ERA: `EraAutoProcessSplitByCarcCodes` | |
-| Preferences, Server Connections - General, Replication: "Read delay after write (ms)" | B-SERVER: `ReplicationWriteReadDelayEnabled` and `ReplicationWriteReadDelayMS` | The milliseconds count only while Enabled is 1 |
+| No window any more (replication): "Read delay after write (ms)" | B-SERVER: `ReplicationWriteReadDelayEnabled` and `ReplicationWriteReadDelayMS` | Nothing to compare |
 | Lock Date (the global lock date): "Payment plans are not affected by the global lock" | B-PAY: `PayPlansIncludeInGlobalLock` | **Inverted**: Open Dental's 1 (payment plans included in the global lock) shows as not ticked, 0 as ticked |
 | Perio Setup (from the Perio Chart): "Use the term "Recession" (reverts to Gingival Margin when hyperplasia is charted)" | B-PERIO: `PerioRecessionInsteadOfGM` | |
 | Perio Chart, Numbers in red: "Att Ging (<=)" | ODOPTS: `PerioRedAttGing` | Blank or no row: no threshold |
-| Global Security Settings, Domain Login: "Offer domain login in signature boxes' Change User" | ODOPTS: `DomainLoginForSigBoxes` | No row: ticked |
+| No box any more: "Offer domain login in signature boxes' Change User" | ODOPTS: `DomainLoginForSigBoxes` | Nothing to compare: **Change User** always asks for the Windows account |
 | Preferences, Account - General, Claim - Receive, Secondary Claims: "Update the fee on unsent secondary claims when a procedure fee changes" | ODOPTS: `ClaimUpdateFeeForSecondary` | No row: not ticked. Ticked: the procedure window, Edit All and an appointment's provider change all update the unsent secondary claims of a re-priced procedure (owner question ODOPTS 3) |
 | eForm Setup: "Import a typed allergy that matches no allergy in the list as Other" | ODOPTS: `EFormImportAllergiesAsOther` | No row: ticked. 0: a typed allergy or problem that matches no list entry is not auto-imported (it is listed in the form's Audit Trail entry and shown to whoever saves the form); kept as built (owner, 2026-11-07, ODOPTS 4) |
 | eForm Setup: "Import a typed problem that matches no problem in the list as Other" | ODOPTS: `EFormImportProblemsAsOther` | No row: ticked. 0: a typed allergy or problem that matches no list entry is not auto-imported (it is listed in the form's Audit Trail entry and shown to whoever saves the form); kept as built (owner, 2026-11-07, ODOPTS 4) |
 | Preferences, Treat Plan - General, Frequency Limitations, Insurance History: "Perio scaling procedure code" | ODOPTS: `InsHistPerioScalingCode` | Blank: each perio scaling code group's own History Proc Code |
 | Billing Defaults, Send Setup: "By e-mail" | ODOPTS: `StatementAutoSendEmail` | **The meaning differs from Open Dental's**: Open Dental's Statement Send Setup sends Message-to-Pay links when statements are created (the 25.1 release notes); this program e-mails the statement itself (INFERRED). Kept as built (owner, 2026-11-07, ODOPTS 6): this program's meaning, e-mailing the statement itself, stays, read as 0 Never, 1 Ask, 2 Always. A stored Always asks before e-mailing until Statement Send Setup is saved in this program; saving it there with Always makes e-mail statements go out as soon as billing creates them |
 | Billing Defaults, Send Setup: "By text" | ODOPTS: `StatementAutoSendSMS` | In Open Dental most likely Message-to-Pay by text. Nothing is texted: this program has no texting provider |
+
+0.12. **The OpenPMS API server and the Windows accounts.** The program does nothing without them, so both are ready and tried before the day:
+
+1. **[server] The API server** is installed by its own guide on `<api-server>`, on the version that this program's release notes name. Try it with a database of made-up data, never with a copy of the office's: start this program on one PC against
+   it, sign in and save something.
+2. **Its certificate** is from the office's own CA and names `<api-server>` as the workstations type it. The workstations' client certificate is registered with it ([connection security](db-connection-security.md),
+   [set up the OpenPMS API](../how-to/set-up-the-openpms-api.md)).
+3. **The Windows domain.** Every computer of the step 0.5 list is in it, and each person has an account of their own. Two directory servers are better: when the only one is off, nobody can sign in.
+4. **The list of people.** Write down each shown user of Open Dental with their Windows account. Mark who has Security Admin, and choose `<first-admin>` and a second administrator. Open Dental's passwords are not carried over.
+5. **Clearinghouses that still use the format 4010:** note them. In this program they are set to 5010 (step 7).
+
+Nobody starts the API server on the office's data before step 6.2.
 
 ## 1. Start of the outage
 
@@ -645,11 +650,7 @@ Get-ScheduledTask | Where-Object { ($_.Actions | ForEach-Object { $_.Execute }) 
   table.
 - **eConnector** (`OpenDentalEConnector`, and the old `OpenDentalCustListener`): stops eServices traffic with Open Dental's servers.
 - **API service** (`OpenDentalAPIService`): stops the local REST API (dropped by owner decision).
-- **HL7** (`OpenDentalHL7`): exchanges messages with another program (a medical record system or a lab). This program's setup installs no HL7
-  service, so after the switch the messages stop. If the office depends on them, decide before the switch how that work is done meanwhile. The
-  OpenPMS API will exchange them itself ([design](../specs/api-hl7.md)); until it does, a version that saves patients and appointments through
-  the API does not install where HL7 is on (**Setup** > **Advanced Setup** > **HL7**, or the eClinicalWorks program link), and says so. It does not
-  adopt a copy of such a practice either: the adoption says so before it changes anything.
+- **HL7** (`OpenDentalHL7`): exchanges messages with another program (a medical record system or a lab). A practice that needs them does not come this far (step 0.4.1); the adoption refuses its copy too, before it changes anything. A service that is installed and used by nobody: stop and remove it, too.
 - **Replication** (`OpenDentalReplicationService`): if present, stop it.
 - **Scheduled tasks** that start Open Dental programs: disabled, not deleted, until the rollback deadline.
 - **Middle tier** (`OpenDentalServer` web application in IIS), if used: stop the application pool.
@@ -816,11 +817,8 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   (step 2026122410), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
   added; 0 changed"), `clinicpref` ("identical row by row", or "the N setting(s) stored without a clinic deleted, as
   migration-preview counts; no other row changed, added or removed"), `securitylog` ("1 entry added (1 adoption); no existing row changed or removed", with an
-  entry more for each such setting; where step 0.2 counted Social Security
-  numbers, "the Social Security numbers removed from the N entries migration-preview counts, nothing else in them changed; no other existing
-  row changed or removed", and the same words for "the card tokens"), `securityloghash` ("identical row by row (the program no longer writes it)", or
-  "the N hash row(s) of those entries deleted, as migration-preview counts; every other row identical"), `xwebresponse` ("identical row by row", or
-  "only the card's number left in the note of the N answer(s) migration-preview counts, and no token in N; no other row or column changed"),
+  entry more for each such setting), `securityloghash`, `payment`, `creditcard`,
+  `payconnectresponseweb` and `xwebresponse` ("identical row by row" each: what was stored stays as it was written),
   `displayreport` ("N of the N rename(s) migration-preview lists, InternalName only (...); the UDS+ report row added as migration-preview
   lists (ODUdsPlus, DisplayReportNum N, ItemOrder N), N of the N later Public Health row(s) moved down one place, ItemOrder only; no other row
   or column changed, no other row added, none removed"), `grouppermission` ("N of the N Open Dental 25.3 PhoneExtension grant(s) moved from
@@ -886,8 +884,7 @@ checks them, so there is nothing to do. The step number is kept so that the step
 Expect in `compare.txt`: `Unexpected differences: 0` (exit code 0), and in its "Allowed differences" only lines of these kinds (the second
 person reads them all):
 
-- lines for the tables `preference`, `documentmisc`, `securitylog`, `securityloghash` (only where step 0.2 counted Social Security numbers or
-  card tokens), `ColumnChanged xwebresponse.PayNote` and `ColumnChanged xwebresponse.Alias` (only where it counted X-Web answers),
+- lines for the tables `preference`, `documentmisc`, `securitylog`, `clinicpref` (only where step 0.2 counted settings stored without a clinic),
   `displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse`. A report can only allow these nine tables as a whole; step 4's row check compared them with `opendental` row by row and
   printed exactly what changed in them. For `displayreport` that is the renames of step 0.2 and the UDS+ report row with the moved Public Health rows (`RowsChanged
   displayreport` one row up, and `ColumnChanged displayreport.<column>` for its columns, because an added row changes every column's
@@ -956,14 +953,12 @@ person reads them all):
 - this program's own table of limits that are separate from the yearly maximum (step 2026122901, a SQL step, YEARLY-MAX): `TableAdded` for
   `benefityearlymax` (0 rows: Edit Benefit writes a row when staff decide it for a limit); step 4's row check prints it under
   "Fork tables:", empty;
-- card data in stored notes (step 2026122420, a SQL step, MA-ROUTE-LEDGER): `ColumnChanged` for `payment.PayNote`, `payment.Receipt`, `payconnectresponseweb.PayNote`, `xwebresponse.PayNote`, `creditcard.Note` and `claimpayment.Note`, where step 0.2 counted such notes; step
-  4's row check holds each text to what the step makes of the original's, and prints an added `securitylog` entry for each note that the step could not read: look at those;
 - settings of clinics stored without a clinic (step 2026122510, a SQL step): the changes of `clinicpref` where step 0.2 counted such rows; step 4's row check holds the table to exactly those, and `securitylog` to an entry for each;
 - the routine maintenance round-2 columns (step 2026120401, a SQL step, MAINT-2): nothing to change, since the maintenance steps above
   created the tables with `maintstep.ImageFileName`, `maintfield.FailingAnswer` and `maintrecord.CorrectiveActions` already;
-- this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (2 rows, written by the steps 2026121651, Legacy
-  Open Dental claims off, and 2026122520, quarterly repeating charges every three months; an Open Dental database has no preference row of the
-  program's own to move into it); step 4's row check holds the table to these two and printed it under "Fork tables:";
+- this program's own settings table (step 2026112911, a SQL step): `TableAdded` for `forksetting` (3 rows, written by the steps 2026121651, Legacy
+  Open Dental claims off, 2026122520, quarterly repeating charges every three months, and 2026123001, the claims' data is the OpenPMS API's whoever sends the claims; an Open Dental database has no preference row of the
+  program's own to move into it); step 4's row check holds the table to these three and printed it under "Fork tables:";
 - this program's own table of EHR value sets (step 2026111401): `TableAdded` for `ehrcode` (0 rows); step 4's row check printed it under
   "Fork tables:", empty;
 - the program property descriptions (step 2026112451): `ColumnChanged programproperty.PropertyDesc`. A report can only allow it as a
@@ -974,14 +969,21 @@ person reads them all):
 A line for any other table in the Allowed section: stop, go to Rollback, and give `compare.txt` to the developers. Every business total
 (aging buckets, production, income, payment plans, insurance estimates, appointments) is equal. In `startup-check.txt`, every Open Dental
 release client line says `Exits` with `database writes no`, and the last line is "Every Open Dental release client refuses this database."
-(exit code 0). This comparison holds only now: once the program has started (6.2), its own writes are in the database.
+(exit code 0). This comparison holds only now: once the API server or the program has started (6.2), their own writes are in the database.
 
-6.2. **[workstation] First start and smoke test.** On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`),
+6.2. **[server] Connect the API server, and link the first administrator.** With the API's own guide:
+
+1. Point the API server at `opendental_pms` and start it. While the database lacks a step that the server's version needs, the server runs but refuses everything except its health and the program's status, writes nothing, and names the missing steps in
+   its log. It looks again every 10 seconds. Missing steps after step 4: stop, and give the log to the developers.
+2. Link `<first-admin>` to `<first-admin-account>`.
+3. Its health check answers from a workstation: `OpenPmsDentalDbSettings.exe`, **Test API** ([how-to](../how-to/set-up-the-openpms-api.md)).
+
+6.3. **[workstation] First start and smoke test.** On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`),
 install this program's release build with its setup, which installs into `C:\Program Files\Open PMS - Dental\` (64-bit; [installing.md](installing.md)), never over the Open Dental
-folder. Start it (`OpenPmsDental.exe`); in the Choose Database window enter the server (`<db-server>` or `<db-server-ip>`, as in the workstations' `FreeDentalConfig.xml`) and the database
-`opendental_pms`. The version guard says the database is adopted and up to date (if it offers to publish this build, see step 8.1); log in. If
-it says instead that the database "has not been adopted" and offers the adoption tool, it is pointed at the wrong database: answer No and
-correct the database name. Never adopt from a workstation.
+folder. The setup asks for the API's address, `<api-server>`, and for the office CA and the workstations' client certificate ([how-to](../how-to/set-up-the-openpms-api.md)); it asks for no database. Start it (`OpenPmsDental.exe`) and sign in as `<first-admin>`, with the Windows account (if it offers to publish this build, see step 8.1). Which database it
+works on is the API server's setting (step 6.2): when the patients are not the practice's, stop and look there.
+
+Link the other users first: **Setup** > **Users and Security** > **Security** > **Windows Accounts**, by the list of step 0.12 ([how-to](../how-to/link-users-to-windows-accounts.md)). The second administrator then signs in once as well.
 
 Then: open five patients you know in every module (Family, Account, Treatment Plan, Chart, Images, Appointments), plus the records that use
 the 24.4 to 25.3 features if the office has them (dated fees, chart letters, mirrored appointments, eForms, pending insurance, group notes,
@@ -992,7 +994,7 @@ Any unexpected difference or wrong screen: go to Rollback (the original is untou
 ## 7. Re-enter the stored passwords and the recorded settings
 
 Open Dental encrypted stored passwords with its own proprietary key; this program cannot read them (decoupling plan, ground rule 3;
-`CodeBase/Crypto/README.md`). They show as blank, and the integration fails until they are re-entered. Run [admin PC]
+`CodeBase/Crypto/README.md`). They show as blank, and the integration fails until they are re-entered. The OpenPMS API keeps what is typed now in its own key store: a window shows only that a password is stored, never the password. Run [admin PC]
 `& $av credentials --database opendental_pms @db` for the office's exact list (without step 0.6, this is the first time the list is made), and
 re-enter each:
 
@@ -1000,18 +1002,18 @@ re-enter each:
 |---|---|
 | Setup, Program Links, each enabled bridge | Every property whose name contains "Password" and every masked (high-security) property, per clinic where clinic rows exist. For example: XVWeb, PreXion, Dental Studio, Divvy, Trojan Express Collect, AvaTax, Transworld (SFTP password), PDMP (Bamboo password, state PDMP password), and the keys and secrets of vendor-direct integrations the office enabled (PayConnect, EdgeExpress, PaySimple, DentalXChange, USPS, PostcardMania). |
 | Setup, Advanced Setup, Data Paths (A to Z on SFTP) | The SFTP password, if the A to Z folder is on SFTP. |
-| Setup, Family / Insurance, Clearinghouses | The password of each clearinghouse, and of each clinic override. |
-| Setup, Manage, Reports (Report Server); Setup, Preferences, Server Connections; Backups | The reporting-server, read-only-server and archive MySQL passwords (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`). |
+| Setup, Family / Insurance, Clearinghouses | The password of each clearinghouse, and of each clinic override. A connection still set to the format 4010 (step 0.12): choose 5010. |
+| Reporting server, read-only server, archive (`ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash`) | Nothing here: such servers are set up on the API server, by its guide. They stay in the list of `credentials`. |
 | Electronic billing (eBill) | The eBill password(s). |
-| HL7 definitions | The SFTP password, if HL7 is used. |
+| The users' own passwords | Nothing: nobody has a password in this program. |
 | Program links with per-user passwords (for example Oryx) | Each user re-enters their own password. |
 | QuickBooks Online, Microsoft 365 | Connect again (re-authorize). |
-| Each workstation | The MySQL password in the Choose Database window (`FreeDentalConfig.xml`). |
+| Each workstation | Nothing of a database: only the API's address and the certificates (step 8.2). |
 | Check, re-enter only if it fails | E-mail account passwords (Setup, Manage, E-mail) and X-Charge or OpenEdge passwords use a different, open format that may still work: send a test e-mail and run a test card transaction. |
 
 Run `credentials` again afterwards: entries re-entered in this program are stored in its own format and disappear from the list.
 
-7.1. **[workstation] The settings of step 0.11.** In this program (the workstation of step 6.2), open each window of the table of step 0.11
+7.1. **[workstation] The settings of step 0.11.** In this program (the workstation of step 6.3), open each window of the table of step 0.11
 and set each box to the value written in its fourth column: tick or untick it, type the number or the folder. A box that already shows that
 value needs nothing (the value is the default). Save each window (OK or Save; Preferences saves all its pages at once). The second person
 then opens each window again, compares every box with the fourth column, writes "set" in the fifth column and initials the row. A row written
@@ -1023,23 +1025,22 @@ not find, is given to the developers, and the switch goes on.
 
 ## 8. Switch every workstation
 
-8.1. On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`), start the release build and accept "publish this
+8.1. On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`), sign in with the permission Update Install and accept "publish this
 build" (see [release-process.md](../develop/release-process.md)).
 
-8.2. Every other workstation of the step 0.5 list installs this program once, in its own folder as in step 6.2, starts it, is pointed at
-`opendental_pms` in the Choose Database window, and logs in. If step 2.1 revoked the workstations' MariaDB account on `opendental`, first grant
-it the same rights on `opendental_pms` [server] (the `GRANT` lines of step 0.5 with the database name changed, run with `sudo mariadb -e`).
+8.2. Every other workstation of the step 0.5 list installs this program once, in its own folder as in step 6.3, gives it
+the address `<api-server>` and the certificates, and starts it; somebody signs in with their Windows account. Somebody who is refused is linked in **Edit User** (step 6.3). The workstations' MariaDB account gets no rights on `opendental_pms`: this program doesn't use it.
 
 Fill this table; every line needs both marks before step 10. A workstation that cannot be switched now stays switched off until it can.
 
-| Workstation (step 0.5) | Open Dental removed, no `OpenDental.exe` or `FreeDentalConfig.xml` left in its folder (2.1) | This program on `opendental_pms`, logged in (8.2) | Initials |
+| Workstation (step 0.5) | Open Dental removed, no `OpenDental.exe` or `FreeDentalConfig.xml` left in its folder (2.1) | This program at `<api-server>`, signed in (8.2) | Initials |
 |---|---|---|---|
 | | | | |
 
 ## 9. Point the other programs at the adopted database
 
-Repoint every program and job from step 0.4 at `opendental_pms` and resume them, one at a time, each with its own check. Set the office's
-backup jobs on `<db-server>` to back up `opendental_pms`. For each program, in this order:
+Repoint every program and job from step 0.4 at `opendental_pms` and resume them, one at a time, each with its own check. Set up the backup of
+`opendental_pms` by whatever means the server's administrator uses, and its status file by the API server's guide; see in the program that the first one is good ([how-to](../how-to/see-that-backups-are-made.md)). End the office's old backup jobs only then. For each program, in this order:
 
 1. [server] Its account's rights on `opendental_pms`: run the `GRANT` statements step 0.4 prepared (table and column grants included), then
    `sudo mariadb -e "SHOW GRANTS FOR '<user>'@'<host>'"` shows the same rights on `opendental_pms` as on `opendental`. An account with rights
@@ -1109,11 +1110,16 @@ are skipped.
    not possible now, rename `FreeDentalConfig.xml` in its folder to `FreeDentalConfig.xml.rolled-back`), and fill this table. Stop every
    program and job that step 9 pointed at `opendental_pms`.
 
-   | Workstation (step 0.5) | This program removed, or its `FreeDentalConfig.xml` renamed | Open Dental reinstalled, on `opendental`, logged in (step 4 below) | Initials |
-   |---|---|---|---|
-   | | | | |
+   **Before anything is removed: what waits only on that computer.** X-rays and punches that were made while the API server was away are nowhere else. With the server still running, start the program once on each workstation and leave it open until they are filed; then
+   they are in the list of step 2. What can't be filed: write the punch down, and save the X-ray as a file for Open Dental. Only then remove the program.
 
-2. **Take `opendental_pms` out of use.** [admin PC] `& $av connections --database opendental_pms @db` until it says "No connection uses
+   Afterwards, on the same computer: delete the copy of the schedule (it holds patients' names and is of no use without the program), and take out the API server's address and the workstations' client certificate if no other program uses them.
+
+   | Workstation (step 0.5) | Nothing waits there any more | This program removed, or its `FreeDentalConfig.xml` renamed | Open Dental reinstalled, on `opendental`, logged in (step 4 below) | Initials |
+   |---|---|---|---|---|
+   | | | | | |
+
+2. **Take `opendental_pms` out of use.** [server] Stop the OpenPMS API server first: it writes by itself. Then [admin PC] `& $av connections --database opendental_pms @db` until it says "No connection uses
    opendental_pms." (exit code 0); a line names the computer that still has this program open. Then [server]:
    - if this program was used after step 6.2, list what was entered, for re-entry in Open Dental (it shows patients; it stays on `<db-server>`):
      `sudo mariadb opendental_pms -e "SELECT LogDateTime,CompName,UserNum,PatNum,PermType,LogText FROM securitylog WHERE LogDateTime>='<time of step 6.2>' ORDER BY LogDateTime" | sudo tee /var/backups/opendental-adoption/work-in-pms.txt`;
@@ -1172,7 +1178,7 @@ Sign each line with time and initials.
 | 0.2.1 | Patients who share an e-mail address corrected in Open Dental | `migration-preview`: "no two patients share one", in the week before and again on the day | |
 | 0.3 | Services and tasks listed, per computer (both service queries) | List filed | |
 | 0.4 | Direct database users and jobs listed | List filed: per program its configuration, account and grants (`GRANT` statements for `opendental_pms` prepared), the tables it writes, its additions to the database, files it loads from the Open Dental folder; each problem solved or given to the developers | |
-| 0.4.1 | HL7 messages, user queries and own report files, Windows accounts: looked at with the owner | The owner's answers written down | |
+| 0.4.1 | HL7 messages and Canada: none; user queries and own report files, Windows accounts: looked at with the owner | The owner's answers written down | |
 | 0.5 | Workstations listed, with folder, database and MariaDB user | List filed | |
 | 0.6 | Owner's answer on the preparation dry run | Yes / no, signed | |
 | 0.6 | If yes, outside office hours: services stopped, nobody connected, folder copy, dry run, `credentials` | `connections` exit 0; `IDENTICAL`, `active`; `Dry run: PASS`; times filed | |
@@ -1181,6 +1187,7 @@ Sign each line with time and initials.
 | 0.8 | Disk space | 1.5 × / 1.2 × the database folder free (2.7 × on one disk) | |
 | 0.9 | Rollback deadline agreed | Date and time | |
 | 0.11 | Settings that do not carry over, recorded in Open Dental 25.3.48 by the second person | Table of step 0.11, fourth column filled for all 3 rows (a value, or "not found") | |
+| 0.12 | API server tried on made-up data, certificates, domain, list of users with their Windows accounts | List filed, first and second administrator chosen | |
 | 1.1 | Everyone out | `connections`: only the services' connections left, or none | |
 | 1.2 | Every program and job of 0.4 stopped, readers too | Checked | |
 | 2 | Open Dental services stopped and removed, tasks disabled, A to Z Setup moved | Both service queries empty, tasks `Disabled`, on every computer of 0.3 | |
@@ -1190,7 +1197,8 @@ Sign each line with time and initials.
 | 3.3 | Reports compared | 0 unexpected differences | |
 | 4 | `adopt` (adoption, migration check, verifier, row check) | `Adopt: PASS`, exit 0, log saved; "Blanked" list initialled; report row renames, the DXC Patient Credit Score and Trojan Express Collect rows and buttons, the UDS+ row and its grants, and the Insurance History code groups equal the 0.2 list | |
 | 6.1 | Validation before the first start | 0 unexpected differences, Allowed section read (`displayreport`, `grouppermission`, `codegroup`, `toolbutitem` and `clearinghouse` as whole tables, `program.Enabled` as a whole column); startup check exit 0 | |
-| 6.2 | First start, smoke test, aging report | OK | |
+| 6.2 | API server on `opendental_pms`, first administrator linked | Test API answers; line in the Audit Trail | |
+| 6.3 | First start, users linked, smoke test, aging report | OK; two administrators have signed in | |
 | 7 | Passwords re-entered | `credentials` list empty or explained | |
 | 7.1 | Recorded settings set again in this program | Table of step 0.11, fifth column "set" (or "refused", given to the developers) and initialled by the second person on every row not "not found"; the settings that carry over by Open Dental's name show the values `migration-preview` listed (or the differences given to the developers) | |
 | 8 | Every workstation switched | Table of step 8 complete | |

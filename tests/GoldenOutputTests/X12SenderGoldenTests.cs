@@ -1,5 +1,5 @@
 // X12-SENDER against the fixture database (docs/port-notes/X12-SENDER.md): with a blank Sender TIN the practice is the sender of the 837 batch
-// (5010 and 4010) and of the 270, never Open Dental Inc. The batch is the recorded fixture with only the sender segments changed (ISA06, GS02,
+// (5010) and of the 270, never Open Dental Inc. The batch is the recorded fixture with only the sender segments changed (ISA06, GS02,
 // 1000A NM1 and PER): the fixtures themselves are recorded with a Sender TIN, which keeps today's behaviour and is not re-recorded. Missing practice
 // values refuse the batch before anything is written. Synthetic data only; the practice sender is the fixture's Default Provider (TIN
 // 123456789), its title and its phone.
@@ -83,21 +83,6 @@ namespace GoldenOutputTests {
 			AssertNoOpenDentalInc(batch);
 		}
 
-		[TestMethod]
-		public void X837_4010_BlankSenderTin_ThePracticeIsTheSender_OnlyTheSenderSegmentsChange() {
-			string batch=X837GoldenTests.NormaliseDateTimes(x837Controller.GenerateBatch(GetClearinghouseWithoutSender(GoldenData.ClearinghouseNum4010),
-				GetQueueItems(),BATCH_NUM,EnumClaimMedType.Dental));
-			string fixture=Golden.ReadFixtureText("x837-4010-dental.txt");
-			string expected=fixture;
-			expected=ReplaceOnce(expected,"*ZZ*991234567      *","*ZZ*123456789      *");//ISA06
-			expected=ReplaceOnce(expected,"GS*HC*991234567*","GS*HC*123456789*");//GS02
-			expected=ReplaceOnce(expected,"NM1*41*2*GOLDEN SYNTHETIC BILLING*****46*991234567~","NM1*41*2*GOLDEN SYNTHETIC DENTAL*****46*123456789~");
-			expected=ReplaceOnce(expected,"PER*IC*GOLDEN SYNTHETIC BILLING*TE*5035550199~","PER*IC*GOLDEN SYNTHETIC DENTAL*TE*5035550100~");
-			Assert.AreEqual(expected,batch);
-			Assert.AreEqual(4,GetChangedLines(fixture,batch).Count,string.Join("\r\n",GetChangedLines(fixture,batch)));
-			AssertNoOpenDentalInc(batch);
-		}
-
 		///<summary>Upstream sent another Open Dental Inc name, TIN and telephone to Emdeon Medical (ISA08 133052274). The practice is the sender there
 		///too; PER02 is still written for Emdeon Medical.</summary>
 		[TestMethod]
@@ -173,8 +158,6 @@ namespace GoldenOutputTests {
 				StringAssert.StartsWith(odException.Message,"The batch was not created and nothing was sent.");
 				StringAssert.Contains(odException.Message,"the practice title (Setup > Practice > Provider Name or Practice Title)");
 				AssertNoOpenDentalInc(odException.Message);
-				Assert.ThrowsExactly<ODException>(() => x837Controller.GenerateBatch(GetClearinghouseWithoutSender(GoldenData.ClearinghouseNum4010),
-					GetQueueItems(),BATCH_NUM,EnumClaimMedType.Dental));
 				Assert.IsFalse(x837Controller.CanMakeSender(clearinghouseClin,GetQueueItems(),true),"Automatic sends are refused without a window.");
 				ClaimSendQueueItem queueItem=GetQueueItems()[0];
 				X837_5010.Validate(clearinghouseClin,queueItem);

@@ -55,9 +55,17 @@ namespace OpenPmsDental {
 
 		#region Methods - event handlers
 		private void FrmEFormFillEdit_Load(object sender, EventArgs e) {
+			//Half filled, Save would store no description and no image category.
+			if(!SetupListsL.TrySave(FillWindow)) {
+				Close();
+			}
+		}
+
+		private void FillWindow() {
 			_listEFormFieldsOld=EFormFields.GetDeepCopy(EFormCur.ListEFormFields);
 			_patNumOld=EFormCur.PatNum;
 			_eFormWindowSave=ImagesCalls.IsOn() ? new EFormWindowSave(EFormCur) : null;//MA-ROUTE-FORMS
+			_isSignedAtOpen=!EFormCur.IsNew && EFormCur.ListEFormFields.Exists(EFormFields.IsSigned);
 			Lang.F(this);
 			ctrlEFormFill.ListEFormFields=EFormCur.ListEFormFields;//two references to same list of objects
 			ctrlEFormFill.PatNum=EFormCur.PatNum;//Patient List and Ins Pick fields read this patient's family
@@ -156,6 +164,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butUnlockSig_Click(object sender,EventArgs e) {
+			_isUnlockPressed=true;
 			ctrlEFormFill.IsReadOnly=false;
 			butUnlockSig.Visible=false;
 		}
@@ -205,7 +214,6 @@ namespace OpenPmsDental {
 			ctrlEFormFill.PagesPrinted=0;
 			WpfControls.PrinterL.CreateFixedDocument(printout);//the document is on the printout
 			ctrlEFormFill.RefreshLayout();
-			Patient patient=Patients.GetPat(EFormCur.PatNum);
 			string tempFilePath=PrefC.GetRandomTempFile(".pdf");
 			PdfDocument pdfDocument=new PdfDocument();
 			for(int i=0;i<printout.FixedDocument_.Pages.Count;i++){
@@ -232,9 +240,12 @@ namespace OpenPmsDental {
 				xGraphics.DrawImage(xImage,0,0,pdfPage.Width.Point,pdfPage.Height.Point);
 			}
 			pdfDocument.Save(tempFilePath);
-			Document document=ImageStore.Import(tempFilePath,EFormCur.SaveImageCategory,patient,documentOrigin:DocumentOrigin.EForm);
 			Cursor=Cursors.Arrow;
-			MsgBox.Show(this,"Done");
+			bool isCopied=ImageCopyL.TrySave(Lans.g("FrmEFormFillEdit","The form is saved, but its copy in the Imaging module is not."),
+				() => ImageStore.Import(tempFilePath,EFormCur.SaveImageCategory,Patients.GetPat(EFormCur.PatNum),documentOrigin:DocumentOrigin.EForm));
+			if(isCopied) {
+				MsgBox.Show(this,"Done");
+			}
 		}
 
 		private void FrmEFormFillEdit_FormClosing(object sender,CancelEventArgs e) {
@@ -450,7 +461,7 @@ namespace OpenPmsDental {
 
 		///<summary>API-SET-2: works out the built-in condition "Patient is a minor" for a form with such fields: the form's patient, on the day the form
 		///is filled (its date). The patient's age decides alone below 1 and from 21, and an unknown birth date is not a minor; in between the practice's
-		///minor age (the forms settings' Forms.MinorAge) is read from the OpenPMS API on a background thread when this computer has an API address,
+		///minor age (the forms settings' Forms.MinorAge) is read from the OpenPMS API on a background thread,
 		///18 until it answers and when it can't, and the fields are shown again if it changes the answer. Fields the caller already resolved are kept
 		///unless the patient changed. With no patient the condition is not resolved and the fields show.</summary>
 		private void ResolvePatientMinor(bool isPatientChanged){
@@ -470,31 +481,25 @@ namespace OpenPmsDental {
 				return;
 			}
 			DateTime dateFilled=EFormCur.DateTimeShown.Year<1880 ? DateTime.Today : EFormCur.DateTimeShown.Date;
-			DateTime dateBirth=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay).Birthdate;
-			EFormMinorRules.SetPatientMinor(listEFormFields,EFormMinorRules.Resolve(dateBirth,dateFilled,EFormMinorRules.MinorAgeDefault));
-			if(!EFormMinorRules.NeedsMinorAge(dateBirth,dateFilled)){
+			(int youngest,int oldest)? ages=OpenPmsDentalBusiness.Api.PatientsArea.PatientAges.GetOnDay(patient,dateFilled);
+			EFormMinorRules.SetPatientMinor(listEFormFields,EFormMinorRules.Resolve(ages,EFormMinorRules.MinorAgeDefault));
+			if(!EFormMinorRules.NeedsMinorAge(ages)){
 				return;
 			}
-			ApiAddress apiAddress=ApiConnection.GetAddress();
-			if(apiAddress==null){
-				return;//no OpenPMS API on this computer: the specification's default, 18
-			}
-			string address=apiAddress.ToString();
+			string address=ApiConnection.GetAddressText();
 			Func<string,ApiSettingsSection> funcRead=part=>ApiSettingsClient.Read(ApiConnection.GetSession,ApiConnection.ETags,part,address);
-			_=ReadMinorAgeAsync(funcRead,EFormCur.PatNum,dateBirth,dateFilled);
+			_=ReadMinorAgeAsync(funcRead,EFormCur.PatNum,ages);
 		}
 
 		///<summary>API-SET-2: reads the practice's minor age off the UI thread, then applies it if the form's patient is still the same.</summary>
-		private async System.Threading.Tasks.Task ReadMinorAgeAsync(Func<string,ApiSettingsSection> funcRead,long patNum,DateTime dateBirth,
-			DateTime dateFilled)
-		{
+		private async System.Threading.Tasks.Task ReadMinorAgeAsync(Func<string,ApiSettingsSection> funcRead,long patNum,(int youngest,int oldest)? ages) {
 			long eFormNum=EFormCur.EFormNum;
 			int minorAge=await System.Threading.Tasks.Task.Run(()=>EFormMinorRules.ReadMinorAge(funcRead,
 				line=>ODException.SwallowAnyException(()=>Logger.WriteLine("EForm "+eFormNum+": "+line,"EFormMinor"))));
 			if(EFormCur.PatNum!=patNum || !IsLoaded){
 				return;
 			}
-			EnumEFormPatientMinor eFormPatientMinor=EFormMinorRules.Resolve(dateBirth,dateFilled,minorAge);
+			EnumEFormPatientMinor eFormPatientMinor=EFormMinorRules.Resolve(ages,minorAge);
 			if(!EFormCur.ListEFormFields.Exists(x=>x.PatientMinor!=eFormPatientMinor)){
 				return;
 			}

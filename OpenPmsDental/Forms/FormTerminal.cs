@@ -12,6 +12,9 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 namespace OpenPmsDental {
 	///<summary>Fills the primary monitor with the kiosk screen.</summary>
 	public partial class FormTerminal:FormODBase {
+		///<summary>The kiosk: without it the patient would stand before the open program.</summary>
+		protected override bool IsKeptWithoutAnswer => true;
+
 		///<summary>This is the list of sheets that the patient will be filling out.</summary>
 		private List<Sheet> _listSheets;
 		///<summary>This gets set externally when IsSimpleMode, and it also gets set when NOT IsSimpleMode in ProcessSignals.</summary>

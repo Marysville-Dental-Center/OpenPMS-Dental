@@ -159,7 +159,7 @@ namespace OpenPmsDental{
 					ODprintout.CurPrintout.PrintDoc.PrinterSettings.PrintFileName=printFileName;
 				}
 				PrintLog.Write(printedItem);//the printer is chosen already
-				return ODprintout.CurPrintout.TryPrint();
+				return PrinterL.TryPrintOrTell(ODprintout.CurPrintout);
 			}
 			return PrinterL.TryPrint(ODprintout.CurPrintout);
 		}

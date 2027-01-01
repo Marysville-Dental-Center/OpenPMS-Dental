@@ -48,6 +48,11 @@ namespace OpenPmsDentalBusiness {
 			return GetUserText(apiException,RecordNameReader.ReadAsSeen);
 		}
 
+		///<summary>The same of ex, in which apiException was found (ApiException.FindIn): an exception that the program made of a refusal has the program's own words for staff.</summary>
+		public static string GetUserText(Exception ex,ApiException apiException) {
+			return ex is ApiException || ex is ClaimsAreaFailedException ? GetUserText(apiException) : ex.Message;
+		}
+
 		///<summary>NAMES-API: the refusal's words as the API sent them, its records by number only (no patient data, the API's rule for its texts): for
 		///an exception's message, which a crash report and the logs write, and for any log.</summary>
 		public static string GetPlainText(ApiException apiException) {

@@ -240,10 +240,9 @@ namespace OpenPmsDental {
 					node2.Nodes.Add(node3);
 				node.Nodes.Add(node2);
 				#endregion
-				#region eServices
-				node2=SetNode("eServices");
-					node3=SetNode(EnumPermType.EServicesSetup);
-					node2.Nodes.Add(node3);
+				#region Workflow
+				//EServicesSetup isn't shown: it was for Open Dental's hosted services, and nothing asks for it.
+				node2=SetNode("Workflow");
 					//OpenPMS API (fork only): the API's scheduled work.
 					node3=SetNode(EnumPermType.WorkflowSetup);
 					node2.Nodes.Add(node3);

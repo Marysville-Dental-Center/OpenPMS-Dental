@@ -20,6 +20,9 @@ namespace Helper32Tests.Twain {
 		public const string SCENARIO_CAPTURE="capture";
 		///<summary>The sensor waits for an exposure that never comes (FakeHelperEnd.Never).</summary>
 		public const string SCENARIO_NEVER="never";
+		///<summary>The transfer of the exposure hangs for HANG_TRANSFER_MS, without taking messages, and then goes on.</summary>
+		public const string SCENARIO_HANG_TRANSFER="hang-transfer";
+		public const int HANG_TRANSFER_MS=6000;
 		///<summary>DAT_IDENTITY MSG_GETFIRST to the DSM never returns: the helper stops answering ListSources.</summary>
 		public const string SCENARIO_HANG_LIST="hang-list";
 
@@ -46,6 +49,10 @@ namespace Helper32Tests.Twain {
 				case SCENARIO_CAPTURE:
 					helper.ListExposures.Add(Exposure16(6,4,"cid-16"));
 					helper.ListExposures.Add(Exposure8(9,"cid-8"));
+					break;
+				case SCENARIO_HANG_TRANSFER:
+					helper.ListExposures.Add(Exposure8(9,"cid-8"));
+					helper.ActionOnTransfer=() => Thread.Sleep(HANG_TRANSFER_MS);
 					break;
 				case SCENARIO_NEVER:
 					helper.End=FakeHelperEnd.Never;

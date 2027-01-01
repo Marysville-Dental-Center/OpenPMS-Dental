@@ -67,11 +67,8 @@ User Query row (`row.Tag`). Every row keeps the grid's default text colour (`Gri
   OpenPMS API writes, have none. Nothing reads the rows.
 - **Adoption** (`Adoption.Run`) writes its one security-log entry as before, now without a hash row, so adoption no longer changes
   `securityloghash` at all (nothing else writes one: no fork migration step, no `.sql` step, not the synthetic generator):
-  - `AdoptionRowCheck.CheckSecurityLogHash` expects `securityloghash` identical row by row (it failed on removed or changed rows and on
-    added rows for entries adoption did not write; now any added row fails too). Its line reads "securityloghash: identical row by row (the
-    program no longer writes it)." The class summary changes with it.
-  - (The rule and the table's place in that list came back with fork step 2026122220 (and serve step 2026122310, card tokens, the same way), which deletes the hashes of the entries it removes Social
-    Security numbers from; the row check allows exactly those: [AUDIT-SSN](../port-notes/AUDIT-SSN.md).)
+  - `AdoptionRowCheck.CheckTablesLeftAsTheyWere` expects `securityloghash` identical row by row (it failed on removed or changed rows and on
+    added rows for entries adoption did not write; now any added row fails too). Its line reads "securityloghash: identical row by row." The class summary changes with it.
   - `allowed-differences.adoption.json` loses its whole-table rule for `securityloghash`, and `AdoptionRowCheck.ArrayWholeTables` loses the
     table with it (`Migration26_1Tests` requires the two lists to be equal), so the report comparison of runbook step 6 fails on any change
     too. The rules file's description names the whole tables.

@@ -254,9 +254,12 @@ namespace ApiTrialTests.Actions {
 					Press(form,"butSave_Click");
 				};
 				WithOrtho(() => {
+					using Form formHost=new Form { ShowInTaskbar=false };
 					using ControlAccount controlAccount=new ControlAccount();
+					formHost.Controls.Add(controlAccount);//its Load asks for its parent
 					controlAccount.InitializeOnStartup();
 					controlAccount.ModuleSelected(x.Keys["patient"]);
+					WindowParts.WaitForReads();
 					Press(controlAccount,"gridAutoOrtho_CellDoubleClick",controlAccount,Click(0,0));
 				});
 			}),

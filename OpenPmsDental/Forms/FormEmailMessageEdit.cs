@@ -44,14 +44,14 @@ namespace OpenPmsDental {
 		public bool HasAutograph;
 		///<summary>Sends the message again as it was sent from this window. Set once it may have been sent (EmailMessage.IsSendInDoubt); the window is closed for changes then.</summary>
 		private Action _actionSendAgain;
+		///<summary>Direct Messaging was tried with this text, here or in the window that opened this one. An ordinary Send asks first then, as it is not encrypted.</summary>
+		private bool _isDirectTried;
 		///<summary>A draft that could not be read from the OpenPMS API: to look at only, since nobody could say what somebody else changed meanwhile.</summary>
 		private bool _isLookOnly;
 		///<summary>The log-off or the close of the program asked for a save, and the draft could not be saved: the window has said why.</summary>
 		public bool IsDraftNotSaved { get; private set; }
 		private long _clinicNum;
 		private Patient _patient;
-		///<summary>List of any "short URLs" that were originally found in the email body. When saving, we will allow these through, but the user will not be able to add other short URLs.</summary>
-		private List<string> _listShortURLsAllowed;
 
 		///<summary>isDeleteAllowed defines whether the email is able to be deleted when a patient is attached. 
 		///emailAddress corresponds to the account in Email Setup that will be used to send the email.
@@ -216,7 +216,8 @@ namespace OpenPmsDental {
 				butSave.Enabled=false;
 			}
 			Cursor=Cursors.WaitCursor;
-			if(!IsNew && !EmailSaveL.TrySave(this,OpenThroughApi)) {
+			bool isFailureTold=!IsNew && !EmailSaveL.TrySave(this,OpenThroughApi);
+			if(isFailureTold) {
 				_isLookOnly=true;
 				butSave.Enabled=false;
 				butDelete.Enabled=false;
@@ -224,8 +225,17 @@ namespace OpenPmsDental {
 			}
 			_isRawHtml=_emailMessage.HtmlType==EmailType.RawHtml;
 			_isPlainText=_emailMessage.HtmlType==EmailType.Regular;
-			_listShortURLsAllowed=PrefC.GetListShortURLs(_emailMessage.BodyText);
-			RefreshAll();
+			//Half filled, Save would store an empty message, or hide it in every list.
+			if(!TaskSideWindows.TryRead(this,RefreshAll,isTold:isFailureTold)) {
+				Cursor=Cursors.Default;
+				_isLookOnly=true;
+				butSave.Enabled=false;
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					OpeningWindow.CloseLater(this);//still loading
+				}
+				return;
+			}
 			SetDefaultAutograph();
 			ODEvent.Fired+=EmailSaveEvent_Fired;
 			Cursor=Cursors.Default;
@@ -269,7 +279,8 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {
 				ApiLog.Write("EMAIL: an open e-mail was not saved when the program closed its windows: "+ex.ToLogLine());
 				if(PatientNoteL.IsLogOffForced && emailPreview.IsComposing) {
-					PatientNoteL.Tell(Lan.g(this,"This e-mail was not saved:")+" "+ex.Message+"\r\n\r\n"+_emailMessage.ToAddress+"\r\n"+_emailMessage.Subject+"\r\n\r\n"+_emailMessage.BodyText);
+					string heading=PatientNoteL.GetHeading(ex,Lan.g(this,"This e-mail was not saved:"),Lan.g(this,"This e-mail may have been saved, or not. Look for it before you write it again."));
+					PatientNoteL.Tell((heading+" "+ex.Message).Trim()+"\r\n\r\n"+_emailMessage.ToAddress+"\r\n"+_emailMessage.Subject+"\r\n\r\n"+_emailMessage.BodyText);
 				}
 			}
 		}
@@ -353,7 +364,9 @@ namespace OpenPmsDental {
 				!=DialogResult.OK){
 				return;
 			}
-			EmailTemplates.Delete(_listEmailTemplates[listTemplates.SelectedIndex]);
+			if(!EmailSaveL.TrySave(this,() => EmailTemplates.Delete(_listEmailTemplates[listTemplates.SelectedIndex]))) {
+				return;
+			}
 			EmailTemplates.RefreshCache();
 			_didTemplatesChange=true;
 			FillTemplates();
@@ -527,7 +540,9 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(Lan.g(this,"Delete autograph?"),"",MessageBoxButtons.OKCancel) != DialogResult.OK) {
 				return;
 			}
-			EmailAutographs.Delete(listAutographs.GetSelected<EmailAutograph>().EmailAutographNum);
+			if(!EmailSaveL.TrySave(this,() => EmailAutographs.Delete(listAutographs.GetSelected<EmailAutograph>().EmailAutographNum))) {
+				return;
+			}
 			DataValid.SetInvalid(InvalidType.Email);
 			FillAutographs();
 		}
@@ -548,14 +563,24 @@ namespace OpenPmsDental {
 		#endregion
 
 		private void butDecrypt_Click(object sender,EventArgs e) {
-			if(EmailMessages.GetReceiverUntrustedCount(_emailMessage.FromAddress) >= 0) {//Not trusted yet.
+			int countUntrusted=0;
+			if(!EmailSaveL.TrySave(this,() => countUntrusted=EmailMessages.GetReceiverUntrustedCount(_emailMessage.FromAddress))) {
+				return;
+			}
+			if(countUntrusted >= 0) {//Not trusted yet.
 				string msgTrust=Lan.g(this,"The sender address must be added to your trusted addresses before you can decrypt the email")
 					+". "+Lan.g(this,"Add")+" "+_emailMessage.FromAddress+" "+Lan.g(this,"to trusted addresses")+"?";
 				if(MessageBox.Show(msgTrust,"",MessageBoxButtons.OKCancel)==DialogResult.OK) {
 					Cursor=Cursors.WaitCursor;
-					EmailMessages.TryAddTrustDirect(_emailMessage.FromAddress);
+					bool isAnswered=EmailSaveL.TrySave(this,() => {
+						EmailMessages.TryAddTrustDirect(_emailMessage.FromAddress);
+						countUntrusted=EmailMessages.GetReceiverUntrustedCount(_emailMessage.FromAddress);
+					});
 					Cursor=Cursors.Default;
-					if(EmailMessages.GetReceiverUntrustedCount(_emailMessage.FromAddress) >= 0) {
+					if(!isAnswered) {
+						return;
+					}
+					if(countUntrusted >= 0) {
 						MsgBox.Show(this,"Failed to trust sender because a valid certificate could not be located.");
 						return;
 					}
@@ -786,6 +811,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
+			_isDirectTried=true;//from here on, also when the message can't even be saved now
+			if(Security.IsAuthorized(EnumPermType.EmailSend,suppressMessage:true)) {//else the send is refused anyway, and the OpenPMS API saves only the text of a draft
+				EmailMessages.NoteMeantAsDirect(_emailMessage);
+			}
 			bool isSaved=TrySave(() => {
 				if(EmailMessages.GetReceiverUntrustedCount(emailPreview.ToAddress) >= 0) {//Not trusted yet.
 					EmailMessages.TryAddTrustDirect(emailPreview.ToAddress);
@@ -948,9 +977,14 @@ namespace OpenPmsDental {
 
 		///<summary>With the text, the addresses and the files of this one. This window closes once the new message is sent or saved.</summary>
 		private void OpenNewMessage() {
-			using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(EmailMessages.CreateFromSendInDoubt(_emailMessage),emailPreview.EmailAddressPreview);
+			EmailMessage emailMessageNew=EmailMessages.CreateFromSendInDoubt(_emailMessage);
+			if(IsMeantAsDirect) {
+				EmailMessages.NoteMeantAsDirect(emailMessageNew);
+			}
+			using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessageNew,emailPreview.EmailAddressPreview);
 			formEmailMessageEdit.IsNew=true;
 			formEmailMessageEdit.HasAutograph=true;
+			formEmailMessageEdit._isDirectTried=IsMeantAsDirect;
 			formEmailMessageEdit.ShowDialog();
 			if(formEmailMessageEdit.DialogResult==DialogResult.OK) {
 				DidEmailChange=true;
@@ -982,7 +1016,7 @@ namespace OpenPmsDental {
 				string imgName=bodyTextRemaining.Substring(0,bodyTextRemaining.IndexOf(imageClosingTag));
 				bool isThere;
 				try {
-					isThere=MarkupPictures.IsThere(imgName,isEmail:true,out _);
+					isThere=MarkupPictures.IsThere(imgName,out _);
 				}
 				catch(Exception ex) {
 					MessageBox.Show(Lan.g(this,ex.Message));
@@ -1013,10 +1047,6 @@ namespace OpenPmsDental {
 			if(isSecureEmail && string.IsNullOrWhiteSpace(emailPreview.Subject)) {
 				error.AppendLine(Lan.g(this,"Subject line is required."));
 			}
-			List<string> listShortUrlsNotAllowed=PrefC.GetListShortURLs(emailPreview.BodyText).Except(_listShortURLsAllowed).ToList();
-			if(listShortUrlsNotAllowed.Count>0) {
-				error.AppendLine(Lan.g(this,"Message cannot contain the URL")+" "+listShortUrlsNotAllowed[0]+" "+Lan.g(this,"as this is only allowed for eServices."));
-			}
 			string hiddenFieldProblem=GetHiddenFieldProblem();
 			if(hiddenFieldProblem!="") {
 				error.AppendLine(hiddenFieldProblem);
@@ -1027,6 +1057,20 @@ namespace OpenPmsDental {
 				return false;
 			}
 			return true;
+		}
+
+		private bool IsMeantAsDirect => _isDirectTried || EmailMessages.IsFailedDirect(_emailMessage);
+
+		///<summary>False when the message was meant to go encrypted and is not to go any other way.</summary>
+		private bool IsUnencryptedAllowed() {
+			if(!IsMeantAsDirect) {
+				return true;
+			}
+			string text=Lan.g(this,"This message was to go as a Direct message, which is encrypted, and that failed. Send would send it as ordinary e-mail, which is not encrypted.");
+			if(IsDirectMessagingEnabled()) {
+				text+=" "+Lan.g(this,"To send it encrypted, use Direct Messaging.");
+			}
+			return ShowMessage(text+"\r\n\r\n"+Lan.g(this,"Send it unencrypted?"),MessageBoxButtons.YesNo,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
 		///<summary>Becomes the reply button if the email was received.</summary>
@@ -1063,6 +1107,10 @@ namespace OpenPmsDental {
 				toolBarSend.Enabled=true;
 				return;
 			}
+			if(!IsUnencryptedAllowed()) {
+				toolBarSend.Enabled=true;
+				return;
+			}
 			EmailAddress emailAddress=GetOutgoingEmailForSending();
 			if(emailAddress==null) {
 				toolBarSend.Enabled=true;
@@ -1081,7 +1129,7 @@ namespace OpenPmsDental {
 				bool hasValidHTML=false;
 				try {
 					string markupText=GetBodyMarkup()+"\r\n\r\n"+emailAutograph.AutographText;
-					emailPreview.HtmlText=MarkupEdit.TranslateToXhtml(markupText,true,isEmail:true);
+					emailPreview.HtmlText=MarkupEdit.TranslateToXhtml(markupText);
 					hasValidHTML=true;
 				}
 				catch(Exception ex) {

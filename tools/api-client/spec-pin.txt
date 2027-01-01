@@ -189,8 +189,10 @@
 # To the state with a claim's identifier as it was prepared, the health record of a program link, the names of a patient's races, the preferences by name and the tasks of a document.
 # To the state with an eForm's own import among the lines of the Audit Trail (logAuditLines, EFormImported), and a telephone number that the server dials.
 # To the state with a token for Pearl, the license key of DemandForce, the token of one saved card at X-Charge, and since when Edit Claim has seen each of its procedures (SecDateTEdit in saveClaimEdit).
+# To 4adcfc5 with what a text of the settings catalog is (SystemSetting.TextFormat: Color for #rrggbb; docs/specs/api-practice-settings.md, section 3.1),
+# and with the settings that a caller may not read left out of the catalog's and the values' answers (section 3.2).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=11455dbbd6d000455e55a1756cafc3c68a7754ed
+commit=4adcfc519a83c7de673cf3cf030956270730f3a4
 version=1.0.0-draft
-bundle-sha256=bafe1767d7fa7f37264547cc82f4c6b5cfc85688fa03bc433d7679cd63cc79e7
+bundle-sha256=525492b963ef7ec14eb3f7ab4d5783ef79173487585a4cdd99c2a892126c8105

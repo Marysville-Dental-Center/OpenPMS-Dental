@@ -10,11 +10,14 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class UserControlApptGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
+		///<summary>The user wants the time of every appointment locked too, once the preferences are saved.</summary>
+		private bool _isLockForAll;
 		private List<Def> _listDefsPosAdjTypes;
 		private List<BrokenApptProcedure> _listBrokenApptProcedures=new List<BrokenApptProcedure>();
 		#endregion Fields - Private
@@ -39,11 +42,8 @@ namespace OpenPmsDental {
 
 		#region Methods - Event Handlers
 		private void checkAppointmentTimeIsLocked_MouseUp(object sender,MouseEventArgs e) {
-			if(checkAppointmentTimeIsLocked.Checked) {
-				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to lock appointment times for all existing appointments?")){
-					AppointmentL.TrySave(this,() => Appointments.SetAptTimeLocked());
-				}
-			}
+			_isLockForAll=checkAppointmentTimeIsLocked.Checked
+				&& MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to lock appointment times for all existing appointments? They are locked when you click Save.");
 		}
 
 		private void checkApptsRequireProcs_CheckedChanged(object sender,EventArgs e) {
@@ -143,6 +143,22 @@ namespace OpenPmsDental {
 			}
 			WritePrefs();
 			return true;
+		}
+
+		///<summary>What the user wanted for the existing appointments. Called when every page is saved and it is known whose value stays where another computer changed one too.</summary>
+		public void ChangeExisting() {
+			if(!_isLockForAll) {
+				return;
+			}
+			PreferenceSave.AfterSaved(() => {//the OpenPMS API can still refuse the Save
+				if(!PrefC.GetBool(PrefName.AppointmentTimeIsLocked)) {
+					MsgBox.Show(this,"The setting of another computer stays, so the times of the existing appointments were not locked.");
+					return;
+				}
+				if(!AppointmentL.TrySave(this,() => Appointments.SetAptTimeLocked())) {
+					MsgBox.Show(this,"The preferences are saved. The times of the existing appointments were not locked.");
+				}
+			});
 		}
 
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>

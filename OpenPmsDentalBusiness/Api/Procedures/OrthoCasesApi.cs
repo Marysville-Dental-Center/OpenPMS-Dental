@@ -28,7 +28,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Saves the case as the window has it. orthoCaseOld: as the window opened with it, null for a new case, whose number is put into orthoCase.
 		///Throws ApiPreconditionFailedException when someone else changed the case since.</summary>
 		///<param name="rowETag">Of the case as the window read it through the API (OrthoCaseEditData.RowETag); "" to read it again and compare.</param>
-		public static void Save(OrthoCase orthoCase,OrthoCase? orthoCaseOld,OrthoCaseSave orthoCaseSave,string rowETag="") {
+		///<param name="saved">What the save's key is kept with after a lost answer; null for orthoCase.</param>
+		public static void Save(OrthoCase orthoCase,OrthoCase? orthoCaseOld,OrthoCaseSave orthoCaseSave,string rowETag="",object? saved=null) {
 			SaveOrthoCaseRequest saveOrthoCaseRequest=new SaveOrthoCaseRequest {
 				PatNum=orthoCase.PatNum,
 				OrthoCaseNum=orthoCaseOld==null ? (long?)null : orthoCase.OrthoCaseNum,
@@ -48,7 +49,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				PayPlanNum=orthoCaseSave.PayPlanNum==0 ? (long?)null : orthoCaseSave.PayPlanNum,
 				IsClosed=orthoCaseSave.IsClosed ? true : (bool?)null,
 			};
-			ApiOrthoCase apiOrthoCase=ProcedureCalls.Save<ApiOrthoCase>(orthoCase,ApiOperations.SaveOrthoCase,ProcedureCalls.ToBody(saveOrthoCaseRequest),
+			ApiOrthoCase apiOrthoCase=ProcedureCalls.Save<ApiOrthoCase>(saved??orthoCase,ApiOperations.SaveOrthoCase,ProcedureCalls.ToBody(saveOrthoCaseRequest),
 				funcReadETag:orthoCaseOld==null ? (Func<string>?)null : () => rowETag!="" ? rowETag : ReadETag(orthoCaseOld),isCreating:orthoCaseOld==null).Value!;
 			TakeStored(orthoCase,apiOrthoCase);
 		}

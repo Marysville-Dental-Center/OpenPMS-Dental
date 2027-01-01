@@ -33,7 +33,7 @@ namespace BPROCTests {
 			PrefT.UpdateInt(PrefName.AtoZfolderUsed,(int)DataStorageType.InDatabase);
 			_patient=PatientT.CreatePatient(suffix:"Findings",lName:"Sample",fName:"Jane");
 			long userGroupNum=UserGroupT.CreateUserGroup("Findings test group "+Guid.NewGuid().ToString("N").Substring(0,8));
-			foreach(EnumPermType permType in new[] { EnumPermType.ImagingModule,EnumPermType.ImageEdit,EnumPermType.ImageCreate }) {
+			foreach(EnumPermType permType in new[] { EnumPermType.ImagingModule,EnumPermType.ImageEdit,EnumPermType.ImageCreate,EnumPermType.ImageDelete }) {
 				GroupPermissions.Insert(new GroupPermission { UserGroupNum=userGroupNum,PermType=permType,NewerDate=DateTime.MinValue });
 			}
 			GroupPermissions.RefreshCache();

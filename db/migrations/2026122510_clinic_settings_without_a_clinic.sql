@@ -1,13 +1,13 @@
 -- Three settings of a clinic that were stored without a clinic are removed
 --
--- Fork migration step 2026122510 (docs/port-notes/BUGS-ACCESS.md; owner, 2026-12-25: "Yes remove"). When a clinic was added, Edit Clinic stored
--- three settings of its own with ClinicNum 0, for the clinic had no number yet: PracticeDefaultBillType (Default Billing Type), InsDefaultAssignBen
--- (Always Assign Benefits to the Patient) and InsAutoReceiveNoAssign (Auto receive claims with no assignment of benefits). The new clinic did not get
--- them, and claims and patients without a clinic followed them. Nothing else ever writes these three without a clinic: the practice's own are in
--- the table preference. So the rows go. Those of a clinic stay, and so does every other setting without a clinic.
+-- Fork migration step 2026122510 (decided). Three settings belong to a clinic and are stored with its ClinicNum:
+-- PracticeDefaultBillType (Default Billing Type), InsDefaultAssignBen
+-- (Always Assign Benefits to the Patient) and InsAutoReceiveNoAssign (Auto receive claims with no assignment of benefits). The practice's own
+-- are in the table preference. So a row of these three with ClinicNum 0 belongs to nobody, and goes.
+-- Those of a clinic stay, and so does every other setting without a clinic.
 --
 -- What is removed, name and value, is first written into the Audit Trail (PermType 8, Setup), once for each row (FKey is its ClinicPrefNum), so that
--- somebody can see later why claims without a clinic changed. Cut off between the two statements and run again, there is no second entry and
+-- somebody can look it up later. Cut off between the two statements and run again, there is no second entry and
 -- nothing is lost; run once more, the step changes nothing. No table or column changes.
 
 -- log: Wrote into the Audit Trail which settings of clinics were stored without a clinic ({rows} rows)

@@ -319,6 +319,10 @@ namespace WindowChecksTests.InProc {
 		///<summary>0.4: the groups "Gate Setup" (Set All, Problem Definition Edit unticked) and "Gate NoSetup" (Set All, Setup and Problem Definition
 		///Edit unticked), and the users gate-setup and gate-nosetup (patient #1's provider) with the copy's password; checks their effective permissions.</summary>
 		public static void CheckJUSERS(Ui ui,CheckResult checkResult) {
+			if(ui.Invoke(() => ProviderOfPatient1())==null) {//the sample dump's patient #1 (SampleDumpTool) has none
+				DataCore.NonQ("UPDATE patient SET PriProv=(SELECT MIN(ProvNum) FROM provider WHERE IsHidden=0) WHERE PatNum=1");
+				checkResult.Note("Patient #1 had no provider in the dump, and gets the copy's first");
+			}
 			ui.Invoke(() => {
 				foreach(string[] arrayGroup in new[] { new[] { GROUP_SETUP,USER_SETUP },new[] { GROUP_NOSETUP,USER_NOSETUP } }) {
 					UserGroup userGroup=new UserGroup { Description=arrayGroup[0] };

@@ -44,7 +44,7 @@ namespace OpenPmsDental {
 
 		public static FrontDeskWindowData ForThisComputer() {
 			FrontDeskWindowData frontDeskWindowData=new FrontDeskWindowData();
-			frontDeskWindowData.Address=ApiConnection.GetAddress()?.ToString()??"";
+			frontDeskWindowData.Address=ApiConnection.GetAddressText();
 			frontDeskWindowData.HasClinics=PrefC.HasClinicsEnabled;
 			if(frontDeskWindowData.HasClinics) {
 				frontDeskWindowData.ListClinics=Clinics.GetForUserod(Security.CurUser).Select(x => new FrontDeskChoice(x.ClinicNum,x.Abbr)).ToList();
@@ -183,7 +183,8 @@ namespace OpenPmsDental {
 			_apiSettingsEditor=null;
 			bool isServed=apiSettingsSection!=null && apiSettingsSection.IsServed;
 			if(isServed) {
-				_apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection!,_frontDeskWindowData.GetReferences());
+				_apiSettingsEditor=ApiSettingsEditor.FromSection(apiSettingsSection!,_frontDeskWindowData.GetReferences(),
+					_frontDeskWindowData.FuncIsAuthorized);
 			}
 			gridSettings.Visible=isServed;
 			butEditSetting.Visible=isServed;

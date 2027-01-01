@@ -1,6 +1,6 @@
 # The claims area moves to the OpenPMS API: the program's part (CLAIMS-MOVE)
 
-**Status: designed 2026-12-16; being built in pieces (section 9).** The owner decided the move on 2026-12-16 ("Yes, in this effort";
+**Status: built in pieces (section 9), in the releases since 0.5; designed 2026-12-16.** The owner decided the move on 2026-12-16 ("Yes, in this effort";
 payments "Yes, moves too (Recommended)"; estimates "Estimates move too") and kept the program's own claims code behind one setting (section
 2; [owner-questions.md](../decisions/owner-questions.md), "CLAIMS-MOVE"). The API's side is the service's design (OpenPMS-Dental-API-Service
 `docs/claims-move.md`, sections 1, 2, 4.5 and 5, stage 5) and the specification (OpenPMS-Dental-API `6631242`, `adece29`, `51b7a5a`:
@@ -171,9 +171,25 @@ the one that the window was opened on. With the same `SecDateTEdit` it is the sa
 saves now, stops the save: nothing is written, staff read what is there now and what the window has, and what they typed stays. The window behind reads the row again. Edit Claim Procedure's
 Delete is refused when the row was paid since.
 
+**Deletes** (2026-12-30). The version (ETag) of a delete was read just before it, so it could never tell of a change:
+
+- An insurance payment, in its window and in Unfinalized Insurance Payments (`ClaimPaymentsRouted.DeleteShown`): the payment and its claims are compared with what was shown when Delete was pressed, before the question.
+  Another amount, check number, date, carrier or note, a payment finished since, or a claim put on, taken off or paid otherwise stops the delete. Staff read what is different, and the window shows the payment as it is
+  now. A payment that the user has just made and cancels (`Delete`, `DeleteCancelled`) is not compared: its claims are the user's own. One that is gone already is quiet, so Delete again after a lost answer is done.
+- Edit Claim saves first, which compares as above; a claim whose status that save kept without the window ever showing it is not deleted. After the last question, and before the EOBs of a preauthorization go, the claim and its
+  rows are compared with what that save left (`ClaimsLeftoversRouted.CheckBeforeDelete`). The delete goes with the version that was read before that comparison.
+- Insurance Claims deletes only a claim without procedures, which it reads at the click; it does not compare.
+
+**After a save of its own that leaves the window open** (`ClaimProcsSeen.OwnWrite`, 2026-12-30) a row that the save changed has the values that were stored, and not only their new time. Before, the claim's new clinic was in
+the stored rows and the old one in the window's: Edit Claim Procedure, opened from it, took the row for the stored one and wrote the old clinic back.
+
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
 meanwhile is somebody else's, and the save keeps it. Known is only the last value a column had by the window's own doing: when an earlier one stands there again after a save of the window, somebody else
 put it back, and it stays (2026-12-26; two people split one claim, and the second Save marked the claim without its crown as a prosthesis again).
+
+Save compares with the claim as the window has it last, without asking again. That is never one from before a save of the window's own: a payment typed into the rows is stored by the same press, and what it brought is
+drawn only afterwards (`ClaimEditScreen.Newest`, 2026-12-30; the payment's own Received and its date were taken for somebody else's change, and the claim was not saved). A refusal never rests on what was kept: the claim
+is read first. When the press has stored a payment and the claim is refused after it, the message says that the payment is saved.
 What the payment finds is read after the version (ETag) that it goes with, so that a save in between is somebody else's or refuses the payment; and what people write (the note, the reasons underpaid,
 the narrative, the original reference number) is never the payment's or the split's own work, however close the other save was (2026-12-28, `_hashSetWritten`).
 

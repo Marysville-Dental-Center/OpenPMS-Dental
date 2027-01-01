@@ -779,6 +779,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		private static int GetOrthoRow(TrialContext trialContext,FormOrthoChart form,DateTime date) {
+			WaitForReads();//it opens before its rows are there
 			int row=Get<GridOD>(form,"gridMain").ListGridRows.FindIndex(x => x.Tag is OrthoChartRow orthoChartRow && orthoChartRow.DateTimeService.Date==date);
 			if(row<0) {
 				trialContext.Say("The date is not shown",true);

@@ -1,4 +1,4 @@
-﻿// UPDATE-API (docs/specs/update-through-api.md, section 6): publishing a release, a new release key and a refused release through the OpenPMS API; switched off in this build. Synthetic files only.
+﻿// UPDATE-API (docs/specs/update-through-api.md, section 6): publishing a release, a new release key and a refused release through the OpenPMS API, as since version 1.0. Synthetic files only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -120,6 +120,21 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(finished.ContainsKey("Signature") && finished["Signature"]==null,finished.ToJsonString());
 		}
 
+		///<summary>The service's copy was older than the key. The first question makes it look, and the release is signed, not sent without a signature and refused after its last part.</summary>
+		[TestMethod]
+		public void AKeyThatTheServiceNamesOnlyTheSecondTime_SignsTheRelease() {
+			int countAsked=0;
+			_kit.Api.Serve(ApiOperations.GetPublishedRelease,call => {
+				if(++countAsked==2) {
+					PublishedKey();
+				}
+				return _published.DeepClone();
+			});
+			Assert.IsTrue(Publisher().Publish().IsSigned);
+			Assert.AreEqual(2,countAsked);
+			Assert.IsNotNull(_listFinished.Single()["Signature"]);
+		}
+
 		///<summary>The connection is lost in the middle. The same publish goes on with the archive it built, after the parts that arrived.</summary>
 		[TestMethod]
 		public void APublishThatWasCutOff_GoesOnWhereItWas() {
@@ -157,13 +172,15 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Another publish is under way."+more,Say(null,""));
 		}
 
-		///<summary>A refusal of the release itself: the next try asks what is published now and builds anew.</summary>
+		///<summary>A refusal of the release itself: the next try asks what is published now and builds anew. Where the service named no key and there is one, the message says to wait; it advised to replace the
+		///key, which every computer would then have to confirm.</summary>
 		[TestMethod]
 		public void ARefusedRelease_IsBuiltAnewForTheNextTry() {
 			ReleasePublisher releasePublisher=Publisher();
 			_kit.Api.Serve(ApiOperations.FinishReleasePublish,call => throw new FakeSetupListsApi.Refusal(409,"release_not_signed","Not signed"));
-			ApiException apiException=Assert.Throws<ApiException>(() => releasePublisher.Publish());
-			StringAssert.Contains(ReleasePublisher.GetMessage(apiException),"not signed");
+			B.ReleaseSigningException releaseSigningException=Assert.Throws<B.ReleaseSigningException>(() => releasePublisher.Publish());
+			Assert.AreEqual(ReleasePublisher.KEY_NOT_KNOWN_YET,releaseSigningException.Message);
+			StringAssert.Contains(releaseSigningException.Message,"Wait a minute, then publish again.");
 			PublishedKey();//published meanwhile, from this computer
 			_kit.Api.Serve(ApiOperations.FinishReleasePublish,call => { _listFinished.Add(call.Body.DeepClone().AsObject()); return _published.DeepClone(); });
 			Assert.IsTrue(releasePublisher.Publish().IsSigned);

@@ -352,7 +352,7 @@ namespace OpenPmsApi.Tests {
 				"not taken for no list: nothing would be heard any more");
 		}
 
-		///<summary>Switched off, as in this build: the main window does as before.</summary>
+		///<summary>Switched off, as before version 1.0: the main window does as it did then.</summary>
 		[TestMethod]
 		public void OffInThisBuild() {
 			ApiRouting.FuncIsReadRoutedOverride=null;

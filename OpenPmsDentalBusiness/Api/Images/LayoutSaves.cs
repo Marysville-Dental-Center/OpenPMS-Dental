@@ -196,7 +196,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				"Laboratory" => "SheetDef is in use by laboratories. Not allowed to delete.",
 				"PracticeDefault" => "SheetDef is in use as a default sheet. Not allowed to delete.",
 				"ClinicDefault" => "SheetDef is in use by clinics. Not allowed to delete.",
-				"SharedDevice" => "SheetDef is in use by eClipboard. Not allowed to delete.",
+				"SharedDevice" => "SheetDef is in use by the forms patients are asked to fill out. Not allowed to delete.",
 				_ => "SheetDef is in use elsewhere. Not allowed to delete.",
 			});
 			return count>1 ? text+" ("+count.ToString(CultureInfo.InvariantCulture)+")" : text;

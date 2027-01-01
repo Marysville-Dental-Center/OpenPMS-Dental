@@ -26,25 +26,25 @@ namespace OpenPmsDental {
 		private readonly int _seconds;
 		private readonly int _activeMinutes;
 		private readonly Func<int,int,bool> _funcSave;
-		private readonly ApiSettingsWindowData? _apiSettingsWindowData;
+		private readonly ApiSettingsWindowData _apiSettingsWindowData;
 		private readonly ApiSettingsSection? _apiSettingsSectionPreloaded;
 		private ApiSettingsSection? _apiSettingsSectionComm;
 		private ApiSettingsEditor? _apiSettingsEditorComm;
 		private bool _isBusy;
 
-		///<summary>The window on this database's settings and this computer's OpenPMS API (null: no API address).</summary>
-		public FrmCrmSettings(ApiSettingsWindowData? apiSettingsWindowData):this(CrmRefreshSetting.Read(),apiSettingsWindowData) {
+		///<summary>The window on this database's settings and this computer's OpenPMS API.</summary>
+		public FrmCrmSettings(ApiSettingsWindowData apiSettingsWindowData):this(CrmRefreshSetting.Read(),apiSettingsWindowData) {
 		}
 
-		private FrmCrmSettings(CrmRefreshValues crmRefreshValues,ApiSettingsWindowData? apiSettingsWindowData)
+		private FrmCrmSettings(CrmRefreshValues crmRefreshValues,ApiSettingsWindowData apiSettingsWindowData)
 			:this(crmRefreshValues.Seconds,crmRefreshValues.ActiveMinutes,CrmRefreshSetting.SaveBoth,apiSettingsWindowData)
 		{
 		}
 
-		///<summary>funcSave saves the two refresh values and returns whether either changed. apiSettingsWindowData: the OpenPMS API's reads and saves (null:
-		///the Communication part says there is no API); apiSettingsSectionPreloaded: the gallery's fictional section, shown without reading the API.
+		///<summary>funcSave saves the two refresh values and returns whether either changed. apiSettingsWindowData: the OpenPMS API's reads and saves;
+		///apiSettingsSectionPreloaded: the gallery's fictional section, shown without reading the API.
 		///</summary>
-		public FrmCrmSettings(int seconds,int activeMinutes,Func<int,int,bool> funcSave,ApiSettingsWindowData? apiSettingsWindowData=null,
+		public FrmCrmSettings(int seconds,int activeMinutes,Func<int,int,bool> funcSave,ApiSettingsWindowData apiSettingsWindowData,
 			ApiSettingsSection? apiSettingsSectionPreloaded=null)
 		{
 			_seconds=seconds;
@@ -78,19 +78,12 @@ namespace OpenPmsDental {
 				ShowComm(_apiSettingsSectionPreloaded);
 				return;
 			}
-			if(_apiSettingsWindowData==null) {
-				ShowCommMessage(CrmEntry.TextNoAddress);
-				return;
-			}
 			await ReadCommAsync();
 		}
 
 		#region Communication settings, kept by the OpenPMS API
 		private async System.Threading.Tasks.Task ReadCommAsync() {
-			ApiSettingsWindowData? apiSettingsWindowData=_apiSettingsWindowData;
-			if(apiSettingsWindowData==null) {
-				return;
-			}
+			ApiSettingsWindowData apiSettingsWindowData=_apiSettingsWindowData;
 			SetBusy(true);
 			try {
 				ApiSettingsSection apiSettingsSection=await System.Threading.Tasks.Task.Run(() => apiSettingsWindowData.FuncRead(ApiSettingsParts.Comm));
@@ -115,11 +108,12 @@ namespace OpenPmsDental {
 			gridSettings.Visible=true;
 			butEditSetting.Visible=true;
 			_apiSettingsSectionComm=apiSettingsSection;
-			_apiSettingsEditorComm=ApiSettingsEditor.FromSection(apiSettingsSection,_apiSettingsWindowData?.References??ApiSettingReferences.None);
+			_apiSettingsEditorComm=ApiSettingsEditor.FromSection(apiSettingsSection,_apiSettingsWindowData.References,
+				_apiSettingsWindowData.FuncIsAuthorized);
 			FillSettings();
 		}
 
-		///<summary>The Communication part cannot be shown (no API, not answering, not served): the reason where the grid would be; Reload asks again.
+		///<summary>The Communication part cannot be shown (not answering, not served): the reason where the grid would be; Reload asks again.
 		///</summary>
 		private void ShowCommMessage(string message) {
 			_apiSettingsSectionComm=null;
@@ -199,7 +193,7 @@ namespace OpenPmsDental {
 			}
 			ApiSettingsEditor? apiSettingsEditor=_apiSettingsEditorComm;
 			ApiSettingsSection? apiSettingsSection=_apiSettingsSectionComm;
-			if(apiSettingsEditor!=null && apiSettingsSection!=null && apiSettingsEditor.HasChanges && _apiSettingsWindowData!=null) {
+			if(apiSettingsEditor!=null && apiSettingsSection!=null && apiSettingsEditor.HasChanges) {
 				ApiSettingsWindowData apiSettingsWindowData=_apiSettingsWindowData;
 				string missing=apiSettingsEditor.GetMissingPermission(apiSettingsWindowData.FuncIsAuthorized);
 				if(missing!="") {

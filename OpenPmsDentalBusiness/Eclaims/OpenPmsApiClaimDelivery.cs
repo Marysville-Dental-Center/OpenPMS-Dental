@@ -553,10 +553,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>The Outstanding Insurance Claims' fill (off the UI thread): which of the claims were sent through the OpenPMS API, from their sends
-		///and prints in the practice database, then their cells (ReadOutstandingCells). Nothing is read when this computer has no OpenPMS API address.
-		///</summary>
+		///and prints in the practice database, then their cells (ReadOutstandingCells).</summary>
 		public static Dictionary<long,OutstandingDeliveryCell> ReadOutstandingCellsFromDb(Func<ClearinghouseApiClient> funcClient,List<long> listClaimNums) {
-			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
+			if(listClaimNums.Count==0) {
 				return new Dictionary<long,OutstandingDeliveryCell>();
 			}
 			HashSet<long> hashSetClaimNumsApi;

@@ -1,16 +1,18 @@
 # Update the program
 
-A new version of Open PMS - Dental is installed once, on the update server, and published into the database. Every other computer then
-updates itself from the database: nobody downloads anything.
+A new version of Open PMS - Dental is installed once, on the update server, and published to the practice. Every other computer then
+updates itself: nobody downloads anything.
 
 ![Help > Update: this computer's release, the published one, the update server, and Update](../screenshots/howto-update-the-program.png)
 
 ## Publish a new version
 
-1. Install the new version on the **update server** (the computer named in **Setup > Preferences > Main Window - General >
+1. Update the **OpenPMS API server** first, by its own guide, to the version that goes with the new one of the program: the notes of the server's release name it. It prepares the database.
+2. Install the new version on the **update server** (the computer named in **Setup > Preferences > Main Window - General >
    Miscellaneous**, **Update Server**, or any computer when none is named) with its setup.
-2. Start it. It offers to publish the build; click **OK**. Or open **Help > Update** and click **Publish This Build** (needs the
-   **Update Install** permission).
+3. Start it and sign in. With the **Update Install** permission it asks whether to publish the build; click **OK**. **Cancel** runs it on this computer only, to look at it first; publish it later. To do so, open **Help > Update** and click **Publish This Build**.
+
+If the program refuses to publish, it says why and names what is missing: [when something is refused](../admin/move-to-the-openpms-api.md#when-something-is-refused).
 
 ## How the other computers update
 
@@ -22,6 +24,8 @@ updates itself from the database: nobody downloads anything.
   Select it and click **Open** for Help > Update, or leave it for the next start.
 
 ![The Alerts window with this computer's row: a new version is available](../screenshots/howto-update-alert.png)
+
+A computer needs the address of the OpenPMS API and a certificate for that. A computer that still runs the version before the one that works through the OpenPMS API gets its first update over its old connection to the database, so leave that connection until the update is done.
 
 ## Update now
 

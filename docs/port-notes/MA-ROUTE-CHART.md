@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-CHART, the chart's clinical records through the OpenPMS API, switched off
+# Port note: MA-ROUTE-CHART, the chart's clinical records through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-chart-clinical.md](../specs/api-chart-clinical.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
 fork's own. Specification: OpenPMS-Dental-API `f5ad32b`, compared with the service at `cbf697d`; rounds 3 and 4 (specification `a71cb52`, `fe8ef7e`) with the service's code at `842ec40dd`; the medical labs' messages with `527b3abb`.
-**The program is unchanged:** `ApiArea.Clinical` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures, which also write the tooth marks. Fixed
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Clinical` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on together with procedures, which also write the tooth marks. Fixed
 with the area off too: a signature of a Topaz pad on the orthodontic chart is read as one (bug 39), a row another person signed there cannot be changed through another row of its day (bug 54), and bugs 42, 43, 44, 46,
 47, 48, 56, 58, 59, 60, 62 and 68 to 80 and 83 to 87 ([section 9](../specs/api-chart-clinical.md#9-bugs-found)).
 
@@ -31,7 +33,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`. The c
 | what DoseSpot or NewCrop answered; the numbers DoseSpot gave | `DoseSpot`, `NewCrop` | `syncErxPrescriptions`, `setErxGuids` | R |
 | perio: Add, Default, Copy Previous, "Save as a new exam" | F/FormPerio, `ContrPerio` | `createPerioExam` | P |
 | perio: the readings, at the window's moments and every minute | `ContrPerio.SaveCurExam`, `AutoSaveCurExam` | `getPerioExam`, `savePerioExam` | P |
-| perio: skipped teeth (also by voice), note, date and provider, Delete | DI/`PerioMeasures.SetSkipped`, `PerioExams` | `setPerioExamSkippedTeeth`, `updatePerioExam`, `deletePerioExam` | P |
+| perio: skipped teeth (also by voice), note, date and provider, Delete | DI/`PerioMeasures.ChangeSkipped` (what was marked and unmarked here, beside what is stored by now), `PerioExams` | `setPerioExamSkippedTeeth`, `updatePerioExam`, `deletePerioExam` | P |
 | `toothinitial`: every button of Missing Teeth, Movements and Primary; a dictated or HL7 missing tooth | DI/`ToothInitials`; the Chart | `setToothMarks` | O |
 | drawings and texts on the tooth chart | the same | create, update, delete of `toothinitials` | O |
 | the orthodontic chart: today's row, Save, taken over by another user, Cancel | F/FormOrthoChart | `startOrthoChartDay`, `saveOrthoChart` | O |

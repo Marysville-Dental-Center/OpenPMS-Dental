@@ -1,6 +1,8 @@
 # Rows through the OpenPMS API: one adapter for every plain table (API-ROWS)
 
-Status (2026-12-22): **built** ([port note API-ROWS](../port-notes/API-ROWS.md)), with zip codes routed as the first table and the area switched off. It is F0-3 of the [migration plan](api-migration.md): the program's side of plain saves (a row added, changed or deleted, a list saved whole). The
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: **built** (2026-12-22), in version 1.0 ([port note API-ROWS](../port-notes/API-ROWS.md)), with zip codes routed as the first table. It is F0-3 of the [migration plan](api-migration.md): the program's side of plain saves (a row added, changed or deleted, a list saved whole). The
 service's side is its `docs/core-writes.md`, whose section 4 is the contract.
 
 ## 1. Why one adapter
@@ -45,6 +47,8 @@ Its reads (`Get`, `GetMany`, `List`) are in `ApiRowReads.cs` and described in [a
   unusable. Both are stored columns too: a value that is there is that value, whatever they say. `ProgramProperty.IsValueTold` asks without an error; reading the value is an error with the setting's name. The link's other settings stay usable. Whoever asks only whether a credential is entered
   (is the button shown, what is missing in the setup) asks `SecretReadResult.IsEnteredOrNotTold`: one that was not told counts as entered, and the call that needs it says what is wrong. A save sends nothing of a value that was not told, never an empty one; one that is typed, or emptied on purpose
   (`SetValueTyped`), is sent. Its security level alone cannot be changed: that needs the value again.
+- **A user's own password for a program link** (`UserOdPref` of the kind `ProgramPassword`) is stored and never answered: its row comes without `ValueString`. `UserOdPref.IsValueTold` says so. A user's setting of any other kind
+  without its value makes the answer unusable.
 - **A procedure without a status.** An old row can hold 0, which is no status. The API answers it as `null`, in the windows' answers as `None` (`ProcStatOfRow`), and leaves it out of a multiple-visit link. The program's row has 0 then, as it is read from the database, never "treatment planned". No save sends it: a status that a person did not change is left out.
 - **Nothing is dropped in silence.** The program's own update writes every column. When a changed column is one the operation does not take, or the API does not serve, the save is refused before it is sent
   (`InvalidOperationException` with the column's name): the table needs an operation for it before it is routed.

@@ -211,7 +211,7 @@ namespace BPROCTests {
 			Patient patient=NewPatient();
 			long ehrLabNum=EhrLabs.SaveToDB(MakeLab(patientFrom.PatNum,"A7")).EhrLabNum;
 			List<long> listDocNums=Enumerable.Range(0,2).Select(x => Documents.Insert(new Document { PatNum=patientFrom.PatNum,DateCreated=DateTime.Today,FileName=x+".jpg",Description="" })).ToList();
-			EhrLabImages.InsertAllForLabNum(ehrLabNum,false,listDocNums);
+			EhrLabImages.InsertAllForLabNum(ehrLabNum,false,listDocNums,false,new List<long>());
 			string securityLogNum=Scalar("SELECT COALESCE(MAX(SecurityLogNum),0) FROM securitylog");
 			List<string> listMessages=new List<string>();
 			void Import(Patient patientChosen) {

@@ -42,6 +42,8 @@ namespace OpenPmsDental {
 		private Userod _userodCurUser=Security.CurUser;
 		///<summary>MA-ROUTE-CHART: the rows as they were read, to send what changed through the OpenPMS API.</summary>
 		private List<OrthoChartRow> _listOrthoChartRowsLoaded=new List<OrthoChartRow>();
+		///<summary>TYPED-TEXT: whoever is signed in as the window opens. Values that were not saved are shown to nobody else.</summary>
+		private readonly TypedTextOwner _typedTextOwner=new TypedTextOwner();
 		///<summary>MA-ROUTE-CHART: the number of the last row added here and not saved yet: -1, -2, and so on.</summary>
 		private long _orthoChartRowNumNew;
 		///<summary>MA-ROUTE-CHART: who signs in this window since Change User, through the OpenPMS API. Signed out when it closes.</summary>
@@ -322,6 +324,7 @@ namespace OpenPmsDental {
 			//They might have taken control from us if we had control.
 			_isLockedByMe=false;//Another user took control.
 			string errorTopaz=null;
+			string textNotSaved="";
 			try {
 				using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 				SaveToDb(isTakenOver:true);//so that other user can see our changes.
@@ -330,9 +333,11 @@ namespace OpenPmsDental {
 				//S3a-14g: a Topaz signature the 32-bit helper lost: nothing was written (SaveToDb reads the signature first). Told below, once the
 				//window shows the other user's data, so that the next tick does not run into the same message while it is open.
 				errorTopaz=ex.Message;
+				textNotSaved=GetTextNotSaved(errorTopaz,isMaybeSaved:false);
 			}
 			catch(ApiException ex) {//MA-ROUTE-CHART: refused, or the API is away
 				errorTopaz=SetupListsL.GetText(ex);
+				textNotSaved=GetTextNotSaved(errorTopaz,ex.IsMaybeDone);//before the rows are read again
 			}
 			//Remember that the above changes can happen up to 4 seconds after the other user took control
 			if(!IsReadThroughApi || errorTopaz!=null) {//READS-ORTHO: otherwise the answer of the save brings the rows, and until then those that were saved stay
@@ -342,6 +347,10 @@ namespace OpenPmsDental {
 			LockControls();
 			labelLocked.Text="Locked by: "+PatientNotes.GetOrthoLockedByText(userNum,Userods.GetName);
 			_userNumLocked=userNum;
+			if(textNotSaved!="") {
+				_typedTextOwner.Tell(Lan.g(this,"Another user just took control.")+"\r\n"+textNotSaved);
+				return;
+			}
 			if(errorTopaz!=null) {
 				MsgBox.Show(Lan.g(this,"Another user just took control. Your changes could not be saved:")+"\r\n"+errorTopaz);
 				return;
@@ -799,6 +808,16 @@ namespace OpenPmsDental {
 			_prevRow=currentRow;
 		}
 
+		///<summary>TYPED-TEXT: the closing of the window ends an edit too. When the program logs off by itself nobody may be there to answer, and a message would stand in the way of the save after it: it waits for the
+		///user's next sign-in.</summary>
+		private void SayOrKeep(string text) {
+			if(PatientNoteL.IsLogOffForced) {
+				_typedTextOwner.Tell(text);
+				return;
+			}
+			MessageBox.Show(this,text);
+		}
+
 		private void gridMain_CellLeave(object sender,ODGridClickEventArgs e) {
 			OrthoChartRow orthoChartRow=(OrthoChartRow)gridMain.ListGridRows[e.Row].Tag;
 			//Get the date for the ortho chart that was just edited.
@@ -821,7 +840,7 @@ namespace OpenPmsDental {
 							SaveSignatureToDict(e.Row);
 						}
 						catch(Helper32Exception ex) {
-							MessageBox.Show(this,ex.Message);//S3a-14g: a Topaz signature the 32-bit helper lost, as in SaveAndSetSignatures
+							SayOrKeep(ex.Message);//S3a-14g: a Topaz signature the 32-bit helper lost, as in SaveAndSetSignatures
 						}
 						DisplaySignature(e.Row);
 					}
@@ -832,7 +851,7 @@ namespace OpenPmsDental {
 						//The user actually changed the cell's value and we need to change it back and warn them that they don't have permission.
 						gridMain.ListGridRows[e.Row].Cells[e.Col].Text=oldText;
 						gridMain.Invalidate();
-						MsgBox.Show(this,"You need either Ortho Chart Edit (full) or Ortho Chart Edit (same user, signed) to edit this ortho chart.");
+						SayOrKeep(Lan.g(this,"You need either Ortho Chart Edit (full) or Ortho Chart Edit (same user, signed) to edit this ortho chart."));
 					}
 				}
 			});
@@ -1430,7 +1449,7 @@ namespace OpenPmsDental {
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: what changed, in one save; the API keeps no row without a value. Taken over, the window is not held longer than this.
 				OrthoSaves.SaveChart(this,_patient.PatNum,_listOrthoChartRows,_listOrthoChartRowsLoaded,_listDisplayFieldsOrth,isTakenOver,
-					isTakenOver ? TimeSpan.FromSeconds(10) : (TimeSpan?)null,_apiSigners);
+					isTakenOver || PatientNoteL.IsLogOffForced ? TimeSpan.FromSeconds(10) : (TimeSpan?)null,_apiSigners);//a log-off by the program is not held up either
 				return;
 			}
 			List<OrthoChart> listOrthoChartsNew=new List<OrthoChart>();
@@ -1509,14 +1528,15 @@ namespace OpenPmsDental {
 			OrthoChartCloseActions orthoChartCloseActions=OrthoChartWindowRules.GetCloseActions(OrthoChartWindowRules.GetProgramCloseKind(_orthoChartCloseKind),
 				_isLockedByMe,_isReadOnly);
 			if(orthoChartCloseActions.DoSave) {
+				ActiveControl=null;//Ends an edit in progress so it counts (gridMain_CellLeave).
 				try {
 					SaveToDb();//There may be nothing to save, but this also gets rid of extra empty row.
 				}
 				catch(Helper32Exception ex) {
-					MessageBox.Show(this,ex.Message);//S3a-14g: a Topaz signature the 32-bit helper lost; nothing was written
+					TellNotSaved(ex.Message,isSaidAnyway:true);//S3a-14g: a Topaz signature the 32-bit helper lost; nothing was written
 				}
 				catch(ApiException ex) {//MA-ROUTE-CHART
-					SetupListsL.ShowRefusal(ex);
+					TellNotSaved(SetupListsL.GetText(ex),ex.IsMaybeDone);
 				}
 			}
 			if(orthoChartCloseActions.DoDeleteEmptyRows) {
@@ -1526,6 +1546,29 @@ namespace OpenPmsDental {
 				FreeLock();
 				_isLockedByMe=false;//Windows asks before it ends the session; if it then does not, the window stays open and no longer holds the lock.
 			}
+		}
+
+		///<summary>TYPED-TEXT: the window closes, and what was changed in it was not saved: it is shown to be copied, or, when the program logs off by itself, at the user's next sign-in.
+		///Nothing of it is written into the chart later: somebody else may have entered newer values by then.</summary>
+		private void TellNotSaved(string reason,bool isMaybeSaved=false,bool isSaidAnyway=false) {
+			string text=GetTextNotSaved(reason,isMaybeSaved);
+			if(text!="") {//else there was only an empty row to take away
+				_typedTextOwner.Tell(text);
+			}
+			else if(isSaidAnyway) {//the signature alone was changed
+				_typedTextOwner.Tell(reason);
+			}
+		}
+
+		///<summary>"" when nothing was changed.</summary>
+		private string GetTextNotSaved(string reason,bool isMaybeSaved) {
+			string textChanges=OpenPmsDentalBusiness.Api.Clinical.OrthoSaves.GetTextOfChanges(_listOrthoChartRows,_listOrthoChartRowsLoaded,_listDisplayFieldsOrth);
+			if(textChanges=="") {
+				return "";
+			}
+			string heading=isMaybeSaved ? Lan.g(this,"The changes to an ortho chart may have been saved, or not. Look at the ortho chart before you enter them again.")
+				: Lan.g(this,"The changes to an ortho chart were not saved.");
+			return heading+"\r\n"+reason+"\r\n\r\n"+_patient.GetNameFL()+"\r\n"+textChanges;
 		}
 
 		#region Non-modal window (25.3)

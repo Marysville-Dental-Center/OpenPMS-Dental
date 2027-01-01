@@ -17,9 +17,12 @@ If the box names another computer that is on, open Card Transactions there first
 
 1. Look the transaction up at the card company, by the amount, the time, the terminal or the order number in the box.
 2. Click **Settle**. It needs the permission **Payment Create**, and the audit trail has who settled it.
-3. Choose the answer:
+3. Choose the answer, and click **Save**:
    - **It was charged.** Type the card company's transaction number, and the amount. The payment goes on the account now. If the account has a payment of that amount already, the program asks whether it is this one.
    - **It was not charged.** Nothing goes on the account, and the card can be run again. The program asks once more.
+
+Not sure yet? Close the window: the row stays in the list. For a refund, a void or an amount that is only held, the question and the two answers say so. A **recurring charge** has its amount already; when it was not charged, the
+program says when the card is due again.
 
 ![Settle Card Transaction: Was this card charged? with the two answers, neither chosen](../screenshots/howto-card-transaction-settle.png)
 
@@ -32,11 +35,22 @@ If the card company's answer arrives after all, it counts, and an alert says so.
 | **Approved, not on account** | Settle asks whether the payment is on the account already. Choose the payment, or let the program put it there |
 | **Approved, to check** | The box says what to look at, for example an accounting transaction to make by hand. Do it, then Settle and **Yes, it is done** |
 | **Approved, recorded in part** | Somebody changed the account meanwhile. Put it right by hand, then Settle |
-| **Approved, refused by the server** | Only on the computer that has the answer. Send it again, or enter it by hand and take it off this computer |
+| **Approved, refused by the server** | Only on the computer that has the answer. Send it again, or enter it by hand (**Copy** has everything you need) and take it off this computer |
+| **Not known**, for a card that was to be saved | The card is not saved with the patient. If it is wanted, add it again in Credit Card Manage. Then Settle and **Done** |
 
 The box can also say that a part of a payment is a prepayment now, because what it was for was deleted before the payment was recorded. Open the payment and give that part its place, if it has one.
 
 A yellow line at the top says that this computer still has an answer to send. It does so by itself; **Send Now** does it at once. Do not run that card again.
+
+## Leave a card that is still at the terminal
+
+You can click **Stop waiting**, or close the card company's page, at any time. The transaction goes on without the window. Choose before you stop what happens **if it is still approved**:
+
+- **Enter the payment, and tell us with an alert.** The server puts the payment on the account, for what was on the screen when you started the card.
+- **Void it, and tell us with an alert.**
+
+If there is no answer yet, the payment window closes too, without saving a payment. **Don't enter the payment by hand, and don't run the card again:** the same amount waits until this one has ended. **Card Transactions**, on **All**, says what became of it.
+For an insurance company's card, and for an amount that is only held, nothing is entered by itself: an alert tells you that it was approved.
 
 ## Finish what was saved only in part
 

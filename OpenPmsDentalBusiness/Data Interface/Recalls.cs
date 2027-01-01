@@ -726,6 +726,12 @@ namespace OpenPmsDentalBusiness {
 			return Crud.RecallCrud.Insert(recall);
 		}
 
+		///<summary>From a window. funcAsk: asked when the same recall was sent before, from another window, and got no answer (ApiRecalls.Insert).</summary>
+		public static long Insert(Recall recall,Func<Api.ApiQuestion,string> funcAsk) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ApiRouting.IsRouted(Api.ApiArea.Recalls) ? Api.ApiRecalls.Insert(recall,funcAsk) : Insert(recall);
+		}
+
 		///<summary>SP-RECALL: through the OpenPMS API (updateRecall), which writes the security log entry.</summary>
 		public static void Update(Recall recall) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -1183,10 +1189,10 @@ namespace OpenPmsDentalBusiness {
 				};
 				switch(PIn.Int(row["CommMode"].ToString())) {
 					case -2:
-						recent.ReminderType=Lans.g(lanThis,"Automatic Web Sched Recall");
+						recent.ReminderType=Lans.g(lanThis,"Online Scheduling, Automatic");
 						break;
 					case -1:
-						recent.ReminderType=Lans.g(lanThis,"Manual Web Sched Recall");
+						recent.ReminderType=Lans.g(lanThis,"Online Scheduling, Manual");
 						break;
 					default:
 						try {

@@ -19,6 +19,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormVaccineObsEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			comboObservationQuestion.Items.Clear();
 			string[] stringArrayQuestionNames=Enum.GetNames(typeof(VaccineObsIdentifier));
 			for(int i=0;i<stringArrayQuestionNames.Length;i++) {

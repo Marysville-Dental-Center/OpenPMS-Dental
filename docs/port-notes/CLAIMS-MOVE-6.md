@@ -14,6 +14,8 @@ With the claims switch true, each writer is routed where the program's own code 
   Batch) calls `detachEraClaim`; the ERA claim counts as matched to claim 0, as the program's row says.
 - **The ERA window's close** calls `updateEtransNote` with `EraWindowClosed` and the transaction's ETag from `getEtrans`: the note, and what
   the close writes (the acknowledgement code, the ERA's summary, the security log). The window sets the acknowledgement code in memory as before.
+  A note that was not changed in the window goes as it is stored, read just before: the API asks for one. Once it takes `EraWindowClosed` alone, as
+  its specification has it, that one request is enough.
 - **Edit Transaction's Save and Print** call `updateEtransNote` for the transaction, and Save for its acknowledgement's note too; a refusal
   is shown in the API's words and the window stays open.
 - **Delete an ERA** (`EtransL.TryDeleteEra`), after the program's status check and question, calls `deleteEra` with the ETag; a refusal

@@ -157,6 +157,10 @@ after 40 rounds, of one pair or of several, or as soon as one has more than 6,00
 The result of an area says apart: the actions run; those skipped, with the reason; the tables compared with changes; and the tables the area writes (`tests/ProjectFileTests/DirectWriters.tsv`, by track)
 that no action touched. An action that changes nothing and says nothing fails, and an area in which nothing was compared is not good.
 
+Two sides that both do nothing are equal. So each action says how many rows the direct side added, deleted and changed (`direct rows`), and the line `VOID` lists those that prove nothing: the direct side failed, changed nothing, or changed
+only what any opening leaves (the computer's settings, the Audit Trail). An action that has to change nothing says why (`TrialAction.ChangesNothing`) and is not in it. The line is for a person to read: an action whose only work is a line of
+the Audit Trail is in it too.
+
 ### 4.10 What a new row starts with
 
 A create that leaves a column at the empty value of its type is wrong where the program's class starts with another (a patient's billing cycle day: 1). [api-class-defaults.tsv](api-class-defaults.tsv) lists table, column,

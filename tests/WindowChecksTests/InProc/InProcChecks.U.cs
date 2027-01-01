@@ -63,7 +63,7 @@ namespace WindowChecksTests.InProc {
 			if(row.Module!="") {
 				GoToModule(ui,(EnumModuleType)Enum.Parse(typeof(EnumModuleType),row.Module));
 			}
-			Action actionUndo=PrepareU(checkResult,row);
+			Action actionUndo=PrepareU(ui,checkResult,row);
 			try {
 				CheckUWindowPrepared(ui,checkResult,row);
 			}
@@ -298,7 +298,18 @@ namespace WindowChecksTests.InProc {
 		///ProcedureCodes.GetStringProcCode, as Open Dental's own code does (unchanged from its public source); an office fixes such rows with Database
 		///Maintenance's RecallTriggerDeleteBadCodeNum. The check deletes the rows that method's query finds and puts them back, by key, after the
 		///window, so the copy is as before for the checks after it.</summary>
-		private static Action PrepareU(CheckResult checkResult,UiWindowRow row) {
+		private static Action PrepareU(Ui ui,CheckResult checkResult,UiWindowRow row) {
+			if(row.Window=="FormProgramLinks") {
+				//Program Links adds the program's own links that the database lacks, disabled, when it opens (ProgramLinkSetupRegistry). That is done
+				//before the rows are counted: the check is that the window saves nothing else.
+				const string QUERY_ENABLED="SELECT COUNT(*) FROM program WHERE Enabled=1";
+				int countBefore=Count("SELECT COUNT(*) FROM program");
+				int countEnabled=Count(QUERY_ENABLED);
+				ui.Invoke(() => OpenPmsDental.VendorDirect.ProgramLinkSetupRegistry.EnsureAllPrograms());
+				checkResult.Note("Program links that the copy lacked, added as the window adds them: "+(Count("SELECT COUNT(*) FROM program")-countBefore));
+				checkResult.Expect(Count(QUERY_ENABLED)==countEnabled,"Every link added is disabled");
+				return null;
+			}
 			if(row.Window!="FormRecallTypes") {
 				return null;
 			}

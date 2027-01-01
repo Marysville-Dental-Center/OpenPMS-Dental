@@ -1,7 +1,9 @@
 # READS-S3: the Family module compared with `getFamilyModule`
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before piece S3 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the Family module shows today, field by field, against the operation of the specification that will answer it, what was decided about the differences, and what the program has to do.
-Part E says what is built, part F what it cost and what it proved. It is switched off, as all reading through the API is.
+Part E says what is built, part F what it cost and what it proved. It came with version 1.0, as all reading through the API.
 
 **Compared:** the program's `FamilyModules.GetLoadData`, `ControlFamily.cs`, `ControlFamily.Routed.cs` and the data methods they call, at `7f9ef45dc`; `getFamilyModule` of OpenPMS-Dental-API at `733de8a`, with its schemas, the list of events, and the 52 saves that name this screen (`x-screens`). The service's side is what the specification says; its code was not read and nothing was run.
 
@@ -124,7 +126,16 @@ may still end on what is drawn of the one before.
 
 - **What lies over the module** (`ScreenNoticePanel`) takes each new click. When it appears for another patient, the module lets go of the mouse, the keyboard and an open menu (`HeldCommands.LetGo`), so the end of a click that began
   before falls on it; the keyboard goes back to the same box when the patient is there. When the same patient is asked for again (another day, another part), nothing is taken from the user.
+- **A double click on another family member** in the Family module's list chooses them and opens Edit Patient, as when the window waited. The second click falls on what lies over the module: when it makes a double click with the first
+  (`SecondClick`, by the mouse's own settings), the module remembers it and opens the window once they are shown. It is forgotten when somebody else is chosen, the module is left, no answer comes, or another window is open over the program by then. No other list had both: a click in the
+  Account's family list, the super family or the clones only chooses, Select Patient closes with the choice, and the schedule waits for its patient, so the double click on an appointment is one.
 - **Grids and toolbars raise nothing** while their module says that it holds its commands (`IHoldsCommands`, one property for each module). That is the one place for all their handlers.
+- **The keyboard** stays with what lies over the module: Tab and the arrows reach no button of the patient before, and a typed letter presses none. What is typed meanwhile is lost, as nobody is there to take it. The Treatment Plan's
+  buttons outside the toolbar (Save TP, New TP, Delete, Plan Appt, the priorities) ask `IsHoldingCommands` themselves, since they are not covered while the plans are brought in step.
+- **A code that is being typed in the Chart** stays when the same patient is drawn again (`ControlChart.ClearButtons`). Another patient begins with an empty box.
+- **The Appointments module** reads its patient while the window waits, and forgets the one before first: without an answer nobody is left in it.
+- **The main window** has the number of the patient who was chosen before the title is theirs. When what shows them fails between the two (no answer, a refusal, a fault), nobody is chosen: the number, the title, the toolbar and the module
+  are empty, and the message says so (`PatientChoice.Show`; who hears of the new number is inside it too). A log-on goes on without a patient then. With an empty title the number is 0 always (`FillPatientButton`).
 - **What a command does later** (a print dialog, a statement or a payment that waits for the family's aging) is done only while the patient is shown for whom it was asked for.
 - **A photo of the Video window** is filed at once to the patient whom the title shows at that moment, and comes with their images. **A file of the automatic import** waits for that patient; when another one is chosen first, it stays
   in the folder, and the program says so.

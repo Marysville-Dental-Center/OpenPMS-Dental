@@ -1,4 +1,4 @@
-// READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, section 5): the list of ERAs read through the OpenPMS API (getEraList), which makes missing summaries itself. Off in this build, where
+// READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, section 5): the list of ERAs read through the OpenPMS API (getEraList), which makes missing summaries itself. With the area off,
 // the database is read. The grid is filled by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

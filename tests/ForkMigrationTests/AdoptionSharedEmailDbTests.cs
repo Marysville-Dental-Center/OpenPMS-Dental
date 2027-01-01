@@ -52,6 +52,15 @@ namespace ForkMigrationTests {
 				adoptionPreflight=Adoption.Preflight();
 				Assert.IsTrue(adoptionPreflight.CanAdopt,adoptionPreflight.Message);
 				Assert.AreEqual(0,adoptionPreflight.ListEmailsShared.Count);
+				//Any other check of a step stops it too, before the copy is changed (ForkMigrationRunner.GetCheckProblem): here a computer with the program open.
+				DataCore.NonQ("INSERT INTO computer (ComputerNum,CompName,LastHeartBeat) VALUES (990004,'OPEN-1',NOW())");
+				adoptionPreflight=Adoption.Preflight();
+				Assert.IsFalse(adoptionPreflight.CanAdopt);
+				StringAssert.Contains(adoptionPreflight.Message,"2026123001_areas_through_the_api.sql: its check found 1 row(s)");
+				StringAssert.EndsWith(adoptionPreflight.Message,": 990004.");
+				Assert.AreEqual(version,ForkVersions.GetMarker("DataBaseVersion"),"Open Dental can still use the copy.");
+				DataCore.NonQ("DELETE FROM computer WHERE ComputerNum=990004");
+				Assert.IsTrue(Adoption.Preflight().CanAdopt,Adoption.Preflight().Message);
 			}
 			finally {
 				TestDb.Drop(DB_NAME);

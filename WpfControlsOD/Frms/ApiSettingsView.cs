@@ -5,6 +5,8 @@
 // Settings and Patient App tabs use it; the Workflow window draws its section as a form (WorkflowSettingsCatalog). SEAT-DATE-3: a code groups
 // setting (ProcedureCodeGroups) is edited in the code groups window (FrmProcedureCodeGroups). SCRIBE-1d: Setup > Chart > Dictation's Practice tab uses
 // ApiSettingsTab too, read only without the permission, with a line of its own and a check before the save.
+// A setting that is a colour has it in a narrow column before its value; one whose permission the user lacks opens to read only, with the permission's name
+// (api-practice-settings.md, sections 3.1 and 3.2).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -36,12 +38,9 @@ namespace OpenPmsDental {
 		///<summary>API-SET-2: Setup > Forms and Notes > eForms' Due Rules tab (the forms due rules; set by Setup > Forms and Notes > eForms, which alone shows them); null shows no such tab.</summary>
 		public FormsRulesWindowData? FormsRules { get; set; }
 
-		///<summary>The OpenPMS API of this computer and the signed-in user's session; null without an API address.</summary>
-		public static ApiSettingsWindowData? ForThisComputer() {
-			if(ApiConnection.GetAddress()==null) {
-				return null;
-			}
-			string address=ApiConnection.GetAddress()?.ToString()??"";
+		///<summary>The OpenPMS API of this computer and the signed-in user's session.</summary>
+		public static ApiSettingsWindowData ForThisComputer() {
+			string address=ApiConnection.GetAddressText();
 			ApiSettingsWindowData apiSettingsWindowData=new ApiSettingsWindowData();
 			apiSettingsWindowData.Address=address;
 			apiSettingsWindowData.References=ApiSettingReferences.ForThisDatabase();
@@ -65,18 +64,44 @@ namespace OpenPmsDental {
 			grid.EndUpdate();
 		}
 
+		private const int WidthSwatch=24;
+
+		///<summary>The colours' column between Setting and Value, only for a section that has a colour (section 3.1).</summary>
+		private static bool SetSwatchColumn(Grid grid,ApiSettingsEditor? apiSettingsEditor) {
+			bool hasColors=apiSettingsEditor!=null && apiSettingsEditor.Rows.Any(x => x.Kind==ApiSettingKind.Color);
+			if(grid.Columns.Count!=(hasColors ? 3 : 4)) {
+				return hasColors;
+			}
+			//The columns themselves, by their index, so that they keep the widths the user gave them.
+			GridColumn gridColumnSetting=grid.Columns[0];
+			GridColumn gridColumnValue=grid.Columns[grid.Columns.Count-2];
+			GridColumn gridColumnDefault=grid.Columns[grid.Columns.Count-1];
+			grid.Columns.Clear();
+			grid.Columns.Add(gridColumnSetting);
+			if(hasColors) {
+				grid.Columns.Add(new GridColumn("",WidthSwatch));
+			}
+			grid.Columns.Add(gridColumnValue);
+			grid.Columns.Add(gridColumnDefault);
+			return hasColors;
+		}
+
 		///<summary>The section's rows: a bold heading per group when there are several, then each setting by its label, value and default; a changed
 		///value in bold, a derived or read-only one in the secondary colour. Keeps the selection.</summary>
 		public static void Fill(Grid grid,ApiSettingsEditor? apiSettingsEditor) {
 			int indexSelected=grid.GetSelectedIndex();
 			grid.BeginUpdate();
 			grid.ListGridRows.Clear();
+			bool hasColors=SetSwatchColumn(grid,apiSettingsEditor);
 			if(apiSettingsEditor!=null) {
 				bool hasHeadings=apiSettingsEditor.Groups.Count(x => x!="")>1;
 				foreach(string group in apiSettingsEditor.Groups) {
 					if(hasHeadings && group!="") {
 						GridRow gridRowHeading=new GridRow();
 						gridRowHeading.Cells.Add(group);
+						if(hasColors) {
+							gridRowHeading.Cells.Add("");
+						}
 						gridRowHeading.Cells.Add("");
 						gridRowHeading.Cells.Add("");
 						gridRowHeading.Bold=true;
@@ -86,6 +111,15 @@ namespace OpenPmsDental {
 					foreach(ApiSettingRow apiSettingRow in apiSettingsEditor.Rows.Where(x => x.Group==group)) {
 						GridRow gridRow=new GridRow();
 						gridRow.Cells.Add(apiSettingRow.Label);
+						if(hasColors) {
+							GridCell gridCellSwatch=new GridCell("");
+							System.Windows.Media.Color? color=apiSettingRow.Kind==ApiSettingKind.Color
+								? SettingColorBox.ToColor(apiSettingsEditor.GetEditText(apiSettingRow)) : null;
+							if(color!=null) {
+								gridCellSwatch.ColorBackG=color.Value;
+							}
+							gridRow.Cells.Add(gridCellSwatch);
+						}
 						gridRow.Cells.Add(apiSettingsEditor.GetValueText(apiSettingRow));
 						gridRow.Cells.Add(apiSettingsEditor.GetDefaultText(apiSettingRow));
 						gridRow.Bold=apiSettingRow.IsChanged;
@@ -103,23 +137,27 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Edit: the selected setting in Edit Setting, or a message (no row, a heading, a derived or read-only value). Returns whether a value
-		///changed. SEAT-DATE-3: code groups open the code groups window (funcPickCodes its picker, null for none).</summary>
+		///<summary>Edit: the selected setting in Edit Setting, or a message (no row, a heading, a derived or read-only value); one that the user may not
+		///change opens to read only, with the permission's name. Returns whether a value changed.
+		///SEAT-DATE-3: code groups open the code groups window (funcPickCodes its picker, null for none).</summary>
 		public static bool EditSelected(FrmODBase frmODBase,Grid grid,ApiSettingsEditor apiSettingsEditor,Func<List<string>>? funcPickCodes=null) {
 			int index=grid.GetSelectedIndex();
 			if(index==-1 || !(grid.ListGridRows[index].Tag is ApiSettingRow apiSettingRow)) {
 				MsgBox.Show(frmODBase,"Select a setting first.");
 				return false;
 			}
-			if(apiSettingRow.IsReadOnly) {
+			if(apiSettingRow.IsReadOnly && !apiSettingRow.IsPermissionMissing) {
 				MsgBox.Show(frmODBase,apiSettingsEditor.GetReadOnlyMessage(apiSettingRow));
 				return false;
 			}
 			if(apiSettingRow.Kind==ApiSettingKind.ProcedureCodeGroups) {
+				if(apiSettingRow.IsReadOnly) {
+					MsgBox.Show(frmODBase,apiSettingsEditor.GetReadOnlyMessage(apiSettingRow));//the window that follows does not say why
+				}
 				string json=apiSettingsEditor.GetEditText(apiSettingRow);
-				FrmProcedureCodeGroups frmProcedureCodeGroups=new FrmProcedureCodeGroups(apiSettingRow.Label,JsonNode.Parse(json=="" ? "[]" : json),true,
+				FrmProcedureCodeGroups frmProcedureCodeGroups=new FrmProcedureCodeGroups(apiSettingRow.Label,JsonNode.Parse(json=="" ? "[]" : json),!apiSettingRow.IsReadOnly,
 					funcPickCodes);
-				if(!frmProcedureCodeGroups.ShowDialog() || frmProcedureCodeGroups.Result==null) {
+				if(!frmProcedureCodeGroups.ShowDialog() || apiSettingRow.IsReadOnly || frmProcedureCodeGroups.Result==null) {
 					return false;
 				}
 				string problem=apiSettingsEditor.SetValue(apiSettingRow.Key,frmProcedureCodeGroups.Result.ToJsonString());
@@ -259,7 +297,8 @@ namespace OpenPmsDental {
 		///<summary>The part's rows, or why they are not shown (not served, not answering) in place of the grid.</summary>
 		public void Show(ApiSettingsSection apiSettingsSection) {
 			Section=apiSettingsSection;
-			Editor=apiSettingsSection.IsServed ? ApiSettingsEditor.FromSection(apiSettingsSection,_apiSettingsWindowData.References) : null;
+			Editor=apiSettingsSection.IsServed ? ApiSettingsEditor.FromSection(apiSettingsSection,_apiSettingsWindowData.References,
+				_apiSettingsWindowData.FuncIsAuthorized) : null;
 			bool isServed=Editor!=null;
 			_grid.Visible=isServed;
 			_butEdit.Visible=isServed;

@@ -11,14 +11,14 @@ computer or user it refuses before its first step and changes nothing (exit code
 In the sandbox, in order (each step one "ok" or "FAIL" line in <results>\results.txt, read by Test-CleanInstall.ps1 on the host):
 1. No .NET runtime is there: no dotnet.exe and no shared Microsoft.NETCore.App or Microsoft.WindowsDesktop.App folder in either Program
    Files, no dotnet on the PATH. (Windows Sandbox is a fresh copy of the host's Windows without its installed programs.)
-2. The setup runs silently: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART, a database server on the sandbox's own computer (/DBSERVER=localhost,
-   so a silent setup runs no connection settings tool) and /PREREQS=download, so setup downloads and installs the x64 Visual C++ runtime,
+2. The setup runs silently: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART, no connection settings (a silent setup leaves them for later and runs
+   no connection settings tool) and /PREREQS=download, so setup downloads and installs the x64 Visual C++ runtime,
    which the sandbox lacks: this needs the sandbox's network (the .wsb turns it on). Setup exit code 0; the Visual C++ x64 runtime is
    installed afterwards; still no .NET runtime anywhere.
 3. The install folder (the uninstall entry's App Path, C:\Program Files\Open PMS - Dental) holds exactly the staging folder (same files,
    same SHA-256), FreeDentalConfig.xml and the uninstall folder.
 4. The installed OpenPmsDentalDbSettings.exe runs on the install folder's own runtime: /check (no window, no connection) ends with exit
-   code 0, and started without arguments (its window, which connects to nothing) it loads coreclr.dll and hostfxr.dll from the install
+   code 5, as nothing is set yet, and started without arguments (its window, which connects to nothing) it loads coreclr.dll and hostfxr.dll from the install
    folder and nothing from Program Files\dotnet; then it is closed.
 5. The 64-bit TWAINDSM.dll is in the sandbox's System32 (x64).
 6. The silent uninstall: exit code 0, the install folder and the uninstall entry are gone.
@@ -52,10 +52,10 @@ function Write-ResultLine([string]$path,[string]$line){
 	[System.IO.File]::AppendAllText($path,$ascii+"`r`n",[System.Text.Encoding]::ASCII)
 }
 
-#The arguments of the silent setup: no window or message, no restart, a database server on this computer, the Visual C++ runtime
+#The arguments of the silent setup: no window or message, no restart, no connection settings, the Visual C++ runtime
 #downloaded, the setup log in the results folder.
 function Get-SetupArguments([string]$logPath){
-	return @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/PREREQS=download','/DBSERVER=localhost','/DBNAME=opms_sandbox','/DBUSER=opms_user',"/LOG=`"$logPath`"")
+	return @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/PREREQS=download',"/LOG=`"$logPath`"")
 }
 
 #The files of a folder by relative path, with their SHA-256.
@@ -178,7 +178,7 @@ try {
 	$tool=Join-Path $dir $DbSettingsExe
 	if(Test-Path -LiteralPath $tool){
 		$checkProcess=Start-Process -FilePath $tool -ArgumentList '/check' -WorkingDirectory $dir -Wait -PassThru
-		Check ($checkProcess.ExitCode -eq 0) "$DbSettingsExe /check runs on a Windows without .NET and passes the settings setup wrote (exit code $($checkProcess.ExitCode))"
+		Check ($checkProcess.ExitCode -eq 5) "$DbSettingsExe /check runs on a Windows without .NET and says that nothing is set yet (exit code $($checkProcess.ExitCode))"
 		$windowProcess=Start-Process -FilePath $tool -WorkingDirectory $dir -PassThru
 		$modules=@()
 		try {

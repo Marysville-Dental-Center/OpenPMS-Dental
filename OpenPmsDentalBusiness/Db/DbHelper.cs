@@ -734,9 +734,6 @@ namespace OpenPmsDentalBusiness {
 					retval=false;
 					break;
 			}
-			if(Regex.IsMatch(input,WikiListHeaderWidths.DummyColName)) {
-				retval=true;
-			}
 			return retval;
 		}
 

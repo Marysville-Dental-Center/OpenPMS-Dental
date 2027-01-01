@@ -1,6 +1,6 @@
 -- Listen to Call Recordings for the user groups with Security Admin
 --
--- Fork migration step 2026120520 (a follow-up of package API-PERMS, docs/specs/openpms-api-permissions.md, section 5; owner, 2026-12-05:
+-- Fork migration step 2026120520 (a follow-up of package API-PERMS, docs/specs/openpms-api-permissions.md, section 5; decided:
 -- the Admin group gets it by default). Step 2026112801 gave CallRecordingListen (10201) to no group, so nobody could play a call recording
 -- until an administrator ticked it in Security. This step gives it to every user group that has Security Admin (24), as the routine
 -- maintenance grants do (2026110206). Only missing rows are inserted (FKey 0, NewerDate 0001-01-01, NewerDays 0), group by group in

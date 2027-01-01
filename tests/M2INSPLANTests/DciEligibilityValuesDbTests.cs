@@ -37,6 +37,14 @@ namespace M2INSPLANTests {
 			return ToText(dciEligibilityValues.Patient)+" / "+ToText(dciEligibilityValues.Subscriber)+" / "+dciEligibilityValues.ProviderDefault+" / "+dciEligibilityValues.ProviderPrimary;
 		}
 
+		private static string FindRoot() {
+			System.IO.DirectoryInfo? directoryInfo=new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !System.IO.File.Exists(System.IO.Path.Combine(directoryInfo.FullName,"LICENSE"))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			return directoryInfo?.FullName??throw new InvalidOperationException("The repository's root was not found.");
+		}
+
 		private static string CheckSame(Patient patient,Patient? subscriber) {
 			string text=ToText(DciEligibilityValues.ReadFromDb(patient.PatNum,subscriber?.PatNum??0));
 			Assert.AreEqual(text,ToText(DciEligibilityValues.FromRows(patient,subscriber)));
@@ -69,8 +77,13 @@ namespace M2INSPLANTests {
 				});
 				string text=CheckSame(patient,subscriber);
 				StringAssert.Contains(text,"Synthetic-Child|12/31/2015|False / Sue|O\"Subscriber <\\>|01/02/1979|True / (Dora, D'Default & Co, 8, 1234567893) / (Paul, Primary)");
-				//No birth date is stored as the first day there is.
+				DciEligibilityValues.ReadFromDb(patient.PatNum,subscriber.PatNum).CheckBirthdates(isOwnSubscriber:false);
+				//No birth date is stored as the first day there is, and no request is made with it.
 				StringAssert.Contains(CheckSame(Change(patient,x => x.Birthdate=DateTime.MinValue),subscriber),"Synthetic-Child|01/01/0001|");
+				StringAssert.StartsWith(Assert.ThrowsExactly<CodeBase.ODException>(() => DciEligibilityValues.ReadFromDb(patient.PatNum,subscriber.PatNum).CheckBirthdates(isOwnSubscriber:false)).Message,
+					"The patient has no birth date in the chart.");
+				string source=System.IO.File.ReadAllText(System.IO.Path.Combine(FindRoot(),"OpenPmsDental","Forms","FormInsPlan.cs"));
+				StringAssert.Contains(source,"dciEligibilityValues.CheckBirthdates(_patPlan.PatNum==_insSub.Subscriber);","The window asks before it sends.");
 				//No primary provider, nobody as the subscriber, no default provider.
 				Patient patientAlone=Change(Patients.GetPat(patient.PatNum),x => {
 					x.PriProv=0;

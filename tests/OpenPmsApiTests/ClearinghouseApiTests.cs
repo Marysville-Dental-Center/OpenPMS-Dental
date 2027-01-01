@@ -289,7 +289,6 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(OpenPmsApiClearinghouse.IsFormatAllowed(ElectronicClaimFormat.x837D_4010));
 			Assert.IsFalse(OpenPmsApiClearinghouse.IsFormatAllowed(ElectronicClaimFormat.Canadian));
 			StringAssert.Contains(OpenPmsApiClearinghouse.GetConnectionText("pms.example.com:8443"),"(pms.example.com:8443)");
-			StringAssert.StartsWith(OpenPmsApiClearinghouse.GetConnectionText(""),"This computer has no OpenPMS API connection");
 			Assert.IsNull(OpenPmsApiClearinghouse.GetGroupControlNumber("not x12"));
 		}
 

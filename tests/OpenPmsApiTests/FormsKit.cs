@@ -240,7 +240,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject sheet=whole["Sheet"]!.DeepClone().AsObject();
 			Take(sheet,body["Sheet"]!.AsObject());
 			if(body["ToKiosk"]!=null) {
-				sheet["ShowInTerminal"]=4;
+				sheet["ShowInTerminal"]=4L;
 			}
 			sheet["DateTSheetEdited"]=ToText(DateTimeNow);
 			List<JsonObject> listStored=whole["Fields"]!.AsArray().Select(x => x!.DeepClone().AsObject()).ToList();

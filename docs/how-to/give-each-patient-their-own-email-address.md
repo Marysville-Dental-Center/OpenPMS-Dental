@@ -8,12 +8,13 @@ this rule, the patients who share an address are corrected.
 
 ## Before the update
 
-1. When the update starts, it first checks the addresses. If any patients share one, it shows **Patients Sharing an E-mail Address**
-   (above) and changes nothing. Click **Print** or **Export** to keep the list, then **Close**.
-2. In the version you ran before, open each listed patient (**Family** module, **Edit Patient**) and give each one their own address, or
+Only for a practice that comes from Open Dental, or from a version before 0.3. Since 0.3 no two patients can share an address.
+
+1. Ask whoever looks after the server for the list: the check before the update names the patients who share an address, and nothing is updated while there are any.
+2. In the version you still work with, open each listed patient (**Family** module, **Edit Patient**) and give each one their own address, or
    clear it (for example, a child who has none of their own). A duplicate chart of the same person can instead be merged (**Merge
    Patients**): the chart merged from is archived and its address moves to the chart kept.
-3. Start the update again. It runs once no two patients share an address.
+3. The update runs once no two patients share an address.
 
 ## Every day
 
@@ -24,8 +25,6 @@ this rule, the patients who share an address are corrected.
 
 - **Phones same for entire family** copies the phones and the text permission to the family; each member keeps their own address.
 - **Add Family:** each member's address is typed for that member; two members with the same address are refused.
-- **HL7 messages** from another program: a message with another patient's address is taken without it; the patient keeps the address they had, and
-  the message's note says so.
 - **Merging patients:** the patient merged from loses its address; the patient merged into gets it when it has none.
 
 ## Check at any time

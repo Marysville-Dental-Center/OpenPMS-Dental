@@ -385,13 +385,16 @@ namespace OpenPmsDentalBusiness {
 				erxPrescription.IsActive=IsStillTaken(doseSpotMedicationWrapper);
 				erxPrescription.IsNew=!doseSpotMedicationWrapper.MedicationStatus.In(DoseSpotREST.MedicationStatus.Unknown,DoseSpotREST.MedicationStatus.Inactive);
 				erxPrescription.DateInactive=doseSpotMedicationWrapper.DateInactive==null ? (DateOnly?)null : ClinicalCalls.ToDate(doseSpotMedicationWrapper.DateInactive.Value);
-				if(doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Deleted || prescriber==null
+				if(doseSpotMedicationWrapper.MedicationStatus==DoseSpotREST.MedicationStatus.Deleted
 					|| doseSpotMedicationWrapper.PrescriptionStatus.In(DoseSpotREST.PrescriptionStatus.Error,DoseSpotREST.PrescriptionStatus.EpcsError))
 				{
 					erxPrescription.Do=PrescriptionSaves.DoIgnore;
 				}
-				else if(doseSpotMedicationWrapper.PrescriptionStatus==DoseSpotREST.PrescriptionStatus.Deleted) {
+				else if(doseSpotMedicationWrapper.PrescriptionStatus==DoseSpotREST.PrescriptionStatus.Deleted) {//as SyncDirect: whoever prescribed it
 					erxPrescription.Do=PrescriptionSaves.DoDelete;
+				}
+				else if(prescriber==null) {
+					erxPrescription.Do=PrescriptionSaves.DoIgnore;
 				}
 				rxPat.ProvNum=prescriber?.provNum??0;
 				dictRxPats[(doseSpotMedicationWrapper.IsSelfReported ? "S" : "")+rxPat.ErxGuid]=rxPat;
@@ -456,6 +459,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The provider of a DoseSpot user, as SyncPrescriptionsFromDoseSpot finds it: the user's own, or the patient's for staff. Null when nobody here has that DoseSpot
 		///user; provider 0 keeps the one the prescription has.</summary>
 		private static (long provNum,bool isProvider)? GetPrescriber(string prescriberId,Patient patient) {
+			if(ApiLists.IsOn()) {//then only the signed-in user's own numbers are here: every other prescriber would look unknown, and nothing be stored without a word. The server asks DoseSpot (ErxServer).
+				throw new ODException(Lans.g("DoseSpot","The prescriptions of DoseSpot were not taken over: this computer doesn't have the DoseSpot user IDs of the other users. The server takes them over when the chart is opened."));
+			}
 			UserOdPref userOdPref=FindUserId(prescriberId);
 			if(userOdPref==null) {
 				return null;

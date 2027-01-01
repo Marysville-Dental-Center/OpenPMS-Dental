@@ -57,6 +57,8 @@ namespace OpenPmsDental {
 		///<summary>List of Appointment.AptNum that are on the pinboard when FormApptsOther was loaded.</summary>
 		private List<long> _listPinboardApptNums;
 		private Action _actionFillFamily;
+		///<summary>A save of the patient's note got no answer, so it may be stored; a later one that is refused says nothing about it. Until a save is answered as done, or the user is told.</summary>
+		private bool _isApptModNoteMaybeSaved;
 		#endregion Fields - Private
 
 		///<summary>Pass in list of Appointment.AptNum for appointments that are currently on the pinboard if not in AllowSelectOnly mode.</summary>
@@ -652,7 +654,17 @@ namespace OpenPmsDental {
 				Patient patientOld=_patient.Copy();
 				Patient patient=_patient.Copy();
 				patient.ApptModNote=textApptModNote.Text;
-				if(SetupListsL.TrySave(() => Patients.Update(patient,patientOld))) {
+				bool isSaved=SetupListsL.TrySave(() => {
+					try {
+						Patients.Update(patient,patientOld);
+					}
+					catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+						_isApptModNoteMaybeSaved|=ex.IsMaybeDone;
+						throw;
+					}
+				});
+				if(isSaved) {
+					_isApptModNoteMaybeSaved=false;
 					_patient.ApptModNote=patient.ApptModNote;//else the text stays in the box, to be saved when it is left again
 				}
 			}
@@ -671,8 +683,10 @@ namespace OpenPmsDental {
 
 		private void TellApptModNote(string noteNotSaved) {
 			if(noteNotSaved!="") {
-				PatientNoteL.Tell(Lan.g(this,"This note was not saved:")+"\r\n\r\n"+noteNotSaved);
+				PatientNoteL.Tell((_isApptModNoteMaybeSaved ? Lan.g(this,"This note may have been saved, or not. Look there before you enter it again:") : Lan.g(this,"This note was not saved:"))
+					+"\r\n\r\n"+noteNotSaved);
 			}
+			_isApptModNoteMaybeSaved=false;
 		}
 
 		private void textApptModNote_Leave(object sender,EventArgs e) {

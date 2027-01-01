@@ -21,6 +21,10 @@ namespace OpenPmsDental{
 		public long MedOrderNum;
 		///<summary>The prescription is saved, and its medication could not be: the next save adds it.</summary>
 		private bool _isMedicationMissing;
+		///<summary>This window has stored the prescription, by Save or before a print.</summary>
+		private bool _isStoredHere;
+		///<summary>What follows a new prescription has run (TriggerNew).</summary>
+		private bool _isNewTriggered;
 		private Patient _patient;
 		//private User user;
 		private RxPat _rxPat;
@@ -343,6 +347,7 @@ namespace OpenPmsDental{
 			}
 			bool isNewWas=IsNew;
 			IsNew=false;//so that we can save it again after printing if needed.
+			_isStoredHere=true;
 			if(!ClinicalCalls.IsOn() && RxDefNum!=0 && (isNewWas || MedOrderNum!=0 || _isMedicationMissing)) {
 				try {
 					SaveMedication(isFirst:isNewWas || _isMedicationMissing);
@@ -412,26 +417,37 @@ namespace OpenPmsDental{
 				ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat }));
 			}
 			else {
+				if(_rxPat.SendStatus!=RxSendStatus.InElectQueue && _rxPat.SendStatus!=RxSendStatus.SentElect && _rxPat.SendStatus!=RxSendStatus.Printed) {
+					SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Send Status of Rx "+_rxPat.Drug+" changed from "+_rxPat.SendStatus+" to Printed",_rxPat.RxNum,_rxPat.DateTStamp);
+					_rxPat.SendStatus=RxSendStatus.Printed;
+					RxPats.Update(_rxPat);
+				}
 				SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Printed as: "+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills,_rxPat.RxNum, _rxPat.DateTStamp);
 			}
-			if(_rxPat.IsNew) {
-				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),_patient.PatNum,0,new List<RxPat>() { _rxPat });
-			}
+			TriggerNew();
 			DialogResult=DialogResult.OK;
 		}
 
-		///<summary>Prints the prescription.  Returns true if printing was successful.  Otherwise; displays an error message and returns false.</summary>
-		private bool PrintRx(bool isInstructions) {
-			if(!isInstructions) {
-				//only visible if sheet==null.
-				if(comboSendStatus.SelectedIndex==(int)RxSendStatus.InElectQueue
-					|| comboSendStatus.SelectedIndex==(int)RxSendStatus.SentElect) {
-					//do not change status
-				}
-				else {
-					comboSendStatus.SelectedIndex=(int)RxSendStatus.Printed;
-				}
+		///<summary>The automations of a new prescription, once.</summary>
+		private void TriggerNew() {
+			if(!_rxPat.IsNew || _isNewTriggered) {
+				return;
 			}
+			_isNewTriggered=true;
+			AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),_patient.PatNum,0,new List<RxPat>() { _rxPat });
+		}
+
+		///<summary>A prescription that was stored before a print, and then the print was cancelled and the window closed, is there: whoever opened the window shows it, as after Save. Taken for not made, it was entered
+		///again. Not at the program's own log-off: nobody is there to be shown anything, and a window of an automation would keep the user signed in.</summary>
+		private void FormRxEdit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_isStoredHere && DialogResult!=DialogResult.OK && !PatientNoteL.IsLogOffForced) {
+				DialogResult=DialogResult.OK;
+				TriggerNew();
+			}
+		}
+
+		///<summary>Saves and prints the prescription.  Returns true if printing was successful.  It is saved with the status it has: Printed is set when the printer has taken it (butPrint_Click).</summary>
+		private bool PrintRx(bool isInstructions) {
 			if(!SaveRx()){
 				return false;
 			}
@@ -491,9 +507,7 @@ namespace OpenPmsDental{
 			if(!SaveRx()){
 				return;
 			}
-			if(_rxPat.IsNew) {
-				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),_patient.PatNum,0,new List<RxPat>() { _rxPat });
-			}
+			TriggerNew();
 			DialogResult=DialogResult.OK;
 		}
 

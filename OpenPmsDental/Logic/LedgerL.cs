@@ -54,7 +54,12 @@ namespace OpenPmsDental {
 			return TrySave(owner,() => MoneySaves.TryAgain(funcSend,x => ClaimL.AskSaveAgain(owner,x)),funcGetText:x => MoneySaves.IsMaybeUnfinished(x) ? textAfterNo : "");
 		}
 
-		///<summary>The windows of payments, payment plans, adjustments and cards are read through the OpenPMS API (READS-PAYMENTS). False in this build.</summary>
+		///<summary>Whether a box has something in it that is no number, of which PIn.Double makes 0. An empty one is no mistake.</summary>
+		public static bool IsNoNumber(string text) {
+			return !string.IsNullOrWhiteSpace(text) && !double.TryParse(text,out double _);
+		}
+
+		///<summary>The windows of payments, payment plans, adjustments and cards are read through the OpenPMS API (READS-PAYMENTS), as they are since version 1.0.</summary>
 		public static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Ledger);
 
 		///<summary>Reads through the API off the window's thread. Null when it could not be read, with the reason in words for the user.</summary>
@@ -128,14 +133,31 @@ namespace OpenPmsDental {
 
 		///<summary>For the windows of a payment plan. patientChosen: who was chosen in the window as the guarantor and is not in its answer; read when it is somebody else. Null when that failed, which is said.</summary>
 		public static Patient? FindPatient(IWin32Window? owner,PayPlanEditData payPlanEditData,long patNum,ref Patient? patientChosen) {
+			return FindPatient(owner,payPlanEditData,patNum,ref patientChosen,out bool _);
+		}
+
+		///<summary>hasNoChart: the answer is that there is no such chart (any more). False when it could not be read.</summary>
+		private static Patient? FindPatient(IWin32Window? owner,PayPlanEditData payPlanEditData,long patNum,ref Patient? patientChosen,out bool hasNoChart) {
+			hasNoChart=false;
 			if(patNum==0) {
 				return new Patient();//as Patients.GetLim; the guarantor of an insurance plan can be nobody
 			}
 			Patient? patient=payPlanEditData.GetPatient(patNum)??(patientChosen?.PatNum==patNum ? patientChosen : null);
 			if(patient==null && TrySave(owner,() => patient=ApiRows.Get<Patient>(patNum))) {
 				patientChosen=patient;
+				hasNoChart=patient==null;
 			}
 			return patient;
+		}
+
+		///<summary>For the box that shows a plan's signature: the key as PayPlans.GetKeyDataForSignature and the API make it, for the plan as the window has it now. A guarantor without a chart counts with an
+		///empty name, as there: a plan that was signed since then is valid with that key. "" when the guarantor could not be read, which is said.</summary>
+		public static string GetPayPlanSignatureKey(IWin32Window? owner,PayPlanEditData payPlanEditData,OpenPmsDentalBusiness.PayPlan payPlan,Patient? patient,ref Patient? patientChosen) {
+			Patient? patientGuarantor=FindPatient(owner,payPlanEditData,payPlan.Guarantor,ref patientChosen,out bool hasNoChart);
+			if(patientGuarantor==null && !hasNoChart) {
+				return "";
+			}
+			return PayPlans.GetHashStringForSignature(PayPlans.GetKeyDataStringForSignature(payPlan,patient??new Patient(),patientGuarantor??new Patient()));
 		}
 
 		///<summary>READS-BILLING: opens the window of a payment that a list names. False when the payment was deleted, or cannot be read now, which is shown.</summary>
@@ -186,6 +208,11 @@ namespace OpenPmsDental {
 			return countNotDeleted==0;
 		}
 
+		///<summary>Whether the last save of this object got no answer. From memory: nothing is asked.</summary>
+		public static bool IsUnfinished(object saved) {
+			return LedgerCalls.IsUnfinished(saved);
+		}
+
 		///<summary>When a window closes without saving: a save that got no answer may have been done. True when staff close it all the same, or there is none. patientName: for the message after a forced log-off, when the
 		///window's title does not have it.</summary>
 		public static bool IsCloseConfirmed(Form owner,object saved,string patientName="") {
@@ -209,7 +236,7 @@ namespace OpenPmsDental {
 
 		///<summary>When the program logs off by itself, nobody may be there to answer: the question would keep the user signed in (Windows was locked), or be closed without an answer. The window closes, and textLater waits
 		///for the user's next sign-in here.</summary>
-		private static bool AskClose(Form owner,string question,string patientName,string textLater) {
+		internal static bool AskClose(Form owner,string question,string patientName,string textLater) {
 			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			string textLaterWhole=owner.Text+(patientName=="" ? "" : ", "+patientName)+"\r\n"+textLater;
 			if(PatientNoteL.IsLogOffForced) {

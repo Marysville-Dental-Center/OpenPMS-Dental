@@ -14,6 +14,8 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class ProcedureCalls {
+		///<summary>The program's own: the same one as before was signed by somebody else.</summary>
+		public const string CodeSignedByAnother="first_signed_by_another";
 		public const string Yes="Yes";
 		public const string No="No";
 		public const string CodeAutoCode="auto_code";
@@ -50,23 +52,42 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///which must not be added twice: the key of a try without an answer goes with it, also when it was changed since. funcAsk: puts a question of the API
 		///to the user and returns the choice's value, null to stop. apiSigner, apiSigner2: who signs, when it is not the signed-in user; listSigners in their place: several,
 		///whom the body names. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.
+		///<para>funcTextOfClick: for something new that a click enters, which has another saved each time: makes what staff read ("D0120 for this patient") when the same content was sent before and got no answer. They are asked
+		///whether it is the same one, as Payment asks (EnteredAgain). An answered one is over: the same click again is another one. funcIsThere: whether what the first one stored is there still. funcAskAgain: who asks them, null for
+		///funcAsk; with neither nobody is asked, and it is another one. keyOfClick: what the same click is known by when its whole content can differ; the first one is then sent again word for word, and
+		///the question says when the content is another one now.</para>
 		///<para>eTagShown: the version that the window was filled with, when the API brought it (CLICKS). It is sent without a read, and funcReadETag is called only when it is no longer the stored one.</para></summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,Func<ApiQuestion,string?>? funcAsk=null,
 			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,
-			ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,IReadOnlyList<ApiSigner>? listSigners=null,string eTagShown="") where T:class
+			ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,IReadOnlyList<ApiSigner>? listSigners=null,string eTagShown="",
+			Func<string>? funcTextOfClick=null,Func<T,bool>? funcIsThere=null,Func<ApiQuestion,string?>? funcAskAgain=null,string keyOfClick="") where T:class
 		{
 			ApiSession apiSession=GetSession();
-			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString()
-				+(apiSigner==null && apiSigner2==null ? "" : " "+ToText(apiSigner?.UserNum??0)+" "+ToText(apiSigner2?.UserNum??0))
+			string signers=(apiSigner==null && apiSigner2==null ? "" : " "+ToText(apiSigner?.UserNum??0)+" "+ToText(apiSigner2?.UserNum??0))
 				+string.Concat((listSigners??Array.Empty<ApiSigner>()).Select(x => " "+ToText(x.UserNum)));
+			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString()+signers;
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
-			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
-				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
+			ApiKeptEntry? apiKeptEntry=funcTextOfClick==null ? null : new ApiKeptEntry(keyOfClick=="" ? signature : apiOperation.OperationId+" "+keyOfClick,new[] { 0m },"",apiOperation,
+				textUnsure:Lans.g("EnteredAgain","If you aren't sure, choose Cancel and look at the Chart or the account."),funcText:funcTextOfClick);
+			bool isOfEarlierClick=false;
+			funcAskAgain??=funcAsk;
+			if(apiKeptSave==null && apiKeptEntry!=null && funcAskAgain!=null) {
+				apiKeptSave=Ledger.EnteredAgain.Ask(apiSession,saved,apiKeptEntry,funcAskAgain,keyOfClick=="" ? null : signature);
+				isOfEarlierClick=apiKeptSave!=null;
+			}
+			bool isFirstSent=isOfEarlierClick && keyOfClick!="" && apiKeptSave!.Signature!=signature;
+			if(isFirstSent && apiKeptSave!.Signers!=signers) {//its signature would be stored as another person's. Nothing is sent, and the next press asks again
+				throw new ApiException(apiOperation.OperationId,409,CodeSignedByAnother,"",Lans.g("EnteredAgain","The first one was signed by another person, so it can't be sent again from here. Look at the "
+					+"Chart: if it is there, close this window without saving. If not, choose Another One."));
+			}
+			ApiKeptSave? apiKeptSaveBefore=apiKeptSave;
+			if(!isFirstSent && (apiKeptSave==null || apiKeptSave.Signature!=signature)) {
+				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null,entry:apiKeptEntry) { Signers=signers };
 			}
 			HashSet<string> hashSetAnswered=new HashSet<string>(StringComparer.Ordinal);
 			while(true) {
-				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=body==null ? null : apiKeptSave.Body };
-				if(apiKeptSave.ETag!="") {
+				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathValues,Body=body==null ? null : apiKeptSave!.Body };
+				if(apiKeptSave!.ETag!="") {
 					apiCall.IfMatch=apiKeptSave.ETag;
 				}
 				else if(apiOperation.RequiresIfMatch) {
@@ -79,8 +100,31 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					ApiSigner.Put(apiCall,apiSigner,apiSigner2);
 				}
 				try {
-					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+					ApiResponse<T> apiResponse;
+					try {
+						apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+					}
+					catch(ApiException ex) {
+						if(ex.Code=="idempotency_mismatch" && isCreating && apiKeptSaveBefore?.IdempotencyKey==apiKeptSave.IdempotencyKey) {
+							apiSession.KeptSaves.Keep(saved,apiKeptSaveBefore!);//the first one is there: no further press may make a second one
+						}
+						else {
+							KeptCreates.NoteEntered(apiSession,apiKeptSave,ex);
+						}
+						throw;
+					}
+					if(isOfEarlierClick && funcIsThere!=null) {//the API answers its key as it did the first time, also when it was deleted since
+						try {
+							Ledger.MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value!));
+						}
+						catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeDeletedSince) {//the same click again is a new one
+							apiSession.KeptSaves.Forget(saved);
+							KeptCreates.NoteEntered(apiSession,apiKeptSave,null);
+							throw;
+						}
+					}
 					apiSession.KeptSaves.Forget(saved);
+					KeptCreates.NoteEntered(apiSession,apiKeptSave,null);
 					return apiResponse;
 				}
 				catch(ApiPreconditionFailedException) when(eTagShown!="" && funcReadETag!=null && apiKeptSave.ETag==eTagShown) {//something of it was changed since the window read it
@@ -100,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					//Refused, so nothing was done with its key: the answered request is another request, with a key of its own.
 					JsonObject bodyAnswered=(JsonObject)apiKeptSave.Body.DeepClone();
 					Answer(bodyAnswered,ex.Question,value!);
-					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,bodyAnswered);
+					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,bodyAnswered,entry:apiKeptEntry) { Signers=signers };
 				}
 			}
 		}

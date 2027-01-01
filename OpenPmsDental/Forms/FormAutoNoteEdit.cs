@@ -33,6 +33,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormAutoNoteEdit_Load(object sender, EventArgs e) {
+			//Stopped half-way, the box of the note's text was empty, and Save would store it so.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			if(Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit,true)) {//user has permission to edit auto notes
 				gridMain.CellDoubleClick+=new ODGridClickEventHandler(gridMain_CellDoubleClick);
 			}
@@ -44,6 +51,7 @@ namespace OpenPmsDental {
 				textMain.BackColor=SystemColors.Window;
 				textBoxAutoNoteName.ReadOnly=true;
 				textBoxAutoNoteName.BackColor=SystemColors.Window;
+				butProcCodes.Visible=false;
 				textProcCodes.ReadOnly=true;
 				textProcCodes.BackColor=CodeBase.UiTheme.SurfaceRaised;//as the boxes above (SystemColors.Window, SurfaceRaised's partner)
 			}
@@ -56,6 +64,7 @@ namespace OpenPmsDental {
 			}
 			_toolTip.SetToolTip(textProcCodes,Lan.g(this,"Codes and ranges separated by commas, like D2330-D2394, D2950. When a patient with one of "
 				+"these procedures is marked arrived, this auto note goes into the visit's group note, once."));
+			_toolTip.SetToolTip(butProcCodes,Lan.g(this,"Choose codes from the Procedure Codes list"));
 			textMain.Text=AutoNoteCur.MainText;
 			FillGrid();
 		}
@@ -100,6 +109,23 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillGrid();
+		}
+
+		///<summary>CODES-SEVERAL (docs/specs/choose-several-codes.md): the codes chosen in the list, behind what the box has.</summary>
+		private void butProcCodes_Click(object sender,EventArgs e) {
+			using FormProcCodes formProcCodes=new FormProcCodes();
+			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
+			if(formProcCodes.ShowDialog()!=DialogResult.OK) {
+				return;
+			}
+			string procCodes=AutoNoteProcCodes.AddCodes(textProcCodes.Text,formProcCodes.ListProcedureCodesSelected.ConvertAll(x => x.ProcCode),out string errorProcCodes);
+			if(procCodes==null) {
+				MsgBox.Show(errorProcCodes);
+				textProcCodes.Focus();
+				return;
+			}
+			textProcCodes.Text=procCodes;
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {

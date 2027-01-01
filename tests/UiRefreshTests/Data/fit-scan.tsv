@@ -1524,8 +1524,6 @@ OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	Pan
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/checkEmailMessage	OpenPmsDental.UI.CheckBox	height	0	1	inside	390	6	fixable
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/checkSecurityLog	OpenPmsDental.UI.CheckBox	height	0	1	inside	390	6	fixable
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/checkTaskHist	OpenPmsDental.UI.CheckBox	height	0	1	inside	390	12	fixable
-OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/checkWikiListHist	OpenPmsDental.UI.CheckBox	height	0	1	inside	390	6	fixable
-OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/checkWikiPageHist	OpenPmsDental.UI.CheckBox	height	0	1	inside	390	6	fixable
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageArchive/groupBoxBackupConnection/label3	System.Windows.Forms.Label	line	0	9		6	3	needs the owner
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageBackup/checkExcludeImages	OpenPmsDental.UI.CheckBox	height	0	1	inside	449	6	fixable
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	overflow	PanelClient/tabControl1/tabPageBackup/label1	System.Windows.Forms.Label	width	276	0		44	9	needs the owner
@@ -2355,11 +2353,6 @@ OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	OpenPmsDental.FormTimeAdjustE
 OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	OpenPmsDental.FormTimeAdjustEdit	overflow	PanelClient/label3	System.Windows.Forms.Label	width	1	0		88	30	fixable
 OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	OpenPmsDental.FormTimeAdjustEdit	overflow	PanelClient/radioAuto	System.Windows.Forms.RadioButton	height	0	3		1	21	fixable
 OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	OpenPmsDental.FormTimeAdjustEdit	overflow	PanelClient/radioManual	System.Windows.Forms.RadioButton	height	0	3		1	4	fixable
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					370,34,17x323	370,39,17x318	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	bounds-bounds	PanelClient/gridPickList/#0:VScrollBar	System.Windows.Forms.VScrollBar					245,34,17x200	245,39,17x195	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	overflow	PanelClient/butHideColumn	OpenPmsDental.UI.Button	width	1	0		588	8	fixable
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	overflow	PanelClient/label1	System.Windows.Forms.Label	line	0	3		95	3	fixable
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	overflow	PanelClient/label3	System.Windows.Forms.Label	line	0	3		32	4	fixable
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	overflow	checkDatabaseGlobalVariablesDontSet	OpenPmsDental.UI.CheckBox	height	0	1	inside	21	14	fixable
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	overflow	checkEnterpriseCommlogOmitDefaults	OpenPmsDental.UI.CheckBox	height	0	1	inside	21	2	fixable
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	OpenPmsDental.UserControlEnterpriseGeneral	overflow	groupPatientSelect/checkPatientPhoneUsePhonenumberTable	OpenPmsDental.UI.CheckBox	height	0	1	inside	6	6	fixable
@@ -2697,9 +2690,6 @@ OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	OpenPmsDental.FormTimeCardSetu
 OpenPmsDental/Forms/FormVitalsignEdit2014.Designer.cs	OpenPmsDental.FormVitalsignEdit2014	bounds-bounds	PanelClient/groupInterventions/gridInterventions/#0:VScrollBar	System.Windows.Forms.VScrollBar					467,34,17x134	467,39,17x129	
 OpenPmsDental/Forms/FormVitalsignEdit2014.Designer.cs	OpenPmsDental.FormVitalsignEdit2014	overflow	PanelClient/groupExclusion/checkNotPerf	OpenPmsDental.UI.CheckBox	width	124	0		6	41	needs the owner
 OpenPmsDental/Forms/FormVitalsignEdit2014.Designer.cs	OpenPmsDental.FormVitalsignEdit2014	overflow	PanelClient/groupExclusion/checkPregnant	OpenPmsDental.UI.CheckBox	line	0	22		6	48	fixable
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	OpenPmsDental.FormWikiListHistory	bounds-bounds	PanelClient/gridCur/#0:VScrollBar	System.Windows.Forms.VScrollBar					287,34,17x562	287,39,17x557	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	OpenPmsDental.FormWikiListHistory	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x579	230,39,17x574	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	OpenPmsDental.FormWikiListHistory	bounds-bounds	PanelClient/gridOld/#0:VScrollBar	System.Windows.Forms.VScrollBar					287,34,17x562	287,39,17x557	
 OpenPmsDental/Forms/FormXchargeTrans.designer.cs	OpenPmsDental.FormXchargeTrans	overflow	PanelClient/checkPrintReceipt	OpenPmsDental.UI.CheckBox	height	0	1	inside	30	28	fixable
 OpenPmsDental/Forms/FormXchargeTrans.designer.cs	OpenPmsDental.FormXchargeTrans	overflow	PanelClient/checkSaveToken	OpenPmsDental.UI.CheckBox	height	0	1	inside	132	0	needs the owner
 OpenPmsDental/Forms/FormXchargeTrans.designer.cs	OpenPmsDental.FormXchargeTrans	overflow	PanelClient/checkSignature	OpenPmsDental.UI.CheckBox	height	0	1	inside	30	0	needs the owner
@@ -2960,12 +2950,6 @@ OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	OpenPmsDental.FormTxtMsgEdit	over
 OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	OpenPmsDental.FormTxtMsgEdit	overflow	PanelClient/labelCharCount	System.Windows.Forms.Label	height	0	2	inside	1	33	fixable
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	selfsizing-overlap	PanelClient/groupBox3/textDaysFuture	OpenPmsDental.ValidNum					192,38,53x20	192,38,53x23	fixable
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	selfsizing-parent-edge	PanelClient/groupBox3/label1	System.Windows.Forms.Label					9,61,236x41	9,61,256x51	needs the owner
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x604	230,39,17x599	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	overflow	PanelClient/checkIncludeArchived	OpenPmsDental.UI.CheckBox	height	0	1	inside	569	9	fixable
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	OpenPmsDental.FormWikiCompare	overflow	PanelClient/label3	System.Windows.Forms.Label	width	14	0		354	2	fixable
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	OpenPmsDental.FormWikiCompare	overflow	PanelClient/labelHelpNew	System.Windows.Forms.Label	width	11	0		348	2	fixable
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x553	230,39,17x548	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	overflow	PanelClient/checkBoxMatchWholeWord	OpenPmsDental.UI.CheckBox	height	0	1	inside	12	31	fixable
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	overflow	PanelClient/butViewImported	OpenPmsDental.UI.Button	width	4	0		6	6	fixable
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	overflow	PanelClient/label3	System.Windows.Forms.Label	width	9	0		150	24	fixable
 OpenPmsDental/Main Modules/ControlManage.designer.cs	OpenPmsDental.ControlManage	bounds-bounds	groupBox1/gridEmp/#0:VScrollBar	System.Windows.Forms.VScrollBar					285,34,17x163	285,39,17x158	
@@ -3218,11 +3202,6 @@ OpenPmsDental/Forms/FormUpdateHistory.designer.cs	OpenPmsDental.FormUpdateHistor
 OpenPmsDental/Forms/FormUserEdit.designer.cs	OpenPmsDental.FormUserEdit	overflow	PanelClient/tabControl1/tabUser/checkIsHidden	OpenPmsDental.UI.CheckBox	height	0	2	inside	6	2	fixable
 OpenPmsDental/Forms/FormUserPrefAdditional.designer.cs	OpenPmsDental.FormUserPrefAdditional	bounds-bounds	PanelClient/gridUserProperties/#0:VScrollBar	System.Windows.Forms.VScrollBar					231,34,17x362	231,39,17x357	
 OpenPmsDental/Forms/FormWaitingRoom.Designer.cs	OpenPmsDental.FormWaitingRoom	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					246,34,17x270	246,39,17x265	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	OpenPmsDental.FormWikiDrafts	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x570	230,39,17x565	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	OpenPmsDental.FormWikiHistory	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x540	230,39,17x535	
-OpenPmsDental/Forms/FormWikiIncomingLinks.designer.cs	OpenPmsDental.FormWikiIncomingLinks	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					230,34,17x586	230,39,17x581	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	OpenPmsDental.FormWikiListEdit	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					825,34,17x479	825,39,17x474	
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	OpenPmsDental.FormWikiListItemEdit	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					602,34,17x571	602,39,17x566	
 OpenPmsDental/Forms/FormXConnectValidation.Designer.cs	OpenPmsDental.FormXConnectValidation	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					842,34,17x345	842,39,17x340	
 OpenPmsDental/Forms/FormXWeb.designer.cs	OpenPmsDental.FormXWeb	bounds-bounds	PanelClient/groupTransType/radioReturn	System.Windows.Forms.RadioButton					17,19,56x18	17,19,59x22	
 OpenPmsDental/Forms/FormXchargeTokenTool.designer.cs	OpenPmsDental.FormXchargeTokenTool	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					683,34,17x335	683,39,17x330	

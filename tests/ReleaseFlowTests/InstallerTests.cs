@@ -463,10 +463,11 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(configLine,"onlyifdoesntexist");
 			StringAssert.Contains(iss,"#define ConfigFileName \""+ProgramNames.ConfigFileName+"\"");
 			Assert.IsFalse(Regex.IsMatch(iss,@"(?m)^\[Dirs\]"),"No folder permissions.");
+			StringAssert.Contains(iss,"'        <ComputerName></ComputerName>'");//NO-DB-PAGES: no database at all
 			StringAssert.Contains(iss,"'        <Password></Password>'");
 			StringAssert.Contains(iss,"'        <MySQLPassHash></MySQLPassHash>'");
 			StringAssert.Contains(iss,"'        <NoShowOnStartup>False</NoShowOnStartup>'");
-			foreach(string param in new[] { "{param:DBSERVER|","{param:DBNAME|","{param:DBUSER|","{param:PREREQS|","{param:DBCA|","{param:DBPFX|",
+			foreach(string param in new[] { "{param:PREREQS|","{param:DBCA|","{param:DBPFX|",
 				"{param:DBTHUMBPRINT|","{param:DBSECRETSFILE|","{param:APIADDRESS|" })
 			{
 				StringAssert.Contains(iss,param);
@@ -519,7 +520,7 @@ namespace ReleaseFlowTests {
 			Assert.IsTrue(Regex.IsMatch(iss,@"CurUninstallStep = usUninstall then\s+RemoveSoftphoneFirewallRule"),"The uninstall deletes it.");
 			//A failure is logged, never fatal: no message box and no Abort in either procedure.
 			int start=iss.IndexOf("procedure RemoveSoftphoneFirewallRule;",StringComparison.Ordinal);
-			int end=iss.IndexOf("procedure CurStepChanged(",StringComparison.Ordinal);
+			int end=iss.IndexOf("procedure InstallUpdaterService;",StringComparison.Ordinal);//the next one, which may tell of its failure
 			Assert.IsTrue(start>0 && end>start);
 			string procedures=iss.Substring(start,end-start);
 			Assert.IsFalse(procedures.Contains("MsgBox") || procedures.Contains("Abort") || procedures.Contains("RaiseException"),procedures);
@@ -533,48 +534,55 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(iss,"CurStep = ssPostInstall");
 			StringAssert.Contains(iss,"RunDbSettings('/check', False)");
 			StringAssert.Contains(iss,"' /secretsfile='");
-			//Every install is an administrative one, so a new connection to a server over the network always runs the tool: /silent in a silent
-			//install (tools/Test-Installer.ps1, scenario D), its window otherwise.
+			//Every install is an administrative one, so values always run the tool: /silent in a silent install (tools/Test-Installer.ps1, scenario D), its window otherwise.
 			Match matchSetUp=Regex.Match(iss,@"(?ms)^procedure SetUpConnection;\r?\n(.*?)^end;");
 			Assert.IsTrue(matchSetUp.Success);
 			string setUp=matchSetUp.Groups[1].Value.Replace("\r\n","\n");
-			StringAssert.Contains(setUp,"NeedsTool := (not IsLoopbackServer(ConfigServer)) or HasSecuritySwitches;\n    if NeedsTool then begin\n      if WizardSilent then\n"
-				+"        ToolExit := RunDbSettings(DbSettingsParams + ' /silent', False)");
-			Assert.IsFalse(setUp.Contains("needs the connection settings tool, which needs administrator rights"),"No per-user message.");
+			StringAssert.Contains(setUp,"  if HasConnectionValues then begin\n    if WizardSilent then\n      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /silent /test', False)\n    else\n"
+				+"      ToolExit := RunDbSettings(DbSettingsParams, True);\n    ReportDbSettingsFailure(ToolExit);\n    Exit;");
+			//NO-DB-PAGES (docs/specs/connection-settings-without-database.md, section 3): a complete upgrade loses the old database connection; one that lacks something keeps its settings.
+			StringAssert.Contains(setUp,"  ToolExit := RunDbSettings('/check', False);\n  if ToolExit = 0 then begin\n    ReportDbSettingsFailure(RunDbSettings('/removedatabase /silent', False));\n    Exit;\n  end;");
+			foreach(string switches in new[] { "/server=","/database=","/user=","/auth=" }) {
+				Assert.IsFalse(iss.Contains("'"+switches) || iss.Contains(" "+switches),"The tool refuses "+switches);
+			}
+			StringAssert.Contains(iss,"/DBSERVER=, /DBNAME= and /DBUSER= are ignored:");
 			//The tool refuses secrets on its command line; setup never builds one.
 			foreach(string forbidden in new[] { "/password=","/dbpassword=","/pfxpassword=","{param:DBPASSWORD","{param:PFXPASSWORD" }) {
 				Assert.IsFalse(iss.IndexOf(forbidden,StringComparison.OrdinalIgnoreCase)>=0,"The script names "+forbidden);
 			}
 		}
 
-		///<summary>API-0b (docs/specs/openpms-api-mode.md, section 3.9): the connection page's optional OpenPMS API address, /APIADDRESS= on the command
-		///line, passed to the connection settings tool: to its window when setup opens it, otherwise to its own silent run (/silent /apiaddress=), never
-		///when none is given (an upgrade keeps the computer's address). The page checks it with the tool's rules and words.</summary>
+		///<summary>PUBLIC-INSTALL (docs/specs/public-install.md, section 1): a version before 1.0 is replaced only where the practice's server is ready. Asked before a component of Microsoft is installed, and it stops setup
+		///in PrepareToInstall, before the first file; the question itself is tested in ReplaceCheckTests.</summary>
+		[TestMethod]
+		public void Iss_AsksForThePracticesServer_BeforeItReplacesAVersionThatWorksWithADatabase() {
+			string iss=ReadIss().Replace("\r\n","\n");
+			StringAssert.Contains(iss,"#define NeededSchemaLevel \""+ForkMigrationHandOff.Runner.LatestLevel+"\"\n","The program's last fork migration step: with a new one this line changes too.");
+			Match matchPrepare=Regex.Match(iss,@"(?ms)^function PrepareToInstall\(.*?^end;");
+			StringAssert.Contains(matchPrepare.Value,"  if not IsStopReasonKnown then\n    StopReason := ReplaceProblem;\n  IsStopReasonKnown := False;\n  Result := StopReason;\n");
+			StringAssert.Contains(iss,"    StopReason := ReplaceProblem;\n    IsStopReasonKnown := True;\n    if DownloadPrereqs and NeedVcRedist and (StopReason = '') then begin");
+			Match matchProblem=Regex.Match(iss,@"(?ms)^function ReplaceProblem: String;.*?^end;");
+			StringAssert.Contains(matchProblem.Value,"  if not FileExists(AddBackslash(WizardDirValue) + '{#ExeName}') then\n    Exit;","A new computer is not asked.");
+			StringAssert.Contains(matchProblem.Value,"  if ResultCode = 0 then\n    Exit;","Every other end of the tool stops setup.");
+			//The new tool, unpacked into setup's own temporary folder; Inno Setup keeps the name {app} there as it is.
+			StringAssert.Contains(matchProblem.Value,"  Folder := ExpandConstant('{tmp}') + '\\{app}';");
+			StringAssert.Contains(matchProblem.Value,"ExtractTemporaryFiles('{app}\\*');");
+			StringAssert.Contains(matchProblem.Value,"' /replaces=' + AddQuotes(RemoveBackslashUnlessRoot(WizardDirValue)) + ' /level={#NeededSchemaLevel}'");
+			StringAssert.Contains(matchProblem.Value,"Pos(' exit=7 ', Result)");
+			Assert.IsFalse(matchProblem.Value.Contains("ExpandConstant('{app}"),"Nothing in the program folder is run or changed.");
+		}
+
+		///<summary>API-0b (docs/specs/openpms-api-mode.md, section 3.9), NO-DB-PAGES: the page's OpenPMS API address, or /APIADDRESS= on the command line, passed to the connection settings tool with the
+		///certificates; an upgrade shows the page only when the computer has no address. The page checks it with the tool's rules and words.</summary>
 		[TestMethod]
 		public void Iss_PassesTheApiAddress_ToTheSettingsTool_AndChecksItAsTheToolDoes() {
 			string iss=ReadIss().Replace("\r\n","\n");
-			StringAssert.Contains(iss,"ConfigPage.Add('OpenPMS &API address (optional):', False);");
-			StringAssert.Contains(iss,"ConfigPage.Values[3] := ExpandConstant('{param:APIADDRESS|}');");
-			StringAssert.Contains(iss,"    Result := ' /apiaddress=' + AddQuotes(ConfigApiAddress)");
-			StringAssert.Contains(iss,"  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress) + TestSwitch, False);");
-			//UPDATE-API (docs/specs/update-through-api.md, section 6): the page of an upgrade without an address, and the test before the address is saved; both off until the release that changes over.
-			StringAssert.Contains(iss,"#define AskApiAddress \"0\"\n");
-			StringAssert.Contains(iss,"  if '{#AskApiAddress}' = '1' then\n    TestSwitch := ' /test';");
-			StringAssert.Contains(iss,"  if ('{#AskApiAddress}' = '1') and ConfigExistsInFolder then\n");
-			StringAssert.Contains(iss,"      Result := Pos('<"+DataConnectionBase.ApiConnectionConfig.ELEMENT_OPEN_PMS_API+">', String(Settings)) = 0;");
-			StringAssert.Contains(iss,"    Result := (ExpandConstant('{param:APIADDRESS|}') <> '') or not IsApiPageShown\n");
-			StringAssert.Contains(iss,"      Error := CheckApiAddress(Trim(ApiPage.Values[0]));\n");
-			StringAssert.Contains(iss,"  if (ConfigApiAddress = '') or ShownInWindow then\n    Exit;");
-			Match matchSetUp=Regex.Match(iss,@"(?ms)^procedure SetUpConnection;\n(.*?)^end;");
-			Assert.IsTrue(matchSetUp.Success);
-			string setUp=matchSetUp.Groups[1].Value;
-			StringAssert.Contains(setUp,"        ToolExit := RunDbSettings(DbSettingsParams + ApiWindowSwitch, True);");
-			StringAssert.Contains(setUp,"RunDbSettings(DbSettingsParams + ' /auth=password' + ApiWindowSwitch, True)");
-			StringAssert.Contains(setUp,"      ToolExit := RunDbSettings(UpgradeParams + ApiWindowSwitch, True);");
-			Assert.AreEqual(3,Regex.Matches(setUp,@"SaveApiAddress\(not WizardSilent\);").Count,"After each step that may open the window.");
-			Assert.IsTrue(setUp.IndexOf("  SaveApiAddress(False);\n  ToolExit := RunDbSettings('/check', False);",StringComparison.Ordinal)>0,
-				"An upgrade without security switches saves a given address, then checks.");
-			StringAssert.Contains(iss,"  if (Result = '') and (ConfigApiAddress <> '') then begin\n    Result := CheckApiAddress(ConfigApiAddress);");
+			StringAssert.Contains(iss,"ConfigPage.Add('OpenPMS &API address:', False);");
+			StringAssert.Contains(iss,"ConfigPage.Values[0] := ExpandConstant('{param:APIADDRESS|}');");
+			StringAssert.Contains(iss,"    Result := Result + ' /apiaddress=' + AddQuotes(ConfigApiAddress);");
+			StringAssert.Contains(iss,"    Result := ConfigExistsInFolder and ((ExpandConstant('{param:APIADDRESS|}') <> '') or HasSetting('"+DataConnectionBase.ApiConnectionConfig.ELEMENT_ADDRESS+"'))\n");
+			StringAssert.Contains(iss,"      HasSetting('"+DataConnectionBase.DbConnectionConfig.ELEMENT_CLIENT_CERT_THUMBPRINT+"'))\n");
+			StringAssert.Contains(iss,"  if ConfigApiAddress <> '' then begin\n    Result := CheckApiAddress(ConfigApiAddress);");
 			//The page's words are the tool's: every refusal of ApiConnectionConfig.GetAddressProblem is one of the page's, and the other way round.
 			Match matchCheck=Regex.Match(iss,@"(?ms)^function CheckApiAddressLabel\(.*?^end;\n\n\{[^}]*\}\nfunction CheckApiAddress\(.*?^end;");
 			Assert.IsTrue(matchCheck.Success,"CheckApiAddressLabel, then CheckApiAddress.");
@@ -603,6 +611,7 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(iss,@"VcRedistKey = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';");
 			StringAssert.Contains(iss,"VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe';");
 			StringAssert.Contains(iss,"Result := HasVcRedistKey(HKLM64) or HasVcRedistKey(HKLM32);");
+			StringAssert.Contains(iss,"Result := (Major > VcRedistMajor) or ((Major = VcRedistMajor) and (Minor >= VcRedistMinor));","An older one counts as missing.");
 			Assert.IsFalse(iss.Contains("vc_redist.x86"),"The x86 redistributable went with the x86 program.");
 			StringAssert.Contains(iss,@"'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'");
 			StringAssert.Contains(iss,"function IsSignedByMicrosoft(");
@@ -1031,48 +1040,44 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(script,"$TwainDsm32CountName=Join-Path ([Environment]::SystemDirectory) 'TWAINDSM.dll'");
 		}
 
-		///<summary>Scenarios A to C give a database server on this computer, for which a silent setup runs no connection settings tool (the .iss's
-		///IsLoopbackServer, and the program's rule); scenario D gives one over the network without the office CA, and expects the tool's /silent
-		///run, its refusal (exit code 5, the office CA is missing) and the setup's exit code 10, with the log lines the .iss and the tool write.</summary>
+		///<summary>Scenarios A to C give no value, for which a silent setup runs no connection settings tool, but for the /check of an upgrade; A also gives the switches of a version before, which setup
+		///ignores. Scenario D gives an address without the office CA and a certificate, and expects the tool's /silent run, its refusal and the setup's exit code 10, with the log lines the .iss and the tool
+		///write.</summary>
 		[TestMethod]
-		public void TestInstaller_ScenarioD_RunsTheToolSilent_AndExpectsExitCode10_TheOthersUseALoopbackServer() {
+		public void TestInstaller_ScenarioD_RunsTheToolSilent_AndExpectsExitCode10_TheOthersGiveNoValues() {
 			string script=ReadTestInstaller();
 			string iss=ReadIss();
-			List<string> listServers=Regex.Matches(script,@"'/DBSERVER=([^']+)'").Cast<Match>().Select(x => x.Groups[1].Value).ToList();
-			CollectionAssert.AreEquivalent(new[] { "localhost:3307","127.0.0.1","second.example.test","localhost" },listServers);
-			foreach(string server in new[] { "localhost:3307","127.0.0.1","localhost" }) {
-				Assert.IsTrue(DataConnectionBase.DbConnectionSecurity.IsLoopbackServer(server),server);
-			}
-			//second.example.test is passed to the upgrade of scenario B, which keeps the existing file and passes no page value to the tool.
-			StringAssert.Contains(script,"'the upgrade passes none of the connection page''s values to the tool'");
-			string network=ScriptValue(script,"NetworkServer");
-			Assert.AreEqual("dbserver.example.test:3307",network);
-			Assert.IsFalse(DataConnectionBase.DbConnectionSecurity.IsLoopbackServer(network));
-			StringAssert.Contains(script,"@(\"/DBSERVER=$NetworkServer\",'/DBNAME=opms_test','/DBUSER=opms_user')");
+			CollectionAssert.AreEqual(new[] { "localhost:3307" },Regex.Matches(script,@"'/DBSERVER=([^',]+)'").Cast<Match>().Select(x => x.Groups[1].Value).ToList());
+			StringAssert.Contains(script,"'/DBSERVER=, /DBNAME= and /DBUSER= are ignored'");
+			StringAssert.Contains(script,"'No connection settings were given'");
+			StringAssert.Contains(iss,"Log('No connection settings were given.");
+			string address=ScriptValue(script,"ApiAddress");
+			Assert.AreEqual("",DataConnectionBase.ApiConnectionConfig.GetAddressProblem(address,out _,out _),address);
+			StringAssert.Contains(script,"@(\"/APIADDRESS=$ApiAddress\")");
 			Assert.IsFalse(Regex.IsMatch(script,@"/DB(CA|PFX|THUMBPRINT|SECRETSFILE)="),"No office CA, no client certificate, no secrets.");
 			StringAssert.Contains(script,"Check ($exit -eq 10)");
 			//The log lines the script expects are the ones setup writes.
-			StringAssert.Contains(script,"$toolLine=\"Running $DbSettingsExe /server=$NetworkServer /database=opms_test /user=opms_user /silent\"");
+			StringAssert.Contains(script,"$toolLine=\"Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /silent /test\"");
 			StringAssert.Contains(iss,"Log('Running {#DbSettingsExeName} ' + Params);");
-			StringAssert.Contains(iss,"Result := '/server=' + AddQuotes(ConfigServer) + ' /database=' + AddQuotes(ConfigDatabase) + ' /user=' + AddQuotes(ConfigUser);");
 			StringAssert.Contains(iss,"Log('{#DbSettingsExeName} exit code ' + IntToStr(ResultCode));");
-			StringAssert.Contains(script,"exit code 5\")");
+			StringAssert.Contains(script,"exit code [52]\")");
 			StringAssert.Contains(iss,"Log('Setup exit code ' + IntToStr(DbSettingsFailedExitCode) + ': the connection settings were not completed.');");
 			StringAssert.Contains(script,"'Setup exit code 10: the connection settings were not completed'");
 			Assert.AreEqual(ProgramNames.DbSettingsExeFileName,ScriptValue(script,"DbSettingsExe"));
-			//The tool's result line (DbSettingsRunner.AppendLog) and its refusal without the office CA, exit code 5 (EXIT_REFUSED).
+			//The tool's result line (DbSettingsRunner.AppendLog) and its refusal without the office CA, exit code 5 (EXIT_REFUSED); where Group Policy gives the office CA, without the certificate, exit code 2.
 			string runner=Regex.Replace(TestPaths.ReadSource("OpenPmsDentalDbSettings","DbSettingsRunner.cs"),@"""\s*\+\s*""","");
 			StringAssert.Contains(runner,"public const int EXIT_REFUSED=5;");
-			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"A database server over the network (\"+dbConnectionConfigNew.ServerName+\") needs the office CA: a CA certificate file \"");
-			//CA-GPO: where Group Policy gives the office CA, the same setup is refused for the missing client certificate, also exit code 5.
-			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"A database server over the network (\"+dbConnectionConfigNew.ServerName+\") needs a client certificate or a database password \"");
+			StringAssert.Contains(runner,"public const int EXIT_BAD_VALUE=2;");
+			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_REFUSED,\"The OpenPMS API's server is checked against the office CA. \"");
+			StringAssert.Contains(runner,"throw new DbSettingsException(EXIT_BAD_VALUE,\"No client certificate: \"");
 			StringAssert.Contains(runner,"+\" exit=\"");
-			StringAssert.Contains(script,"exit=5 A database server over the network \\($([regex]::Escape($NetworkServer))\\) needs (the office CA|a client certificate)");
+			StringAssert.Contains(script,"exit=(5 The OpenPMS API's server is checked against the office CA|2 No client certificate)");
+			StringAssert.Contains(TestPaths.ReadSource("OpenPmsDentalDbSettings","DbSettingsApi.cs"),"\"There is no address of the OpenPMS API.\"");
 			//The tool changed nothing: the folder holds what setup installed, and the config is the one setup wrote.
 			Match matchD=Regex.Match(script,@"(?ms)#region D\..*?#endregion");
 			Assert.IsTrue(matchD.Success);
 			StringAssert.Contains(matchD.Value,"Test-ProgramFolder $dirD");
-			StringAssert.Contains(matchD.Value,"Test-SetupConfig $dirD $NetworkServer");
+			StringAssert.Contains(matchD.Value,"Test-SetupConfig $dirD");
 			StringAssert.Contains(matchD.Value,"Invoke-Uninstall $dirD");
 		}
 		#endregion tools/Test-Installer.ps1

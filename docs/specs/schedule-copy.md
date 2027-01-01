@@ -1,6 +1,8 @@
 # Schedule copy: the day's schedule while the OpenPMS API is away
 
-Status (2026-12-28): **built, switched off** with the reading of the schedule through the API ([READS-S2](../port-notes/READS-S2.md)); it comes with the release that turns that on. What was decided (owner, 2026-12-27, "Schedule copy"): when the API is away, each computer has a locked copy, for
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: **in version 1.0**, with the reading of the schedule through the API ([READS-S2](../port-notes/READS-S2.md)). What was decided (owner, 2026-12-27, "Schedule copy"): when the API is away, each computer has a locked copy, for
 reading only, of the schedule of today and the next working day, with phone numbers and medical alerts. It is the first row of [api-reads.md, section 6](api-reads.md#6-when-the-api-is-away); where the two differ, this document holds. For staff: [the schedule while the server does not answer](../how-to/schedule-copy.md).
 
 ## 1. What is kept
@@ -65,7 +67,9 @@ An API that does not have the part yet is asked without it. Then the copy says "
 
 It is there only when the API is away or not itself (no answer, not ready), never after a refusal, and only when the copy can be opened. A copy of another day has the day in the button.
 
-**The log-on window** has the same button, under "Open PMS cannot reach its server now. This computer has a copy of your schedule, for reading only.", when it opens for signing in, the API or the domain does not answer, and there is a copy for this Windows user (section 2). Otherwise it looks as always. It looks again every 15 seconds.
+**The log-on window** has the same button, under "Open PMS cannot reach its server now. This computer has a copy of your schedule, for reading only.", when it opens for signing in, the API or the domain does not answer, and there is a copy for this Windows user (section 2). Otherwise it looks as always. It looks again every 15 seconds. Everything that this needs is asked in the background: with Windows accounts only, the domain's path is the service's to say, and a service that does not say it is away.
+
+**The program's start** asks the API before the log-on window can come. Without an answer its message has three buttons: Retry, the copy's own (as above, by the same rule for whose it is), and Close Open PMS (`StartAgainL`). The copy can be looked at as often as wanted; when the API answers while it is open, the start goes on once it is closed. Nobody is signed in there, so it prints on Windows' default printer.
 
 **The copy is an ordinary window** of its own, "Schedule Copy", with a list and no picture of the schedule: one row for each appointment, by operatory or by time, for one of the days, with Print. The program can be worked in beside it. At the top, in the colors of a warning:
 

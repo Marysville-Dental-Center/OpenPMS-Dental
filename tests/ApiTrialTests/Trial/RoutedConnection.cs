@@ -11,7 +11,12 @@ using OpenPmsDentalBusiness.Api;
 
 namespace ApiTrialTests {
 	public static class RoutedConnection {
+		///<summary>"1": the routed side also reads through the service, every area that the release reads so, in place of its database. For a run of its own: what an ordinary run compares is the saves, and a
+		///difference is then a save's; here it can be a read's too.</summary>
+		public const string VARIABLE_READS_ON="OPMS_API_TRIAL_READS_ON";
 		private static volatile bool _isArranging;
+
+		public static bool IsReadsOn => Environment.GetEnvironmentVariable(VARIABLE_READS_ON)=="1";
 
 		///<summary>From here on this process sends to the service. The areas are on for this process alone (docs/specs/api-trial.md, section 6).</summary>
 		public static RequestRecorder Connect(TrialSettings trialSettings,IReadOnlyCollection<ApiArea> collectionAreas) {
@@ -24,18 +29,33 @@ namespace ApiTrialTests {
 			ApiConnection.TransportOverride=new ApiTransport(trialSettings.Address,httpClient,apiServerCertificateValidator,Console.Error.WriteLine,true,TimeProvider.System,ApiConnection.FailFast);
 			requestRecorder.WaitUntilIdle(trialSettings.Address.BaseUri);//the mark, before anything is written
 			ApiRouting.FuncIsRoutedOverride=x => !_isArranging && collectionAreas.Contains(x);
+			if(IsReadsOn) {
+				ApiRouting.FuncIsReadRoutedOverride=x => !_isArranging && ApiRouting.AreasReadOfRelease.Contains(x);
+			}
 			return requestRecorder;
+		}
+
+		///<summary>With the reads on, the lists in memory are asked of the service again: another user is signed in, or rows were written straight into the database, which no event tells.</summary>
+		public static void ReadListsAgain() {
+			if(IsReadsOn) {
+				ApiLists.ListsOverride=new ListsInMemory(new ReferenceData(ApiConnection.GetSession),() => null);
+				OpenPmsDentalBusiness.Cache.ClearCaches();
+			}
 		}
 
 		///<summary>What an action needs is written straight into the database on both sides, as rows that were there before: only the action itself goes through the service, and the
 		///program refuses to write a routed area's tables itself.</summary>
 		public static void Arrange(Action action) {
+			bool isArrangingBefore=_isArranging;//what is arranged may set a preference, which arranges by itself
 			_isArranging=true;
 			try {
 				action();
 			}
 			finally {
-				_isArranging=false;
+				_isArranging=isArrangingBefore;
+				if(!isArrangingBefore) {
+					ReadListsAgain();
+				}
 			}
 		}
 

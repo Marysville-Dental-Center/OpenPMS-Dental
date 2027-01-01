@@ -192,7 +192,10 @@ namespace OpenPmsDental{
 				//	return;
 				//}
 				try {
-					Recalls.Insert(RecallCur);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+					Recalls.Insert(RecallCur,ClaimsApiQuestionL.Ask);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+				}
+				catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {//Cancel at the question whether it is the same one as before
+					return;
 				}
 				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 					MessageBox.Show(this,ex.Message);

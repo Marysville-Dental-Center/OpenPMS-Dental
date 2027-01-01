@@ -15,6 +15,8 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiStreamWatch:IDisposable {
 		///<summary>A cut that is over sooner is told nobody: the stream is opened again at once, then each second.</summary>
 		public static readonly TimeSpan TellAfter=TimeSpan.FromSeconds(5);
+		///<summary>A save of this computer is on the screen sooner than that. When it is not, staff read why, or they would enter it again. Said at once when the reading has failed.</summary>
+		public static readonly TimeSpan TellOwnSaveAfter=TimeSpan.FromSeconds(2);
 		///<summary>A mouse that moves sends a hundred messages a second; one of them is enough.</summary>
 		public static readonly TimeSpan InputInterval=TimeSpan.FromSeconds(1);
 		private readonly object _lock=new object();
@@ -55,10 +57,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public (string Text,bool HasRefresh) Notice => GetNotice(Array.Empty<ApiShownAsOf>());
 
 		///<summary>READS-ASOF: the same with the modules on the screen, which say until when they are known to be right; the oldest counts. Also while the stream is open and one of them has had no answer for a
-		///while. A session that has ended says that, and nothing else.</summary>
+		///while. Before both: a save of this computer that is not on the screen. A session that has ended says that, and nothing else.</summary>
 		public (string Text,bool HasRefresh) GetNotice(IReadOnlyCollection<ApiShownAsOf> listShown) {
 			DateTimeOffset dateTimeNow=_timeProvider.GetLocalNow();
 			lock(_lock) {
+				if(!_isDisposed && (_line=="" || _lost!=null) && listShown.Any(x => x.IsOwnSaveMissing)) {
+					return (GetNoticeOwnSave(),true);
+				}
 				if(_line!="" && _lost!=null) {
 					return (listShown.Count==0 ? GetNoticeLost(_lost.Value.dateTime) : GetNoticeLostAsOf(listShown.Min(x => x.DateTime),dateTimeNow),true);
 				}
@@ -159,6 +164,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public static string GetNoticeUnanswered(DateTimeOffset dateTimeRight,DateTimeOffset dateTimeNow) {
 			return GetAsOf(dateTimeRight,dateTimeNow)+" It could not be read again since. Open PMS keeps trying.";
+		}
+
+		public static string GetNoticeOwnSave() {
+			return "Your last change is stored, but it is not in what you see yet. Don't make it again. Open PMS keeps trying.";
 		}
 
 		///<summary>With the day when it is not today's: a program left open overnight.</summary>

@@ -29,14 +29,21 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachHistory_Load(object sender,EventArgs e) {
+			textNarrative.Text=ClaimCur.Narrative;//first: what fails below leaves the window open, and an empty box takes the narrative away at DentalXChange and on the claim (FormClosing)
 			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
-			ValidateClaimDXC();
-			textNarrative.Text=ClaimCur.Narrative;
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out _)) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					Close();
+				}
+				return;
+			}
 			if(ClaimCur.AttachmentID=="") {
 				textNarrative.ReadOnly=true;
 				textNarrative.BackColor=System.Drawing.SystemColors.Control;
 			}
 			textAttachmentID.Text=ClaimCur.AttachmentID;
+			ValidateClaimDXC();
 			FillGrid();
 		}
 
@@ -69,7 +76,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool ValidateClaimDXC() {
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out Clearinghouse clearinghouse)) {//somebody else can have changed the plan while the window was open
+				return false;
+			}
 			if(XConnect.IsEnabled(clearinghouse)) {
 				return ValidateXConnect();
 			}

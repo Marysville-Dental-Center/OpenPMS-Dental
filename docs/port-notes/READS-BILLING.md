@@ -1,6 +1,8 @@
 # READS-BILLING: billing windows read through the API
 
-Status: built, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty). The database is still read, and the windows look and work as before.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: built, in version 1.0. Until then it was switched off, and the database was read.
 
 These windows are read through [the OpenPMS API](../specs/api-reads.md) once the areas Ledger and Statements are switched on. The payment windows are in [READS-PAYMENTS](READS-PAYMENTS.md), the Billing List in
 [READS-RECALLS](READS-RECALLS.md).

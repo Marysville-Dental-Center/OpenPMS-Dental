@@ -105,7 +105,7 @@ front, clipped to its client area; and the Windows edit control of a never-shown
 border, background and text are painted in its own font (the same in before and after). The sheet's own text uses GDI+ with ClearType, since
 this session draws GDI text into bitmaps without smoothing; the real windows' text came out smoothed here (the test checks and would note it).
 
-**The gallery** (G-UI1 part 1, not in the repository): `D:\Dev\opendental\.git\od-tools\test-results\g-ui1-part1\` (`index.html`, the zip
+**The gallery** (G-UI1 part 1, not in the repository): the folder `g-ui1-part1` of the test results (`index.html`, the zip
 beside it, the notes), 19 pictures: 11 sheet pages (only "after"), 8 window pictures beside today's. Rebuild it:
 
 ```

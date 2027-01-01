@@ -2603,48 +2603,6 @@
     <Compile Update="Forms\FormWebView.designer.cs">
       <DependentUpon>FormWebView.cs</DependentUpon>
     </Compile>
-    <Compile Update="Forms\FormWiki.designer.cs">
-      <DependentUpon>FormWiki.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiAllPages.designer.cs">
-      <DependentUpon>FormWikiAllPages.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiCompare.Designer.cs">
-      <DependentUpon>FormWikiCompare.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiDrafts.designer.cs">
-      <DependentUpon>FormWikiDrafts.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiEdit.designer.cs">
-      <DependentUpon>FormWikiEdit.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiFileFolder.designer.cs">
-      <DependentUpon>FormWikiFileFolder.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiHistory.designer.cs">
-      <DependentUpon>FormWikiHistory.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiIncomingLinks.designer.cs">
-      <DependentUpon>FormWikiIncomingLinks.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiListEdit.designer.cs">
-      <DependentUpon>FormWikiListEdit.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiListHeaders.designer.cs">
-      <DependentUpon>FormWikiListHeaders.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiListHistory.designer.cs">
-      <DependentUpon>FormWikiListHistory.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiListItemEdit.designer.cs">
-      <DependentUpon>FormWikiListItemEdit.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiLists.designer.cs">
-      <DependentUpon>FormWikiLists.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormWikiSearch.designer.cs">
-      <DependentUpon>FormWikiSearch.cs</DependentUpon>
-    </Compile>
     <Compile Update="Forms\FormXChargeReconcile.designer.cs">
       <DependentUpon>FormXChargeReconcile.cs</DependentUpon>
     </Compile>
@@ -3047,9 +3005,6 @@
     </Compile>
     <Compile Update="User Controls\SetupWizControls\UserControlSetupWizSchedule.Designer.cs">
       <DependentUpon>UserControlSetupWizSchedule.cs</DependentUpon>
-    </Compile>
-    <Compile Update="User Controls\TextBoxWiki.Designer.cs">
-      <DependentUpon>TextBoxWiki.cs</DependentUpon>
     </Compile>
     <Compile Update="User Controls\UserControlEmailTemplate.Designer.cs">
       <DependentUpon>UserControlEmailTemplate.cs</DependentUpon>
@@ -5337,48 +5292,6 @@
     <EmbeddedResource Update="Forms\FormWebView.resx">
       <DependentUpon>FormWebView.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWiki.resx">
-      <DependentUpon>FormWiki.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiAllPages.resx">
-      <DependentUpon>FormWikiAllPages.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiCompare.resx">
-      <DependentUpon>FormWikiCompare.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiDrafts.resx">
-      <DependentUpon>FormWikiDrafts.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiEdit.resx">
-      <DependentUpon>FormWikiEdit.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiFileFolder.resx">
-      <DependentUpon>FormWikiFileFolder.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiHistory.resx">
-      <DependentUpon>FormWikiHistory.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiIncomingLinks.resx">
-      <DependentUpon>FormWikiIncomingLinks.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiListEdit.resx">
-      <DependentUpon>FormWikiListEdit.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiListHeaders.resx">
-      <DependentUpon>FormWikiListHeaders.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiListHistory.resx">
-      <DependentUpon>FormWikiListHistory.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiListItemEdit.resx">
-      <DependentUpon>FormWikiListItemEdit.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiLists.resx">
-      <DependentUpon>FormWikiLists.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormWikiSearch.resx">
-      <DependentUpon>FormWikiSearch.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Update="Forms\FormXChargeReconcile.resx">
       <DependentUpon>FormXChargeReconcile.cs</DependentUpon>
     </EmbeddedResource>
@@ -5715,9 +5628,6 @@
     </EmbeddedResource>
     <EmbeddedResource Update="User Controls\SetupWizControls\UserControlSetupWizSchedule.resx">
       <DependentUpon>UserControlSetupWizSchedule.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="User Controls\TextBoxWiki.resx">
-      <DependentUpon>TextBoxWiki.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="User Controls\UserControlEmailTemplate.resx">
       <DependentUpon>UserControlEmailTemplate.cs</DependentUpon>

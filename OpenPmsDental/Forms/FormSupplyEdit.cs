@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		public SupplySetting SupplySettingLoaded;
 		///<summary>Inventory tracking settings of the supply (the defaults when it has no row).</summary>
 		private SupplySetting _supplySetting;
+		///<summary>A save was refused: somebody else may have changed the supply, so the list that opened this window is to be read again before the next one.</summary>
+		public bool IsSaveRefused { get; private set; }
 		//private bool isHiddenInitialVal;
 		//private long categoryInitialVal;
 		//private Supply SuppOriginal;
@@ -36,6 +38,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSupplyEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textSupplier.Text=Suppliers.GetName(ListSuppliers,SupplyCur.SupplierNum);
 			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.SupplyCats,true));
 			comboCategory.SetSelectedDefNum(SupplyCur.Category); 
@@ -113,7 +121,10 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-ACCT: the supply, its stock, its settings and its place in one save. Refused, the supply is as it was, and the window stays open.</summary>
 		private bool TrySaveRouted(Supply supplyOld,float? levelOnHand) {
 			SupplySetting supplySetting=new SupplySetting { ReorderLevel=PIn.Double(textReorderLevel.Text),IsLotTracked=checkLotTracked.Checked,IsImplant=checkImplant.Checked };
-			return SetupListsL.TrySave(() => SupplySaves.Save(SupplyCur,SupplyCur.IsNew ? null : supplyOld,levelOnHand,supplySetting,SupplyNumBefore),SupplyCur,supplyOld);
+			bool isSaved=SetupListsL.TrySave(() => SupplySaves.Save(SupplyCur,SupplyCur.IsNew ? null : supplyOld,levelOnHand,supplySetting,SupplyCur.IsNew ? null : _supplySetting,SupplyNumBefore),
+				SupplyCur,supplyOld);
+			IsSaveRefused|=!isSaved;
+			return isSaved;
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {

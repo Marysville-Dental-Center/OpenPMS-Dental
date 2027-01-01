@@ -175,7 +175,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The path in the e-mail pictures' folder of the picture of that name, which may have folders of its own, or of the picture directly in the folder that has
 		///its last part when the named one isn't there. Null when there is neither.</summary>
 		public static string? TryGetExistingPath(string name) {
-			string? path=TryGetEmailImagePath()==null ? null : StoredFiles.TryGetMarkupImagePath(name,isEmail:true);
+			string? path=TryGetEmailImagePath()==null ? null : StoredFiles.TryGetMarkupImagePath(name);
 			if(path==null || FileAtoZ.Exists(path)) {
 				return path;
 			}

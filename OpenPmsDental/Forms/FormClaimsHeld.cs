@@ -557,7 +557,7 @@ namespace OpenPmsDental {
 			};
 			progressWin.ShowDialog();
 			if(!isSent && message!="") {
-				MessageBox.Show(this,Lan.g(this,message));
+				MessageBox.Show(this,message);
 			}
 			else if(isSent && channel==ClearinghouseApiClient.ChannelMail) {
 				MsgBox.Show(this,OpenPmsApiClaimsToSend.MessageSentByMail);
@@ -637,7 +637,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,OpenPmsApiClaimsToSend.GetRetriedMessage(claimRetryAsked));
 			}
 			else if(message!="") {
-				MessageBox.Show(this,Lan.g(this,message));//409 (nothing failed any more) and 422 (the channel not offered) in the API's words
+				MessageBox.Show(this,message);//409 (nothing failed any more) and 422 (the channel not offered) in the API's words
 			}
 			RefreshRows();
 		}

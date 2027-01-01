@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness {
 			if(emailType==EmailType.Html) {
 				string htmlText;
 				try {
-					htmlText=MarkupEdit.TranslateToXhtml(bodyText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
+					htmlText=MarkupEdit.TranslateToXhtml(bodyText);
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
@@ -148,7 +148,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				string markup=EmailMessages.InsertAutograph(MarkupEdit.ToPlainMarkup(emailMessage.BodyText),emailAutograph);
 				try {
-					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(markup,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
+					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(markup);
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
@@ -164,7 +164,7 @@ namespace OpenPmsDentalBusiness {
 				emailAutographMarkup.AutographText=GetAutographFor(emailAutograph,EmailType.Html);
 				string bodyText=EmailMessages.InsertAutograph(emailMessage.BodyText??"",emailAutographMarkup);
 				try {
-					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(bodyText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
+					emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(bodyText);
 					emailMessage.BodyText=bodyText;
 				}
 				catch(Exception ex) {
@@ -197,7 +197,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(isAutographHtml) {
 				try {
-					string html=MarkupEdit.TranslateToXhtml(autographText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true,canAggregate:false);
+					string html=MarkupEdit.TranslateToXhtml(autographText,canAggregate:false);
 					return Regex.Replace(html,@"^\s*<body>|</body>\s*$","").Trim();
 				}
 				catch(Exception ex) {
@@ -228,7 +228,7 @@ namespace OpenPmsDentalBusiness {
 				return "";
 			}
 			try {
-				MarkupEdit.TranslateToXhtml(bodyText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true,canAggregate:false);
+				MarkupEdit.TranslateToXhtml(bodyText,canAggregate:false);
 			}
 			catch(Exception ex) {
 				return ex.Message;

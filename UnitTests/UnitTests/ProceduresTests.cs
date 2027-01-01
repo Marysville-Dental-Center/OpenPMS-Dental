@@ -1255,9 +1255,9 @@ namespace UnitTests.Procedures_Test {
 				BenefitT.CreateFrequencyCodeGroup(insInfo.PriInsPlan.PlanNum,codeGroup.CodeGroupNum,BenefitQuantity.NumberOfServices,3,BenefitTimePeriod.CalendarYear,TreatmentArea.Mouth)
 			);
 			insInfo.PriInsPlan.MonthRenew=(byte)((DateTime.Today.Month+1) % 12);
-			Procedure proc1=ProcedureT.CreateProcedure(pat,"D2391",ProcStat.C,"29",300,DateTime.Today.AddMonths(-3),surf:"M");//"resin-based composite - one surface, posterior"
+			Procedure proc1=ProcedureT.CreateProcedure(pat,"D2391",ProcStat.C,"29",300,GetDateThisYear(DateTime.Today.AddMonths(-3)),surf:"M");//"resin-based composite - one surface, posterior"
 			insInfo.ListAllProcs.Add(proc1);
-			Procedure proc2=ProcedureT.CreateProcedure(pat,"D2392",ProcStat.C,"30",300,DateTime.Today.AddMonths(-3),surf:"OD");//"resin-based composite - two surfaces, posterior"
+			Procedure proc2=ProcedureT.CreateProcedure(pat,"D2392",ProcStat.C,"30",300,GetDateThisYear(DateTime.Today.AddMonths(-3)),surf:"OD");//"resin-based composite - two surfaces, posterior"
 			insInfo.ListAllProcs.Add(proc2);
 			//Creates a cp with status of NotReceived
 			Claim claim=ClaimT.CreateClaim(new List<Procedure> { proc1,proc2 },insInfo);
@@ -1316,9 +1316,9 @@ namespace UnitTests.Procedures_Test {
 			insInfo.ListAllProcs.Add(proc1);
 			//Creates a cp with status of NotReceived
 			Claim claim=ClaimT.CreateClaim(new List<Procedure> { proc1 },insInfo);
-			Procedure proc2=ProcedureT.CreateProcedure(pat,"D2392",ProcStat.C,"2",300,DateTime.Today.AddMonths(-3),surf:"OD");//"resin-based composite - two surfaces, posterior"
+			Procedure proc2=ProcedureT.CreateProcedure(pat,"D2392",ProcStat.C,"2",300,GetDateThisYear(DateTime.Today.AddMonths(-3)),surf:"OD");//"resin-based composite - two surfaces, posterior"
 			insInfo.ListAllProcs.Add(proc2);
-			Procedure proc3=ProcedureT.CreateProcedure(pat,"D2391",ProcStat.C,"3",300,DateTime.Today.AddMonths(-3),surf:"M");//"resin-based composite - one surface, posterior"
+			Procedure proc3=ProcedureT.CreateProcedure(pat,"D2391",ProcStat.C,"3",300,GetDateThisYear(DateTime.Today.AddMonths(-3)),surf:"M");//"resin-based composite - one surface, posterior"
 			insInfo.ListAllProcs.Add(proc3);
 			//Creates a cp with status of NotReceived
 			Claim claim2=ClaimT.CreateClaim(new List<Procedure> { proc2,proc3 },insInfo);
@@ -1378,7 +1378,7 @@ namespace UnitTests.Procedures_Test {
 				BenefitT.CreateFrequencyCodeGroup(insInfo.PriInsPlan.PlanNum,codeGroup.CodeGroupNum,BenefitQuantity.NumberOfServices,1,BenefitTimePeriod.CalendarYear,TreatmentArea.Mouth)
 			);
 			insInfo.PriInsPlan.MonthRenew=(byte)((DateTime.Today.Month+1) % 12);
-			Procedure proc1=ProcedureT.CreateProcedure(pat,"D0120",ProcStat.C,"",150,DateTime.Today.AddMonths(-3));//"periodic oral evaluation - established patient"
+			Procedure proc1=ProcedureT.CreateProcedure(pat,"D0120",ProcStat.C,"",150,GetDateThisYear(DateTime.Today.AddMonths(-3)));//"periodic oral evaluation - established patient"
 			insInfo.ListAllProcs.Add(proc1);
 			//Creates a cp with status of NotReceived
 			Claim claim=ClaimT.CreateClaim(new List<Procedure> { proc1 },insInfo);
@@ -1415,7 +1415,7 @@ namespace UnitTests.Procedures_Test {
 				BenefitT.CreateFrequencyLimitation("D0140",1,BenefitQuantity.NumberOfServices,insInfo.PriInsPlan.PlanNum,BenefitTimePeriod.CalendarYear,treatArea:TreatmentArea.Mouth)
 			);
 			insInfo.PriInsPlan.MonthRenew=(byte)((DateTime.Today.Month+1) % 12);
-			Procedure proc1=ProcedureT.CreateProcedure(pat,"D0120",ProcStat.C,"",150,DateTime.Today.AddMonths(-3));//"periodic oral evaluation - established patient"
+			Procedure proc1=ProcedureT.CreateProcedure(pat,"D0120",ProcStat.C,"",150,GetDateThisYear(DateTime.Today.AddMonths(-3)));//"periodic oral evaluation - established patient"
 			insInfo.ListAllProcs.Add(proc1);
 			//Creates a cp with status of NotReceived
 			Claim claim=ClaimT.CreateClaim(new List<Procedure> { proc1 },insInfo);
@@ -1460,6 +1460,11 @@ namespace UnitTests.Procedures_Test {
 			Assert.AreEqual(0,listClaimProcs.First(x => x.ProcNum==proc2.ProcNum).InsPayEst);
 		}
 
+		///<summary>The date, or January 1 if it lies in the year before: a limit by the calendar year does not count that year, so these tests would fail in the first days or months of a year.</summary>
+		private static DateTime GetDateThisYear(DateTime date) {
+			return date.Year==DateTime.Today.Year ? date : new DateTime(DateTime.Today.Year,1,1);
+		}
+
 		[TestMethod]
 		public void Procedures_NotReceivedCP_MetFrequencyLimit() {
 			string suffix=MethodBase.GetCurrentMethod().Name;
@@ -1470,7 +1475,7 @@ namespace UnitTests.Procedures_Test {
 			insInfo.ListBenefits.Add(BenefitT.CreateCategoryPercent(insInfo.PriInsPlan.PlanNum,EbenefitCategory.RoutinePreventive,100));
 			insInfo.ListBenefits.Add(BenefitT.CreateFrequencyLimitation("D1110",1,BenefitQuantity.NumberOfServices,insInfo.PriInsPlan.PlanNum,
 				BenefitTimePeriod.CalendarYear));
-			Procedure proc1=ProcedureT.CreateProcedure(pat,"D1110",ProcStat.C,"",88,DateTime.Today.AddDays(-1));
+			Procedure proc1=ProcedureT.CreateProcedure(pat,"D1110",ProcStat.C,"",88,GetDateThisYear(DateTime.Today.AddDays(-1)));
 			insInfo.ListAllProcs.Add(proc1);
 			//Creates a cp with status of NotReceived
 			Claim claim=ClaimT.CreateClaim(new List<Procedure> { proc1 },insInfo);

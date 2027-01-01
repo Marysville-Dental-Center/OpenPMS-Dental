@@ -180,10 +180,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return true;
 			}
 			catch(ApiException ex) {
-				message=ex.Message;//409 and 422 in the API's words, never its detail
+				message=GetRefusalText(ex);//409 and 422 in the API's words
 			}
 			catch(ClearinghouseApiNotServedException ex) {
-				message=ex.Message;
+				message=Lans.g("FormClaimsHeld",ex.Message);
 			}
 			ApiLog.Write("CH-RETRY: delivery "+deliveryNum+" not retried.");
 			return false;

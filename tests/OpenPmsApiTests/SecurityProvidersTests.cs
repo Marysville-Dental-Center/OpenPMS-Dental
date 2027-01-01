@@ -277,7 +277,7 @@ namespace OpenPmsApi.Tests {
 			foreach(Action action in arrayWriters) {
 				StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(action).Message,"through the OpenPMS API");
 			}
-			CollectionAssert.AreEqual(new[] { "EClinicalWorks","AdminWithoutPassword","Hl7Messages","LabBridge","Wiki" },Enum.GetNames<SecurityDirect>(),"A new reason belongs in the port note.");
+			CollectionAssert.AreEqual(new[] { "EClinicalWorks","AdminWithoutPassword","Hl7Messages","LabBridge" },Enum.GetNames<SecurityDirect>(),"A new reason belongs in the port note.");
 		}
 	}
 }

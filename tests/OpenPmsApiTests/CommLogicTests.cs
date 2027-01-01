@@ -64,16 +64,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Availability_Decide() {
 			SystemCapabilities systemCapabilities=FakeApiServer.MakeCapabilities();
-			Assert.AreEqual(CrmState.Off,CrmAvailability.Decide(false,true,systemCapabilities));
-			Assert.AreEqual(CrmState.NoPermission,CrmAvailability.Decide(true,false,systemCapabilities));
-			Assert.AreEqual(CrmState.Unavailable,CrmAvailability.Decide(true,true,null));
-			Assert.AreEqual(CrmState.NotServed,CrmAvailability.Decide(true,true,systemCapabilities),"API-0's capabilities serve no comm operation.");
+			Assert.AreEqual(CrmState.NoPermission,CrmAvailability.Decide(false,systemCapabilities));
+			Assert.AreEqual(CrmState.Unavailable,CrmAvailability.Decide(true,null));
+			Assert.AreEqual(CrmState.NotServed,CrmAvailability.Decide(true,systemCapabilities),"API-0's capabilities serve no comm operation.");
 			SystemPart systemPart=new SystemPart { Name="comm",Enabled=true };
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/comm",Since="1.0",Operations=CrmAvailability.CoreOperationIds.ToList() });
 			systemCapabilities.Parts.Add(systemPart);
-			Assert.AreEqual(CrmState.Available,CrmAvailability.Decide(true,true,systemCapabilities));
+			Assert.AreEqual(CrmState.Available,CrmAvailability.Decide(true,systemCapabilities));
 			systemCapabilities.ApiVersion="2.0";
-			Assert.AreEqual(CrmState.NotServed,CrmAvailability.Decide(true,true,systemCapabilities),"Another major version.");
+			Assert.AreEqual(CrmState.NotServed,CrmAvailability.Decide(true,systemCapabilities),"Another major version.");
 		}
 
 		[TestMethod]
@@ -458,7 +457,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Answered",listRows[0].State);
 			Assert.AreEqual("2:31",listRows[0].Time);
 			Assert.IsTrue(listRows[0].IsKnownContact,"Open.");
-			Assert.AreEqual("(555) 555-0111, Caller ID: SAM EXAMPLE",listRows[1].Caller);
+			Assert.AreEqual("(555) 555-0111",listRows[1].Caller);
+			Assert.AreEqual("SAM EXAMPLE",listRows[1].CallerId,"The name the phone company sends has a column of its own.");
+			Assert.AreEqual("",listRows[0].CallerId);
 			Assert.AreEqual("Not answered yet",listRows[1].State);
 			Assert.IsFalse(listRows[1].IsKnownContact,"Add and open.");
 			Assert.AreEqual("1:02:03",CrmLiveCalls.ElapsedText(_now.AddSeconds(-3723),_now));
@@ -509,8 +510,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Found automatically: marked as Patient (already a patient)",CommTimelineRows.GetText(commTimelineEntry,TimeZoneInfo.Utc,funcUserName));
 			commTimelineEntry.Change=new CommTimelineChange { Action="StatusChanged",From="NewPatient",To="Lead" };
 			Assert.AreEqual("No longer booked: back to Lead",CommTimelineRows.GetText(commTimelineEntry,TimeZoneInfo.Utc,funcUserName));
-			Assert.AreEqual("(555) 555-0101, Caller ID: ALEX",CrmInboxRows.ContactText(new CommContact { Phone="+15555550101",DisplayName="(555) 555-0101",
-				CallerName="ALEX" }),"Without a name: the number and the caller ID name.");
+			CommContact commContactNoName=new CommContact { Phone="+15555550101",DisplayName="(555) 555-0101",CallerName="ALEX" };
+			Assert.AreEqual("(555) 555-0101",CrmInboxRows.ContactText(commContactNoName),"Without a name: the number.");
+			Assert.AreEqual("ALEX",CrmInboxRows.CallerIdText(commContactNoName));
+			Assert.AreEqual("ALEX SAMPLE",CrmInboxRows.CallerIdText(commContactNoName," ALEX SAMPLE "),"The row's own call before the contact's.");
+			CommContact commContactNamed=Contact("Lead");
+			commContactNamed.CallerName="WIRELESS CALLER";
+			Assert.AreEqual(commContactNamed.DisplayName,CrmInboxRows.ContactText(commContactNamed));
+			Assert.AreEqual("WIRELESS CALLER",CrmInboxRows.CallerIdText(commContactNamed),"With a name too: what the phone company says can differ.");
+			Assert.AreEqual("",CrmInboxRows.CallerIdText(Contact("Lead")));
+			CommInboxGridRow commInboxGridRow=CommInboxRows.Build(new[] { new CommInboxRow { Contact=commContactNoName,CallerName="ALEX SAMPLE" } },_timeZoneInfoPractice,_now).Single();
+			Assert.AreEqual("(555) 555-0101",commInboxGridRow.Name);
+			Assert.AreEqual("ALEX SAMPLE",commInboxGridRow.CallerId);
 			Assert.AreEqual("",CrmInboxRows.PhoneText(new CommContact { Phone="+15555550101" }),"The number is already the Contact column.");
 			Assert.AreEqual("(555) 555-0101",CrmInboxRows.PhoneText(Contact("Lead")));
 		}

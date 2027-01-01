@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Month, day and year.</summary>
 		public string Birthdate { get; }
 		public bool IsFemale { get; }
+		///<summary>False when the chart has none, which is stored as the first day there is.</summary>
+		public bool HasBirthdate => DateTime.TryParseExact(Birthdate,"MM/dd/yyyy",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime birthdate) && birthdate.Year>=1880;
 
 		public DciEligibilityPerson(string fName,string lName,string birthdate,bool isFemale) {
 			FName=fName;
@@ -43,6 +45,21 @@ namespace OpenPmsDentalBusiness {
 			Subscriber=subscriber;
 			ProviderDefault=providerDefault;
 			ProviderPrimary=providerPrimary;
+		}
+
+		///<summary>Before a request is made of them. Throws ODException, which says whose birth date the chart lacks, without a name: no request goes out with a date that is none. isOwnSubscriber: patient and
+		///subscriber are one person.</summary>
+		public void CheckBirthdates(bool isOwnSubscriber) {
+			List<string> listLines=new List<string>();
+			if(Patient!=null && !Patient.HasBirthdate) {
+				listLines.Add(Lans.g("FormInsPlan","The patient has no birth date in the chart."));
+			}
+			if(!isOwnSubscriber && Subscriber!=null && !Subscriber.HasBirthdate) {
+				listLines.Add(Lans.g("FormInsPlan","The subscriber has no birth date in the chart."));
+			}
+			if(listLines.Count>0) {
+				throw new ODException(string.Join("\r\n",listLines)+"\r\n\r\n"+Lans.g("FormInsPlan","The request can't be sent without it. Nothing was sent."));
+			}
 		}
 
 		///<summary>The request's code for how the patient is related to the subscriber: 34 for other than these three, and for nothing chosen.</summary>

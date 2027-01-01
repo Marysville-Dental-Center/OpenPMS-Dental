@@ -156,17 +156,18 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The note alone, as the message window edits it: the HL7 service may have sent the message meanwhile, and writing the whole row would set it
-		///back to pending and send it again.</summary>
-		public static void UpdateNote(long hL7MsgNum,string note) {
+		///back to pending and send it again. hL7MsgShown: the message as the window read it. Through the OpenPMS API ApiFieldsChangedException when somebody else wrote another note since; afterwards it has
+		///the note that is stored.</summary>
+		public static void UpdateNote(HL7Msg hL7MsgShown,string note) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7MsgNum,note);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),hL7MsgShown,note);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				Api.SetupLists.ApiSetupRecords.SetHL7MsgNote(hL7MsgNum,note);
+				Api.SetupLists.ApiSetupRecords.SetHL7MsgNote(hL7MsgShown,note);
 				return;
 			}
-			HL7Msg hL7MsgOld=GetOne(hL7MsgNum);//as it is now: only the note differs, so only the note is written
+			HL7Msg hL7MsgOld=GetOne(hL7MsgShown.HL7MsgNum);//as it is now: only the note differs, so only the note is written
 			if(hL7MsgOld==null) {
 				return;
 			}

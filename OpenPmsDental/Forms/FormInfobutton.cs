@@ -286,7 +286,24 @@ namespace OpenPmsDental {
 		}
 
 		private string GenerateKnowledgeRequestNotification() {
-			PatientCur=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(PatientCur,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);//the request has the age or its group
+			Patient patientShown=PatientCur;
+			try {
+				return MakeKnowledgeRequestNotification();
+			}
+			finally {
+				PatientCur=patientShown;//a second request reckons with the age again, not with a day that nobody told
+			}
+		}
+
+		private string MakeKnowledgeRequestNotification() {
+			//The request has the age or its group. Whoever may not see the birth date has the age that the API tells, and it gives every group but the two of the first year.
+			bool isAgeGroupKnown=true;
+			if(!PatientCur.IsBirthdateTold) {
+				int? age=PatientCur.AgeTold;
+				isAgeGroupKnown=age>0;
+				PatientCur=PatientCur.Copy();
+				OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads.TellBirthdate(PatientCur,age==null ? DateTime.MinValue : DateTime.Today.AddYears(-age.Value));//of this request alone: neither shown nor stored
+			}
 //		KnowledgeRequestNotification.KnowledgeRequestNotification krn = new KnowledgeRequestNotification.KnowledgeRequestNotification();
 //		if(ODBuild.IsDebug()) {
 //			krn.subject4List.Add(
@@ -349,7 +366,7 @@ namespace OpenPmsDental {
 									xmlWriter.WriteEndElement();//value
 								xmlWriter.WriteEndElement();//age
 							}
-							if(UseAgeGroup || UseAge==UseAgeGroup) {//if true or both are false; field is required.
+							if(isAgeGroupKnown && (UseAgeGroup || UseAge==UseAgeGroup)) {//if true or both are false; field is required.
 								xmlWriter.WriteStartElement("ageGroup");
 									xmlWriter.WriteAttributeString("classCode","OBS");
 									xmlWriter.WriteAttributeString("moodCode","DEF");

@@ -288,6 +288,11 @@ namespace OpenPmsDental {
 		}
 
 		private static void ChartLetterEditSession_VersionSaved(object sender,ChartLetterVersionEventArgs e) {
+			if(e.IsTriedAgain) {
+				ShowOnUiThread(Lan.g(LAN,"An edit of the chart letter is not stored yet:")+"\r\n"+e.Error.Message+"\r\n\r\n"
+					+Lan.g(LAN,"It is kept on this computer, and Open PMS tries again by itself every minute while it is open."));
+				return;
+			}
 			if(e.Error!=null) {
 				ShowOnUiThread(Lan.g(LAN,"A saved edit of the chart letter could not be stored as a new version:")+"\r\n"+e.Error.Message);
 				return;

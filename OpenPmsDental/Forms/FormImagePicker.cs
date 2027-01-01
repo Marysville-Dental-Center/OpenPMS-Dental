@@ -10,7 +10,7 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
-	///<summary>This image picker shows the pictures of the wiki or of the e-mails and lets you pick one.</summary>
+	///<summary>This image picker shows the pictures of the e-mails and lets you pick one.</summary>
 	public partial class FormImagePicker:FormODBase {
 		///<summary>With their path in the program's own folder; the names alone while the OpenPMS API serves them.</summary>
 		private List<string> _listImageNames;
@@ -45,7 +45,7 @@ namespace OpenPmsDental {
 				listFileNames=PracticeFiles.GetNames(_practiceFolder);
 				if(listFileNames==null) {
 					_imageFolder=_funcImageFolder();
-					listFileNames=FileAtoZ.GetFilesInDirectory(_imageFolder);//All files from the wiki file path, including images and other files.
+					listFileNames=FileAtoZ.GetFilesInDirectory(_imageFolder);//All files of the folder, including images and other files.
 				}
 				else {
 					_imageFolder=null;

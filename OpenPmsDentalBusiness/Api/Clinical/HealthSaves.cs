@@ -203,16 +203,22 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			if(jsonObjectBody.Count==0) {
 				return false;
 			}
-			CheckNotes(patient,patientOld,patientNote,patientNoteOld);
-			return ClinicalCalls.Save<SaveMedicalHistoryResponse>(saved,ApiOperations.SaveMedicalHistory,jsonObjectBody,ClinicalCalls.Path("PatNum",patient.PatNum))
-				.Value!.MedsNotRecorded;
+			bool isMedsNotRecorded=false;
+			ChangedWhole.Try("medical history",() => {
+				JsonObject jsonObjectStored=CheckNotes(patient,patientOld,patientNote,patientNoteOld);
+				isMedsNotRecorded=ClinicalCalls.Save<SaveMedicalHistoryResponse>(saved,ApiOperations.SaveMedicalHistory,ChangedWhole.WithOld(ApiOperations.SaveMedicalHistory,jsonObjectBody,jsonObjectStored),
+					ClinicalCalls.Path("PatNum",patient.PatNum)).Value!.MedsNotRecorded;
+			});
+			return isMedsNotRecorded;
 		}
 
-		///<summary>saveMedicalHistory compares nothing, so what is stored of the notes that were changed here is read just before: a note that somebody else changed since the window read it is not written over
-		///unasked. Throws ApiFieldsChangedException; accepted, the old rows have what is stored.</summary>
-		private static void CheckNotes(Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld) {
+		///<summary>What is stored of the notes and of the smoking status, when they were changed here, is read just before the save: one that somebody else changed since the window read it is not written over
+		///unasked. Returns them. Throws ApiFieldsChangedException; accepted, the old rows have what is stored.</summary>
+		private static JsonObject CheckNotes(Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld) {
+			JsonObject jsonObjectTold=new JsonObject();
 			Dictionary<string,long> dictPath=ClinicalCalls.Path("PatNum",patient.PatNum);
 			(ApiOperation apiOperation,string name,string? note,string? noteOld,Action<string> actionTake)[] arrayNotes=new (ApiOperation,string,string?,string?,Action<string>)[] {
+				(ApiOperations.GetPatient,nameof(Patient.SmokingSnoMed),patient.SmokingSnoMed,patientOld.SmokingSnoMed,x => patientOld.SmokingSnoMed=x),
 				(ApiOperations.GetPatient,nameof(Patient.MedUrgNote),patient.MedUrgNote,patientOld.MedUrgNote,x => patientOld.MedUrgNote=x),
 				(ApiOperations.GetPatientNote,nameof(PatientNote.Medical),patientNote.Medical,patientNoteOld.Medical,x => patientNoteOld.Medical=x),
 				(ApiOperations.GetPatientNote,nameof(PatientNote.Service),patientNote.Service,patientNoteOld.Service,x => patientNoteOld.Service=x),
@@ -225,6 +231,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 						throw ApiRowValues.MakeInvalidAnswer(grouping.Key.OperationId,name);
 					}
 					string stored=(string?)jsonNode??"";
+					jsonObjectTold[name]=jsonNode?.DeepClone();
 					if(GetChangedNote(stored,noteOld)!=null && GetChangedNote(stored,note)!=null) {
 						listElsewhere.Add((name,stored,actionTake));
 					}
@@ -234,6 +241,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				throw new ApiFieldsChangedException(ApiOperations.SaveMedicalHistory,"medical history",listElsewhere.ConvertAll(x => KeyValuePair.Create(x.name,(JsonNode?)JsonValue.Create(x.stored))),
 					() => listElsewhere.ForEach(x => x.actionTake(x.stored)));
 			}
+			return jsonObjectTold;
 		}
 
 		///<summary>A note in the form in which the program's own save stores it, with one kind of line end.</summary>

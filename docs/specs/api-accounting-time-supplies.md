@@ -1,6 +1,8 @@
 # Accounting, time clock and supplies onto the OpenPMS API (M-L): inventory and design
 
-Status (2026-12-25): the program side is built and switched off ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md), 7.1); the service serves the three areas (`9cc367a98`), and its code was read against the program's, with seven points left to close. The program's part of the bugs of section 9 is fixed
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. As of 2026-12-25: the program side is built ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md), 7.1); the service serves the three areas, and its code was read against the program's, with seven points left to close then. The program's part of the bugs of section 9 is fixed
 ([BUGS-TIME](../port-notes/BUGS-TIME.md)), and so is what the owner answered to section 10
 ([ANS-TIME](../port-notes/ANS-TIME.md)); sections 3 to 5 say what the program does since then; line numbers are those of the commit below. Read against the program at `b2bde0ac1`, the specification at `682c7be` (`tools/catalog`,
 `dist/openapi.yaml`) and the service at `55c67c6`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is `OpenPmsDentalBusiness/`, `F/` is `OpenPmsDental/Forms/`, `MM/`

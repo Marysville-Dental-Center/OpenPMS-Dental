@@ -36,28 +36,6 @@ namespace UnitTests.MarkupEdit_Tests {
 		}
 
 		[TestMethod]
-		public void MarkupEdit_ConvertToPlainText_HTML() {
-			string htmltags="<h2>Ideas</h2> <h3>Common Passwords file</h3>A file would be &>included that would contain</br> the top 1000 or so";
-			string htmlResult="Ideas Common Passwords fileA file would be &>included that would contain the top 1000 or so";
-			Assert.AreEqual(htmlResult,MarkupEdit.ConvertToPlainText(htmltags));
-		}
-
-		[TestMethod]
-		public void MarkupEdit_ConvertToPlainText_HtmlWebChatEndSessionMessage() {
-			string htmltags="<b>The session has ended.  You can close this browser window.</b><br><br>You can save this conversation for future reference."
-				+"  <a href=\"chathistory.aspx\">Save the chat history</a>.";
-			string htmlResult="The session has ended.  You can close this browser window.You can save this conversation for future reference.  Save the chat history.";
-			Assert.AreEqual(htmlResult,MarkupEdit.ConvertToPlainText(htmltags));
-		}
-
-		[TestMethod]
-		public void MarkupEdit_ConvertToPlainText_PageLinks() {
-			string PageLinks="This is a title: [[234]] that shouldn't be [There]";
-			string pageLinkResult="This is a title:  that shouldn't be [There]";
-			Assert.AreEqual(pageLinkResult,MarkupEdit.ConvertToPlainText(PageLinks));
-		}
-
-		[TestMethod]
 		public void MarkupEdit_ConvertToPlainText_ODMarkupImage() {
 			string markupString="[[[img:This]] : test]].";
 			string markupStringResult="[This : test]].";

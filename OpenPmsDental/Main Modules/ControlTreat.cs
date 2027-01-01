@@ -154,7 +154,7 @@ namespace OpenPmsDental{
 			if(Programs.UsingEcwTightOrFullMode()) {
 				butPlannedAppt.Visible=false;
 			}
-			SchedulingReleases_MakeButton();//SREL-1: Plan + Release, with an API address
+			SchedulingReleases_MakeButton();//SREL-1: Plan + Release
 		}
 
 		///<summary>Called every time local data is changed from any workstation.  Refreshes priority lists and lays out the toolbar.</summary>
@@ -473,6 +473,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butNewTP_Click(object sender,EventArgs e) {
+			if(IsHoldingCommands) {
+				return;//no patient or no new rows yet
+			}
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			using FormTreatPlanCurEdit formTreatPlanCurEdit=new FormTreatPlanCurEdit();
 			formTreatPlanCurEdit.TreatPlanCur=new TreatPlan() {
@@ -597,7 +600,6 @@ namespace OpenPmsDental{
 			else {
 				listDisplayFields.RemoveAll(x => x.InternalName=="Pri Ins" || x.InternalName=="Sec Ins" || x.InternalName=="Allowed");//If patient does have discount plan, don't show Pri or Sec Ins or allowed fee.
 			}
-			PredetFilterDisplayFields(listDisplayFields);//PREDET-2: the Predet column only with an OpenPMS API address
 			bool hasSalesTax=HasSalesTax(listDisplayFields);
 			//Changing to TreatPlan other than Active/Inactive.  CheckBox states have already been reset to user selections if changing to the Active/Inactive TreatPlan.
 			if(hasSelectedTpChanged && !_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus.In(TreatPlanStatus.Active,TreatPlanStatus.Inactive)) {
@@ -1214,7 +1216,7 @@ namespace OpenPmsDental{
 					long patNumShown=PatientCur.PatNum;
 					long treatPlanNumShown=treatPlan.TreatPlanNum;
 					long procNumShown=procedure.ProcNum;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshAfterProcEdit(patNumShown,treatPlanNumShown,procNumShown),listToothInitials:_listToothInitials);
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshAfterProcEdit(patNumShown,treatPlanNumShown,procNumShown,isSaved),listToothInitials:_listToothInitials);
 					return;
 				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family,listToothInitials:_listToothInitials);
@@ -1344,6 +1346,9 @@ namespace OpenPmsDental{
 
 		///<summary>Sets the priorities for the selected ProcTP.</summary>
 		private void SetPriority(Def defSelected,TreatPlan treatPlanSelected,List<ProcTP> listProcTPsSelected) {
+			if(IsHoldingCommands) {
+				return;//no patient or no new rows yet
+			}
 			List<long> listProcNumsSelected=listProcTPsSelected
 				.Where(x => x!=null)
 				.Select(x => x.ProcNumOrig)
@@ -1441,13 +1446,16 @@ namespace OpenPmsDental{
 				&& IsCopyThere(_listTreatPlans[gridPlans.SelectedIndices[0]])) 
 			{
 				//Open PDF and allow user to print from pdf software.
+				TreatPlan treatPlanSigned=_listTreatPlans[gridPlans.SelectedIndices[0]];
 				Cursor=Cursors.WaitCursor;
-				string errMsg=Documents.OpenDoc(_listTreatPlans[gridPlans.SelectedIndices[0]].DocNum);
+				string errMsg=Documents.OpenDoc(treatPlanSigned.DocNum);
 				Cursor=Cursors.Default;
 				if(errMsg!="") {
 					MsgBox.Show(errMsg);
 					return;
 				}
+				//That software does not tell whether it printed, so the audit trail says previewed.
+				PrintLog.Write(PrintedItem.OfRecord(PrintedKind.SignedTreatPlan,treatPlanSigned.TreatPlanNum,treatPlanSigned.PatNum,treatPlanSigned.DateTP,isPreviewed:true));
 				return;
 			}
 			Sheet sheetTP=null;
@@ -1645,10 +1653,11 @@ namespace OpenPmsDental{
 
 		///<summary>FB-2d-3: after Edit Procedure beside the program closed, while the module still shows the patient: refreshes it and selects the
 		///plan and the procedure's row again, as after the blocking window.</summary>
-		private void RefreshAfterProcEdit(long patNum,long treatPlanNum,long procNum) {
+		private void RefreshAfterProcEdit(long patNum,long treatPlanNum,long procNum,bool isSaved) {
 			if(IsDisposed || !Visible || PatientCur==null || PatientCur.PatNum!=patNum) {
 				return;
 			}
+			ApiSaveScope.NoteSaved(_apiScreenTreat?.Saved,isSaved);
 			ModuleSelectedThen(() => {
 				int indexPlan=_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(x => x.TreatPlanNum==treatPlanNum));
 				if(indexPlan<0) {
@@ -2291,6 +2300,9 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarMainCreate_Click(){//Save TP
+			if(IsHoldingCommands) {
+				return;//no patient or no new rows yet
+			}
 			//Cannot even click this button if user has not selected one of the treatment plans; Otherwise button is disabled.
 			if(!_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus.In(TreatPlanStatus.Active,TreatPlanStatus.Inactive)) {
 				MsgBox.Show(this,"An Active or Inactive TP must be selected before saving a TP.  You can highlight some procedures in the TP to save a TP with only those procedures in it.");
@@ -2353,7 +2365,7 @@ namespace OpenPmsDental{
 			long treatPlanNum=0;
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			if(!TreatPlansL.TrySave(this,() => treatPlanNum=TreatPlans.CreateArchivedTreatPlan(treatPlan,PatientCur,listProcTPsSelected,listTreatPlanAttaches,
-				_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum)))
+				_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum,ClaimsApiQuestionL.Ask)))
 			{
 				ModuleSelected(PatientCur.PatNum);//MA-ROUTE-TP: shows whether it was saved, when only the answer was lost
 				return;
@@ -2952,6 +2964,9 @@ namespace OpenPmsDental{
 		///<summary>FB-3d: asks "Delete n procedures from the treatment plan?" (Yes the default, so Enter deletes) and deletes those that pass the Chart's
 		///checks (TreatPlanProcDelete). Only the active plan: a saved plan is a record. When it cannot act it says why.</summary>
 		private void DeleteSelectedProcs() {
+			if(IsHoldingCommands) {
+				return;//no patient or no new rows yet
+			}
 			if(PatientCur==null || gridPlans.SelectedIndices.Length==0) {
 				return;
 			}
@@ -3008,6 +3023,9 @@ namespace OpenPmsDental{
 
 		///<summary>Plan Appt; with isOpenAtScheduling (SREL-1, Plan + Release) the new planned appointment's window opens at its Scheduling tab.</summary>
 		private void CreatePlannedAppt(bool isOpenAtScheduling) {
+			if(IsHoldingCommands) {
+				return;//no patient or no new rows yet
+			}
 			if(PatientCur==null) {
 				MsgBox.Show(this,"Please select a Patient.");
 				return;
@@ -3081,7 +3099,8 @@ namespace OpenPmsDental{
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
-				typedTextOwner.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+planOf+"\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
+				string heading=PatientNoteL.GetHeading(ex,Lan.g(this,"The note was not saved:"),Lan.g(this,"The note may have been saved, or not. Look there before you enter it again:"));
+				typedTextOwner.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+planOf+"\r\n"+(heading=="" ? Lan.g(this,"The note:") : heading)+"\r\n"+note);
 				HasNoteChanged=!typedTextOwner.IsGone;
 				return;
 			}
@@ -3216,23 +3235,7 @@ namespace OpenPmsDental{
 				return null;
 			}
 			Claim claimPreAuth=(Claim)_arrayListPreAuth[idxPreAuthSelected];
-			//Finding the clearing house settings for the selected preauth's clinic is from ClaimConnect.cs GetClearingHouseForClaim(). This method is private so the code was copied.
-			InsPlan insPlan=InsPlans.GetPlan(claimPreAuth.PlanNum,null);
-			if(insPlan==null) {
-				return null;
-			}
-			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
-			if(carrier==null) {
-				return null;
-			}
-			if(carrier.ElectID.Length<2) {
-				return null;
-			}
-			//Fill clearing house with HQ fields
-			long clearingHouseNum=Clearinghouses.AutomateClearinghouseHqSelection(carrier.ElectID,claimPreAuth.MedType);
-			Clearinghouse clearingHouse=Clearinghouses.GetClearinghouse(clearingHouseNum);
-			//Refill clearingHouse with clinic specific fields
-			return Clearinghouses.OverrideFields(clearingHouse,claimPreAuth.ClinicNum);
+			return ClaimL.GetClearinghouseOrNull(claimPreAuth);
 		}
 
 		private void menuItemSnipAttachment_Click(object sender,EventArgs e) {

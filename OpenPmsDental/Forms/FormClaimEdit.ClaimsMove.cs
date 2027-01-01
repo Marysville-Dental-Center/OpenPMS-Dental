@@ -36,6 +36,8 @@ namespace OpenPmsDental {
 		private bool _isClaimGone;
 		///<summary>CLAIMS-MOVE-7: true during OK's save, which tells saveClaimEdit IsNew for a new claim (the API logs "New claim created").</summary>
 		private bool _isOkSave;
+		///<summary>This press of Save has stored the payments that were typed into the rows. When the claim itself is refused after it, that is said.</summary>
+		private bool _isPaymentSavedByOk;
 		///<summary>CLAIM-SEEN: what the window knows of the claim's row, so that its save undoes nothing the API's own work wrote meanwhile. Made again
 		///whenever the claim is read again and the form filled from it.</summary>
 		private ClaimSeen _claimSeen;
@@ -78,7 +80,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isClaimGone=true;//first: the window may be closed while the message is open (the program's end), and there is nothing to ask or to lose
-			MsgBox.Show(this,"Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes.");
+			bool isPayment=_claim.ClaimType!="PreAuth";//a preauthorization's are estimates
+			if(isPayment && _countPayStored>0) {
+				MsgBox.Show(this,"Somebody else deleted this claim while this window was open. A payment that you entered here had been saved before that; the rest was not, and the window closes. "
+					+"Look at the patient's account before you enter the payment again.");
+			}
+			else if(isPayment && _isAnyPaymentMaybeSaved) {
+				MsgBox.Show(this,"Somebody else deleted this claim while this window was open. It isn't known whether the payment that you entered here was saved before that; the rest was not, and the window closes. "
+					+"Look at the patient's account before you enter the payment again.");
+			}
+			else {
+				MsgBox.Show(this,"Somebody else deleted this claim while this window was open. Nothing was saved, and the window closes.");
+			}
 			DialogResult=IsNew ? DialogResult.Cancel : DialogResult.OK;//as Delete: a new claim's caller goes on only after OK
 			CloseIfBesideProgram();
 		}
@@ -123,13 +136,22 @@ namespace OpenPmsDental {
 		private void StayOpenAfterSave() {
 			System.Action? actionRows=_actionStaysOpen;
 			_actionStaysOpen=null;
-			if(actionRows==null) {
+			if(actionRows!=null) {
+				using(Reads_BeginSaves()) {//one question for both
+					actionRows();
+					_claimSeen.AfterOwnWrite(ReadClaimSeen());
+				}
+			}
+			FillGridsWhenOlder();
+		}
+
+		///<summary>After a save of the window's own that left other values in the claim's rows, such as the claim's clinic. Not within the save: what follows it may go by the selected rows.</summary>
+		private void FillGridsWhenOlder() {
+			if(!_claimRowsKnown.IsShownOlder) {
 				return;
 			}
-			using(Reads_BeginSaves()) {//one question for both
-				actionRows();
-				_claimSeen.AfterOwnWrite(ReadClaimSeen());
-			}
+			_claimRowsKnown.IsShownOlder=false;
+			FillGrids();
 		}
 
 		///<summary>Every row of the claim as this window read it, the labs too.</summary>
@@ -152,6 +174,8 @@ namespace OpenPmsDental {
 		private readonly object _savedPayment=new object();
 		///<summary>The server may have saved the last payment, though this window got no answer.</summary>
 		private bool _isPaymentMaybeSaved;
+		///<summary>The same of any payment entered in this window since the last one that was certainly saved.</summary>
+		private bool _isAnyPaymentMaybeSaved;
 
 		///<summary>A row of the claim by its procedure's code and tooth; "" for a total payment.</summary>
 		private string DescribeRow(long claimProcNum) {
@@ -168,6 +192,7 @@ namespace OpenPmsDental {
 			_isPaymentMaybeSaved=false;
 			bool AskAgain(string text) {
 				_isPaymentMaybeSaved=true;
+				_isAnyPaymentMaybeSaved=true;
 				return ClaimL.AskSaveAgain(this,text);
 			}
 			string textClaimChanged="";
@@ -214,6 +239,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			_isPaymentMaybeSaved=false;
+			if(claimPaymentEntry.Procedures?.Count>0) {//else By Total whose total row was deleted in its own window: the procedures are received, without a payment
+				_countPayStored++;
+				_isAnyPaymentMaybeSaved=false;
+			}
 			return true;
 		}
 
@@ -239,16 +268,23 @@ namespace OpenPmsDental {
 			bool SaveClaim(System.Action? actionSaved) {
 				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
 					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved,
-					claimToSendOfSave:claimToSendOfSave,claimRowsKnown:_claimRowsKnown);
+					claimToSendOfSave:claimToSendOfSave,claimRowsKnown:_claimRowsKnown,isPaymentSaved:_isOkSave && _isPaymentSavedByOk);
 			}
 			bool isSaved=OwnRowsWrite(() => {
 				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//the place of service before the next insurance's claims are printed or sent
 					return SaveClaim(() => Procedures.UpdatePlaceServiceOfClaim(listProceduresToUpdatePlaceOfService,_claim.PlaceService));
 				}
-				bool isDone=false;
-				ProceduresQuestionL.TrySave(this,() => isDone=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
-					_claim.PlaceService,() => SaveClaim(null)));
-				return isDone;
+				try {
+					return OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,_claim.PlaceService,() => SaveClaim(null));
+				}
+				catch(ApiException ex) {//told below, as a refusal of the claim: with what is saved already, and when the claim is gone, that
+					string text=OpenPmsDentalBusiness.Api.Procs.ProcedureCalls.GetUserText(ex);
+					if(text!="") {
+						text=ClaimsEditRouted.GetTextOfRest(text,_isOkSave && _isPaymentSavedByOk);
+					}
+					errorTextSave=text!="" && LogOffL.IsToldLater(text) ? "" : text;
+					return false;
+				}
 			},() => claimToSendOfSave?.Item!=null);
 			if(!isSaved) {
 				_isClaimSaveRefused=true;
@@ -258,6 +294,8 @@ namespace OpenPmsDental {
 			}
 			_listClaimProcsReceivedPending.Clear();
 			_dictImageTypesPending.Clear();
+			ShowOrigRefNumOfSave();
+			_typedEditWatch?.MarkUnchanged();
 			ClaimEdit.UpdateData updateData=new ClaimEdit.UpdateData();
 			if(_isOkSave && !isWaitingToSend) {//CLICKS: Save looks only at a claim that waits to be sent
 				updateData.ListSendQueueItems=System.Array.Empty<ClaimSendQueueItem>();
@@ -346,8 +384,36 @@ namespace OpenPmsDental {
 		///<summary>CLAIMS-MOVE-10 (E1): Delete, after the window's checks, confirmations and a preauthorization's EOBs: deleteClaimWithProcedures (its
 		///ETag read with getClaim) deletes the claim as ClaimL.DeleteClaimHelper does and writes the security log. False when refused (shown in the
 		///API's words): the claim stays and the window stays open.</summary>
-		private bool DeleteClaimRouted() {
-			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText,x => Claims.GetClaim(x)==null)) {
+		private bool DeleteClaimRouted(string eTagRead) {
+			if(ClaimsLeftoversRouted.DeleteClaim(_claim.ClaimNum,out string errorText,x => Claims.GetClaim(x)==null,eTagRead)) {
+				return true;
+			}
+			ShowRefusal(errorText);
+			return false;
+		}
+
+		///<summary>After Delete's own save, before its questions: what CheckBeforeDelete compares with. Null, which was said: the claim is not to be deleted, since its status is one that the window never showed (that
+		///save keeps what somebody else changed), or nobody knows it.</summary>
+		private ClaimSeen? MakeClaimSeenToDelete() {
+			Claim? claimNow;
+			try {
+				claimNow=Claims.GetClaim(_claim.ClaimNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIM-SEEN: claim "+_claim.ClaimNum+" not read before its delete: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return null;
+			}
+			if(claimNow!=null && _claimSeen.IsStatusKnown(claimNow)) {
+				return new ClaimSeen(claimNow);
+			}
+			ShowRefusal(ClaimsLeftoversRouted.GetDeleteChangedText(new[] { Lan.g(this,"Claim Status") }));//gone: it says so
+			return null;
+		}
+
+		///<summary>After the last question of Delete, before the EOBs of a preauthorization go. False, which was said: the claim was changed meanwhile. eTag: for the delete.</summary>
+		private bool CheckBeforeDelete(ClaimSeen claimSeenToDelete,out string eTag) {
+			if(ClaimsLeftoversRouted.CheckBeforeDelete(_claim.ClaimNum,claimSeenToDelete,_claimRowsKnown,() => Claims.GetClaim(_claim.ClaimNum),ReadRowsNow,out eTag,out string errorText)) {
 				return true;
 			}
 			ShowRefusal(errorText);

@@ -102,6 +102,25 @@ namespace BPAYTests {
 			});
 		}
 
+		///<summary>The payments that it may be cannot be read: that is said, and the question is not put beside an empty list, whose other answer would put the payment on the account once more.</summary>
+		[TestMethod]
+		public void CardTransactions_WithoutThePaymentsItMayBe_DoesNotAsk() {
+			Patient patient=BPayDb.CreatePatient("LinkAway");
+			OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(new Payment { PatNum=patient.PatNum,PayAmt=50,PayDate=DateTime.Today,PayType=_payType });
+			WithApi(kit => {
+				ServeList(kit,MakeListed(12,patient,"Approved","NeedsPerson","NeedsPerson"));
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormCardTransactions formCardTransactions=new FormCardTransactions();
+					LedgerWindowRig.WithOpen(formCardTransactions,() => {
+						kit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(503,"database_unavailable","The database cannot be reached.");
+						LedgerWindowRig.Call(formCardTransactions,"butSettle_Click");
+					});
+				},null,form => form is FormCardTransactionSettle,TimeSpan.FromSeconds(30));//nobody answers it here: a window that asks all the same stays open, and Run fails
+				Assert.AreNotEqual(0,listMessages.Count,"It is said.");
+				Assert.AreEqual(0,GetBodies(kit,"/Settle").Count);
+			});
+		}
+
 		private static JsonObject MakeSave(long num,Patient patient,string operation="savePayment") {
 			return new JsonObject { ["LedgerSaveNum"]=num,["Operation"]=operation,["State"]="Stopped",["UserNum"]=1,["DateTimeStarted"]=DateTimeOffset.Now.ToString("yyyy-MM-ddTHH:mm:sszzz"),
 				["PatNums"]=new JsonArray(patient.PatNum),["PatNum"]=patient.PatNum,["ClinicNum"]=0,["Amount"]=50,["StepsDone"]=new JsonArray(),["StepsMissing"]=new JsonArray("Payment","Splits"),["Resources"]=new JsonArray() };

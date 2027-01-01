@@ -1,5 +1,5 @@
 // IMG-NAMES (docs/port-notes/IMG-NAMES.md): the other files a record names, whose stored name is checked before the file is used too: attachments of
-// e-mails and claims, sheets' and claim forms' images, pictures of the wiki and of e-mails, maintenance records. A scratch database and a scratch A to Z
+// e-mails and claims, sheets' and claim forms' images, pictures of e-mails, maintenance records. A scratch database and a scratch A to Z
 // folder. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -183,7 +183,7 @@ namespace ImagingTests {
 		}
 		#endregion Attachments
 
-		#region Sheets, wiki, e-mail pictures, maintenance
+		#region Sheets, e-mail pictures, maintenance
 		private static Sheet MakeSheet(string fieldName) {
 			return new Sheet { Width=800,Height=1000,SheetFields=new List<SheetField> { new SheetField { FieldType=SheetFieldType.Image,FieldName=fieldName,FieldValue="",XPos=0,YPos=100,Width=50,
 				Height=60,FontName="Arial",FontSize=10,GrowthBehavior=GrowthBehaviorEnum.None } } };
@@ -207,29 +207,16 @@ namespace ImagingTests {
 		}
 
 		[TestMethod]
-		public void WikiImage_AnotherName_IsNotShown() {
-			string folder=WikiPages.GetWikiPath();
-			foreach(string name in new[] { "plan.png","sub\\plan.png","The front's plan (2).png" }) {
-				WriteFile(folder,name);
-				StringAssert.Contains(MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:true,canAggregate:false),
-					"file:///"+ODFileUtils.CombinePaths(folder,name).Replace("\\","/"),name);
-			}
-			foreach(string name in new[] { "..\\"+OTHER,"sub/../../"+OTHER }) {
-				Assert.Throws<ODException>(() => MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:true,canAggregate:false),name);
-			}
-		}
-
-		[TestMethod]
 		public void EmailPicture_AnotherName_IsNotShownOrSent() {
 			string folder=ImageStore.GetEmailImagePath();
 			foreach(string name in new[] { "logo.png","The office's logo.png" }) {
 				string path=WriteFile(folder,name);
-				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:false,isEmail:true,canAggregate:false);
+				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",canAggregate:false);
 				StringAssert.Contains(html,path,name);
 				StringAssert.Contains(EmailMessages.EmbedImages(html),Convert.ToBase64String(Png()),name);
 			}
 			foreach(string name in new[] { "..\\"+OTHER,"../"+OTHER }) {
-				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",isPreviewOnly:false,isEmail:true,canAggregate:false);
+				string html=MarkupEdit.TranslateToXhtml("[[img:"+name+"]]",canAggregate:false);
 				Assert.IsFalse(html.Contains(OTHER),html);
 				Assert.IsFalse(EmailMessages.EmbedImages(html).Contains("base64"),name);
 			}
@@ -254,6 +241,6 @@ namespace ImagingTests {
 			Documents.Insert(document);
 			Assert.AreEqual(document.DocNum,Documents.GetDocumentForDXC(new ClaimAttach { ActualFileName=document.FileName }).DocNum);
 		}
-		#endregion Sheets, wiki, e-mail pictures, maintenance
+		#endregion Sheets, e-mail pictures, maintenance
 	}
 }

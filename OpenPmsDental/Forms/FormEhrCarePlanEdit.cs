@@ -23,11 +23,18 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrCarePlanEdit_Load(object sender,EventArgs e) {
+			//Stopped half-way, the box of the instructions was empty, and Save would store it so.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textDate.Text=_ehrCarePlan.DatePlanned.ToShortDateString();
 			_snomedGoal=null;
 			if(!String.IsNullOrEmpty(_ehrCarePlan.SnomedEducation)) {//Blank if new
 				_snomedGoal=Snomeds.GetByCode(_ehrCarePlan.SnomedEducation);
-				textSnomedGoal.Text=_snomedGoal.Description;
+				textSnomedGoal.Text=_snomedGoal?.Description??"";//a code that is not in the list any more: Save asks for a goal
 			}
 			textInstructions.Text=_ehrCarePlan.Instructions;
 		}

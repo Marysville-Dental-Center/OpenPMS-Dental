@@ -186,7 +186,7 @@ namespace OpenPmsApi.Tests {
 		public void NoPermissionNoApiOrNoFolder_NothingIsAsked() {
 			using VisitRig visitRig=new VisitRig();
 			foreach(SpeechSetup speechSetup in new[] { SpeechSetup.FromValues(new SystemCapabilities(),new JsonObject()),
-				SpeechSetup.Read(true,x => false,() => visitRig.Rig.Session,new ApiETags()),SpeechSetup.ForTests(visitRig.Rig.MakeFolder(),isAnswering:false) }) {
+				SpeechSetup.Read(x => false,() => visitRig.Rig.Session,new ApiETags()),SpeechSetup.ForTests(visitRig.Rig.MakeFolder(),isAnswering:false) }) {
 				visitRig.Rig.Fake.ListCalls.Clear();
 				VisitRecordingFlow flow=visitRig.MakeFlow(visitRig.MakeOptions(speechSetup:speechSetup));
 				flow.Start("");

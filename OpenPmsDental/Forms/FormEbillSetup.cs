@@ -267,7 +267,14 @@ namespace OpenPmsDental {
 		///(setEbillCredentials). False with the reason shown when the API refused.</summary>
 		private bool SaveEbillsThroughApi() {
 			try {
-				if(Ebills.Sync(_listEbills,_listEbillsOld)) {//Includes the default Ebill
+				bool isChanged=false;
+				if(!ChangedElsewhereL.TrySave(this,() => isChanged=Ebills.Sync(_listEbills,_listEbillsOld),//Includes the default Ebill
+					(name,value) => name==nameof(Ebill.ClinicNum) && value!=null ? Clinics.GetAbbr((long)value) : null))
+				{
+					DataValid.SetInvalidAfterRefusal(InvalidType.Ebills);//accounts can be stored before the one that is refused
+					return false;
+				}
+				if(isChanged) {
 					DataValid.SetInvalid(InvalidType.Ebills);//Also updates cache.
 				}
 				_ebillSignIns.Save();
@@ -275,8 +282,32 @@ namespace OpenPmsDental {
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
+				DataValid.SetInvalidAfterRefusal(InvalidType.Ebills);
 				return false;
 			}
+		}
+
+		///<summary>The address of the service is changed: each stored sign-in that wasn't typed in this window is typed again. Null: Cancel.</summary>
+		private IReadOnlyList<EbillSignIn> AskSignIns() {
+			List<Ebill> listEbills=_ebillSignIns.GetNotTyped(_listEbills);
+			if(listEbills.Count>0) {
+				List<(string,bool)> listAsked=new List<(string,bool)>();
+				foreach(Ebill ebill in listEbills) {
+					string suffix=!PrefC.HasClinicsEnabled ? "" : " ("+(ebill.ClinicNum==0 ? Lan.g(this,"practice") : Clinics.GetAbbr(ebill.ClinicNum))+")";
+					listAsked.Add((Lan.g(this,"User Name")+suffix,false));
+					listAsked.Add((Lan.g(this,"Password")+suffix,true));
+				}
+				IReadOnlyList<string> listTyped=SetupListsL.TypeAgain(Lan.g(this,"The address of the statement service is changed. The stored sign-in is not sent to another server by itself: please type it again. It may be "
+					+"the same one."),listAsked);
+				if(listTyped==null) {
+					return null;
+				}
+				for(int i=0;i<listEbills.Count;i++) {
+					_ebillSignIns.SetTyped(listEbills[i],listTyped[2*i],listTyped[2*i+1]);
+				}
+				ShowSignIn(_eBillCur);
+			}
+			return _ebillSignIns.GetTypedOfKept();
 		}
 
 		private void textStatementURL_KeyUp(object sender,KeyEventArgs e) {
@@ -367,7 +398,7 @@ namespace OpenPmsDental {
 				{
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},AskSignIns)) {
 				return;
 			}
 			if(_isApiWay) {

@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 		private bool _isMedLabHL7DefEnabled;
 		///<summary>DefLink.FKey is ClinicNum to link to defs representing specialties for that clinic.</summary>
 		public List<DefLink> ListDefLinksSpecialties;
+		///<summary>As the window read them, for their save.</summary>
+		private List<DefLink> _listDefLinksSpecialtiesOld=new List<DefLink>();
 		///<summary>What Save leaves for SaveSpecialtiesAndPrefs: the clinic's own value, null for the practice's. Empty until then.</summary>
 		private readonly Dictionary<PrefName,string> _dictionaryPrefs=new Dictionary<PrefName,string>();
 		///<summary>List of clinics that will be used for validation. Hidden clinics and ClinicCur will not be present in this list. Some clinics in this list may not reflect what is in the cache or the database.</summary>
@@ -144,6 +146,7 @@ namespace OpenPmsDental {
 			}
 			ListDefLinksSpecialties=listSpecialtyDefNums?.ConvertAll(x => new DefLink { DefNum=x,FKey=ClinicCur.ClinicNum,LinkType=DefLinkType.ClinicSpecialty })
 				??DefLinks.GetDefLinksForClinicSpecialties(ClinicCur.ClinicNum);
+			_listDefLinksSpecialtiesOld=ListDefLinksSpecialties.ToList();
 			FillSpecialty();
 			comboRegion.Items.Clear();
 			comboRegion.Items.AddDefNone();
@@ -312,7 +315,7 @@ namespace OpenPmsDental {
 			ListDefLinksSpecialties.ForEach(x => x.FKey=clinicNum);
 			bool hasChanged=false;
 			SetupSaveL.TrySaveAfter(() => hasChanged=DefLinks.SetLinks(DefLinkType.ClinicSpecialty,clinicNum,ListDefLinksSpecialties.ConvertAll(x => x.DefNum),
-				DefLinks.GetDefLinksForClinicSpecialties(clinicNum)),Lan.g(this,"The clinic was saved, but its specialties were not changed."));
+				_listDefLinksSpecialtiesOld),Lan.g(this,"The clinic was saved, but its specialties were not changed."));
 			return hasChanged;
 		}
 

@@ -132,6 +132,7 @@ namespace ImagingDeviceManager.Journal {
 			listFields.Add(new SidecarField("DrainReason",drainReason.ToString()));
 			listFields.Add(new SidecarField("StopReason",stopReason.ToString()));
 			listFields.AddRange(record.GetMetadataFields());
+			listFields.AddRange(record.ListCaptureFields);
 			listFields.AddRange(CaptureRecord.GetImageFields(fileImage,dib,sha256));
 			return CaptureFiles.BuildSidecar(new[] {
 				"Capture quarantine: an image received after the series stopped, saved instead of being lost. The image file is the DIB the",

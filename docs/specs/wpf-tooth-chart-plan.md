@@ -438,7 +438,7 @@ text paint types and the extraction graphic; gallery G2 (its fourth version) wai
 has the details and launch check L-6 written for a person. In short:
 - The wrapper allows perio mode on `Wpf3D`. The scene builder draws the perio scene as DirectX's `DrawScenePerio` draws it (row PERIO-1 is
   od-unknown): each row's teeth in the perio light, then that row's decorations in the 2D layer in DirectX's order (millimetre lines,
-  mobility, furcations, probing bars, bleeding and suppuration droplets, GM, CAL and MGJ lines), then the centre line, the numbers 1-32 and
+  mobility, furcations, probing bars, bleeding and suppuration droplets ([larger and in two shapes](perio-marks.md) since 2026-12-31), GM, CAL and MGJ lines), then the centre line, the numbers 1-32 and
   the legend, in the nine perio colours with the two red limits.
 - Two Open Dental 24.4 changes: the implant rule stays in `FormPerioGraphical` (a removed implant is not passed), and with Perio Setup's
   Recession option on the legend says "Recession" unless the exam has hyperplasia (`ToothChartRelay.ApplyGraphicalPerioMode` passes the

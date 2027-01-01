@@ -91,6 +91,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrTriggers_FormClosing(object sender,FormClosingEventArgs e) {
+			if(ListEhrTriggers==null) {//they could not be read as the window opened: nobody has seen them, and nothing is recorded
+				return;
+			}
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.ClinicalInterventionRules;

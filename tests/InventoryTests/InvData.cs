@@ -61,7 +61,7 @@ namespace InventoryTests {
 				AbbrDesc="Inv"+n,ProcTime="/X/",TreatArea=TreatmentArea.Mouth });
 			Cache.Refresh(InvalidType.ProcCodes);
 			if(arrayMaterials.Length>0) {
-				SupplyProcCodes.SyncForCode(codeNum,arrayMaterials.Select(x => new SupplyProcCode { SupplyNum=x.Supply.SupplyNum,Quantity=x.Qty }).ToList());
+				SupplyProcCodes.SyncForCode(codeNum,arrayMaterials.Select(x => new SupplyProcCode { SupplyNum=x.Supply.SupplyNum,Quantity=x.Qty }).ToList(),new List<SupplyProcCode>());
 			}
 			return codeNum;
 		}

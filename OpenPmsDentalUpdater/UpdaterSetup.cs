@@ -23,7 +23,11 @@ namespace OpenPmsDentalUpdater {
 		///descriptor that lets Users query its status only.</summary>
 		void Register(string pathExe);
 		void Start();
+		///<summary>From now on Windows doesn't start the service by itself, until Register.</summary>
+		void SetStartManual();
 		void Delete();
+		///<summary>The program file that the registered service runs, "" when none is registered.</summary>
+		string GetPathExe();
 	}
 
 	public class ScServiceRegistrar:IServiceRegistrar {
@@ -49,7 +53,9 @@ namespace OpenPmsDentalUpdater {
 			}
 			using ServiceController serviceController=new ServiceController(ProgramNames.UpdaterServiceName);
 			if(serviceController.Status!=ServiceControllerStatus.Stopped) {
-				serviceController.Stop();
+				if(serviceController.Status!=ServiceControllerStatus.StopPending) {//it was told already: only wait
+					serviceController.Stop();
+				}
 				serviceController.WaitForStatus(ServiceControllerStatus.Stopped,TimeSpan.FromSeconds(60));
 			}
 		}
@@ -70,6 +76,9 @@ namespace OpenPmsDentalUpdater {
 
 		public void Start() {
 			using ServiceController serviceController=new ServiceController(ProgramNames.UpdaterServiceName);
+			if(serviceController.Status==ServiceControllerStatus.StopPending) {
+				serviceController.WaitForStatus(ServiceControllerStatus.Stopped,TimeSpan.FromSeconds(60));
+			}
 			if(serviceController.Status!=ServiceControllerStatus.Running) {
 				serviceController.Start();
 				serviceController.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(60));
@@ -81,6 +90,14 @@ namespace OpenPmsDentalUpdater {
 				Stop();
 				RunSc("delete",ProgramNames.UpdaterServiceName);
 			}
+		}
+
+		public void SetStartManual() {
+			RunSc("config",ProgramNames.UpdaterServiceName,"start=","demand");
+		}
+
+		public string GetPathExe() {
+			return IsRegistered() ? ProcessInspector.GetImagePath(ProgramNames.UpdaterServiceName) : "";
 		}
 
 		private void RunSc(params string[] arrayArgs) {
@@ -106,9 +123,15 @@ namespace OpenPmsDentalUpdater {
 		public const int EXIT_FILE_MISMATCH=11;
 		public const int EXIT_COPY_FAILED=12;
 		public const int EXIT_SERVICE_FAILED=13;
+		///<summary>Updater\ is a junction or a link.</summary>
+		public const int EXIT_UPDATER_IS_LINK=14;
 		public const int EXIT_NOT_TRUSTED=20;
 		public const int EXIT_NO_KEY=21;
 		public const int EXIT_NO_DATABASE=22;
+		///<summary>How long the install step waits for the files of the old service, and how often it looks. Windows calls a service stopped a moment before its process has ended.</summary>
+		public const int WAIT_FILES_MS=30000;
+		public const int WAIT_FILES_STEP_MS=250;
+		private const string NEW_SUFFIX=".new";
 
 		///<summary>The files Updater\ holds: the updater's own four and its number, and every runtime and native asset its .deps.json names (the runtime, CodeBase,
 		///DataConnectionBase and their packages), by file name. Throws InvalidDataException for a .deps.json this does not read.</summary>
@@ -184,10 +207,12 @@ namespace OpenPmsDentalUpdater {
 
 		///<summary>The install step: run from the program folder, as an administrator. Checks the folder, builds Updater\ from the updater's files
 		///and the files its .deps.json names (checked against the installed release manifest), registers and starts the service, makes the log
-		///folders, then the trust step when a key is published that it does not trust. Nothing is copied when Updater\ is current.</summary>
+		///folders, then the trust step when a key is published that it does not trust. Nothing is copied when Updater\ is current. While the old service still holds a file, it waits; when that takes too
+		///long, nothing is changed and the old service is started again. actionWait: milliseconds; the tests' clock.</summary>
 		public static int Install(string folderSource,string folderProgramFiles,IServiceRegistrar serviceRegistrar,Action<string> actionLog,
-			Func<int> funcTrust)
+			Func<int> funcTrust,Action<int>? actionWait=null)
 		{
+			actionWait??=System.Threading.Thread.Sleep;
 			if(!ProgramFolderRules.IsUnderProgramFiles(folderSource,folderProgramFiles)) {
 				actionLog("install: refused not-under-program-files");
 				return EXIT_NOT_UNDER_PROGRAM_FILES;
@@ -209,25 +234,33 @@ namespace OpenPmsDentalUpdater {
 			try {
 				bool isRegistered=serviceRegistrar.IsRegistered();
 				if(!isRegistered || !IsCurrent(folderSource,folderUpdater,listFiles)) {
-					serviceRegistrar.Stop();
+					if(!TryStop(serviceRegistrar,actionLog)) {
+						StartOldService(isRegistered,"",serviceRegistrar,actionLog);
+						return EXIT_SERVICE_FAILED;
+					}
 					DirectoryInfo directoryInfoUpdater=new DirectoryInfo(folderUpdater);
 					if(directoryInfoUpdater.Exists && directoryInfoUpdater.Attributes.HasFlag(FileAttributes.ReparsePoint)) {
 						actionLog("install: refused, Updater is a reparse point");
-						return EXIT_NOT_UNDER_PROGRAM_FILES;
+						StartOldService(isRegistered,"",serviceRegistrar,actionLog);
+						return EXIT_UPDATER_IS_LINK;
+					}
+					string? fileMissing=listFiles.FirstOrDefault(x => !File.Exists(Path.Combine(folderSource,x)));
+					if(fileMissing!=null) {
+						actionLog("install: "+fileMissing+" is missing from the program folder");
+						StartOldService(isRegistered,"",serviceRegistrar,actionLog);
+						return EXIT_FILE_MISMATCH;
 					}
 					Directory.CreateDirectory(folderUpdater);
-					foreach(string pathOld in Directory.GetFiles(folderUpdater)) {
-						if(!listFiles.Contains(Path.GetFileName(pathOld),StringComparer.OrdinalIgnoreCase)) {
-							File.Delete(pathOld);
+					Action actionBeforeChange=() => {
+						if(isRegistered) {
+							serviceRegistrar.SetStartManual();//else Windows would start files of two versions, as LocalSystem, after a change that broke off
 						}
-					}
-					foreach(string fileName in listFiles) {
-						string pathSource=Path.Combine(folderSource,fileName);
-						if(!File.Exists(pathSource)) {
-							actionLog("install: "+fileName+" is missing from the program folder");
-							return EXIT_FILE_MISMATCH;
+					};
+					if(!TryReplaceFiles(folderSource,folderUpdater,listFiles,actionLog,actionWait,actionBeforeChange,out bool isChanged)) {
+						if(!isChanged) {//all files are the old service's still
+							StartOldService(isRegistered,serviceRegistrar.GetPathExe(),serviceRegistrar,actionLog);
 						}
-						File.Copy(pathSource,Path.Combine(folderUpdater,fileName),true);
+						return EXIT_COPY_FAILED;
 					}
 					actionLog("install: Updater holds "+listFiles.Count.ToString(CultureInfo.InvariantCulture)+" files");
 				}
@@ -243,6 +276,145 @@ namespace OpenPmsDentalUpdater {
 				return EXIT_SERVICE_FAILED;
 			}
 			return funcTrust();
+		}
+
+		///<summary>False when the service doesn't stop, also after it was waited for twice.</summary>
+		private static bool TryStop(IServiceRegistrar serviceRegistrar,Action<string> actionLog) {
+			for(int i=0;i<2;i++) {
+				try {
+					serviceRegistrar.Stop();
+					return true;
+				}
+				catch(Exception ex) when(ex is InvalidOperationException || ex is Win32Exception || ex is System.ServiceProcess.TimeoutException) {
+					actionLog("install: the service does not stop ("+ex.GetType().Name+")");
+				}
+			}
+			return false;
+		}
+
+		///<summary>Replaces the files of Updater\: first all new ones are written beside the old, then, when no old one is held any more, each takes its place. False when that is not possible; isChanged: whether
+		///a file was replaced by then.</summary>
+		private static bool TryReplaceFiles(string folderSource,string folderUpdater,List<string> listFiles,Action<string> actionLog,Action<int> actionWait,Action actionBeforeChange,out bool isChanged) {
+			isChanged=false;
+			try {
+				foreach(string fileName in listFiles) {
+					File.Copy(Path.Combine(folderSource,fileName),Path.Combine(folderUpdater,fileName+NEW_SUFFIX),true);
+				}
+				int msWaited=0;
+				while(true) {
+					string fileHeld=listFiles.FirstOrDefault(x => IsHeld(Path.Combine(folderUpdater,x)))??"";
+					if(fileHeld=="") {
+						break;
+					}
+					if(msWaited>=WAIT_FILES_MS) {
+						actionLog("install: "+fileHeld+" in Updater is still in use after "+(msWaited/1000).ToString(CultureInfo.InvariantCulture)+" seconds; the updater stays as it was");
+						DeleteNewFiles(folderUpdater,actionLog);
+						return false;
+					}
+					actionWait(WAIT_FILES_STEP_MS);
+					msWaited+=WAIT_FILES_STEP_MS;
+				}
+				if(msWaited>0) {
+					actionLog("install: waited "+msWaited.ToString(CultureInfo.InvariantCulture)+" ms for the old updater's files");
+				}
+				actionBeforeChange();
+				foreach(string fileName in listFiles) {
+					string pathUpdater=Path.Combine(folderUpdater,fileName);
+					for(msWaited=0;;msWaited+=WAIT_FILES_STEP_MS) {
+						try {
+							File.Move(pathUpdater+NEW_SUFFIX,pathUpdater,overwrite:true);
+							isChanged=true;
+							break;
+						}
+						catch(Exception ex) when((ex is IOException || ex is UnauthorizedAccessException) && msWaited<WAIT_FILES_MS) {
+							actionWait(WAIT_FILES_STEP_MS);//a scanner that looks at the new file, for example
+						}
+					}
+				}
+				foreach(string pathOld in Directory.GetFiles(folderUpdater)) {
+					if(listFiles.Contains(Path.GetFileName(pathOld),StringComparer.OrdinalIgnoreCase)) {
+						continue;
+					}
+					try {
+						File.Delete(pathOld);
+					}
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						actionLog("install: "+Path.GetFileName(pathOld)+" of an older updater is left in Updater ("+ex.GetType().Name+")");//no part of this one, which is whole
+					}
+				}
+				return true;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is Win32Exception) {
+				actionLog("install: copying failed ("+ex.GetType().Name+")");
+				if(isChanged) {
+					actionLog("install: Updater holds files of two versions, so the service is not started; run the install step again");
+				}
+				else {
+					DeleteNewFiles(folderUpdater,actionLog);
+				}
+				return false;
+			}
+		}
+
+		///<summary>True when a program still has the file open or loaded.</summary>
+		private static bool IsHeld(string path) {
+			if(!File.Exists(path)) {
+				return false;
+			}
+			try {
+				using FileStream fileStream=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+				return false;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return true;
+			}
+		}
+
+		private static void DeleteNewFiles(string folderUpdater,Action<string> actionLog) {
+			try {
+				foreach(string path in Directory.GetFiles(folderUpdater,"*"+NEW_SUFFIX)) {
+					File.Delete(path);
+				}
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				actionLog("install: new files are left in Updater ("+ex.GetType().Name+")");//the next install step takes them away
+			}
+		}
+
+		///<summary>The service as it was before the install step: its files are unchanged. pathExe: its program file when its start type may have been changed meanwhile, else "".</summary>
+		private static void StartOldService(bool isRegistered,string pathExe,IServiceRegistrar serviceRegistrar,Action<string> actionLog) {
+			if(!isRegistered) {
+				return;
+			}
+			try {
+				if(pathExe!="") {
+					serviceRegistrar.Register(pathExe);
+				}
+				serviceRegistrar.Start();
+				actionLog("install: the service as it was before runs again");
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is Win32Exception || ex is System.ServiceProcess.TimeoutException) {
+				actionLog("install: the service as it was before could not be started ("+ex.GetType().Name+")");
+			}
+		}
+
+		///<summary>The uninstall step, run from the program folder: takes away the service and the key it trusts, but only when the service is this folder's. The service of another installation on the same
+		///computer, and its key, stay.</summary>
+		public static int Uninstall(string folderProgram,IServiceRegistrar serviceRegistrar,ITrustedKeyStore trustedKeyStore,Action<string> actionLog) {
+			try {
+				string pathExe=serviceRegistrar.GetPathExe();
+				string pathOwn=Path.Combine(folderProgram.TrimEnd('\\'),ProgramNames.UpdaterFolderName,ProgramNames.UpdaterExeFileName);
+				if(pathExe!="" && !pathExe.Equals(pathOwn,StringComparison.OrdinalIgnoreCase)) {
+					actionLog("uninstall: the service belongs to another folder, so it and the key it trusts stay");
+					return EXIT_OK;
+				}
+				serviceRegistrar.Delete();
+			}
+			catch(Exception ex) when(ex is InvalidOperationException || ex is Win32Exception || ex is System.ServiceProcess.TimeoutException) {
+				actionLog("uninstall: "+ex.GetType().Name);
+			}
+			trustedKeyStore.Clear();
+			return EXIT_OK;
 		}
 
 		///<summary>The log folders: the shared Logger folder opens to the Users group (UPDATE-CHECK section 7, on computers installed before), and
@@ -275,7 +447,7 @@ namespace OpenPmsDentalUpdater {
 		{
 			if(updaterDatabase==null) {
 				actionLog("trust: no database");
-				actionTell("The updater could not read the database, so no release key was trusted.");
+				actionTell("The updater got no answer from the OpenPMS API or the database, so no release key was trusted.");
 				return EXIT_NO_DATABASE;
 			}
 			ReleaseKeyRow? releaseKeyRow;
@@ -284,7 +456,7 @@ namespace OpenPmsDentalUpdater {
 			}
 			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is InvalidOperationException) {
 				actionLog("trust: the database could not be read ("+ex.GetType().Name+")");
-				actionTell("The updater could not read the database, so no release key was trusted.");
+				actionTell("The updater got no answer from the OpenPMS API or the database, so no release key was trusted.");
 				return EXIT_NO_DATABASE;
 			}
 			if(releaseKeyRow==null) {

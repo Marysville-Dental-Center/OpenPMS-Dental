@@ -199,6 +199,10 @@ namespace OpenPmsDentalBusiness{
 				//Not forcing a new attach and one already exists.
 				return;
 			}
+			//Read through the API, the window has no attaches (listAttaches is empty), and the API says that the claim is matched. Matching it again would take the claims that were split off from it off the ERA.
+			if(!isNewAttachNeeded && claimPaid.StateOfApi!=null && claimPaid.IsAttachedToClaim && claimPaid.ClaimNum==claimNum) {
+				return;
+			}
 			if(Api.ApiClaims.IsClaimsAreaServed()) {
 				//CLAIMS-MOVE-6: through attachEraClaim; the lists in memory as below. The claimprocs' ERA link and the payer claim number below are
 				//the API's to keep, and the identifier of a claim the user picked by hand goes with the match (G16 of docs/specs/claims-move-program.md).

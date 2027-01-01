@@ -300,6 +300,140 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages[0],"has taken control");
 		}
 
+		///<summary>ALT+S with the cell still being typed in: it was lost, and the window closed as if nothing had been changed.</summary>
+		[TestMethod]
+		public void TheCellTypedLast_IsSaved_WithAltS() {
+			using Rig rig=new Rig(isApi:true);
+			InChart(form => {
+				GridOD gridMain=WindowRig.Get<GridOD>(form,"gridMain");
+				int col=gridMain.Columns.ToList().FindIndex(x => (string)x.Tag=="Wire");
+				WindowRig.PressAlt(WindowRig.TypeInCell(gridMain,col,0,"20 SS"),'s');
+				WaitUntil(() => rig.BodySaved!=null,"the save");
+				StringAssert.Contains(rig.BodySaved!.ToJsonString(),"20 SS");
+			});
+		}
+
+		///<summary>Every save of the chart gets this answer: 503 when the server is away, 403 when it refuses.</summary>
+		private static void AnswerSaves(Rig rig,int status) {
+			Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit!.Server.FuncRaw;
+			rig.Kit.Server.FuncRaw=x => x.Method=="GET" || !x.PathAndQuery.Contains("/orthocharts",StringComparison.Ordinal) ? funcRaw?.Invoke(x) : new FakeRawAnswer { Status=status,
+				ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now\",\"status\":"+status+"}") };
+		}
+
+		private static void CloseByForce(FormOrthoChart form) {
+			WindowRig.Set(form,"_orthoChartCloseKind",OrthoChartCloseKind.Forced);
+			form.Close();
+			Assert.IsFalse(form.Visible);
+		}
+
+		///<summary>TYPED-TEXT: the program logs off by itself and the save gets no answer, or is refused. A message stood on the screen, and the values went with the window. Now nothing stands there, and whoever
+		///was signed in reads them at the next sign-in: what they changed and nothing else.</summary>
+		[TestMethod]
+		[DataRow(503)]
+		[DataRow(403)]
+		public void ValuesThatWereNotSaved_WaitForTheirUser_WhenTheProgramLogsOff(int status) {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			Userod userod=Security.CurUser;
+			try {
+				using Rig rig=new Rig(isApi:true);
+				userod=Security.CurUser;
+				List<string> listMessages=InChart(form => {
+					TypeWire(form,"20 SS");
+					AnswerSaves(rig,status);
+					PatientNoteL.IsLogOffForced=true;
+					CloseByForce(form);
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+				Assert.AreEqual(0,listTold.Count);
+				Userod userodOther=userod.Copy();
+				userodOther.UserNum=userod.UserNum+500;
+				Security.CurUser=userodOther;
+				PatientNoteL.TellWaiting();
+				Assert.AreEqual(0,listTold.Count,"Nobody else's.");
+				Security.CurUser=userod;
+				PatientNoteL.TellWaiting();
+				string text=listTold.Single();
+				StringAssert.Contains(text,DateTime.Today.AddDays(-40).ToShortDateString()+", Wire: 20 SS");
+				Assert.IsFalse(text.Contains("16 SS") || text.Contains("Hygiene"),"Not changed: "+text);
+				Assert.AreEqual(status==503,text.Contains("may have been saved"),text);
+				Assert.AreEqual(status==403,text.Contains("were not saved"),text);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+				Security.CurUser=userod;
+			}
+		}
+
+		///<summary>A value still being typed is ended by the closing, and what that has to say (no permission for the row, a lost signature) stood on the screen. It waits as the values do.</summary>
+		[TestMethod]
+		public void WhatTheEndOfAnEditHasToSay_WaitsToo() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				using Rig rig=new Rig(isApi:true);
+				List<string> listMessages=InChart(form => {
+					void Say(string text) => form.GetType().GetMethod("SayOrKeep",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,new object[] { text });
+					Say("Said at once.");
+					PatientNoteL.IsLogOffForced=true;
+					Say("Said later.");
+				});
+				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"Said at once.");
+				Assert.AreEqual(0,listTold.Count);
+				PatientNoteL.TellWaiting();
+				StringAssert.Contains(listTold.Single(),"Said later.");
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
+		[TestMethod]
+		public void WithNothingChanged_TheProgramsLogOff_KeepsNothing() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				using Rig rig=new Rig(isApi:true);
+				List<string> listMessages=InChart(form => {
+					AnswerSaves(rig,503);
+					PatientNoteL.IsLogOffForced=true;
+					CloseByForce(form);
+				});
+				PatientNoteL.TellWaiting();
+				Assert.AreEqual(0,listMessages.Count+listTold.Count,string.Join(" | ",listMessages.Concat(listTold)));
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
+		[TestMethod]
+		public void AChartTakenByAnother_WithTheServerAway_ShowsWhatWasTyped_Once() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				using Rig rig=new Rig(isApi:true);
+				List<string> listMessages=InChart(form => {
+					TypeWire(form,"20 SS");
+					AnswerSaves(rig,503);
+					rig.Stored.UserNum=USER_OTHER;
+					rig.Happens("patientnote.updated",_patient.PatNum);
+					WaitUntil(() => listTold.Count>0,"the values");
+					CloseByForce(form);
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listTold.Single(),"Another user just took control.");
+				StringAssert.Contains(listTold[0],"Wire: 20 SS");
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void APatientWhoIsMerged_ClosesTheChart() {
 			using Rig rig=new Rig(isApi:true);

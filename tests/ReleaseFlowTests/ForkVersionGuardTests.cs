@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 
@@ -273,6 +274,34 @@ namespace ReleaseFlowTests {
 			Assert.IsTrue(ForkVersions.CompareReleaseVersions("0.1","0.0")>0);
 			Assert.IsTrue(ForkVersions.CompareReleaseVersions("0.0","0.0.1")<0);
 			Assert.AreEqual(0,ForkVersions.CompareReleaseVersions("0.0","0.0.0.0"));
+		}
+
+		///<summary>A release's number has two or three parts wherever it is stored (the manifest, the marker, the update history), as four are Open Dental's there; and it is higher than each before.</summary>
+		[TestMethod]
+		public void TheReleasesNumber_HasTwoOrThreeParts_WhereverItIsStored_AndIsComparedByItsValue() {
+			string versionProgram=ForkVersions.GetReleaseVersion(typeof(ForkVersions).Assembly);
+			StringAssert.Matches(versionProgram,new Regex(@"^\d+\.\d+(\.[1-9]\d*)?$"),"One form for each release: 1.0, never 1.0.0 beside it.");
+			string buildIdBefore=new string('a',64);
+			string buildId=new string('b',64);
+			string versionBefore="0.5.3";
+			foreach(string version in new[] { "1.0","1.0.1","1.0.2","1.0.3","1.0.4" }) {
+				ReleaseManifest releaseManifest=new ReleaseManifest { ReleaseVersion=version,BuildId=buildId };
+				StringAssert.Contains(releaseManifest.Serialize(),"\nReleaseVersion="+version+"\n");
+				ReleaseIdentity releaseIdentity=new ReleaseIdentity { ReleaseVersion=version,BuildId=buildId };
+				Assert.AreEqual(version+"+"+buildId,ForkReleases.FormatProgramVersion(releaseIdentity));
+				Assert.AreEqual(version,ForkReleases.ParseProgramVersion(ForkReleases.FormatProgramVersion(releaseIdentity)).ReleaseVersion);
+				Assert.AreEqual(version,new UpdateHistory(version).ProgramVersion);
+				Assert.IsTrue(ForkReleases.IsKnownNewer(releaseManifest,new ReleaseIdentity { ReleaseVersion=versionBefore,BuildId=buildIdBefore }),version);
+				Assert.IsFalse(ForkReleases.IsKnownNewer(new ReleaseManifest { ReleaseVersion=versionBefore,BuildId=buildIdBefore },releaseIdentity),version);
+				versionBefore=version;
+			}
+			Assert.AreEqual(0,ForkVersions.CompareReleaseVersions("1.0","1.0.0"),"A part that is missing is 0.");
+			//When Open Dental's versions came: a release of this program is none of them.
+			DateTime dateTimeOpenDental=new DateTime(2026,1,5,8,0,0);
+			List<UpdateHistory> listUpdateHistories=new List<UpdateHistory> { new UpdateHistory("0.5.3"),new UpdateHistory("1.0") };
+			Assert.AreEqual(new DateTime(1,1,1),UpdateHistories.GetDateForVersion(new Version(17,1,0,0),listUpdateHistories));
+			listUpdateHistories.Add(new UpdateHistory("24.3.63.0") { DateTimeUpdated=dateTimeOpenDental });
+			Assert.AreEqual(dateTimeOpenDental,UpdateHistories.GetDateForVersion(new Version(17,1,0,0),listUpdateHistories));
 		}
 
 		[TestMethod]

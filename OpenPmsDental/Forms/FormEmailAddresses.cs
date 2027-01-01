@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 			else {
 				using FormEmailAddressEdit formEmailAddressEdit=new FormEmailAddressEdit(selectedAddress,isOpenedFromEmailSetup:true);
 				formEmailAddressEdit.ShowDialog();
-				if(formEmailAddressEdit.DialogResult==DialogResult.OK) {
+				if(formEmailAddressEdit.DialogResult==DialogResult.OK || formEmailAddressEdit.IsStored) {
 					IsChanged=true;
 					FillGrid();
 				}
@@ -152,7 +152,7 @@ namespace OpenPmsDental {
 		private void butAdd_Click(object sender,EventArgs e) {
 			using FormEmailAddressEdit formEmailAddressEdit=new FormEmailAddressEdit(userNum:0,isOpenedFromEmailSetup:true);
 			formEmailAddressEdit.ShowDialog();
-			if(formEmailAddressEdit.DialogResult==DialogResult.OK) {
+			if(formEmailAddressEdit.DialogResult==DialogResult.OK || formEmailAddressEdit.IsStored) {
 				FillGrid();
 				IsChanged=true;
 			}

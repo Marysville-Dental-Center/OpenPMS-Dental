@@ -54,7 +54,7 @@ namespace CodeBase.Controls {
 		///it, count it as told.</summary>
 		private bool _isStartFailureTold=false;
 		///<summary>True once a WebView2 Runtime that would not start was shown to the user in this program session, so the message shows once: the
-		///inbox's two previews and every wiki window would otherwise each show it. Locked by _lockStartFailure.</summary>
+		///inbox's two previews would otherwise each show it. Locked by _lockStartFailure.</summary>
 		private static bool _isStartFailureShown=false;
 		private static object _lockStartFailure=new object();
 		///<summary>Whether the WebView2 Runtime is installed, as Init checks it (IsRuntimeAvailable). LibWebTests replaces it.</summary>
@@ -519,7 +519,7 @@ namespace CodeBase.Controls {
 			CoreWebView2.Navigate(path);
 		}
 
-		///<summary>Shows html that the program generated or received (a wiki page, an email, a report) from memory: nothing of it is written to disk.
+		///<summary>Shows html that the program generated or received (an email, a report) from memory: nothing of it is written to disk.
 		///The page gets a file: address in a folder of its own that is never created (WebView2PageStore), and the control answers the browser's
 		///requests for it, and for the files in its folder, from memory. So the page can show the local images such html refers to (file paths),
 		///which a page from a string cannot, and dictFiles gives the files a relative path in the html names (an email's images, by file name).

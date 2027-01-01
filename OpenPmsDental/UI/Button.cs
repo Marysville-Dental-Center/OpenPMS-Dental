@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
 
@@ -9,7 +10,7 @@ namespace OpenPmsDental.UI {
 	//Jordan is the only one allowed to edit this file.
 
 	///<summary>Custom button used extensively throughout OD. Typically shows an image and text.  Image is usually 22x22.  Height is usually 24.</summary>
-	public partial class Button : System.Windows.Forms.Button {
+	public partial class Button : System.Windows.Forms.Button,IButtonControl {
 		#region Fields - Public
 		///<summary>Just holds the scaling factor.</summary>
 		public LayoutManagerForms LayoutManager=new LayoutManagerForms();
@@ -286,6 +287,192 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 		#endregion Methods - Override On...
+
+		#region Methods - Keys
+		//WinForms clicks a button by a key and leaves the focus in the box where it is. A box or a grid's cell that is taken over when it is left (Leave, LostFocus, CellLeave) never was, and the
+		//amount typed last was lost without a word. So the button takes the focus first, as when it is clicked with the mouse, and gives it back when the window stays open. It must not keep it: on a
+		//button a plain letter is an access key too (D deletes), and ALT and the same letter goes on to the next button that has it.
+
+		///<summary>A message came up as this was left, and with this text in it: the next press clicks, though the message may come again.</summary>
+		private Control _controlAsked;
+		private string _textAsked;
+		///<summary>The cell and its row, when it was left in a grid: the same wrong text in another cell has a message of its own to be read.</summary>
+		private Point _pointCellAsked;
+		private GridRow _gridRowAsked;
+
+		///<summary>ALT and the button's letter.</summary>
+		protected override bool ProcessMnemonic(char charCode) {
+			if(!UseMnemonic || !CanSelect || !IsMnemonic(charCode,Text)) {
+				return base.ProcessMnemonic(charCode);
+			}
+			ClickByKey();
+			return true;
+		}
+
+		///<summary>Enter, for the window's AcceptButton. Escape (its CancelButton) only closes, and takes nothing over.</summary>
+		void IButtonControl.PerformClick() {
+			if(ReferenceEquals(FindForm()?.AcceptButton,this)) {
+				ClickByKey();
+				return;
+			}
+			PerformClick();
+		}
+
+		private void ClickByKey() {
+			Form form=FindForm();
+			Control control=form==null ? null : GetActiveControl(form);
+			if(Focused || !CanFocus || control==null) {
+				PerformClick();
+				return;
+			}
+			GridOD gridOD=control.Parent as GridOD;//the box of its cell
+			Point pointCell=gridOD?.SelectedCell??Point.Empty;
+			GridRow gridRowLeft=GetRow(gridOD,pointCell);
+			int selectionStart=0;
+			int selectionLength=0;
+			if(control is TextBoxBase textBoxBase) {
+				selectionStart=textBoxBase.SelectionStart;
+				selectionLength=textBoxBase.SelectionLength;
+			}
+			else if(control is System.Windows.Forms.ComboBox comboBox && comboBox.DropDownStyle!=ComboBoxStyle.DropDownList) {//one to type in
+				selectionStart=comboBox.SelectionStart;
+				selectionLength=comboBox.SelectionLength;
+			}
+			Control controlAsked=(Control)gridOD??control;
+			bool isAskedBefore=_controlAsked==controlAsked && _textAsked==control.Text && (gridOD==null || (_pointCellAsked==pointCell && IsSameRow(_gridRowAsked,gridRowLeft)));
+			_controlAsked=null;
+			_textAsked=null;
+			_gridRowAsked=null;
+			bool isMessageShown=TakeFocus(form,control);
+			bool isKept=!Focused && GetActiveControl(form)==control;
+			if(isKept) {
+				return;//the box did not let go
+			}
+			GridRow gridRow=FindRow(gridOD,gridRowLeft,ref pointCell);//as leaving the cell has left the grid
+			if(!isMessageShown || isAskedBefore) {//else somebody has to read the message first: the mouse's click is lost then too
+				PerformClick();
+				GiveFocusBack(form,control,gridOD,pointCell,gridRow,selectionStart,selectionLength);
+				return;
+			}
+			GiveFocusBack(form,control,gridOD,pointCell,gridRow,selectionStart,selectionLength);
+			_controlAsked=controlAsked;
+			_textAsked=GetActiveControl(form)?.Text;
+			_pointCellAsked=gridOD?.SelectedCell??Point.Empty;
+			_gridRowAsked=GetRow(gridOD,_pointCellAsked);
+		}
+
+		///<summary>The row that somebody was typing in, after its cell was left. Some lists are filled anew by that (Supplies, Count Supplies), and another item can stand in its place: then it is looked for by its
+		///Tag, and pointCell is where it is now. Null when it is not there, or cannot be told from others.</summary>
+		private static GridRow FindRow(GridOD gridOD,GridRow gridRowLeft,ref Point pointCell) {
+			GridRow gridRowThere=GetRow(gridOD,pointCell);
+			if(gridRowLeft==null || IsSameRow(gridRowLeft,gridRowThere)) {
+				return gridRowLeft==null ? null : gridRowThere;
+			}
+			int indexFound=-1;
+			for(int i=0;i<gridOD.ListGridRows.Count;i++) {
+				if(!IsSameRow(gridRowLeft,gridOD.ListGridRows[i])) {
+					continue;
+				}
+				if(indexFound!=-1) {
+					return null;
+				}
+				indexFound=i;
+			}
+			if(indexFound==-1) {
+				return null;
+			}
+			pointCell.Y=indexFound;
+			return gridOD.ListGridRows[indexFound];
+		}
+
+		///<summary>The row itself, or one made anew for the same item: with the same Tag, or a Tag of the same record of the database.</summary>
+		private static bool IsSameRow(GridRow gridRow1,GridRow gridRow2) {
+			if(gridRow1==null || gridRow2==null) {
+				return false;
+			}
+			if(gridRow1==gridRow2) {
+				return true;
+			}
+			if(gridRow1.Tag==null || gridRow2.Tag==null) {
+				return false;
+			}
+			if(gridRow1.Tag.Equals(gridRow2.Tag)) {
+				return true;
+			}
+			long key=GetKey(gridRow1.Tag);
+			return key!=0 && gridRow1.Tag.GetType()==gridRow2.Tag.GetType() && key==GetKey(gridRow2.Tag);
+		}
+
+		///<summary>0 for what is no record, or a new one.</summary>
+		private static long GetKey(object tag) {
+			if(!(tag is OpenPmsDentalBusiness.TableBase)) {
+				return 0;
+			}
+			FieldInfo fieldInfo=Array.Find(tag.GetType().GetFields(),x => x.GetCustomAttribute<OpenPmsDentalBusiness.CrudColumnAttribute>()?.IsPriKey==true);
+			return fieldInfo?.GetValue(tag) is long key ? key : 0;
+		}
+
+		private static GridRow GetRow(GridOD gridOD,Point pointCell) {
+			return gridOD==null || pointCell.Y<0 || pointCell.Y>=gridOD.ListGridRows.Count ? null : gridOD.ListGridRows[pointCell.Y];
+		}
+
+		private static Control GetActiveControl(Form form) {
+			Control control=form.ActiveControl;
+			while(control is ContainerControl containerControl && containerControl.ActiveControl!=null) {
+				control=containerControl.ActiveControl;
+			}
+			return control;
+		}
+
+		///<summary>True when leaving the box brought up a message or a question.</summary>
+		private bool TakeFocus(Form form,Control control) {
+			bool isMessageShown=false;
+			EventHandler eventHandler=(sender,e) => isMessageShown=true;
+			form.Deactivate+=eventHandler;
+			try {
+				Focus();
+				if(!Focused && !isMessageShown && (control.IsDisposed || !control.CanSelect)) {
+					Focus();//A grid's edit box, and a sheet's, goes away as it is left, and WinForms gives the focus to its neighbour meanwhile.
+				}
+			}
+			finally {
+				form.Deactivate-=eventHandler;
+			}
+			return isMessageShown;
+		}
+
+		///<summary>To the box where somebody was typing, with the cursor where it was. Not when the window closes, or when the click has put the focus somewhere itself.</summary>
+		private void GiveFocusBack(Form form,Control control,GridOD gridOD,Point pointCell,GridRow gridRow,int selectionStart,int selectionLength) {
+			if(IsDisposed || form.IsDisposed || !form.Visible || form.DialogResult!=DialogResult.None) {
+				return;
+			}
+			if(!Focused && (gridOD==null || GetActiveControl(form)!=gridOD)) {
+				return;
+			}
+			if(control.IsDisposed || !control.CanSelect) {
+				if(gridOD==null || gridOD.IsDisposed || !gridOD.CanSelect) {
+					return;
+				}
+				//Only the row that somebody was typing in. After a click that filled the grid anew, or took the row away, another one stands there, and opening a cell can enter something by itself: the payments
+				//of a claim that are typed into its list.
+				if(gridRow==null || GetRow(gridOD,pointCell)!=gridRow || !gridOD.EditCellAgain(pointCell,selectionStart,selectionLength)) {
+					gridOD.Focus();
+				}
+				return;
+			}
+			TextBoxBase textBoxBase=control as TextBoxBase;
+			if(textBoxBase!=null) {
+				selectionStart=textBoxBase.SelectionStart;//as the click left it: a wrong password can be selected by now
+				selectionLength=textBoxBase.SelectionLength;
+			}
+			control.Focus();
+			//Some boxes select all their text as they get the focus.
+			textBoxBase?.Select(selectionStart,selectionLength);
+			if(control is System.Windows.Forms.ComboBox comboBox && comboBox.DropDownStyle!=ComboBoxStyle.DropDownList) {//it forgets its cursor as it is left
+				comboBox.Select(selectionStart,selectionLength);
+			}
+		}
+		#endregion Methods - Keys
 
 		#region Method - OnPaint
 		///<summary>Section 3.6: flat SurfaceRaised with a 1 px Stroke border and 4 px corners, ButtonHover on hover, ButtonPressed pressed; the form's

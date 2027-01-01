@@ -2,7 +2,7 @@
 // treatment-planned procedure's predetermination state as the OpenPMS API keeps it (PredetClient, read on a worker thread); a click or Space records
 // the provider's decision through the API (permission PredeterminationDecide); after the quiet time, or at once when the provider moves to another
 // patient or leaves the module, the program makes and sends the preauthorization (PredetPreAuths). Sent cells offer Withdraw, which files a task.
-// Without an API address the column is hidden and the module is Open Dental's. ControlTreat.cs only gains the calls marked PREDET-2.
+// ControlTreat.cs only gains the calls marked PREDET-2.
 // Section 8 (F7): a procedure only declined treatment options hold shows "Declined <date>" read-only and is never made or sent.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -21,7 +21,7 @@ using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public partial class ControlTreat {
-		///<summary>The states of PatientCur as last read; null while not read (or no API address).</summary>
+		///<summary>The states of PatientCur as last read; null while not read.</summary>
 		private PredetRead? _predetRead;
 		///<summary>The patient whose states are being read, 0 for none.</summary>
 		private long _predetPatNumReading;
@@ -76,14 +76,7 @@ namespace OpenPmsDental {
 			_predetRead=null;
 		}
 
-		///<summary>From FillMainDisplay: the column shows only when this computer has an OpenPMS API address.</summary>
-		private void PredetFilterDisplayFields(List<DisplayField> listDisplayFields) {
-			if(ApiConnection.GetAddress()==null) {
-				listDisplayFields.RemoveAll(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Predet);
-			}
-		}
-
-		///<summary>The states of the patient on screen, or null while not read or when there is no API address.</summary>
+		///<summary>The states of the patient on screen, or null while not read.</summary>
 		private PredetRead? GetPredetReadForPatient() {
 			if(PatientCur==null || _predetRead==null || _predetRead.PatNum!=PatientCur.PatNum) {
 				return null;
@@ -103,7 +96,7 @@ namespace OpenPmsDental {
 			}
 			string titleNote="";
 			try {
-				if(PatientCur==null || ApiConnection.GetAddress()==null) {
+				if(PatientCur==null) {
 					return;
 				}
 				_idxPredetColumn=GetPredetColumn();
@@ -291,10 +284,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<long> listProcNumsLapsed=listCells.Where(x => x.Kind==PredetCellKind.Lapsed && listProcNums.Contains(x.ProcNum)).Select(x => x.ProcNum).ToList();
-			PredetClient? predetClient=PredetL.CreateClient();
-			if(predetClient==null) {
-				return;
-			}
+			PredetClient predetClient=PredetL.CreateClient();
 			string idempotencyKey=PredetClient.MakeIdempotencyKey(patNum,listProcNums,decision,DateTimeOffset.Now);
 			List<WorkflowPredetermination> listStates;
 			try {
@@ -373,10 +363,7 @@ namespace OpenPmsDental {
 			}
 			_predetPatNumRanLast=patNum;
 			try {
-				PredetClient? predetClient=PredetL.CreateClient();
-				if(predetClient==null) {
-					return;
-				}
+				PredetClient predetClient=PredetL.CreateClient();
 				List<long> listProcNumsRenewed=_hashSetPredetRenewed.ToList();
 				PredetRunResult predetRunResult=await Task.Run(() => PredetPreAuths.RunAndReport(predetClient,patNum,listProcNumsRenewed,DateTimeOffset.Now));
 				if(predetRunResult.ListNotSent.Count==0) {

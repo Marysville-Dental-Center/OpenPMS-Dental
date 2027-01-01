@@ -112,14 +112,15 @@ namespace OpenPmsDentalBusiness{
 			return Crud.RecallTypeCrud.Insert(recallType);
 		}
 
-		///<summary>SP-RECALL: through the OpenPMS API (updateRecallType), which writes the security log entry and the refresh signal.</summary>
-		public static void Update(RecallType recallType) {
+		///<summary>SP-RECALL: through the OpenPMS API (updateRecallType), which writes the security log entry and the refresh signal.
+		///recallTypeOld: the type as the window read it. Only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(RecallType recallType,RecallType recallTypeOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallType);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallType,recallTypeOld);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
-				Api.ApiRecalls.UpdateType(recallType);
+				Api.ApiRecalls.UpdateType(recallType,recallTypeOld);
 				return;
 			}
 			Crud.RecallTypeCrud.Update(recallType);

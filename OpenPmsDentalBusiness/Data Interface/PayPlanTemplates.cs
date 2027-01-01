@@ -47,14 +47,14 @@ namespace OpenPmsDentalBusiness{
 			}
 			return Crud.PayPlanTemplateCrud.Insert(payPlanTemplate);
 		}
-		///<summary></summary>
-		public static void Update(PayPlanTemplate payPlanTemplate) {
+		///<summary>payPlanTemplateOld: as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(PayPlanTemplate payPlanTemplate,PayPlanTemplate payPlanTemplateOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanTemplate);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),payPlanTemplate,payPlanTemplateOld);
 				return;
 			}
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
-				Api.Rows.ApiRows.Update(payPlanTemplate);
+				Api.Rows.ChangedFields.SaveRow(payPlanTemplate,payPlanTemplateOld,"payment plan template");
 				return;
 			}
 			Crud.PayPlanTemplateCrud.Update(payPlanTemplate);

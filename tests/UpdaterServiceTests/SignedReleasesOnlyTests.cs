@@ -1,4 +1,4 @@
-// UPDATE-API (docs/specs/update-through-api.md, section 5): on a computer that trusts a release key, only what that key signed is installed; switched off in this build.
+// UPDATE-API (docs/specs/update-through-api.md, section 5): on a computer that trusts a release key, only what that key signed is installed, as since version 1.0.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -29,8 +29,16 @@ namespace UpdaterServiceTests {
 		}
 
 		[TestMethod]
-		public void InThisBuild_AnAdministratorMayStillInstall() {
+		public void InThisBuild_NobodyInstallsWhatIsNotSigned() {
 			SignedReleasesOnly.FuncIsOnOverride=null;
+			using TestRelease testRelease=new TestRelease("signedonly-build");
+			Assert.AreEqual(UpdaterCodes.NOT_SIGNED,SignedReleasesOnly.GetRefusal(testRelease.TrustedKeyStore.GetTrustedKey(),true,testRelease.ManifestBytes,null));
+		}
+
+		///<summary>The way of before, which a test can still choose.</summary>
+		[TestMethod]
+		public void SwitchedOff_AnAdministratorMayStillInstall() {
+			SignedReleasesOnly.FuncIsOnOverride=() => false;
 			using TestRelease testRelease=new TestRelease("signedonly-off");
 			Assert.AreEqual("",SignedReleasesOnly.GetRefusal(testRelease.TrustedKeyStore.GetTrustedKey(),true,testRelease.ManifestBytes,null));
 			Assert.AreEqual("",SignedReleasesOnly.CheckInCopier(testRelease.ManifestBytes,testRelease.FolderBuild,testRelease.FolderProgram,testRelease.TrustedKeyStore.GetTrustedKey()));

@@ -375,15 +375,17 @@ namespace OpenPmsDental {
 
 		///<summary>Enter or F2 on one selected group note row opens its note, the cursor at its end. True when handled.</summary>
 		private bool NoteRow_GridKeyDown(KeyEventArgs e) {
-			if(e.KeyCode!=Keys.Enter && e.KeyCode!=Keys.F2) {
+			if((e.KeyCode!=Keys.Enter && e.KeyCode!=Keys.F2) || !NoteRow_IsOpenedByKey()) {
 				return false;
 			}
-			int[] arraySelected=gridProg.SelectedIndices;
-			if(arraySelected.Length!=1 || checkAudit.Checked || !NoteRow_IsGroupNoteRow(arraySelected[0])) {
-				return false;
-			}
-			NoteRow_Open(arraySelected[0]);
+			NoteRow_Open(gridProg.SelectedIndices[0]);
 			return true;
+		}
+
+		///<summary>One group note is marked, so Enter and F2 in the list open it.</summary>
+		private bool NoteRow_IsOpenedByKey() {
+			int[] arraySelected=gridProg.SelectedIndices;
+			return arraySelected.Length==1 && !checkAudit.Checked && NoteRow_IsGroupNoteRow(arraySelected[0]);
 		}
 
 		///<summary>Before the Progress Notes refill: the open note closes, its draft kept, to open again after the fill (NoteRow_AfterFill).</summary>
@@ -438,7 +440,10 @@ namespace OpenPmsDental {
 		///<summary>TYPED-TEXT: the user logs off, or the program closes. What could not be saved is shown to be copied (or kept for the same user, when nobody is there: PatientNoteL.Tell), and is gone from here: it
 		///never shows, and is never saved, under another user's name.</summary>
 		private void NoteRow_UserLeaves() {
-			string text=NoteRow_GetTextNotSaved(_dictNoteDrafts.Select(x => (x.Value,_dictNoteDraftsBegun.GetValueOrDefault(x.Key))).ToList());
+			List<(string draft,NoteInRowState noteInRowBegun)> GetDrafts(bool isMaybeSaved) {
+				return _dictNoteDrafts.Where(x => _hashSetProcNumsMaybeSaved.Contains(x.Key)==isMaybeSaved).Select(x => (x.Value,_dictNoteDraftsBegun.GetValueOrDefault(x.Key))).ToList();
+			}
+			string text=string.Join("\r\n\r\n",new[] { NoteRow_GetTextNotSaved(GetDrafts(false)),NoteRow_GetTextNotSaved(GetDrafts(true),isMaybeSaved:true) }.Where(x => x!=""));
 			foreach(long procNum in _dictNoteDrafts.Keys.ToList()) {
 				NoteRow_DropDraft(procNum);
 				NoteRow_DictationsDropped(procNum);
@@ -446,6 +451,21 @@ namespace OpenPmsDental {
 			if(text!="") {
 				PatientNoteL.Tell(text);
 			}
+			NoteRow_EmptyBoxes();
+		}
+
+		///<summary>The box that a note was typed in, and the one that lays notes out, are hidden and not gone: neither they nor the lines kept for drawing keep a text beyond its user.</summary>
+		private void NoteRow_EmptyBoxes() {
+			_dictNoteLines.Clear();
+			if(_textNoteRow==null) {
+				return;//nobody was in the Chart yet
+			}
+			_isNoteRowSetting=true;
+			foreach(ODtextBox textBox in new[] { _textNoteRow,_textNoteMeasure }) {
+				textBox.Text="";
+				textBox.ClearUndo();
+			}
+			_isNoteRowSetting=false;
 		}
 
 		///<summary>The program logs off by itself: a question would stand on the screen, unanswered, and the user would stay signed in. What cannot be saved without one is kept for the user (NoteRow_UserLeaves).</summary>
@@ -461,9 +481,16 @@ namespace OpenPmsDental {
 				NoteRow_DictationsSaved(_noteInRow.ProcNum,procNoteSaveResult.Procedure.Note);
 				NoteRow_DropDraft(_noteInRow.ProcNum);
 			}
+			else if(procNoteSaveResult.IsMaybeSaved) {
+				_hashSetProcNumsMaybeSaved.Add(_noteInRow.ProcNum);
+			}
 		}
 
+		///<summary>Of the drafts, those of which a save got no answer: they may be stored.</summary>
+		private readonly HashSet<long> _hashSetProcNumsMaybeSaved=new HashSet<long>();
+
 		private void NoteRow_DropDraft(long procNum) {
+			_hashSetProcNumsMaybeSaved.Remove(procNum);
 			_dictNoteDrafts.Remove(procNum);
 			_dictNoteDraftsBegun.Remove(procNum);
 		}
@@ -482,11 +509,18 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>"" for none. Each with whose note it is and of which day.</summary>
-		private string NoteRow_GetTextNotSaved(List<(string draft,NoteInRowState noteInRowBegun)> listDrafts) {
+		private string NoteRow_GetTextNotSaved(List<(string draft,NoteInRowState noteInRowBegun)> listDrafts,bool isMaybeSaved=false) {
 			if(listDrafts.Count==0) {
 				return "";
 			}
-			string text=listDrafts.Count==1 ? Lan.g(this,"This note was not saved:") : Lan.g(this,"These notes were not saved:");
+			string text;
+			if(isMaybeSaved) {
+				text=listDrafts.Count==1 ? Lan.g(this,"This note may have been saved, or not. Look there before you enter it again:")
+					: Lan.g(this,"These notes may have been saved, or not. Look there before you enter them again:");
+			}
+			else {
+				text=listDrafts.Count==1 ? Lan.g(this,"This note was not saved:") : Lan.g(this,"These notes were not saved:");
+			}
 			foreach((string draft,NoteInRowState noteInRowBegun) in listDrafts) {
 				text+="\r\n\r\n"+(noteInRowBegun==null ? "" : noteInRowBegun.PatientName+", "+noteInRowBegun.ProcDate.ToShortDateString()+"\r\n")
 					+draft.Replace("\r\n","\n").Replace("\n","\r\n");
@@ -1190,6 +1224,9 @@ namespace OpenPmsDental {
 						return true;
 					case ProcNoteSaveStatus.Refused:
 					case ProcNoteSaveStatus.Invalid:
+						if(result.IsMaybeSaved) {
+							_hashSetProcNumsMaybeSaved.Add(noteInRow.ProcNum);
+						}
 						MessageBox.Show(this,result.Reason);
 						return false;
 					case ProcNoteSaveStatus.MergeNeeded:

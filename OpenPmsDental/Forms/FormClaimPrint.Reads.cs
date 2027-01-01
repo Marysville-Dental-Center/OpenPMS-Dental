@@ -1,4 +1,4 @@
-// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): a claim's form through the OpenPMS API, which fills it; the program draws it as it always has, the pictures first. Off in this build, where the window
+// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): a claim's form through the OpenPMS API, which fills it; the program draws it as it always has, the pictures first. With the area off, the window
 // reads the database and fills the form itself. A blank form stays as it is: there is nothing to fill.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

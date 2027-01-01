@@ -2,8 +2,10 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using ImagingDeviceManager.Acquire;
+using ImagingDeviceManager.Capture;
 using ImagingDeviceManager.Config;
 using ImagingDeviceManager.Imaging;
 using ImagingDeviceManager.Journal;
@@ -125,8 +127,10 @@ namespace ImagingDeviceManager {
 			}
 			AcquireOutcome outcome=new AcquireOutcome {
 				HasImage=dib!=null,
+				IncompleteText=dib?.MissingRows?.GetStaffText(),
 				ErrorCode=session.ErrorCode,
 				IsTransferFailed=session.IsLastTransferFailed,
+				SizeProblemText=session.SizeProblemText,
 				IsMultiTransfer=isMulti,
 				EndConditionCode=session.EndConditionCode,
 				EndConditionText=session.EndConditionText,
@@ -148,6 +152,7 @@ namespace ImagingDeviceManager {
 			CaptureRecord record=CaptureRecord.Create(receivedAt,sourceName,acquireId);
 			record.PatNum=patNum;
 			record.ListSettings=CaptureSettingsSnapshot.Build(_configInEffect,IsThreadModalInEffect(),Session.IsSafeDisableInEffect);
+			AddMissingRows(record,dib);
 			int journalKeep=_configInEffect==null ? CaptureJournal.KeepDefault : _configInEffect.JournalKeep;
 			string pathImage=Journal.Write(dib,record,delivered,detail,journalKeep,LogCapture);
 			if(pathImage!=null) {
@@ -155,6 +160,14 @@ namespace ImagingDeviceManager {
 					+", delivered: "+delivered+").");
 			}
 			return pathImage;
+		}
+
+		private static void AddMissingRows(CaptureRecord record,DibImage dib) {
+			if(dib.MissingRows==null) {
+				return;
+			}
+			record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.Incomplete,dib.MissingRows.GetStaffText()));
+			record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.RowsMissing,dib.MissingRows.Count.ToString(CultureInfo.InvariantCulture)));
 		}
 
 		///<summary>CloseSource. A source opened by name that is still enabled (images of a batch left) is stopped in the safe order, which
@@ -213,6 +226,7 @@ namespace ImagingDeviceManager {
 		private static void QuarantineDrainedImage(TwainDrainedImage drained) {
 			CaptureCallState call=_callCurrent??new CaptureCallState();
 			CaptureRecord record=CaptureRecord.Create(drained.ReceivedAt,drained.SourceName,call.AcquireId);
+			AddMissingRows(record,drained.Image);
 			string error;
 			string pathQuarantine=Quarantine.Write(drained.Image,record,drained.Reason,drained.StopReason,LogCapture,out error);
 			string pathJournal=WriteJournalCopy(drained.Image,drained.SourceName,call.AcquireId,0,drained.ReceivedAt,

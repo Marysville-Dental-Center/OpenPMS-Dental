@@ -68,7 +68,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			List<Adjustment> listAdjustments;
 			try {
 				listAdjustments=AdjustmentSaves.ToAnswered(apiOperation,LedgerCalls.Save<JsonObject>(saved,apiOperation,apiKeptSave.Body.DeepClone(),isCreating:true,entry:apiKeptSave.Entry,
-					funcIsThere:x => AdjustmentSaves.AreThere(apiOperation,x)).Value!);
+					funcIsThere:x => AdjustmentSaves.AreThere(apiOperation,x,apiKeptSave.Entry.Amounts.Count)).Value!);
 			}
 			catch(ApiException ex) when(ex.Code==MoneySaves.CodeChangedSince) {
 				apiSession.KeptSaves.Keep(savedOfWindow,apiKeptSave);//the API refuses what this window saves with the first one's key: no press of it makes a second one

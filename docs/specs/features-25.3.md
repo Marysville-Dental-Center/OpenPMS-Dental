@@ -1034,7 +1034,7 @@ These come from the versions page summary ("Dental School enhancements"), the 25
   - https://www.opendental.com/site/0_dentalschools.html
   - https://opendental.com/help254/dscoursedefs.html and https://opendental.com/help254/dscourses.html (login-gated; search excerpts say course definitions act as templates and that schedule overrides cover cancelled or moved classes)
   - Baseline: https://www.opendental.com/manual243/dscourses.html
-- **Priority:** low for this office, which isn't a school. The **schema is required** for data adoption either way. Confirm there's no school data on the restored DB before deferring the UI:
+- **Priority:** low for a practice that isn't a school. The **schema is required** for data adoption either way. Confirm there's no school data on the restored DB before deferring the UI:
   ```sql
   SELECT (SELECT COUNT(*) FROM schoolcoursedef) defs, (SELECT COUNT(*) FROM schoolcoursesched) scheds,
          (SELECT COUNT(*) FROM schoolcourse) courses, (SELECT COUNT(*) FROM schoolapproval) approvals;

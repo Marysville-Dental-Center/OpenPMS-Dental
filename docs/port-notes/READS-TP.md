@@ -1,5 +1,7 @@
 # READS-TP: the Treatment Plan and the windows opened from it, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What the Treatment Plan module and its plan windows (saved plans, signing, discounts) show today, and what the service's answers must carry for them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md).
 Nothing is switched on: what is built is in [the package](#the-package-what-is-built-in-which-order). The saves of the same area are in [api-treatment-plans.md](../specs/api-treatment-plans.md).
 
@@ -12,7 +14,7 @@ TPM is `Db Multi Table/TreatmentPlanModules.cs`, CT `Main Modules/ControlTreat.c
 
 ## The package: what is built, in which order
 
-All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off the program reads the database and looks as before. The design is the rest of this note; [Published since](#published-since) holds over the parts below it.
+All of it came with version 1.0; until then the program read the database. The design is the rest of this note; [Published since](#published-since) holds over the parts below it.
 
 | Step | What | State |
 |---|---|---|
@@ -357,6 +359,7 @@ plan's type), and every planned procedure with its appointments and the plans it
 - **For the active plan** a procedure on an appointment or a planned one always belongs to it, whether attached or not.
 - **A new plan** (New TP) has the heading, the practice's note and the type from memory and the discount plan: 0 calls.
 - **OK reads the planned procedures again today,** so that one completed meanwhile is not put back. `saveTreatPlanEdit` refuses what is no longer planned (422 `not_planned`), so the window asks `getTreatPlanEdit` once more at OK and takes it off itself. The same answer has the plan and its ETag: the save reads nothing else.
+  It also says which procedures are on the plan by now: one that somebody else put on it since the opening is saved with the others, and one that they took off stays off.
 - **Go To appointment** opens Edit Appointment ([READS-APPT](READS-APPT.md)); on closing, the lists are not filled again today ("consider refreshing data"). **CLOSE (program):** with the event they are, except while procedures were moved and not saved.
 
 ## 2.4 Sign Treatment Plan (`FormTPsign`)

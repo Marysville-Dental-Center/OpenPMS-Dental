@@ -187,7 +187,7 @@ namespace BSHELLTests {
 			string logOff=TestPaths.GetMethodBody(source,"private void FinishLogOff(");
 			Assert.IsTrue(logOff.IndexOf("ModuleWindows_PutBackAll();",StringComparison.Ordinal)<logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal),
 				"log off puts the modules back first");
-			int indexWait=logOff.IndexOf("BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);",StringComparison.Ordinal);
+			int indexWait=logOff.IndexOf("ApiWaitLimit.Wait(PatientNoteL.TimeSpanLogOffMax,x => OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(x));",StringComparison.Ordinal);
 			Assert.IsTrue(indexWait>logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal) && indexWait<logOff.IndexOf("ApiConnection.EndSession();",StringComparison.Ordinal),
 				"the notes that the modules save as they close are waited for before their session ends");
 			Assert.IsTrue(logOff.IndexOf("PatientNoteL.TellWaiting",StringComparison.Ordinal)>logOff.IndexOf("ShowLogOn(",StringComparison.Ordinal),"what was kept shows after the sign-in");
@@ -201,9 +201,17 @@ namespace BSHELLTests {
 				"the note under the plan too, and last what has no answer");
 			StringAssert.Contains(TestPaths.GetMethodBody(TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs"),"public void ModuleUnselected(bool isLoggingOff=false)"),
 				"if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {","a Chart in its own window asks nothing when the program logs off");
+			string windowsLocked=TestPaths.GetMethodBody(source,"private void SystemEvents_SessionSwitch(");
+			Assert.IsTrue(windowsLocked.Contains("LogOffByItself();",StringComparison.Ordinal) && !windowsLocked.Contains("LogOffNow(",StringComparison.Ordinal),
+				"Windows tells it on the windows' own thread, where a message that a window shows as it closes would keep the user signed in behind the lock");
+			string finishLogOff=TestPaths.GetMethodBody(source,"private void FinishLogOff(bool isForced)");
+			int indexFree=finishLogOff.IndexOf("Volatile.Write(ref _logOffByItself,null);",StringComparison.Ordinal);
+			Assert.IsTrue(indexFree>=0 && indexFree<finishLogOff.IndexOf("ShowLogOn(",StringComparison.Ordinal),
+				"who has just signed in is logged off too when Windows is locked before their sign-in is finished");
 			string logOffNow=TestPaths.GetMethodBody(source,"public void LogOffNow(bool isForced)");
 			Assert.IsFalse(logOffNow.Contains("IsLogOffForced=isForced",StringComparison.Ordinal),"a log-off by hand does not end what the program's own has begun");
 			StringAssert.Contains(logOffNow,"if(Security.CurUser!=null && (isForced || generationSignIn!=");
+			StringAssert.Contains(logOffNow,"LogOffL.CloseWindows(isForced,() => CloseOpenForms(isForced))","the windows know that nobody is there to be asked");
 			int indexCheck=logOff.IndexOf("IsLoggedOffMeanwhile(generationSignIn)",StringComparison.Ordinal);
 			Assert.IsTrue(indexCheck>logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal) && indexCheck<logOff.IndexOf("AccessLog.SignInOrOut",StringComparison.Ordinal),
 				"a log-off that another one has overtaken logs nobody off");

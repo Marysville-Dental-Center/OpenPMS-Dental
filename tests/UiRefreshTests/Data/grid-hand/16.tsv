@@ -47,10 +47,6 @@ OpenPmsDental/Forms/FormErx.designer.cs	OpenPmsDental.FormErx	webViewMain	Locati
 OpenPmsDental/Forms/FormErx.designer.cs	OpenPmsDental.FormErx	webViewMain	Size	974,669	958,655	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormWebView.designer.cs	OpenPmsDental.FormWebView	webViewMain	Location	0,26	8,33	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormWebView.designer.cs	OpenPmsDental.FormWebView	webViewMain	Size	974,669	958,655	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWiki.designer.cs	OpenPmsDental.FormWiki	labelStatus	Location	-3,686	8,678	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWiki.designer.cs	OpenPmsDental.FormWiki	labelStatus	Size	947,18	928,18	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWiki.designer.cs	OpenPmsDental.FormWiki	webViewWiki	Location	0,28	8,33	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWiki.designer.cs	OpenPmsDental.FormWiki	webViewWiki	Size	944,657	928,641	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormImages.designer.cs	OpenPmsDental.FormImages	listFiles	Location	2,29	8,33	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormImages.designer.cs	OpenPmsDental.FormImages	listFiles	Size	226,747	226,737	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormImages.designer.cs	OpenPmsDental.FormImages	elementHostZoomSlider	Location	233,26	242,33	by hand (layout script): on the grid

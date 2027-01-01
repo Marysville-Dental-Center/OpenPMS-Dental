@@ -1,7 +1,9 @@
 # READS-FILES: the practice's own files through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 How the pictures of sheets, e-mails and the wiki, the backgrounds of claim forms, blank forms and letter templates are read and stored through the OpenPMS API. The design is [api-practice-files.md](../specs/api-practice-files.md).
-Everything is built and switched off: it is on where the images area is read through the API (`ApiRouting.IsReadInThisBuild(ApiArea.Images)`), which no area is in this build. The corrections named below hold for the program's own way too.
+Everything is built. It is on where the images area is read through the API (`ApiRouting.IsReadInThisBuild(ApiArea.Images)`), as it is since version 1.0. The corrections named below hold for the program's own way too.
 
 ## Where it is
 

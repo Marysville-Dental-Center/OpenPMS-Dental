@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 	public partial class FormScheduledProcesses:FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The lists were read and every box shows what is stored. Else nothing is saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 		//INSCHECK-TIME (docs/specs/consistency-fixes.md, section 3): the OpenPMS API's insurance check runs at the Ins Verify Batch rows' times; the
 		//line over the grid, the rows' last run and the boxes the API does not do come from InsuranceCheckSchedule.GetView.
 		private List<ScheduledProcess> _listScheduledProcesses=new List<ScheduledProcess>();
@@ -24,7 +26,6 @@ namespace OpenPmsDental {
 		///<summary>What was read from the API about Recall Sync; null until read (or when there is no address).</summary>
 		private RecallSyncRead _recallSyncRead;
 		private bool _isApiEligibility;
-		private bool _hasApiAddress;
 		///<summary>RULES-B, B1 (docs/specs/inventory-answers.md): without Setup the window only shows the times and the boxes.</summary>
 		private bool _isReadOnly;
 
@@ -34,6 +35,13 @@ namespace OpenPmsDental {
 			Lan.F(this);
 		}
 		private void FormScheduledProcesses_Load(object sender,EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			if(!Security.IsAuthorized(EnumPermType.Setup,true)) {
 				_isReadOnly=true;
 				butAdd.Enabled=false;
@@ -94,15 +102,10 @@ namespace OpenPmsDental {
 			gridMain.EndUpdate();
 		}
 
-		///<summary>INSCHECK-TIME: the line from local facts; with an address on this computer, the API's capabilities, the insurance check job (with the
+		///<summary>INSCHECK-TIME: the line from local facts; the API's capabilities, the insurance check job (with the
 		///API as the eligibility clearinghouse) and the Recall Sync job (SP-RECALL) are read off the UI thread first.</summary>
 		private void InsCheck_Init() {
 			_isApiEligibility=Clearinghouses.GetDefaultEligibility()?.CommBridge==EclaimsCommBridge.OpenPmsApi;
-			_hasApiAddress=ApiConnection.GetAddress()!=null;
-			if(!_hasApiAddress) {
-				InsCheck_Show();
-				return;
-			}
 			labelInsCheck.Text=InsuranceCheckSchedule.TextReading;
 			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
 			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
@@ -141,7 +144,7 @@ namespace OpenPmsDental {
 			}
 			SetRecallSyncView(RecallSyncSchedule.GetView(_recallSyncRead?.Capabilities,_recallSyncRead?.Job,_listScheduledProcesses,
 				_recallSyncRead?.IsJobRead??false));
-			ShowView(InsuranceCheckSchedule.GetView(_isApiEligibility,_hasApiAddress,_insuranceCheckRead?.Capabilities,_insuranceCheckRead?.Job,
+			ShowView(InsuranceCheckSchedule.GetView(_isApiEligibility,_insuranceCheckRead?.Capabilities,_insuranceCheckRead?.Job,
 				_listScheduledProcesses,_insuranceCheckRead?.IsJobRead??false));
 		}
 
@@ -184,6 +187,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormScheduledProcesses_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			if(_isReadOnly) {
 				return;
 			}
@@ -194,7 +200,7 @@ namespace OpenPmsDental {
 				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyCreateAdjustments, checkCreateAdjustments.Checked);
 				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeInsHist, checkChangeInsHist.Checked);
 				isChanged |=Prefs.UpdateBool(PrefName.InsBatchVerifyChangeEffectiveDates, checkChangeEffectiveDates.Checked);
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

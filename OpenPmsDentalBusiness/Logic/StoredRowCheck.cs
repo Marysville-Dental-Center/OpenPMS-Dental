@@ -23,12 +23,21 @@ namespace OpenPmsDentalBusiness {
 		///the window read, and than the window saves now. rowStored: the API's row, read with the version that the save goes with. jsonObjectRead, jsonObjectNew: the columns of the save, with the values as they
 		///were read and as they are now. dateTimeRead, dateTimeStored: the row's SecDateTEdit; the same one is the same row, whatever the window has worked out since it read it.</summary>
 		public static void ThrowIfChanged(string operationId,string what,object rowStored,JsonObject jsonObjectRead,JsonObject jsonObjectNew,DateTime dateTimeRead,DateTimeOffset? dateTimeStored) {
-			if(dateTimeStored!=null && dateTimeRead.Year>1880 && PracticeClock.FromApi(dateTimeStored)==dateTimeRead) {
+			List<string> listLines=GetChanges(rowStored,jsonObjectRead,jsonObjectNew,dateTimeRead,dateTimeStored,out bool isChanged);
+			if(!isChanged) {
 				return;
 			}
-			JsonObject jsonObjectStored=JsonSerializer.SerializeToNode(rowStored,rowStored.GetType(),ApiJson.Options)!.AsObject();
+			throw ApiPreconditionFailedException.WithMessage(operationId,"changed_since_read","",string.Format(CultureInfo.InvariantCulture,G("This {0} was changed after this window read it, so nothing was saved."),G(what))
+				+(listLines.Count==0 ? "" : "\r\n"+string.Join("\r\n",listLines))+"\r\n\r\n"+G("What you typed is still in the window. Close it and open it again to see what is there now, before you save anything."));
+		}
+
+		private static List<string> GetChanges(object rowStored,JsonObject jsonObjectRead,JsonObject jsonObjectNew,DateTime dateTimeRead,DateTimeOffset? dateTimeStored,out bool isChanged) {
 			List<string> listLines=new List<string>();
-			bool isChanged=false;
+			isChanged=false;
+			if(dateTimeStored!=null && dateTimeRead.Year>1880 && PracticeClock.FromApi(dateTimeStored)==dateTimeRead) {
+				return listLines;
+			}
+			JsonObject jsonObjectStored=JsonSerializer.SerializeToNode(rowStored,rowStored.GetType(),ApiJson.Options)!.AsObject();
 			foreach(string column in jsonObjectNew.Select(x => x.Key)) {
 				PropertyInfo? propertyInfo=rowStored.GetType().GetProperty(column);
 				if(propertyInfo==null || !jsonObjectRead.ContainsKey(column) || (dateTimeStored==null && jsonObjectStored[column]==null)) {
@@ -44,11 +53,36 @@ namespace OpenPmsDentalBusiness {
 					listLines.Add("- "+G(label)+": "+G("now")+" "+ToShown(stored)+", "+G("in this window")+" "+ToShown(mine));
 				}
 			}
+			return listLines;
+		}
+
+		///<summary>Before an insurance payment is deleted: throws when it, or a claim on it, is not as the window showed it when the user pressed Delete. The delete takes every claim off, also one that somebody else has
+		///put on meanwhile. The claims are counted and not named, as in every message of an exception. listClaimsNow: null when they could not be looked up, since the payment is gone.</summary>
+		public static void ThrowIfPaymentToDeleteChanged(string operationId,Api.ClaimPayment claimPaymentStored,ClaimPayment claimPaymentShown,IReadOnlyCollection<ClaimPaySplit> listClaimsShown,
+			IReadOnlyCollection<ClaimPaySplit>? listClaimsNow)
+		{
+			JsonObject jsonObjectShown=ClaimsEditRouted.MakeClaimPaymentJson(claimPaymentShown,isUpdate:true);
+			jsonObjectShown["Note"]=claimPaymentShown.Note;//as it is stored
+			jsonObjectShown.Remove("DepositNum");//the API refuses a payment that is on a deposit, and says so
+			List<string> listLines=GetChanges(claimPaymentStored,jsonObjectShown,jsonObjectShown,claimPaymentShown.SecDateTEdit,claimPaymentStored.SecDateTEdit,out bool isChanged);
+			if(claimPaymentStored.IsPartial==false && claimPaymentShown.IsPartial) {
+				isChanged=true;
+				listLines.Add("- "+G("It is finished now."));
+			}
+			if(listClaimsNow!=null) {
+				Dictionary<long,double> dictShown=listClaimsShown.GroupBy(x => x.ClaimNum).ToDictionary(x => x.Key,x => x.Sum(y => y.InsPayAmt));
+				Dictionary<long,double> dictNow=listClaimsNow.GroupBy(x => x.ClaimNum).ToDictionary(x => x.Key,x => x.Sum(y => y.InsPayAmt));
+				if(dictShown.Count!=dictNow.Count || dictNow.Any(x => !dictShown.TryGetValue(x.Key,out double amount) || Math.Abs(amount-x.Value)>=0.005)) {
+					isChanged=true;
+					string ToAmount(IEnumerable<double> listAmounts) => listAmounts.Sum().ToStringNetFx("n",CultureInfo.CurrentCulture);
+					listLines.Add("- "+G("Claims on it")+": "+G("now")+" "+dictNow.Count+" ("+ToAmount(dictNow.Values)+"), "+G("in this window")+" "+dictShown.Count+" ("+ToAmount(dictShown.Values)+")");
+				}
+			}
 			if(!isChanged) {
 				return;
 			}
-			throw ApiPreconditionFailedException.WithMessage(operationId,"changed_since_read","",string.Format(CultureInfo.InvariantCulture,G("This {0} was changed after this window read it, so nothing was saved."),G(what))
-				+(listLines.Count==0 ? "" : "\r\n"+string.Join("\r\n",listLines))+"\r\n\r\n"+G("What you typed is still in the window. Close it and open it again to see what is there now, before you save anything."));
+			throw ApiPreconditionFailedException.WithMessage(operationId,"changed_since_read","",G("Somebody else changed this insurance payment meanwhile, so it was not deleted.")
+				+(listLines.Count==0 ? "" : "\r\n"+string.Join("\r\n",listLines))+"\r\n\r\n"+G("Look at it as it is now, and delete it then if it still has to go."));
 		}
 
 		///<summary>Before a row of a claim is deleted: throws when its payment is not as the window read it, for example since it arrived meanwhile.</summary>

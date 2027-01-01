@@ -139,12 +139,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				+GetToolText(billingChargeTool)+" only in the OpenPMS API: they run here once it is updated.";
 		}
 
-		///<summary>The refusal on a computer with no OpenPMS API address.</summary>
-		public static string GetNoAddressMessage(BillingChargeTool billingChargeTool) {
-			return "This computer has no OpenPMS API address, so "+GetToolText(billingChargeTool)+" cannot be run from it. Open PMS runs "
-				+GetToolText(billingChargeTool)+" in the OpenPMS API: use a computer that has its address (the connection settings tool's OpenPMS API section).";
-		}
-
 		///<summary>A charge in doubt that can't be settled by this user (resolveRecurringChargeInDoubt, 404): since the list was read its card was moved to another clinic or deleted. The list is read again
 		///then.</summary>
 		public const string TextNotInYourClinics="This charge isn't in your clinics any more, so it was not settled: its card was moved to another clinic or deleted. The list is read again now. If the charge isn't in "

@@ -31,6 +31,9 @@
 # Added on purpose since (batch 130): with Windows accounts only, the save of Global Security Settings and of Edit User, and a user group that loses Security Admin (UserControlSecurityTree), look whether an administrator who gets in is left (WindowsAccountList), before a question.
 # Added on purpose (batch 130, answered from memory): ControlChart puts the patient's name into what a log-off keeps of a note (Patient.GetNameLF); FormEhrSummaryOfCare, FormEmailMessageEdit and PaperlessTechnology ask the user's rights to birth dates and Social Security numbers (HealthRecordShown.GetXmlShown, Patients.GetHiddenFieldProblem, Security.IsAuthorized).
 # Added on purpose (batch 130, new names): FormCardTransactions asks for the names in its list through CardListNames.ReadIfPossible, the reads of CardListNames.Read, which leaves a name out when the server is away; FormEhrPatientExport asks for a patient's birth date before it checks the patient (PatientRows.WithHiddenValues), only for a user who may not see it, and no longer while it makes the document.
+# Added on purpose since (CRASH-FOLDER): FormPath saves the folder for crash reports by itself, after the rest of the window (CrashFolder.Save); a save, as its others, which reads nothing but what is in memory. The folder itself is looked at in the background.
+# Added on purpose since (images, 1.0.3): FrmDocInfo's Save asks for Image Edit and UnmountedBar's Delete for Image Delete (ImageSignaturePermissions.IsAuthorizedToEdit, IsAuthorizedToDelete), which are answered from the rights in memory.
+# Added on purpose since (images, 1.0.4): ControlImages reads the name of the one who gets the images before Move to Patient asks (Patients.GetLim, a single patient, after they were chosen); ImageSelector's drag out of the list asks for Image Export (Security.IsAuthorized), which is answered from the rights in memory.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -60,7 +63,7 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	65
+ControlAccount	64
 ControlAppt	47
 ControlApptPanel	10
 ControlCameraSession	6
@@ -69,9 +72,9 @@ ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	39
 ControlImageEnhance	4
-ControlImages	29
+ControlImages	30
 ControlManage	7
-ControlTreat	53
+ControlTreat	52
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
@@ -161,9 +164,9 @@ FormCertifications	6
 FormChargeRun	3
 FormChartView	1
 FormChooseDatabase	1
-FormClaimAttachHistory	3
-FormClaimAttachPasteDXC	2
-FormClaimAttachSnipDXC	2
+FormClaimAttachHistory	2
+FormClaimAttachPasteDXC	1
+FormClaimAttachSnipDXC	1
 FormClaimAttachment	6
 FormClaimCreate	3
 FormClaimCustomTrackingUpdate	1
@@ -208,13 +211,13 @@ FormDashboardWidgets	1
 FormDatabaseMaintConvPayDates	2
 FormDatabaseMaintTemp	5
 FormDatabaseMaintenance	12
-FormDatabaseMaintenancePat	5
+FormDatabaseMaintenancePat	4
 FormDefEditImages	1
 FormDentalSchoolSetup	1
 FormDepositEdit	13
 FormDeposits	3
 FormDiscountPlanEdit	3
-FormDiscountPlanSubEdit	4
+FormDiscountPlanSubEdit	5
 FormDiscountPlans	2
 FormDiseaseDefEdit	4
 FormDiseaseDefMerge	1
@@ -241,7 +244,7 @@ FormEhrCarePlans	2
 FormEhrClinicalSummary	4
 FormEhrEduResourcesPat	4
 FormEhrElectronicCopy	3
-FormEhrGrowthCharts	3
+FormEhrGrowthCharts	2
 FormEhrLabImageEdit	6
 FormEhrLabOrderEdit2014	9
 FormEhrLabOrderImport	8
@@ -291,7 +294,7 @@ FormEtrans834Preview	2
 FormEtrans835ClaimEdit	2
 FormEtrans835ClaimPay	13
 FormEtrans835ClaimSelect	10
-FormEtrans835Edit	13
+FormEtrans835Edit	12
 FormEtrans835ProcEdit	1
 FormEtrans835s	2
 FormEtransEdit	3
@@ -331,14 +334,14 @@ FormHouseCalls	1
 FormIcd10s	1
 FormIcd9s	1
 FormImageCatMerge	2
-FormImagePickerDXC	8
+FormImagePickerDXC	7
 FormImagePickerPatient	5
 FormImageSelect	1
 FormImageSelectClaimAttach	8
 FormImages	6
 FormImagingSetup	1
 FormIncomeTransferManage	7
-FormInfobutton	5
+FormInfobutton	4
 FormInnoDb	3
 FormInsBenefits	1
 FormInsBlueBookRules	1
@@ -391,7 +394,7 @@ FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
 FormOnlinePayments	3
-FormOpenDental	55
+FormOpenDental	57
 FormOpenL	2
 FormOperatories	3
 FormOperatoryEdit	5
@@ -403,7 +406,7 @@ FormPatFieldDefEdit	2
 FormPatListEHR2014	2
 FormPatListElementEditEHR2014	5
 FormPatListResultsEHR2014	2
-FormPath	5
+FormPath	6
 FormPatientEdit	18
 FormPatientEmailShared	2
 FormPatientForms	7
@@ -473,7 +476,7 @@ FormQuickBooksSetup	1
 FormRadOrderList	2
 FormRecallList	21
 FormRecallListUndo	2
-FormRecallTypeEdit	4
+FormRecallTypeEdit	3
 FormRecallsPat	1
 FormReconcileAllergy	6
 FormReconcileEdit	4
@@ -554,7 +557,7 @@ FormRpTreatPlanPresentationStatistics	1
 FormRpTreatmentFinder	4
 FormRpUdsPlus	2
 FormRpUnearnedIncome	5
-FormRpUnfinalizedInsPay	11
+FormRpUnfinalizedInsPay	12
 FormRpWriteoffSheet	2
 FormRxAlertEdit	1
 FormRxDefEdit	2
@@ -570,7 +573,7 @@ FormScheduleEdit	1
 FormScheduledProcesses	2
 FormScheduledProcessesEdit	2
 FormScreenEdit	2
-FormScreenGroupEdit	9
+FormScreenGroupEdit	8
 FormScreenGroups	2
 FormSecurity	2
 FormSetupWizard	2
@@ -653,21 +656,8 @@ FormUserQuery	7
 FormUspsAddressSetup	1
 FormVaccineObsEdit	1
 FormVideo	2
-FormVitalsignEdit2014	22
+FormVitalsignEdit2014	21
 FormWaitingRoom	2
-FormWiki	6
-FormWikiAllPages	4
-FormWikiCompare	1
-FormWikiDrafts	6
-FormWikiEdit	9
-FormWikiHistory	9
-FormWikiIncomingLinks	3
-FormWikiListEdit	6
-FormWikiListHeaders	1
-FormWikiListHistory	5
-FormWikiListItemEdit	2
-FormWikiLists	3
-FormWikiSearch	5
 FormWindowsAccounts	2
 FormXChargeReconcile	4
 FormXConnectValidation	1
@@ -702,11 +692,11 @@ FrmCountyEdit	1
 FrmCrmSettings	1
 FrmDecimalSettings	1
 FrmDiseaseEdit	5
-FrmDocInfo	5
+FrmDocInfo	6
 FrmDocSign	2
 FrmEFormCheckBoxEdit	1
 FrmEFormDefEdit	1
-FrmEFormFillEdit	6
+FrmEFormFillEdit	5
 FrmEFormInsPickExisting	1
 FrmEFormPatientAdd	1
 FrmEFormPatientPick	2
@@ -742,20 +732,18 @@ FrmStatementSendSetup	1
 FrmTaskFilter	1
 FrmTestCapture	1
 FrmUserPick	1
-FrmWikiRename	1
-FrmWikiSetup	7
 FrmZoom	1
 FrontDeskWindowData	1
 GroupNoteL	3
 GuarantorLedgerItemsCollection	2
 HdxWill	2
-ImageSelector	4
+ImageSelector	5
 InsPlanEditCheck	1
 JazzClassicCapture	1
 LabelSingle	1
 LedgerL	7
 LegacySendL	3
-MarkupL	2
+MarkupL	1
 MaterialsUsedL	3
 MediaDent	1
 MedicalEobL	8
@@ -815,7 +803,7 @@ TigerView	3
 ToothChartPaintProc	1
 Trojan	7
 TrophyEnhanced	2
-UnmountedBar	2
+UnmountedBar	3
 UserControlAccountAdjustments	2
 UserControlAccountClaimReceive	1
 UserControlApptGeneral	2

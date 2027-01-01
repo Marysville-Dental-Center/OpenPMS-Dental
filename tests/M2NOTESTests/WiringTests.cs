@@ -142,7 +142,7 @@ namespace M2NOTESTests {
 			Assert.AreEqual(1,Regex.Matches(source,@"NoteMerge_Saved\(\);").Count);
 			string saveAndClose=Between(source,"private void SaveAndClose() {","\n\t\t}");
 			int idxHook=saveAndClose.IndexOf("if(!NoteMerge_TryResolve()) { return; }");
-			int idxFirstWrite=saveAndClose.IndexOf("Procedures.UpdateProcedureFields(");
+			int idxFirstWrite=saveAndClose.IndexOf("SyncFieldsFirst(_procedure);");
 			Assert.IsTrue(idxHook>0 && idxHook<idxFirstWrite,"The merge is resolved before anything is saved.");
 			//Alerts and audit entries only for a save that went through: after the procedure is saved, right before the window closes as saved.
 			int idxSaved=saveAndClose.IndexOf("NoteMerge_Saved();");

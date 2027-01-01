@@ -20,6 +20,10 @@ namespace ApiTrialTests {
 		///<summary>No row and no file was changed, on either side: what is said is all that was compared.</summary>
 		public bool HasChangedNothing;
 		public bool HasChangedBoth;
+		///<summary>The rows that the direct side added, deleted and changed, by table. Two sides that do nothing are always equal, so an action proves something only by these.</summary>
+		public SortedDictionary<string,int> RowsChangedDirect=new SortedDictionary<string,int>(StringComparer.Ordinal);
+		///<summary>Why the action proves nothing though it is equal (GetVoidReason); "" when it does, or when it is one that has to change nothing.</summary>
+		public string VoidBecause="";
 		///<summary>With HasChangedNothing: why that is right, TrialAction.ChangesNothing or that the window refused an old row; "" when nobody knows why.</summary>
 		public string ChangesNothingBecause="";
 		public int CountDifferencesAllowed;
@@ -41,6 +45,15 @@ namespace ApiTrialTests {
 		///<summary>What is no difference, but somebody should know (Comparer.Notes).</summary>
 		public List<string> Notes=new List<string>();
 
+		///<summary>What an opening, a sign-in or a refusal leaves by itself: where the direct side changed only these, the action did not do what its name says.</summary>
+		private static readonly HashSet<string> _hashSetTablesBeside=new HashSet<string>(StringComparer.Ordinal) { "activeinstance","computer","computerpref","entrylog","hiequeue","patientnote","securitylog","securityloghash","signalod" };
+
+		public static string GetVoidReason(IReadOnlyDictionary<string,int> dictRowsDirect,bool areFilesChanged,bool hasFailed) {
+			return hasFailed ? "the direct side failed"
+				: areFilesChanged || dictRowsDirect.Keys.Any(x => !_hashSetTablesBeside.Contains(x)) ? ""
+				: dictRowsDirect.Count==0 ? "the direct side changed nothing" : "the direct side changed only "+string.Join(", ",dictRowsDirect.Keys);
+		}
+
 		public List<Difference> GetEmptyForms() {
 			return DifferencesNotAllowed.Where(x => AreEmptyFormsKnown && x.IsEmptyForm).ToList();
 		}
@@ -57,6 +70,7 @@ namespace ApiTrialTests {
 		public override string ToString() {
 			string state=SkippedBecause!="" ? "SKIPPED, "+SkippedBecause : GetUnexplained().Count>0 ? "DIFFERENT, "+GetUnexplained().Count+" of "+DifferencesNotAllowed.Count+" unexplained" : DifferencesNotAllowed.Count>0 ? "DIFFERENT in a known way"+(ExplainedByPrivateList.Count>0 ? ", explained by the private list" : "") : CountDifferencesAllowed>0 ? "same, but for "+CountDifferencesAllowed+" allowed differences" : "same";
 			return string.Join("\r\n    ",new[] { Name+": "+state+" ["+string.Join(", ",TablesChanged)+"] "+Elapsed.TotalSeconds.ToString("0.0",CultureInfo.InvariantCulture)+" s" }
+				.Concat(RowsChangedDirect.Count==0 ? Array.Empty<string>() : new[] { "direct rows: "+string.Join(", ",RowsChangedDirect.Select(x => x.Key+" "+x.Value)) })
 				.Concat(Said.Select(x => "said "+x.Replace("\r"," ").Replace("\n"," "))).Concat(GetUnexplained().Select(x => "UNEXPLAINED "+x))
 				.Concat(Explanations.OrderBy(x => x.Value,StringComparer.Ordinal).Select(x => "known: "+x.Key+" <- "+x.Value)).Concat(GetEmptyForms().GroupBy(x => x.Table)
 					.Select(x => "known: empty values of "+x.Key+" stay as they were stored, "+x.Count()+": "+string.Join(", ",x.Select(y => y.Column).Distinct()))).Concat(KnownFaults)
@@ -176,7 +190,7 @@ namespace ApiTrialTests {
 			return string.Join("\r\n",new[] { "API trial, "+Area+(IsRouted ? ", through the API" : ", direct against direct")+(User=="" ? "" : ", as "+User)+": "+(NotRunBecause!="" ? "NOT RUN. "+NotRunBecause : IsGood ? "GOOD" : "NOT GOOD") }.Concat(GetProblemsOfAreas()).Concat(new[] {
 				"  Actions run "+Actions.Count(x => x.SkippedBecause=="")+", skipped "+Actions.Count(x => x.SkippedBecause!="")+"; tables compared with changes "+GetTablesCompared().Count
 					+"; tables of the area not touched "+listNotTouched.Count+(listNotTouched.Count==0 ? "" : ": "+string.Join(", ",listNotTouched)) })
-				.Concat(GetCounts()).Concat(GetCountOfNothing()).Concat(GetCountOfDifferent()).Concat(GetCountOfPrivate()).Concat(new[] { "  Started: "+string.Join("; ",Starts) }).Concat(OperationIds.Count==0 ? Array.Empty<string>() : new[] { "  Operations called: "+string.Join(", ",OperationIds) })
+				.Concat(GetCounts()).Concat(GetCountOfVoid()).Concat(GetCountOfNothing()).Concat(GetCountOfDifferent()).Concat(GetCountOfPrivate()).Concat(new[] { "  Started: "+string.Join("; ",Starts) }).Concat(OperationIds.Count==0 ? Array.Empty<string>() : new[] { "  Operations called: "+string.Join(", ",OperationIds) })
 				.Concat(listNotCalled.Count==0 ? Array.Empty<string>() : new[] { "  Operations of the area not called yet "+listNotCalled.Count+": "+string.Join(", ",listNotCalled) })
 				.Concat(GetRounds()).Concat(GetDefaultsNotChecked()).Concat(GetEmptyForms()).Concat(Problems.Select(x => "  PROBLEM "+x)).Concat(Actions.Select(x => "  "+x)));
 		}
@@ -206,6 +220,14 @@ namespace ApiTrialTests {
 			List<string> listOneSide=Actions.Where(x => x.SkippedBecause=="" && !x.HasChangedBoth && !x.HasChangedNothing).Select(x => x.Name).ToList();
 			if(listOneSide.Count>0) {
 				yield return "  Changed something on one side only: "+string.Join("; ",listOneSide);
+			}
+		}
+
+		///<summary>A list of its own: equal, and nothing proven. An old row that its window refuses is not in it (the refusal is what was compared), but among those that changed nothing.</summary>
+		private IEnumerable<string> GetCountOfVoid() {
+			List<ActionResult> listVoid=Actions.Where(x => x.VoidBecause!="").ToList();
+			if(listVoid.Count>0) {
+				yield return "  VOID "+listVoid.Count+", they prove nothing: "+string.Join("; ",listVoid.Select(x => x.Name+" ("+x.VoidBecause+")"));
 			}
 		}
 

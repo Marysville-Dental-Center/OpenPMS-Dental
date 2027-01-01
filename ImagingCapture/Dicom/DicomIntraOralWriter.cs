@@ -36,6 +36,8 @@ namespace ImagingCapture.Dicom {
 		///enable ran at 14 bits (Gray16Samples.GetEffectiveBits). Null: the metadata's effectiveBits (or unknown). It goes into the BitsStored
 		///rule and into Image Comments ("effectiveBits=14"); it is never BitsStored itself, and values are never rescaled (design 7.8).</summary>
 		public int? EffectiveBits { get; set; }
+		///<summary>Rows that did not arrive (AcquiredImage.CountRowsMissing), 0 for a whole image, -1 for an unknown number: recorded in Image Comments.</summary>
+		public int CountRowsMissing { get; set; }
 		///<summary>One Study per mount (design 7.8), for example DicomUid.FromName of the mount's identity. Null makes a new one.</summary>
 		public string StudyInstanceUid { get; set; }
 		///<summary>The mount's date and time, local. DateTime.MinValue leaves Study Date and Time empty (Type 2).</summary>
@@ -315,6 +317,13 @@ namespace ImagingCapture.Dicom {
 			int? effectiveBits=GetEffectiveBits(image);
 			if(effectiveBits!=null) {
 				stringBuilder.Append("; effectiveBits=").Append(effectiveBits.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			}
+			if(image.CountRowsMissing<0) {
+				stringBuilder.Append("; incomplete=broken off, number of rows missing unknown");
+			}
+			if(image.CountRowsMissing>0) {
+				stringBuilder.Append("; incomplete=").Append(image.CountRowsMissing.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" of ")
+					.Append(image.Height.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(" rows missing, striped");
 			}
 			CaptureMetadataExposure exposure=image.Metadata?.ConfiguredExposure;
 			if(exposure!=null && exposure.HasAnyValue) {

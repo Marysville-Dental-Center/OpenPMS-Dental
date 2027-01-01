@@ -272,7 +272,7 @@ namespace OpenPmsDentalBusiness {
 		[Description("General Message")]
 		GeneralMessage,
 		///<summary>8 - WebSchedRecall. (Note, not yet used in db, but could be if we ever want clinic specific templates) Defines rules for sending out automated messages for Recalls.</summary>
-		[Description("Web Sched Recall")]
+		[Description("Online Scheduling, Recall")]
 		WebSchedRecall,
 		///<summary>9 - NewPatientThankYou, Thank you for New Patient which is able to send with a new patient web form URL.</summary>
 		[Description("New Patient Thank-You")]
@@ -284,7 +284,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>11 - Reserved (Open Dental 25.2). eClipboard web links for existing patients, sent by hand from an appointment. eClipboard is not
 		///in this program, so no rule of this type is created here.</summary>
 		[ReminderRuleType(IsForAppointment=true)]
-		[Description("eClipboard Web")]
+		[Description("Check-in Link")]
 		[ReservedEnumValue("eClipboard is an Open Dental hosted service.")]
 		EClipboardWeb,
 	}

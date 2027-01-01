@@ -29,16 +29,14 @@ namespace OpenPmsDental {
 			textRxName.Text=_rxDef.Drug;
 			if(_rxAlert.DiseaseDefNum>0) {
 				labelName.Text=Lan.g(this,"If the patient already has this Problem");
-				textName.Text=DiseaseDefs.GetName(_rxAlert.DiseaseDefNum);
 			}
 			if(_rxAlert.AllergyDefNum>0) {
 				labelName.Text=Lan.g(this,"If the patient already has this Allergy");
-				textName.Text=AllergyDefs.GetOne(_rxAlert.AllergyDefNum).Description;
 			}
 			if(_rxAlert.MedicationNum>0) {
 				labelName.Text=Lan.g(this,"If the patient is already taking this medication");
-				textName.Text=Medications.GetMedicationFromDb(_rxAlert.MedicationNum).MedName;
 			}
+			textName.Text=FormRxDefEdit.GetAlertName(_rxAlert,AllergyDefs.GetMultAllergyDefs(new List<long> { _rxAlert.AllergyDefNum }));
 			textMessage.Text=_rxAlert.NotificationMsg;
 			checkIsHighSignificance.Checked=_rxAlert.IsHighSignificance;
 		}

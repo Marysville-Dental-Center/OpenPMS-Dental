@@ -30,6 +30,9 @@ namespace WindowChecksTests {
 					processStartInfo.EnvironmentVariables[pair.Key]=pair.Value;
 				}
 			}
+			if(Environment.GetEnvironmentVariable(WinChkEnv.VARIABLE_DIRECT)=="1" && Path.GetFileName(exePath)=="OpenPmsDental.exe") {
+				processStartInfo.EnvironmentVariables[StartupHook.VARIABLE]=typeof(ProgramProcess).Assembly.Location;
+			}
 			ProgramProcess programProcess=new ProgramProcess { ExePath=exePath,StopwatchStart=Stopwatch.StartNew() };
 			programProcess.Process=Process.Start(processStartInfo);
 			lock(ListStarted) {

@@ -108,6 +108,19 @@ namespace NoHqTests {
 			}
 		}
 
+		///<summary>The preference RedirectShortURLsFromHQ named the short addresses that only Open Dental's own servers were to send. Its row stays; nothing looks at it. While it was empty, as in a new database, every
+		///e-mail that a person typed was refused.</summary>
+		[TestMethod]
+		public void EServices_NothingAsksForTheShortAddresses() {
+			string pathRoot=RemovedAssembliesTests.GetRepositoryRoot();
+			List<string> listFound=new List<string>();
+			foreach(string folder in new string[] { "OpenPmsDental","OpenPmsDentalBusiness","WpfControlsOD" }) {
+				listFound.AddRange(GetSourceFiles(Path.Combine(pathRoot,folder)).Where(x => !Path.GetFileName(x).StartsWith("ConvertDatabases") && Path.GetFileName(x)!="Pref.cs" && !x.EndsWith(".g.cs")
+					&& File.ReadAllText(x).Contains("RedirectShortURLsFromHQ")));
+			}
+			Assert.AreEqual("",string.Join("\r\n",listFound));
+		}
+
 		///<summary>The eConnector and the local API service were installed by PrefL. The local Open Dental Service stays.</summary>
 		[TestMethod]
 		public void EServices_EConnectorInstallIsRemoved() {

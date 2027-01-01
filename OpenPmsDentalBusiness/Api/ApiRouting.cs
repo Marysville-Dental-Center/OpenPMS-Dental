@@ -36,8 +36,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///decided by ApiClaims.IsClaimsAreaServed, which answers false instead of refusing while the API does not serve it.</summary>
 		Claims,
 		///<summary>API-ROWS, MA-ROUTE-1: the setup lists (Rows.ApiSetupLists), the plain tables by the one adapter (docs/specs/api-rows.md), the other saves by
-		///Api.SetupLists (docs/specs/api-setup-lists-1.md). Not in
-		///AreasInThisBuild: switched off, so the program writes them itself, until the service serves the whole area.</summary>
+		///Api.SetupLists (docs/specs/api-setup-lists-1.md). Without it in
+		///AreasInThisBuild the program writes them itself.</summary>
 		SetupLists,
 		///<summary>MA-ROUTE-PROC: procedures, their notes, codes, code groups and orthodontic cases (docs/specs/api-procedures.md, saves in Api/Procedures).
 		///Not in AreasInThisBuild: switched on together with appointments and treatment plans (docs/specs/api-migration.md).</summary>
@@ -99,7 +99,9 @@ namespace OpenPmsDentalBusiness.Api {
 	///area's tables itself.</summary>
 	public static class ApiRouting {
 		///<summary>The areas that this release saves through the API, in their order: the switch. Which may go on together: ReleaseCombinations. Whoever asks what this program does asks AreasInThisBuild.</summary>
-		public static IReadOnlyList<ApiArea> AreasOfRelease { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
+		public static IReadOnlyList<ApiArea> AreasOfRelease { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge,
+			ApiArea.SetupLists,ApiArea.Procedures,ApiArea.Patients,ApiArea.Appointments,ApiArea.InsuranceSetup,ApiArea.TreatmentPlans,ApiArea.Clinical,ApiArea.TasksCommlog,ApiArea.Images,
+			ApiArea.TimeClock,ApiArea.Supplies,ApiArea.Accounting,ApiArea.Preferences,ApiArea.Ledger,ApiArea.Security };
 
 		///<summary>The areas this build has, in their order.</summary>
 		public static IReadOnlyList<ApiArea> AreasInThisBuild => AreasInThisBuildOverride??AreasOfRelease;
@@ -136,7 +138,7 @@ namespace OpenPmsDentalBusiness.Api {
 				ApiConnection.GetAddressText());
 		}
 
-		///<summary>Tests and the program's own tools only: decides IsRouted instead of the server. True runs the business methods against the fake
+		///<summary>Tests, two of the program's own tools and the Middle Tier server only (tools/DevDbTool, tools/AdoptionValidation, OpenPmsDentalServer; RoutingOverrideTests): decides IsRouted instead of the server. True runs the business methods against the fake
 		///API without a database (any direct database access then fails, which is the write guard of docs/specs/maintenance-api.md, section 5);
 		///false runs them against a test database (the rules' database tests, synthetic data). Null in the program, which has no direct mode for
 		///a routed area.</summary>
@@ -157,7 +159,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>READS-G6 (docs/specs/api-reads.md, section 11): the areas whose screens and lists this release reads through the API: the switch. Empty: every area lands switched off, and the one
 		///release that has everything puts them all in at once. Only tests switch one on (FuncIsReadRoutedOverride). An area goes in together with its operations (GetReadOperationIds),
 		///and only when no table its screens show is still written directly (ReadAreaTests). ReferenceData also only from a server that makes the card companies' calls (GetReadFeatures).</summary>
-		public static IReadOnlyList<ApiArea> AreasReadOfRelease { get; }=Array.Empty<ApiArea>();
+		public static IReadOnlyList<ApiArea> AreasReadOfRelease { get; }=new[] { ApiArea.ReferenceData,ApiArea.Maintenance,ApiArea.Email,ApiArea.Recalls,ApiArea.Statements,ApiArea.Claims,
+			ApiArea.SetupLists,ApiArea.Procedures,ApiArea.Patients,ApiArea.Appointments,ApiArea.InsuranceSetup,ApiArea.TreatmentPlans,ApiArea.Clinical,ApiArea.TasksCommlog,ApiArea.Images,
+			ApiArea.TimeClock,ApiArea.Supplies,ApiArea.Accounting,ApiArea.Ledger,ApiArea.Security,ApiArea.Reports };
 
 		///<summary>The areas whose screens and lists this build reads through the API.</summary>
 		public static IReadOnlyList<ApiArea> AreasReadInThisBuild => AreasReadInThisBuildOverride??AreasReadOfRelease;
@@ -187,8 +191,8 @@ namespace OpenPmsDentalBusiness.Api {
 			return FuncIsReadRoutedOverride==null ? AreasReadInThisBuild.Contains(apiArea) : FuncIsReadRoutedOverride(apiArea);
 		}
 
-		///<summary>Tests and the trial only: decides IsReadRouted, by itself: an area can be saved through the API and read from the database, as before the release, or the other way
-		///round for a comparison. Null in the program.</summary>
+		///<summary>Tests and the trial only, and the programs that have a database themselves and no API (tools/DevDbTool, tools/AdoptionValidation, OpenPmsDentalServer), for which it is always false: decides IsReadRouted, by itself: an area
+		///can be saved through the API and read from the database, as before the release, or the other way round for a comparison. Null in the program.</summary>
 		public static Func<ApiArea,bool>? FuncIsReadRoutedOverride { get; set; }
 
 		///<summary>IsReadRouted with its inputs, for the tests, as IsRouted's; listAreasRead in place of AreasReadInThisBuild.</summary>
@@ -328,7 +332,7 @@ namespace OpenPmsDentalBusiness.Api {
 				throw;
 			}
 			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out") {//No answer came.
-				apiFailFast.NoteFailure();
+				apiFailFast.NoteFailure(ex);
 				throw ApiAreaUnavailableException.MakeNotAnswering(apiArea,addressText,ex);
 			}
 			if(systemCapabilities==null || !IsApiVersionSupported(systemCapabilities.ApiVersion) || !funcIsServed(systemCapabilities)) {
@@ -357,8 +361,8 @@ namespace OpenPmsDentalBusiness.Api {
 					return "2026121240";
 				case ApiArea.Claims://CLAIMS-MOVE: the step that writes Legacy Open Dental claims, off
 					return ClaimsLegacySetting.STEP_LEVEL;
-				case ApiArea.SetupLists://API-ROWS: no step yet; it comes with the release that adds the area to AreasInThisBuild (StepLevel_EveryArea requires one)
-				case ApiArea.Procedures://the same
+				case ApiArea.SetupLists://THE-SWITCH: one step for all that go on together, or after them; it also leaves the claims' data to the API (ReleaseCombinations)
+				case ApiArea.Procedures:
 				case ApiArea.Patients:
 				case ApiArea.Appointments:
 				case ApiArea.InsuranceSetup:
@@ -372,6 +376,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.Preferences:
 				case ApiArea.Ledger:
 				case ApiArea.Security:
+					return "2026123001";
 				case ApiArea.ReferenceData://nothing is saved by it
 				case ApiArea.Reports:
 					return "";

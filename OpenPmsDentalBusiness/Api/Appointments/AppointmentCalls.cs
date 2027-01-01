@@ -113,6 +113,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return SetupListCalls.Send<T>(apiCall);
 		}
 
+		///<summary>What a kept save is known by (ApiKeptSave.Signature).</summary>
+		internal static string GetSignature(ApiOperation apiOperation,JsonObject? body,IReadOnlyDictionary<string,long>? pathValues=null) {
+			return apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString();
+		}
+
 		///<summary>One save. saved: what the program saves (a window's row), with which its Idempotency-Key is kept while no answer came. funcReadETag: reads the ETag of
 		///what is saved, and throws when someone else changed it since; called unless the same save is sent again after a lost answer. isCreating: a new record,
 		///which must not be added twice: the key of a try without an answer goes with it, also when it was changed since. funcAsk: puts a question of the API to the
@@ -121,12 +126,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///</summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,Func<ApiQuestion,string?>? funcAsk=null,
 			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,string what="appointment",TimeSpan? timeout=null,
-			string eTagShown="")
+			string eTagShown="",ApiKeptSave? apiKeptSaveAgain=null)
 			where T:class
 		{
 			ApiSession apiSession=SetupListCalls.GetSession();
-			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString();
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
+			//apiKeptSaveAgain: one that got no answer, once more, word for word (body is its own)
+			string signature=apiKeptSaveAgain?.Signature??GetSignature(apiOperation,body,pathValues);
+			ApiKeptSave? apiKeptSave=apiKeptSaveAgain??apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}

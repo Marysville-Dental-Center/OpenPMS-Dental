@@ -468,6 +468,37 @@ namespace ODOPTSTests {
 		}
 		#endregion Required fields
 
+		#region Orthodontic chart
+		///<summary>Setup of the orthodontic chart: the tabs' columns were read before the lists were read again, the columns after it. One that another computer had just added was on no tab here, and Save took it
+		///off its tab.</summary>
+		[TestMethod]
+		public void OrthoColumns_OneAddedOnAnotherComputer_IsOnItsTab() {
+			OrthoChartTab orthoChartTab=new OrthoChartTab { TabName=SetupBugKit.NewName("Tab "),ItemOrder=-1 };//the first one, which the window shows
+			OpenPmsDentalBusiness.Crud.OrthoChartTabCrud.Insert(orthoChartTab);
+			OrthoChartTabs.RefreshCache();
+			OrthoChartTabLinks.RefreshCache();
+			DisplayFields.RefreshCache();
+			DisplayField displayField=new DisplayField("",100,DisplayFieldCategory.OrthoChart) { Description=SetupBugKit.NewName("Column "),PickList="" };
+			try {
+				DisplayFields.Insert(displayField);
+				OpenPmsDentalBusiness.Crud.OrthoChartTabLinkCrud.Insert(new OrthoChartTabLink { OrthoChartTabNum=orthoChartTab.OrthoChartTabNum,DisplayFieldNum=displayField.DisplayFieldNum });
+				SetupBugKit.RunSta(() => {
+					using FormDisplayFieldsOrthoChart form=new FormDisplayFieldsOrthoChart();
+					SetupBugKit.Call(form,"FormDisplayFields_Load");
+					Assert.AreEqual(displayField.Description,SetupBugKit.Get<OpenPmsDental.UI.GridOD>(form,"gridMain").ListGridRows.Single().Cells[0].Text);
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM orthocharttablink WHERE OrthoChartTabNum="+POut.Long(orthoChartTab.OrthoChartTabNum));
+				DataCore.NonQ("DELETE FROM orthocharttab WHERE OrthoChartTabNum="+POut.Long(orthoChartTab.OrthoChartTabNum));
+				DataCore.NonQ("DELETE FROM displayfield WHERE DisplayFieldNum="+POut.Long(displayField.DisplayFieldNum));
+				OrthoChartTabs.RefreshCache();
+				OrthoChartTabLinks.RefreshCache();
+				DisplayFields.RefreshCache();
+			}
+		}
+		#endregion Orthodontic chart
+
 		#region Computers, equipment (20, 21)
 		[TestMethod]
 		public void RemoteDesktopClient_CopiesThePrintersWhole() {

@@ -549,51 +549,6 @@ OpenPmsDental/Forms/FormUserPrefAdditional.designer.cs	gridUserProperties	8,8	25
 OpenPmsDental/Forms/FormUserPrefAdditional.designer.cs	.			273,458
 OpenPmsDental/Forms/FormWaitingRoom.Designer.cs	gridMain	8,8	264,305	
 OpenPmsDental/Forms/FormWaitingRoom.Designer.cs	.			280,321
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	textNumbers	262,8	46,622	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	gridMain	8,8	248,622	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	butEdit	1071,8	75,24	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	textContent	290,8	384,622	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	webViewWiki	678,8	384,622	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	butDelete	1071,36	75,24	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	butCompare	1071,64	75,24	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	labelNotAuthorized	1062,96	84,96	
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	.			1154,638
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	labelNotAuthorized	170,8	976,24	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	butRevert	89,8	75,24	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	textContent	262,40	442,590	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	gridMain	8,40	248,590	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	butCompare	8,8	75,24	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	webViewWiki	704,40	442,590	
-OpenPmsDental/Forms/FormWikiHistory.designer.cs	.			1154,638
-OpenPmsDental/Forms/FormWikiIncomingLinks.designer.cs	gridMain	8,8	248,629	
-OpenPmsDental/Forms/FormWikiIncomingLinks.designer.cs	webViewWiki	262,8	681,629	
-OpenPmsDental/Forms/FormWikiIncomingLinks.designer.cs	.			951,645
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	groupBox3	856,36	88,83	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butHistory	8,51	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butRenameList	8,23	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	groupBox2	856,274	88,55	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butAddItem	8,23	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	labelSearch	8,8	104,23	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	textSearch	118,8	216,23	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butDelete	8,596	71,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	groupBox1	856,127	88,139	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butColumnDelete	8,107	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butHeaders	8,51	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butColumnInsert	8,79	72,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butColumnRight	47,23	33,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butColumnLeft	8,23	33,24	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	checkBoxIncludeHiddenColumns	640,9	157,20	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	gridMain	8,35	840,549	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butAdvSearch	340,8	75,23	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	butClearAdvSearch	421,8	75,23	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	radioButHighlight	502,9	75,20	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	radioButFilter	583,9	51,20	
-OpenPmsDental/Forms/FormWikiListEdit.designer.cs	.			952,628
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	comboEntry	93,643	121,21	
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	butSave	561,645	75,24	
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	butDelete	8,645	75,24	
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	gridMain	8,8	628,625	
-OpenPmsDental/Forms/FormWikiListItemEdit.designer.cs	.			644,677
 OpenPmsDental/Forms/FormXConnectValidation.Designer.cs	labelHeader	8,8	868,34	
 OpenPmsDental/Forms/FormXConnectValidation.Designer.cs	gridMain	8,44	868,385	
 OpenPmsDental/Forms/FormXConnectValidation.Designer.cs	butEditClaim	8,441	85,24	
@@ -690,4 +645,3 @@ OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizProvider.Designe
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizProvider.Designer.cs	gridMain	8,60	777,462	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizProvider.Designer.cs	pictureAdd	881,63	22,20	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizProvider.Designer.cs	.		930,530	
-OpenPmsDental/User Controls/TextBoxWiki.Designer.cs	textBoxMain	0,0	150,150	

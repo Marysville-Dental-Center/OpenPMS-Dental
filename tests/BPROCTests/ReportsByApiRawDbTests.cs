@@ -500,7 +500,7 @@ namespace BPROCTests {
 				("Birthdate","<",date3,new string[0],"12"),
 				("Birthday",">=",date3,new string[0],"3"),
 				("Birthday","LIKE",date3,new string[0],"123"),
-				("Age",">",(DateTime.Today.Year-1973).ToString(),new string[0],"12"),
+				("Age",">",Patients.DateToAge(new DateTime(1973,3,4)).ToString(),new string[0],"12"),
 				("First Complete Proc","<=",DATE.AddDays(2).ToShortDateString(),new string[0],"12"),
 				("Last Complete Proc","=",DATE.AddDays(4).ToShortDateString(),new string[0],"4"),
 				("Last Visit Date",">",DATE.AddDays(22).ToShortDateString(),new string[0],"34"),

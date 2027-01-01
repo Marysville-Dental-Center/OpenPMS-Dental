@@ -131,8 +131,6 @@ OpenPmsDental/Forms/FormTxtMsgEdit.designer.cs	OpenPmsDental.FormTxtMsgEdit	labe
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	label1
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	textDaysFuture
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	textDaysPast
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	checkIncludeArchived
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkBoxMatchWholeWord
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	butViewImported
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	label3
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	butValidate

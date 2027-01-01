@@ -574,6 +574,12 @@ namespace OpenPmsDental{
 				}
 				ShowProceduresRefused(Screens.ProcessScreenChart(sheet,ScreenChartType.TP|ScreenChartType.C,provNum,formSheetFillEdit.SheetCur.SheetNum,listSheetFieldsChartOrigVals,listSheetFieldsProcOrigVals));						
 			}
+			else {//what was typed is given up: only what is stored counts (Print, for example, can have saved the sheet before)
+				sheet=null;
+				if(!SetupListsL.TrySave(() => sheet=Sheets.GetSheet(screenCur.SheetNum)) || sheet==null) {
+					return;
+				}
+			}
 			SetupListsL.TrySave(() => _listScreens[gridMain.GetSelectedIndex()]=Screens.CreateScreenFromSheet(sheet,_listScreens[gridMain.GetSelectedIndex()]));
 		}
 
@@ -808,6 +814,15 @@ namespace OpenPmsDental{
 
 		private void FormScreenGroupEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(_screenGroup.IsNew && DialogResult==DialogResult.Cancel) {
+				if(_listScreens!=null && _listScreens.Count>0) {
+					if(PatientNoteL.IsLogOffForced) {
+						return;//nobody gave the screenings up: they stay
+					}
+					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This new screening group is not saved. If you close it, the group and all its screenings are deleted.\r\n\r\nDelete them?")) {
+						e.Cancel=true;
+						return;
+					}
+				}
 				SetupListsL.TrySave(() => ScreenGroups.Delete(_screenGroup));//Also deletes screens.
 			}
 		}

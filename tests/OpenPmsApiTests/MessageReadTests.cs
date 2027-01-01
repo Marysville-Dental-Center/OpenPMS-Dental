@@ -64,6 +64,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("GET /emailmessages/4?WithRaw=false",GetAsked());
 		}
 
+		///<summary>The list of sent messages can be from before somebody attached a file on another computer. Edit Email Message showed the message without it, and Save took it off.</summary>
+		[TestMethod]
+		public void AMessageThatCanBeChanged_AsksForItsFiles_AlsoWhenTheListKnowsOfNone() {
+			foreach(B.EmailSentOrReceived emailSentOrReceived in new[] { B.EmailSentOrReceived.SendFailed,B.EmailSentOrReceived.Neither }) {
+				_api.ListAsked.Clear();
+				B.EmailMessage emailMessage=MessageReads.ReadAsync(MakeRow(emailSentOrReceived,hasAttachment:false),CancellationToken.None).GetAwaiter().GetResult()!;
+				Assert.AreEqual("GET /emailattaches?EmailMessageNum=4&Limit=1000|GET /emailmessages/4?WithRaw=false",GetAsked(),emailSentOrReceived.ToString());
+				Assert.AreEqual("letter.pdf",emailMessage.Attachments.Single().DisplayedFileName);
+			}
+		}
+
 		///<summary>EmailMessages.GetOne and EmailAttaches.GetForTemplate: what Edit Email Message reads again after a message was decrypted or read anew, the reply, the preview in Chart and Account, and a template.</summary>
 		[TestMethod]
 		public void ByItsNumberAlone_AMessageComesWhole_AndATemplateWithItsFiles() {

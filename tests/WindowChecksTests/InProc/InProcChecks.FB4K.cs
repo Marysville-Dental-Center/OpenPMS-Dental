@@ -138,8 +138,16 @@ namespace WindowChecksTests.InProc {
 
 		public static void CheckFB4K(Ui ui,CheckResult checkResult) {
 			Maximize(ui);
-			CheckFB4KNote(ui,checkResult);
-			CheckFB4KTreatPlan(ui,checkResult);
+			long procNumMax=PIn.Long(DataCore.GetScalar("SELECT MAX(ProcNum) FROM procedurelog"));
+			try {
+				CheckFB4KNote(ui,checkResult);
+				CheckFB4KTreatPlan(ui,checkResult);
+			}
+			finally {//the group note that the check made, so that the clean-up finds the copy as it was
+				DataCore.NonQ("DELETE FROM procnote WHERE ProcNum>"+POut.Long(procNumMax));
+				DataCore.NonQ("DELETE FROM procgroupitem WHERE GroupNum>"+POut.Long(procNumMax));
+				DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum>"+POut.Long(procNumMax));
+			}
 		}
 
 		///<summary>A group note opened in its row, the cursor at its start, the mouse resting on the note: Delete removes the first character.</summary>

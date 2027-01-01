@@ -672,7 +672,7 @@ namespace OpenPmsDental {
 			return PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
 		}
 
-		///<summary>UPDATE-API, section 5 (switched off, SignedReleasesOnly): nobody may install this release here. Says so and enters it in the audit trail. The program goes on in its own release, and
+		///<summary>UPDATE-API, section 5 (SignedReleasesOnly): nobody may install this release here. Says so and enters it in the audit trail. The program goes on in its own release, and
 		///does not ask about this one again while it runs.</summary>
 		private static void TellRefusedForGood(string code,ReleaseManifest releaseManifestPublished,ReleaseIdentity releaseIdentityRunning) {
 			SignedReleasesOnly.NoteRefused(releaseManifestPublished.BuildId);

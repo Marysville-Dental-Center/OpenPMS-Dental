@@ -30,7 +30,15 @@ namespace OpenPmsDental {
 			textValidFrom.Text=_x509Certificate2.NotBefore.ToShortDateString()+" to "+_x509Certificate2.NotAfter.ToShortDateString();
 			textThumbprint.Text=_x509Certificate2.Thumbprint;
 			textVersion.Text=_x509Certificate2.Version.ToString();
-			_isTrusted=(EmailMessages.GetReceiverUntrustedCount(signedByAddress)==-1);
+			try {
+				_isTrusted=(EmailMessages.GetReceiverUntrustedCount(signedByAddress)==-1);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the signature is shown all the same
+				butTrust.Visible=false;
+				textTrustStatus.Text=Lan.g(this,"Not known");
+				textTrustExplanation.Text=Lan.g(this,"Whether the signer is trusted could not be read")+": "+ex.Message;
+				return;
+			}
 			if(_isTrusted) {
 				butTrust.Visible=false;
 				textTrustStatus.Text=Lan.g(this,"Trusted");

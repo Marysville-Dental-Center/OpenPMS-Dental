@@ -13,6 +13,8 @@ namespace OpenPmsDental {
 	public static class InsuranceL {
 		///<summary>Tests only: takes the text of a refusal instead of the message box.</summary>
 		public static Action<string>? ActionShowOverride { get; set; }
+		///<summary>Tests only: answers a question of the API instead of the message box.</summary>
+		public static Func<string,bool>? FuncAskOverride { get; set; }
 
 		///<summary>Runs a save. A refusal of the OpenPMS API is shown, and false is returned: the caller stays open. Without the API nothing here changes what a save
 		///does.</summary>
@@ -59,11 +61,14 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>Shows why a save was refused: ex is the API's refusal or an exception made of it. Nothing for a save the user stopped at a question.</summary>
-		public static void ShowRefusal(Exception ex) {
+		///<summary>Shows why a save was refused: ex is the API's refusal or an exception made of it. Nothing for a save the user stopped at a question. textAfter: what to do now, below it.</summary>
+		public static void ShowRefusal(Exception ex,string textAfter="") {
 			string text=InsuranceCalls.GetUserText(ex);
 			if(text=="") {
 				return;
+			}
+			if(textAfter!="") {
+				text+="\r\n\r\n"+textAfter;
 			}
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
@@ -74,7 +79,7 @@ namespace OpenPmsDental {
 
 		///<summary>Puts a question of the API to the user: true for Yes.</summary>
 		public static bool Ask(ApiQuestion apiQuestion) {
-			return MsgBox.Show(MsgBoxButtons.YesNo,apiQuestion.Text);
+			return FuncAskOverride!=null ? FuncAskOverride(apiQuestion.Text) : MsgBox.Show(MsgBoxButtons.YesNo,apiQuestion.Text);
 		}
 
 		///<summary>After a save of a list this computer keeps. Saved through the API, which signals the other computers itself: this computer's lists alone are read

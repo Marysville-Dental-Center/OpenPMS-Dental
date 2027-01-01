@@ -17,7 +17,7 @@ namespace SparksToothChart.Wpf3D {
 	///the DirectX chart's mouse logic), and draws the pen stroke in progress with GDI+ over the image until mouse up, as DirectX draws it over the
 	///teeth without redrawing them. Since TC-3 (O-19 (b)) it is the on-screen chart of a wrapper drawn in software (ToothChartWrapper.WpfDrawInSoftware)
 	///and of a wrapper whose live view could not start, and the wrapper's engine control until the live view is made.</summary>
-	public class ToothChartImageHost:Control {
+	public partial class ToothChartImageHost:Control {
 		#region Fields
 		///<summary>The wrapper's data object.</summary>
 		[Browsable(false)]
@@ -324,6 +324,7 @@ namespace SparksToothChart.Wpf3D {
 				}
 			}
 			DrawPenStroke(e.Graphics);
+			View_PaintText(e.Graphics);
 		}
 
 		///<summary>The stroke in progress (TcData.PointList, in control pixels), 0.71 mm wide in the pen colour, as the DirectX chart draws it.</summary>
@@ -343,6 +344,7 @@ namespace SparksToothChart.Wpf3D {
 
 		protected override void Dispose(bool disposing) {
 			if(disposing) {
+				_timerWheel?.Dispose();
 				_bitmapShown?.Dispose();
 				_bitmapShown=null;
 				_sceneWaiting=null;
@@ -357,17 +359,27 @@ namespace SparksToothChart.Wpf3D {
 		//change of the data asks the wrapper for a new image instead of drawing at once; the pen's stroke in progress is drawn over the last image.
 		protected override void OnMouseDown(MouseEventArgs e) {
 			base.OnMouseDown(e);
-			_toothChartMouse.MouseDown(TcData,e.Location,Size);
+			if(View_MouseDown(e)) {
+				return;
+			}
+			_toothChartMouse.MouseDown(TcData,GetPointOfData(e.Location),Size);
 		}
 
 		protected override void OnMouseMove(MouseEventArgs e) {
 			base.OnMouseMove(e);
-			_toothChartMouse.MouseMove(TcData,e.Location,Size);
+			if(View_MouseMove(e)) {
+				return;
+			}
+			_toothChartMouse.MouseMove(TcData,GetPointOfData(e.Location),Size);
 		}
 
 		protected override void OnMouseUp(MouseEventArgs e) {
 			base.OnMouseUp(e);
-			_toothChartMouse.MouseUp(TcData,e.Location,Size);
+			if(View_MouseUp(e)) {
+				return;
+			}
+			_toothChartMouse.MouseUp(TcData,GetPointOfData(e.Location),Size);
+			View_AfterMouseUp();
 		}
 		#endregion Mouse
 	}

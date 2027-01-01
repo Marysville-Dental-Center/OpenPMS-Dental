@@ -64,6 +64,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 	public static partial class OpenPmsApiClaimsToSend {
 		public const string MessageAlreadySent="This claim was already sent.";
+		///<summary>No part of the delivery waits to be sent any more. Every other 409 is another reason.</summary>
+		private const string CODE_NOT_HELD="not_held";
 		public const string MessagePayerChanged="Someone changed this payer meanwhile. It was reloaded; set it again if you still want to.";
 		///<summary>Failed's line over the grid; CH-RETRY added Retry to it.</summary>
 		public const string MessageFailedInfo="Retry sends a failed claim again as it was sent, or by mail or fax; it first shows why it failed and warns when "
@@ -80,12 +82,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageSettingNotUsed="This payer's claims are not entered on its website, so the setting changes nothing for it.";
 		public const string MessageConfirmAutomatic="Send this payer's claims automatically, without staff sending each one from Claims to Send?";
 		public const string TransactionClaims837="Claims837";
-
-		///<summary>Claims to Send's and Clearinghouse Payers' buttons are shown when this computer has an OpenPMS API address (ui-organization.md, U8).
-		///</summary>
-		public static bool IsShown() {
-			return ApiConnection.GetAddress()!=null;
-		}
 
 		///<summary>The client on this computer's API connection, for the signed-in user.</summary>
 		public static ClearinghouseApiClient CreateClient() {
@@ -166,7 +162,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Sends a held claim (channel null: electronically; ChannelMail: printed with the day's mailings; ChannelFax: faxed). True when the API took it; otherwise
-		///false with what to tell staff (already sent, the payer cannot take it that way, or the API's own message).</summary>
+		///false with what to tell staff, translated (already sent, what the claim waits for, the payer cannot take it that way, or the API's own message).</summary>
 		public static bool Send(ClearinghouseApiClient clearinghouseApiClient,long deliveryNum,string? channel,out string message) {
 			message="";
 			try {
@@ -174,17 +170,22 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				ApiLog.Write("HELD-CLAIMS: delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" sent ("+(channel??ClearinghouseApiClient.ChannelElectronic)+").");
 				return true;
 			}
-			catch(ApiException ex) when(ex.Status==409 && !ex.IsRecordBusy) {
-				message=MessageAlreadySent;
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_NOT_HELD) {
+				message=Lans.g("FormClaimsHeld",MessageAlreadySent);
 			}
 			catch(ApiException ex) {
-				message=ex.Message;//422 channel_unavailable and the rest: the API's words, never its detail
+				message=GetRefusalText(ex);
 			}
 			catch(ClearinghouseApiNotServedException ex) {
-				message=ex.Message;
+				message=Lans.g("FormClaimsHeld",ex.Message);
 			}
 			ApiLog.Write("HELD-CLAIMS: delivery "+deliveryNum.ToString(CultureInfo.InvariantCulture)+" not sent.");
 			return false;
+		}
+
+		///<summary>The API's words of a refused send or retry, ready to be shown. Its detail only for a claim that waits for its procedures' attachments, as it says for which. Never logged: it may name records.</summary>
+		private static string GetRefusalText(ApiException apiException) {
+			return apiException.Code==ApiClaims.CodeAttachmentsIncomplete ? ClaimsAreaRouted.GetUserText(apiException) : apiException.Message;
 		}
 
 		///<summary>The payers' rows, by name. funcCarrierName: a CarrierNum to the carrier's name (the practice database in the program).</summary>

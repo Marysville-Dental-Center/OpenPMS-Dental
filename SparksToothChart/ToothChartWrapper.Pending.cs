@@ -84,7 +84,7 @@ namespace SparksToothChart {
 				_layerCachePending=new ToothChartLayerCache();
 			}
 			toothChartImageHost.LayerCachePending=_layerCachePending;
-			return ToothSceneBuilder.Build(_tcDataPending);
+			return BuildViewScene(_tcDataPending);
 		}
 	}
 }

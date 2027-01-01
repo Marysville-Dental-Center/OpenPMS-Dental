@@ -127,7 +127,7 @@ namespace OpenPmsDental{
 			if(inputBox.IsDialogOK && !TextLimits.IsTooLong<Question>(inputBox.StringResult,nameof(Question.Answer),Lan.g(this,"Answer"))){
 				Question questionOld=SetupListsL.Copy(FormPatCur.QuestionList[e.Row]);
 				FormPatCur.QuestionList[e.Row].Answer=inputBox.StringResult;
-				SetupListsL.TrySave(() => Questions.Update(FormPatCur.QuestionList[e.Row]),FormPatCur.QuestionList[e.Row],questionOld);
+				SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,() => Questions.Update(FormPatCur.QuestionList[e.Row],questionOld),entered:inputBox.StringResult),FormPatCur.QuestionList[e.Row],questionOld);
 			}
 			FillGrid();
 		}

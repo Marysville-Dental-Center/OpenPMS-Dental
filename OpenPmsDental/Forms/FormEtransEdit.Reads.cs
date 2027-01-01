@@ -1,5 +1,5 @@
 // READS-RD6 (docs/port-notes/READS-RD6.md, section 20): Edit Transaction read through the OpenPMS API: the transaction, its acknowledgement, both messages and what names the claim in one answer. A note
-// is saved only when it was changed, with the version it was read with. Off in this build, where the database is read.
+// is saved only when it was changed, with the version it was read with. With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;

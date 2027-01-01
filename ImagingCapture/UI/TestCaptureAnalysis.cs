@@ -84,6 +84,8 @@ namespace ImagingCapture.UI {
 		public CaptureMetadata Metadata { get; private set; }
 		///<summary>Why the image could not be measured, or "".</summary>
 		public string Error { get; private set; }="";
+		///<summary>What is missing of an image whose rows did not all arrive (AcquiredImage.IncompleteText), or "": such an image proves nothing.</summary>
+		public string IncompleteText { get; private set; }="";
 
 		public bool IsValid => Error=="";
 
@@ -112,6 +114,7 @@ namespace ImagingCapture.UI {
 			BitDepthInEffect=TwainBitDepth.Normalize(image.BitDepthInEffect);
 			BitDepthReason=string.IsNullOrWhiteSpace(image.BitDepthReason) ? null : image.BitDepthReason.Trim();
 			BitsDelivered=image.BitsPerSample;
+			IncompleteText=image.IncompleteText??"";
 			IsGray16=image.IsGray16;
 			IsDeliveredAs8BitIn16BitEnable=image.IsDeliveredAs8BitIn16BitEnable;
 			TransferMechanism=image.TransferMechanism;
@@ -275,6 +278,9 @@ namespace ImagingCapture.UI {
 			if(!IsValid) {
 				listLines.Add(Error);
 				return listLines;
+			}
+			if(IncompleteText!="") {
+				listLines.Add(IncompleteText);
 			}
 			listLines.Add("Size: "+Width+" x "+Height+" pixels, "+FormatDpi(XDpi)+" x "+FormatDpi(YDpi)+" dpi.");
 			string mechanism=TransferMechanism==TwainTransferMechanism.Memory ? "memory" : "native";

@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-20.
+Status on 2026-12-31.
 
 ## Planned
 
@@ -60,14 +60,15 @@ password in every request and checks no permissions on the server, so it is neit
 
 - **New areas take the API path; existing areas move to it whole** (owner, 2026-11-30, qualified 2026-12-10, a standing rule): a whole new
   area of the business (equipment maintenance, the CRM) reads and writes through the OpenPMS API from the start; an addition to an existing
-  area follows that area's path (claims are on the database path today), so no area is split, and an area moves to the API whole, in one
+  area follows that area's path, so no area is split, and an area moves to the API whole, in one
   release. The program becomes a thin client over time.
-- **An "API" mode in the program**, next to the direct and Middle Tier modes, at the point every business method already passes through.
-  An area moves to the API with the release that routes it, on every computer, with no setting to turn on (owner, 2026-12-05); from then
-  on it needs the API: on a computer without an API address, or when the server does not serve the area, the area is unavailable and
-  says why, and it never runs against the database again. The methods that write a table move together, so each table has one writer
-  at a time. Moved so far: routine maintenance (0.3, [MAINT-API-2](port-notes/MAINT-API-2.md)).
-- **The end state:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
+- **An "API" mode in the program**, at the point every business method already passes through; since version 1.0 the only mode at a practice.
+  An area moved to the API with the release that routes it, on every computer, with no setting to turn on (owner, 2026-12-05); from then
+  on it needed the API: when the server does not serve the area, the area is unavailable and
+  says why, and it never runs against the database again. The methods that write a table moved together, so each table had one writer
+  at a time. The first was routine maintenance (0.3, [MAINT-API-2](port-notes/MAINT-API-2.md)); with the version that works only with the API server all the others have moved
+  ([what a practice does for it](admin/move-to-the-openpms-api.md)).
+- **The end state, reached with version 1.0:** workstations hold a certificate instead of database credentials, and only the API connects to the database.
 - **Workflow in the program** (owner, 2026-11-28: "have UI in openPMS to show workflow failed. so staff know"; 2026-11-29: "Open PMS
   Windows app would also show what workflow is on and settings associated with them"): a Workflow window over the API's workflow part:
   its jobs (appointment reminders, recalls, follow-ups, staff lists, the call report, the missed-call follow-up) on or off with their
@@ -103,9 +104,9 @@ password in every request and checks no permissions on the server, so it is neit
   [specs/openpms-api-mode.md](specs/openpms-api-mode.md), section 3.10). The rule itself is in CLAUDE.md.
   **Status:** API-SET-1 to API-SET-3 built, released in 0.4 (below).
 - **The full migration** (owner, 2026-12-22: "Start the full API migration"): every area the program still writes itself, in twelve tracks, then its reads
-  ([specs/api-migration.md](specs/api-migration.md)). **Status:** started; no area of it built yet.
-- The Middle Tier server (`OpenPmsDentalServer`) stays ported to .NET 10 and left out of the release.
-- Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md) (designed; the owner's answers of 2026-11-29 applied), then packages API-0 onward: new features built on the API first (owner, 2026-11-29: "We'll start with new features"), moving existing tables after them.
+  ([specs/api-migration.md](specs/api-migration.md)). **Status:** done, in version 1.0: every area's saves and reads. No computer has a connection to the database any more. What is left is to take the way through the database out of the program's code. Not in it: HL7 messages, sending claims through CDAnet, the calculation of the EHR measures.
+- The Middle Tier server (`OpenPmsDentalServer`) is left out of the release; the API takes its place.
+- Design: [specs/openpms-api-mode.md](specs/openpms-api-mode.md): new features were built on the API first (owner, 2026-11-29: "We'll start with new features"), and the existing tables moved after them.
 
 ### The clearinghouse through the OpenPMS API: what follows
 
@@ -162,7 +163,7 @@ where the user cannot reach it (the server, the database), encryption whose keys
 store, a secret the office supplies), and database permissions. Inventory of 2026-11-28, from the code.
 
 **Stored credentials and secrets (items 1 to 6) are deferred** (owner, 2026-11-28: "for 3p credentials and secrets, leave it as is"):
-they stay as they are until the program becomes a thin client of the OpenPMS API (above), which takes them off the workstation. Items 7
+they stay as they are until the server keeps them. Since version 1.0 a computer reads its lists through the OpenPMS API, which gives a secret only to a person or a window that needs it ([how](port-notes/READS-L1.md)); the program's own keys below are still there. Items 7
 to 10 and 12 are planned, each with a design before it is built (item 10 is the OpenPMS API itself); item 9 is done; item 11 is accepted. Nothing new relies on
 obscurity meanwhile.
 
@@ -178,7 +179,7 @@ obscurity meanwhile.
 | 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in 0.2 ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
 | 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` shown under Tasks (owner, 2026-11-29: "Show it under Tasks") | S |
 | 10 | Permissions checked only in the client | 966 `Security.IsAuthorized` calls in the program against 48 in the business layer; the Middle Tier runs any public method, raw SQL included | A modified program skips them | Checked on the server: the OpenPMS API (above) | L |
-| 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"); the account is kept with DPAPI | — |
+| 11 | Every workstation holds the shared database account | `DbConnectionConfig.cs` (DPAPI on the machine) | Any Windows user or process on the computer has the account's full rights; the database enforces none of the program's permissions | None: accepted (owner, 2026-11-28: "Every workstation holds the shared database account: this is fine"). It ended with version 1.0, which works only through the OpenPMS API: no computer needs the account any more, and it is [locked on the server](admin/move-to-the-openpms-api.md#the-first-days) | — |
 | 12 | Fixed passwords that unlock Database Maintenance tools | `FormDatabaseMaintenance.cs` | The same password in every copy of the program, printed in Open Dental's manual: Family Balance (`ConversionsDepartment`), Special Character Fix, Redundant Indexes and the replication-unsafe fixes, Insurance Plan Type Change | Family Balance's removed in OS-BILLING ([port note](port-notes/OS-BILLING.md)): the Family Balancer runs in the OpenPMS API, which requires Security Admin. Insurance Plan Type Change's, and Check Insurance Plan Fees', removed in RULES-B ([port note](port-notes/RULES-B.md)); the others to be replaced by a permission, each with a design | S |
 
 Still to decide: the imaging capture settings' check (`GatedSettingsHash.cs`) and the chart letters' file hash
@@ -321,9 +322,25 @@ API keeps the releases and sends the messages; the program is where providers an
   every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
   The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
 
-## Done in the next version
+## In 1.0.4
 
-Built after 0.5.3 (tagged on 2026-12-21); the release notes collect them in [release-notes/next.md](release-notes/next.md). Nothing yet.
+What it changes since 1.0.2 is in [release-notes/v1.0.4.md](release-notes/v1.0.4.md): a lingual Class V (L5) that is seen on every tooth, a tooth chart that can be turned with the mouse, larger marks in the Perio Chart, plain names for what Open Dental's hosted services were called, and a shorter list of alert types. 1.0.3 was not published and has no notes of its own.
+
+## In 1.0.2, which comes with 1.0.4
+
+What it changes since 1.0.1 is in [release-notes/v1.0.2.md](release-notes/v1.0.2.md): the setup asks the practice's server before it replaces a version that works with the practice's own database, and a computer is connected without typing.
+
+## In 1.0.1, which comes with 1.0.4
+
+What it changes since 1.0 is in [release-notes/v1.0.1.md](release-notes/v1.0.1.md): above all, what a colleague changed meanwhile is kept in many more windows, and saving again after an answer that got lost makes nothing twice.
+
+## In 1.0, which comes with 1.0.4
+
+What it changes is in [release-notes/v1.0.md](release-notes/v1.0.md).
+
+- **Every area is read and saved through the OpenPMS API** (done, [design](specs/api-migration.md), [reading](specs/api-reads.md)), and
+  everybody signs in with a Windows account ([port note SIGNIN-1](port-notes/SIGNIN-1.md)). What a practice does for it:
+  [move to the OpenPMS API](admin/move-to-the-openpms-api.md).
 
 ## Released in 0.5.3
 

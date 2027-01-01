@@ -21,8 +21,7 @@ namespace OpenPmsDental{
 		private List<Clearinghouse> _listClearinghousesHq;
 		///<summary>CH-AUTO: the line under the report computer's settings; null until first shown.</summary>
 		private Label _labelReportsByApi;
-		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, made at Load when this computer has an
-		///OpenPMS API address (ui-organization.md U8); null otherwise.</summary>
+		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, made at Load.</summary>
 		private OpenPmsDental.UI.GroupBox _groupClaims;
 		private OpenPmsDental.UI.CheckBox _checkLegacyClaims;
 		private ValidTime _textClaimCreationTime;
@@ -50,10 +49,8 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClearinghouses_Load(object sender, System.EventArgs e) {
-			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
-				MakeButPayers();
-				MakeGroupClaims();
-			}
+			MakeButPayers();
+			MakeGroupClaims();
 			if(OpenPmsDentalBusiness.Api.ApiClaims.IsSendingTheApisKept()) {//LEGACY-SEND: while the program sends, its connections stay here
 				ShowClaimsAreaServed();
 			}
@@ -214,8 +211,7 @@ namespace OpenPmsDental{
 			return true;
 		}
 
-		///<summary>HELD-CLAIMS (docs/specs/held-claims.md, section 1): Payers, under Add and its note (Load: when this computer has an OpenPMS API address).
-		///</summary>
+		///<summary>HELD-CLAIMS (docs/specs/held-claims.md, section 1): Payers, under Add and its note.</summary>
 		private void MakeButPayers() {
 			OpenPmsDental.UI.Button butPayers=new OpenPmsDental.UI.Button();
 			butPayers.Name="butPayers";
@@ -230,7 +226,7 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): the Claims group under the list, the list 62 px shorter for it: Legacy
-		///Open Dental claims and the time the OpenPMS API makes each day's claims (Load: when this computer has an OpenPMS API address).</summary>
+		///Open Dental claims and the time the OpenPMS API makes each day's claims.</summary>
 		private void MakeGroupClaims() {
 			bool isSendingOnlyRow=ClaimsLegacySetting.IsSendingOnlyRow();//LEGACY-SEND: the setting then says only who sends, in a longer line
 			int heightHelp=LayoutManager.Scale(isSendingOnlyRow ? 50 : 36);

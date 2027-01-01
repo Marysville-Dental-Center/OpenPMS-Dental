@@ -10,6 +10,9 @@ using System.Windows.Threading;
 namespace OpenPmsDental {
 	///<summary></summary>
 	public partial class FormLogOn : FormODBase {
+		///<summary>Closing it is a decision about the whole program.</summary>
+		protected override bool IsKeptWithoutAnswer => true;
+
 		///<summary>Used when temporarily switching users. Currently only used when overriding signed notes.
 		///The user will not be logged on (Security.CurUser is untouched) but CurUserSimpleSwitch will be set to the desired user.</summary>
 		private bool _isSimpleSwitch;
@@ -98,8 +101,11 @@ namespace OpenPmsDental {
 			//Changing user (signatures, notes) may use domain credentials when domain login is set up. Program start has its own domain flow.
 			//A signature box's Change User also needs DomainLoginForSigBoxes (ODOPTS, on when Open Dental's row is missing).
 			checkUseDomainLogin.Visible=IsDomainLoginOffered();
-			if(DomainLogin.IsWindowsAccountsOnly && _signInSource.IsNameTyped) {
-				label1.Text=Lan.g(this,"Domain user");
+			if(DomainLogin.IsWindowsAccountsOnly) {
+				ShowWindowsAccountTexts();
+				if(_signInSource.IsNameTyped) {
+					label1.Text=GetTextAccount();
+				}
 			}
 			if(_problemSource!="") {
 				string problem=_problemSource;
@@ -112,6 +118,39 @@ namespace OpenPmsDental {
 			if(_doClearCaches) {
 				Cache.ClearCaches();//Clear all caches, as requested by the calling method
 			}
+		}
+
+		///<summary>Where people sign in with Windows accounts only the window says which password it asks for: nobody's old one of this program is right any more. The two columns of labels get as wide as
+		///their longer texts need, and the window with them.</summary>
+		private void ShowWindowsAccountTexts() {
+			label2.Text=Lan.g(this,"Windows password");
+			checkUseDomainLogin.Text=Lan.g(this,"Type my Windows account");
+			int pixelsUser=GetWidthMissing(label1,GetTextAccount());
+			int pixelsPassword=GetWidthMissing(label2,label2.Text);
+			Widen(label1,0,pixelsUser);
+			Widen(labelFilterName,0,pixelsUser);
+			foreach(Control control in new Control[] { textFilterName,listUser,textUser }) {
+				Widen(control,pixelsUser,0);
+			}
+			foreach(Control control in new Control[] { label2,labelScheduleCopy,butScheduleCopy }) {
+				Widen(control,pixelsUser,pixelsPassword);
+			}
+			foreach(Control control in new Control[] { textPassword,labelSwipeBadge,checkShowCEMTUsers,checkUseDomainLogin }) {
+				Widen(control,pixelsUser+pixelsPassword,0);
+			}
+			Width+=pixelsUser+pixelsPassword;//OK is anchored to the right
+		}
+
+		private static int GetWidthMissing(Label label,string text) {
+			return Math.Max(0,TextRenderer.MeasureText(text,label.Font).Width-label.Width);
+		}
+
+		private void Widen(Control control,int pixelsRight,int pixelsWider) {
+			LayoutManager.Move(control,new System.Drawing.Rectangle(control.Left+pixelsRight,control.Top,control.Width+pixelsWider,control.Height));
+		}
+
+		private string GetTextAccount() {
+			return DomainLogin.IsWindowsAccountsOnly ? Lan.g(this,"Windows account") : Lan.g(this,"Domain user");
 		}
 
 		private bool IsDomainLoginOffered() {
@@ -161,7 +200,7 @@ namespace OpenPmsDental {
 			checkShowCEMTUsers.Visible=!isDomain && !isManualEntry && _signInSource.HasUsersOfCentralManager();
 			labelSwipeBadge.Visible=!isDomain && _signInSource.IsBadgeAlone;
 			textUser.Visible=isDomain || isManualEntry;
-			label1.Text=isDomain ? Lan.g(this,"Domain user") : Lan.g(this,"User");
+			label1.Text=isDomain ? GetTextAccount() : Lan.g(this,"User");
 			textPassword.Text="";
 			if(isDomain) {
 				textUser.Text="";
@@ -343,7 +382,8 @@ namespace OpenPmsDental {
 				},
 				x => {
 					Logger.LogToPath("Badge: not checked: "+x.GetType().Name,LogPath.Startup,LogPhase.Unspecified);
-					MessageBox.Show(this,Lan.g(this,"The badge could not be checked. Log on with your user name and password."));
+					MessageBox.Show(this,DomainLogin.IsWindowsAccountsOnly ? Lan.g(this,"The badge could not be checked. Sign in with your Windows password.")
+						: Lan.g(this,"The badge could not be checked. Log on with your user name and password."));
 				});
 		}
 
@@ -392,7 +432,7 @@ namespace OpenPmsDental {
 			if(_doClearCaches) {
 				Cache.ClearCaches();
 			}
-			if(_isSimpleSwitch && checkUseDomainLogin.Visible && checkUseDomainLogin.Checked) {
+			if(!DomainLogin.IsWindowsAccountsOnly && _isSimpleSwitch && checkUseDomainLogin.Visible && checkUseDomainLogin.Checked) {//else SignInWithWindowsAccount, which asks in the background and says when the service is away
 				SwitchWithDomainLogin();
 				return;
 			}

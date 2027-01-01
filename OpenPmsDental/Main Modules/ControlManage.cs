@@ -468,14 +468,8 @@ namespace OpenPmsDental{
 			ActionOpenWorkflow?.Invoke();
 		}
 
-		///<summary>UI-ORG-1: opens the daily Workflow window on Alerts; set by the main window at sign-in.</summary>
+		///<summary>UI-ORG-1: opens the daily Workflow window; set by the main window at sign-in.</summary>
 		public Action ActionOpenWorkflow { get; set; }
-
-		///<summary>UI-ORG-1 (U8): the Workflow button is shown whenever this computer has an OpenPMS API address, decided at sign-in from that local fact
-		///alone; the window says why when the API cannot serve workflow.</summary>
-		public void SetWorkflowShown(bool isShown) {
-			butWorkflow.Visible=isShown;
-		}
 
 		private void butSupply_Click(object sender,EventArgs e) {
 			using FormSupplyInventory formSupplyInventory=new FormSupplyInventory();
@@ -699,16 +693,12 @@ namespace OpenPmsDental{
 				_errorProvider1.SetError(textDays,"");
 				return;
 			}
-			int numDays=0;
-			try{
-				numDays=int.Parse(textDays.Text);
-			}
-			catch {
+			if(!TryGetMessagesSince(textDays.Text,DateTime.Today,out DateTime dateSince)) {
 				_errorProvider1.SetError(textDays,Lan.g(this,"Invalid number.  Usually 1 or 2."));
 				return;
 			}
 			_errorProvider1.SetError(textDays,"");
-			ReadMessages(DateTime.Today.AddDays(-numDays));
+			ReadMessages(dateSince);
 			try {
 				FillMessages();
 			}
@@ -1319,8 +1309,22 @@ namespace OpenPmsDental{
 
 		///<summary>Gets all new data from the database for the text messages.  Not sure yet if this will also reset the lights along the left.</summary>
 		private void RefreshFullMessages() {
-			ReadMessages(DateTime.Today);//since midnight this morning.
+			DateTime dateSince=DateTime.Today;//since midnight this morning.
+			if(checkIncludeAck.Checked && TryGetMessagesSince(textDays.Text,DateTime.Today,out DateTime dateSinceTyped)) {
+				dateSince=dateSinceTyped;//as many days as the list shows
+			}
+			ReadMessages(dateSince);
 			FillMessages();
+		}
+
+		///<summary>The first day whose messages are read when those that were acknowledged are shown for a number of days. False when days is no such number.</summary>
+		private static bool TryGetMessagesSince(string days,DateTime dateToday,out DateTime dateSince) {
+			dateSince=dateToday;
+			if(!int.TryParse(days,out int numDays) || numDays<0 || numDays>36500) {
+				return false;
+			}
+			dateSince=dateToday.AddDays(-numDays);
+			return true;
 		}
 
 		///<summary>Shows the sending label for 1 second.</summary>

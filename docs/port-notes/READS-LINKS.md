@@ -1,6 +1,8 @@
 # READS-LINKS: what a program link sends, read through the OpenPMS API
 
-A program link starts another program with the patient, or reads what that program left in a folder. Built and **switched off:** it is on where patients are read through the API (`ApiArea.Patients`), which no area is in this build. What each link sends stands in [a table](../specs/api-program-links.tsv).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+A program link starts another program with the patient, or reads what that program left in a folder. Built: it is on where patients are read through the API (`ApiArea.Patients`), as they are since version 1.0. What each link sends stands in [a table](../specs/api-program-links.tsv).
 
 ## Where it is
 

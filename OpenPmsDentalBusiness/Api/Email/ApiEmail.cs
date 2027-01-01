@@ -6,7 +6,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.FileIO;
 using DbEmailAddress=OpenPmsDentalBusiness.EmailAddress;
 using DbEmailAttach=OpenPmsDentalBusiness.EmailAttach;
@@ -211,6 +214,30 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			AddNullField(listNullFields,"UserNum",emailAddressUpdate.UserNum==null);
 			return emailAddressUpdate;
 		}
+
+		///<summary>An update's body with its nulls, by the names of the fields.</summary>
+		private static JsonObject ToBody(object update,List<string>? listNullFields=null) {
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(update,update.GetType(),ApiJson.Options)!.AsObject();
+			listNullFields?.ForEach(x => jsonObject[x]=null);
+			return jsonObject;
+		}
+
+		private static DbEmailAddress ToDb(EmailAddress emailAddress) {
+			return new DbEmailAddress { EmailAddressNum=emailAddress.EmailAddressNum??0,SMTPserver=emailAddress.SMTPserver??"",EmailUsername=emailAddress.EmailUsername??"",
+				ServerPort=emailAddress.ServerPort??0,UseSSL=emailAddress.UseSSL??false,SenderAddress=emailAddress.SenderAddress??"",Pop3ServerIncoming=emailAddress.Pop3ServerIncoming??"",
+				ServerPortIncoming=emailAddress.ServerPortIncoming??0,UserNum=emailAddress.UserNum??0,DownloadInbox=emailAddress.DownloadInbox??false,QueryString=emailAddress.QueryString??"",
+				AuthenticationType=ParseEnum(emailAddress.AuthenticationType,OAuthType.None) };
+		}
+
+		private static DbEmailTemplate ToDb(EmailTemplate emailTemplate) {
+			return new DbEmailTemplate { EmailTemplateNum=emailTemplate.EmailTemplateNum??0,Description=emailTemplate.Description??"",Subject=emailTemplate.Subject??"",
+				BodyText=emailTemplate.BodyText??"",TemplateType=ParseEnum(emailTemplate.TemplateType,EmailType.Regular) };
+		}
+
+		private static DbEmailAutograph ToDb(EmailAutograph emailAutograph) {
+			return new DbEmailAutograph { EmailAutographNum=emailAutograph.EmailAutographNum??0,Description=emailAutograph.Description??"",EmailAddress=emailAutograph.EmailAddress??"",
+				AutographText=emailAutograph.AutographText??"" };
+		}
 		#endregion Mapping
 
 		#region Messages
@@ -218,13 +245,22 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public static long InsertMessage(DbEmailMessage emailMessage) {
 			EmailApiClient emailApiClient=GetClient();
 			MoveUnallocatedAttaches(emailApiClient,emailMessage.Attachments);
-			EmailMessage emailMessageApi=emailApiClient.CreateMessage(ToCreate(emailMessage));
-			CopyRecorded(emailMessageApi,emailMessage);
+			bool isChanged=false;
+			void SaveChange(EmailMessage emailMessageFirst) {//what was typed since a try without an answer
+				isChanged=true;
+				emailMessage.EmailMessageNum=emailMessageFirst.EmailMessageNum??0;
+				UpdateMessage(emailMessage,isAttachmentSyncNeeded:true);
+			}
+			EmailMessage emailMessageApi=emailApiClient.CreateMessage(emailMessage,ToCreate(emailMessage),
+				IsEditable(emailMessage.SentOrReceived) ? SaveChange : (Action<EmailMessage>?)null);//the text of any other can't be changed: the API refuses it, and staff are told
+			if(!isChanged) {
+				CopyRecorded(emailMessageApi,emailMessage);
+			}
 			return emailMessage.EmailMessageNum;
 		}
 
 		///<summary>A message that can still be changed: a draft, or one whose sending failed.</summary>
-		private static bool IsEditable(EmailSentOrReceived emailSentOrReceived) {
+		internal static bool IsEditable(EmailSentOrReceived emailSentOrReceived) {
 			return emailSentOrReceived==EmailSentOrReceived.Neither || emailSentOrReceived==EmailSentOrReceived.SendFailed;
 		}
 
@@ -501,14 +537,16 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return name;
 		}
 
-		///<summary>EmailAttaches.Sync for a template's attachments: new ones recorded with the template (createEmailAttach), removed ones deleted.</summary>
+		///<summary>EmailAttaches.Sync for a template's attachments: new ones recorded with the template (createEmailAttach), removed ones deleted. listEmailAttachesOld gets each that is recorded, so one stored before a
+		///refusal can still be taken away.</summary>
 		public static void SyncTemplateAttaches(long emailTemplateNum,List<DbEmailAttach> listEmailAttachesNew,List<DbEmailAttach> listEmailAttachesOld) {
 			EmailApiClient emailApiClient=GetClient();
 			foreach(DbEmailAttach emailAttach in listEmailAttachesNew.Where(x => x.EmailAttachNum==0)) {
-				EmailAttach emailAttachApi=emailApiClient.CreateAttach(new EmailAttachCreate { EmailTemplateNum=emailTemplateNum,
+				EmailAttach emailAttachApi=emailApiClient.CreateAttach(emailAttach,new EmailAttachCreate { EmailTemplateNum=emailTemplateNum,
 					DisplayedFileName=emailAttach.DisplayedFileName??"",ActualFileName=ToApiFileName(emailAttach.ActualFileName) });
 				emailAttach.EmailAttachNum=emailAttachApi.EmailAttachNum??0;
 				emailAttach.EmailTemplateNum=emailTemplateNum;
+				listEmailAttachesOld.Add(emailAttach);
 			}
 			HashSet<long> hashSetKept=new HashSet<long>(listEmailAttachesNew.Select(x => x.EmailAttachNum));
 			foreach(DbEmailAttach emailAttach in listEmailAttachesOld.Where(x => x.EmailAttachNum!=0 && !hashSetKept.Contains(x.EmailAttachNum))) {
@@ -525,17 +563,31 @@ namespace OpenPmsDentalBusiness.Api.Email {
 
 		#region Addresses, templates, autographs
 		public static long InsertAddress(DbEmailAddress emailAddress) {
-			EmailAddress emailAddressApi=GetClient().CreateAddress(ToCreate(emailAddress));
+			EmailAddress emailAddressApi=GetClient().CreateAddress(emailAddress,ToCreate(emailAddress),x => {//what was changed since a try without an answer
+				emailAddress.EmailAddressNum=x.EmailAddressNum??0;
+				UpdateAddress(emailAddress,null);
+			});
 			emailAddress.EmailAddressNum=emailAddressApi.EmailAddressNum??0;
 			return emailAddress.EmailAddressNum;
 		}
 
-		///<summary>Every field but the credentials (the password through setEmailAddressPassword, a sign-in through startEmailAddressSignIn).</summary>
-		public static void UpdateAddress(DbEmailAddress emailAddress) {
+		///<summary>What was changed since emailAddressOld, the window's last reading; whatever else somebody changed since stays (ChangedFields.Save). Null, for a caller without a window: what differs from
+		///the address as it is stored. Never the credentials (the password through setEmailAddressPassword, a sign-in through startEmailAddressSignIn). funcAskSecrets: asks for the password when a server is
+		///changed, then goes with the save (SecretsAgain.Save).</summary>
+		public static void UpdateAddress(DbEmailAddress emailAddress,DbEmailAddress? emailAddressOld,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets=null) {
 			EmailApiClient emailApiClient=GetClient();
-			ApiResponse<EmailAddress> apiResponse=emailApiClient.GetAddress(emailAddress.EmailAddressNum);
-			EmailAddressUpdate emailAddressUpdate=ToUpdate(emailAddress,out List<string> listNullFields);
-			emailApiClient.UpdateAddress(emailAddress.EmailAddressNum,apiResponse.ETag,emailAddressUpdate,listNullFields);
+			(DbEmailAddress,string) Read() {
+				ApiResponse<EmailAddress> apiResponse=emailApiClient.GetAddress(emailAddress.EmailAddressNum);
+				return (ToDb(apiResponse.Value!),apiResponse.ETag);
+			}
+			DbEmailAddress emailAddressBefore=emailAddressOld??Read().Item1;
+			SecretsAgain.Save(dictTyped => ChangedFields.Save(emailAddress,emailAddressBefore,"e-mail address",ApiOperations.UpdateEmailAddress,
+				x => ToBody(ToUpdate(x,out List<string> listNullFields),listNullFields),Read,(body,eTag) => {
+					if(dictTyped.TryGetValue(nameof(EmailAddressUpdate.Password),out string? password)) {
+						body[nameof(EmailAddressUpdate.Password)]=password;
+					}
+					return ToDb(emailApiClient.UpdateAddress(emailAddress.EmailAddressNum,eTag,body));
+				}),funcAskSecrets);
 		}
 
 		public static void DeleteAddress(long emailAddressNum) {
@@ -551,17 +603,23 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		}
 
 		public static long InsertTemplate(DbEmailTemplate emailTemplate) {
-			EmailTemplate emailTemplateApi=GetClient().CreateTemplate(new EmailTemplateCreate { Description=emailTemplate.Description??"",
-				Subject=emailTemplate.Subject??"",BodyText=emailTemplate.BodyText??"",TemplateType=emailTemplate.TemplateType.ToString() });
+			EmailTemplate emailTemplateApi=GetClient().CreateTemplate(emailTemplate,new EmailTemplateCreate { Description=emailTemplate.Description??"",
+				Subject=emailTemplate.Subject??"",BodyText=emailTemplate.BodyText??"",TemplateType=emailTemplate.TemplateType.ToString() },x => {
+					emailTemplate.EmailTemplateNum=x.EmailTemplateNum??0;
+					UpdateTemplate(emailTemplate,ToDb(GetClient().GetTemplate(emailTemplate.EmailTemplateNum).Value!));
+				});
 			emailTemplate.EmailTemplateNum=emailTemplateApi.EmailTemplateNum??0;
 			return emailTemplate.EmailTemplateNum;
 		}
 
-		public static void UpdateTemplate(DbEmailTemplate emailTemplate) {
+		///<summary>What was changed since emailTemplateOld, the window's last reading (ChangedFields.Save).</summary>
+		public static void UpdateTemplate(DbEmailTemplate emailTemplate,DbEmailTemplate emailTemplateOld) {
 			EmailApiClient emailApiClient=GetClient();
-			ApiResponse<EmailTemplate> apiResponse=emailApiClient.GetTemplate(emailTemplate.EmailTemplateNum);
-			emailApiClient.UpdateTemplate(emailTemplate.EmailTemplateNum,apiResponse.ETag,new EmailTemplateUpdate { Description=emailTemplate.Description??"",
-				Subject=emailTemplate.Subject??"",BodyText=emailTemplate.BodyText??"",TemplateType=emailTemplate.TemplateType.ToString() });
+			ChangedFields.Save(emailTemplate,emailTemplateOld,"e-mail template",ApiOperations.UpdateEmailTemplate,
+				x => ToBody(new EmailTemplateUpdate { Description=x.Description??"",Subject=x.Subject??"",BodyText=x.BodyText??"",TemplateType=x.TemplateType.ToString() }),() => {
+					ApiResponse<EmailTemplate> apiResponse=emailApiClient.GetTemplate(emailTemplate.EmailTemplateNum);
+					return (ToDb(apiResponse.Value!),apiResponse.ETag);
+				},(body,eTag) => ToDb(emailApiClient.UpdateTemplate(emailTemplate.EmailTemplateNum,eTag,body)));
 		}
 
 		public static void DeleteTemplate(long emailTemplateNum) {
@@ -576,17 +634,23 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		}
 
 		public static long InsertAutograph(DbEmailAutograph emailAutograph) {
-			EmailAutograph emailAutographApi=GetClient().CreateAutograph(new EmailAutographCreate { Description=emailAutograph.Description??"",
-				EmailAddress=emailAutograph.EmailAddress??"",AutographText=emailAutograph.AutographText??"" });
+			EmailAutograph emailAutographApi=GetClient().CreateAutograph(emailAutograph,new EmailAutographCreate { Description=emailAutograph.Description??"",
+				EmailAddress=emailAutograph.EmailAddress??"",AutographText=emailAutograph.AutographText??"" },x => {
+					emailAutograph.EmailAutographNum=x.EmailAutographNum??0;
+					UpdateAutograph(emailAutograph,ToDb(GetClient().GetAutograph(emailAutograph.EmailAutographNum).Value!));
+				});
 			emailAutograph.EmailAutographNum=emailAutographApi.EmailAutographNum??0;
 			return emailAutograph.EmailAutographNum;
 		}
 
-		public static void UpdateAutograph(DbEmailAutograph emailAutograph) {
+		///<summary>What was changed since emailAutographOld, the window's last reading (ChangedFields.Save).</summary>
+		public static void UpdateAutograph(DbEmailAutograph emailAutograph,DbEmailAutograph emailAutographOld) {
 			EmailApiClient emailApiClient=GetClient();
-			ApiResponse<EmailAutograph> apiResponse=emailApiClient.GetAutograph(emailAutograph.EmailAutographNum);
-			emailApiClient.UpdateAutograph(emailAutograph.EmailAutographNum,apiResponse.ETag,new EmailAutographUpdate {
-				Description=emailAutograph.Description??"",EmailAddress=emailAutograph.EmailAddress??"",AutographText=emailAutograph.AutographText??"" });
+			ChangedFields.Save(emailAutograph,emailAutographOld,"autograph",ApiOperations.UpdateEmailAutograph,
+				x => ToBody(new EmailAutographUpdate { Description=x.Description??"",EmailAddress=x.EmailAddress??"",AutographText=x.AutographText??"" }),() => {
+					ApiResponse<EmailAutograph> apiResponse=emailApiClient.GetAutograph(emailAutograph.EmailAutographNum);
+					return (ToDb(apiResponse.Value!),apiResponse.ETag);
+				},(body,eTag) => ToDb(emailApiClient.UpdateAutograph(emailAutograph.EmailAutographNum,eTag,body)));
 		}
 
 		public static void DeleteAutograph(long emailAutographNum) {
@@ -655,9 +719,16 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return item.Trusted ? -1 : item.UntrustedCount;
 		}
 
-		///<summary>EmailMessages.TryAddTrustDirect through the API (trustEmailCorrespondent by address). True when the address is trusted now.</summary>
+		///<summary>EmailMessages.TryAddTrustDirect through the API (trustEmailCorrespondent by address). True when the address is trusted now, false when no
+		///certificate of it was found, which the API refuses and each window says in its own words.</summary>
 		public static bool TrustAddress(string address) {
-			EmailTrustListItemsItem? item=GetClient().Trust(address,null).FirstOrDefault();
+			EmailTrustListItemsItem? item;
+			try {
+				item=GetClient().Trust(address,null).FirstOrDefault();
+			}
+			catch(ApiException ex) when(ex.Status==422 && ex.Code==EmailApiClient.CodeNoCertificateFound) {
+				return false;
+			}
 			return item!=null && item.Trusted;
 		}
 		#endregion Direct

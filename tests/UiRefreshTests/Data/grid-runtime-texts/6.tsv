@@ -23,5 +23,4 @@ OpenPmsDental.FormTerminalManager	labelSheets	Forms to Load to Device	135	UI-12 
 OpenPmsDental.FormTerminalManager	labelPatient	Lastname, Firstname	116	UI-12 slice 6: the kiosk's patient (FormTerminalManager.cs)
 OpenPmsDental.FormTimeCardRuleEdit	label1	Employee	59	UI-12 slice 6: the caption in single selection mode (FormTimeCardRuleEdit.cs)
 OpenPmsDental.FormTreatPlanAddProcs	labelPlan	Firstname Lastname: adding to Active Treatment Plan	289	UI-12 slice 6: the patient and the plan the procedures go to (FormTreatPlanAddProcs.cs)
-OpenPmsDental.FormWikiSearch	labelLimitInfo	Showing first 9999 matches	151	UI-12 slice 6: the result limit (FormWikiSearch.cs)
 OpenPmsDental.FormSupplyCount	labelCount	999 of 999 rows counted. Count started by Administrator on 12/31/2026 12:00 PM; every counted row is saved, so it can be closed and resumed.	760	UI-12 slice 6: the counted rows and the open count (FormSupplyCount.cs; the longer of two)

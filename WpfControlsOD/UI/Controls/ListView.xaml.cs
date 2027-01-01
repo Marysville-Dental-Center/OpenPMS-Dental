@@ -116,13 +116,12 @@ Only supports a single selected index.
 			border.MouseLeave+=Item_MouseLeave;
 			border.MouseLeftButtonDown+=Item_MouseLeftButtonDown;
 			border.MouseMove+=Item_MouseMove;
-			border.Unloaded+=Border_Unloaded;
+			UiUnload.CleanUpWhenGone(border,() => CleanUp(border));
 			wrapPanel.Children.Add(border);
 			SetColors();
 		}
 
-		private void Border_Unloaded(object sender, RoutedEventArgs e) {
-			Border border=(Border)sender;
+		private void CleanUp(Border border) {
 			if(border.Child is System.Windows.Controls.Grid grid) {
 				Image image=grid.Children.OfType<Image>().FirstOrDefault();
 				if(image!=null) {

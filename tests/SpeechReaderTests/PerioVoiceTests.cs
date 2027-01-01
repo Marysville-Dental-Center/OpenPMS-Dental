@@ -458,7 +458,7 @@ namespace SpeechReaderTests {
 		public void ASkipThatIsNotSaved_IsNotShown() {
 			using PerioVoiceRig rig=Rig(1);
 			rig.Start().Do("323");
-			rig.Chart.ActionSaveSkipped=(x,y) => throw new InvalidOperationException();
+			rig.Chart.FuncSaveSkipped=(x,y,z) => throw new InvalidOperationException();
 			rig.Say("skip");
 			Assert.AreEqual(PerioVoiceTexts.Failed,rig.Session.EndText);
 			Assert.IsTrue(rig.Chart.IsSkipped(1));

@@ -24,7 +24,7 @@ namespace WpfControls.UI {
 			}
 			frameworkElementParent.PreviewKeyDown+=frameworkElementParent_PreviewKeyDown;
 			PreviewKeyDown+=frameworkElementParent_PreviewKeyDown;//both are needed
-			frameworkElementParent.Unloaded+=(sender,e)=>ClearMenuItemsClickEvent();
+			UiUnload.CleanUpWhenGone(frameworkElementParent,ClearMenuItemsClickEvent);
 		}
 		#endregion Constructor
 

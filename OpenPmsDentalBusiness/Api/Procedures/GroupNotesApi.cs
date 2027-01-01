@@ -40,9 +40,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Stores the group note a window made (its ProcNum is PROCNUM_UNSAVED until now), with its procedures and signatures. With the practice's setting to join
 		///the procedures' notes, listProcNumsJoined are those whose notes went into it: theirs are emptied, of those still attached and not signed. Its number and note
 		///are put into it. apiSigner, apiSigner2: who makes each signature, null for the signed-in user. listProcNumsAtOpen: the procedures its window opened with, so that a
-		///date, provider or procedure changed since is in the Audit Trail.</summary>
+		///date, provider or procedure changed since is in the Audit Trail. funcAskAgain: asked whether it is the same one as a group note with the same text for the same procedures, whose window got no answer
+		///and was closed. That one is kept as it was, with its signature.</summary>
 		public static void Create(Procedure procedureGroup,List<long> listProcNums,List<long> listProcNumsJoined,bool isLocked,ProcNoteSignature? procNoteSignature,
-			ProcNoteSignature? procNoteSignature2=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,List<long>? listProcNumsAtOpen=null)
+			ProcNoteSignature? procNoteSignature2=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,List<long>? listProcNumsAtOpen=null,Func<ApiQuestion,string?>? funcAskAgain=null)
 		{
 			ProcedureGroupNoteNew procedureGroupNoteNew=new ProcedureGroupNoteNew {
 				PatNum=procedureGroup.PatNum,
@@ -61,7 +62,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				body["Signature2"]=ProcedureCalls.ToBody(procNoteSignature2);
 			}
 			TakeStored(procedureGroup,ProcedureCalls.Save<ProcedureGroupNote>(procedureGroup,ApiOperations.CreateProcedureGroupNote,body,isCreating:true,
-				apiSigner:apiSigner,apiSigner2:apiSigner2).Value!);
+				apiSigner:apiSigner,apiSigner2:apiSigner2,funcTextOfClick:() => Lans.g("EnteredAgain","The group note for these procedures"),
+				funcIsThere:x => ProcedureSaves.IsThere(x.ProcNum),funcAskAgain:funcAskAgain,
+				keyOfClick:ProcedureCalls.ToText(procedureGroup.PatNum)+" "+string.Join(",",listProcNums.OrderBy(x => x).Select(ProcedureCalls.ToText))+" "+procedureGroup.Note).Value!);
 		}
 
 		///<summary>Saves what the Group Note window changed.</summary>

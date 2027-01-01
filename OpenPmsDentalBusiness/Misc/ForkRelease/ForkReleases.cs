@@ -269,7 +269,7 @@ namespace OpenPmsDentalBusiness {
 				//The whole archive would travel as one Middle Tier payload. Publishing stays a direct-connection operation, as before S0-T.
 				throw new ApplicationException("Releases can only be published over a direct database connection.");
 			}
-			if(Api.ReleasesThroughApi.IsOn) {//UPDATE-API, section 6 (switched off)
+			if(Api.ReleasesThroughApi.IsOn) {//UPDATE-API, section 6
 				return new Api.ReleasePublisher(folder,releaseIdentity,publishedBy,releasePublishSigner,dateTimeUtc).Publish();
 			}
 			ReleaseRuntimePart releaseRuntimePart=GetRuntimePart(folder);
@@ -423,7 +423,13 @@ namespace OpenPmsDentalBusiness {
 			ForkReleasePartsRowSource forkReleasePartsRowSource=ForkReleasePartsRowSource.Instance;
 			string signatureRowText=ReleaseSigning.DecodeRow(forkReleasePartsRowSource.GetSingleBase64(ForkReleasePartType.ProgramManifestSignature));
 			if(SignedReleasesOnly.IsOn) {
-				byte[] arrayManifest=Convert.FromBase64String(forkReleasePartsRowSource.GetManifestBase64(isRuntime:false)??"");
+				byte[] arrayManifest;
+				try {
+					arrayManifest=Convert.FromBase64String(forkReleasePartsRowSource.GetManifestBase64(isRuntime:false)??"");
+				}
+				catch(FormatException) {
+					arrayManifest=Array.Empty<byte>();//no key has signed what can't be read; without a key the download below refuses it with its reason
+				}
 				bool isKeyPublished=ReleaseKeyRow.TryParse(ReleaseSigning.DecodeRow(forkReleasePartsRowSource.GetSingleBase64(ForkReleasePartType.ReleaseKey)))!=null;
 				string code=SignedReleasesOnly.GetRefusal(SignedReleasesOnly.ReadTrustedKey(),isKeyPublished,arrayManifest,signatureRowText);
 				if(code!="") {

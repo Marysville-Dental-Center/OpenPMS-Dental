@@ -409,6 +409,34 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listTexts.Any(x => x.Contains("The payment is on a deposit.",StringComparison.Ordinal)),string.Join(" | ",listTexts));
 		}
 
+		///<summary>Somebody else changed the payment while "Delete this insurance check?" stood: nothing is deleted, it is said, and the window stays.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADelete_OfAPaymentThatSomebodyElseChanged_IsRefused_AndTheWindowStays() {
+			List<string> listTexts=Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.ShowPayment(_db.PaymentPartial);
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("getClaimPayment",new OpenPmsDentalBusiness.Api.ClaimPayment { ClaimPaymentNum=_db.PaymentPartial,CheckAmt=9876 },"\"8\"");
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				try {
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+					WindowRig.Call(rig.WindowShown!,"butDelete_Click");
+					rig.Pump(200);
+					Assert.IsFalse(rig.WindowShown!.IsDisposed);
+					Assert.IsFalse(WindowRig.Get<bool>(rig.WindowShown!,"_isDeleting"));
+					Assert.AreEqual(1,fakeClaimsApi.Calls.Count(x => x.OperationId=="getClaimPayment"));
+					Assert.AreEqual(0,fakeClaimsApi.Calls.Count(x => x.OperationId=="deleteClaimPayment"));
+				}
+				finally {
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+			Assert.IsTrue(listTexts.Any(x => x.Contains("so it was not deleted.",StringComparison.Ordinal) && x.Contains("9876",StringComparison.Ordinal)),string.Join(" | ",listTexts));
+		}
+
 		///<summary>After Attach the payment and the list below are asked for at the same time.</summary>
 		[TestMethod]
 		[Timeout(240000)]
@@ -478,6 +506,34 @@ namespace OpenPmsApi.Tests {
 			});
 			Assert.AreEqual(1,listTexts.Count,string.Join(" | ",listTexts));
 			StringAssert.Contains(listTexts[0],"Claim payment does not exist.");
+		}
+
+		///<summary>The payment has come, and the definitions that its filling needs do not. The window closes and finishes nothing. A new one from its claim, which its Cancel would delete, is not closed by itself.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void TheFillingGetsNoAnswer_TheWindowCloses_ButNotThatOfANewPayment(bool isNewFromClaim) {
+			List<Exception> listSaid=new List<Exception>();
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);//in place of the rig's: a thread has one
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				rig.Practice!.HoldReads=holdReads;
+				FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(new ClaimPayment { ClaimPaymentNum=_db.PaymentPartial }) { IsFromClaim=isNewFromClaim,IsNew=isNewFromClaim };
+				rig.Open(formClaimPayBatch);
+				using ListsAway listsAway=new ListsAway(InvalidType.Defs,nameof(Defs));
+				holdReads.Set();
+				for(int i=0;i<200 && listSaid.Count==0;i++) {
+					rig.Pump(100);
+				}
+				rig.Pump(500);
+				Assert.AreEqual(!isNewFromClaim,formClaimPayBatch.IsDisposed,"Closed.");
+				Assert.AreEqual("",string.Join(", ",rig.TakeCalls().Where(x => !x.StartsWith("GET",StringComparison.Ordinal))));
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages),"Nobody is asked.");
+			Assert.AreEqual(503,((ApiException)listSaid[0]).Status);
+			Assert.IsTrue(Crud.ClaimPaymentCrud.SelectOne(_db.PaymentPartial).IsPartial);
 		}
 
 		[TestMethod]

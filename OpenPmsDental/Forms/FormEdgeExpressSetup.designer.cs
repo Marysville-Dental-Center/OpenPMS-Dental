@@ -96,7 +96,7 @@ namespace OpenPmsDental{
 			this.checkWebPayEnabled.Name = "checkWebPayEnabled";
 			this.checkWebPayEnabled.Size = new System.Drawing.Size(307, 20);
 			this.checkWebPayEnabled.TabIndex = 8;
-			this.checkWebPayEnabled.Text = "Enable payments for Payment Portal and eClipboard";
+			this.checkWebPayEnabled.Text = "Enable online payments";
 			this.checkWebPayEnabled.Click += new System.EventHandler(this.checkWebPayEnabled_Click);
 			// 
 			// checkPrintReceipt

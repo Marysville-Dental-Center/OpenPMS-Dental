@@ -1,5 +1,5 @@
 // READS-PAYMENTS, piece P1 (docs/port-notes/READS-PAYMENTS.md, section 10): Select Adjustment read through the OpenPMS API, in the background: the patient's adjustments that no payment split is on and that
-// are on no payment plan. Off in this build, where the database is read.
+// are on no payment plan. With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

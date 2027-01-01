@@ -191,7 +191,7 @@ namespace WindowChecksTests {
 			}
 			checkResult.Note("Prefs now: "+ScratchDb.Rows(QUERY_PREFS));
 			checkResult.Note("Z5: the copy keeps what the program cannot remove (security log entries, the deleted D2391 row) until it is dropped; "
-				+"OpenPmsDentalHL7 wrote 'Initialized' and the version message to the Application Event Log");
+				+"OpenPmsDentalHL7 wrote 'Initialized' and why it stops to the Application Event Log");
 			checkResult.Note("Groups run: "+(Environment.GetEnvironmentVariable(WinChkEnv.VARIABLE_GROUPS)??"all")+"; the scratch copy "+ScratchDb.Name
 				+" and its A to Z folder are dropped right after this check");
 			Results.Write(checkResult);

@@ -20,6 +20,17 @@ namespace OpenPmsApi.Tests {
 		///<summary>Every folder checkHieExportFolder was asked about, in order.</summary>
 		public List<string> ListHieFoldersChecked { get; }=new List<string>();
 
+		///<summary>The newest run of a job, and the job's last run with it, are now in this state.</summary>
+		public void SetRunState(long jobNum,string state) {
+			lock(_lock) {
+				WorkflowRun workflowRun=ListRuns.First(x => x.JobNum==jobNum);
+				workflowRun.State=state;
+				_dictJobs[jobNum]["LastRunNum"]=workflowRun.RunNum;
+				_dictJobs[jobNum]["LastRunAt"]="2026-11-29T18:00:00Z";
+				_dictJobs[jobNum]["LastRunState"]=state;
+			}
+		}
+
 		///<summary>OS-DATA: the ClaimSnapshot job (daily at 23:30, the run time of the program's Preferences; none: Schedule null) and the HieExport job of
 		///HIE setting 1 (every 5 minutes from 21:00 to 22:00; off: Schedule null), with their job types, as the service makes them. Once: a second call
 		///returns the same jobs. Returns their JobNums.</summary>

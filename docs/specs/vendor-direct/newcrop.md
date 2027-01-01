@@ -353,11 +353,11 @@ SELECT COUNT(*) FROM oidexternal WHERE rootExternal LIKE '2.16.840.1.113883.3.43
 **Open questions.**
 
 1. Does the office use NewCrop today (§6, step 1)? If not, should the NewCrop option be hidden or deleted, keeping only DoseSpot?
-2. Who holds the NewCrop agreement: the office, a reseller, or a project organisation? Will Ensora accept a GPL product under a new product name?
+2. Who holds a NewCrop agreement: each practice, a reseller, or a project organisation? Will Ensora accept a GPL product under a new product name?
 3. Who assigns the account ID, and what are its length and character limits? Will Ensora carry over the existing Open Dental-era account and history?
 4. Is interface v7 still current, and does `GetAccountStatusV2` work as a credential check?
 5. Should `providererx.IsIdentifyProofed` be filled from `LicensedPrescriberStatusV2`, or left to NewCrop?
-6. OID: keep an existing `2.16.840.1.113883.3.4337.1486.<n>` root that Open Dental assigned to this office, or move to a UUID or PEN root? Recommendation: keep it for migrated offices until trading partners are told, and use a generated root for new installs.
+6. OID: keep an existing `2.16.840.1.113883.3.4337.1486.<n>` root that Open Dental assigned to a practice, or move to a UUID or PEN root? Recommendation: keep it for migrated offices until trading partners are told, and use a generated root for new installs.
 7. Purge or redact the historic `erxlog.MsgText` that holds Open Dental's credentials?
 
 **Sources used:**

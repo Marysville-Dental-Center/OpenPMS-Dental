@@ -51,7 +51,7 @@ namespace CodeBase.Controls {
 			coreWebView2Settings.AreDevToolsEnabled=AreDevToolsAllowed;
 		}
 
-		///<summary>The settings of a page the program shows itself (wiki pages, email previews, generated reports): no scripts (scripts the
+		///<summary>The settings of a page the program shows itself (email previews, generated reports): no scripts (scripts the
 		///program runs with ExecuteScriptAsync still work), no web messages, no script dialogs, autofill or password saving, and no swipe to go back
 		///or forward on a touch screen (the page stays; ODWebView2 cancels such a navigation anyway).</summary>
 		public static void ApplyDocumentSettings(CoreWebView2Settings coreWebView2Settings,bool isContextMenuEnabled) {
@@ -252,14 +252,6 @@ namespace CodeBase.Controls {
 			return uriWeb.AbsoluteUri;
 		}
 
-		///<summary>The target of a link with one of the program's own schemes, such as "wiki:" or "wikifile:": what follows "scheme:", with %
-		///escapes undone. Null when uriLink has another scheme.</summary>
-		public static string GetSchemeTarget(string uriLink,string scheme) {
-			if(string.IsNullOrEmpty(uriLink) || string.IsNullOrEmpty(scheme) || !uriLink.StartsWith(scheme+":",StringComparison.OrdinalIgnoreCase)) {
-				return null;
-			}
-			return Uri.UnescapeDataString(uriLink.Substring(scheme.Length+1));
-		}
 
 		///<summary>Splits cookieData of the form "name=value" (InternetSetCookie's format; spaces around either are ignored and attributes after a
 		///';' are dropped). False when there is no '=' or no name, or the name holds a character a cookie name may not have.</summary>

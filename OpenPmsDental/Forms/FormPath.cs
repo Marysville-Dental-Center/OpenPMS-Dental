@@ -21,6 +21,10 @@ namespace OpenPmsDental{
 		public bool IsStartingUp;
 		private string _errorMsg="";
 		private bool _didVerifySwitchingFromDBStorage;
+		///<summary>CRASH-FOLDER: as it was read, null when it could not be.</summary>
+		private string _crashFolderStored;
+		///<summary>The folder in the box was looked at just now, and Save goes on.</summary>
+		private bool _isCrashFolderChecked;
 		#region Sftp Private Variables
 		private Program _program;
 		///<summary>Set to true if the Sftp stuff has been loaded already.</summary>
@@ -70,6 +74,7 @@ namespace OpenPmsDental{
 			textClaimAttachPath.Text=PrefC.GetString(PrefName.ClaimAttachExportPath);
 			textDefaultImageImportFolder.Text=PrefC.GetString(PrefName.DefaultImageImportFolder);
 			textAutoImportFolder.Text=PrefC.GetString(PrefName.AutoImportFolder);
+			FillCrashFolder();
 			SetRadioButtonChecked(PrefC.AtoZfolderUsed);
 			// The opt***_checked event will enable/disable the appropriate UI elements.
 			checkMultiplePaths.Checked=(textDocPath.Text.LastIndexOf(';')!=-1);	
@@ -129,6 +134,8 @@ namespace OpenPmsDental{
 			butBrowseDefaultImageImportFolder.Enabled=false;
 			textAutoImportFolder.ReadOnly=true;
 			butBrowseAutoImportFolder.Enabled=false;
+			textCrashFolder.ReadOnly=true;
+			butBrowseCrashFolder.Enabled=false;
 			textLocalPath.ReadOnly=true;
 			butBrowseLocal.Enabled=false;
 			radioSftp.Enabled=false;
@@ -265,6 +272,85 @@ namespace OpenPmsDental{
 			BrowseFolder(textAutoImportFolder);
 		}
 
+		#region CRASH-FOLDER (docs/specs/crash-report-folder.md)
+		private void butBrowseCrashFolder_Click(object sender,EventArgs e) {
+			BrowseFolder(textCrashFolder);
+		}
+
+		private void FillCrashFolder() {
+			_crashFolderStored=CrashFolder.GetStored();
+			textCrashFolder.MaxLength=ForkSettings.VALUE_LENGTH_MAX;
+			textCrashFolder.Text=_crashFolderStored??"";
+			if(_crashFolderStored==null) {//an empty box must not take the place of a folder that nobody read
+				CloseCrashFolder(Lan.g(this,"The folder for crash reports could not be read. Open this window again to change it."));
+			}
+		}
+
+		///<summary>The box takes nothing more, and says why.</summary>
+		private void CloseCrashFolder(string text) {
+			textCrashFolder.ReadOnly=true;
+			butBrowseCrashFolder.Enabled=false;
+			labelCrashFolderNote.Text=text;
+		}
+
+		private bool IsCrashFolderChanged() {
+			return _crashFolderStored!=null && textCrashFolder.Text.Trim()!=_crashFolderStored;
+		}
+
+		///<summary>Looks at the new folder in the background, then saves the window. Nothing is saved while the folder is not in order.</summary>
+		private async void CheckCrashFolderAndSave() {
+			string note=labelCrashFolderNote.Text;
+			try {
+				butOK.Enabled=false;
+				textCrashFolder.ReadOnly=true;
+				butBrowseCrashFolder.Enabled=false;
+				labelCrashFolderNote.Text=Lan.g(this,"Looking at the folder for crash reports...");
+				CrashFolderCheck crashFolderCheck=await CrashFolder.CheckAsync(textCrashFolder.Text);
+				if(IsDisposed) {
+					return;//closed meanwhile
+				}
+				butOK.Enabled=true;
+				textCrashFolder.ReadOnly=false;
+				butBrowseCrashFolder.Enabled=true;
+				labelCrashFolderNote.Text=note;
+				if(crashFolderCheck.Problem!="") {
+					MessageBox.Show(Lan.g(this,"The folder for crash reports can't be used, and nothing was saved.")+"\r\n"+crashFolderCheck.Problem);
+					textCrashFolder.Focus();
+					return;
+				}
+				if(crashFolderCheck.Questions.Any(x => MessageBox.Show(x,"",MessageBoxButtons.YesNo)!=DialogResult.Yes)) {
+					textCrashFolder.Focus();
+					return;
+				}
+				textCrashFolder.Text=crashFolderCheck.Folder;
+				_isCrashFolderChecked=true;
+				butSave_Click(this,EventArgs.Empty);
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The folder for crash reports could not be saved."),ex);
+			}
+			finally {
+				_isCrashFolderChecked=false;
+			}
+		}
+
+		///<summary>By itself, after everything else of the window: an OpenPMS API that does not know this setting refuses the whole request. False when it was refused, which was shown.</summary>
+		private bool TrySaveCrashFolder() {
+			if(!IsCrashFolderChanged()) {
+				return true;
+			}
+			string problem=CrashFolder.Save(textCrashFolder.Text);
+			if(problem=="") {
+				_crashFolderStored=textCrashFolder.Text;
+				return true;
+			}
+			textCrashFolder.Text=_crashFolderStored;
+			CloseCrashFolder(problem);
+			MessageBox.Show(Lan.g(this,"Everything else in this window is saved. The folder for crash reports is not.")+"\r\n"+problem);
+			return false;
+		}
+		#endregion
+
 		///<summary>Opens on the folder of the box, and puts the chosen one there with a slash at the end.</summary>
 		private void BrowseFolder(TextBox textBox) {
 			folderBrowserDialog.SelectedPath=textBox.Text;
@@ -388,7 +474,7 @@ namespace OpenPmsDental{
 		///<summary>The SFTP folder's program link: its four settings, saved together. False when the OpenPMS API refused it, which was shown.</summary>
 		private bool TrySaveSftp(ref bool isChanged) {
 			bool isAnyChanged=false;
-			bool isSaved=SetupListsL.TrySave(() => ProgramLinkSave.Run(_programPropertySftpPathAtoZ.ProgramNum,() => {
+			bool isSaved=SetupListsL.TrySaveProgramLink(_programPropertySftpPathAtoZ.ProgramNum,() => {
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPathAtoZ,textSftpAtoZ.Text);
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpHostname,textSftpHostname.Text);
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpUsername,textSftpUsername.Text);
@@ -396,7 +482,7 @@ namespace OpenPmsDental{
 				if(encryptedText!="") { 
 					isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPassword,encryptedText);
 				}
-			}));
+			});
 			isChanged|=isAnyChanged;
 			return isSaved;
 		}
@@ -420,6 +506,10 @@ namespace OpenPmsDental{
 
 		private void butSave_Click(object sender, System.EventArgs e){
 			if(_textLimits.IsTooLong()) {
+				return;
+			}
+			if(IsCrashFolderChanged() && !_isCrashFolderChecked) {
+				CheckCrashFolderAndSave();
 				return;
 			}
 			//remember that user might be using a website or a linux box to store images, therefore must allow forward slashes.
@@ -545,6 +635,9 @@ namespace OpenPmsDental{
 			}
 			if(isLetterPathChanged && !OpenPmsDentalBusiness.Api.ImagesArea.PracticeStore.AreLetterTemplatesServed()) {
 				MsgBox.Show(this,"The server doesn't open the letter templates of this folder. Each computer opens them itself, so every computer that makes letters has to reach the folder.");
+			}
+			if(!TrySaveCrashFolder()) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

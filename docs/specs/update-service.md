@@ -307,6 +307,19 @@ The hardening of the first version of this design stays; what changed is the sig
   as above, builds
   `Updater\`, registers and starts the service, opens the log folder `C:\ProgramData\OpenPMS-Dental\Logger` to the Users group on computers
   installed before (UPDATE-CHECK section 7), then runs the trust step. One UAC prompt per computer, ever, when a key is already published.
+- **Renewing it while it runs:** Windows calls a service stopped a moment before its process has ended, so the old files can still be held.
+  The step writes the new files beside the old ones, waits up to 30 seconds until none of the old is held, and only then puts them in place.
+  - Nothing replaced yet (a file stays held, or the service doesn't stop within two minutes): the old service is started again; code 12 or 13.
+  - From the first replaced file until all are in place, Windows doesn't start the service by itself (start type manual), so files of two
+    versions never run as LocalSystem. When the change breaks off there, the service stays stopped; code 12. The step run again cures it.
+  - A file that the new updater no longer has and that can't be deleted is left, with a line in the log: the updater is whole without it.
+  - `Updater\` as a junction or link is refused with a code of its own, 14.
+  The setup and the copier say it in their window when the step ends with a code other than 0 and 10 (a program folder outside Program Files
+  has no service); a silent setup writes it to its log. Up to 1.0 the copy began at once; when a file was held, the service stayed stopped and
+  only `updater.log` said so. The cure there: `OpenPmsDentalUpdater.exe install` from the program folder, as an administrator, or the setup
+  once more.
+- **`OpenPmsDentalUpdater.exe uninstall`**, run by the uninstaller: takes away the service and the trusted key when the service is that
+  folder's. Another installation's service and key stay (up to 1.0 they were taken away too).
 - **The trust step, `OpenPmsDentalUpdater.exe trust`** (also started elevated by the program, 8.3): reads the `ReleaseKey` row from the
   database itself, checks its format and that `Fingerprint` is the SHA-256 of `PublicKey`, and asks:
 

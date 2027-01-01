@@ -79,7 +79,7 @@ namespace LibraryUpdateTests {
 		}
 
 		private static void CheckShown(string text) {
-			string xhtml=MarkupEdit.TranslateToXhtml(MarkupEdit.ToPlainMarkup(text),isPreviewOnly:false,isEmail:true,canAggregate:false);
+			string xhtml=MarkupEdit.TranslateToXhtml(MarkupEdit.ToPlainMarkup(text),canAggregate:false);
 			//A list's mark has a space before it. A character XML can't hold is a space.
 			string expected=Regex.Replace(text.Replace("\r\n","\n").Replace('\r','\n'),"(?<=^|\n)(?=[*#])"," ").Replace('\f',' ').Replace("\u200B","").Replace('\u00A0',' ');
 			expected=Regex.Replace(expected,"[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]"," ");
@@ -174,7 +174,7 @@ namespace LibraryUpdateTests {
 					StringBuilder stringBuilder=new StringBuilder(template);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.Html);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[Y]","",EmailType.Html);
-					return MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),isPreviewOnly:false,isEmail:true,canAggregate:false);
+					return MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),canAggregate:false);
 				}
 				string GetTags(string xhtml) {
 					return string.Join("",Regex.Matches(xhtml,"<[^>]*>").Select(x => Regex.Replace(x.Value,"\"mailto:[^\"]*\"","")));
@@ -204,7 +204,7 @@ namespace LibraryUpdateTests {
 					StringBuilder stringBuilder=new StringBuilder(template);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[X]",value,EmailType.Html);
 					ReplaceTags.ReplaceOneTag(stringBuilder,"[Y]","",EmailType.Html);
-					string xhtml=MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),isPreviewOnly:false,isEmail:true,canAggregate:false);
+					string xhtml=MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),canAggregate:false);
 					System.Xml.Linq.XElement[] arrayElements=System.Xml.Linq.XElement.Parse(xhtml.Replace("&nbsp;","&#160;")).Descendants().Where(x => x.Name!="p").ToArray();
 					Assert.AreEqual(1,arrayElements.Length,template+": "+value+"\r\n"+xhtml);
 					int countAttributes=Regex.Matches(template,"=[\"']").Count;

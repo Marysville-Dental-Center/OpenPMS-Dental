@@ -198,7 +198,7 @@ namespace ImagingCapture.Tests {
 			return ended;
 		}
 
-		public void RaiseStatus(TwainCaptureState state,bool isSafeDisableInEffect=false,int enableId=-1,string layoutUnusableText=null) {
+		public void RaiseStatus(TwainCaptureState state,bool isSafeDisableInEffect=false,int enableId=-1,string layoutUnusableText=null,bool? isAnswering=null) {
 			State=state;
 			StatusChanged?.Invoke(new TwainCaptureStatus {
 				State=state,
@@ -206,6 +206,7 @@ namespace ImagingCapture.Tests {
 				Text=TwainCaptureSession.GetStateText(state),
 				IsSafeDisableInEffect=isSafeDisableInEffect,
 				LayoutUnusableText=layoutUnusableText,
+				IsAnswering=isAnswering,
 			});
 		}
 

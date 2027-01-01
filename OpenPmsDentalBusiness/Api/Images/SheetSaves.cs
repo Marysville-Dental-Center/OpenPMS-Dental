@@ -13,8 +13,10 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness.Api.ImagesArea {
 	///<summary>What one save of Fill Sheet is for.</summary>
 	public sealed class SheetSaveOptions {
-		///<summary>The answers can be changed in the window: it was never signed, or somebody unlocked it. Its signatures go with the first changed answer.</summary>
+		///<summary>The answers may be changed in the window: it was not signed when it opened, or somebody pressed Unlock. Only then do its signatures go with the first changed answer.</summary>
 		public bool IsUnlocked { get; set; }
+		///<summary>Nobody could change the answers in the window. After somebody else's save they stay as they are stored, with the signature made over them.</summary>
+		public bool IsLocked { get; set; }
 		///<summary>To be printed, sent or put in the kiosk, although something required may be missing.</summary>
 		public bool IsRequiredSkipped { get; set; }
 		///<summary>Put at the end of the patient's queue.</summary>
@@ -35,6 +37,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private readonly bool _isDeletedAsLoaded;
 		private DateTime _dateTEditedSeen;
 		private bool _isOverwriting;
+		///<summary>The sheet without its fields as the window got it: loaded, or as its last save was answered. Only what differs from it was changed here.</summary>
+		private Sheet _sheetSeen;
+		///<summary>The sheet's columns that the last save sent.</summary>
+		private List<string> _listColumnsSent=new List<string>();
 		///<summary>The sheet and its fields as the API has them, read for the save to come; null when they must be read.</summary>
 		private Sheet? _sheetStored;
 		private List<SheetField> _listSheetFieldsStored=new List<SheetField>();
@@ -48,6 +54,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public SheetWindowSave(Sheet sheet) {
 			_dateTEditedSeen=sheet.DateTSheetEdited;
 			_isDeletedAsLoaded=sheet.IsDeleted;
+			_sheetSeen=new Sheet();
+			SheetSaves.TakeColumns(_sheetSeen,sheet);
 		}
 
 		///<summary>First of a save: whether somebody else saved the sheet since the window loaded it, or deleted it, so that the user is asked whether to go on (Overwrite).
@@ -58,6 +66,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				List<long> listNumsBefore=_listSheetFieldsStored.Select(x => x.SheetFieldNum).ToList();
 				TakeStored(apiResponse.Value!,apiResponse.ETag,ApiOperations.SaveSheet);
 				_dateTEditedSeen=_sheetStored!.DateTSheetEdited;
+				//Only what that save sent is this window's own now. The rest is stored as somebody else may have changed it since, and the window still has what it had.
+				Sheet sheetSeen=new Sheet();
+				SheetSaves.TakeColumns(sheetSeen,_sheetSeen);
+				SheetSaves.TakeColumns(sheetSeen,_sheetStored,_listColumnsSent);
+				_sheetSeen=sheetSeen;
 				List<long> listNumsNew=_listSheetFieldsStored.Select(x => x.SheetFieldNum).Except(listNumsBefore).OrderBy(x => x).ToList();
 				if(listNumsNew.Count!=_listFieldsNewSent.Count) {
 					throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SaveSheet.OperationId,"Fields");
@@ -80,7 +93,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return !_isOverwriting && (_sheetStored!.DateTSheetEdited>_dateTEditedSeen || (_sheetStored.IsDeleted && !_isDeletedAsLoaded && !sheet.IsDeleted));
 		}
 
-		///<summary>The user goes on: what somebody else changed or signed since is written over by this save.</summary>
+		///<summary>The user goes on: the answers and signatures that somebody else changed since are written over by this save. Their note, name, date, patient and place in the kiosk's queue stay unless they
+		///were changed here too (MakeChange).</summary>
 		public void Overwrite() {
 			_isOverwriting=true;
 		}
@@ -105,6 +119,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			bool isSent=sheet.IsNew || options.IsToKiosk || IsChange(body);
 			if(isSent) {
 				_listSignersSent=listSigners;
+				_listColumnsSent=GetColumns(body);
 				ApiResponse<JsonObject> apiResponse=ImagesCalls.Save<JsonObject>(this,ApiOperations.SaveSheet,body,eTag:sheet.IsNew ? "" : _eTag,what:What,
 					listSigners:listSigners);
 				TakeStored(apiResponse.Value!,apiResponse.ETag,ApiOperations.SaveSheet);
@@ -114,6 +129,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			SheetSaves.Take(sheet,_sheetStored!,_listSheetFieldsStored);
 			_dateTEditedSeen=_sheetStored!.DateTSheetEdited;
+			_sheetSeen=_sheetStored;
 			_isOverwriting=false;
 			_boxSignatures.Forget();
 			_sheetStored=null;//read again for the next save
@@ -128,12 +144,18 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(options.IsRequiredSkipped) {
 				body["RequiredSkipped"]=true;
 			}
+			_listColumnsSent=GetColumns(body);
 			ApiResponse<JsonObject> apiResponse=ImagesCalls.Save<JsonObject>(this,ApiOperations.SaveSheet,body);
 			TakeStored(apiResponse.Value!,apiResponse.ETag,ApiOperations.SaveSheet);
 			sheet.SheetNum=_sheetStored!.SheetNum;
 			sheet.IsNew=false;
 			sheet.DateTSheetEdited=_dateTEditedSeen=_sheetStored.DateTSheetEdited;
+			_sheetSeen=_sheetStored;
 			_sheetStored=null;
+		}
+
+		private static List<string> GetColumns(JsonObject body) {
+			return body["Sheet"]!.AsObject().Select(x => x.Key).ToList();
 		}
 
 		private void TakeStored(JsonObject answer,string eTag,ApiOperation apiOperation) {
@@ -158,6 +180,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(ImagesCalls.IsSameMinute(sheet.DateTimeSheet,_sheetStored!.DateTimeSheet)) {
 				jsonObjectSheet.Remove(nameof(Sheet.DateTimeSheet));//the window has no seconds
 			}
+			//What nobody changed in this window stays as somebody else saved it since: a newer note is not lost, and a form that was finished does not come back into the kiosk's queue, which changes without
+			//the time of the last edit. But a yes restores a sheet that somebody else deleted (DeletedElsewhereSince).
+			JsonObject jsonObjectChangedHere=ImagesCalls.ToChanges(sheet,_sheetSeen);
+			foreach(string name in jsonObjectSheet.Select(x => x.Key).Where(x => x!=nameof(Sheet.IsDeleted)).ToList()) {
+				if(!jsonObjectChangedHere.ContainsKey(name) || (name==nameof(Sheet.DateTimeSheet) && ImagesCalls.IsSameMinute(sheet.DateTimeSheet,_sheetSeen.DateTimeSheet))) {
+					jsonObjectSheet.Remove(name);
+				}
+			}
 			if(sheet.IsDeleted) {
 				jsonObjectSheet.Remove(nameof(Sheet.IsDeleted));//deleteSheet deletes
 			}
@@ -167,8 +197,13 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			//What the signature's key is made of: the stored rows with their values as they will be, in the order of their numbers, then the new ones.
 			List<SheetField> listKey=new List<SheetField>();
 			bool isValueChanged=false;
+			bool isAnswersKept=_isOverwriting && options.IsLocked && !options.IsInKiosk;
 			foreach(SheetField sheetFieldStored in _listSheetFieldsStored) {
 				JsonObject jsonObjectField=new JsonObject { [nameof(SheetField.SheetFieldNum)]=sheetFieldStored.SheetFieldNum };
+				if(isAnswersKept) {
+					listFields.Add(jsonObjectField);
+					continue;
+				}
 				SheetField? sheetField=sheet.SheetFields.Find(x => x.SheetFieldNum==sheetFieldStored.SheetFieldNum);
 				if(sheetField==null) {
 					if(sheetFieldStored.FieldType.In(SheetFieldType.Drawing,SheetFieldType.PatImage)) {
@@ -210,7 +245,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			_listFieldsNewSent=new List<SheetField?>();
 			foreach(SheetField sheetField in SheetSaves.GetFieldsInSaveOrder(sheet).Where(x => x.SheetFieldNum==0 || !dictStored.ContainsKey(x.SheetFieldNum))) {
-				if(sheetField.FieldType==SheetFieldType.Parameter) {
+				if(sheetField.FieldType==SheetFieldType.Parameter || isAnswersKept) {
 					continue;
 				}
 				JsonObject jsonObjectField=ImagesCalls.ToCreate(sheetField);
@@ -228,7 +263,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				body["Fields"]=ImagesCalls.ToArray(listFields);
 			}
 			bool isSigned=_listSheetFieldsStored.Any(x => SheetSignatureSigners.IsSigBox(x) && x.FieldValue.Length>1);
-			if(isSigned && (options.IsUnlocked || _isOverwriting) && !options.IsInKiosk && (isValueChanged || isBoxChanged)) {
+			if(isSigned && options.IsUnlocked && !options.IsInKiosk && (isValueChanged || isBoxChanged)) {//without it the API refuses such a save (signed)
 				body["ClearSignatures"]=true;
 			}
 			return body;
@@ -305,11 +340,16 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			ImagesCalls.Background.Run(() => ImagesCalls.Save<ApiEmpty>(new object(),ApiOperations.LogSheetOutput,body));
 		}
 
+		///<summary>The sheet's own columns, without its fields. listColumns: only these; null: all.</summary>
+		internal static void TakeColumns(Sheet sheet,Sheet sheetFrom,List<string>? listColumns=null) {
+			foreach(ApiRowField apiRowField in FormTables.Sheet.Fields.Where(x => listColumns==null || listColumns.Contains(x.Column.Name))) {
+				apiRowField.FieldInfo.SetValue(sheet,apiRowField.FieldInfo.GetValue(sheetFrom));
+			}
+		}
+
 		///<summary>The sheet and its fields as they are stored; the fields' objects are new ones.</summary>
 		internal static void Take(Sheet sheet,Sheet sheetStored,List<SheetField> listSheetFieldsStored) {
-			foreach(ApiRowField apiRowField in FormTables.Sheet.Fields) {
-				apiRowField.FieldInfo.SetValue(sheet,apiRowField.FieldInfo.GetValue(sheetStored));
-			}
+			TakeColumns(sheet,sheetStored);
 			sheet.IsNew=false;
 			SheetFields.GetFieldsAndParameters(sheet,listSheetFieldsStored.OrderBy(x => x.SheetFieldNum).ToList());
 		}

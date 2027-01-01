@@ -22,6 +22,9 @@ namespace WindowChecksTests {
 		///<summary>The folder of mysql.exe. Default: the newest MariaDB under Program Files.</summary>
 		public const string VARIABLE_MYSQL_BIN="OPMS_WINDOW_CHECKS_MYSQL_BIN";
 
+		///<summary>1: the windows are checked on the scratch database in a build that works through the OpenPMS API only (StartupHook), those of a program of its own too.</summary>
+		public const string VARIABLE_DIRECT="OPMS_WINDOW_CHECKS_DIRECT";
+
 		public static bool IsOn {
 			get {
 				return Environment.GetEnvironmentVariable(VARIABLE_ON)=="1";

@@ -36,7 +36,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Every list that getReferenceData has and that a class of the program keeps in memory.</summary>
 		public static IEnumerable<string> GetNamesAll() {
-			string[] arrayNot={ "ApiSubscriptions","ClinicErxs","EhrSummaryCcds","LimitedBetaFeatures","UserQueries","WikiListHeaderWidths" };
+			string[] arrayNot={ "ApiSubscriptions","ClinicErxs","EhrSummaryCcds","LimitedBetaFeatures","UserQueries" };
 			return ReferenceDataLists.Kept.Concat(ReferenceDataLists.LeftOut.Keys.Except(arrayNot));
 		}
 

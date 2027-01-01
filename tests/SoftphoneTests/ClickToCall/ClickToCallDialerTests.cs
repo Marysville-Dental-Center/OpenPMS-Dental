@@ -104,16 +104,15 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		}
 
 		[TestMethod]
-		public async Task ApiStore_WithoutTheApi_NoPrefix_AndNoSave() {
-			ApiSoftphoneDialPrefixStore store=new ApiSoftphoneDialPrefixStore(() => false,() => throw new InvalidOperationException("no session"),() => 3);
+		public async Task ApiStore_WithoutASession_NoPrefix_AndNoSave() {
+			ApiSoftphoneDialPrefixStore store=new ApiSoftphoneDialPrefixStore(() => throw new OpenPmsDentalBusiness.Api.ApiConfigurationException("no session"),() => 3);
 			SoftphoneDialPrefix softphoneDialPrefix=await store.ReadAsync(CancellationToken.None);
-			Assert.AreEqual(SoftphoneDialPrefixState.NoApi,softphoneDialPrefix.State);
+			Assert.AreEqual(SoftphoneDialPrefixState.Unreachable,softphoneDialPrefix.State);
 			Assert.AreEqual("",softphoneDialPrefix.PrefixToDial);
-			ApiSoftphoneDialPrefixStore storeNoComputer=new ApiSoftphoneDialPrefixStore(() => true,() => throw new InvalidOperationException("no session"),() => 0);
+			ApiSoftphoneDialPrefixStore storeNoComputer=new ApiSoftphoneDialPrefixStore(() => throw new InvalidOperationException("no session"),() => 0);
 			Assert.AreEqual(SoftphoneDialPrefixState.NoRecord,(await storeNoComputer.ReadAsync(CancellationToken.None)).State);
 			Assert.ThrowsExactly<ArgumentException>(() => { store.SaveAsync("9a","\"e1\"",CancellationToken.None); },"a prefix that is not digits, * and #");
-			Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.ApiConfigurationException>(() => { store.SaveAsync("9","\"e1\"",CancellationToken.None); },
-				"without the API nothing is sent");
+			await Assert.ThrowsExactlyAsync<OpenPmsDentalBusiness.Api.ApiConfigurationException>(() => store.SaveAsync("9","\"e1\"",CancellationToken.None));
 		}
 
 		#region Helpers

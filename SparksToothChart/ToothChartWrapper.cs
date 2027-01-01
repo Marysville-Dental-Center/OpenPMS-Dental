@@ -265,6 +265,9 @@ namespace SparksToothChart {
 			}
 			set{
 				tcData.CursorTool=value;
+				if(value!=CursorTool.Pointer) {
+					ResetView();//VIEW-DRAG: what is drawn is drawn on the normal view
+				}
 				//The embedded .cur files (Pen.cur, EraseCircle.cur, ColorChanger.cur), the arrow for the pointer; MoveText keeps the cursor it had, as
 				//before. Loaded from this assembly whatever the runtime type, so a subclass of the wrapper gets them too. Made once per thread and kept
 				//(ToothChartMouse.GetCursor, ToothChartWpfView.GetCursorWpf): a cursor that cannot be made is the arrow, logged once, and is tried again at
@@ -425,6 +428,7 @@ namespace SparksToothChart {
 		}
 
 		private void ResetControls(){
+			View_ResetWithEngine();
 			selectedTeeth=new string[0];
 			this.Controls.Clear();
 			if(_engine==ToothChartEngine.Wpf3D) {
@@ -446,6 +450,7 @@ namespace SparksToothChart {
 				toothChartImageHost.LayerCache=_layerCacheWpf;
 				toothChartImageHost.ActionChartChanged=Invalidate;
 				toothChartImageHost.FuncGetFallbackBitmap=GetSimple2DBitmap;
+				View_Attach();
 				toothChartImageHost.SuspendLayout();
 				this.Controls.Add(toothChartImageHost);
 				ResetTeeth();
@@ -689,6 +694,7 @@ namespace SparksToothChart {
 		private bool IsWpfLiveViewWanted() {
 			return _engine==ToothChartEngine.Wpf3D && !_isWpfDrawnInSoftware && !_isWpfLiveViewFailed && toothChartWpfView==null && toothChartImageHost!=null
 				&& _tcDataPending==null//SCRIBE-2b: what waits is mixed in the image host (SetPending)
+				&& !_view.IsChanged && !toothChartImageHost.IsViewMoving//VIEW-DRAG: so is a chart that is turned
 				&& System.Threading.Thread.CurrentThread.GetApartmentState()==System.Threading.ApartmentState.STA;
 		}
 
@@ -709,6 +715,7 @@ namespace SparksToothChart {
 				toothChartWpfViewNew.Location=new System.Drawing.Point(0,0);
 				toothChartWpfViewNew.Name="toothChartWpfView";
 				toothChartWpfViewNew.TcData=tcData;
+				View_AttachLiveView(toothChartWpfViewNew);
 				toothChartWpfViewNew.ActionChartChanged=Invalidate;
 				toothChartWpfViewNew.SegmentDrawn+=new ToothChartDrawEventHandler(toothChart_SegmentDrawn);
 				toothChartWpfViewNew.ToothSelectionsChanged+=new ToothChartSelectionEventHandler(toothChart_ToothSelectionsChanged);
@@ -873,7 +880,11 @@ namespace SparksToothChart {
 				return;
 			}
 			_isWpfScreenStale=false;
-			ToothScene toothScene=BuildWpfScene();
+			if(toothChartImageHost.IsViewMoving) {
+				View_ShowQuickly();
+				return;
+			}
+			ToothScene toothScene=_view.IsChanged ? BuildViewScene(tcData) : BuildWpfScene();
 			StartWpfLiveViewIfShown();
 			if(toothChartWpfView!=null) {
 				ToothChartWpfView toothChartWpfViewShown=toothChartWpfView;

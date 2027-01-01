@@ -1,6 +1,8 @@
 # M-B, Procedures: the inventory of its writers and the operations they need
 
-Status (2026-12-22): inventory and design from the code. The program side is built and switched off ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md)): 7.1 says how, and is right where the sections before it differ. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. Inventory and design from the code (2026-12-22). The program side is built ([MA-ROUTE-PROC](../port-notes/MA-ROUTE-PROC.md)): 7.1 says how, and is right where the sections before it differ. The bugs of section 9 are fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Source: the program at `bb3c95a45`. Paths are relative to the program's repository; short names: **BLL** = `OpenPmsDentalBusiness/Data Interface/`, **MULTI** =
 `OpenPmsDentalBusiness/Db Multi Table/`, **FRM** = `OpenPmsDental/Forms/`, **MOD** = `OpenPmsDental/Main Modules/`, **LOG** = `OpenPmsDental/Logic/`. A line number without a file
@@ -824,6 +826,14 @@ description turns what a save changes into the request, and an answer into the r
 
 **A new procedure or group note is not stored until its window's Save.** Its `ProcNum` is -1 until then. What needs a procedure's number (Referral, the tabs' Add buttons, an estimate's window) stores it first, as a planned draft
 (`ProcedureSaves.StoreNew`, `IsDraft`); the window's Save then says what it is, and Cancel takes it back with what was added (`cancelNewProcedure`), without a permission or a line. Else Cancel sends nothing and leaves nothing in the audit view (section 10, 4).
+
+**What the window tidies by itself is no change.** Edit Procedure fills some fields anew at every save: a surface of a code that takes none
+is emptied, a gap between diagnosis codes is closed, a fee is rounded to what its box shows. For completed and existing work and for a
+procedure on a claim or a preauthorization, `ProcedureSaves.KeepStored` puts back what is stored wherever nobody touched the value, and the
+window doesn't ask to correct a tooth, surface or quadrant that nobody can change there: also when a planned procedure on a
+preauthorization is set complete. Sent as a change, it would be refused (409 `on_claim`) or need a permission. A value that the user does
+change is sent, and may be refused. On a claim or a preauthorization the service, too, leaves the tooth, the surfaces and the range as they
+are stored while the code stays; otherwise it tidies them itself, and the program takes what is stored from the answer.
 
 **A save follows the user's changes only.** `saveProcedure` takes the changed fields. The procedure is read just before, for its ETag, and compared with what the window loaded: when a
 column this save changes, the status, the code or the lock was changed by someone else, the save is refused and the window stays open. What others changed beside it stays. TP and TPi

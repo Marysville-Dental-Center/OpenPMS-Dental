@@ -1,5 +1,7 @@
 # READS-CLINICAL: Medical, prescriptions and the small clinical windows, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What these windows read today, what one answer of the service has to bring in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
 The Chart itself, Edit Procedure, Group Note and Perio are in [READS-CHART](READS-CHART.md).
 

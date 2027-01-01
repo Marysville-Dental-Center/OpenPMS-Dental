@@ -24,7 +24,7 @@ namespace OpenPmsDental {
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
 				MessageBox.Show(this,ex.Message);
-				BeginInvoke(new Action(Close));
+				OpeningWindow.CloseLater(this);
 			}
 		}
 

@@ -158,11 +158,13 @@ No new top-level menu; the menu bar's right side takes only a live status item, 
 group its daily part belongs to ([setup-menu.md](setup-menu.md)).
 
 **U8. Visibility is decided at sign-in from local facts, never from a background check.** An element is hidden only when this computer
-cannot use the feature at all: it is turned off for this workstation (the softphone), the computer has no OpenPMS API address, the program
-link or Show Features switch is off. Otherwise it is shown. When it cannot work right now (the API not answering, the server not offering
+cannot use the feature at all: it is turned off for this workstation (the softphone), the program link or Show Features switch is off.
+Whether the computer has an OpenPMS API address is no longer asked: the program needs one to start (owner, 2026-12-31;
+[no-api-question.md](no-api-question.md)), so where section 4 says "shown with an API address" the element is always there. Otherwise it is
+shown. When it cannot work right now (the API not answering, the server not offering
 that part), it is still there and says why when opened, or is disabled with the reason. A missing permission does not hide it: the click
 says which permission is needed, as Open Dental's `Security.IsAuthorized` does. Nothing appears or disappears while staff work. *Example:*
-the Workflow entries are shown whenever an API address is set; with the API down the window says so.
+the Workflow entries are always shown; with the API down the window says so.
 
 **U9. A feature with daily and setup parts splits along U2 and U3.** Each part has its own entry; both may use one window class, but each
 entry shows only its part's tabs. Settings kept by another component (the OpenPMS API) are edited in the feature's setup home and saved to
@@ -334,6 +336,8 @@ feature designs. **Fits** means it follows section 3 as it is; otherwise the las
 | 97 | **Windows Accounts** (SIGNIN-1: every user with the Windows account they are linked to, whether it is active and was used, and the linking of all of them, [windows-accounts-window.md](windows-accounts-window.md)) | Security's menu, beside Global Security Settings; Edit User keeps the account of one user | Yes (U12: "who has which Windows account?" is one job over all users; Security's list of users has no room for it and is the Central Manager's too) | - |
 | 98 | **View** for a masked birth date or Social Security number (PII-MASK, [private-fields-on-screens.md](private-fields-on-screens.md)) | Inside the box it shows, at its right end: Insurance Verification List, MedLab Edit, Infobutton, Edit Screening, Add Clone; beside the box in Edit Referral. In a list: View DOB, View SS# in the row's right-click menu | Yes (owner, 2026-12-27: "Yes, every screen", with View as Edit Patient does; U8: only while the value is masked and the user may see it; nothing moved) | - |
 | 99 | **Schedule Copy** (the day's schedule while the OpenPMS API is away, [schedule-copy.md](schedule-copy.md)): the button **Show the Copy of** with its time, the window with the list, and the group **Copy of the Schedule** in Preferences | The button under the text that says that the schedule has no answer, and in the log-on window under OK while nobody can sign in; the group on Preferences' page Appointments > General | Yes (owner, 2026-12-27: "Schedule copy"; U8: the button is there only while the API is away and the copy can be opened; U11: added, nothing moved; U12: the settings with those of the schedule, no window of their own) | - |
+| 100 | **...** beside **Procedure codes** in Auto Note Edit, and the line **Chosen (n)** with **Clear** under the Procedure Codes list (CODES-SEVERAL, [choose-several-codes.md](choose-several-codes.md)) | The button at the end of the box it fills; the line under the list, only where a window takes several codes | Yes (U5: an action on a value, with the value; U11: on a staff request, in Open Dental's windows, the box 30 and the list 40 pixels smaller and nothing else moved; U12: the same list for one code and for several) | - |
+| 101 | **Tongue Side** and **Normal View** over the tooth chart and in its menu, which a click of the right button opens there; the words at the chart's foot while it is turned; the line under Movements' boxes (VIEW-DRAG, [tooth-chart-view.md](tooth-chart-view.md)) | On the chart, in the Chart module and the Big Tooth Chart, only while the view is changed, or where nothing of the chart can ever be; the menu of the toolbar's **Tooth Chart**, after Save to Images | Yes (U5: with the chart it acts on; U8: shown only while there is something to go back from; U11: on a staff request, nothing of Open Dental's moved; U12: the chart's one menu, no second one) | - |
 
 (The API's area switches under Setup > OpenPMS API (#3) were built as Areas by MAINT-API-1 and removed
 by MAINT-API-2: an area routes with its release, owner, 2026-12-05.)

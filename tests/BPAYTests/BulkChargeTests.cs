@@ -76,6 +76,70 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>A blank billing charge ran with 0.00 for every account, and a blank date as 01/01/0001.</summary>
+		[TestMethod]
+		public void BillingCharges_WithABlankAmountOrDate_DoNotStart() {
+			foreach((string amount,string date,string message) in new[] { ("",DateTime.Today.ToShortDateString(),"the amount of the billing charge"),("2.50","","'Date of new charges'"),
+				("2.50",DateTime.Today.ToShortDateString(),"billing type") })
+			{
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormFinanceCharges formFinanceCharges=new FormFinanceCharges();
+					LedgerWindowRig.Get<RadioButton>(formFinanceCharges,"radioBillingCharge").Checked=true;
+					SetText(formFinanceCharges,"textBillingCharge",amount);
+					SetText(formFinanceCharges,"textDate",date);
+					LedgerWindowRig.Call(formFinanceCharges,"butRun_Click");
+				},text => DialogResult.OK);
+				StringAssert.Contains(listMessages.Last(),message,"\""+amount+"\" \""+date+"\": "+string.Join(" | ",listMessages));
+			}
+		}
+
+		///<summary>A blank amount was rounded to 0.00 before the window looked whether it is blank: with a blank minimum the late charges could be 0.00.</summary>
+		[TestMethod]
+		public void LateCharges_WithABlankAmount_DoNotStart() {
+			foreach(string control in new[] { "textExcludeLessThan","textMinCharge","textMaxCharge","" }) {
+				bool hasErrors=false;
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormLateCharges formLateCharges=new FormLateCharges();
+					OpenPmsDental.UI.ListBox listBox=LedgerWindowRig.Get<OpenPmsDental.UI.ListBox>(formLateCharges,"listBillType");
+					listBox.Items.Add("Example type");
+					listBox.SetSelected(0);
+					foreach((string name,string text) in new[] { ("textDateNewCharges",DateTime.Today.ToShortDateString()),("textExcludeLessThan","1"),("textMinCharge","1"),("textMaxCharge","5"),
+						("textDateRangeEnd","0"),("textDateRangeStart","30") })
+					{
+						SetText(formLateCharges,name,name==control ? "" : text);
+					}
+					hasErrors=(bool)LedgerWindowRig.Call(formLateCharges,"HasErrors")!;
+				});
+				Assert.AreEqual(control!="",hasErrors,control+": "+string.Join(" | ",listMessages));
+				Assert.AreEqual(control!="",listMessages.Any(x => x.Contains("must be filled out")),control+": "+string.Join(" | ",listMessages));
+			}
+		}
+
+		///<summary>With a mistyped date in the filter every charge was in the list, and Send charged also the cards that the date was to keep out.</summary>
+		[TestMethod]
+		public void RecurringCharges_WithAMistypedDateFilter_AreNotSent() {
+			List<string> listMessages=Press(() => new FormCreditRecurringCharges(),"butSend_Click",("textDate","13/45/2026"));
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"'Date Filter'");
+		}
+
+		///<summary>Calculate with a mistyped number put the stored amount back into the Charge Amount, without a word.</summary>
+		[TestMethod]
+		public void RepeatingCharge_Calculate_TakesNoMistypedNumber() {
+			Patient patient=BPayDb.CreatePatient("Calculate");
+			foreach((string total,string number,string expected) in new[] { ("100","1O","25.00"),("1OO","10","25.00"),("100","4","25.00"),("120","4","30.00") }) {
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					using FormRepeatChargeEdit formRepeatChargeEdit=new FormRepeatChargeEdit(new RepeatCharge { PatNum=patient.PatNum,ProcCode="BP0001",ChargeAmt=10,DateStart=DateTime.Today });
+					SetText(formRepeatChargeEdit,"textChargeAmt","25.00");
+					SetText(formRepeatChargeEdit,"textTotalAmount",total);
+					SetText(formRepeatChargeEdit,"textNumOfCharges",number);
+					LedgerWindowRig.Call(formRepeatChargeEdit,"butCalculate_Click");
+					Assert.AreEqual(expected,LedgerWindowRig.Get<Control>(formRepeatChargeEdit,"textChargeAmt").Text,total+" / "+number);
+				});
+				Assert.AreEqual(total.Contains('O') || number.Contains('O') ? 1 : 0,listMessages.Count,string.Join(" | ",listMessages));
+			}
+		}
+
 		///<summary>The charges of a run in locked time stay, whoever asks to undo them; those of an open day are deleted.</summary>
 		[TestMethod]
 		public void Undo_OfARunInLockedTime_IsRefused() {

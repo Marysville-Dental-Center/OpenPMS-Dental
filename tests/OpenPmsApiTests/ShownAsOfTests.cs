@@ -30,6 +30,7 @@ namespace OpenPmsApi.Tests {
 			public int CountChanged;
 			public int CountReadsFailed;
 			public volatile bool IsReadDown;
+			public volatile bool IsReadHeld;
 			private int _seconds;
 
 			public Rig() {
@@ -46,6 +47,9 @@ namespace OpenPmsApi.Tests {
 
 			private async System.Threading.Tasks.Task<ApiScreenAnswer<string>?> ReadAsync(ApiScreenQuestion apiScreenQuestion,CancellationToken cancellationToken) {
 				await Task.Yield();
+				while(IsReadHeld) {
+					await Task.Delay(5,cancellationToken);
+				}
 				if(IsReadDown) {
 					Interlocked.Increment(ref CountReadsFailed);
 					throw new ApiException("getExample",503,"","","Not now.");
@@ -146,6 +150,27 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(Volatile.Read(ref rig.CountChanged)>countChanged,"The window is told.");
 		}
 
+		///<summary>An outage of eight seconds: the first question failed after four, the next one was still waiting, and the line was drawn because the stream was back. The screen had told nobody, so nobody heard of its
+		///answer, and the line stayed.</summary>
+		[TestMethod]
+		public void TheLine_DrawnForAnotherReason_GoesWithTheAnswerToo() {
+			using Rig rig=new Rig();
+			rig.Clock.Advance(TimeSpan.FromSeconds(1));//an event asks again no sooner after the question before
+			rig.IsReadDown=true;
+			rig.Api.Change("patient.updated",patNum:7);
+			WaitUntil(() => Volatile.Read(ref rig.CountReadsFailed)==1,"one that failed");
+			rig.IsReadHeld=true;
+			rig.IsReadDown=false;
+			for(int i=0;i<7;i++) {
+				rig.PassASecond();
+			}
+			Assert.AreEqual(0,Volatile.Read(ref rig.CountChanged),"The screen has told nothing.");
+			Assert.AreEqual((ApiStreamWatch.GetNoticeUnanswered(rig.AsOf,rig.Clock.GetLocalNow()),true),rig.Notice,"Whoever asks is given it.");
+			rig.IsReadHeld=false;
+			WaitUntil(() => Volatile.Read(ref rig.CountChanged)==1,"told that it is gone");
+			Assert.AreEqual(("",false),rig.Notice);
+		}
+
 		///<summary>Only the stream is lost, and Refresh brings the screen: it is right until then.</summary>
 		[TestMethod]
 		public void AnAnswerWhileTheStreamIsAway_MovesTheTime_AndTheWindowIsTold() {
@@ -194,6 +219,117 @@ namespace OpenPmsApi.Tests {
 			rig.Screen.Dispose();
 			Assert.AreEqual(4,Volatile.Read(ref rig.CountChanged));
 		}
+		///<summary>A window beside the module saves, and the service goes away before the module is read: the old rows stood there without a word for five seconds, and what was saved could be entered once more.</summary>
+		[TestMethod]
+		public void ASaveOfThisComputer_ThatIsNotShown_IsSaidAtOnceWhenTheReadingFails_AndGoesWithTheAnswer() {
+			using Rig rig=new Rig();
+			rig.IsReadDown=true;
+			ApiSaveScope.NoteSaved(rig.Screen,true);
+			WaitUntil(() => Volatile.Read(ref rig.CountReadsFailed)>0 && rig.Notice.Text!="","said without any time passing");
+			Assert.AreEqual((ApiStreamWatch.GetNoticeOwnSave(),true),rig.Notice);
+			WaitUntil(() => Volatile.Read(ref rig.CountChanged)==1,"the window is told");
+			rig.Api.IsAway=true;
+			rig.Api.End(isError:true);
+			for(int i=0;i<8;i++) {
+				rig.PassASecond();
+			}
+			Assert.AreEqual(ApiStreamWatch.GetNoticeOwnSave(),rig.Notice.Text,"Also once the stream is known to be lost: this is what matters most.");
+			rig.IsReadDown=false;
+			rig.Api.IsAway=false;
+			rig.PassUntil(() => rig.Notice.Text=="","gone");
+			Assert.IsFalse(rig.Screen.ShownAsOf!.Value.IsOwnSaveMissing);
+		}
+
+		///<summary>Edit Claim after Cancel, or Lab Case and Perio at any time: they may have saved. The module is asked, but nobody reads that something is stored, for perhaps nothing is.</summary>
+		[TestMethod]
+		public void AWindowThatMayHaveSaved_IsAskedFor_ButNothingIsSaidOfASave() {
+			using Rig rig=new Rig();
+			rig.IsReadDown=true;
+			ApiSaveScope.NoteSaved(rig.Screen,false);
+			Assert.IsFalse(rig.Screen.Freshness.IsOutOfDate);
+			ApiSaveScope.NoteSaved(rig.Screen,null);
+			WaitUntil(() => Volatile.Read(ref rig.CountReadsFailed)>0,"asked for at once");
+			for(int i=0;i<3;i++) {
+				rig.PassASecond();
+			}
+			Assert.IsFalse(rig.Screen.ShownAsOf!.Value.IsOwnSaveMissing);
+			Assert.AreNotEqual(ApiStreamWatch.GetNoticeOwnSave(),rig.Notice.Text);
+		}
+
+		///<summary>An answer in the usual time says nothing, and the module is asked for without an event. One that takes longer is said after a while.</summary>
+		[TestMethod]
+		public void ASaveOfThisComputer_IsAskedForAtOnce_AndSaidOnlyWhenTheAnswerTakesLonger() {
+			TimersClock timersClock=new TimersClock();
+			ApiFreshness apiFreshness=new ApiFreshness(timersClock);
+			ApiAsOf At(long num) {
+				return new ApiAsOf("s1",num);
+			}
+			apiFreshness.Take(apiFreshness.TryBeginRead()!,At(100),() => { });
+			ApiFreshnessCall callBefore=apiFreshness.BeginSave(isScreenNamed:false);
+			apiFreshness.SaveAnswered(callBefore,null);
+			ApiFreshnessCall? call=apiFreshness.TryBeginRead();
+			Assert.IsNotNull(call,"At once, and without an event.");
+			Assert.IsFalse(apiFreshness.ShownAsOf!.Value.IsOwnSaveMissing);
+			timersClock.Advance(ApiStreamWatch.TellOwnSaveAfter);
+			Assert.IsTrue(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsUnanswered);
+			Assert.AreEqual(ApiFreshnessOutcome.Drawn,apiFreshness.Take(call!,At(100),() => { }));
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			//An OK with several saves: the last one asks, and the time begins with it
+			ApiFreshnessCall callFirst=apiFreshness.BeginSave(isScreenNamed:true);
+			ApiFreshnessCall callLast=apiFreshness.BeginSave(isScreenNamed:true);
+			apiFreshness.SaveDone(callFirst,null,isScreenHere:false);
+			timersClock.Advance(TimeSpan.FromSeconds(30));
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			apiFreshness.SaveAnswered(callFirst,null);
+			apiFreshness.SaveAnswered(callLast,null);
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			timersClock.Advance(ApiStreamWatch.TellOwnSaveAfter);
+			Assert.IsTrue(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			Assert.AreEqual(ApiFreshnessOutcome.Drawn,apiFreshness.Take(apiFreshness.TryBeginRead()!,At(100),() => { }));
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			//Its answer is here, and only the drawing waits, for example under a dialog
+			ApiFreshnessCall callHere=apiFreshness.BeginSave(isScreenNamed:true);
+			apiFreshness.SaveDone(callHere,At(101),isScreenHere:true);
+			timersClock.Advance(TimeSpan.FromSeconds(30));
+			Assert.IsFalse(apiFreshness.ShownAsOf.Value.IsOwnSaveMissing);
+			Assert.AreEqual(ApiFreshnessOutcome.Drawn,apiFreshness.SaveBrought(callHere,At(101),At(101),() => { }));
+			Assert.IsFalse(apiFreshness.IsOutOfDate);
+		}
+
+		///<summary>Edit an appointment beside the program, go to another module, save, come back: nothing was asked for the hidden schedule, and its time begins when it is seen again.</summary>
+		[TestMethod]
+		public void AHiddenModule_ThatIsShownAgain_SaysNothingOfASaveBeforeItHadItsTime() {
+			using Rig rig=new Rig();
+			rig.Screen.IsPaused=true;
+			ApiSaveScope.NoteSaved(rig.Screen,true);
+			for(int i=0;i<5;i++) {
+				rig.PassASecond();
+			}
+			rig.IsReadHeld=true;
+			rig.Screen.IsPaused=false;
+			Assert.IsFalse(rig.Screen.ShownAsOf!.Value.IsOwnSaveMissing);
+			int countChanged=Volatile.Read(ref rig.CountChanged);
+			for(int i=0;i<3;i++) {
+				rig.PassASecond();
+			}
+			Assert.IsTrue(rig.Screen.ShownAsOf!.Value.IsOwnSaveMissing);
+			WaitUntil(() => Volatile.Read(ref rig.CountChanged)>countChanged,"the window is told");
+			rig.IsReadHeld=false;
+			WaitUntil(() => !rig.Screen.ShownAsOf!.Value.IsOwnSaveMissing,"gone with the answer");
+		}
+
+		///<summary>Edit Claim closes with OK as well when somebody else had deleted the claim: "Nothing was saved, and the window closes."</summary>
+		[TestMethod]
+		public void EditClaim_ThatClosesBecauseTheClaimIsGone_HasNotSaved() {
+			FormClaimEdit formClaimEdit=(FormClaimEdit)RuntimeHelpers.GetUninitializedObject(typeof(FormClaimEdit));
+			GC.SuppressFinalize(formClaimEdit);//it never was a window
+			Assert.IsFalse(formClaimEdit.IsSavedAtClosing);
+			formClaimEdit.DialogResult=System.Windows.Forms.DialogResult.OK;
+			Assert.IsTrue(formClaimEdit.IsSavedAtClosing);
+			typeof(FormClaimEdit).GetField("_isClaimGone",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formClaimEdit,true);
+			Assert.IsFalse(formClaimEdit.IsSavedAtClosing);
+		}
 		#endregion Until when
 
 		#region The words
@@ -231,6 +367,18 @@ namespace OpenPmsApi.Tests {
 		#endregion The words
 
 		#region The modules
+		///<summary>The windows beside a module tell it what they have saved. A new way to open one that forgets it is found here.</summary>
+		[TestMethod]
+		public void EveryModule_HearsOfWhatTheWindowsBesideItHaveSaved() {
+			string Read(string name) => File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Main Modules",name));
+			foreach((string name,string field) in new[] { ("ControlAccount.cs","_apiScreenAccount"),("ControlChart.cs","_apiScreenChart"),("ControlFamily.cs","_apiScreenFamily"),("ControlTreat.cs","_apiScreenTreat"),("ControlAppt.cs","_appointmentPeriodScreen") }) {
+				StringAssert.Contains(Read(name),"ApiSaveScope.NoteSaved("+field+"?.Saved,isSaved);",name);
+			}
+			foreach(string name in new[] { "ControlAccount.cs","ControlAccount.ServiceDateView.cs","ControlChart.cs","ControlChart.Reads.cs","ControlChart.SchedulingReleases.cs","ControlFamily.cs" }) {
+				Assert.IsFalse(Read(name).Contains("isSaved => RefreshIfShowing(patNumShown)",StringComparison.Ordinal),name);
+			}
+		}
+
 		///<summary>All seven, by the main window's own code; it says nothing when it has no watch, as in a build that reads nothing through the API.</summary>
 		[TestMethod]
 		public void TheMainWindow_AsksAllSevenModules_AndAgainWhenAnotherIsShown() {

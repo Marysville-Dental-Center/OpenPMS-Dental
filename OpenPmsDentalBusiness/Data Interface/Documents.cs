@@ -698,7 +698,7 @@ namespace OpenPmsDentalBusiness {
 				document.PatNum=patient.PatNum;
 				Insert(document,patient);
 				countAdded++;
-				string strDocCategory=Defs.GetDef(DefCat.ImageCats,document.DocCategory).ItemName;
+				string strDocCategory=Defs.GetName(DefCat.ImageCats,document.DocCategory);
 				SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,patient.PatNum,Lans.g("ContrImages","Document Created: A file")+", "+document.FileName+", "
 					+Lans.g("ContrImages","placed into the patient's AtoZ images folder from outside of the program was detected and a record automatically inserted into the first image category")+", "+strDocCategory,document.DocNum,dateTPrevious);
 			}

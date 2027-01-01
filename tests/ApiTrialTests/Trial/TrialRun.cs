@@ -522,6 +522,10 @@ namespace ApiTrialTests {
 				: trialAction.KindsOf!="" && actAnswerA.Said.Any(x => x.StartsWith("Message [",StringComparison.Ordinal) || x.StartsWith("Not possible:",StringComparison.Ordinal))
 				? "old rows that the window refuses on both sides"
 				: UserAsked!="" && actAnswerA.Said.Any(x => x.StartsWith("Message [",StringComparison.Ordinal)) ? "the window refuses it to this user" : "";
+			actionResult.RowsChangedDirect=sideResultA.CountRowsChanged();
+			if(UserAsked=="" && actionResult.ChangesNothingBecause=="") {
+				actionResult.VoidBecause=ActionResult.GetVoidReason(actionResult.RowsChangedDirect,sideResultA.AreFilesChanged,actAnswerA.Said.Any(x => x.StartsWith(SideHost.FAILED,StringComparison.Ordinal)));
+			}
 			actionResult.Requests=actAnswerB.Requests;
 			Result.OperationIds.UnionWith(actAnswerB.OperationIds);
 			Comparer comparer=new Comparer(_columnRules,_keyPairs);
@@ -572,7 +576,9 @@ namespace ApiTrialTests {
 				_hashSetSentAgainB.UnionWith(listOnTop);
 				_hashSetAloneB.UnionWith(listOnTop);
 				_hashSetChangedSinceReset.UnionWith(listChanged);
-				listProblems.Add("Rows changed in "+string.Join(", ",listChanged)+" when the saves were sent again ("+command+").");
+				if(!RoutedConnection.IsReadsOn || command!=SideHost.SEND_AGAIN || listChanged.Any(x => x!="securitylog")) {//with the reads on, the module beside the answer is read anew, with its line of the audit trail
+					listProblems.Add("Rows changed in "+string.Join(", ",listChanged)+" when the saves were sent again ("+command+").");
+				}
 			}
 			SideResult sideResultFiles=new SideResult();
 			_fileWatcherB!.AddChanges(sideResultFiles);
@@ -687,6 +693,8 @@ namespace ApiTrialTests {
 			}
 			actionResult.HasChangedBoth=sideResultFirstSecond.HasChanged() && sideResultB.HasChanged();
 			actionResult.HasChangedNothing=!sideResultFirstSecond.HasChanged() && !sideResultB.HasChanged();
+			actionResult.RowsChangedDirect=sideResultFirstSecond.CountRowsChanged();
+			actionResult.VoidBecause=UserAsked!="" ? "" : ActionResult.GetVoidReason(actionResult.RowsChangedDirect,sideResultFirstSecond.AreFilesChanged,sideResultFirstSecond.Said.Any(x => x.Contains(SideHost.FAILED)));
 			actionResult.TablesChanged=sideResultFirstSecond.After.Keys.Union(sideResultB.After.Keys).OrderBy(x => x,StringComparer.Ordinal).ToList();
 			actionResult.Elapsed=stopwatch.Elapsed;
 			_isApart=true;

@@ -127,6 +127,110 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(outcome,"stopped while answering.");
 		}
 
+		///<summary>.NET's own handler as the program has it, and no server behind it. noRoute: the connection never comes about, as to a computer that is switched off; handshake: it is made, and nobody says a word on it;
+		///cut: it is made and closed at once; name: no such name; answer: cut while the answer comes.</summary>
+		private static ApiTransport MakeTransport(string how,List<string> listLog,Action actionTried) {
+			SocketsHttpHandler socketsHttpHandler=new SocketsHttpHandler { UseProxy=false,ConnectTimeout=TimeSpan.FromMilliseconds(300),ConnectCallback=async (context,cancellationToken) => {
+				actionTried();
+				if(how=="name") {
+					throw new SocketException((int)SocketError.HostNotFound);
+				}
+				if(how=="noRoute") {
+					await Task.Delay(Timeout.Infinite,cancellationToken);
+				}
+				using TcpListener tcpListener=new TcpListener(IPAddress.Loopback,0);
+				tcpListener.Start();
+				Socket socket=new Socket(SocketType.Stream,ProtocolType.Tcp);
+				await socket.ConnectAsync(tcpListener.LocalEndpoint,cancellationToken);
+				Socket socketServer=await tcpListener.AcceptSocketAsync(cancellationToken);
+				if(how=="cut") {
+					socketServer.Dispose();
+				}
+				else if(how=="answer") {
+					byte[] arrayBuffer=new byte[4096];
+					_=Task.Run(async () => {
+						await socketServer.ReceiveAsync(arrayBuffer);
+						await socketServer.SendAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{\"ItemNum\":"));
+						await Task.Delay(100);
+						socketServer.Dispose();
+					},CancellationToken.None);
+				}
+				return new NetworkStream(socket,ownsSocket:true);
+			} };
+			Uri uri=new Uri((how=="answer" ? "http" : "https")+"://api.example.com:8443/api/v1/");
+			ApiAddress apiAddress=ApiAddress.Parse("api.example.com:8443");
+			return new ApiTransport(apiAddress,new HttpClient(new PlainHandler(socketsHttpHandler,how=="answer")) { BaseAddress=how=="answer" ? uri : apiAddress.BaseUri },null,listLog.Add);
+		}
+
+		///<summary>The server of the cut answer speaks without TLS.</summary>
+		private sealed class PlainHandler:DelegatingHandler {
+			private readonly bool _isPlain;
+
+			public PlainHandler(HttpMessageHandler httpMessageHandler,bool isPlain):base(httpMessageHandler) {
+				_isPlain=isPlain;
+			}
+
+			private HttpRequestMessage Change(HttpRequestMessage httpRequestMessage) {
+				if(_isPlain) {
+					httpRequestMessage.RequestUri=new UriBuilder(httpRequestMessage.RequestUri!) { Scheme="http" }.Uri;
+				}
+				return httpRequestMessage;
+			}
+
+			protected override HttpResponseMessage Send(HttpRequestMessage request,CancellationToken cancellationToken) {
+				return base.Send(Change(request),cancellationToken);
+			}
+
+			protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellationToken) {
+				return base.SendAsync(Change(request),cancellationToken);
+			}
+		}
+
+		private static TException Refused<TException>(ApiTransport apiTransport,ApiCall apiCall,bool isAsync) where TException:Exception {
+			return Assert.ThrowsExactly<TException>(() => {
+				if(isAsync) {
+					apiTransport.SendAsync<TestItem>(apiCall).GetAwaiter().GetResult();
+				}
+				else {
+					apiTransport.Send<TestItem>(apiCall);
+				}
+			});
+		}
+
+		///<summary>However a request ends without an answer, it is "not available right now" and nothing else. A connection that is not made in time comes from .NET as a cancelled task.
+		///mayHaveReached: a save of it is in doubt, and not one that never went out.</summary>
+		[TestMethod]
+		[DataRow("noRoute",1,false,"no connection was made in time.")]
+		[DataRow("handshake",1,false,"no connection was made in time.")]
+		[DataRow("cut",2,false,"")]
+		[DataRow("name",1,false,"dns")]
+		[DataRow("answer",1,true,"stopped while answering.")]
+		public void NoAnswer_IsTheApiNotAvailable_WhateverTheNetworkSays(string how,int countTriesExpected,bool mayHaveReached,string reason) {
+			foreach(bool isAsync in new[] { false,true }) {
+				int countTries=0;
+				List<string> listLog=new List<string>();
+				using ApiTransport apiTransport=MakeTransport(how,listLog,() => Interlocked.Increment(ref countTries));
+				ApiUnavailableException ex=Refused<ApiUnavailableException>(apiTransport,new ApiCall(TestOperations.GetItem) { PathValues=_dictPath,AccessToken="synthetic" },isAsync);
+				Assert.AreEqual(TEXT_NOT_AVAILABLE,ex.Message,how);
+				Assert.AreEqual(mayHaveReached,ex.MayHaveReachedApi,how);
+				Assert.AreEqual(countTriesExpected,countTries,how+": not once more at once where that would wait as long again.");
+				StringAssert.Contains(string.Join("\n",listLog),reason,how);
+			}
+		}
+
+		///<summary>The person's own Cancel stays one, also while the connection is being made, and the log-off's shorter limit is a time that is up.</summary>
+		[TestMethod]
+		public void WhileNoConnectionIsMade_ACancelStaysACancel_AndTheCallsOwnLimitATimeThatIsUp() {
+			foreach(bool isAsync in new[] { false,true }) {
+				using ApiTransport apiTransport=MakeTransport("noRoute",new List<string>(),() => { });
+				using CancellationTokenSource cancellationTokenSource=new CancellationTokenSource(100);
+				OperationCanceledException operationCanceledException=Refused<OperationCanceledException>(apiTransport,
+					new ApiCall(TestOperations.GetItem) { PathValues=_dictPath,AccessToken="synthetic",CancellationToken=cancellationTokenSource.Token },isAsync);
+				Assert.AreEqual(cancellationTokenSource.Token,operationCanceledException.CancellationToken);
+				Assert.IsTrue(Refused<ApiUnavailableException>(apiTransport,new ApiCall(TestOperations.GetItem) { PathValues=_dictPath,AccessToken="synthetic",Timeout=TimeSpan.FromMilliseconds(100) },isAsync).IsTimeUp);
+			}
+		}
+
 		[TestMethod]
 		public void Cancelling_IsTheSame_BothWays_WheneverItComes() {
 			foreach((string what,Func<ScriptedAnswer> funcAnswer,int cancelAfterMs) in new (string,Func<ScriptedAnswer>,int)[] {

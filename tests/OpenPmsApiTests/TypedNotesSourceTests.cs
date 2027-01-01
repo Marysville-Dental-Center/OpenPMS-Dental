@@ -24,6 +24,10 @@ namespace OpenPmsApi.Tests {
 			("TaskOperations.cs","","names the area's operations"),
 			("TaskTables.cs","","describes the rows; nothing of them is saved by the generic row calls"),
 			("AppointmentOperations.cs","","names the area's operations"),
+			("AppointmentEditSave.cs","public static AppointmentPlacedResult Save(","MakeBody has masked it"),
+			("AppointmentEditSave.cs","private static AppointmentPlacedResult? FinishUnanswered(","sends again what MakeBody made"),
+			("AppointmentEditSave.cs","public static bool StoreDraft(","MakeBody has masked it, and Save sends it"),
+			("AppointmentSaves.cs","private static ApiException MakeBreakSettingChanged(","no text: compares the operation of a refusal"),
 			("PatientOperations.cs","","names the area's operations"),
 			("CrmSession.cs","","asks which operations the API has"),
 			("PatientAppointmentReads.cs","internal AppointmentsOfPatient(","reads: the urgent note as getPatientAppointments has it, for a window that shows it"),
@@ -82,6 +86,14 @@ namespace OpenPmsApi.Tests {
 		public void EveryRequestWithSuchAText_AsksTypedNotes() {
 			AssertEachAsks(@"ApiOperations\.(CreateCommlogs?|UpdateCommlog|CreateTask|UpdateTask|CreateTaskNote|UpdateTaskNote|CreateTaskAttachment|UpdateTaskAttachment|SaveAppointmentEdit|CreateCommNote"
 				+@"|UpdateCommNote|SetPatientNoteFamilyFinancial|SaveTransaction)\b",13);
+		}
+
+		///<summary>What the exempt methods of an appointment's save rest on: the body is made in one place, which masks before it makes it.</summary>
+		[TestMethod]
+		public void TheAppointmentsBody_IsMasked_BeforeItIsMade() {
+			string method=_lazyMethods.Value.Single(x => x.File=="AppointmentEditSave.cs" && x.Method.TrimStart().StartsWith("private static JsonObject MakeBody(",StringComparison.Ordinal)).Method;
+			int indexMask=method.IndexOf("TypedNotes.OfAppointment(",StringComparison.Ordinal);
+			Assert.IsTrue(indexMask>0 && indexMask<method.IndexOf("MakeNew(",StringComparison.Ordinal) && indexMask<method.IndexOf("GetChanges(",StringComparison.Ordinal));
 		}
 
 		///<summary>The urgent note is a column of the patient's row, which many windows save: what counts is who puts a text into it.

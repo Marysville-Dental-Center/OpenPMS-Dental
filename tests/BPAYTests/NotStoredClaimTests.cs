@@ -49,5 +49,61 @@ namespace BPAYTests {
 				Assert.AreEqual("Old",claim.Narrative);
 			}
 		}
+
+		///<summary>The windows of the DentalXChange attachments on a claim whose plan or carrier is not found, or whose carrier has no electronic ID. It ended the program. Now it is said, and the window closes: nothing is
+		///asked at DentalXChange, and the claim keeps its narrative, which is shown first (an empty box would take it away as the history closes).</summary>
+		[TestMethod]
+		[DataRow(false,"","Invalid insurance plan associated to claim.")]
+		[DataRow(true,"","Invalid ElectID.")]
+		[DataRow(true,"7","Invalid ElectID.")]
+		[DataRow(true,null,"Invalid carrier associated to claim.")]
+		public void ClaimAttachments_OfAClaimWithoutAUsablePayer_SaySo_AndClose(bool hasPlan,string? electId,string reason) {
+			(long planNum,long carrierNum)=hasPlan ? MakePlan(electId) : (0,0);
+			try {
+				foreach((Func<Claim,Form> funcWindow,string load) in new (Func<Claim,Form>,string)[] { (x => new FormClaimAttachHistory { ClaimCur=x },"FormClaimAttachHistory_Load"),
+					(x => new FormClaimAttachPasteDXC { ClaimCur=x },"FormClaimAttachPasteDXC_Load"),(x => new FormImagePickerDXC { ClaimCur=x },"FormImagePickerPatient_Load"),
+					(x => new FormClaimAttachSnipDXC { ClaimCur=x },"FormClaimAttachmentItemEdit_Load") })
+				{
+					Claim claim=new Claim { ClaimNum=9001,PatNum=9002,PlanNum=planNum,AttachmentID="A1",Narrative="Old" };
+					List<string> listMessages=LedgerWindowRig.Run(() => {
+						using Form form=funcWindow(claim);
+						Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+						string narrative="";
+						Control controlNarrative=LedgerWindowRig.Get<Control>(form,"textNarrative");
+						Assert.AreNotEqual(IntPtr.Zero,controlNarrative.Handle);//a rich text box without a handle tells no change
+						controlNarrative.TextChanged+=(sender,e) => narrative=controlNarrative.Text;
+						LedgerWindowRig.Call(form,load);
+						Assert.AreEqual("Old",narrative,load);
+						Assert.IsTrue(FormODBase.IsDisposedOrClosed(form),load+": closed.");
+					});
+					Assert.HasCount(1,listMessages,load+": "+string.Join(" | ",listMessages));
+					StringAssert.Contains(listMessages[0],"This claim cannot be used with DentalXChange:",load);
+					StringAssert.Contains(listMessages[0],reason,load);
+					Assert.AreEqual("Old",claim.Narrative);
+				}
+				Assert.IsNull(ClaimL.GetClearinghouseOrNull(new Claim { ClaimNum=9001,PlanNum=planNum }),"Its menu is grey.");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+POut.Long(planNum));
+				DataCore.NonQ("DELETE FROM carrier WHERE CarrierNum="+POut.Long(carrierNum));
+				Carriers.RefreshCache();
+			}
+		}
+
+		///<summary>electId null: the plan's carrier is not in the database.</summary>
+		private static (long planNum,long carrierNum) MakePlan(string? electId) {
+			long carrierNum=999999;
+			if(electId!=null) {
+				carrierNum=OpenPmsDentalBusiness.Crud.CarrierCrud.Insert(new Carrier { CarrierName="Example Dental",ElectID=electId });
+			}
+			Carriers.RefreshCache();
+			return (OpenPmsDentalBusiness.Crud.InsPlanCrud.Insert(new InsPlan { CarrierNum=carrierNum }),carrierNum);
+		}
+
+		///<summary>The menu of the account's claims, for one that somebody else has just deleted. It ended the program.</summary>
+		[TestMethod]
+		public void AClaimThatIsGone_HasNoClearinghouse() {
+			Assert.IsNull(ClaimL.GetClearinghouseOrNull(null));
+		}
 	}
 }

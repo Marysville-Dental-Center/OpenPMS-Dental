@@ -32,9 +32,11 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public static bool IsOn() => MailboxReads.IsOn();
 
 		///<summary>emailMessageRow: as the inbox has it, with its state and its attachments. Null: it is not there any more. Throws ApiException.
+		///The files of one that can still be changed are asked for whatever the row says: its save sets them all, and the row can be from before somebody else attached one.
 		///The raw text can be many megabytes. It comes with a received message only: that is shown from it (EmailPreviewControl.ParseMIME), and quoted from it in a reply.</summary>
 		public static Task<DbEmailMessage?> ReadAsync(DbEmailMessage emailMessageRow,CancellationToken cancellationToken) {
-			return ReadAsync(emailMessageRow.EmailMessageNum,EmailMessages.IsReceived(emailMessageRow.SentOrReceived),emailMessageRow.Attachments.Count>0,cancellationToken);
+			return ReadAsync(emailMessageRow.EmailMessageNum,EmailMessages.IsReceived(emailMessageRow.SentOrReceived),
+				emailMessageRow.Attachments.Count>0 || ApiEmail.IsEditable(emailMessageRow.SentOrReceived),cancellationToken);
 		}
 
 		///<summary>EmailMessages.GetOne: by its number alone, so its raw text and its attachments are asked for whatever it is. Null: it is not there. Throws ApiException.</summary>

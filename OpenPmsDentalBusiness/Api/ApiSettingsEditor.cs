@@ -6,6 +6,8 @@
 // Replaces API-1's settings form built from the specification's compiled field tables (ApiSchemaFields), which the catalog made unnecessary.
 // SEAT-DATE-3 (docs/specs/seat-date-claims.md, section 6): the type ProcedureCodeGroups, shown as a summary of its groups and edited in the code
 // groups window (ProcedureCodeGroupsEditor).
+// A Text whose TextFormat is Color is a colour (section 3.1, ApiSettingColor); a setting whose permission the user lacks is shown read only with the
+// permission's name (section 3.2).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -27,6 +29,8 @@ namespace OpenPmsDentalBusiness.Api {
 		Boolean,
 		///<summary>Text: one line, at most MaxLength.</summary>
 		Text,
+		///<summary>Text with the TextFormat Color: a colour as #rrggbb, typed or picked (ApiSettingColor).</summary>
+		Color,
 		///<summary>TextList: a list of texts, typed one per line.</summary>
 		TextList,
 		///<summary>Choice: one of the entry's Choices.</summary>
@@ -87,15 +91,20 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyList<KeyValuePair<string,string>> Choices { get; internal set; }=Array.Empty<KeyValuePair<string,string>>();
 		///<summary>The EnumPermType name that changes it, or "".</summary>
 		public string Permission { get; internal set; }="";
+		///<summary>The EnumPermType name that reads its value, or "" when anyone signed in may. The API leaves the value out for a user without it.</summary>
+		public string ReadPermission { get; internal set; }="";
 		///<summary>Why a read-only row cannot be changed here.</summary>
 		public string ReadOnlyReason { get; internal set; }="";
+		///<summary>The row could be changed here, but not by this user (ReadOnlyReason names the permission). Kind stays what it is, so that the value can be
+		///read in Edit Setting.</summary>
+		public bool IsPermissionMissing { get; internal set; }
 		internal JsonNode? Value { get; set; }
 		internal JsonNode? DefaultValue { get; set; }
 		internal string OriginalJson { get; set; }="null";
 
 		public bool IsReadOnly {
 			get {
-				return Kind==ApiSettingKind.ReadOnly;
+				return Kind==ApiSettingKind.ReadOnly || IsPermissionMissing;
 			}
 		}
 
@@ -177,8 +186,45 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
-		public static ApiSettingsEditor FromSection(ApiSettingsSection apiSettingsSection,ApiSettingReferences apiSettingReferences) {
-			return new ApiSettingsEditor(apiSettingsSection.Entries,apiSettingsSection.Values,apiSettingReferences);
+		///<summary>funcIsAuthorized: whether the user holds a permission; a row that the user may not read is then left out (its value is not in the answer, and
+		///its Default is not the practice's value), and one that they may not change is read only (section 3.2). Null leaves every row as the catalog has
+		///it.</summary>
+		public static ApiSettingsEditor FromSection(ApiSettingsSection apiSettingsSection,ApiSettingReferences apiSettingReferences,
+			Func<EnumPermType,bool>? funcIsAuthorized=null)
+		{
+			ApiSettingsEditor apiSettingsEditor=new ApiSettingsEditor(apiSettingsSection.Entries,apiSettingsSection.Values,apiSettingReferences);
+			if(funcIsAuthorized==null) {
+				return apiSettingsEditor;
+			}
+			bool IsHeld(string name) => name=="" || (TryGetPermission(name,out EnumPermType enumPermType) && funcIsAuthorized(enumPermType));
+			apiSettingsEditor._listRows.RemoveAll(x => !IsHeld(x.ReadPermission));
+			apiSettingsEditor._listGroups.RemoveAll(x => !apiSettingsEditor._listRows.Any(y => y.Group==ApiTransport.CleanText(x,100)));
+			foreach(ApiSettingRow apiSettingRow in apiSettingsEditor._listRows.Where(x => !x.IsReadOnly && !IsHeld(x.Permission))) {
+				apiSettingRow.IsPermissionMissing=true;
+				apiSettingRow.ReadOnlyReason=GetPermissionReason(apiSettingRow.Permission);
+			}
+			return apiSettingsEditor;
+		}
+
+		///<summary>A permission by the name the catalog gives; false for one this build does not have, which counts as missing.</summary>
+		private static bool TryGetPermission(string name,out EnumPermType enumPermType) {
+			enumPermType=EnumPermType.None;
+			if(!Enum.GetNames(typeof(EnumPermType)).Contains(name,StringComparer.Ordinal)) {
+				return false;
+			}
+			enumPermType=(EnumPermType)Enum.Parse(typeof(EnumPermType),name,ignoreCase:false);
+			return true;
+		}
+
+		///<summary>"Changing it needs the permission Setup.": also the Workflow window's words (WorkflowSettingsCatalog).</summary>
+		public static string GetPermissionReason(string name) {
+			return "Changing it needs the permission "+(TryGetPermission(name,out EnumPermType enumPermType) ? GetPermissionName(enumPermType)
+				: ApiTransport.CleanText(name,100))+".";
+		}
+
+		///<summary>A permission's name as Security lists it; Setup without the explanation that stands after it there.</summary>
+		private static string GetPermissionName(EnumPermType enumPermType) {
+			return enumPermType==EnumPermType.Setup ? "Setup" : GroupPermissions.GetDesc(enumPermType);
 		}
 
 		private ApiSettingRow MakeRow(SystemSetting systemSetting,JsonObject jsonObjectValues) {
@@ -201,9 +247,13 @@ namespace OpenPmsDentalBusiness.Api {
 				Choices=(systemSetting.Choices??new List<SystemSettingChoicesItem>()).Where(x => x!=null && x.Value!="")
 					.Select(x => new KeyValuePair<string,string>(ApiTransport.CleanText(x.Value,100),ApiTransport.CleanText(x.Label,200))).ToList(),
 				Permission=ApiTransport.CleanText(systemSetting.Permission,100),
+				ReadPermission=ApiTransport.CleanText(systemSetting.ReadPermission,100),
 			};
 			apiSettingRow.Kind=GetKind(apiSettingRow.Type,apiSettingRow.ReferenceKind,apiSettingRow.DefinitionCategory,apiSettingRow.Choices.Count,
 				_apiSettingReferences);
+			if(apiSettingRow.Kind==ApiSettingKind.Text && systemSetting.TextFormat==ApiSettingColor.FormatName) {
+				apiSettingRow.Kind=ApiSettingKind.Color;//any other format, or one this build does not know, is a plain text
+			}
 			apiSettingRow.DefaultValue=ToNode(systemSetting.Default);
 			JsonNode? jsonNodeValue;
 			if(systemSetting.Kind=="Setting") {
@@ -274,6 +324,7 @@ namespace OpenPmsDentalBusiness.Api {
 					return jsonNode is JsonValue jsonValueBool && jsonValueBool.TryGetValue(out bool _);
 				case ApiSettingKind.Duration:
 				case ApiSettingKind.Text:
+				case ApiSettingKind.Color:
 				case ApiSettingKind.Choice:
 					return jsonNode is JsonValue jsonValueString && jsonValueString.TryGetValue(out string? _);
 				case ApiSettingKind.TextList:
@@ -384,6 +435,9 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiSettingKind.Duration:
 					listParts.Add("type as h:mm:ss");
 					break;
+				case ApiSettingKind.Color:
+					listParts.Add("type as #rrggbb, or pick one");
+					break;
 				case ApiSettingKind.TextList:
 					listParts.Add("one per line");
 					break;
@@ -465,6 +519,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///record's number ("" for none where allowed).</summary>
 		public string SetValue(string key,string text) {
 			ApiSettingRow apiSettingRow=GetRow(key);
+			if(apiSettingRow.IsReadOnly) {
+				return GetReadOnlyMessage(apiSettingRow);
+			}
 			text=(text??"").Trim();
 			string label=apiSettingRow.Label;
 			JsonNode? jsonNode;
@@ -516,6 +573,20 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					jsonNode=text=="" && apiSettingRow.IsNullable ? null : JsonValue.Create(text);
 					break;
+				case ApiSettingKind.Color: {
+					if(text=="" && apiSettingRow.IsNullable) {
+						jsonNode=null;
+						break;
+					}
+					//What is stored stays as it is while nobody changes it, also where it is not a colour.
+					string? textStored=apiSettingRow.OriginalJson=="null" ? null : JsonNode.Parse(apiSettingRow.OriginalJson)!.GetValue<string>();
+					string? color=text==textStored?.Trim() ? textStored : ApiSettingColor.Normalize(text,textStored);
+					if(color==null) {
+						return label+": "+ApiSettingColor.Problem;
+					}
+					jsonNode=JsonValue.Create(color);
+					break;
+				}
 				case ApiSettingKind.TextList: {
 					//One item per line; empty lines dropped; each once (without regard to case); the API checks the lengths and the count again.
 					List<string> listItems=text.Split('\n').Select(x => x.Trim()).Where(x => x!="").ToList();
@@ -635,6 +706,7 @@ namespace OpenPmsDentalBusiness.Api {
 					case ApiSettingKind.Boolean:
 						return jsonNode.GetValue<bool>() ? "true" : "false";
 					case ApiSettingKind.Text:
+					case ApiSettingKind.Color:
 					case ApiSettingKind.Choice:
 						return jsonNode.GetValue<string>();
 					case ApiSettingKind.ProcedureCodeGroups:
@@ -764,12 +836,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///needs the permission Patient Services Setup."). A name this build does not have counts as missing; the API checks again.</summary>
 		public string GetMissingPermission(Func<EnumPermType,bool> funcIsAuthorized) {
 			foreach(string name in GetPermissionsNeeded()) {
-				if(!Enum.GetNames(typeof(EnumPermType)).Contains(name,StringComparer.Ordinal)) {
+				if(!TryGetPermission(name,out EnumPermType enumPermType)) {
 					return "Saving these settings needs the permission "+ApiTransport.CleanText(name,100)+", which this version of Open PMS does not have.";
 				}
-				EnumPermType enumPermType=(EnumPermType)Enum.Parse(typeof(EnumPermType),name,ignoreCase:false);
 				if(!funcIsAuthorized(enumPermType)) {
-					return "Saving these settings needs the permission "+GroupPermissions.GetDesc(enumPermType)+".";
+					return "Saving these settings needs the permission "+GetPermissionName(enumPermType)+".";
 				}
 			}
 			return "";

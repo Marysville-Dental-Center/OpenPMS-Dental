@@ -106,6 +106,7 @@ namespace ODOPTSTests {
 		#region The path of the domain
 		private const string PATH="LDAP://DC=example,DC=local";
 		private const string GUID="5f0c2a7e-1111-4c3b-9d2e-000000000001";
+		private const string LEFT="as it was";
 		private const string GUID_OTHER="5f0c2a7e-1111-4c3b-9d2e-000000000002";
 
 		///<summary>Two paths of the practice's domain, one of another domain, and nothing at the others.</summary>
@@ -171,6 +172,38 @@ namespace ODOPTSTests {
 			}
 			finally {
 				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+				DomainLogin.Directory=null;
+			}
+		}
+
+		private sealed class DirectoryOfThisComputer:IDomainDirectory {
+			public string NamingContext="DC=example,DC=local";
+			public string GetDomainObjectGuid(string ldapPath) => ldapPath==PATH ? GUID : throw new InvalidOperationException("The server is not operational.");
+			public string GetDefaultNamingContext() => NamingContext!="" ? NamingContext : throw new System.Runtime.InteropServices.COMException("The specified domain either does not exist or could not be contacted.");
+			public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) => throw new InvalidOperationException();
+			public DirectoryAccountState GetAccountState(string ldapPath,string accountName) => throw new InvalidOperationException();
+			public List<DirectoryAccount> GetAccounts(string ldapPath) => throw new InvalidOperationException();
+			public string GetDistinguishedName(string ldapPath) => throw new InvalidOperationException();
+		}
+
+		///<summary>On a computer without a domain, or while its server is away, the offer to fill in the current domain ended in an unhandled error.</summary>
+		[TestMethod]
+		public void TheOfferOfTheCurrentDomain_WithoutADomain_SaysSo_AndFillsInNothing() {
+			try {
+				foreach((string namingContext,string path,string message) in new[] { ("",LEFT,"could not be contacted"),("DC=away,DC=local",LEFT,"The server is not operational."),("DC=example,DC=local",PATH,"") }) {
+					DomainLogin.Directory=new DirectoryOfThisComputer { NamingContext=namingContext };
+					List<string> listMessages=AccessRig.Run(() => {
+						using FormGlobalSecurity formGlobalSecurity=new FormGlobalSecurity();
+						Control textPath=AccessRig.Get<Control>(formGlobalSecurity,"textDomainLoginPath");
+						textPath.Text=LEFT;
+						AccessRig.Call(formGlobalSecurity,"OfferDomainPath");
+						Assert.AreEqual(path,textPath.Text);
+					});
+					Assert.AreEqual(message=="" ? 1 : 2,listMessages.Count,string.Join("|",listMessages));
+					StringAssert.Contains(listMessages.Last(),message);
+				}
+			}
+			finally {
 				DomainLogin.Directory=null;
 			}
 		}

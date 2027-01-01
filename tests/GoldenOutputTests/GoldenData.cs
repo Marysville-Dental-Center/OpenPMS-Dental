@@ -15,7 +15,6 @@ namespace GoldenOutputTests {
 		///<summary>The day the fixture's statements are "sent" and its aging is computed; every row is dated before it.</summary>
 		public static readonly DateTime DateStatement=new DateTime(2025,6,30);
 		public const string PracticeTitle="Golden Synthetic Dental";
-		public const string WikiListName="goldensynthetic";
 
 		public static long ProvNum;
 		public static long ClearinghouseNum5010;
@@ -40,7 +39,7 @@ namespace GoldenOutputTests {
 			{ "procedurecode",9601 },{ "procedurelog",9701 },{ "claim",9801 },{ "claimproc",9901 },{ "clearinghouse",9951 },
 			{ "definition",90001 },{ "adjustment",10001 },{ "payment",10101 },{ "paysplit",10201 },{ "statement",10301 },{ "stmtlink",10351 },
 			{ "treatplan",10401 },{ "proctp",10501 },{ "payplan",10601 },{ "payplancharge",10701 },{ "account",10801 },
-			{ "journalentry",10901 },{ "transaction",10951 },{ "document",11001 },{ "wikilisthist",11101 },
+			{ "journalentry",10901 },{ "transaction",10951 },{ "document",11001 },
 		};
 
 		public static void Seed() {
@@ -77,7 +76,6 @@ namespace GoldenOutputTests {
 			Patient1=Patients.GetPat(Patient1.PatNum);
 			Patient2=Patients.GetPat(Patient2.PatNum);
 			SeedStatements();
-			SeedWikiList(false);
 		}
 
 		///<summary>Every preference the 837 writers, the statements and the reports read for the practice, set here so no default of the init file
@@ -346,30 +344,6 @@ namespace GoldenOutputTests {
 			statement.StatementURL="";
 			statement.StatementShortURL="";
 			return statement;
-		}
-
-		///<summary>A wiki list whose items hold text that XML must escape, a non-ASCII name, an empty cell and a line break.</summary>
-		public static void SeedWikiList(bool dropTable) {
-			List<WikiListHeaderWidth> listHeaders=new List<WikiListHeaderWidth> {
-				new WikiListHeaderWidth { ListName=WikiListName,ColName=WikiListName+"Num",ColWidth=60,PickList="" },
-				new WikiListHeaderWidth { ListName=WikiListName,ColName="Supplier",ColWidth=150,PickList="" },
-				new WikiListHeaderWidth { ListName=WikiListName,ColName="Phone",ColWidth=110,PickList="" },
-				new WikiListHeaderWidth { ListName=WikiListName,ColName="Notes",ColWidth=220,PickList="" },
-			};
-			WikiLists.CreateNewWikiList(WikiListName,listHeaders,dropTable);
-			string[][] arrayRows=new[] {
-				new[] { "Synthetic Supply & Co.","(503)555-0130","Orders <weekly>; \"rush\" fee 0.30" },
-				new[] { "\u00c9clair Dental Lab","(503)555-0131","Caf\u00e9 hours: 8\u20135\r\nClosed Fridays" },
-				new[] { "Empty Notes Ltd.","","" },
-			};
-			foreach(string[] arrayCells in arrayRows) {
-				long itemNum=WikiLists.AddItem(WikiListName);
-				System.Data.DataTable table=WikiLists.GetItem(WikiListName,itemNum);
-				table.Rows[0]["Supplier"]=arrayCells[0];
-				table.Rows[0]["Phone"]=arrayCells[1];
-				table.Rows[0]["Notes"]=arrayCells[2];
-				WikiLists.UpdateItem(WikiListName,table);
-			}
 		}
 	}
 }

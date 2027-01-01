@@ -126,7 +126,6 @@ namespace ApiTrialTests.Reads {
 		#region The two ways
 		private static void ClearLists() {
 			Cache.ClearCaches();
-			WikiPages.ClearCache();
 			//Security.CurUser keeps its groups by itself; its permissions are asked of the list.
 		}
 
@@ -167,9 +166,17 @@ namespace ApiTrialTests.Reads {
 				_now=_now.AddTicks(-(_now.Ticks%TimeSpan.TicksPerSecond));
 			}
 			AppointmentPeriodReads.FuncGetNowOverride=() => _now;//who waits, and how long, to the same second both ways
-			List<ReadCase> listReadCases=readTrial.Cases(new ReadData(Security.CurUser,_now)).ToList();
+			return CheckNames(readTrial.Name,readTrial.Cases(new ReadData(Security.CurUser,_now)),_now);
+		}
+
+		///<summary>A name says what a case asks, so two with the same name are a slip. On the last and the first day of a month they are not: until today and the whole month, or the first day and today, are the same days then, and the first of the two stands for both.</summary>
+		internal static List<ReadCase> CheckNames(string name,IEnumerable<ReadCase> enumerableReadCases,DateTime now) {
+			List<ReadCase> listReadCases=enumerableReadCases.ToList();
+			if(now.Day==1 || now.Date.AddDays(1).Day==1) {
+				return listReadCases.DistinctBy(x => x.Name).ToList();
+			}
 			string? nameTwice=listReadCases.GroupBy(x => x.Name).FirstOrDefault(x => x.Count()>1)?.Key;
-			return nameTwice==null ? listReadCases : throw new InvalidOperationException(readTrial.Name+" has two cases with the name "+nameTwice+".");
+			return nameTwice==null ? listReadCases : throw new InvalidOperationException(name+" has two cases with the name "+nameTwice+".");
 		}
 
 		#region Comparing

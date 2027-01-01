@@ -1,4 +1,4 @@
-// S3a-3 (net10 plan): the amounts and quantities of the X12 837 files (4010 and 5010) and the RAMQ claim file, written with InvariantCulture and
+// S3a-3 (net10 plan): the amounts and quantities of the X12 837 files and the RAMQ claim file, written with InvariantCulture and
 // the text .NET Framework gives ("G15" for doubles, "G7" for floats, no sign on an amount that rounds to zero). Pins that hold on both runtimes,
 // and before/after equality with the replaced expressions on fixture amounts (the .NET Framework record; inconclusive on .NET). A source scan of the
 // two X837 files checks the inline sites the helpers do not reach. No database.
@@ -122,7 +122,7 @@ namespace BCLAIMTests {
 		}
 
 		#region Source scan
-		///<summary>The inline X12 sites (CLM02, PS1, SV102, SV203, SV302, CTP04, AMT02 and AMT*D in X837_5010.cs and X837_4010.cs) are not reached by
+		///<summary>The inline X12 sites (CLM02, PS1, SV102, SV203, SV302, CTP04, and AMT02 in X837_5010.cs) are not reached by
 		///the helper tests above, so the source is read: a later edit that brings back FeeBilled.ToString(), DrugQty.ToString() or ToString("f2")
 		///without a format provider fails here.</summary>
 		[TestMethod]
@@ -130,7 +130,7 @@ namespace BCLAIMTests {
 			List<string> listOffenders=new List<string>();
 			int countCharges=0;
 			int countDrugQty=0;
-			foreach(string fileName in new[] { "X837_5010.cs","X837_4010.cs" }) {
+			foreach(string fileName in new[] { "X837_5010.cs" }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDentalBusiness","X12",fileName)));
 				listOffenders.AddRange(FindNumberTextOffenders(source).Select(x => fileName+": "+x));
 				string code=StripComments(source);
@@ -138,7 +138,7 @@ namespace BCLAIMTests {
 				countDrugQty+=Regex.Matches(code,@"ODNumberText\.ToStringG7\(proc\.DrugQty,CultureInfo\.InvariantCulture\)").Count;
 			}
 			Assert.AreEqual(0,listOffenders.Count,"X12 numbers need an explicit format and InvariantCulture (S3a-3):\r\n"+string.Join("\r\n",listOffenders));
-			Assert.AreEqual(5,countCharges,"SV102, SV203, SV302 (5010) and SV102, SV302 (4010) go through ToStringG15.");
+			Assert.AreEqual(3,countCharges,"SV102, SV203, SV302 go through ToStringG15.");
 			Assert.AreEqual(1,countDrugQty,"CTP04 (5010) goes through ToStringG7.");
 		}
 

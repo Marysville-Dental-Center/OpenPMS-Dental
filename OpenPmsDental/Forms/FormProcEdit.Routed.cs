@@ -127,6 +127,76 @@ namespace OpenPmsDental {
 			ComputeEstimatesPreview(isInitialEntry:false);
 		}
 
+		#region What nobody changed
+		///<summary>What the window would save if nobody touched it: it tidies some values of old or converted data by itself (a surface of a code that takes none). Null for a new procedure.</summary>
+		private Procedure _procedureUntouched;
+		private string _toothUntouched="";
+
+		///<summary>At the end of the filling. What cannot be worked out for old data must not keep the window shut: then nothing counts as untouched, and all is saved as the window has it.</summary>
+		private void NoteUntouched() {
+			_procedureUntouched=null;
+			if(IsNew || IsUnsaved || _isQuickAdd) {
+				return;
+			}
+			try {
+				_procedureUntouched=MakeUntouched();
+				_toothUntouched=GetToothText();
+			}
+			catch(Exception ex) {
+				_procedureUntouched=null;
+				ApiLog.Write("Edit Procedure: what procedure "+_procedure.ProcNum+" is without a change could not be worked out: "+ex.GetType().Name);
+			}
+		}
+
+		private Procedure MakeUntouched() {
+			Procedure procedure=_procedure.Copy();
+			SyncFieldsFirst(procedure);
+			SyncDatesAndFee(procedure);
+			SyncFieldsLast(procedure);
+			if(_procedureCode.TreatArea.In(TreatmentArea.Tooth,TreatmentArea.Surf) && !Tooth.IsValidEntry(textTooth.Text)) {
+				return procedure;//a tooth that is none is no number to translate (Tooth.Parse): it stays as it is stored, and so do the surfaces
+			}
+			if(!Procedures.SetAndValidateToothData(_procedureCode,procedure,textTooth.Text,textSurfaces.Text,listBoxTeeth.SelectedIndices.Cast<int>().ToList(),
+				listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,nameof(FormProcEdit),toothRangeKept:Tooth.IsToothList(_procedureOld.ToothRange) ? null : _procedureOld.ToothRange))
+			{
+				procedure.ToothRange="";//no tooth is chosen
+			}
+			return procedure;
+		}
+
+		private string GetToothText() {
+			return string.Join("|",textTooth.Text,textSurfaces.Text,GetToothSelection(),_procedure.Surf);
+		}
+
+		///<summary>What the API locks, or takes only with a permission for it: a procedure on a claim or a preauthorization, and completed and existing work. What nobody changed there stays as it is stored.</summary>
+		private bool IsStoredKept() {
+			return ProceduresArea.IsOn() && _procedureUntouched!=null && (_procedureOld.ProcStatus.In(ProcStat.C,ProcStat.EC,ProcStat.EO) || Procedures.IsAttachedToClaim(_procedure,_listClaimProcs));
+		}
+
+		private static bool CanUse(Control control) {
+			return control.Enabled && !(control is TextBoxBase textBoxBase && textBoxBase.ReadOnly);
+		}
+
+		///<summary>Whether the user can enter what the code needs. On a claim or a preauthorization these boxes are off (SetControlsAttachedToClaim), and stay so after Edit Anyway; on completed work they are for
+		///a user without the permission. The tooth's box speaks for the quadrant, sextant, arch and range as well, also where it isn't shown: they are turned off with it, but the lists of the teeth don't look
+		///so (SetControlsDisabled).</summary>
+		private bool IsToothBoxOn() {
+			return CanUse(textTooth) && (_procedureCode.TreatArea!=TreatmentArea.Surf || CanUse(textSurfaces));
+		}
+
+		///<summary>Nobody changed the tooth, the surfaces or the code, and nobody can here: they need not be right, as nobody could answer the question for a missing tooth or quadrant. So too for a planned
+		///procedure on a preauthorization that is set complete. Where the boxes are on, the window asks as ever.</summary>
+		private bool IsToothKept() {
+			return IsStoredKept() && _procedure.CodeNum==_procedureOld.CodeNum && GetToothText()==_toothUntouched && !IsToothBoxOn();
+		}
+
+		///<summary>The fee as it is stored while nobody changed it: the box shows two decimals of it, and that is no change.</summary>
+		private double GetFeeForCheck() {
+			double procFee=PIn.Double(textProcFee.Text);
+			return IsStoredKept() && procFee==_procedureUntouched.ProcFee ? _procedureOld.ProcFee : procFee;
+		}
+		#endregion What nobody changed
+
 		///<summary>SaveAndClose from the last of the window's own checks on, once _procedure holds everything the window shows: one call, then what the program does
 		///on this computer. isRetried: the API found a newer note than the window did, and the merge window has been shown for it.</summary>
 		private void SaveRouted(bool isRetried=false) {
@@ -146,6 +216,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			_procedure.Note=textNotes.Text;
+			if(IsStoredKept()) {
+				ProcedureSaves.KeepStored(_procedure,_procedureOld,_procedureUntouched);
+			}
 			ProcedureSave procedureSave=new ProcedureSave(_procedure,_procedureOld) {
 				ETagShown=_eTagShown,
 				IsFeeTyped=_isTpFeeTyped,
@@ -211,7 +284,7 @@ namespace OpenPmsDental {
 			if(isSurf) {//LINGUAL-V: the API keeps the mark; it is sent when it changes
 				bool isLingualClassV=(procedure.Surf??"").Contains("L") && Tooth.HasLingualClassV(textSurfaces.Text);
 				bool isMarked=IsMarkedLingualClassV();
-				procedureSave.IsLingualClassV=isLingualClassV==isMarked ? (bool?)null : isLingualClassV;
+				procedureSave.IsLingualClassV=isLingualClassV==isMarked || (IsStoredKept() && GetToothText()==_toothUntouched) ? (bool?)null : isLingualClassV;
 			}
 			void AfterStored() {
 				if(_isNoBillInsClicked && AutomationDoNotBillIns.DoesFire(_isNoBillInsAtLoad,procedure.NoBillIns)) {

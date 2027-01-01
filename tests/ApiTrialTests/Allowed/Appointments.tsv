@@ -27,3 +27,4 @@ A completed one is sent to the Unscheduled List	Added	securitylog		PermType=26, 
 A completed one is sent to the Unscheduled List	Added	securitylog			PermType=96, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*Sent to Unscheduled List*	APPT 3
 A completed one is broken	Added	securitylog		PermType=27, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*		APPT 3
 A completed one is broken	Added	securitylog			PermType=96, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=*	APPT 3
+The slip of a lab case is made and opened again	Added	securitylog		PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Lab Slip from #/#/#, PatNum=#, CompName=*		FORMS 33

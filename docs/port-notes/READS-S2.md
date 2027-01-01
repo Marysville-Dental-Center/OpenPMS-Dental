@@ -1,6 +1,8 @@
 # READS-S2: the day of the schedule, compared field by field
 
-Screen S2 of [reading through the OpenPMS API](../specs/api-reads.md). A to E were written before any code; what is built, switched off, is in [F](#f-built). Compared: the operations `getAppointmentPeriod` and `getWaitingRoom` of the
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Screen S2 of [reading through the OpenPMS API](../specs/api-reads.md). A to E were written before any code; what is built is in [F](#f-built). Compared: the operations `getAppointmentPeriod` and `getWaitingRoom` of the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) (commit `07eb179`, 2026-12-27) with what the schedule reads today:
 `Appointments.GetPeriodApptsTable` and its fields, the schedule tables, the waiting room, the pinboard, production and goal, provider bars, notes, lab cases, confirmation colours, clinic limits,
 every element of an appointment view, and where else the same tables are used. By reading only, nothing was run.

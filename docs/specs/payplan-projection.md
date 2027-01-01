@@ -73,8 +73,6 @@ first payment on or before today, are unchanged.
 The area moved to the API with OS-BILLING's release; there is no direct mode. When the schedule cannot be read, the window shows the
 down payment, the charges already made and the payments from the database, and a note in place of the rows to come, in OS-BILLING's style:
 
-- no OpenPMS API address: "The charges to come cannot be shown: this computer has no OpenPMS API address. Only the charges already made
-  are listed."
 - the API not answering: "The charges to come cannot be shown right now: the OpenPMS API at <address> is not answering. Only the charges
   already made are listed; reopen the plan when it is back."
 - the operation not listed: "The charges to come cannot be shown: the OpenPMS API at <address> does not show payment plan schedules yet.

@@ -112,7 +112,7 @@ namespace ImagingTests {
 		public void ItemInfo_SignedImageNeedsSignedImageEdit() {
 			string source=Read("WpfControlsOD","Frms","FrmDocInfo.xaml.cs");
 			StringAssert.Contains(source,"ImageSignaturePermissions.IsAuthorizedForSigned(_documentOld,suppressMessage:true)");
-			StringAssert.Contains(source,"!ImageSignaturePermissions.IsAuthorizedForSigned(_documentOld)");
+			StringAssert.Contains(source,"!ImageSignaturePermissions.IsAuthorizedToEdit(_documentOld)","Image Edit too: a key reaches Save when its button is disabled.");
 			StringAssert.Contains(source,"ImageSignaturePermissions.LogSignedImageEdited(_documentOld,");
 			//The audit button's permissions are in one place for every record.
 			StringAssert.Contains(source,"new FrmAuditOneType(AuditRecordKind.Document,");
@@ -209,6 +209,16 @@ namespace ImagingTests {
 			string place=MethodBody(source,"private bool PlaceAcquiredBitmapInUI(");
 			AssertBefore(place,"if(!IsAcquireStartShown(acquireStart)) {","SaveForAcquireStart(bitmap,imagingDevice,acquireStart);");
 			AssertBefore(place,"SaveForAcquireStart(bitmap,imagingDevice,acquireStart);","GetCaptureUnsaved(imagingDevice)");
+		}
+
+		///<summary>A file of the watched folder leaves it as soon as it is stored: when its slot could not be read afterwards it stayed there, and could be imported once more.</summary>
+		[TestMethod]
+		public void ImportAutomatically_DeletesTheFile_AsSoonAsItIsStored() {
+			string body=MethodBody(Read("OpenPmsDental","Main Modules","ControlImages.cs"),"private void ImportAutoFile(");
+			Assert.AreEqual(0,Count(body,"File.Delete("),"Only DeleteImportedFile, which says when it could not.");
+			Assert.AreEqual(4,Count(body,"DeleteImportedFile(path);"),"One whose patient is not shown any more, a single image, one that cannot be shown, and one in a mount.");
+			AssertBefore(body,"DeleteImportedFile(path);//it is stored","GetIdxSelectedInMount();");
+			AssertBefore(body,"IsImportedAlready(path)","_funcImportAutoSave(path)");
 		}
 
 		///<summary>A scan of several pages whose save failed keeps its file, and the message says where: the pages would have to be scanned again.</summary>

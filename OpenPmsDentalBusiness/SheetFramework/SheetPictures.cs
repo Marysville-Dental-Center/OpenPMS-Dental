@@ -37,6 +37,21 @@ namespace OpenPmsDentalBusiness {
 			return ImageFiles.IsOn && sheet.PatNum>0 && ImageAccess.Current==null ? ImageAccess.Use(new ImageAccess(ImageChosenFor.Sheet,sheet.PatNum,sheet.SheetNum)) : null;
 		}
 
+		///<summary>The OpenPMS API answers, and this one file cannot be read now (locked, broken). It is there, unlike one that is gone.</summary>
+		public static bool IsUnreadable(Api.ApiException apiException) {
+			return apiException.Code==Api.ApiTransport.CodeStoreUnavailable || IsDamaged(apiException);
+		}
+
+		///<summary>The stored file was cut when it was saved: it is as good as gone. Only a new scan or import helps, and no later try.</summary>
+		public static bool IsDamaged(Api.ApiException apiException) {
+			return apiException.Code=="file_damaged";
+		}
+
+		///<summary>Somebody signed it: what is on its page is what was signed.</summary>
+		public static bool IsSigned(Sheet sheet) {
+			return sheet.SheetFields.Exists(x => x.FieldType==SheetFieldType.SigBox && x.FieldValue?.Length>1);
+		}
+
 		private static bool IsStored(SheetFieldType sheetFieldType,string fieldName) {
 			return sheetFieldType==SheetFieldType.Image && fieldName!=PatientInfo;
 		}

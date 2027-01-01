@@ -1,6 +1,6 @@
 // READS-CHART (docs/port-notes/READS-CHART.md, section 2): Edit Procedure filled from one answer of the OpenPMS API, asked for in the background. Until it is there the window is covered and nothing can be saved.
 // It then follows the events: a later answer brings the referral, the payments, the adjustments and the coverage anew, and the estimates after something was done with them here. What is typed is never touched;
-// the save finds out what else became of the procedure. Off in this build, where the database is read. The window is filled by the same code either way (LoadProcedure).
+// the save finds out what else became of the procedure. With the area off, the database is read. The window is filled by the same code either way (LoadProcedure).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

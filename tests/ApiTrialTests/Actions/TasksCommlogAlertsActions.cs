@@ -53,7 +53,7 @@ namespace ApiTrialTests.Actions {
 				List<AlertType> listAlertTypes=Get<List<AlertType>>(form,"_listAlertTypesShown");
 				WpfControls.UI.ListBox listBox=Get<WpfControls.UI.ListBox>(form,"listBoxAlertTypes");
 				listBox.SetSelected(listAlertTypes.IndexOf(AlertType.Generic),false);
-				listBox.SetSelected(listAlertTypes.IndexOf(AlertType.RadiologyProcedures),true);
+				listBox.SetSelected(listAlertTypes.IndexOf(AlertType.SignatureCleared),true);
 				Press(form,"butSave_Click");
 			})) { User=TrialUser.Administrator },
 			new TrialAction("An alert category with subscriptions is deleted",x => {

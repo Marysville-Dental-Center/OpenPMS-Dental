@@ -837,16 +837,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return inputStr;
 		}
 		
+		///<summary>Throws an ODException when the claim's plan or carrier is not found, or the carrier's electronic ID is shorter than 2. Null when there is no clearinghouse for it.</summary>
 		public static Clearinghouse GetClearingHouseForClaim(Claim claim) {
 			InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,null);
 			if(insPlan==null) {
 				throw new ODException(Lans.g("ClaimConnect","Invalid insurance plan associated to claim."));
 			}
 			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
-			if(carrier==null) {
+			if(carrier==null || carrier.CarrierNum==0) {//an empty one for a carrier that is not found
 				throw new ODException(Lans.g("ClaimConnect","Invalid carrier associated to claim."));
 			}
-			if(carrier.ElectID.Length<2) {
+			if(carrier.ElectID==null || carrier.ElectID.Length<2) {
 				throw new ODException(Lans.g("ClaimConnect","Invalid ElectID."));
 			}
 			//Fill clearing house with HQ fields

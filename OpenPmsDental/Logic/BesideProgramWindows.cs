@@ -8,6 +8,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using Claim=OpenPmsDentalBusiness.Claim;
 using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
 
 namespace OpenPmsDental {
@@ -21,6 +23,24 @@ namespace OpenPmsDental {
 		public const string KIND_PROCEDURE="Edit Procedure";
 		public const string KIND_APPOINTMENT="Edit Appointment";
 		public const string KIND_PAYMENT="Payment";
+
+		///<summary>What follows the closing of a window that nobody waits for (Show, not ShowDialog), in its FormClosed: the module or the list behind it is read again. It runs at once. An exception that left
+		///FormClosed kept the window open for good: what was saved looked unsaved, and the X after it was a Cancel, which deletes a new lab case and offers to void a new payment's card. So the window goes, and
+		///the failure is raised right after, where every unhandled one is said. When the program logs off by itself nobody may be there for a message, and it would stop the log-off: the log has it, and the next
+		///sign-in reads everything anew.</summary>
+		public static void RunAtClosing(Action action) {
+			try {
+				action();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				if(ex is ApiException apiException && PatientNoteL.IsLogOffForced) {
+					ApiLog.Write("What is behind a closed window was not read again: "+apiException.ToLogLine());
+					return;
+				}
+				//This thread's own, also where a WPF window or DoEvents has left another one or none as the current one. Never disposed: that would dispose the control by which the whole thread is reached.
+				new WindowsFormsSynchronizationContext().Post(x => Application.OnThreadException(ex),null);
+			}
+		}
 
 		///<summary>FB-2d-3: the procedure beside the program (one window per procedure). actionPrepare sets what the caller set before showing it
 		///(the claim histories). actionClosed runs after it closed, with whether it was saved (Chart, Treatment Plan and Account refresh).</summary>
@@ -36,7 +56,7 @@ namespace OpenPmsDental {
 				return;//a plug-in hook took it over
 			}
 			formProcEdit.Shown+=(sender,e) => formProcEdit.WatchUnsavedEdits();
-			formProcEdit.FormClosed+=(sender,e) => actionClosed(formProcEdit.DialogResult==DialogResult.OK);
+			formProcEdit.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formProcEdit.DialogResult==DialogResult.OK));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formProcEdit,procedure.PatNum,KIND_PROCEDURE,procedure.ProcNum,
 				Lan.g(nameof(FormProcEdit),"the procedure"),patient.GetNameLF(),
 				formProcEdit.HasUnsavedChanges,
@@ -66,9 +86,9 @@ namespace OpenPmsDental {
 			Patient? patient=appointment==null ? null : Patients.GetLim(appointment.PatNum);
 			FormApptEdit formApptEdit=new FormApptEdit(aptNum,appointmentStored:appointment);
 			actionPrepare?.Invoke(formApptEdit);
-			formApptEdit.ActionReopen=aptNumAgain => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare,patNum);
+			formApptEdit.ActionReopen=aptNumAgain => RunAtClosing(() => ShowApptEdit(patientWindows,formMain,aptNumAgain,actionClosed,actionPrepare,patNum));//it runs in FormClosed too
 			formApptEdit.Shown+=(sender,e) => formApptEdit.WatchUnsavedEdits();
-			formApptEdit.FormClosed+=(sender,e) => actionClosed(formApptEdit.DialogResult==DialogResult.OK);
+			formApptEdit.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formApptEdit.DialogResult==DialogResult.OK));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formApptEdit,appointment?.PatNum??patNum,KIND_APPOINTMENT,aptNum,
 				Lan.g(nameof(FormApptEdit),"the appointment"),patient?.GetNameLF()??"",
 				formApptEdit.HasUnsavedChanges,
@@ -91,7 +111,7 @@ namespace OpenPmsDental {
 			formPayment.IsNew=isNew;
 			actionPrepare?.Invoke(formPayment);
 			formPayment.Shown+=(sender,e) => formPayment.WatchUnsavedEdits();
-			formPayment.FormClosed+=(sender,e) => actionClosed(formPayment.DialogResult==DialogResult.OK);
+			formPayment.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formPayment.DialogResult==DialogResult.OK));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPayment,patient.PatNum,KIND_PAYMENT,recordNum,
 				Lan.g(nameof(FormPayment),"the payment"),patient.GetNameLF(),
 				formPayment.HasUnsavedChanges,
@@ -109,7 +129,7 @@ namespace OpenPmsDental {
 			}
 			FrmCommItem frmCommItem=new FrmCommItem(commlog);
 			frmCommItem.DoOmitDefaults=doOmitDefaults;
-			frmCommItem.FormClosed+=(sender,e) => actionClosed(frmCommItem.IsDialogOK);
+			frmCommItem.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(frmCommItem.IsDialogOK));
 			PatientWindowOfFrm.Show(patientWindows,new PatientWindowOfFrm(frmCommItem,commlog.PatNum,KIND_COMMLOG,recordNum,
 				Lan.g(nameof(FrmCommItem),"the commlog"),Patients.GetLim(commlog.PatNum)?.GetNameLF()??"",
 				frmCommItem.HasUnsavedChanges,
@@ -128,7 +148,7 @@ namespace OpenPmsDental {
 			}
 			FormInsPlan formInsPlan=new FormInsPlan(insPlan,patPlan,insSub);
 			formInsPlan.Shown+=(sender,e) => formInsPlan.WatchUnsavedEdits();
-			formInsPlan.FormClosed+=(sender,e) => actionClosed(formInsPlan.DialogResult==DialogResult.OK);
+			formInsPlan.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formInsPlan.DialogResult==DialogResult.OK));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formInsPlan,patPlan.PatNum,KIND_INS_PLAN,patPlan.PatPlanNum,
 				Lan.g(nameof(FormInsPlan),"the insurance plan"),patient.GetNameLF(),
 				formInsPlan.HasUnsavedChanges,
@@ -149,7 +169,7 @@ namespace OpenPmsDental {
 			formPatientEdit.Family=family;
 			formPatientEdit.IsNew=false;
 			formPatientEdit.Shown+=(sender,e) => formPatientEdit.WatchUnsavedEdits();
-			formPatientEdit.FormClosed+=(sender,e) => actionClosed(formPatientEdit.DialogResult==DialogResult.OK ? formPatientEdit.Patient : null);
+			formPatientEdit.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formPatientEdit.DialogResult==DialogResult.OK ? formPatientEdit.Patient : null));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPatientEdit,patient.PatNum,KIND_PATIENT,patient.PatNum,
 				Lan.g(nameof(FormPatientEdit),"the patient"),patient.GetNameLF(),
 				formPatientEdit.HasUnsavedChanges,
@@ -165,7 +185,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FormPerio formPerio=new FormPerio(patient);
-			formPerio.FormClosed+=(sender,e) => actionClosed();
+			formPerio.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed());
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formPerio,patient.PatNum,KIND_PERIO,patient.PatNum,
 				Lan.g(nameof(FormPerio),"the perio chart"),patient.GetNameLF(),
 				() => false,
@@ -175,15 +195,16 @@ namespace OpenPmsDental {
 
 		///<summary>The claim in Edit Claim beside the program (one window per claim; FB-2d-1 part C, design 3.2 and FB-2a 4.3). Opened from the
 		///Account module and the three non-blocking reports, where nothing waits for its result. Edit now (after someone else gave the claim back)
-		///opens a fresh window the same way. actionClosed runs after it closed (the module or report refreshes).</summary>
-		public static void ShowClaimEdit(PatientWindows patientWindows,Form? formMain,Claim claim,Patient patient,Family family,Action actionClosed) {
+		///opens a fresh window the same way. actionClosed runs after it closed (the module or report refreshes). It is given true after a Save or a Delete;
+		///false says only that the window doesn't know: a payment or a send is stored before the window's own Save.</summary>
+		public static void ShowClaimEdit(PatientWindows patientWindows,Form? formMain,Claim claim,Patient patient,Family family,Action<bool> actionClosed) {
 			if(patientWindows.TryBringForward(KIND_CLAIM,claim.ClaimNum)) {
 				return;
 			}
 			FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,family);
 			formClaimEdit.IsNew=false;
 			formClaimEdit.ActionReopen=claimFresh => ShowClaimEdit(patientWindows,formMain,claimFresh,patient,family,actionClosed);
-			formClaimEdit.FormClosed+=(sender,e) => actionClosed();
+			formClaimEdit.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed(formClaimEdit.IsSavedAtClosing));
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formClaimEdit,claim.PatNum,KIND_CLAIM,claim.ClaimNum,
 				Lan.g(nameof(FormClaimEdit),"the claim"),patient.GetNameLF(),
 				formClaimEdit.HasUnsavedChanges,
@@ -238,7 +259,7 @@ namespace OpenPmsDental {
 				formLabCaseEdit.ListProcNums=listProcNums;
 			}
 			actionPrepare?.Invoke(formLabCaseEdit);//SCRIBE-6: what it opens with
-			formLabCaseEdit.FormClosed+=(sender,e) => actionClosed();
+			formLabCaseEdit.FormClosed+=(sender,e) => RunAtClosing(() => actionClosed());
 			long recordNum=labCase.LabCaseNum==0 ? patientWindows.GetRecordNumForNew() : labCase.LabCaseNum;//0: stored by its Save, through the OpenPMS API
 			PatientWindowOfForm.Show(patientWindows,formMain,new PatientWindowOfForm(formLabCaseEdit,labCase.PatNum,KIND_LAB_CASE,recordNum,
 				Lan.g(nameof(FormLabCaseEdit),"the lab case"),patient?.GetNameLF()??"",

@@ -1,5 +1,5 @@
 // CH-PAYERCARRIER (docs/specs/consistency-fixes.md, section 2; docs/port-notes/CH-PAYERCARRIER.md): Edit Carrier's line under Send
-// Electronically while the OpenPMS API is the dental clearinghouse and this computer has an API address: claims sent electronically go to the API,
+// Electronically while the OpenPMS API is the dental clearinghouse: claims sent electronically go to the API,
 // which sends each one as the payer's channel order says; Payer... opens Edit Payer for the payer that serves the carrier, read off the UI thread
 // after Load (listClearinghousePayers by CarrierNum), or the line says no payer serves it yet. Otherwise the line and its button are hidden and
 // the rows under them move up. Send Electronically itself is unchanged (linked, not merged). The logic is in OpenPmsApiCarrierPayer.

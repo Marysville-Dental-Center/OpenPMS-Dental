@@ -34,6 +34,9 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("BCLAIMTests")]
 // The claim files of the program's own connections (tests/M2CLAIMFORMTests/ClaimFileTests.cs): Eclaims.MakeFile, which refuses a claim without its procedures.
 [assembly: InternalsVisibleTo("M2CLAIMFORMTests")]
+// CRASH-FOLDER: the check of the practice's folder for crash reports, with folders that are not asked.
+[assembly: InternalsVisibleTo("S0FTests")]
+[assembly: InternalsVisibleTo("ODOPTSTests")]
 
 // Version information for an assembly consists of the following four values:
 //

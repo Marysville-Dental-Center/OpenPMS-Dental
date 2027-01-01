@@ -198,6 +198,24 @@ namespace BPAYTests {
 			Assert.AreEqual(((int)CreditCardSource.PayConnect).ToString(),row["PaymentSource"].ToString());
 		}
 
+		///<summary>A mistyped surcharge was saved as 0.00 without a word.</summary>
+		[TestMethod]
+		public void AMistypedSurcharge_IsNotSaved() {
+			(Patient patient,Payment payment)=NewPayment();
+			payment.MerchantFee=1.5;
+			Payments.Update(payment,true);
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormPayment formPayment=Open(patient,payment);
+				LedgerWindowRig.WithOpen(formPayment,() => {
+					LedgerWindowRig.Get<Control>(formPayment,"textSurcharge").Text="1.5O";
+					Assert.IsFalse((bool)LedgerWindowRig.Call(formPayment,"SavePaymentToDb")!);
+					Assert.AreEqual("1.5O",LedgerWindowRig.Get<Control>(formPayment,"textSurcharge").Text);
+					Assert.AreEqual(1.5,Payments.GetPayment(payment.PayNum).MerchantFee,0.001);
+				});
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Please enter a valid amount for 'Surcharge Fee'.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
 		///<summary>A mistyped amount was 0.00 for the card's company, and Save refused it only afterwards.</summary>
 		[TestMethod]
 		public void AMistypedAmount_RunsNoCard() {

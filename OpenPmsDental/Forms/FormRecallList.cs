@@ -695,9 +695,9 @@ namespace OpenPmsDental {
 			patientsPrinted=0;
 			PaperSize paperSize;
 			PrintoutOrientation orient=PrintoutOrientation.Default;
-			long postcardsPerSheet=PrefC.GetLong(PrefName.ReactivationPostcardsPerSheet);
+			long postcardsPerSheet=PostcardSheets.GetPerSheet(PrefName.ReactivationPostcardsPerSheet);
 			if(commItemTypeAuto==CommItemTypeAuto.RECALL) {
-				postcardsPerSheet=PrefC.GetLong(PrefName.RecallPostcardsPerSheet);
+				postcardsPerSheet=PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet);
 			}
 			if(postcardsPerSheet==1) {
 				paperSize=new PaperSize("Postcard",500,700);
@@ -1248,9 +1248,9 @@ namespace OpenPmsDental {
 	
 		///<summary>raised for each page to be printed.</summary>
 		private void pdCards_PrintPage(object sender, PrintPageEventArgs ev){
-			long postCardsPerSheet=PrefC.GetLong(PrefName.ReactivationPostcardsPerSheet);
+			long postCardsPerSheet=PostcardSheets.GetPerSheet(PrefName.ReactivationPostcardsPerSheet);
 			if(IsRecallGridSelected()){
-				postCardsPerSheet=PrefC.GetLong(PrefName.RecallPostcardsPerSheet);
+				postCardsPerSheet=PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet);
 			}
 			int totalPages=(int)Math.Ceiling((double)_tableAddress.Rows.Count/(double)postCardsPerSheet);
 			Graphics g=ev.Graphics;

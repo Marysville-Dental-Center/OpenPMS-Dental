@@ -267,16 +267,17 @@ namespace OpenPmsDental{
 		///<summary>Used to keep the Claim Payment amount and Auto Deposit amount in sync. They should always match when creating a new Claim Payment. Only an amount that staff changed is copied, and never to a
 		///deposit slip with other payments.</summary>
 		private void TextAmount_Leave(object sender,EventArgs e) {
-			if(textAmount.IsValid()) {
-				double amount=PIn.Double(textAmount.Text);
-				if(CompareDouble.IsEqual(amount,_amountOfDeposit)) {
-					return;
-				}
-				if(_depositOld!=null && _depositOld.DepositNum!=_depositNumInserted && !HasAutoDeposit()) {
-					return;
-				}
-				_amountOfDeposit=amount;
+			if(!textAmount.IsValid()) {
+				return;//Save says so. In the deposit's box, which staff can't type in, it would stay after the amount was corrected, and Save would refuse the payment for good.
 			}
+			double amount=PIn.Double(textAmount.Text);
+			if(CompareDouble.IsEqual(amount,_amountOfDeposit)) {
+				return;
+			}
+			if(_depositOld!=null && _depositOld.DepositNum!=_depositNumInserted && !HasAutoDeposit()) {
+				return;
+			}
+			_amountOfDeposit=amount;
 			validDoubleDepositAmt.Text=textAmount.Text;
 		}
 
@@ -313,6 +314,11 @@ namespace OpenPmsDental{
 		///<summary>Before an insurer's card is run: false, with the message Save would show, when the insurance payment could not be saved with its date (ANS-LEDGER: a card is never charged
 		///first and refused afterwards).</summary>
 		private bool IsCardAllowed() {
+			if(!textAmount.IsValid()) {
+				MsgBox.Show(this,"Please enter a valid amount.");
+				textAmount.Focus();
+				return false;
+			}
 			if(textDate.Text=="" || !textDate.IsValid()) {
 				MsgBox.Show(this,"Please enter a date.");
 				return false;
@@ -896,12 +902,12 @@ namespace OpenPmsDental{
 				e.Cancel=true;
 				return;
 			}
+			ClaimPaymentCur=_claimPaymentOld;//first: whoever opened the window gets it back also when the delete below fails
 			if(_depositNumInserted!=0 && Deposits.DeleteIfEmpty(_depositNumInserted)) {//Stored for an insurance payment that then could not be saved.
 				SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0
 					,Lan.g(this,"Auto Deposit removed, the insurance payment was not saved:")+" "+_depositOld.DateDeposit.ToShortDateString()+" "+_depositOld.Amount.ToStringNetFx("c"));
 				_depositNumInserted=0;
 			}
-			ClaimPaymentCur=_claimPaymentOld;
 		}
 
 	}

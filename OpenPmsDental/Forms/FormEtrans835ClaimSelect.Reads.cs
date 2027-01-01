@@ -1,5 +1,5 @@
 // READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, section 8): the claims that a claim of an ERA can be matched with, read through the OpenPMS API (getEraClaimChoices): one question for a
-// patient, with the carriers and the procedures of all claims. Off in this build, where the database is read. The grids are filled by the same code either way.
+// patient, with the carriers and the procedures of all claims. With the area off, the database is read. The grids are filled by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

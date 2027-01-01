@@ -287,17 +287,36 @@ namespace OpenPmsApi.Tests {
 			B.PayPeriods.FillCacheFromTable(B.Crud.PayPeriodCrud.ListToTable(new List<B.PayPeriod> {
 				new B.PayPeriod { PayPeriodNum=9,DateStart=new DateTime(2026,3,1),DateStop=new DateTime(2026,3,14),DatePaycheck=new DateTime(2026,3,18) } }));
 			try {
-				_kit.Api.Serve(ApiOperations.SetPayPeriodNote,call => new JsonObject { ["EmployeeNum"]=5,["PayPeriodNum"]=9,["Note"]="Vacation",["TimeAdjustNum"]=77 });
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TimeClock;
+				string? noteStored=null;
+				_kit.Api.Serve(ApiOperations.GetClockEventTimecard,call => new JsonObject { ["PayPeriodNote"]=noteStored });
+				_kit.Api.Serve(ApiOperations.SetPayPeriodNote,call => new JsonObject { ["EmployeeNum"]=5,["PayPeriodNum"]=9,["Note"]=(string)call.Body["Note"]!,["TimeAdjustNum"]=77 });
 				B.TimeAdjust timeAdjust=new B.TimeAdjust { EmployeeNum=5,TimeEntry=new DateTime(2026,3,1),Note="" };
 				B.TimeAdjusts.SavePayPeriodNote(timeAdjust,"Vacation");
 				ClinicalKit.AssertJson("{\"EmployeeNum\":5,\"Note\":\"Vacation\"}",_kit.GetBody());
-				CollectionAssert.AreEqual(new[] { "POST /payperiods/9/SetNote" },_kit.TakeRequests());
+				List<string> listRequests=_kit.TakeRequests();
+				StringAssert.StartsWith(listRequests[0],"GET /clockevents/");
+				Assert.AreEqual("POST /payperiods/9/SetNote",listRequests[1]);
+				Assert.AreEqual(2,listRequests.Count);
 				Assert.AreEqual("Vacation 77",timeAdjust.Note+" "+timeAdjust.TimeAdjustNum);
+				//somebody else wrote one meanwhile
+				noteStored="Of somebody else";
+				ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => B.TimeAdjusts.SavePayPeriodNote(timeAdjust,"Mine"));
+				Assert.AreEqual("Note: Of somebody else",string.Join(", ",ex.Stored.Select(x => x.Key+": "+x.Value)));
+				Assert.AreEqual(1,_kit.TakeRequests().Count,"Nothing is saved.");
+				ex.Accept();
+				B.TimeAdjusts.SavePayPeriodNote(timeAdjust,"Mine");
+				Assert.AreEqual("Mine",timeAdjust.Note);
+				_kit.TakeRequests();
+				noteStored="Vacation";
+				B.TimeAdjusts.SavePayPeriodNote(timeAdjust,"Vacation");
+				Assert.AreEqual(1,_kit.TakeRequests().Count,"It is stored already.");
 				timeAdjust.TimeEntry=new DateTime(2026,2,1);
 				Assert.ThrowsExactly<ODException>(() => B.TimeAdjusts.SavePayPeriodNote(timeAdjust,"Changed"));
 				Assert.AreEqual("Vacation",timeAdjust.Note);
 			}
 			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
 				B.PayPeriods.FillCacheFromTable(B.Crud.PayPeriodCrud.ListToTable(new List<B.PayPeriod>()));
 			}
 		}

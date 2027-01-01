@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, EventArgs e) {
-			if(!textVIntIndent.IsValid()){
+			if(!textVIntIndent.IsValid() || !textVIntLeftMargin.IsValid()){
 				MsgBox.Show("Please fix errors first.");
 				return;
 			}

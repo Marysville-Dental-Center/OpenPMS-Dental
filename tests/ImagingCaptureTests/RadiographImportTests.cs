@@ -96,6 +96,26 @@ namespace ImagingCapture.Tests {
 			Assert.IsFalse(result.IsMountItemCreated);
 		}
 
+		///<summary>An image whose rows did not all arrive is stored like any other, and says it in the chart, in the log and to staff.</summary>
+		[TestMethod]
+		public void IncompleteImage_IsStored_AndSaysSoInTheChartTheLogAndToStaff() {
+			AcquiredImage image=Image8();
+			image.IncompleteText="This image is incomplete: 25% of it is missing.";
+			image.CountRowsMissing=1;
+			RadiographSaveRequest request=Request(image,new RadiographTarget { Mount=Mount(),MountItem=Slot() });
+			RadiographSaveResult result=_radiographImport.Save(request);
+			Assert.IsTrue(result.IsSaved,result.Error);
+			Assert.AreEqual(101,_store.DocumentUpdated.MountItemNum,"In its slot.");
+			Assert.AreEqual("Incomplete image",_store.DocumentUpdated.Description);
+			StringAssert.Contains(_store.LogText,"incomplete (1 of 4 rows missing)");
+			Assert.AreEqual("Slot 1 (teeth 8,9): This image is incomplete: 25% of it is missing. Do not expose again before the dentist has looked at it.",
+				result.ListWarnings.Single());
+			Assert.AreEqual("Incomplete image",RadiographImport.ToCapture(request,result.Plan).Description,"The OpenPMS API gets it too.");
+			request.Description="Extra 1";
+			_radiographImport.Save(request);
+			Assert.AreEqual("Extra 1 - Incomplete image",_store.DocumentUpdated.Description);
+		}
+
 		[TestMethod]
 		public void Png8_FileIsLosslessGreyscalePng() {
 			AcquiredImage image=Image8();
@@ -316,6 +336,19 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("3",testDicomFile.Get(0x0020,0x0013).Text.Trim(),"Instance Number is the slot's ItemOrder.");
 			Assert.AreEqual(RadiographSavePlanner.GetStudyInstanceUid(request.Target.Mount),testDicomFile.Get(0x0020,0x000D).Text.TrimEnd('\0',' '),
 				"One Study per mount.");
+		}
+
+		[TestMethod]
+		public void Dicom16_IncompleteImage_TheFileSaysIt() {
+			AcquiredImage image=Image16();
+			image.IncompleteText="This image is incomplete: 20% of it is missing.";
+			image.CountRowsMissing=6;
+			RadiographSaveRequest request=Request(image,new RadiographTarget { Mount=Mount(),MountItem=Slot() });
+			request.Is16BitAllowed=true;
+			RadiographSaveResult result=_radiographImport.Save(request);
+			Assert.IsTrue(result.IsSaved,result.Error);
+			StringAssert.Contains(TestDicomReader.Read(_store.BytesImported).Get(0x0020,0x4000).Text,"incomplete=6 of 30 rows missing, striped");
+			Assert.AreEqual("Incomplete image",_store.DocumentUpdated.Description);
 		}
 
 		[TestMethod]

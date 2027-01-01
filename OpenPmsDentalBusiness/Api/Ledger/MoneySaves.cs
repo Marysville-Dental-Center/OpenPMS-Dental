@@ -98,7 +98,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			catch(ApiException ex) when(ex.Status==404) {
 				isThere=false;
 			}
-			catch(ApiException ex) when(ex is ApiUnavailableException || ex.Status==0 || ex.Status>=500 || ex.Status==401 || ex.Status==408 || ex.Status==429) {
+			catch(ApiException ex) when(IsNotReadNow(ex)) {
 				throw MakeNotLookedUp(apiOperation,ex);
 			}
 			catch(ApiException ex) {
@@ -112,6 +112,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				return;
 			}
 			throw MakeDeletedSince(apiOperation);
+		}
+
+		///<summary>A reading that can work a moment later. Any other refusal comes again however often it is asked.</summary>
+		internal static bool IsNotReadNow(ApiException apiException) {
+			return apiException is ApiUnavailableException || apiException.Status==0 || apiException.Status>=500 || apiException.Status==401 || apiException.Status==408 || apiException.Status==429;
+		}
+
+		///<summary>What tells the new payment from an older one could not be read, so the payment was not sent. With the reading's own operation: nothing of a save may be done.</summary>
+		internal static ApiException MakeNotReadBefore(ApiException apiException) {
+			return new ApiException(apiException.OperationId,apiException.Status,apiException.Code,apiException.RequestId,G("The claim could not be read just now, so nothing was saved. Press the same button again.")
+				+"\r\n\r\n"+apiException.Message,null,apiException);
 		}
 
 		///<summary>isPartThere: some of its rows are there, and some not.</summary>

@@ -136,7 +136,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///<summary>Adds a contact for a number, or returns the number's contact when it has one (the API answers 200 then).</summary>
 		public CommContact CreateContact(string phone,string? fName,string? lName) {
 			CommContactCreate commContactCreate=new CommContactCreate { Phone=phone.Trim(),FName=EmptyToNull(fName),LName=EmptyToNull(lName) };
-			ApiResponse<CommContact> apiResponse=Send<CommContact>(new ApiCall(ApiOperations.CreateCommContact) { Body=commContactCreate });
+			ApiResponse<CommContact> apiResponse=SendNew<CommContact>(new ApiCall(ApiOperations.CreateCommContact) { Body=commContactCreate });
 			Remember(ContactResource(apiResponse.Value!.ContactNum),apiResponse.ETag);
 			return apiResponse.Value!;
 		}
@@ -218,7 +218,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			ApiCall apiCall=new ApiCall(ApiOperations.CreateCommContactPatient) { PathValues=ContactPath(contactNum),
 				Body=new CreateCommContactPatientRequest { ShownPatNums=listShownPatNums.ToList() } };
 			try {
-				ApiResponse<CreateCommContactPatientResponse> apiResponse=Send<CreateCommContactPatientResponse>(apiCall);
+				ApiResponse<CreateCommContactPatientResponse> apiResponse=SendNew<CreateCommContactPatientResponse>(apiCall);
 				_apiETags.Forget(ContactResource(contactNum));
 				return apiResponse.Value!;
 			}
@@ -248,7 +248,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 			CommNoteCreate commNoteCreate=new CommNoteCreate { ContactNum=contactNum,Body=TypedNotes.OfCall(body,null,patNum)!,CallNum=callNum,TextNum=textNum,
 				PutInInbox=isPutInInbox && callNum==null && textNum==null ? (bool?)true : null };
-			ApiResponse<CommNote> apiResponse=Send<CommNote>(new ApiCall(ApiOperations.CreateCommNote) { Body=commNoteCreate });
+			ApiResponse<CommNote> apiResponse=SendNew<CommNote>(new ApiCall(ApiOperations.CreateCommNote) { Body=commNoteCreate });
 			Remember(NoteResource(apiResponse.Value!.NoteNum),apiResponse.ETag);
 			return apiResponse.Value!;
 		}
@@ -505,7 +505,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if(noteTrimmed!=null && noteTrimmed.Length>255) {
 				throw new ArgumentException("How they asked is at most 255 characters.",nameof(note));
 			}
-			return Send<CommOptOutRecorded>(new ApiCall(ApiOperations.CreateCommOptOut) {
+			return SendNew<CommOptOutRecorded>(new ApiCall(ApiOperations.CreateCommOptOut) {
 				Body=new CommOptOutCreate { Channel="Text",Address=phone.Trim(),State="OptedOut",Note=noteTrimmed } }).Value!;
 		}
 
@@ -613,6 +613,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		private ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			CheckUser(apiCall.Operation);
 			return _funcSession().Send<T>(apiCall);
+		}
+
+		///<summary>Something new: the same again as the next save after no answer came is there once (KeptCreates.Send).</summary>
+		private ApiResponse<T> SendNew<T>(ApiCall apiCall) where T:class {
+			CheckUser(apiCall.Operation);
+			return Rows.KeptCreates.Send<T>(_funcSession(),new object(),apiCall);
 		}
 
 		///<summary>Refuses a call made for a user who is no longer signed in (a call still in flight at a log off or user switch), before anything is

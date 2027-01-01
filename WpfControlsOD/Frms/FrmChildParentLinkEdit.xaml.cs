@@ -23,6 +23,19 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmChildParentLinkEdit_Load(object sender,EventArgs e) {
+			butSave.IsEnabled=false;//half filled, Save would store no relationship
+			try {
+				FillWindow();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {
+				SetupListsL.Tell(Lang.g("ScreenLoad","This could not be read. Please try again."));
+				IsDialogOK=false;
+				return;
+			}
+			butSave.IsEnabled=true;
+		}
+
+		private void FillWindow() {
 			Child child=Children.GetOne(ChildParentLinkCur.ChildNum);
 			textChild.Text=child.FName+" "+child.LName;
 			textParent.Text=ChildParents.GetName(ChildParentLinkCur.ChildParentNum);

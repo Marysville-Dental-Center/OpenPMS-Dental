@@ -65,6 +65,13 @@ namespace ImagingCapture.Session {
 			}
 		}
 
+		///<summary>An image whose rows did not all arrive, saved or not.</summary>
+		private void WriteIncompleteEvent(AcquiredImage image,CaptureEnableRecord record) {
+			if(image.IsIncomplete) {
+				WriteCaptureEvent(CaptureAuditText.GetIncompleteWhat(image.CountRowsMissing,image.Height),record==null ? image.TargetLabel : GetRecordTargetLabel(record));
+			}
+		}
+
 		///<summary>Every quarantine move, path null when it failed (design 7.13).</summary>
 		private void WriteQuarantineEvent(AcquiredImage image,string reason,string path) {
 			string what=path==null ? CaptureAuditText.GetQuarantineFailedWhat(reason,image?.JournalPath)

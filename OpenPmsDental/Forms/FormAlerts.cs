@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 	///workflow alerts are read on a background thread when the window opens and again after an acknowledge or resolve; the line under the detail says
 	///when they cannot be read. The rules are in AlertList, without a window. CH-AUTO-2 (docs/specs/clearinghouse-automation-program.md, part C; owner,
 	///2026-12-16, "Grow Alerts (Recommended)"): the one work list: Open goes where the alert's Action says (the main window opens it), the For column
-	///says whom an entry waits for, and Mine (with an OpenPMS API address) lists only what waits for the signed-in user or the user's provider.
+	///says whom an entry waits for, and Mine lists only what waits for the signed-in user or the user's provider.
 	///ALERT-OPEN (docs/specs/alert-open-targets.md; owner, 2026-12-19, "By what to do"): tabs over the list (All, Claims, Patients and
 	///appointments, Setup, Jobs and system), each with its count of open alerts, All selected on open; an alert is on the tab of the window its
 	///Open opens (AlertList.GetTab). Mine filters every tab; the buttons, the line under Open and the details act on the selected tab's rows.
@@ -29,8 +29,8 @@ namespace OpenPmsDental {
 		public ActionType ActionTypeCur;
 		public List<AlertItem> ListAlertItems;
 		public List<AlertRead> ListAlertReads;
-		///<summary>ALERTS-ONE: what the window needs for the API's workflow alerts; null when this computer has no API address or the API does not serve
-		///them (the program's alerts only, as before).</summary>
+		///<summary>ALERTS-ONE: what the window needs for the API's workflow alerts; null when the API does not serve
+		///them (the program's alerts only).</summary>
 		public AlertListWorkflow AlertListWorkflow;
 		///<summary>ALERTS-ONE: the workflow alert whose Open closed the window (ActionTypeCur OpenForm); null for a program alert.</summary>
 		public WorkflowAlert WorkflowAlertCur;
@@ -309,7 +309,7 @@ namespace OpenPmsDental {
 		#endregion Methods - Public
 
 		#region Methods - Helpers
-		///<summary>CH-AUTO-2: Mine, under Resolve, when the window lists the API's alerts (an OpenPMS API address); ticked, the list shows only the
+		///<summary>CH-AUTO-2: Mine, under Resolve, when the window lists the API's alerts; ticked, the list shows only the
 		///workflow alerts that wait for this user or the user's provider (the For column), the provider's read through the API's ProvNum filter.</summary>
 		private void MakeCheckMine() {
 			if(AlertListWorkflow==null || _checkMine!=null) {
@@ -567,22 +567,22 @@ namespace OpenPmsDental {
 					value+=Lan.g(this,"Patient would like a callback regarding this appointment")+": ";
 					break;
 				case AlertType.WebSchedNewPat:
-					value+=Lan.g(this,"eServices")+": ";
+					value+=Lan.g(this,"Online Scheduling")+": ";
 					break;
 				case AlertType.WebSchedNewPatApptCreated:
-					value+=Lan.g(this,"New Web Sched New Patient Appointment")+": ";
+					value+=Lan.g(this,"New Online Appointment, New Patient")+": ";
 					break;
 				case AlertType.MaxConnectionsMonitor:
 					value+=Lan.g(this,"MySQL Max Connections")+": ";
 					break;
 				case AlertType.WebSchedASAPApptCreated:
-					value+=Lan.g(this,"New Web Sched ASAP Appointment")+": ";
+					value+=Lan.g(this,"New Online Appointment, ASAP List")+": ";
 					break;
 				case AlertType.AsteriskServerMonitor:
 					value+=Lan.g(this,"Phone Tracking Server")+": ";
 					break;
 				case AlertType.WebSchedRecallApptCreated:
-					value+=Lan.g(this,"New Web Sched Recall Appointment")+": ";
+					value+=Lan.g(this,"New Online Appointment, Recall")+": ";
 					break;
 				case AlertType.WebMailReceived:
 					value+=Lan.g(this,"Unread Web Mails")+": ";

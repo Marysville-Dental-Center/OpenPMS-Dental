@@ -51,7 +51,7 @@ namespace OpenPmsDentalBusiness{
 				InsSub insSub;
 				for(int i=0;i<listPatPlans.Count;i++){
 					insSub=InsSubs.GetSub(listPatPlans[i].InsSubNum,listInsSubs);
-					if(listPatPlans[i].Ordinal<planOrdinal && InsPlans.GetPlan(insSub.PlanNum,listInsPlans).IsMedical) {
+					if(listPatPlans[i].Ordinal<planOrdinal && InsPlans.GetPlan(insSub.PlanNum,listInsPlans)?.IsMedical==true) {//null: gone
 						planOrdinal=listPatPlans[i].Ordinal;
 						hasMedIns=true;
 					}

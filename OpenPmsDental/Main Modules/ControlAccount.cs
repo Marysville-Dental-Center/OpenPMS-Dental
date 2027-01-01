@@ -82,6 +82,10 @@ namespace OpenPmsDental {
 		private List<Patient> _listPatientsSuperFamilyMembers;
 		private List<PatField> _listPatFieldsForSuperFam;
 		private SortStrategy _sortStrategySuperFam;
+		///<summary>Of the balance that counts. Made once, and disposed with the module.</summary>
+		private Font _fontBalance;
+		///<summary>The last one made for the unearned amount: bold while there is any.</summary>
+		private Font _fontUnearned;
 		private bool _useSuperFam;
 		private bool _superFamPrefEnabled;
 		#endregion Fields - Private
@@ -105,6 +109,10 @@ namespace OpenPmsDental {
 			LayoutManager.Add(textQuickProcs,ToolBarMain);
 			ConstructServiceDateView();//M2-SDV, ControlAccount.ServiceDateView.cs
 			ConstructStatementOptions();//P262-BILLING, ControlAccount.StatementOptions.cs
+			Disposed+=(sender,e) => {
+				_fontBalance?.Dispose();
+				_fontUnearned?.Dispose();
+			};
 			Logger.LogToPath("Ctor",LogPath.Startup,LogPhase.End);
 		}
 		#endregion Constructor
@@ -182,15 +190,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butAutoOrthoEditMonthsTreat_Click(object sender,EventArgs e) {
-			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
-			int txMonths;
-			try {
-				txMonths=PIn.Byte(textAutoOrthoMonthsTreat.Text);
-			}
-			catch {
+			if(!textAutoOrthoMonthsTreat.IsValid()) {//nor blank, which was saved as 0
 				MsgBox.Show(this,"Please enter a number between 0 and 255.");
 				return;
 			}
+			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
+			int txMonths=textAutoOrthoMonthsTreat.Value;
 			PatientNote patientNoteOld=_patientNote.Copy();
 			_patientNote.OrthoMonthsTreatOverride=txMonths;
 			SetupListsL.TrySave(() => PatientNotes.Update(_patientNote,patientNoteOld,_patient.Guarantor),_patientNote,patientNoteOld);
@@ -356,8 +361,8 @@ namespace OpenPmsDental {
 					continue;//something is selected that's not a payment, move on.
 				}
 				payment??=Payments.GetPayment(payNum);
-				if(payment.PayNum!=payNum) {
-					//more than one payment was selected and they aren't the same payment.
+				if(payment?.PayNum!=payNum) {
+					//more than one payment was selected and they aren't the same payment, or it was deleted meanwhile.
 					menuItemAddRefund.Enabled=false;
 					menuItemAddRefundWorkNotPerformed.Enabled=false;
 					break;
@@ -402,6 +407,7 @@ namespace OpenPmsDental {
 			// Edit PayPlan Charge --------------------------------------------------------------------------------------------
 			menuItemEditPayPlanCharge.Visible=false;
 			menuItemEditPayPlanCharge.Enabled=false;
+			menuItemDeletePayPlanCharge.Visible=false;//before the permission is asked
 			if(!Security.IsAuthorized(EnumPermType.PayPlanEdit,suppressMessage:true)) {
 				return;
 			}
@@ -419,7 +425,6 @@ namespace OpenPmsDental {
 				}
 			}
 			//Delete PayPlan Charge--------------------------------------------------------------------------------------------
-			menuItemDeletePayPlanCharge.Visible=false;
 			for(int i=0;i<listIdxRowsSelected.Count;i++) {
 				payPlanChargeNum=PIn.Long(table.Rows[listIdxRowsSelected[i]]["PayPlanChargeNum"].ToString());
 				if(payPlanChargeNum==0) {
@@ -634,7 +639,7 @@ namespace OpenPmsDental {
 				Action<FormProcEdit> actionPrepare=PrepareProcEdit(_family.GetPatient(procedure.PatNum),out Patient patient,out Family family);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown));
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown,isSaved));
 					return;
 				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family);
@@ -676,7 +681,7 @@ namespace OpenPmsDental {
 					Patient patient=GetPatientWhole(_family.GetPatient(claim.PatNum));
 					if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
 						long patNumShown=_patient.PatNum;
-						BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,patient,GetFamilyWhole(),() => RefreshIfShowing(patNumShown));
+						BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,patient,GetFamilyWhole(),isSaved => RefreshIfShowing(patNumShown,isSaved ? true : (bool?)null));
 					}
 					else {
 						using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,GetFamilyWhole());
@@ -778,7 +783,7 @@ namespace OpenPmsDental {
 				}
 				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+					BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown,isSaved));
 					return;
 				}
 				FrmCommItem frmCommItem=new FrmCommItem(commlog);
@@ -856,7 +861,7 @@ namespace OpenPmsDental {
 			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 				long patNumShown=_patient.PatNum;
 				BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,
-					patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown)));
+					patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown,patientSaved!=null ? true : (bool?)null)));
 				return;
 			}
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
@@ -1011,6 +1016,9 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
+			if(ClaimL.IsOfOtherPatient(new CreateClaimDataWrapper(),_patient,GetCreateClaimItemsFromUI())) {
+				return;
+			}
 			if(!ClaimL.CheckClearinghouseDefaults()) {
 				return;
 			}
@@ -1021,7 +1029,7 @@ namespace OpenPmsDental {
 			long medSubNum=0;
 			for(int i=0;i<claimData.ListPatPlans.Count;i++) {
 				InsSub insSub=InsSubs.GetSub(claimData.ListPatPlans[i].InsSubNum,claimData.ListInsSubs);
-				if(InsPlans.GetPlan(insSub.PlanNum,claimData.ListInsPlans).IsMedical) {
+				if(InsPlans.GetPlan(insSub.PlanNum,claimData.ListInsPlans)?.IsMedical==true) {
 					medSubNum=insSub.InsSubNum;
 					break;
 				}
@@ -1763,7 +1771,7 @@ namespace OpenPmsDental {
 				.Select(x => PIn.Long(table.Rows[x]["ProcNum"].ToString())).ToList();
 			long patNumStatement=_patient.Guarantor;
 			if(listPatNums.Count==1) {//If only one patient is selected
-				patNumStatement=_patient.PatNum; //Use the patient's info on statement instead of the guarantor's.
+				patNumStatement=listPatNums[0];//Use the patient's info on statement instead of the guarantor's. With Entire Family it can be another member than the one shown.
 			}
 			Statement statement=CreateLimitedStatementShown(listPatNums,patNumStatement,listPayClaimNums,listAdjNums,listPayNums,listProcNums);
 			if(statement==null) {
@@ -3159,7 +3167,7 @@ namespace OpenPmsDental {
 			if(PatientWindowsOpen!=null && !isPrePay && !isIncomeTransfer && !isTsiPayment) {
 				long patNumShown=_patient.PatNum;
 				List<AccountEntry> listAccountEntriesPayFirst=listAccountEntries;
-				BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:true,isSaved => RefreshIfShowing(patNumShown),
+				BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:true,isSaved => RefreshIfShowing(patNumShown,isSaved),
 					formPaymentPrepare => formPaymentPrepare.ListAccountEntriesPayFirst=listAccountEntriesPayFirst,preferCurrentPat);
 				return;
 			}
@@ -3392,9 +3400,7 @@ namespace OpenPmsDental {
 				_listOrthoCases=_accountModuleData.GetOrthoCases(out listOrthoProcLinksForPat,out listProceduresLinkedForPat);
 			}
 			else {
-				if(_patient!=null) {
-					_listOrthoCases=OrthoCases.Refresh(_patient.PatNum);
-				}
+				_listOrthoCases=_patient==null ? new List<OrthoCase>() : OrthoCases.Refresh(_patient.PatNum);//nobody, or the next one is on the way: not those of the one before
 				listOrthoProcLinksForPat=OrthoProcLinks.GetManyByOrthoCases(_listOrthoCases.ConvertAll(x => x.OrthoCaseNum));
 				listProceduresLinkedForPat=Procedures.GetManyProc(listOrthoProcLinksForPat.ConvertAll(x => x.ProcNum),false);
 			}
@@ -3557,24 +3563,24 @@ namespace OpenPmsDental {
 					labelUnearnedAmt.Text=listUnearnedShownOnAccount.Sum(x => x.SplitAmt).ToStringNetFx("F");
 					if(PIn.Double(labelUnearnedAmt.Text)<=0) {
 						labelUnearnedAmt.ForeColor=Color.Black;
-						labelUnearnedAmt.Font=new Font(labelUnearnedAmt.Font,FontStyle.Regular);
+						SetUnearnedFont(FontStyle.Regular);
 					}
 					else {
 						labelUnearnedAmt.ForeColor=Color.Firebrick;
-						labelUnearnedAmt.Font=new Font(labelUnearnedAmt.Font,FontStyle.Bold);
+						SetUnearnedFont(FontStyle.Bold);
 					}
 					FillUnearnedBreakdown(listUnearnedShownOnAccount);
 				}
 			}
 			//labelInsLeft.Text=Lan.g(this,"Ins Left");
 			//labelInsLeftAmt.Text="";//etc. Will be same for everyone
-			Font fontBold=new Font(UiTheme.FontFamilyName,11,FontStyle.Bold);//A size no role has: the token family (UI-2a-5), sans serif until UI-2b.
+			_fontBalance??=new Font(UiTheme.FontFamilyName,11,FontStyle.Bold);//A size no role has: the token family (UI-2a-5), sans serif until UI-2b.
 			//In the new way of doing it, they are all visible and calculated identically,
 			//but the emphasis simply changes by slight renaming of labels
 			//and by font size changes.
 			if(PrefC.GetBool(PrefName.BalancesDontSubtractIns)) {
 				labelTotal.Text=Lan.g(this,"Balance");
-				labelTotalAmt.Font=fontBold;
+				labelTotalAmt.Font=_fontBalance;
 				labelTotalAmt.ForeColor=Color.Firebrick;
 				panelAgeLine.Visible=true;//verical line
 				labelInsEst.Text=Lan.g(this,"Ins Pending");
@@ -3590,8 +3596,18 @@ namespace OpenPmsDental {
 			panelAgeLine.Visible=false;
 			labelInsEst.Text=Lan.g(this,"-InsEst");
 			labelBalance.Text=Lan.g(this,"=Est Bal");
-			labelBalanceAmt.Font=fontBold;
+			labelBalanceAmt.Font=_fontBalance;
 			labelBalanceAmt.ForeColor=Color.Firebrick;
+		}
+
+		private void SetUnearnedFont(FontStyle fontStyle) {
+			if(labelUnearnedAmt.Font.Style==fontStyle) {
+				return;
+			}
+			Font fontOld=_fontUnearned;
+			_fontUnearned=new Font(labelUnearnedAmt.Font,fontStyle);
+			labelUnearnedAmt.Font=_fontUnearned;
+			fontOld?.Dispose();
 		}
 
 		private void FillUnearnedBreakdown(List<PaySplit> listPaySplitsOnAccount) {
@@ -4217,6 +4233,7 @@ namespace OpenPmsDental {
 				gridAcctPat.EndUpdate();
 				return;
 			}
+			_sortStrategySuperFam=(SortStrategy)PrefC.GetInt(PrefName.SuperFamSortStrategy);//as in the Family module
 			_listPatientsSuperFamilyGuarantors.Sort(SortPatientListBySuperFamily);
 			_listPatientsSuperFamilyMembers.Sort(SortPatientListBySuperFamily);
 			//Loop through each family within the super family.
@@ -4586,7 +4603,7 @@ namespace OpenPmsDental {
 			procedure.DateEntryC=DateTime.Now;
 			procedure.DateTP=DateTime.Now;
 			procedure.PatNum=_patient.PatNum;
-			procedure.ProcDate=DateTime.Now;
+			procedure.ProcDate=DateTime.Today;//a day: with the time it was behind the last day of a plan and of a plan's year
 			procedure.DateComplete=DateTime.Now;
 			procedure.ToothRange="";
 			procedure.PlaceService=Clinics.GetPlaceService(procedure.ClinicNum);
@@ -4991,6 +5008,7 @@ namespace OpenPmsDental {
 			EmailMessage emailMessage=null;
 			EmailAddress emailAddress=null;
 			bool isEmailDropped=true;//without an answer there is no e-mail to send either
+			string textNotMade="";
 			try {
 				if(IsStatementReadThroughApi) {
 					emailMessage=StatementEmailL.Make(FindForm(),statement.StatementNum,patientGuarantor,isExcludeTransfers:false);
@@ -5003,7 +5021,7 @@ namespace OpenPmsDental {
 			}
 			catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException || ex is System.IO.IOException || ex is UnauthorizedAccessException) {
 				emailMessage=null;
-				MessageBox.Show(this,Lan.g(this,"The e-mail could not be made:")+" "+ex.Message);
+				textNotMade=Lan.g(this,"The e-mail could not be made:")+" "+ex.Message+"\r\n\r\n";
 			}
 			if(emailMessage!=null) {
 				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,emailAddress);
@@ -5015,9 +5033,13 @@ namespace OpenPmsDental {
 				try {
 					//The user just made it: its document goes with it.
 					Statements.DeleteStatements(new List<Statement> { statement },forceImageDelete:true,from:OpenPmsDentalBusiness.Api.ApiStatements.FromAccountModule);
+					if(emailMessage==null) {//the user dropped nothing
+						MessageBox.Show(this,textNotMade+Lan.g(this,"The statement that was made for this e-mail was deleted again."));
+					}
 				}
 				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is ApplicationException) {
-					MessageBox.Show(this,StoredTextNamer.ForMessage(ex.Message));//NAMES-2: the statement by name
+					MessageBox.Show(this,textNotMade+StoredTextNamer.ForMessage(ex.Message)//NAMES-2: the statement by name
+						+(ex is OpenPmsDentalBusiness.Api.ApiException ? "\r\n\r\n"+Lan.g(this,"The statement that was made for this e-mail may still be in the account.") : ""));
 				}
 			}
 		}
@@ -5161,23 +5183,7 @@ namespace OpenPmsDental {
 			int idxClaimSelected=gridAccount.SelectedIndices.ToList().Find(x => table.Rows[x]["ClaimNum"].ToString()!="0");
 			long claimNum=PIn.Long(table.Rows[idxClaimSelected]["ClaimNum"].ToString());
 			Claim claim=Claims.GetClaim(claimNum);
-			//Finding the clearing settings for the selected claim's clinic is from ClaimConnect.cs GetClearingHouseForClaim(). This method is private so the code was copied.
-			InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,null);
-			if(insPlan==null) {
-				return null;
-			}
-			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
-			if(carrier==null) {
-				return null;
-			}
-			if(carrier.ElectID.Length<2) {
-				return null;
-			}
-			//Fill clearing house with HQ fields
-			long clearingHouseNum=Clearinghouses.AutomateClearinghouseHqSelection(carrier.ElectID,claim.MedType);
-			Clearinghouse clearingHouse=Clearinghouses.GetClearinghouse(clearingHouseNum);
-			//Refill clearingHouse with clinic specific fields
-			return Clearinghouses.OverrideFields(clearingHouse,claim.ClinicNum);
+			return ClaimL.GetClearinghouseOrNull(claim);
 		}
 
 		private void PayPlanHelper(PayPlanModes payPlanMode) {
@@ -5388,11 +5394,13 @@ namespace OpenPmsDental {
 		private void ShowPaymentBeside(Payment payment) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			long patNumShown=_patient.PatNum;
-			BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:false,isSaved => RefreshIfShowing(patNumShown));
+			BesideProgramWindows.ShowPayment(PatientWindowsOpen,FindForm(),_patient,_family,payment,isNew:false,isSaved => RefreshIfShowing(patNumShown,isSaved));
 		}
 
-		private void RefreshIfShowing(long patNum) {
+		///<param name="isSaved">What the window has saved is asked for at once, and also what it may have saved (null).</param>
+		private void RefreshIfShowing(long patNum,bool? isSaved=null) {
 			if(!IsDisposed && Visible && _patient!=null && _patient.PatNum==patNum) {
+				ApiSaveScope.NoteSaved(_apiScreenAccount?.Saved,isSaved);
 				ModuleSelected(patNum,IsFamilySelected());
 			}
 		}

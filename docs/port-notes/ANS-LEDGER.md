@@ -9,9 +9,9 @@ OpenPMS API's record of attempts; [api-ledger.md](../specs/api-ledger.md), 4.2, 
 | **"Yes, record it at once"** | An approved charge by PayConnect, PaySimple, X-Charge and Global Payments V1 and V2 is on the account at once: amount, type, note, source, receipt and splits. Save writes what staff changed since; Cancel voids it, which is a payment of its own. Less approved than asked: the splits are cut from the last one |
 | **"Only in the card list"** | A declined card leaves no payment. Save after a decline says so and closes the window; another payment type selected first is another way to pay, saved with its amount when staff say yes. A stored payment stays as it was |
 | **"Open, but logged"** | Installment plans (added, changed, deleted), a card's removal and move with its number, its recurring charge removed with a payment plan, its procedures changed by a repeating charge or by Sync, and its token or expiry changed by a charge are in the Audit Trail: numbers only, never a token, a name or a note. Delete Pending Charge needs Payment Create, and has a line |
-| **"Remove the tokens only"** | Fork step 2026122310, below |
+| **"Remove the tokens only"** | Superseded on 2026-12-30, below. A new line never has a token |
 | **"Yes, make it"** (the void's accounting transaction) | The void of a card payment that has a transaction in the program's own accounting gets the opposite one, below |
-| **"Yes, remove"** (a deleted card's token in X-Web's answer) | The same fork step; and X-Web's answer to a card's deletion no longer keeps the token (`XWebs.cs`) |
+| **"Yes, remove"** (a deleted card's token in X-Web's answer) | X-Web's answer to a card's deletion no longer keeps the token (`XWebs.cs`). |
 
 **Never charged first and refused afterwards:** what can refuse the payment for its date or its account is asked before the card is run, with Save's own words: the lock date, the date limit of the
 permission, a future date, and the accounting lock when the payment type has an account linked. Once a charge is approved, or a void is made, none of these keeps it from being recorded: it is saved
@@ -41,19 +41,15 @@ not reconciled, not locked). A deposit's own transaction is not touched; QuickBo
 
 ## The step
 
-`2026122310`, `db/migrations/2026122310_card_tokens_removed.sql`, four statements, as [AUDIT-SSN](AUDIT-SSN.md): the old hashes of the entries concerned go first; in the entries of Edit Credit Card
-(`PermType` 213) each line "XChargeToken changed from: ... to ....", and the same for PayConnectToken and PaySimpleToken, becomes "XChargeToken changed."; in `xwebresponse.PayNote`,
-"Deleted CreditCard: {the whole card}" becomes "Deleted CreditCard: " and the card's number; and the token of that card goes from the answer's `Alias`. Which rows: only X-Web's answers to a card's deletion (`TransactionStatus` 9, card
-deleted, and that note), and only where no `creditcard` row has that number and none has that token as its `XChargeToken`. The `Alias` of every other answer stays: payments, returns, cards saved. Global
-Payments V1's answers to a deletion never had it. The words are the same from Open Dental 24.3.1, the oldest version this repository holds, to this program's
-0.5.3. Run again, or cut off anywhere, it ends the same; the log gives counts. Patients' names stay. `CardTokenPlan` counts the rows before adoption, and adopt's row check holds the copy to exactly
-the texts and tokens the step leaves.
+`2026122310`, `db/migrations/2026122310_card_tokens_removed.sql`, has a level and no statement, as [AUDIT-SSN](AUDIT-SSN.md): what is stored already stays as it was
+written ([decision](../decisions/owner-questions.md#old-entries-and-notes-stay-as-written-2026-12-30)). Edit Credit Card writes "XChargeToken changed.", and the same for PayConnectToken and PaySimpleToken, and
+the note of X-Web's answer to a card's deletion is "Deleted CreditCard: " and the card's number.
 
 ## Tests
 
 `tests/BPAYTests`: `CardPaymentAnswersTests.cs` (the answers) and `CardPaymentLockTests.cs` (what is asked before the card is run, for each processor, and what is recorded whatever is locked
-afterwards) and `CardVoidAccountingTests.cs` (the void's accounting transaction, X-Web's answer to a deletion), on the fake processors of `CardChargeWindowTests.cs`; `tests/ForkMigrationTests/CardTokensRemovedStepTests.cs` (every form the old code wrote, the hashes, the notes, whose token goes, cut off, twice);
-`RowCheck_HoldsTheCopyToTheTextsTheCardTokenStepLeaves` in `AdoptionValidation.Tests`. The 36 tests of the program's behaviour were run on the code
+afterwards) and `CardVoidAccountingTests.cs` (the void's accounting transaction, X-Web's answer to a deletion), on the fake processors of `CardChargeWindowTests.cs`; `tests/ForkMigrationTests/CardTokensRemovedStepTests.cs` (every form the old code wrote, the hashes, the notes and the tokens: the same before and after the step);
+`RowCheck_HoldsTheOldEntriesAndNotesToWhatWasWritten` in `AdoptionValidation.Tests`. The 36 tests of the program's behaviour were run on the code
 as it was and failed there: 33 for the behaviour they name, two controls (saved once, no account linked) for the splits or the line in the
 Audit Trail that were missing, and `AVoid_WhenTodayIsLocked_IsRecordedAllTheSame` only because the check it calls is new. The step's are new with it. Of the eight tests in
 `CardVoidAccountingTests.cs` seven failed on the code before them, for want of the transaction or for the token that stayed; `AVoidOfAPaymentThatWasNeverLinked_MakesNone` is a control.

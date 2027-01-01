@@ -15,8 +15,8 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **No Open Dental HQ dependencies.** No eServices, registration keys, update servers or help browser; nothing calls Open Dental
   Software's servers, and `NoHqTests` checks that on every test run ([decoupling-plan.md](specs/decoupling-plan.md), [NoHqTests/](../NoHqTests/)).
 - **Open code for Open Dental's closed parts.** Open Dental shipped several parts of the program only as closed DLLs, without source.
-  Each is rebuilt as open code or removed on purpose: the EHR features of `EHR.dll`, rebuilt from public specifications, with the clinical
-  quality measures moved to CMS's 2027 catalog ([ehr-rebuild-plan.md](specs/ehr-rebuild-plan.md)); `ODCrypt.dll`, rebuilt as the open
+  Each is rebuilt as open code or removed on purpose: the EHR features of `EHR.dll`, rebuilt from public specifications ([ehr-rebuild-plan.md](specs/ehr-rebuild-plan.md));
+  the clinical quality measures are on CMS's 2027 catalog, but their calculation is not available in this version; `ODCrypt.dll`, rebuilt as the open
   `ODCrypt` project; the vendor links of `Bridges.dll` (QuickBooks Online, Microsoft 365, USPS, CareCredit, PostcardMania), now source in
   the business layer; the `Sparks3D` tooth chart engine, replaced by the new WPF chart; `ImagingDeviceManager.dll`, replaced by the native
   capture projects; the needed parts of `CDT.dll` moved into open code. Removed with their features: the help browser
@@ -28,7 +28,7 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   schema ([features-24.4.md](specs/features-24.4.md) to [features-26.2.md](specs/features-26.2.md),
   [schema-changes-24.3-to-26.1.md](specs/schema-changes-24.3-to-26.1.md), [schema-changes-26.1-to-26.2.md](specs/schema-changes-26.1-to-26.2.md)).
 - **.NET 10, 64-bit, self-contained.** The program, its libraries, tools and services moved from .NET Framework 4.8 (32-bit) to .NET 10
-  x64, with the runtime in the program folder; the Middle Tier is an ASP.NET Core server ([net10-plan.md](specs/net10-plan.md)).
+  x64, with the runtime in the program folder ([net10-plan.md](specs/net10-plan.md)).
 - **A new look.** Segoe UI 9 pt everywhere, Fluent icons for every button picture, colour tokens, the program's own window frame, every
   window laid out again on one spacing grid, calendars in the new style, a vector progress ring and keyboard focus without flicker
   ([ui-refresh-plan.md](specs/ui-refresh-plan.md); [UI-CAL](port-notes/UI-CAL.md), [UI-LOAD](port-notes/UI-LOAD.md),
@@ -50,12 +50,12 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   [click-to-call.md](specs/click-to-call.md)).
 - **Dictated chart notes**, new in this project: spoken into a group note, from the screen or with a worn microphone's button, transcribed on the
   practice's own computer and checked before they go into the note ([scribe-1-dictation.md](specs/scribe-1-dictation.md)).
-- **The practice's own OpenPMS API server**, new in this project. The program is a client of an API server on the practice's own network
-  ([openpms-api-mode.md](specs/openpms-api-mode.md)):
+- **The practice's own OpenPMS API server**, new in this project. The program reads and saves everything through an API server on the practice's own network
+  ([openpms-api-mode.md](specs/openpms-api-mode.md), [api-reads.md](specs/api-reads.md)):
   - **Scheduled work runs there, not on a workstation** (0.4): statements and aging, billing charges, recalls, e-mail, claim snapshots,
     the HIE export and the outside vendors' jobs ([scheduled-processes-api.md](specs/scheduled-processes-api.md)).
   - **Claims** (0.5): the API is the practice's clearinghouse and makes each day's claims, sends them, imports the reports and posts the
-    remittances. A setting, Legacy Open Dental claims, keeps the program's own claims code instead
+    remittances. With the setting Legacy Open Dental claims, the program sends the claims through the practice's own clearinghouse
     ([clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md), [claims-move-program.md](specs/claims-move-program.md)).
   - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person; each alert names the record it
     is about and opens the setting or record to fix ([alert-open-targets.md](specs/alert-open-targets.md),
@@ -69,14 +69,15 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   claim that waits for its seat ([seat-date-claims.md](specs/seat-date-claims.md)); a secondary claim's primary EOB and the provider's
   pictures and narrative for each tooth ([primary-eob-attach.md](specs/primary-eob-attach.md),
   [procedure-attachments-flow.md](specs/procedure-attachments-flow.md)).
-- **Updates the practice controls.** Help > Update installs a newer release from the practice's own update server, through a service, so
-  no administrator is needed at each computer; each release is signed with the practice's release key, and from 0.4 every setup carries
+- **Updates the practice controls.** Help > Update installs a newer release from the practice's own update server, through a service. An
+  administrator is needed only once at each computer, to trust the practice's release key; each release is signed with the practice's release key, and from 0.4 every setup carries
   GitHub's build attestation ([update-check.md](specs/update-check.md), [update-service.md](specs/update-service.md),
   [code-signing-policy.md](code-signing-policy.md#the-build-attestation)).
-- **Security on the client side.** Database connections over the network are encrypted and verified against the office's own certificate
-  authority, with the program's own database account and its password kept with Windows DPAPI
-  ([db-connection-security.md](specs/db-connection-security.md), [server-side guide](admin/db-connection-security.md)); updated libraries,
-  WebView2 in place of the Internet Explorer control ([roadmap](roadmap.md#done-in-the-next-version)).
+- **Windows accounts.** Everybody signs in with their Windows account, not with a password of the program ([how-to](how-to/sign-in.md)).
+- **No user queries.** User Query, saved queries and report files of a practice's own (RDL) are gone; the built-in reports stay ([why](specs/api-reads.md#91-user-query-and-report-files-end)).
+- **Security on the client side.** A workstation has no connection to the database and no account there. It talks to the practice's OpenPMS API server, encrypted (TLS 1.3), with a certificate of its own and the server's verified against the office's own certificate authority
+  ([how-to](how-to/set-up-the-openpms-api.md), [the certificates](admin/db-connection-security.md)); updated libraries,
+  WebView2 in place of the Internet Explorer control ([roadmap](roadmap.md)).
 - **Open all the way down.** Every file the setup installs has published source: PDFsharp/MigraDoc and the spell checker are built from
   their source, closed libraries are rebuilt in the open or removed ([third-party-source-builds.md](develop/third-party-source-builds.md),
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
@@ -107,6 +108,10 @@ Open Dental's tamper detection ("Database Integrity") is removed too: the progra
 which stay in the schema with their values, and there is no warning triangle or Security Hashes tool
 ([remove-tamper-detection.md](specs/remove-tamper-detection.md)). So is the security log's hash: the program writes no `securityloghash`
 rows (the table stays, with its rows) and the Audit Trail shows no entry in red ([remove-security-log-hash.md](specs/remove-security-log-hash.md)).
+
+**Not in this version**, since the program works through the OpenPMS API: messages with other programs by HL7, eClinicalWorks, Canadian claims (the program does not start in Canada), the calculation of
+the EHR quality measures, User Query and report files of a practice's own, claims in the old format 4010, passwords of the program's own, and backups made by the program: the server makes them, and the
+program shows them. [What takes their place](admin/move-to-the-openpms-api.md#what-is-gone-and-what-takes-its-place).
 
 ## The numbers
 

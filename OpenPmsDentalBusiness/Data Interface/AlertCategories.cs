@@ -107,6 +107,11 @@ namespace OpenPmsDentalBusiness{
 		#endregion
 
 		#region Misc Methods
+		///<summary>As staff read it: the built-in category eServices by what it is about. Its row stays as it is.</summary>
+		public static string GetDescriptionShown(AlertCategory alertCategory) {
+			return alertCategory.IsHQCategory && alertCategory.InternalName=="eServices" ? Lans.g("FormAlertCategorySetup","Online Services") : alertCategory.Description;
+		}
+
 		///<summary>Inserts, updates, or deletes db rows to match listNew.  No need to pass in userNum, it's set before remoting role check and passed to
 		///the server if necessary.  Doesn't create ApptComm items, but will delete them.  If you use Sync, you must create new AlertCategories items.</summary>
 		public static bool Sync(List<AlertCategory> listAlertCategoriesNew,List<AlertCategory> listAlertCategoriesOld) {

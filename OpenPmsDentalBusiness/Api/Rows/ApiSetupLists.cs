@@ -1,5 +1,5 @@
 // API-ROWS (docs/specs/api-rows.md, section 4): the setup lists, the first area of the migration to the OpenPMS API (docs/specs/api-migration.md, section
-// 5), known to the routing and switched off: its tables are routed one after another, and the area is switched on when the service serves them all.
+// 5), known to the routing: its tables are routed one after another, and the area as a whole.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

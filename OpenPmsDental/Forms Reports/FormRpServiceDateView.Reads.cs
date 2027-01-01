@@ -1,5 +1,5 @@
 // READS-REPORTS (docs/port-notes/READS-REPORTS.md): the Service Date View window read through the OpenPMS API: the account's one read without its entries, asked for in the background, since the window follows the
-// module and must not hold it up. Off in this build, where the database answers; the rows are drawn by the same code either way.
+// module and must not hold it up. With the area off, the database answers; the rows are drawn by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

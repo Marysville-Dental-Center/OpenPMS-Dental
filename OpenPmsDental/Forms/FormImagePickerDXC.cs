@@ -56,7 +56,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormImagePickerPatient_Load(object sender,EventArgs e) {
+			textNarrative.Text=ClaimCur.Narrative;//first: what fails below leaves the window open, and an empty box takes the narrative away at DentalXChange and on the claim (Send)
 			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out _)) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					Close();
+				}
+				return;
+			}
 			//Jordan wants not visible for now
 			checkIsXrayMirrored.Visible=false;
 			if(ClaimAttaches.IsDxcAttachmentSubmitted(ClaimCur.AttachedFlags)) {
@@ -65,7 +73,6 @@ namespace OpenPmsDental {
 			FillTree();
 			ValidateClaimDXC();
 			WindowState=FormWindowState.Maximized;
-			textNarrative.Text=ClaimCur.Narrative;
 		}
 
 		///<summary>Refreshes list from db, then fills the treeview.  Set keepSelection to true in order to keep the current selection active.</summary>
@@ -157,7 +164,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool ValidateClaimDXC() {
-			Clearinghouse clearingHouse=ClaimConnect.GetClearingHouseForClaim(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out Clearinghouse clearingHouse)) {//somebody else can have changed the plan while the window was open
+				return false;
+			}
 			if(XConnect.IsEnabled(clearingHouse)) {
 				return ValidateXConnect();
 			}

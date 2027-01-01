@@ -135,7 +135,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>UPDATE-API, section 5: while a release key is published, a release without its signature is not published, whoever asks for it: the computers would not install it, and the service refuses it.
-		///False in this build.</summary>
+		///So it is since version 1.0.</summary>
 		public static bool IsUnsignedRefused {
 			get { return SignedReleasesOnly.IsOn || Api.ReleasesThroughApi.IsOn; }
 		}

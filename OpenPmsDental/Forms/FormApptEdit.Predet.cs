@@ -1,7 +1,7 @@
 ﻿// PREDET-3 (docs/specs/predetermination-decision.md, section 5): the appointment window says what it knows of the predeterminations of the
 // procedures on the appointment, from the OpenPMS API's states (read in the background, never waited for): when the answer is expected (booked
 // before then, once: "the patient's portion is an estimate until then"), the payer's figures once answered, and a warning when the payer's estimate
-// lapses before the visit. A note, not a block; shown only with an API address. FormApptEdit.cs only gains the call marked PREDET-3.
+// lapses before the visit. A note, not a block. FormApptEdit.cs only gains the call marked PREDET-3.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -26,7 +26,7 @@ namespace OpenPmsDental {
 
 		///<summary>At the end of Load: reads the states of the treatment-planned procedures on the appointment in the background, then shows the note.</summary>
 		private void Predet_Load() {
-			if(_appointment==null || _patient==null || _listProceduresForAppointment==null || ApiConnection.GetAddress()==null) {
+			if(_appointment==null || _patient==null || _listProceduresForAppointment==null) {
 				return;
 			}
 			List<(long ProcNum,string ProcCode)> listProcs=Predet_GetProcs();

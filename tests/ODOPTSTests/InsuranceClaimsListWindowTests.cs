@@ -91,6 +91,21 @@ namespace ODOPTSTests {
 			Assert.IsFalse(listMessages.Any(x => x.Contains("deleted")),string.Join("\r\n---\r\n",listMessages));
 		}
 
+		///<summary>A claim that somebody deleted since the list was read ended the check of all of them with an error.</summary>
+		[TestMethod]
+		public void AClaimDeletedMeanwhile_IsNotReadyToSend_AndTheOthersAreChecked() {
+			Claim claimGone=NewClaim("Goneclaim",false);
+			Claim claimThere=NewClaim("Thereclaim",false);
+			InWindow(form => {
+				List<ClaimSendQueueItem> listClaimSendQueueItems=new[] { claimGone,claimThere }.Select(x => Claims.GetQueueList(x.ClaimNum,0,0).Single()).ToList();
+				DataCore.NonQ("DELETE FROM claim WHERE ClaimNum="+POut.Long(claimGone.ClaimNum));
+				AccessRig.Call(form,"ValidateClaims",listClaimSendQueueItems,0L);
+				Assert.IsFalse(listClaimSendQueueItems[0].IsValid);
+				Assert.AreEqual("The claim was deleted",listClaimSendQueueItems[0].MissingData);
+				Assert.IsFalse(listClaimSendQueueItems[1].MissingData.Contains("deleted"),listClaimSendQueueItems[1].MissingData);
+			});
+		}
+
 		///<summary>As it is sent: with its own clearinghouse and the settings of its own clinic, whatever clinic is chosen in the program and whichever claim stands first.</summary>
 		[TestMethod]
 		public void EachClaim_IsCheckedWithItsOwnClearinghouseAndClinic() {

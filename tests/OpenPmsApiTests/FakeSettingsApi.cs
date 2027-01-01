@@ -184,6 +184,20 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Colours of the practice's e-mails as entries of a part (section 3.1 of api-practice-settings.md), with fictional keys: a heading's and a
+		///line's with defaults, a link's that may be empty. textFormat: null for entries as a server before the format has them.</summary>
+		public void AddColors(string part,string group,string permission,string? textFormat=ApiSettingColor.FormatName) {
+			int order=100;
+			foreach((string name,string label,string? color,bool isNullable) in new (string,string,string?,bool)[] {
+				("HeadColor","Color of the heading","#1f4e79",false),("HeadTextColor","Color of the heading's words","#ffffff",false),
+				("LineColor","Color of the line under the heading","#3182ce",false),("LinkColor","Color of a link",null,true) })
+			{
+				AddEntry(new SystemSetting { Part=part,Group=group,Key=part+".Email."+name,Label=label,Type="Text",TextFormat=textFormat,Kind="Setting",
+					Permission=permission,Order=order++,MaxLength=7,IsNullable=isNullable,Default=color==null ? null : J("\""+color+"\""),
+					Description=name=="HeadColor" ? "The band at the top of every e-mail to a patient." : null },color==null ? null : JsonValue.Create(color));
+			}
+		}
+
 		public void RemovePart(string part) {
 			lock(_lock) {
 				_dictCatalog.Remove(part);
@@ -396,6 +410,9 @@ namespace OpenPmsApi.Tests {
 						string text=jsonNode.GetValue<string>();
 						if(systemSetting.Type=="Choice" && !(systemSetting.Choices??new List<SystemSettingChoicesItem>()).Any(x => x.Value==text)) {
 							return "Not one of the choices.";
+						}
+						if(systemSetting.TextFormat==ApiSettingColor.FormatName && !ApiSettingColor.TryParse(text,out _,out _,out _)) {
+							return "Not a color.";
 						}
 						return "";
 					}

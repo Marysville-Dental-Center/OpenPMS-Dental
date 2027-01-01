@@ -282,6 +282,36 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>No answer about the patient who was just chosen: nobody is left in the module. The one before would get the appointment that is made next.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APatientWhoIsNotRead_LeavesNobody_AndNotTheOneBefore() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Module.RefreshModuleDataPatient(_dictAppointments["Anna"].PatNum);
+				Assert.AreEqual("Anna",WindowRig.Get<Patient>(moduleRig.Module,"_patient").FName);
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments || x==ApiArea.Patients;
+				moduleRig.ShowDay(_date);
+				Func<ApiSession>? funcGetSession=ApiRows.FuncGetSessionOverride;
+				ApiRows.FuncGetSessionOverride=() => throw new ApiException("getPatient",0,"","","No answer.");
+				try {
+					Assert.ThrowsExactly<ApiException>(() => moduleRig.Module.RefreshModuleDataPatient(_dictAppointments["Ben"].PatNum));
+					Assert.IsNull(WindowRig.Get<Patient?>(moduleRig.Module,"_patient"));
+					//The second click, with nobody in the module: the panel has selected the appointment already.
+					moduleRig.Panel.SelectedAptNum=_dictAppointments["Ben"].AptNum;
+					Assert.Throws<Exception>(() => WindowRig.CallWith(moduleRig.Module,"contrApptPanel_SelectedApptChanged",
+						new ApptSelectedChangedEventArgs { PatNumNew=_dictAppointments["Ben"].PatNum,AptNumOld=-1,AptNumNew=_dictAppointments["Ben"].AptNum }));
+					Assert.AreEqual(-1L,moduleRig.Panel.SelectedAptNum);
+					Assert.IsFalse(WindowRig.Get<ToolBarOD>(moduleRig.Module,"toolBarMain").Buttons["Delete"].Enabled,"Nothing to delete.");
+				}
+				finally {
+					ApiRows.FuncGetSessionOverride=funcGetSession;
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				}
+				Assert.IsNull(WindowRig.Get<Patient?>(moduleRig.Module,"_patient"));
+			});
+		}
+
 		///<summary>The program then shows every operatory; the question must say so, because the API has no appointments for a question without a view or operatories.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -375,7 +405,8 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
-		///<summary>CLICKS: after Edit Appointment's save the patient on the screen is read again, and the window does not wait for it.</summary>
+		///<summary>CLICKS: after Edit Appointment's save the patient on the screen is read again, and the window does not wait for it. The answer is held back until that is seen: this thread has no message loop, so
+		///an answer comes back on another one, and could be there before the look. In the program it waits for the window's thread.</summary>
 		[TestMethod]
 		[Timeout(180000)]
 		public void AfterASave_ThePatientOnTheScreen_IsReadBehind() {
@@ -384,18 +415,27 @@ namespace OpenPmsApi.Tests {
 				moduleRig.ShowDay(_date);
 				Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsReadRoutedOverride;
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients || funcBefore!(x);
+				using ManualResetEventSlim holdPatient=new ManualResetEventSlim();
 				try {
 					long patNum=_dictAppointments["Anna"].PatNum;
 					moduleRig.Module.RefreshModuleDataPatient(patNum);
 					Patient patientShown=WindowRig.Get<Patient>(moduleRig.Module,"_patient");
 					moduleRig.Kit!.Server.ClearRequests();
+					moduleRig.Kit.Server.FuncRaw=x => {
+						if(x.PathAndQuery.Split('?')[0]=="/api/v1/patients/"+patNum) {
+							holdPatient.Wait(TimeSpan.FromSeconds(20));
+						}
+						return null;//the usual answer
+					};
 					moduleRig.Module.ModuleSelected(patNum,isPatientBehind:true);
 					Assert.AreSame(patientShown,WindowRig.Get<Patient>(moduleRig.Module,"_patient"),"the window did not wait");
+					holdPatient.Set();
 					moduleRig.WaitUntil(() => !ReferenceEquals(patientShown,WindowRig.Get<Patient>(moduleRig.Module,"_patient")),"the patient");
 					Assert.AreEqual(patNum,WindowRig.Get<Patient>(moduleRig.Module,"_patient").PatNum);
 					Assert.AreEqual(1,moduleRig.GetCalls().Count(x => x=="GET /patients/"+patNum));
 				}
 				finally {
+					holdPatient.Set();
 					ApiRouting.FuncIsReadRoutedOverride=funcBefore;
 				}
 			});
@@ -465,6 +505,151 @@ namespace OpenPmsApi.Tests {
 					Prefs.UpdateBoolNoCache(PrefName.ApptsAllowOverlap,true);
 					Cache.Refresh(InvalidType.Prefs);
 				}
+			});
+		}
+
+		///<summary>Patients and procedures are read through the API as well. Returns how often each path was asked for, but for the schedule and what the pinboard shows.</summary>
+		private static string GetCallsOf(ModuleRig moduleRig,Action action) {
+			Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsReadRoutedOverride;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.Procedures || funcBefore!(x);
+			try {
+				action();
+				moduleRig.Pump(1000);//what the window does not wait for
+				return string.Join(" | ",moduleRig.GetCalls().Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,"^POST |^GET /(patients|procedurelogs|appointments)(/[0-9]+(/Family)?)?$"))
+					.Select(x => System.Text.RegularExpressions.Regex.Replace(x,"[0-9]+","N")).OrderBy(x => x,StringComparer.Ordinal));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=funcBefore;
+			}
+		}
+
+		///<summary>CLICKS: Set Complete asks for the procedures, which others can have changed, and saves; the patient follows in the background. It read the patient twice, the appointment before and after the save, and
+		///the family. An appointment that was changed since it was drawn is read, and one that was moved, or has other procedures now, is not completed.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SetComplete_AsksForTheProceduresAlone() {
+			PrefName[] arrayPrefNames=new[] { PrefName.ApptAllowFutureComplete,PrefName.FutureTransDatesAllowed,PrefName.ApptAllowEmptyComplete };
+			bool[] arrayBefore=arrayPrefNames.Select(x => PrefC.GetBool(x)).ToArray();
+			foreach(PrefName prefName in arrayPrefNames) {
+				Prefs.UpdateBoolNoCache(prefName,true);
+			}
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				List<string> listMessages=WindowRig.Run(() => {
+					foreach((string changed,string calls,string status) in new[] {
+						("","GET /patients/N | GET /procedurelogs | POST /appointments/N/Complete","Complete"),
+						("Note","GET /appointments/N | GET /patients/N | GET /procedurelogs | POST /appointments/N/Complete | POST /appointments/N/Complete","Complete"),
+						("Op","GET /appointments/N | GET /patients/N | GET /procedurelogs | POST /appointments/N/Complete | POST /appointments/N/Complete","Complete"),
+						("AptDateTime","GET /appointments/N | GET /procedurelogs | POST /appointments/N/Complete","Scheduled"),
+						("ProcDescript","GET /appointments/N | GET /procedurelogs | POST /appointments/N/Complete","Scheduled"),
+					}) {
+						using ModuleRig moduleRig=new ModuleRig(isApi:true);
+						string path=AppointmentsApiKit.PathOf(_dictAppointments["Anna"].AptNum);
+						moduleRig.Kit!.Api.Serve(ApiOperations.CompleteAppointment,call => {
+							moduleRig.Kit.Api.Documents[path]["AptStatus"]="Complete";
+							moduleRig.Practice!.Change();
+							return new System.Text.Json.Nodes.JsonObject { ["Appointment"]=moduleRig.Kit.Api.Documents[path].DeepClone(),["Procedures"]=new System.Text.Json.Nodes.JsonArray(),
+								["ProcNumsCompleted"]=AppointmentsApiKit.Nums(),["GroupNoteProcNums"]=new System.Text.Json.Nodes.JsonArray(),["Warnings"]=new System.Text.Json.Nodes.JsonArray() };
+						},call => path);
+						moduleRig.ShowDay(_date);
+						moduleRig.Module.RefreshModuleDataPatient(_dictAppointments["Anna"].PatNum);
+						moduleRig.Panel.SelectedAptNum=_dictAppointments["Anna"].AptNum;
+						if(changed!="") {//elsewhere, and no event told it yet
+							Appointment appointment=_dictAppointments["Anna"].Copy();
+							appointment.Note=changed=="Note" ? "Called" : appointment.Note;
+							appointment.Op=changed=="Op" ? _opNumB : appointment.Op;
+							appointment.ProcDescript=changed=="ProcDescript" ? "Another crown" : appointment.ProcDescript;
+							appointment.AptDateTime=changed=="AptDateTime" ? appointment.AptDateTime.AddHours(2) : appointment.AptDateTime;
+							moduleRig.Kit.Api.Documents[path]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
+						}
+						moduleRig.Kit.Server.ClearRequests();
+						Assert.AreEqual(calls,GetCallsOf(moduleRig,() => WindowRig.Call(moduleRig.Module,"butComplete_Click")),"changed elsewhere: "+changed);
+						Assert.AreEqual(status,(string?)moduleRig.Kit.Api.Documents[path]["AptStatus"],changed);
+					}
+				});
+				Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"was changed on another computer");
+				StringAssert.Contains(listMessages[1],"The appointment has now: Another crown");
+			}
+			finally {
+				for(int i=0;i<arrayPrefNames.Length;i++) {
+					Prefs.UpdateBoolNoCache(arrayPrefNames[i],arrayBefore[i]);
+				}
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
+		///<summary>CLICKS: neither a drop from the pinboard nor another length reads the patient, who is on the screen. The procedures are read when the practice has an automation for scheduled ones.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADropFromThePinboard_AndAnotherLength_ReadNothingButWhatTheyNeed() {
+			WindowRig.Run(() => {
+				foreach(bool hasAutomation in new[] { false,true }) {
+					long automationNum=!hasAutomation ? 0 : OpenPmsDentalBusiness.Crud.AutomationCrud.Insert(new Automation { Description="Example",Autotrigger=EnumAutomationTrigger.ProcSchedule,ProcCodes="D9999",
+						AutoAction=AutomationAction.PopUp,MessageContent="Example" });
+					Cache.Refresh(InvalidType.Automation);
+					try {
+						using ModuleRig moduleRig=new ModuleRig(isApi:true);
+						PeriodRig.ServeSaves(moduleRig.Kit!,moduleRig.Practice!);
+						moduleRig.Kit!.ServeOne(ApiOperations.ResizeAppointment,(call,stored) => moduleRig.Practice!.Change(),hasETag:true);
+						Appointment appointment=_dictAppointments["Dora"].Copy();
+						appointment.AptStatus=ApptStatus.UnschedList;
+						appointment.AptDateTime=DateTime.MinValue;
+						appointment.Op=0;
+						moduleRig.Kit.Api.Documents[AppointmentsApiKit.PathOf(appointment.AptNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
+						moduleRig.Practice!.Change();
+						moduleRig.ShowDay(_date);
+						moduleRig.Panel.SetScrollByTime(TimeSpan.FromHours(9));
+						WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { appointment.AptNum });
+						moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+						moduleRig.PinBoard_.SelectedIndex=0;
+						moduleRig.Module.RefreshModuleDataPatient(appointment.PatNum);//as the mouse goes down on it
+						moduleRig.Pump(300);
+						moduleRig.Kit.Server.ClearRequests();
+						Point pointDrop=GetPointOnSchedule(moduleRig.Panel,_opNumA,TimeSpan.FromHours(12));
+						using(Bitmap bitmap=new Bitmap(20,20)) {
+							moduleRig.PinBoard_.SetBitmapTempPinAppt(bitmap);//what the mouse drags
+							Assert.AreEqual((hasAutomation ? "GET /procedurelogs | " : "")+"POST /appointments/N/Move",GetCallsOf(moduleRig,() => WindowRig.CallWith(moduleRig.Module,"pinBoard_ApptMovedFromPinboard",
+								new ApptFromPinboardEventArgs { DataRowAppt=moduleRig.PinBoard_.ListPinBoardItems[0].DataRowAppt,BitmapAppt=bitmap,Location=pointDrop })),"automation: "+hasAutomation);
+						}
+						Assert.AreEqual(0,moduleRig.PinBoard_.ListPinBoardItems.Count);
+						Assert.AreEqual(appointment.PatNum,WindowRig.Get<Patient>(moduleRig.Module,"_patient").PatNum);
+						//Another length
+						moduleRig.Module.RefreshModuleDataPatient(_dictAppointments["Ben"].PatNum);
+						moduleRig.Kit.Server.ClearRequests();
+						Assert.AreEqual("POST /appointments/N/Resize",GetCallsOf(moduleRig,() => ResizeOnSchedule(moduleRig.Panel,_dictAppointments["Ben"].AptNum,_opNumB,TimeSpan.FromHours(12))));
+					}
+					finally {
+						if(automationNum!=0) {
+							OpenPmsDentalBusiness.Crud.AutomationCrud.Delete(automationNum);
+							Cache.Refresh(InvalidType.Automation);
+						}
+					}
+				}
+			});
+		}
+
+		///<summary>Print: the routing slips are those of the day that is shown, not of an appointment of another day on the pinboard. Print Card: the appointment is gone from the schedule, and the card has the address of
+		///the patient's clinic.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatIsPrinted_IsOfTheDay_AndNeedsNoAppointmentThatIsGone() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.ShowDay(_date);
+				WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { _dictAppointments["Dora"].AptNum });
+				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+				moduleRig.Pump(300);
+				T Get<T>(string method) => (T)typeof(ControlAppt).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(moduleRig.Module,null)!;
+				Assert.AreEqual(3,moduleRig.Panel.TableAppointments.Rows.Count);
+				CollectionAssert.AreEqual(new[] { _dictAppointments["Anna"].AptNum,_dictAppointments["Ben"].AptNum },Get<List<long>>("GetAptNumsInView"));
+				Patient patient=_dictPatients[_dictAppointments["Anna"].PatNum].Copy();
+				patient.ClinicNum=7;
+				WindowRig.Set(moduleRig.Module,"_patient",patient);
+				moduleRig.Panel.SelectedAptNum=_dictAppointments["Anna"].AptNum;
+				Assert.AreEqual(_dictAppointments["Anna"].ClinicNum,Get<long>("GetClinicNumOfCard"));
+				moduleRig.Panel.SelectedAptNum=999999;
+				Assert.AreEqual(7L,Get<long>("GetClinicNumOfCard"));
 			});
 		}
 

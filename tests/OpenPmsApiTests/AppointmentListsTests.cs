@@ -487,6 +487,73 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>With a mistyped first day the list had every appointment before the last one, and the messages went to all of them.</summary>
+		[TestMethod]
+		public void ConfirmationList_WithAMistypedDate_StaysAsItIs_AndIsNotPrinted() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.CONFIRMATIONS]=x => MakeConfirmations(x,"C1","C2","C3");
+			List<string> listMessages=InWindow(() => new FormConfirmList(),"FormConfirmList_Load",form => {
+				SetDays(form);
+				WindowRig.Call(form,"FillMain");
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the list");
+				rig.TakeAsked();
+				WindowRig.Get<Control>(form,"textDateFrom").Text="13/45/2026";
+				foreach(string method in new[] { "butRefresh_Click","CheckGroupFamilies_Click","butPrint_Click" }) {
+					WindowRig.Call(form,method);
+				}
+				Pump(300);
+				Assert.AreEqual("",rig.TakeAsked());
+				Assert.AreEqual(3,grid.ListGridRows.Count);
+			});
+			Assert.AreEqual(3,listMessages.Count,string.Join("\n",listMessages));
+			Assert.IsTrue(listMessages.All(x => x.Contains("Please enter a valid date.")),string.Join("\n",listMessages));
+		}
+
+		///<summary>With nobody selected they go to the whole list. It is refused with a mistyped first date, without one, and until the list was read again after that. To somebody who is selected they go without a first date.</summary>
+		[TestMethod]
+		public void ConfirmationList_NoMessages_WithoutAFirstDate() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.CONFIRMATIONS]=x => MakeConfirmations(x,"C1","C2","C3");
+			List<string> listExpected=new List<string>();
+			List<string> listMessages=InWindow(() => new FormConfirmList(),"FormConfirmList_Load",form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+				void Fill(string dateFrom) {
+					WindowRig.Get<Control>(form,"textDateFrom").Text=dateFrom;
+					WindowRig.Call(form,"FillMain");
+					Pump(300);
+				}
+				void AssertNotSent(string message) {
+					foreach(string method in new[] { "butEmail_Click","butText_Click","butPostcards_Click" }) {
+						WindowRig.Call(form,method);
+						listExpected.Add(message);
+					}
+					Assert.AreEqual(0,grid.SelectedIndices.Length,message);
+				}
+				SetDays(form);
+				WindowRig.Call(form,"FillMain");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the list");
+				WindowRig.Get<Control>(form,"textDateFrom").Text="13/45/2026";
+				AssertNotSent("Please enter a valid date.");
+				Fill("13/45/2026");//as after a status was set
+				listExpected.Add("Please enter a valid date.");
+				WindowRig.Get<Control>(form,"textDateFrom").Text=_date.ToShortDateString();
+				AssertNotSent("Please press Refresh first.");
+				Fill("");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the list without a first date, on the screen as before");
+				AssertNotSent("Please enter a first date.");
+				grid.SetSelected(1,true);
+				Assert.IsTrue((bool)typeof(FormConfirmList).GetMethod("IsListToSend",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null)!,"It asked for a first date for one patient, too.");
+				grid.SetAll(false);
+				WindowRig.Get<Control>(form,"textDateFrom").Text=_date.ToShortDateString();
+				AssertNotSent("Please press Refresh first.");
+			});
+			Assert.AreEqual(listExpected.Count,listMessages.Count,string.Join("\n",listMessages));
+			for(int i=0;i<listExpected.Count;i++) {
+				StringAssert.Contains(listMessages[i],listExpected[i],string.Join("\n",listMessages));
+			}
+		}
+
 		///<summary>The last of a family whose appointment is gone left the family's other appointments to the next family's message.</summary>
 		[TestMethod]
 		public void ConfirmationList_WhoseAppointmentIsGone_IsChosenNoMore_BeforeTheMessagesAreMade() {
@@ -777,6 +844,35 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>With the Glidewell link on, on a computer without a database: its accounts and what was sent are not the API's. It asked the database three times, and the program ended.</summary>
+		[TestMethod]
+		public void EditLabCase_WithTheGlidewellLink_OpensWithoutADatabase() {
+			using Rig rig=new Rig(isApi:true);
+			LabCase labCase=Crud.LabCaseCrud.SelectOne(_dictLabCases["K1"].LabCaseNum);
+			StoreLabCase(rig,labCase);
+			List<OpenPmsDentalBusiness.Program> listPrograms=Programs.GetWhere(x => true);
+			try {
+				Programs.FillCacheFromTable(Crud.ProgramCrud.ListToTable(listPrograms.Where(x => x.ProgName!=ProgramName.Glidewell.ToString())
+					.Append(new OpenPmsDentalBusiness.Program { ProgramNum=999,ProgName=ProgramName.Glidewell.ToString(),ProgDesc="Glidewell",Enabled=true }).ToList(),"Program"));
+				StartWithoutDatabase.FuncIsOnOverride=() => true;
+				List<string> listCommands=new List<string>();
+				List<string> listMessages=WindowRig.Run(() => {
+					using FormLabCaseEdit form=new FormLabCaseEdit { LabCaseNumToRead=labCase.LabCaseNum,FuncDictationHost=() => null };
+					Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+					listCommands=ClaimWindowRig.Listen(() => WindowRig.Call(form,"FormLabCaseEdit_Load"));
+					Assert.AreEqual("Sending to Glidewell can't be done here yet.",WindowRig.Get<Control>(form,"labelGwStatus").Text);
+					Assert.IsFalse(WindowRig.Get<Control>(form,"butGwSend").Enabled);
+					Assert.IsTrue(WindowRig.Get<Control>(form,"butGwProductAdd").Enabled);
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+				Assert.AreEqual("",string.Join("\n",listCommands.Where(x => x.Contains("glidewell",StringComparison.OrdinalIgnoreCase) || x.Contains("labcaseproduct",StringComparison.OrdinalIgnoreCase))));
+			}
+			finally {
+				StartWithoutDatabase.FuncIsOnOverride=null;
+				Programs.FillCacheFromTable(Crud.ProgramCrud.ListToTable(listPrograms,"Program"));
+			}
+		}
+
 		///<summary>A new lab case that was stored for its slip or for Glidewell goes again with Cancel. Whether it was sent to Glidewell, the delete says: it stays then, without a word and without a read of glidewellmsg.</summary>
 		[TestMethod]
 		public void EditLabCase_CancelOfANewOne_ThatWasSent_LeavesIt() {
@@ -851,6 +947,35 @@ namespace OpenPmsApi.Tests {
 			}
 			finally {
 				B.DataCore.NonQ("DELETE FROM appointment WHERE AptNum IN("+string.Join(",",listAptNums.Append(0))+")");
+			}
+		}
+
+		///<summary>A practice that charts broken appointments and has only one of the codes D9986 and D9987, or none: the appointment is broken as the user said, and nothing is charted that they were not shown. The request
+		///said Cancelled for one that was missed, and left it to the API to chart that, with its fee.</summary>
+		[TestMethod]
+		public void ABreak_WithoutTheCodeOfItsProcedure_ChartsNothing() {
+			string brokenBefore=PrefC.GetString(PrefName.BrokenApptProcedure);
+			try {
+				foreach((BrokenApptProcedure brokenApptProcedure,string codes,string breakType) in new[] { (BrokenApptProcedure.Both,"D9987","Missed"),(BrokenApptProcedure.Both,"D9986","Cancelled"),
+					(BrokenApptProcedure.Both,"","Missed"),(BrokenApptProcedure.Missed,"","Missed"),(BrokenApptProcedure.Missed,"D9987","Missed"),(BrokenApptProcedure.Cancelled,"D9986","Cancelled") })
+				{
+					using Rig rig=new Rig(isApi:true);
+					B.DataCore.NonQ("UPDATE preference SET ValueString='"+(int)brokenApptProcedure+"' WHERE PrefName='BrokenApptProcedure'");
+					Prefs.RefreshCache();
+					ProcedureCodes.FillCacheFromTable(Crud.ProcedureCodeCrud.ListToTable(codes=="" ? new List<ProcedureCode>() : new List<ProcedureCode> { new ProcedureCode { CodeNum=1,ProcCode=codes,Descript="Example" } }));
+					string what=brokenApptProcedure+", has "+codes;
+					foreach(bool? isMissed in new bool?[] { null,breakType=="Missed" }) {//null: the schedule's Break and its menu, which give the code alone
+						ProcedureCode procedureCode=ProcedureCodes.GetProcCode(breakType=="Missed" ? "D9986" : "D9987");
+						Assert.IsTrue(AppointmentL.TryGatherBreak(new Appointment(),new Patient(),procedureCode,out AppointmentBreak? appointmentBreak,isMissed),what);
+						Assert.AreEqual(breakType,appointmentBreak!.Broken.BreakType,what);
+						Assert.AreEqual(false,appointmentBreak.Broken.IsProcedureCharted,what);
+					}
+				}
+			}
+			finally {
+				B.DataCore.NonQ("UPDATE preference SET ValueString='"+POut.String(brokenBefore)+"' WHERE PrefName='BrokenApptProcedure'");
+				Prefs.RefreshCache();
+				ProcedureCodes.RefreshCache();
 			}
 		}
 
@@ -1075,9 +1200,15 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(PathOfAppointments(patNum)+" POST /appointments/RecallFamily",TakePaths(rig));
 		}
 
-		///<summary>The patient's note of this window, refused: another member of the family is not shown while it is in the box, and at the window's closing it is shown to be copied.</summary>
+		///<summary>The patient's note of this window, refused: another member of the family is not shown while it is in the box, and at the window's closing it is shown to be copied. When the
+		///answer of a save was lost, the note may be stored, also when the save after it is refused.</summary>
 		[TestMethod]
-		public void OtherAppointments_ANoteThatIsRefused_IsNotLost() {
+		[Timeout(240000)]
+		[DataRow("refused")]
+		[DataRow("lost")]
+		[DataRow("lost, then refused")]
+		public void OtherAppointments_ANoteThatIsRefused_IsNotLost(string answers) {
+			bool isAnswerLost=answers!="refused";
 			using Rig rig=new Rig(isApi:true);
 			long patNum=_dictPatients["Anna"].PatNum;
 			long patNumBen=_dictPatients["Ben"].PatNum;
@@ -1085,7 +1216,13 @@ namespace OpenPmsApi.Tests {
 			rig.Kit.Api.Documents[PathOfAppointments(patNumBen)]=MakePatientAppointments(patNumBen);
 			Func<ApiArea,bool>? funcRouted=ApiRouting.FuncIsRoutedOverride;
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || funcRouted!(x);
-			rig.Kit.Api.Delete("/patients/"+patNum);//every save of the patient's row is refused
+			if(isAnswerLost) {
+				rig.Kit.Api.Documents["/patients/"+patNum]=ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),_dictPatients["Anna"]);
+				rig.Kit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { IsAnswerLost=true };
+			}
+			else {
+				rig.Kit.Api.Delete("/patients/"+patNum);//every save of the patient's row is refused
+			}
 			List<string> listRefusals=new List<string>();
 			List<string> listShown=new List<string>();
 			SetupListsL.ActionShowOverride=listRefusals.Add;
@@ -1102,9 +1239,14 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual("Likes mornings",textApptModNote.Text);
 					Assert.AreEqual(1,listRefusals.Count);
 					Assert.AreEqual(0,listShown.Count);
+					if(answers=="lost, then refused") {
+						rig.Kit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+							Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not allowed.\",\"status\":403,\"code\":\"permission_denied\"}") };
+					}
 					WindowRig.CallWith(form,"FormApptsOther_Closing",new System.ComponentModel.CancelEventArgs());
 					Assert.AreEqual(2,listRefusals.Count);
 					StringAssert.Contains(listShown.Single(),"Likes mornings");
+					StringAssert.Contains(listShown[0],isAnswerLost ? "This note may have been saved, or not." : "This note was not saved:");
 					//Without a note of its own nothing keeps the window from the other member
 					textApptModNote.Text=WindowRig.Get<Patient>(form,"_patient").ApptModNote;
 					WindowRig.Call(form,"listFamily_Click");

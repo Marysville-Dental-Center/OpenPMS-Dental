@@ -31,6 +31,10 @@ namespace OpenPmsApi.Tests {
 		public List<(long deliveryNum,string channel,string key)> ListSends { get; }=new List<(long,string,string)>();
 		///<summary>The channels Send refuses with 422 channel_unavailable (Fax: also unless the payer's Fax channel is Ok with Claims837).</summary>
 		public HashSet<string> HashSetChannelsUnavailable { get; }=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>The deliveries that wait for their procedures' attachments: Send and Retry refuse them, whatever the channel (409 attachments_incomplete).</summary>
+		public HashSet<long> HashSetDeliveryNumsIncomplete { get; }=new HashSet<long>();
+		public const string TITLE_INCOMPLETE="The claim waits for its providers' attachments";
+		public const string DETAIL_INCOMPLETE="The attachments or narrative the payers require are not completed by the provider for procedure 5001.";
 		public List<ClearinghousePayer> ListPayers { get; }=new List<ClearinghousePayer>();
 		///<summary>A payer someone else changes right after the next time it is read (its ETag moves on): the 412 case. 0 for none.</summary>
 		public long PayerNumChangedAfterRead { get; set; }
@@ -219,6 +223,9 @@ namespace OpenPmsApi.Tests {
 			string channel="";
 			if(recordedRequest.Body.Trim()!="") {
 				channel=JsonSerializer.Deserialize<SendClearinghouseDeliveryRequest>(recordedRequest.Body,ApiJson.Options)?.Channel??"";
+			}
+			if(HashSetDeliveryNumsIncomplete.Contains(deliveryNum)) {
+				return FakeApiServer.ProblemWithDetail(409,"attachments_incomplete",TITLE_INCOMPLETE,DETAIL_INCOMPLETE);
 			}
 			if(!clearinghouseDelivery.Parts.Any(x => x.State=="Held")) {
 				return FakeApiServer.Problem(409,"not_held","This delivery is not held.");

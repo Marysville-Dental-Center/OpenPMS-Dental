@@ -1,7 +1,7 @@
 // The HTML the program builds for its browser windows: text from the database is encoded (CodeBase.HtmlPage), a CCD shows with the program's
 // own stylesheet run in a child process (EHR-3) or as encoded XML, no stylesheet ever runs in the program's own process and none from an email
 // runs anywhere, the CCD window keeps the document in memory (no file while it is shown) and only the files an older version left are deleted,
-// the preference details page (FormWebBrowserPrefs.BuildHtml), and what a link in a wiki page opens (FormWiki.ParseLink). Synthetic data only.
+// the preference details page (FormWebBrowserPrefs.BuildHtml). Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -478,39 +478,6 @@ namespace LibWebTests {
 			StringAssert.Contains(html,"<body style=\"font-family:sans-serif; font-size:15px\">");
 			StringAssert.EndsWith(html,"</body></html>");
 			Assert.IsFalse(FormWebBrowserPrefs.BuildHtml("Label","Details","",11).Contains("Internal PrefName"),"No name, no name line.");
-		}
-
-		[TestMethod]
-		public void WikiLinks_PageFileFolderCloudAndWeb() {
-			Assert.AreEqual(EnumWikiLink.WikiPage,FormWiki.ParseLink("wiki:Office%20Policies",out string target));
-			Assert.AreEqual("Office Policies",target);
-			Assert.AreEqual(EnumWikiLink.WikiPage,FormWiki.ParseLink("wiki:Two%C2%A0%C2%A0Spaces",out target));
-			Assert.AreEqual("Two  Spaces",target,"MarkupEdit's no-break spaces become spaces again.");
-			Assert.AreEqual(EnumWikiLink.File,FormWiki.ParseLink("wikifile:C:/Office/Forms/intake.pdf",out target));
-			Assert.AreEqual(@"C:\Office\Forms\intake.pdf",target);
-			Assert.AreEqual(EnumWikiLink.File,FormWiki.ParseLink(@"wikifile:\\192.0.2.10\share\a%20b.txt",out target));
-			Assert.AreEqual(@"\\192.0.2.10\share\a b.txt",target);
-			Assert.AreEqual(EnumWikiLink.Folder,FormWiki.ParseLink("folder:C:/Office/Forms",out target));
-			Assert.AreEqual(@"C:\Office\Forms",target);
-			Assert.AreEqual(EnumWikiLink.FileCloud,FormWiki.ParseLink("wikifilecloud:Wiki/notes.txt",out target));
-			Assert.AreEqual("Wiki/notes.txt",target);
-			Assert.AreEqual(EnumWikiLink.FolderCloud,FormWiki.ParseLink("foldercloud:Wiki/Forms",out target));
-			Assert.AreEqual("Wiki/Forms",target);
-			Assert.AreEqual(EnumWikiLink.Web,FormWiki.ParseLink("https://www.example.com/",out target));
-			Assert.AreEqual("https://www.example.com/",target);
-			Assert.AreEqual(EnumWikiLink.Web,FormWiki.ParseLink("mailto:office@example.com",out target));
-			//The wiki never shows another page, a local file or a remote site itself, and never hands anything else to the shell.
-			foreach(string uri in new[] { "file:///C:/Windows/notepad.exe","javascript:alert(1)","about:other","ms-settings:","www.example.com",null,"" }) {
-				Assert.AreEqual(EnumWikiLink.None,FormWiki.ParseLink(uri,out target),uri??"null");
-			}
-		}
-
-		[TestMethod]
-		public void WikiLinks_AreTheOnesMarkupEditWrites() {
-			string markupEdit=TestPaths.ReadSource("OpenPmsDentalBusiness","Db Multi Table","MarkupEdit.cs");
-			foreach(string scheme in new[] { "\"wiki:\"","<a href=\\\"wikifile:","<a href=\\\"folder:","<a href=\\\"wikifilecloud:","<a href=\\\"foldercloud:" }) {
-				StringAssert.Contains(markupEdit,scheme);
-			}
 		}
 	}
 }

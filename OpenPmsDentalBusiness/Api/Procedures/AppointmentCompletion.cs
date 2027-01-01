@@ -12,19 +12,20 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class AppointmentCompletion {
-		///<summary>Completes the appointment, which gets its new status. isChangingCompletedProviders: its procedures already complete take its provider, as the user has
+		///<summary>Completes the appointment, which is then as it is stored. One that the schedule drew has its version (ETagShown), and is read before the save only when it was changed since. isChangingCompletedProviders: its procedures already complete take its provider, as the user has
 		///answered (ProcedureL.DoRemoveCompletedProcs). Returns what the API left undone, in words. Throws ApiPreconditionFailedException when the appointment is
 		///not any more as the caller has it.</summary>
 		public static List<string> Complete(Appointment appointment,bool isChangingCompletedProviders) {
 			Dictionary<string,long> dictPath=ProcedureCalls.Path("AptNum",appointment.AptNum);
+			//ProcedureETags goes into this request too, once the API says that it takes them (LOST-CHANGES.md, "Left").
 			JsonObject jsonObjectAnswer=ProcedureCalls.Save<JsonObject>(appointment,ApiOperations.CompleteAppointment,
 				ProcedureCalls.ToBody(new CompleteAppointmentRequest { ChangeCompletedProviders=isChangingCompletedProviders }),null,dictPath,
-				() => ReadETag(appointment,dictPath)).Value!;
+				() => ReadETag(appointment,dictPath),eTagShown:appointment.ETagShown).Value!;
 			string operationId=ApiOperations.CompleteAppointment.OperationId;
 			if(!(jsonObjectAnswer["Appointment"] is JsonObject jsonObjectAppointment)) {
 				throw ApiRowValues.MakeInvalidAnswer(operationId,"Appointment");
 			}
-			appointment.AptStatus=SetupListCalls.ToEnum<ApptStatus>((string?)jsonObjectAppointment["AptStatus"],operationId,"AptStatus");
+			AppointmentsArea.AppointmentSaves.TakeStored(appointment,jsonObjectAppointment,operationId);
 			ProcedureSaves.RefreshMultiVisits();
 			foreach(JsonNode? jsonNode in jsonObjectAnswer["ProcNumsCompleted"] as JsonArray??new JsonArray()) {
 				InventoryTracking.NotifyProcSetComplete(SetupListsApi.GetLong(jsonNode));//Materials used and the attachments prompt
@@ -53,7 +54,25 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			{
 				throw SetupListCalls.MakeChangedElsewhere(ApiOperations.CompleteAppointment,"appointment");
 			}
+			ThrowIfProceduresChanged(appointment.ProcDescript,(string?)jsonObject["ProcDescript"]);
 			return apiResponse.ETag;
+		}
+
+		///<summary>The API completes, and charges, the procedures that are stored on the appointment. Throws ApiPreconditionFailedException when they are others than the screen shows, by the appointment's description of
+		///them (each one's tooth and short name): the user looks at them first.</summary>
+		public static void ThrowIfProceduresChanged(string? procDescriptShown,string? procDescriptStored) {
+			procDescriptShown=procDescriptShown??"";
+			procDescriptStored=procDescriptStored??"";
+			if(procDescriptShown==procDescriptStored) {
+				return;
+			}
+			string GetText(string procDescript) => procDescript=="" ? Lans.g("Appointments","none") : procDescript;
+			ApiPreconditionFailedException apiPreconditionFailedException=ApiPreconditionFailedException.WithMessage(ApiOperations.CompleteAppointment.OperationId,"changed_elsewhere","",
+				Lans.g("Appointments","The procedures of this appointment were changed in another window or on another computer, so it was not set complete.")
+				+"\r\n\r\n"+Lans.g("Appointments","This screen showed:")+" "+GetText(procDescriptShown)+"\r\n"+Lans.g("Appointments","The appointment has now:")+" "+GetText(procDescriptStored)
+				+"\r\n\r\n"+Lans.g("Appointments","Please look at it, and set it complete again."));
+			ApiLog.Write(apiPreconditionFailedException.ToLogLine());
+			throw apiPreconditionFailedException;
 		}
 
 		private static DateTime ToWholeSeconds(DateTime dateTime) {

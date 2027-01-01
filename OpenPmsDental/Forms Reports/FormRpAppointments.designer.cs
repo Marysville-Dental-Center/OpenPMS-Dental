@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 			this.groupBox2.Name = "groupBox2";
 			this.groupBox2.Size = new System.Drawing.Size(322, 123);
 			this.groupBox2.TabIndex = 47;
-			this.groupBox2.Text = "Web Sched Appointments Only";
+			this.groupBox2.Text = "Online Scheduling Appointments Only";
 			// 
 			// checkWebSchedExistingPat
 			// 

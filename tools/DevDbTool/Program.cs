@@ -14,6 +14,9 @@ namespace DevDbTool {
 		public const int ExitVerifyFailed=4;
 
 		public static int Main(string[] args) {
+			//This tool opens a database itself and has no OpenPMS API: nothing is read or saved through one here, whatever the release reads and saves so (tests/ProjectFileTests/RoutingOverrideTests.cs names it).
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => false;
 			//First: the Windows code pages for Encoding.GetEncoding (.NET has only the Unicode encodings, ASCII and Latin-1 built in), before
 			//anything reads ANSI text; ODInitialize.Initialize registers them again, which is harmless (S3b-3 of the .NET 10 plan).
 			System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);

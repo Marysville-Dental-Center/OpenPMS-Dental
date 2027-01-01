@@ -83,10 +83,10 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void InsuranceCheck_NoLongerSaysRecallSync() {
-			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(false,true,null,null,Rows(ScheduledActionEnum.RecallSync),false);
+			InsuranceCheckScheduleView insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(false,null,null,Rows(ScheduledActionEnum.RecallSync),false);
 			Assert.AreEqual("Open PMS does not run Ins Verify Batch itself. With the OpenPMS API as the eligibility clearinghouse, the API runs it.",
 				insuranceCheckScheduleView.Text);
-			insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,true,Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule),null,
+			insuranceCheckScheduleView=InsuranceCheckSchedule.GetView(true,Capabilities(InsuranceCheckSchedule.FeaturePracticeSchedule),null,
 				Rows(ScheduledActionEnum.InsVerifyBatch),false);
 			Assert.IsFalse(insuranceCheckScheduleView.Text.Contains("Recall Sync"),"Recall Sync's line is RecallSyncSchedule's");
 		}

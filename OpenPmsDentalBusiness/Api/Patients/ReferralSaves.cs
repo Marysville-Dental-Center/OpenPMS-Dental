@@ -75,7 +75,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>The referral changes places with the one before or after it on the patient's list; procNum: on the list of that procedure's referrals, 0 for all.
 		///</summary>
 		public static void MoveAttach(long refAttachNum,bool isUp,long procNum=0) {
-			PatientCalls.Post<JsonObject>(ApiOperations.MoveRefAttach,new MoveRefAttachRequest { Direction=isUp ? "Up" : "Down",ProcNum=SetupListCalls.ToKey(procNum) },"RefAttachNum",refAttachNum);
+			PatientCalls.Post<JsonObject>(ApiOperations.MoveRefAttach,new MoveRefAttachRequest { Direction=isUp ? "Up" : "Down",ProcNum=SetupListCalls.ToKey(procNum) },"RefAttachNum",refAttachNum,
+				isEachPressAnother:true);
 		}
 		#endregion A patient's referrals
 

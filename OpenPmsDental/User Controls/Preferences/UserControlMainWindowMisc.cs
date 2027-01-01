@@ -224,11 +224,15 @@ namespace OpenPmsDental {
 		}
 
 		public void FillSynced(){
-			//This will revert invalid Values back to the PrefVal if other prefs are updated before invalid Values are fixed
+			//What is mistyped stays to be corrected, and Save refuses it: the stored value would take its place without a word when another synced box changes.
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.SignalInactiveMinutes);
-			textSignalInactiveMinutes.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
+			if(textSignalInactiveMinutes.Text=="" || textSignalInactiveMinutes.IsValid()) {
+				textSignalInactiveMinutes.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
+			}
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ProcessSigsIntervalInSecs);
-			textProcessSigsIntervalInSecs.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
+			if(textProcessSigsIntervalInSecs.Text=="" || textProcessSigsIntervalInSecs.IsValid()) {
+				textProcessSigsIntervalInSecs.Value=PIn.Int(prefValSync.PrefVal);//0 shows as empty
+			}
 			//The reporting server is set in Report Setup, which can be opened from Preferences.
 			checkAuditTrailUseReportingServer.Visible=PrefC.GetString(PrefName.ReportingServerCompName)!="" || PrefC.GetString(PrefName.ReportingServerURI)!="";
 		}

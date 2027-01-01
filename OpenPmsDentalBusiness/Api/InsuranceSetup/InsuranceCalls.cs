@@ -98,23 +98,31 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>One of the area's saves. saved: what the program saves (a window's row, a list), with which its Idempotency-Key is kept while no answer came, so
 		///that Save pressed again does nothing twice. what: what a 412 calls it. funcReadETag: reads the ETag of what is saved, called unless the same save is sent
 		///again. isCreating: a new record: the key of a try without an answer goes with it, also when it was changed since. funcAsk: puts a question of the API to
-		///the user and returns the choice's value, null to stop. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
+		///the user and returns the choice's value, null to stop. funcToSend: called for a new request, never when one without an answer is sent again: gets the body, and of the last try of saved whose
+		///answer never came (null: none) the body as it was given then and as it was sent, and returns what is sent. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
 		public static T Save<T>(object saved,ApiOperation apiOperation,object? body,string what,Func<ApiQuestion,string?>? funcAsk=null,string pathName="",long key=0,
-			Func<string>? funcReadETag=null,bool isCreating=false,TimeSpan? timeout=null,string signature="") where T:class
+			Func<string>? funcReadETag=null,bool isCreating=false,TimeSpan? timeout=null,string signature="",Func<JsonObject,(JsonObject given,JsonObject sent)?,JsonObject>? funcToSend=null) where T:class
 		{
 			ApiSession apiSession=SetupListCalls.GetSession();
 			JsonObject? jsonObjectBody=body==null ? null : ToBody(body);
-			signature=apiOperation.OperationId+" "+ToText(key)+" "+(signature=="" ? jsonObjectBody?.ToJsonString() : signature);
+			string signatureStart=apiOperation.OperationId+" "+ToText(key)+" ";
+			signature=signatureStart+(signature=="" ? jsonObjectBody?.ToJsonString() : signature);
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
-				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
+				JsonObject jsonObjectToSend=jsonObjectBody??new JsonObject();
+				if(funcToSend!=null) {
+					//The signature of a save without one of its own is the body as it was given.
+					jsonObjectToSend=funcToSend(jsonObjectToSend,apiKeptSave==null || !apiKeptSave.Signature.StartsWith(signatureStart+"{",StringComparison.Ordinal) ? ((JsonObject given,JsonObject sent)?)null
+						: (JsonNode.Parse(apiKeptSave.Signature.Substring(signatureStart.Length))!.AsObject(),apiKeptSave.Body));
+				}
+				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectToSend,isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
 			return Send<T>(apiSession,saved,apiOperation,apiKeptSave,jsonObjectBody!=null,what,funcAsk,pathName,key,timeout);
 		}
 
 		///<summary>The kept save of an operation without a path, once more: the same request with its key.</summary>
-		internal static T SaveKept<T>(object saved,ApiOperation apiOperation,ApiKeptSave apiKeptSave,Func<ApiQuestion,string?>? funcAsk) where T:class {
-			return Send<T>(SetupListCalls.GetSession(),saved,apiOperation,apiKeptSave,true,"",funcAsk,"",0,null);
+		internal static T SaveKept<T>(object saved,ApiOperation apiOperation,ApiKeptSave apiKeptSave,Func<ApiQuestion,string?>? funcAsk,TimeSpan? timeout=null) where T:class {
+			return Send<T>(SetupListCalls.GetSession(),saved,apiOperation,apiKeptSave,true,"",funcAsk,"",0,timeout);
 		}
 
 		private static T Send<T>(ApiSession apiSession,object saved,ApiOperation apiOperation,ApiKeptSave apiKeptSave,bool hasBody,string what,Func<ApiQuestion,string?>? funcAsk,string pathName,long key,
@@ -210,12 +218,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>Runs a save whose callers know a refusal as an ApplicationException (a delete, a move, a combine). Its message has no name in it (a crash report
-		///and the logs write it); what staff read is GetUserText of it. The API away, or no permission, is a refusal too.</summary>
+		///and the logs write it); what staff read is GetUserText of it. The API away, or no permission, is a refusal too. What somebody else changed too is the window's to ask about.</summary>
 		public static T Refusing<T>(Func<T> funcSave) {
 			try {
 				return funcSave();
 			}
-			catch(ApiException ex) {
+			catch(ApiException ex) when(!(ex is Rows.ApiFieldsChangedException)) {
 				throw new ClaimsAreaFailedException(ClaimsAreaRouted.GetPlainText(ex),ex);
 			}
 		}

@@ -66,7 +66,8 @@ namespace OpenPmsDental {
 				if(IsUnsaved) {
 					GroupNotesApi.Create(ProcedureGroup,ListProcedures.Select(x => x.ProcNum).Distinct().ToList(),
 						ListProceduresOld.Where(x => !string.IsNullOrWhiteSpace(x.Note)).Select(x => x.ProcNum).Distinct().ToList(),//their notes are in it (GroupNoteL.Insert)
-						ProcedureGroup.IsLocked,procNoteSignature,procNoteSignature2,_apiSigners.Get(),_apiSigners.Get(2),ListProceduresOld.Select(x => x.ProcNum).Distinct().ToList());
+						ProcedureGroup.IsLocked,procNoteSignature,procNoteSignature2,_apiSigners.Get(),_apiSigners.Get(2),ListProceduresOld.Select(x => x.ProcNum).Distinct().ToList(),
+						ClaimsApiQuestionL.Ask);
 				}
 				else {
 					GroupNotesApi.Save(ProcedureGroup,GetGroupNoteSave(isTextChanged,isSigned,isSigned2,procNoteSignature,procNoteSignature2),

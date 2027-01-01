@@ -39,6 +39,20 @@ namespace OpenPmsDentalBusiness {
 			}
 			return textTidy;
 		}
+
+		///<summary>The list as typed with more codes at its end, tidied. A code that the list has, alone or inside a range, is not added again. Null when the list is refused, as by Tidy.</summary>
+		public static string? AddCodes(string? text,IEnumerable<string> enumerableProcCodes,out string error) {
+			string? textAll=Tidy(text,out error);
+			if(textAll==null) {
+				return null;
+			}
+			foreach(string procCode in enumerableProcCodes) {
+				if(!ProcCodeRanges.Parse(textAll).Contains(procCode)) {
+					textAll+=(textAll=="" ? "" : ",")+procCode;
+				}
+			}
+			return Tidy(textAll,out error);
+		}
 		#endregion Rules (no database)
 
 		///<summary>Every auto note's list, as stored.</summary>

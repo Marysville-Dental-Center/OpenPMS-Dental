@@ -170,6 +170,43 @@ namespace BPROCTests {
 			Assert.AreEqual(defOther.DefNum,Edit(form => Pick(form,"comboCustomTracking",defOther.ItemName)));
 		}
 
+		///<summary>Add Tracking Status from an ERA hands over the payer's remarks: they were cleared as the window opened, and the note was always blank.</summary>
+		[TestMethod]
+		[DataRow("45 - Charge exceeds the fee schedule\r\n96 - Non-covered charge")]
+		[DataRow("")]
+		public void ClaimTracking_ANewEntryKeepsTheNoteItWasOpenedWith(string noteText) {
+			(Def _,Def defOther)=MakeDefs(DefCat.ClaimCustomTracking);
+			(Patient _,Claim claim,long _,Procedure _)=MakeClaim();
+			OpenAndSave(() => new FormClaimCustomTrackingUpdate(claim,noteText),"FormClaimCustomTrackingUpdate_Load",form => {
+				Assert.AreEqual(noteText.Replace("\r",""),WindowRig.Get<Control>(form,"textNotes").Text.Replace("\r",""));
+				Pick(form,"comboCustomTracking",defOther.ItemName);
+			});
+			Assert.AreEqual(noteText.Replace("\r",""),Stored("Note","claimtracking","ClaimNum",claim.ClaimNum).Replace("\r",""));
+		}
+
+		///<summary>Remarks that are longer than the column are neither cut nor stored: Save says so, and the window stays open with the whole text.</summary>
+		[TestMethod]
+		public void ClaimTracking_ANoteThatIsTooLongIsRefusedWhole() {
+			(Def _,Def defOther)=MakeDefs(DefCat.ClaimCustomTracking);
+			(Patient _,Claim claim,long _,Procedure _)=MakeClaim();
+			string noteText=new string('x',70000);
+			DialogResult dialogResult=DialogResult.None;
+			string textAfter="";
+			List<string> listMessages=WindowRig.Run(() => {
+				using Form form=new FormClaimCustomTrackingUpdate(claim,noteText);
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Call(form,"FormClaimCustomTrackingUpdate_Load");
+				Pick(form,"comboCustomTracking",defOther.ItemName);
+				WindowRig.Call(form,"butSave_Click");
+				dialogResult=form.DialogResult;
+				textAfter=WindowRig.Get<Control>(form,"textNotes").Text;
+			});
+			Assert.AreEqual(1,listMessages.Count);
+			Assert.AreEqual(DialogResult.None,dialogResult);
+			Assert.AreEqual(noteText,textAfter);
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM claimtracking WHERE ClaimNum="+POut.Long(claim.ClaimNum)));
+		}
+
 		[TestMethod]
 		public void Clinic_KeepsItsHiddenProviderAndRegion() {
 			(Def defHidden,Def defOther)=MakeDefs(DefCat.Regions);
@@ -257,6 +294,9 @@ namespace BPROCTests {
 			OpenAndSave(() => new FormRecallTypeEdit { RecallTypeCur=recallType },"FormRecallTypeEdit_Load",form =>
 				Assert.AreEqual(defHidden.ItemName+HIDDEN,WindowRig.Get<Control>(form,"textRestrictToBlockouts").Text));
 			Assert.AreEqual(defHidden.DefNum.ToString(),DataCore.GetScalar("SELECT GROUP_CONCAT(DefNum) FROM deflink WHERE LinkType="+(int)DefLinkType.RecallType+" AND FKey="+POut.Long(recallType.RecallTypeNum)));
+			//and taken out by a window that knows only the definition, not the link's number
+			DefLinks.SetLinks(DefLinkType.RecallType,recallType.RecallTypeNum,new List<long>(),new List<DefLink> { new DefLink { DefNum=defHidden.DefNum } });
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM deflink WHERE LinkType="+(int)DefLinkType.RecallType+" AND FKey="+POut.Long(recallType.RecallTypeNum)));
 		}
 
 		///<summary>The picker shows the hidden one it was given, and no other hidden one.</summary>
@@ -422,6 +462,23 @@ namespace BPROCTests {
 				OpenAndSave(() => new FormReqFieldCondEdit { RequiredField_=requiredField,RequiredFieldName_=requiredFieldName,ListRequiredFieldConditions=listRequiredFieldConditions },"FormReqFieldCondEdit_Load",
 					form => StringAssert.Contains(ShownMulti(form,"listConditionValues"),HIDDEN));
 				Assert.AreEqual(numHidden+","+numOther,DataCore.GetScalar("SELECT GROUP_CONCAT(ConditionValue ORDER BY ConditionValue="+numOther+") FROM requiredfieldcondition WHERE RequiredFieldNum="
+					+POut.Long(requiredField.RequiredFieldNum)));
+			}
+		}
+
+		///<summary>A language that the practice's list doesn't have any more was not shown, and Save deleted its condition. Without any language in the list, the condition could not be opened at all.</summary>
+		[TestMethod]
+		public void RequiredFieldCondition_KeepsALanguageThatIsNotUsedAnyMore() {
+			foreach(string languages in new[] { "Sample language","" }) {
+				RequiredField requiredField=new RequiredField { FieldType=RequiredFieldType.PatientInfo,FieldName=RequiredFieldName.Address };
+				RequiredFields.Insert(requiredField);
+				List<RequiredFieldCondition> listRequiredFieldConditions=new[] { "Former language","Sample language" }.Select(x => new RequiredFieldCondition { RequiredFieldNum=requiredField.RequiredFieldNum,
+					ConditionType=RequiredFieldName.Language,Operator=ConditionOperator.Equals,ConditionValue=x }).ToList();
+				listRequiredFieldConditions.ForEach(x => RequiredFieldConditions.Insert(x));
+				RequiredFieldConditions.RefreshCache();
+				WithPrefs(() => OpenAndSave(() => new FormReqFieldCondEdit { RequiredField_=requiredField,RequiredFieldName_=RequiredFieldName.Language,ListRequiredFieldConditions=listRequiredFieldConditions },
+					"FormReqFieldCondEdit_Load",form => StringAssert.Contains(ShownMulti(form,"listConditionValues"),"Former language")),(PrefName.LanguagesUsedByPatients,languages));
+				Assert.AreEqual("Former language,Sample language",DataCore.GetScalar("SELECT GROUP_CONCAT(ConditionValue ORDER BY ConditionValue) FROM requiredfieldcondition WHERE RequiredFieldNum="
 					+POut.Long(requiredField.RequiredFieldNum)));
 			}
 		}

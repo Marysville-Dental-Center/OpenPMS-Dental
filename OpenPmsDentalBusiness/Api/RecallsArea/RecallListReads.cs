@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 1 to 3): the three tabs of the Recall List through the OpenPMS API: what each asks (listRecallList, listRecallReminders,
 // listReactivationList), and the answers for the tabs Reminders and Reactivations made into what the window draws from the database today. Facts come from the API; the words are made here.
-// Off in this build (ApiRouting.AreasReadInThisBuild).
+// By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -174,9 +174,9 @@ namespace OpenPmsDentalBusiness.Api.RecallsArea {
 		private static string GetReminderType(RecallReminder recallReminder) {
 			switch(recallReminder.Way) {
 				case "OnlineByItself":
-					return Lans.g(LAN_THIS,"Automatic Web Sched Recall");
+					return Lans.g(LAN_THIS,"Online Scheduling, Automatic");
 				case "OnlineByHand":
-					return Lans.g(LAN_THIS,"Manual Web Sched Recall");
+					return Lans.g(LAN_THIS,"Online Scheduling, Manual");
 			}
 			return Enum.TryParse(recallReminder.Mode,out CommItemMode commItemMode) && Enum.IsDefined(commItemMode) ? Lans.g(LAN_THIS,commItemMode.GetDescription()) : Lans.g(LAN_THIS,"UNKNOWN");
 		}

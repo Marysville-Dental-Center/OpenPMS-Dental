@@ -1,6 +1,6 @@
 # B-WIKI: Wiki (port note)
 
-**The wiki left the program on 2026-12-30** ([wiki-removal.md](../specs/wiki-removal.md)). This note says how it was built.
+**The wiki left the program on 2026-12-30, and its code on 2026-12-31** ([wiki-removal.md](../specs/wiki-removal.md)). This note says how it was built; the files and tests that it names are gone.
 
 Branch `port/b-wiki`, based on `m1/integration-a2-patch`. Backlog section: [port-backlog.md, B-WIKI](../specs/port-backlog.md). Sources: Open Dental's public release notes for [25.1](https://www.opendental.com/site/version25_1.html) and [25.2](https://www.opendental.com/site/version25_2.html), and the specs in [features-25.1.md](../specs/features-25.1.md) and [features-25.2.md](../specs/features-25.2.md). Nothing was decompiled or observed; no schema change, no fork migration step (the level range 2027001101-2027001199 is unused).
 

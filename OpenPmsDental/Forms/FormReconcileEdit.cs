@@ -368,6 +368,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(!textDate.IsValid() || !textStart.IsValid() || !textEnd.IsValid()) {//they are printed
+				MsgBox.Show(this,"Please fix data entry errors first.");
+				return;
+			}
 			PrintDocument printDocument=new PrintDocument();//TODO: Implement ODprintout pattern - MigraDoc
 			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.Of(PrintedKind.Reconcile))) {
 				return;//User cancelled.

@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>SEAT-DATE-3: the schema keyword naming the catalog's Type of an array field the form draws as a kind of its own
 		///("ProcedureCodeGroups").</summary>
 		public const string SettingTypeKeyword="x-opms-setting-type";
+		///<summary>The schema keyword naming the catalog's TextFormat of a text ("Color"; docs/specs/api-practice-settings.md, section 3.1).</summary>
+		public const string TextFormatKeyword="x-opms-text-format";
 		///<summary>SEAT-DATE-3: the value of SettingTypeKeyword for a ReferenceList entry.</summary>
 		public const string SettingTypeReferenceList="ReferenceList";
 		private readonly ApiSettingsEditor _apiSettingsEditor;
@@ -47,6 +49,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			bool canEdit=false;
 			int indexGroup=0;
 			foreach(string group in apiSettingsEditor.Groups) {
+				//What the user may not read is not in the answer: left out, and never sent (section 3.2).
+				List<ApiSettingRow> listRows=apiSettingsEditor.Rows.Where(x => x.Group==group && (x.ReadPermission=="" || funcIsAllowed(x.ReadPermission))).ToList();
+				if(listRows.Count==0) {
+					continue;
+				}
 				JsonObject jsonObjectTarget=jsonObjectProperties;
 				JsonObject jsonObjectValueTarget=Value;
 				string prefix="";
@@ -61,7 +68,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					jsonObjectValueTarget=jsonObjectGroupValue;
 					prefix=nameGroup+".";
 				}
-				foreach(ApiSettingRow apiSettingRow in apiSettingsEditor.Rows.Where(x => x.Group==group)) {
+				foreach(ApiSettingRow apiSettingRow in listRows) {
 					string name=GetPropertyName(apiSettingRow.Key);
 					if(jsonObjectTarget.ContainsKey(name) || name=="DateTimeModified") {
 						name=apiSettingRow.Key.Replace('.','_');
@@ -134,6 +141,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					if(apiSettingRow.MaxLength!=null) {
 						jsonObjectField["maxLength"]=apiSettingRow.MaxLength.Value;
 					}
+					if(apiSettingRow.Kind==ApiSettingKind.Color) {
+						jsonObjectField[TextFormatKeyword]=ApiSettingColor.FormatName;
+					}
 					break;
 				case "TextList":
 					jsonObjectField["type"]="array";
@@ -188,7 +198,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				description=(description=="" ? "" : description+" ")+ApiSettingsEditor.ReasonUnknown;
 			}
 			else if(!isAllowed) {
-				description=(description=="" ? "" : description+" ")+"Changing it needs the permission "+GetPermissionText(apiSettingRow.Permission)+".";
+				description=(description=="" ? "" : description+" ")+ApiSettingsEditor.GetPermissionReason(apiSettingRow.Permission);
 			}
 			if(description!="") {
 				jsonObjectField["description"]=description;
@@ -202,6 +212,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The catalog row a field of the form shows (by its path), or null for a field the catalog did not make (DateTimeModified).</summary>
 		public ApiSettingRow? GetRow(WorkflowField workflowField) {
 			return _dictPathKeys.TryGetValue(workflowField.Path,out string? key) ? _apiSettingsEditor.FindRow(key) : null;
+		}
+
+		///<summary>The default of a field's entry as staff read it, "" for none.</summary>
+		public string GetDefaultText(WorkflowField workflowField) {
+			ApiSettingRow? apiSettingRow=GetRow(workflowField);
+			return apiSettingRow==null ? "" : _apiSettingsEditor.GetDefaultText(apiSettingRow);
 		}
 
 		///<summary>SEAT-DATE-3: a ReferenceList field's records by their names, as listed ("Carrier 12" for one this computer does not have).</summary>
@@ -233,13 +249,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			workflowField.ListNums=_apiSettingsEditor.GetSelectedNums(apiSettingRow.Key);
 			workflowField.IsChanged=true;
 			return true;
-		}
-
-		private static string GetPermissionText(string name) {
-			if(!WorkflowAccess.TryGetPermission(name,out EnumPermType enumPermType)) {
-				return ApiTransport.CleanText(name,100);
-			}
-			return GroupPermissions.GetDesc(enumPermType);
 		}
 
 		private static JsonNode Nullable(string type,bool isNullable) {

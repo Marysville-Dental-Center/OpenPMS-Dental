@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 		///<summary>Used when printing ERAs to speed up the printing of the EraClaimsPaid grid.</summary>
 		private int _idxPreClaimPaidPrinted=0;
 		private bool _isPrinting=false;
+		///<summary>A page could not be drawn, which the user was told, and the print was cancelled: the printer has no error then.</summary>
+		private bool _isPageRefused=false;
 		///<summary>If not a batch, then there will just be one sheet in the list.</summary>
 		private List<Sheet> _listSheets;
 		private MedLab _medLab;
@@ -66,7 +68,7 @@ namespace OpenPmsDental {
 
 		#region Public Methods - Print
 		///<summary>If printing a statement, use the polymorphism that takes a DataSet otherwise this method will make another call to the db.</summary>
-		public void Print(Sheet sheet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode=false) {
+		public bool Print(Sheet sheet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode=false) {
 			if(sheet.SheetType==SheetTypeEnum.Statement && stmt!=null) {
 				//This should never get hit.  This line of code is here just in case I forgot to update a random spot in our code.
 				//Worst case scenario we will end up calling the database a few extra times for the same data set.
@@ -81,30 +83,32 @@ namespace OpenPmsDental {
 					_dataSet=AccountModules.GetAccount(stmt.PatNum,stmt,doShowHiddenPaySplits:stmt.IsReceipt);
 				}
 			}
-			Print(sheet,_dataSet,copies,isRxControlled,stmt,medLab,isPrintDocument,isPreviewMode);
+			return Print(sheet,_dataSet,copies,isRxControlled,stmt,medLab,isPrintDocument,isPreviewMode);
 		}
 
-		///<Summary>DataSet should be prefilled with AccountModules.GetAccount() before calling this method if printing a statement.  Returns null if document failed to print.</Summary>
-		public void Print(Sheet sheet,DataSet dataSet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,
+		///<Summary>DataSet should be prefilled with AccountModules.GetAccount() before calling this method if printing a statement.  False when nothing came out: also when the user cancelled the choice of the printer or closed the preview.</Summary>
+		public bool Print(Sheet sheet,DataSet dataSet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,
 			bool isPrintDocument=true,bool isPreviewMode=false)
 		{
 			try {
 				//If we were unable to create the printdocument this will throw an exception.
-				TryPrint(sheet,dataSet,copies,isRxControlled,stmt,medLab,isPrintDocument,isPreviewMode);
+				return TryPrint(sheet,dataSet,copies,isRxControlled,stmt,medLab,isPrintDocument,isPreviewMode);
 			}
 			catch(InvalidPrinterException ex) {//Dont catch other exceptions so that customer calls and we can be aware.
 				ex.DoNothing();//Error msg shown, see TryPrint(...)
+				return false;
 			}
 		}
 
-		///<summary>Surround with try/catch.</summary>
-		public void PrintBatch(List<Sheet> sheetBatch){
+		///<summary>Surround with try/catch. False when nothing came out, as Print.</summary>
+		public bool PrintBatch(List<Sheet> sheetBatch){
 			//currently no validation for parameters in a batch because of the way it was created.
 			//could validate field names here later.
 			_listSheets=sheetBatch;
 			_sheetsPrinted=0;
 			_pagesPrinted=0;
 			_yPosPrint=0;
+			_isPageRefused=false;
 			PrintSituation sit=PrintSituation.Default;
 			switch(sheetBatch[0].SheetType){
 				case SheetTypeEnum.LabelPatient:
@@ -139,7 +143,7 @@ namespace OpenPmsDental {
 				}
 				margins=new Margins(0,0,0,0);
 			}
-			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
+			bool isPrinted=PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
 				PrintedItem.OfRecord(PrintedKind.SheetBatch,sheetBatch[0].SheetDefNum,name:sheetBatch[0].Description),
 				margins,
 				pageCount,
@@ -147,10 +151,11 @@ namespace OpenPmsDental {
 				PrintoutOrigin.AtMargin,
 				(sheetBatch[0].IsLandscape?PrintoutOrientation.Landscape:PrintoutOrientation.Portrait)
 			);
+			return isPrinted && !_isPageRefused;
 		}
 
 		///<summary>Performs validation on each Rx before printing.  If one of the given Rx does not pass validation, then the entire batch is aborted, because it is easy for user to fix errors.</summary>
-		///<summary>False when nothing was printed, and why was shown: the layout has no room for one, a prescription lacks information, or a sheet could not be filled.</summary>
+		///<summary>False when nothing was printed: the layout has no room for one, a prescription lacks information, a sheet could not be filled, the printer took nothing, or the user cancelled.</summary>
 		public bool PrintMultiRx(List<RxPat> listRxs) {
 			SheetDef sheetDef=SheetDefs.GetInternalOrCustom(SheetInternalType.RxMulti);
 			List<int> rxSheetCountList=GetSheetRxCount(sheetDef);//gets the number of rx available in the sheet
@@ -191,11 +196,10 @@ namespace OpenPmsDental {
 				}
 				batchRxList.Add(sheet);
 			}
-			PrintBatch(batchRxList);
-			return true;
+			return PrintBatch(batchRxList);
 		}
 
-		///<summary>Performs validation on the given Rx before printing.  Returns false if validation failed.</summary>
+		///<summary>Performs validation on the given Rx before printing.  Returns false if validation failed, or nothing came out of the printer (Print): then it does not count as printed.</summary>
 		public bool PrintRx(Sheet sheet,RxPat rx){
 			string validationErrors=SheetPrinting.ValidateRxForSheet(rx);
 			if(validationErrors!="" && IsRemotePrintingJob) {
@@ -205,8 +209,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g("Sheets","Cannot print until missing info is fixed: ")+validationErrors);
 				return false;
 			}
-			Print(sheet,1,rx.IsControlled);
-			return true;
+			return Print(sheet,1,rx.IsControlled);
 		}
 
 		///<summary>Draws the first page of the passed in Sheet for the passed in Graphics.</summary>
@@ -219,13 +222,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary></summary>
-		public void TryPrint(Sheet sheet, DataSet dataSet, int copies=1, bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode = false) {
+		public bool TryPrint(Sheet sheet, DataSet dataSet, int copies=1, bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode = false) {
 			_dataSet=dataSet;
 			//parameter null check moved to SheetFiller.
 			//could validate field names here later.
 			_stmt=stmt;
 			_medLab=medLab;
 			_isPrinting=true;
+			_isPageRefused=false;
 			_sheetsPrinted=0;
 			_yPosPrint=0;// _printMargin.Top;
 			PaperSize paperSize=null;//Default for ODprintout.
@@ -264,21 +268,7 @@ namespace OpenPmsDental {
 					sit=PrintSituation.TPPerio;
 					break;
 			}
-			Sheets.SetPageMargin(sheet,_printMargin);
-			foreach(SheetField field in sheet.SheetFields) {//validate all signatures before modifying any of the text fields.
-				if(!field.FieldType.In(SheetFieldType.SigBox,SheetFieldType.SigBoxPractice)) {
-					continue;
-				}
-				field.SigKey=Sheets.GetSignatureKey(sheet);
-			}
-			if(stmt!=null) {//Because most of the time statements do not display the Fill Sheet window, so there is no opportunity to select a combobox.
-				SheetUtil.SetDefaultValueForComboBoxes(sheet);
-			}
-			SheetUtil.CalculateHeights(sheet,_dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,isPrintingOnly:true);
-			_listSheets=new List<Sheet>();
-			for(int i=0;i<copies;i++) {
-				_listSheets.Add(sheet.Copy());
-			}
+			LayOut(sheet,copies);
 			if(ODBuild.IsDebug()) {
 				isPreviewMode=true;
 			}
@@ -290,7 +280,7 @@ namespace OpenPmsDental {
 			}
 			ODprintout.InvalidMinDefaultPageWidth=0;
 			ODprintout.InvalidMinDefaultPageHeight=-1;//Disable page height test.
-			PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
+			bool isPrinted=PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
 				IsPrintEntered ? null : PrintedItemOverride??PrintedItem.OfSheet(sheet),
 				printSituation:sit,
 				margins:new Margins(0,0,0,0),
@@ -305,10 +295,30 @@ namespace OpenPmsDental {
 			_isPrinting=false;
 			//This seems wrong:
 			GC.Collect();//We are done with printing so we can forcefully clean up all the objects and controls that were used in printing.
+			return isPrinted && !_isPageRefused;
 		}
 		#endregion Public Methods - Print
 
 		#region Private Methods
+		///<summary>What comes before the first page: the pages are drawn from the copies made here.</summary>
+		private void LayOut(Sheet sheet,int copies) {
+			Sheets.SetPageMargin(sheet,_printMargin);
+			foreach(SheetField field in sheet.SheetFields) {//validate all signatures before modifying any of the text fields.
+				if(!field.FieldType.In(SheetFieldType.SigBox,SheetFieldType.SigBoxPractice)) {
+					continue;
+				}
+				field.SigKey=Sheets.GetSignatureKey(sheet);
+			}
+			if(_stmt!=null) {//Because most of the time statements do not display the Fill Sheet window, so there is no opportunity to select a combobox.
+				SheetUtil.SetDefaultValueForComboBoxes(sheet);
+			}
+			SheetUtil.CalculateHeights(sheet,_dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,isPrintingOnly:true);
+			_listSheets=new List<Sheet>();
+			for(int i=0;i<copies;i++) {
+				_listSheets.Add(sheet.Copy());
+			}
+		}
+
 		///<summary>Returns a list of the integer values corresponding to the Rx multi defs (1 through 6) found on the MultiRx sheet.
 		///An rx is considered valid if it has ProvNameFL,PatNameFL,PatBirthdate, and Drug</summary>
 		private List<int> GetSheetRxCount(SheetDef sheetDef) {
@@ -446,12 +456,8 @@ namespace OpenPmsDental {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-						sheetDrawingJob.DrawFieldImage(field,g,gx);
-						break;
 					case SheetFieldType.PatImage:
-						using(SheetPictures.UsePatImages(parentSheet??sheet)) {
-							sheetDrawingJob.DrawFieldImage(field,g,gx);
-						}
+						sheetDrawingJob.DrawFieldPicture(field,parentSheet??sheet,g,gx);
 						break;
 					case SheetFieldType.Drawing:
 						sheetDrawingJob.DrawFieldDrawing(field,g,gx);
@@ -515,6 +521,7 @@ namespace OpenPmsDental {
 				//Cancel the print job because there is a static image on this sheet which is to big for the printer to handle.
 				MessageBox.Show(ex.Message);//Custom message that is already translated.
 				e.Cancel=true;
+				_isPageRefused=true;
 				return;
 			}
 			OpenPmsDentalBusiness.SheetDrawingJob.DrawHeader(sheet,g,null,_pagesPrinted,_yPosPrint);

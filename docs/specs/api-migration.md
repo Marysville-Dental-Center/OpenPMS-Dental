@@ -1,7 +1,9 @@
 # The rest of the program onto the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-22): **started**; this plan is written, no area of it is built. The owner, 2026-12-22: "Start the full API migration. work with
-the api-service-impl session. parallelize work as much as you can" ([owner-questions.md](../decisions/owner-questions.md#the-full-api-migration-2026-12-22)).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: **carried out.** Every area of it is saved and read through the OpenPMS API since version 1.0; what is left out stands with each area. This is the plan as it was written on 2026-12-22. The owner, 2026-12-22: "Start the full API migration", together with
+the work on the API itself and in parallel as far as possible ([owner-questions.md](../decisions/owner-questions.md#the-full-api-migration-2026-12-22)).
 It carries out sections 5 and 8 of the [API mode's design](openpms-api-mode.md) ("Table moves"). Nothing here is deployed or released by itself.
 
 ## 1. The end

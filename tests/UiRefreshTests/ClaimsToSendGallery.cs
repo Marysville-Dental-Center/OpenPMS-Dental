@@ -49,6 +49,28 @@ namespace UiRefreshTests {
 			});
 		}
 
+		///<summary>The window in which passwords are typed again (SetupListsL.TypeAgain): one, two of a program link, and a sign-in. Opt-in: OPMS_TYPEAGAIN_GALLERY names the folder.</summary>
+		[TestMethod]
+		public void Gallery_TypeAgain_At100And150() {
+			string? folder=Environment.GetEnvironmentVariable("OPMS_TYPEAGAIN_GALLERY");
+			if(string.IsNullOrEmpty(folder)) {
+				Assert.Inconclusive("Opt-in: OPMS_TYPEAGAIN_GALLERY names the folder.");
+			}
+			Directory.CreateDirectory(folder!);
+			StaRunner.Run(() => {
+				NoDatabaseGuard.Install();
+				AssertDrawsWpf();
+				const string TEXT="The address of a server is changed. The stored password is not sent to another server by itself: please type it again. It may be the same one.";
+				foreach(float scale in new[] { 1f,1.5f }) {
+					string suffix=scale==1f ? "-100.png" : "-150.png";
+					Render(Prepare(new InputBox(SetupListsL.MakeTypeAgainParams(TEXT,new[] { ("Password",true) },new[] { "" }))),Path.Combine(folder!,"type-again-one"+suffix),scale);
+					Render(Prepare(new InputBox(SetupListsL.MakeTypeAgainParams(TEXT,new[] { ("SFTP password (practice)",true),("SFTP password (North)",true) },new[] { "","" }))),
+						Path.Combine(folder!,"type-again-two"+suffix),scale);
+					Render(Prepare(new InputBox(SetupListsL.MakeTypeAgainParams(TEXT,new[] { ("User Name",false),("Password",true) },new[] { "","" }))),Path.Combine(folder!,"type-again-sign-in"+suffix),scale);
+				}
+			});
+		}
+
 		///<summary>The InputBox as its Load lays it out (AddInputControls, the labels and controls in its grid, its size), without its frame.</summary>
 		private static InputBox Prepare(InputBox inputBox) {
 			typeof(InputBox).GetMethod("AddInputControls",FLAGS)!.Invoke(inputBox,null);

@@ -58,6 +58,9 @@ namespace OpenPmsApi.Tests {
 				channel=JsonSerializer.Deserialize<RetryClearinghouseDeliveryRequest>(recordedRequest.Body,ApiJson.Options)?.Channel??"";
 			}
 			List<ClearinghouseDeliveryPart> listPartsFailed=clearinghouseDelivery.Parts.Where(x => x.State=="Failed").ToList();
+			if(HashSetDeliveryNumsIncomplete.Contains(deliveryNum)) {
+				return FakeApiServer.ProblemWithDetail(409,"attachments_incomplete",TITLE_INCOMPLETE,DETAIL_INCOMPLETE);
+			}
 			if(listPartsFailed.Count==0) {
 				return FakeApiServer.Problem(409,"not_failed","This delivery has no failed part to retry.");
 			}

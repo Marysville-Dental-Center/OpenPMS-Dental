@@ -20,6 +20,7 @@ namespace ImagingDeviceManager.Imaging {
 		private readonly int _maxSignificantValue;
 		///<summary>Rows top to bottom; a row stays null until a strip covers it.</summary>
 		private readonly List<ushort[]> _listRows=new List<ushort[]>();
+		private readonly RowCoverage _rowCoverage;
 
 		///<summary>width and height come from TW_IMAGEINFO; height is -1 (or 0) when the source does not know it in advance. significantBits:
 		///the depth in effect, 16 or 14 (or 9 to 16); a value outside counts as 16.</summary>
@@ -28,6 +29,7 @@ namespace ImagingDeviceManager.Imaging {
 				throw new ImagingDeviceException("The device reported an image width of "+width+".",EZTwainErrorCode.EZTEC_BAD_MEMXFER);
 			}
 			_width=width;
+			_rowCoverage=new RowCoverage(width);
 			_heightExpected=height;
 			_isBigEndian=isBigEndian;
 			SignificantBits=significantBits>8 && significantBits<=16 ? significantBits : 16;
@@ -45,6 +47,15 @@ namespace ImagingDeviceManager.Imaging {
 		public int MaxSignificantValue => _maxSignificantValue;
 		///<summary>Samples received so far whose value is above MaxSignificantValue (kept as delivered): not right-justified in SignificantBits.</summary>
 		public long CountAboveSignificantBits { get; private set; }
+		///<summary>Anything of the image came.</summary>
+		public bool IsAnythingReceived => _rowCoverage.IsAny;
+		///<summary>Set before Build: the source broke the image off.</summary>
+		public bool IsBrokenOff { get; set; }
+		///<summary>After Build: the rows that did not come whole although the source said that the image was done, or null. They hold
+		///MissingRowsPattern.</summary>
+		public ImageMissingRows MissingRows { get; private set; }
+		///<summary>A source that did not say the height sent more rows than ImageSizeLimit takes: why the image is refused, else null.</summary>
+		public string SizeProblem { get; private set; }
 
 		///<summary>Copies one strip out of the transfer buffer. bufferLength is the size of the buffer at pBuffer.</summary>
 		public void AddStrip(IntPtr pBuffer,int bufferLength,TW_IMAGEMEMXFER strip) {
@@ -68,16 +79,22 @@ namespace ImagingDeviceManager.Imaging {
 			byte[] bytesRow=new byte[bytesToCopy];
 			for(long r=0;r<strip.Rows;r++) {
 				long srcOffset=r*bytesPerRow;
-				if(srcOffset+bytesToCopy>bufferLength) {
-					break;//The source claimed more rows than fit in the buffer.
-				}
 				long y=yOffset+r;
-				if((_heightExpected>0 && y>=_heightExpected) || y>int.MaxValue-1) {
+				if(_heightExpected>0 && y>=_heightExpected) {
 					break;
 				}
-				Marshal.Copy(new IntPtr(pBuffer.ToInt64()+srcOffset),bytesRow,0,(int)bytesToCopy);
+				if(y>=ImageSizeLimit.GetMaxRows(_width*2)) {
+					SizeProblem=ImageSizeLimit.GetTooManyRowsProblem(ImageSizeLimit.GetMaxRows(_width*2));
+					break;
+				}
+				//Rows that do not fit in the buffer, or that the source did not write, did not come (the image is then incomplete, never thrown away).
+				int columnsRead=RowCoverage.ReadStrip(pBuffer,bufferLength,strip.BytesWritten,srcOffset,(int)bytesToCopy,bytesRow,0)/2;
+				if(columnsRead==0) {
+					break;
+				}
+				_rowCoverage.Add((int)y,(int)xOffset,columnsRead);
 				ushort[] row=GetRow((int)y);
-				for(long x=0;x<columns;x++) {
+				for(long x=0;x<columnsRead;x++) {
 					byte b0=bytesRow[x*2];
 					byte b1=bytesRow[x*2+1];
 					ushort sample=_isBigEndian ? (ushort)((b0<<8)|b1) : (ushort)(b0|(b1<<8));
@@ -102,7 +119,7 @@ namespace ImagingDeviceManager.Imaging {
 		///<summary>The image height: the expected one, or the rows received when it was unknown.</summary>
 		public int Height => _heightExpected>0 ? _heightExpected : _listRows.Count;
 
-		///<summary>Width*Height samples, rows top to bottom; rows no strip covered are 0. Throws if no rows were received.</summary>
+		///<summary>Width*Height samples, rows top to bottom; what no strip brought is striped (MissingRows). Throws if no rows were received.</summary>
 		public ushort[] Build() {
 			int height=Height;
 			if(height<=0 || _listRows.Count==0) {
@@ -114,7 +131,38 @@ namespace ImagingDeviceManager.Imaging {
 					Array.Copy(_listRows[y],0,samples,(long)y*_width,_width);
 				}
 			}
+			MissingRows=_rowCoverage.GetMissing(height,IsBrokenOff && _heightExpected<=0);
+			if(MissingRows!=null) {
+				FillMissing(samples);
+			}
 			return samples;
+		}
+
+		///<summary>Stripes of the median of what came, and 0, in place of what did not: both stay inside the range of the image, so the window
+		///made from the samples shows the part that is there as it would without them.</summary>
+		private void FillMissing(ushort[] samples) {
+			int[] arrayCounts=new int[65536];
+			long count=0;
+			foreach(ushort sample in samples) {
+				if(sample>0) {
+					arrayCounts[sample]++;
+					count++;
+				}
+			}
+			int median=count==0 ? _maxSignificantValue/2 : 0;
+			for(long sum=0;count>0 && sum*2<count;) {
+				median++;
+				sum+=arrayCounts[median];
+			}
+			foreach(ImageRowRange range in MissingRows.ListRanges) {
+				for(int y=range.First;y<=range.Last;y++) {
+					for(int x=0;x<_width;x++) {
+						if(!_rowCoverage.HasUnit(y,x)) {
+							samples[(long)y*_width+x]=(ushort)(MissingRowsPattern.IsStripe(x,y) ? median : 0);
+						}
+					}
+				}
+			}
 		}
 
 		///<summary>The raw samples of a 16-bit grayscale DIB, rows top to bottom, without the shift the scan path applies. Only for a source

@@ -1,7 +1,9 @@
-# Port note: MA-ROUTE-1, part 1 of the setup lists through the OpenPMS API, switched off
+# Port note: MA-ROUTE-1, part 1 of the setup lists through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-setup-lists-1.md](../specs/api-setup-lists-1.md) (sections 5 and 7), on the adapter of [API-ROWS](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `940405e`.
-**The program is unchanged:** `ApiArea.SetupLists` is in no release (`ApiRouting.AreasInThisBuild`), so every save below still runs the program's own code.
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.SetupLists` was in no release yet (`ApiRouting.AreasInThisBuild`), so every save below still ran the program's own code.
 
 ## Tables and saves
 
@@ -122,6 +124,21 @@ The service also takes the preferences of a program link's window with the link 
 The bugs of the designs' section 9 ([part 1](../specs/api-setup-lists-1.md#9-bugs-found), [part 2](../specs/api-setup-lists-2.md#9-bugs-found)) that are fixed in the program too are no difference, nor are the owner's answers it has already
 ([RULES-B](RULES-B.md)). Not differences either: a letter merge keeps the rows of its fields while their order allows it; definitions, display fields and patient fields are signalled by the API and by the
 program, whose other areas still write some of them, and a list signalled twice is only read twice; no window changes a chart view's Orion statuses. The wiki stays as it is until the new one ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)).
+
+## Passwords typed again at a save
+
+The OpenPMS API can ask for a stored password before it saves (409 `secret_needed_again`). One answer names every password that the save needs.
+
+| Save | Named as | The window |
+|---|---|---|
+| `saveProgramLink` | `Secrets.<setting>`; for a clinic `Secrets.<setting>.<ClinicNum>`, split at the last dot when only digits follow | asks for each, with the clinic's name |
+| `updateEmailAddress` | `Password` | asks |
+| `saveHL7Def` | `SftpPassword` | asks |
+| `savePreferences` | `EbillSignIns` | Electronic Billing asks for the sign-in of each account |
+| `saveProgramLink` | 409 `confirm_required`, reason `users_type_again`, with `count` | a question with the number of users; Yes sends `Confirm` |
+
+The same save is sent again with what was typed (`SecretsAgain.Save`). A password typed there is kept in memory until the save is answered, and is in no log, message or file. Cancel leaves the window open and nothing saved. A stored password of a user that is
+empty counts as none.
 
 ## Before the area is switched on
 

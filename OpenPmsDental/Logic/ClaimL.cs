@@ -31,13 +31,13 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>CH-AUTO-3 (docs/specs/clearinghouse-automation-program.md, part D): when the OpenPMS API is set up, the new claim carries its
+		///<summary>CH-AUTO-3 (docs/specs/clearinghouse-automation-program.md, part D): the new claim carries its
 		///procedures' completed attachments (ProcedureAttachmentsClaim.CopyToClaim: the images as claim attachments, the narratives as its narrative),
 		///read in a progress window. A preauthorization carries nothing. The API not serving them or not answering leaves the claim as made; a failure
 		///here never undoes the claim. Shows nothing itself: returns what was not carried, for NoteAttachments.</summary>
 		private static ProcedureAttachmentsCopy CopyProcedureAttachments(Claim claim) {
 			ProcedureAttachmentsCopy procedureAttachmentsCopy=new ProcedureAttachmentsCopy();
-			if(claim==null || claim.ClaimNum==0 || claim.ClaimType=="PreAuth" || ApiConnection.GetAddress()==null) {
+			if(claim==null || claim.ClaimNum==0 || claim.ClaimType=="PreAuth") {
 				return procedureAttachmentsCopy;
 			}
 			ProcedureAttachmentsClient procedureAttachmentsClient=new ProcedureAttachmentsClient(ApiConnection.GetSession);
@@ -114,10 +114,23 @@ namespace OpenPmsDental {
 			//Create CreateClaimItem objects from the data rows so that we have deep copied and strongly typed objects to work with in other methods.
 			return listDataRows.Select(x => new CreateClaimItem() {
 				ProcNum=PIn.Long(x["ProcNum"].ToString()),
+				PatNum=dataTable.Columns.Contains("PatNum") ? PIn.Long(x["PatNum"].ToString()) : 0,
 				ProcNumLab=PIn.Long(x["ProcNumLab"].ToString()),
 				ChargesDouble=PIn.Double(x["chargesDouble"].ToString()),
 				IsSelected=hasSelections,
 			}).ToList();
+		}
+
+		///<summary>True, having said so with the patient's name, when a procedure that was chosen is another patient's: an account can show the entries of a whole family. Nothing is asked or sent then. The
+		///OpenPMS API refuses such a claim too, but names the procedure by its number.</summary>
+		public static bool IsOfOtherPatient(CreateClaimDataWrapper createClaimDataWrapper,Patient patient,List<CreateClaimItem> listCreateClaimItems,bool isVerbose=true) {
+			if(!listCreateClaimItems.Exists(x => x.IsSelected && x.ProcNum!=0 && x.PatNum!=0 && x.PatNum!=patient.PatNum)) {
+				return false;
+			}
+			LogClaimError(createClaimDataWrapper,Lan.g("ContrAccount","These procedures are not all")+" "+patient.GetNameFL()+"'s. "
+				+Lan.g("ContrAccount","Choose only theirs, or choose the other patient first."),isVerbose);
+			createClaimDataWrapper.ShouldRefresh=false;
+			return true;
 		}
 
 		/// <summary> Block users from creating claims when a selected procedure is associated with duplicate claimprocs. A 
@@ -179,6 +192,9 @@ namespace OpenPmsDental {
 				createClaimDataWrapper.ShouldRefresh=false;
 				return createClaimDataWrapper;
 			}
+			if(IsOfOtherPatient(createClaimDataWrapper,patient,listCreateClaimItems,isVerbose)) {
+				return createClaimDataWrapper;
+			}
 			if(!CheckClearinghouseDefaults()) {
 				createClaimDataWrapper.ShouldRefresh=false;
 				createClaimDataWrapper.HasError=true;
@@ -219,7 +235,8 @@ namespace OpenPmsDental {
 					int ordinalSec=PatPlans.GetOrdinal(PriSecMed.Secondary,createClaimDataWrapper.CreateClaimData_.ListPatPlans
 						,createClaimDataWrapper.CreateClaimData_.ListInsPlans,createClaimDataWrapper.CreateClaimData_.ListInsSubs);
 					if(ordinal==0) { //No primary dental plan. Must be a medical plan. Use the first medical plan instead.
-						ordinal=1;
+						ordinal=PatPlans.GetOrdinal(PriSecMed.Medical,createClaimDataWrapper.CreateClaimData_.ListPatPlans
+							,createClaimDataWrapper.CreateClaimData_.ListInsPlans,createClaimDataWrapper.CreateClaimData_.ListInsSubs);
 					}
 					insSub=InsSubs.GetSub(PatPlans.GetInsSubNum(createClaimDataWrapper.CreateClaimData_.ListPatPlans,ordinal),createClaimDataWrapper.CreateClaimData_.ListInsSubs);
 					InsSub insSubSec=null;
@@ -865,7 +882,7 @@ namespace OpenPmsDental {
 		///<summary>Open Dental 25.2: a preauthorization takes the EOBs attached to it (eobattach.ClaimNumPreAuth) with it when it is deleted, files and
 		///rows, so none is left behind. Call it right after a window's own delete confirmation and before any claimproc or the claim itself is deleted.
 		///Returns true at once for any other claim and for a preauthorization with no EOBs. Otherwise it needs ImageDelete for the date of the oldest
-		///EOB, asks a second confirmation that names how many EOBs there are, and deletes them. Returns false when the claim must not be deleted:
+		///EOB, asks a second confirmation that names how many EOBs there are, and deletes them (or leaves that to the OpenPMS API's delete of the claim). Returns false when the claim must not be deleted:
 		///ImageDelete is missing or the EOBs could not be deleted (each with a message), or the user cancelled. Same checks and messages as the Delete button of FormClaimEdit (which asks for ImageDelete before its own confirmation), translated under
 		///FormClaimEdit so they read the same everywhere.</summary>
 		public static bool TryDeletePreAuthEobs(Claim claim) {
@@ -891,6 +908,9 @@ namespace OpenPmsDental {
 				return false;
 			}
 			try {
+				if(ClaimsLeftoversRouted.AreEobsDeletedWithClaim(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed())) {
+					return true;
+				}
 				ImageStore.DeleteEobAttachesForPreAuth(claim.ClaimNum);//Logs ImageDelete with "Preauth EOB" for each.
 			}
 			catch(Exception ex) {
@@ -1217,7 +1237,7 @@ namespace OpenPmsDental {
 			if(!LegacySendL.CanSendOrPrint(listClaimNums,out listClaimNumsConfirmed,isOthersStay)) {//LEGACY-SEND: being sent, or nobody knows whether it went
 				return false;
 			}
-			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
+			if(listClaimNums.Count==0) {
 				return true;
 			}
 			List<Etrans> listEtrans=ReadBehind(() => {
@@ -1456,6 +1476,34 @@ namespace OpenPmsDental {
 			Claim claim=Claims.GetClaim(claimSendQueueItem.ClaimNum);
 			return (claim.ClinicNum,claim.MedType);
 		}
+
+		#region DentalXChange attachments
+		///<summary>The clearinghouse of the claim, for the menus of the attachments. Null: there is none, or the claim, its plan or its carrier is not found, or the carrier has no electronic ID.</summary>
+		public static Clearinghouse GetClearinghouseOrNull(Claim claim) {
+			if(claim==null) {//deleted on another computer
+				return null;
+			}
+			try {
+				return ClaimConnect.GetClearingHouseForClaim(claim);
+			}
+			catch(ODException) {//the claim has nothing to send attachments with
+				return null;
+			}
+		}
+
+		///<summary>For the windows of the attachments. False after a message: the claim cannot be used with DentalXChange.</summary>
+		public static bool TryGetClearinghouse(Form form,Claim claim,out Clearinghouse clearinghouse) {
+			clearinghouse=null;
+			try {
+				clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
+				return true;
+			}
+			catch(ODException ex) {
+				MessageBox.Show(form,Lan.g("ClaimL","This claim cannot be used with DentalXChange:")+"\r\n"+ex.Message);
+				return false;
+			}
+		}
+		#endregion DentalXChange attachments
 
 		#region XConnect claim validation (Open Dental 25.2)
 		///<summary>Validates one claim with XConnect, using the claim's clinic-level clearinghouse. Never throws: problems loading the claim or
@@ -1871,6 +1919,8 @@ namespace OpenPmsDental {
 	public class CreateClaimItem {
 		///<summary>A value greater than 0 will indicate that this item represents a procedure.</summary>
 		public long ProcNum;
+		///<summary>Whose entry it is; 0 when that is not known.</summary>
+		public long PatNum;
 		///<summary>A value greater than 0 will indicate that this item represents a lab. Currently only used by Canadians.</summary>
 		public long ProcNumLab;
 		///<summary>The charge associated to this item. Typically represents a procedure fee.</summary>

@@ -1,5 +1,5 @@
 ﻿// UPDATE-API (docs/specs/update-through-api.md, section 6): the update server publishes its build through the OpenPMS API: the archives in parts, then the publish in one step. The service checks the
-// order, the signature and both archives, writes the rows, the update history and the audit trail, and finishes a publish that is cut off. Switched off (ReleasesThroughApi).
+// order, the signature and both archives, writes the rows, the update history and the audit trail, and finishes a publish that is cut off. ReleasesThroughApi says when.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
 
-		///<summary>Off in this build: the release that changes over turns it on (UPDATE-API, section 6). A program without a database has no other way.</summary>
+		///<summary>With the start without a database (UPDATE-API, section 6): a program without a database has no other way.</summary>
 		public static bool IsOn {
 			get { return FuncIsOnOverride?.Invoke()??StartWithoutDatabase.IsOn; }
 		}
@@ -57,6 +57,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private const int SECONDS_UNKNOWN=30;
 		private const string MEDIA_FILE="application/octet-stream";
 		private static readonly TimeSpan _timeSpanPart=TimeSpan.FromMinutes(5);
+		///<summary>The service knew of no release key when the release was made, and refused it at the end, as there is one.</summary>
+		public const string KEY_NOT_KNOWN_YET="The server did not know the practice's release key yet, so this release has no signature and was not published. Wait a minute, then publish again. "
+			+"The release key stays as it is: do not replace it.";
 		///<summary>The service writes all rows and makes its copy meanwhile.</summary>
 		private static readonly TimeSpan _timeSpanFinish=TimeSpan.FromMinutes(10);
 		private readonly string _folder;
@@ -116,7 +119,12 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			catch(ApiException ex) when(IsAnswerToTheRelease(ex)) {
+				bool isKeyUnknown=ex.Code=="release_not_signed" && _releasePublishSigner!=null && _prepared.SignatureBase64=="";
 				_prepared=null;//the next try asks anew which key and which runtime are published
+				if(isKeyUnknown) {
+					ApiLog.Write("UPDATE-API: published without a signature, as the service named no release key: "+ex.ToLogLine());
+					throw new ReleaseSigningException(KEY_NOT_KNOWN_YET);
+				}
 				throw;
 			}
 			finally {
@@ -147,6 +155,11 @@ namespace OpenPmsDentalBusiness.Api {
 			prepared.Program=new Archive("Program",arrayArchive);
 			prepared.ArrayManifest=Encoding.UTF8.GetBytes(prepared.Manifest.Serialize());
 			ReleaseKeyRow? releaseKeyRow=ReleaseKeyRow.TryParse(ReleaseSigning.DecodeRow(systemPublishedRelease?.ReleaseKey));
+			if(releaseKeyRow==null && _releasePublishSigner!=null) {
+				//The service answers from a copy, and the first question makes it look at the rows: it is asked again after the archives, before anything is sent.
+				systemPublishedRelease=apiSession.Send<SystemPublishedRelease>(new ApiCall(ApiOperations.GetPublishedRelease)).Value;
+				releaseKeyRow=ReleaseKeyRow.TryParse(ReleaseSigning.DecodeRow(systemPublishedRelease?.ReleaseKey));
+			}
 			prepared.SignatureBase64=ReleaseKeys.SignForPublish(prepared.ArrayManifest,_releasePublishSigner,releaseKeyRow,out bool isSigned);
 			prepared.Manifest.IsSigned=isSigned;
 			prepared.Manifest.PublishWarning="";

@@ -345,15 +345,110 @@ namespace OpenPmsApi.Tests {
 				List<string> listChanges=EFormImport.ImportAutoFields(new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=new List<EFormField> { eFormField } },out List<string> listNotImported);
 				Assert.AreEqual("",string.Join("\n",scope.Refusals.Where(x => !x.Contains(nameof(FakeDatabaseRows),StringComparison.Ordinal))),"But for the stand-in, which makes its rows of the scratch database.");
 				Assert.AreEqual((1,0),(listChanges.Count,listNotImported.Count),string.Join(" | ",listChanges.Concat(listNotImported)));
+				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30)),"The line is on its way still.");
 			}
 			finally {
-				bool isSent=System.Threading.SpinWait.SpinUntil(() => listTold.Count>0 && ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30));//taken from the queue, it is not sent yet
+				ApiConnection.AuditLines.EndSignIn(TimeSpan.FromSeconds(10));//nothing is asked of the server that the next test starts
 				OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.FuncAnswerOverride=null;
 				ApiRouting.FuncIsReadRoutedOverride=null;
-				Assert.IsTrue(isSent,"The line is on its way still.");
 			}
 			Assert.AreEqual("logAuditLines [{\"Count\":1,\"EFormNum\":71,\"Kind\":\"EFormImported\"}]",listTold.Single());
 			Assert.AreEqual(("EFormAuto","(555)555-0177"),((string?)listBodies.Single()["Source"],(string?)listBodies.Single()["Patient"]!["WirelessPhone"]));
+		}
+
+		///<summary>The patient's fields are saved, then nothing answers. The next try leaves them alone: somebody may have corrected them in the chart meanwhile.</summary>
+		[TestMethod]
+		public void AnImportTriedAgain_DoesNotRepeatWhatWasDone() {
+			ScratchDb.Connect(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+			using PatientsKit patientsKit=new PatientsKit();
+			patientsKit.AddDocument(ApiRowTables.Get<Patient>(),ApiOperations.UpdatePatient,Crud.PatientCrud.SelectOne(_patient.PatNum));
+			List<JsonObject> listBodies=patientsKit.Serve(ApiOperations.ImportPatientForm,new JsonObject { ["PatNum"]=_patient.PatNum,["Changed"]=new JsonArray("WirelessPhone"),["IsEmailLeftOut"]=false,
+				["IsReferralAttached"]=false,["MembersChanged"]=new JsonArray() });
+			Func<RecordedRequest,FakeRawAnswer?>? funcRaw=patientsKit.Server.FuncRaw;
+			patientsKit.Server.FuncRaw=x => x.PathAndQuery.Contains("/allergies",StringComparison.Ordinal)
+				? new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") } : funcRaw?.Invoke(x);
+			EFormField eFormFieldPhone=Field("WirelessPhone","(555)555-0177");
+			eFormFieldPhone.AutoImport=true;
+			EFormField eFormFieldAllergy=Field("allergiesOther","Sample dust");
+			eFormFieldAllergy.AutoImport=true;
+			EForm eForm=new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=new List<EFormField> { eFormFieldPhone,eFormFieldAllergy } };
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				EFormAutoImportProgress progress=new EFormAutoImportProgress();
+				for(int i=1;i<=2;i++) {
+					Assert.AreEqual(503,Assert.Throws<ApiException>(() => EFormImport.ImportAutoFields(eForm,progress,out List<string> _)).Status);
+					Assert.AreEqual(1,listBodies.Count,"Try "+i);
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		///<summary>The first try gets no answer: it was stored, it never got through, it is running still, or it was cut off as the server stopped. Before the next one somebody corrects the phone in the chart: it stays.
+		///The form's other answer is in the chart and nobody reads anything, but after the one that was cut off: the API refuses the next one with the same words as when the first is stored, and staff are told to look.
+		///</summary>
+		[TestMethod]
+		[DataRow("stored")]
+		[DataRow("away")]
+		[DataRow("running")]
+		[DataRow("cut off")]
+		public void AnImportTriedAgain_AfterALostAnswer_LeavesWhatWasEnteredSince(string whatBecameOfTheFirst) {
+			bool isAnswerLost=whatBecameOfTheFirst=="stored" || whatBecameOfTheFirst=="cut off";
+			bool isCutOff=whatBecameOfTheFirst=="cut off";
+			ScratchDb.Connect(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+			using PatientsKit patientsKit=new PatientsKit();
+			JsonObject jsonObjectChart=patientsKit.AddDocument(ApiRowTables.Get<Patient>(),ApiOperations.UpdatePatient,Crud.PatientCrud.SelectOne(_patient.PatNum));
+			int countStored=0;
+			patientsKit.Lists.Serve(ApiOperations.ImportPatientForm,call => {
+				countStored++;
+				foreach(KeyValuePair<string,JsonNode?> pair in isCutOff ? new JsonObject() : call.Body["Patient"]!.AsObject()) {
+					jsonObjectChart[pair.Key]=pair.Value?.DeepClone();
+				}
+				return new JsonObject { ["PatNum"]=_patient.PatNum,["Changed"]=new JsonArray(),["IsEmailLeftOut"]=false,["IsReferralAttached"]=false,["MembersChanged"]=new JsonArray() };
+			});
+			FakeRawAnswer notNow=new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") };
+			//With its type, as the service sends it: the program reads no code out of a refusal that lacks a part.
+			FakeRawAnswer noImport=whatBecameOfTheFirst!="running" ? notNow : new FakeRawAnswer { Status=409,ContentType="application/problem+json",
+				Body=System.Text.Encoding.UTF8.GetBytes(FakeApiServer.Problem(409,"idempotency_in_progress","The first request is still running").Item2) };
+			bool isAway=!isAnswerLost;
+			Func<RecordedRequest,FakeRawAnswer?>? funcRaw=patientsKit.Server.FuncRaw;
+			//The allergies never answer: the patient's part is over when they are asked for.
+			patientsKit.Server.FuncRaw=x => x.PathAndQuery.Contains("/allergies",StringComparison.Ordinal) ? notNow
+				: isAway && x.PathAndQuery.Contains("/ImportForm",StringComparison.Ordinal) ? noImport : funcRaw?.Invoke(x);
+			List<EFormField> listEFormFields=new List<EFormField> { Field("WirelessPhone","(555)555-0177"),Field("WkPhone","(555)555-0178"),Field("allergiesOther","Sample dust") };
+			listEFormFields.ForEach(x => x.AutoImport=true);
+			EForm eForm=new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=listEFormFields };
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				EFormAutoImportProgress progress=new EFormAutoImportProgress();
+				patientsKit.Lists.CountAnswersToLose=isAnswerLost ? 5 : 0;//the transport sends it again by itself
+				Assert.Throws<ApiException>(() => EFormImport.ImportAutoFields(eForm,progress,out List<string> _));
+				Assert.AreEqual(isAnswerLost ? 1 : 0,countStored);
+				Assert.IsFalse(WindowRig.Get<bool>(progress,"IsPatientDone"),"No refusal: it is tried again.");
+				string? phoneWorkBefore=(string?)jsonObjectChart["WkPhone"];
+				patientsKit.Lists.CountAnswersToLose=0;
+				isAway=false;
+				jsonObjectChart["WirelessPhone"]="(555)555-0199";
+				Assert.Throws<ApiException>(() => EFormImport.ImportAutoFields(eForm,progress,out List<string> _));
+				Assert.AreEqual(("(555)555-0199",isCutOff ? phoneWorkBefore : "(555)555-0178"),((string?)jsonObjectChart["WirelessPhone"],(string?)jsonObjectChart["WkPhone"]));
+				Assert.AreEqual(1,countStored);
+				string notImported=string.Join("\n",WindowRig.Get<List<string>>(progress,"ListNotImported"));
+				if(isCutOff) {
+					StringAssert.StartsWith(notImported,"Patient information may be missing in the chart: ");
+				}
+				else {
+					Assert.AreEqual("",notImported);
+				}
+				Assert.IsTrue(WindowRig.Get<bool>(progress,"IsPatientDone"));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 
 		private static InsSub InsSubsOf(long insSubNum) => Crud.InsSubCrud.SelectOne(insSubNum);

@@ -592,6 +592,7 @@ OpenPmsDental/Forms/FormScreenGroupEdit.designer.cs	comboSheetDefs	BackColor	Sys
 OpenPmsDental/Forms/FormSheetDefEdit.cs	textBoxControlTreatNotes	BackColor	Color.LightGray	1	a sheet field: content (sheets keep their look, section 1)
 OpenPmsDental/Forms/FormSheetDefEdit.designer.cs	panelMain	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
 OpenPmsDental/Forms/FormSheetFillEdit.cs	labelSigner	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
+OpenPmsDental/Forms/FormSheetFillEdit.cs	labelUnread	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
 OpenPmsDental/Forms/FormSheetFillEdit.cs	textBox	BackColor	Color.FromArgb(245,245,200)	1	a sheet field: content (sheets keep their look, section 1)
 OpenPmsDental/Forms/FormSheetFillEdit.designer.cs	butToKiosk	ForeColor	SystemColors.ActiveCaptionText	1	a coloured button or swatch the window means: UiButtonLook draws its colour (IsSwatch, IsOwnColours)
 OpenPmsDental/Forms/FormSheetFillEdit.designer.cs	panelMain	BackColor	SystemColors.Window	1	the sheet's page: content (sheets keep their look, section 1)
@@ -648,13 +649,6 @@ OpenPmsDental/Forms/FormVideo.cs	labelInfo	ForeColor	SystemColors.ControlText	1	
 OpenPmsDental/Forms/FormVideo.designer.cs	labelStatus	BackColor	SystemColors.Info	1	a deliberate colour: a status, a legend or a highlight the window means
 OpenPmsDental/Forms/FormVideo.designer.cs	labelStatus	ForeColor	SystemColors.InfoText	1	a deliberate colour: a status, a legend or a highlight the window means
 OpenPmsDental/Forms/FormVitalsignEdit2014.Designer.cs	labelPregNotice	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	label3	BackColor	Color.FromArgb(255,192,192)	1	a deliberate colour: a status, a legend or a highlight the window means
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	labelHelpNew	BackColor	Color.FromArgb(192,255,192)	1	a deliberate colour: a status, a legend or a highlight the window means
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	textContentLeft	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	textContentRight	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
-OpenPmsDental/Forms/FormWikiDrafts.designer.cs	textNumbers	ForeColor	Color.FromArgb(24,117,133)	1	a deliberate status colour: a warning, an error or a note in colour
-OpenPmsDental/Forms/FormWikiListEdit.cs	labelSearch	ForeColor	Color.Black	1	a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)
-OpenPmsDental/Forms/FormWikiListEdit.cs	labelSearch	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
 OpenPmsDental/Forms/FormXWeb.cs	textCardNumber	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
 OpenPmsDental/Forms/FormXWeb.cs	textExpDate	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
 OpenPmsDental/Forms/FormXWeb.cs	textNameOnCard	BackColor	SystemColors.Control	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
@@ -842,7 +836,6 @@ OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	bu
 OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	butVideoImageCategoryDefault	BackColor	SystemColors.Control	1	the button's own face and text: UiButtonLook reads Windows' button colours as the program's button
 OpenPmsDental/User Controls/Preferences/UserControlServerConnections.cs	labelURI	ForeColor	Color.Black	1	a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)
 OpenPmsDental/User Controls/Preferences/UserControlTreatPlanGeneral.Designer.cs	textTreatNote	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
-OpenPmsDental/User Controls/TextBoxWiki.cs	textBoxMain	BackColor	SystemColors.Window	1	an input's state: the read-only or locked grey, or the editable box (SystemColors.Window, SurfaceRaised's high-contrast partner)
 OpenPmsDental/User Controls/UserControlEmailTemplate.Designer.cs	textboxPlainText	BackColor	SystemColors.Control	1	a read-only or locked box's grey: the state, as Windows shows a read-only box
 OpenPmsDental/User Controls/UserControlSecurityTree.cs	treePermissions	BackColor	SystemColors.Control	1	a read-only tree's grey: the state
 OpenPmsDentalBusiness/SheetFramework/GraphicsHelper.cs	richTextBox	BackColor	Color.FromArgb(245,245,200)	1	grid and report content drawn by the business layer
@@ -850,9 +843,6 @@ OpenPmsDentalBusiness/UI/ODGridPageNav.cs	.	BackColor	Color.Transparent	1	grid a
 OpenPmsDentalBusiness/UI/ODGridPageNav.cs	textJumpToPage	BackColor	SystemColors.Window	1	grid and report content drawn by the business layer
 OpenPmsDentalBusiness/UI/SignatureBoxWrapper.Designer.cs	.	BackColor	SystemColors.ControlDark	1	grid and report content drawn by the business layer
 OpenPmsDentalBusiness/UI/SignatureBoxWrapper.Designer.cs	labelInvalidSig	BackColor	SystemColors.Window	1	grid and report content drawn by the business layer
-OpenPmsDentalDbSettings/FormDbSettings.cs	(initializer)	ForeColor	SystemColors.GrayText	3	a hint in Windows' grey text (GrayText, TextDisabled's high-contrast partner)
-OpenPmsDentalDbSettings/FormDbSettings.cs	_labelStatus	ForeColor	Color.DarkRed	1	a deliberate status colour: a warning, an error or a note in colour
-OpenPmsDentalDbSettings/FormDbSettings.cs	_labelStatus	ForeColor	SystemColors.ControlText	4	a status colour's reset to the default text colour (Windows' ControlText, which every label and box draws in)
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	.	BackColor	Color.Transparent	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	chart1	BackColor	Color.FromArgb(243,223,193)	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	chartArea3	BackColor	Color.OldLace	1	the graph library: chart content; UiPlainWindow gives the classic grey the window background token

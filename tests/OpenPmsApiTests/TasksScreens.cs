@@ -178,7 +178,7 @@ namespace OpenPmsApi.Tests {
 
 			public void ShowTask() {
 				RunUntilShown<TaskEditAnswer>(x => {
-					TaskEditScreen taskEditScreen=new TaskEditScreen(_listTaskNums[1],_userNum,x,_ => { },_blockingCollection.Add,TimeProvider.System);
+					TaskEditScreen taskEditScreen=new TaskEditScreen(_listTaskNums[1],_userNum,x,(isGone,exception) => { },_blockingCollection.Add,TimeProvider.System);
 					taskEditScreen.Start();
 					return taskEditScreen;
 				},x => Assert.AreEqual(2,x.Notes.Count));

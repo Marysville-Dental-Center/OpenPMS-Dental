@@ -40,6 +40,22 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DiscountPlanSubCrud.SelectMany(command);
 		}
 
+		///<summary>For the plan year of a day: without a start date the plan's years are the calendar years, so it starts on January 1 of the day's year. From January 1 on, work that was planned in the year before had
+		///no plan otherwise, and its discount was stored as 0. A start date is given back as it is.</summary>
+		public static DateTime GetAnnualMaxDateEffective(DateTime dateEffective,DateTime dateRefPoint) {
+			Meth.NoCheckMiddleTierRole();
+			if(dateEffective.Year>=1880 || dateRefPoint.Year<1880) {
+				return GetAnnualMaxDateEffective(dateEffective);
+			}
+			return dateEffective.AddYears(dateRefPoint.Year-dateEffective.Year);
+		}
+
+		///<summary>One start for several procedures, each in its own year, by the earliest: the totals of the years are counted from it.</summary>
+		public static DateTime GetAnnualMaxDateEffective(DateTime dateEffective,List<Procedure> listProcedures) {
+			Meth.NoCheckMiddleTierRole();
+			return GetAnnualMaxDateEffective(dateEffective,listProcedures.Select(x => x.ProcDate).Where(x => x.Year>=1880).DefaultIfEmpty().Min());
+		}
+
 		/// <summary>Returns the start date for the passed in effective date, with a modified year to the current year.</summary>
 		public static DateTime GetAnnualMaxDateEffective(DateTime dateEffective) {
 			Meth.NoCheckMiddleTierRole();
@@ -63,6 +79,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns a DateTime. If the reference point is within the provided date range, it will set dateEffective.Year to the closest year of the reference point.</summary>
 		public static DateTime GetDateEffectiveForAnnualDateRangeSegment(DateTime dateRefPoint,DateTime dateEffective,DateTime dateTerm) {
 			Meth.NoCheckMiddleTierRole();
+			dateRefPoint=dateRefPoint.Date;//the year's last day is in it to its end
 			if(dateRefPoint<dateEffective || dateRefPoint>dateTerm) {//Outside of date range
 				return dateEffective;
 			}
@@ -84,6 +101,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Returns a DateTime. If the reference point is within the provided date range, it will set dateTerm.Year to the closest year of the reference point.</summary>
 		public static DateTime GetDateTermForAnnualDateRangeSegment(DateTime dateRefPoint,DateTime dateEffective,DateTime dateTerm) {
 			Meth.NoCheckMiddleTierRole();
+			dateRefPoint=dateRefPoint.Date;//the year's last day is in it to its end
 			if(dateRefPoint<dateEffective || dateRefPoint>dateTerm) {//Outside of date range
 				return dateTerm;
 			}

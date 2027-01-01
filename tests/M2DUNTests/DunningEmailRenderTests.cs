@@ -146,8 +146,9 @@ namespace M2DUNTests {
 			Assert.AreEqual("2",DataCore.GetScalar("SELECT EmailType FROM dunning WHERE DunningNum="+POut.Long(dunning.DunningNum)));
 			Dunning dunningDb=Dunnings.Refresh(null).Single(x => x.DunningNum==dunning.DunningNum);
 			Assert.AreEqual(EmailType.RawHtml,dunningDb.EmailType);
+			Dunning dunningOld=dunningDb.Copy();
 			dunningDb.EmailType=EmailType.Html;
-			Dunnings.Update(dunningDb);
+			Dunnings.Update(dunningDb,dunningOld);
 			Assert.AreEqual(EmailType.Html,Dunnings.Refresh(null).Single(x => x.DunningNum==dunning.DunningNum).EmailType);
 		}
 		#endregion Schema and preference
@@ -301,7 +302,7 @@ namespace M2DUNTests {
 			StringAssert.Contains(shown,"Dear <i>Ann</i>,");
 			StringAssert.Contains(shown,"* <b>not bold</b> [[img:logo.png]]");
 			//The body that is kept gives the same HTML.
-			Assert.AreEqual(emailMessage.HtmlText,MarkupEdit.TranslateToXhtml(emailMessage.BodyText,isPreviewOnly:false,isEmail:true));
+			Assert.AreEqual(emailMessage.HtmlText,MarkupEdit.TranslateToXhtml(emailMessage.BodyText));
 			//An autograph that is no valid markup: the e-mail stays plain.
 			emailMessage=BuildEmail(InsertStatement(patient,null),patient);
 			string bodyText=emailMessage.BodyText;
@@ -317,8 +318,9 @@ namespace M2DUNTests {
 			Patient patient=CreatePatient("Ann");
 			Dunning dunning=InsertDunning("","<b>Past due</b>",EmailType.Html);
 			Statement statement=InsertStatement(patient,dunning);
+			Dunning dunningOld=dunning.Copy();
 			dunning.EmailBody="<b>Past due!</b>";
-			Dunnings.Update(dunning);
+			Dunnings.Update(dunning,dunningOld);
 			EmailMessage emailMessage=BuildEmail(statement,patient);
 			Assert.AreEqual(EmailType.Regular,emailMessage.HtmlType);
 			Assert.AreEqual("<b>Past due</b>",emailMessage.BodyText);

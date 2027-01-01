@@ -50,6 +50,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return _apiSession.Send<T>(apiCall);
 		}
 
+		///<summary>Something new, or a run: the same again as the next save after no answer came is there once (KeptCreates.Send).</summary>
+		private ApiResponse<T> SendNew<T>(ApiCall apiCall) where T:class {
+			return Rows.KeptCreates.Send<T>(_apiSession,new object(),apiCall);
+		}
+
 		#region Helpers
 		private static Dictionary<string,long> Path(string name,long value) {
 			return new Dictionary<string,long> { { name,value } };
@@ -141,7 +146,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		///<summary>Creates a job from the job form's object (JobType, Name, Trigger, Settings...). Saved off unless the object says otherwise.</summary>
 		public WorkflowJob CreateJob(JsonObject jsonObjectJob) {
-			ApiResponse<WorkflowJob> apiResponse=Send<WorkflowJob>(new ApiCall(ApiOperations.CreateWorkflowJob) { Body=jsonObjectJob });
+			ApiResponse<WorkflowJob> apiResponse=SendNew<WorkflowJob>(new ApiCall(ApiOperations.CreateWorkflowJob) { Body=jsonObjectJob });
 			WorkflowJob workflowJob=apiResponse.Value!;
 			_apiETags.Remember(GetResource(ApiOperations.GetWorkflowJob,Path("JobNum",workflowJob.JobNum)),apiResponse.ETag);
 			return workflowJob;
@@ -186,7 +191,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Starts a run now (202: the run, queued).</summary>
 		public WorkflowRun RunJob(long jobNum,string note) {
 			RunWorkflowJobRequest runWorkflowJobRequest=new RunWorkflowJobRequest { Note=string.IsNullOrWhiteSpace(note) ? null : note.Trim() };
-			return Send<WorkflowRun>(new ApiCall(ApiOperations.RunWorkflowJob) { PathValues=Path("JobNum",jobNum),Body=runWorkflowJobRequest }).Value!;
+			return SendNew<WorkflowRun>(new ApiCall(ApiOperations.RunWorkflowJob) { PathValues=Path("JobNum",jobNum),Body=runWorkflowJobRequest }).Value!;
 		}
 
 		///<summary>OS-DATA: whether the API's HIE export can write into the folder HIE Setup names (checkHieExportFolder; 200 whatever the answer).</summary>
@@ -210,7 +215,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		public WorkflowTemplate CreateTemplate(JsonObject jsonObjectTemplate) {
-			ApiResponse<WorkflowTemplate> apiResponse=Send<WorkflowTemplate>(new ApiCall(ApiOperations.CreateWorkflowTemplate) { Body=jsonObjectTemplate });
+			ApiResponse<WorkflowTemplate> apiResponse=SendNew<WorkflowTemplate>(new ApiCall(ApiOperations.CreateWorkflowTemplate) { Body=jsonObjectTemplate });
 			_apiETags.Remember(GetResource(ApiOperations.GetWorkflowTemplate,Path("TemplateNum",apiResponse.Value!.TemplateNum)),apiResponse.ETag);
 			return apiResponse.Value!;
 		}

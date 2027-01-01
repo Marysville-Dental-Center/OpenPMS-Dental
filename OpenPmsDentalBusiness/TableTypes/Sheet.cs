@@ -72,6 +72,7 @@ namespace OpenPmsDentalBusiness{
 			Sheet retVal=(Sheet)this.MemberwiseClone();
 			retVal.Parameters=Parameters.Select(x => x.Copy()).ToList();
 			retVal.SheetFields=SheetFields.Select(x => x.Copy()).ToList();
+			retVal.DictTreatPlanTables=null;//its parameters are its own
 			return retVal;
 		}	
 
@@ -94,6 +95,12 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore]
 		[JsonIgnore]
 		public Dictionary<string,List<Api.SheetGridRowsItem>> DictGrids { get; set; }
+
+		///<summary>Not a column. Of a treatment plan's sheet: the tables of its grids, by the grid's name, as they were when the first of its pages was measured. It is measured, drawn and stored with the same ones, and
+		///the coverage behind them is read once. Null: none yet.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public Dictionary<string,System.Data.DataTable> DictTreatPlanTables { get; set; }
 
 		///<summary>READS-FORMS: not a column. Of a lab slip that the OpenPMS API answered: the laboratory's e-mail address, "" when it has none. Null: not known.</summary>
 		[XmlIgnore]

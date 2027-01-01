@@ -1457,7 +1457,7 @@ stage 5 is now:
 | none | 0, 1, 3a | Mono.Cecil 0.10.3 is copied from the ignored `packages/Mono.Cecil.0.10.3` folder into the offline folder (local file, no download). Already installed by the owner (2026-11-08): Visual Studio Build Tools 2026 18.11.3 with the machine-wide .NET SDK 10.0.403 and the x86 and x64 .NET 10.0.14 runtimes (NETCore, WindowsDesktop, AspNetCore); the .NET SDK 10.0.114 per user. Added by the owner on 2026-11-08 with the Visual Studio Installer (not a download batch): the MSVC v143 component of the Build Tools 2026 instance (O-4 resolved). Later SDK bumps are approved one by one (section 2.4). |
 | A | 2 | `MySqlConnector` 2.6.2; `Microsoft.Web.WebView2` 1.0.2420.47; `Microsoft.Extensions.DependencyInjection.Abstractions`, `Microsoft.Extensions.Logging.Abstractions`, `System.Diagnostics.DiagnosticSource` at the current 10.0 patch (10.0.14 at the time of writing), with the net462 closure the lock files list |
 | B | 4 | `MSTest.TestFramework` 4.5.x; `MSTest.TestAdapter` 4.5.x (same patch, chosen at download); `Microsoft.NET.Test.Sdk` (current stable at download); the closure the lock files list (`MSTest.Analyzers`, `Microsoft.Testing.Platform`, `Microsoft.Testing.Extensions.*`, `Microsoft.TestPlatform.TestHost`, `Microsoft.CodeCoverage` as applicable) |
-| C (non-NuGet) | 3b | Nothing for the build PC: Build Tools 2026 are there (batch "none"), and the new Middle Tier is self-contained (decision 20), so the 3b gate runs it on its own runtime. Nothing for the office today: it runs no Middle Tier server (O-7). A future office Middle Tier server is self-contained too and needs no runtime on its host; only its IIS option needs the .NET 10 Hosting Bundle, installed for its ASP.NET Core Module only (`OPT_NO_RUNTIME=1 OPT_NO_SHAREDFX=1`). The setup downloads no runtime: the program carries its own (decisions 6, 19 and 20). |
+| C (non-NuGet) | 3b | Nothing for the build PC: Build Tools 2026 are there (batch "none"), and the new Middle Tier is self-contained (decision 20), so the 3b gate runs it on its own runtime. The release ships no Middle Tier server (O-7). An office's own Middle Tier server is self-contained too and needs no runtime on its host; only its IIS option needs the .NET 10 Hosting Bundle, installed for its ASP.NET Core Module only (`OPT_NO_RUNTIME=1 OPT_NO_SHAREDFX=1`). The setup downloads no runtime: the program carries its own (decisions 6, 19 and 20). |
 | D (NuGet) | 3b | No x64 apphost package: both SDK bands have `Microsoft.NETCore.App.Host.win-x64` 10.0.14 in their packs folder (checked 2026-11-08); only if the S3b-0 spike shows the pinned SDK asking for another version: `Microsoft.NETCore.App.Host.win-x64` at that version. The x86 apphost of the self-contained helper (O-15), only with the per-user band (a), whose packs lack it: `Microsoft.NETCore.App.Host.win-x86` 10.0.14. **Runtime packs** (decision 20; part of batch D, approved with it on 2026-11-08), at the runtime version of the pinned SDK (10.0.14 for both installed bands, their `BundledNETCoreAppPackageVersion`): `Microsoft.NETCore.App.Runtime.win-x64`, `Microsoft.WindowsDesktop.App.Runtime.win-x64`, `Microsoft.AspNetCore.App.Runtime.win-x64` (the Middle Tier server), and for the helper `Microsoft.NETCore.App.Runtime.win-x86` and `Microsoft.WindowsDesktop.App.Runtime.win-x86`; each later monthly patch of the same ids comes with the SDK bump (section 2.4). Always: `System.Management` 10.0.14; `System.CodeDom` 10.0.14; `System.Security.Cryptography.ProtectedData` 10.0.14; `System.ServiceProcess.ServiceController` 10.0.14; `System.Diagnostics.EventLog` 10.0.14; `System.DirectoryServices.AccountManagement` 10.0.14; `System.DirectoryServices.Protocols` 10.0.14 (its dependency); `System.Speech` 10.0.14 (voice perio, decision 13); `WinForms.DataVisualization` 1.10.2 (decision 10); `Microsoft.Web.WebView2` 1.0.4314.35; `Mono.Cecil` 0.11.6; `Microsoft.Extensions.Hosting.WindowsServices` 10.0.14 and `Microsoft.AspNetCore.Mvc.Testing` 10.0.14 with the closures their lock files list; `Microsoft.CodeAnalysis.VisualBasic` with `Microsoft.CodeAnalysis.Common`, its dependency, at the same version (the current stable release, chosen at download; RDL `<Code>` blocks, decision 14); `Microsoft.XmlSerializer.Generator` (version chosen at download; the two XmlSerializers files, S3b-3, S3b-4); optional `Google.Apis.Gmail.v1` 1.78.0.4295. The `Microsoft.Extensions.*.Abstractions` are already in the feed from batch A. `System.Security.Cryptography.Pkcs` is not (it leaves in stage 2); if a net10.0 package lists it, the S3b-0 spike shows it and it joins this batch. All "10.0.14" versions mean the current 10.0 patch at download; the runtime packs follow the pinned SDK's runtime version. |
 | TWAINDSM (non-NuGet, not a batch) | 3b | TWAIN DSM 2.5.1, the 64-bit `TWAINDSM.dll`, from the TWAIN Working Group's GitHub release (signed by the TWAIN Working Group), shipped by this program's setup (S3b-7). Not covered by the owner's approval of batches A to D: asked when 3b starts, with file name, source and size (O-16). |
 
@@ -1812,7 +1812,7 @@ Added for decision 20 (self-contained), read-only on the build PC on 2026-11-08:
 2. **Optional check of office data.** Nothing in the code writes BinaryFormatter data, but a database upgraded from old Open Dental could
    hold some. The owner (agents never touch office data) may run a read-only scan of text and blob columns for the BinaryFormatter
    header `AAEAAAD/////` and `PublicKeyToken=`; expected result zero rows.
-3. **Switch by setup on every workstation** (decision 5), as for the rename. The office's workstations run Windows 11, the baseline
+3. **Switch by setup on every workstation** (decision 5), as for the rename. Windows 11 is the baseline
    (decision 8). **TWAIN devices first** (decision 19): the .NET 10 program is 64-bit, so it uses the 64-bit TWAINDSM and 64-bit TWAIN
    data sources. Before a workstation switches, list its TWAIN devices: a sensor needs the TWAIN driver project's 64-bit data
    sources (version 1.2, tested on that sensor before a release, 3b entry conditions); a document scanner or a second device
@@ -1836,8 +1836,8 @@ Added for decision 20 (self-contained), read-only on the build PC on 2026-11-08:
    database (stage 3b changes no schema): a workstation not yet set up stays on the bridge release, which refuses to pull the x64 release
    and says to run the setup; a switched workstation never pulls an x86 release. Each workstation switches when its turn comes, in any
    order after the update server.
-4. **Middle Tier.** Not needed for this office today: it runs no Middle Tier server (open point O-7, answered 2026-11-08). An office
-   that later runs one installs the server per S3b-6. Client and server switch together: the Middle Tier has never shipped to an
+4. **Middle Tier.** The release ships no Middle Tier server (open point O-7, answered 2026-11-08). An office
+   that runs one installs the server per S3b-6. Client and server switch together: the Middle Tier has never shipped to an
    office, and the version check refuses mixed versions. The host runs a Windows Server version on Microsoft's .NET 10 list. The server
    is self-contained (decision 20): it carries the .NET 10 runtime of its release, so nothing is installed for .NET. Install it as a
    Windows service at the same URL path, with a certificate; the IIS option (a 64-bit application pool) also needs the ASP.NET Core
@@ -1917,7 +1917,7 @@ The owner answered the plan's questions "as recommended", with the corrections b
    stays for managed installs, for that runtime only.
 7. **No per-user setup mode** (S3a-11). Confirmed after the standing rule (owner, 2026-11-08): "Don't need 'Install for me only'". How
    the installer test then runs is open point O-3 (answered 2026-11-15: the owner runs it elevated).
-8. **Windows versions.** Windows 11 is the baseline; the office's workstations run Windows 11. The setup warns (does not refuse) below
+8. **Windows versions.** Windows 11 is the baseline. The setup warns (does not refuse) below
    it. Microsoft's .NET 10 list (https://learn.microsoft.com/en-us/dotnet/core/install/windows) supports Windows 10 only in some editions.
    A Middle Tier host runs a Windows Server version on that list.
 9. **Larger text accepted.** With Windows "Make text bigger" above 100%, the 72 older windows show slightly larger text on .NET 10;
@@ -1979,7 +1979,7 @@ The owner answered the plan's questions "as recommended", with the corrections b
     needs no ASP.NET Core runtime (batch C, section 10 step 4); the first install and each runtime change carry the full runtime, and a
     workstation's program folder grows to about 400 MB (section 10 step 3).
 21. **No bridge release (owner, 2026-11-15: "skip Bridge release").** Stage 3a still ends with its gate: the Full runs, the Release dry
-    run, the x64 test runs and the launch checks. But no .NET Framework release is published after 0.0. The office goes from 0.0
+    run, the x64 test runs and the launch checks. But no .NET Framework release is published after 0.0. An office with 0.0 would go
     straight to the .NET 10 x64 setup. The 0.0 uninstall comes first on every workstation, as the release notes already say. The 3a changes
     reach the office with the .NET 10 release. Consequences, carried into 3b (S3b-7 re-reads section 10 with this decision):
     - **No .NET Framework rollback installer** newer than 0.0. Going back means 0.0's setup, or the .NET 10 release before it.
@@ -1989,8 +1989,7 @@ The owner answered the plan's questions "as recommended", with the corrections b
       become 3b's checks on the .NET 10 build.
     - **S3a-10's bridge-side code stays**, under the no-cut rule. It guards any .NET Framework build that might still run (a developer's
       Debug build, or a later decision to publish one), and its tests stay.
-22. **No install to migrate (owner, 2026-11-15: "nothing in prod has openpms install. Don't worry about migration. The office will only
-    migrate once all workstreams are done").** There is no OpenPMS - Dental install to migrate. Moving from Open Dental is adoption, the "Adoption and data conversions"
+22. **No install to migrate (owner, 2026-11-15: "Don't worry about migration").** There is no OpenPMS - Dental install to migrate. Moving from Open Dental is adoption, the "Adoption and data conversions"
     part of `docs/decisions/owner-questions.md`. So:
     - **No upgrade path from an OpenPMS install.** From 0.0, from a .NET Framework build, from a 32-bit install, or over a mixed set of
       workstations: none of these is designed, built or tested from now on. Section 10's steps 1 and 3 (the bridge, moving the install
@@ -2100,11 +2099,11 @@ self-contained (open point O-15, decision 20).
   the default eligibility clearinghouse. The path is kept and made to work on .NET 10: S3a-6 ports it with the other SOAP clients, with
   a test of the rpc/encoded request it builds and of parsing a recorded response (decision 12). Nothing changes in stage 0 (S0-2a left
   it untouched and has merged), and `docs/specs/vendor-direct/dentalxchange.md` stays as it is.
-- **O-7. Does the office run a Middle Tier server? Answered 2026-11-08: no Middle Tier server in the office; the Middle Tier is still
+- **O-7. Does the release need a Middle Tier server? Answered 2026-11-08: it ships none; the Middle Tier is still
   ported (S3b-6).** (B-SERVER 5 in `docs/decisions/owner-questions.md`; owner: "no, but port middle tier to .net 10".) The 3b gate still checks the
   new Middle Tier for real on the build PC: a Windows service on a loopback address with a test certificate, with the host round-trip
   tests and a client session run against it. The server is self-contained (decision 20), so the check needs no runtime install, batch C
-  is only for the IIS option of a future office server, and section 10 step 4 is not needed for this office today (decision 18).
+  is only for the IIS option of an office's own server, and section 10 step 4 is only for such an office (decision 18).
 - **O-8. Database TLS test environment. Answered 2026-11-08: local testing with encryption, on a temporary second server (option (a)).**
   The owner: "database encryption: do local testing with encryption", then "A". The TLS test of S2-2 (again at the 3b gate) runs
   entirely on the build PC:

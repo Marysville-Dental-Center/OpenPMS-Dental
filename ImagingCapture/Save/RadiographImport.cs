@@ -259,7 +259,7 @@ namespace ImagingCapture.Save {
 		public static CaptureToFile ToCapture(RadiographSaveRequest request,RadiographSavePlan plan) {
 			RadiographTarget target=request.Target;
 			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=request.CaptureKey,PatNum=request.Patient.PatNum,DateCreated=plan.DateCreated,ProvNum=request.ProvNum,
-				ImgType=plan.ImgType,PrintHeading=plan.PrintHeading,Description=request.Description??"",ImagingDeviceNum=request.ImagingDeviceNum,Recovery=request.Recovery,
+				ImgType=plan.ImgType,PrintHeading=plan.PrintHeading,Description=GetDescription(request,plan)??"",ImagingDeviceNum=request.ImagingDeviceNum,Recovery=request.Recovery,
 				LogText=(plan.IsPair ? plan.DisplayCaptureLogText : plan.CaptureLogText)??"" };
 			if(target.Mount==null) {
 				captureToFile.ToothNumbers=(target.ToothNumbers??"").Trim();
@@ -287,6 +287,12 @@ namespace ImagingCapture.Save {
 			return captureToFile;
 		}
 
+		///<summary>request.Description, with a word about an image whose rows did not all arrive. Of a pair, the original alone says it: the display image
+		///is the sensor software's own.</summary>
+		private static string GetDescription(RadiographSaveRequest request,RadiographSavePlan plan) {
+			return plan.IsPair ? request.Description : RadiographSavePlanner.GetDescription(request.Description,request.Image);
+		}
+
 		///<summary>The fields Import does not set (design 9.1, 10.8). Description stays empty for a slot; the session sets "Retake: ..." when it
 		///moves a retake (design 7.11), and the quarantine window passes "Recovered: ..." (request.Description). Note stays for users.</summary>
 		public static void ApplyFields(Document document,RadiographSaveRequest request,RadiographSavePlan plan) {
@@ -296,8 +302,9 @@ namespace ImagingCapture.Save {
 			document.WindowingMin=plan.WindowingMin;
 			document.WindowingMax=plan.WindowingMax;
 			document.ImgType=plan.ImgType;
-			if(request.Description!=null) {
-				document.Description=request.Description;
+			string description=GetDescription(request,plan);
+			if(description!=null) {
+				document.Description=description;
 			}
 			if(document.Description==null) {
 				document.Description="";

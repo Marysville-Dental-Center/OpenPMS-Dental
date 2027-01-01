@@ -356,6 +356,50 @@ namespace OpenPmsApi.Tests {
 			AssertClosesWithoutAnswer<FormSupplyAdjust>(x => x.SupplyNum=11);
 			AssertClosesWithoutAnswer<FormEquipment>();
 		}
+
+		///<summary>Each change saves all materials of the code. After a save that could not be read again, the list was the one before it, and the next change took the saved one back.</summary>
+		[TestMethod]
+		public void DefaultMaterials_SavedButNotReadAgain_TheNextChangeStartsFromWhatWasSaved() {
+			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> { new B.ProcedureCode { CodeNum=31,ProcCode="Z0001",Descript="Sample" } },"ProcedureCode"));
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Supplies;
+			_api.DictAnswers["/supplyproccodes"]=MakePage(ToJson(new B.SupplyProcCode { SupplyProcCodeNum=1,CodeNum=31,SupplyNum=11,Quantity=1 }),
+				ToJson(new B.SupplyProcCode { SupplyProcCodeNum=2,CodeNum=31,SupplyNum=12,Quantity=2,ItemOrder=1 }));
+			_api.DictAnswers["/supplies"]=MakePage(ToJson(new B.Supply { SupplyNum=11,CatalogNumber="C-11",Descript="Gloves",BarCodeOrID="" }),
+				ToJson(new B.Supply { SupplyNum=12,CatalogNumber="C-12",Descript="Burs",BarCodeOrID="" }));
+			_api.DictAnswers["/supplyproccodes/ReplaceForCode"]=new JsonObject { ["Items"]=new JsonArray() };
+			try {
+				Run<FormSupplyProcCodes>(formSupplyProcCodes => {
+					void SetQuantity(int row,string quantity) {
+						Get<GridOD>(formSupplyProcCodes,"gridMaterials").ListGridRows[row].Cells[2].Text=quantity;
+						typeof(FormSupplyProcCodes).GetMethod("gridMaterials_CellLeave",FLAGS)!.Invoke(formSupplyProcCodes,
+							new object[] { formSupplyProcCodes,new ODGridClickEventArgs(2,row,MouseButtons.Left) });
+					}
+					Assert.AreEqual("C-11|Gloves|1 / C-12|Burs|2",GetRows(formSupplyProcCodes,"gridMaterials"));
+					_funcAnswer=x => {
+						if(x.StartsWith("/supplyproccodes/ReplaceForCode",StringComparison.Ordinal)) {
+							_status=503;//this save is answered, and nothing after it
+						}
+						return null;
+					};
+					SetQuantity(0,"3");
+					Assert.AreEqual(1,_kit.ListShown.Count,string.Join(" | ",_kit.ListShown));
+					Assert.AreEqual("C-11|Gloves|3 / C-12|Burs|2",GetRows(formSupplyProcCodes,"gridMaterials"));
+					_status=200;
+					_api.DictAnswers["/supplyproccodes"]=MakePage(ToJson(new B.SupplyProcCode { SupplyProcCodeNum=1,CodeNum=31,SupplyNum=11,Quantity=3 }),
+						ToJson(new B.SupplyProcCode { SupplyProcCodeNum=2,CodeNum=31,SupplyNum=12,Quantity=2,ItemOrder=1 }));//the save compares with it
+					_api.ListAsked.Clear();
+					SetQuantity(1,"4");
+					JsonObject body=JsonNode.Parse(_api.ListAsked.Single(x => x.request.StartsWith("POST",StringComparison.Ordinal)).body)!.AsObject();
+					Assert.AreEqual("11: 3, 12: 4",string.Join(", ",body["Items"]!.AsArray().Select(x => x!["SupplyNum"]+": "+(double)x["Quantity"]!)));
+					//Refused, and not read either: what was typed is not shown as if it were saved.
+					SetQuantity(0,"9");
+					Assert.AreEqual("C-11|Gloves|3 / C-12|Burs|4",GetRows(formSupplyProcCodes,"gridMaterials"));
+				});
+			}
+			finally {
+				B.ProcedureCodes.ClearCache();
+			}
+		}
 		#endregion Procedures, the report, the dispensary
 
 		#region Equipment

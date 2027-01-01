@@ -23,11 +23,11 @@ namespace OpenPmsDental {
 
 		///<summary>Runs a window's save. prefsShown: a field of the window, made with it. False when it was refused, which was shown: the window stays open and nothing is saved.
 		///</summary>
-		public static bool TrySave(PrefsShown prefsShown,Action actionSave) {
+		public static bool TrySave(PrefsShown prefsShown,Action actionSave,Func<IReadOnlyList<EbillSignIn>?>? funcAskSignIns=null) {
 			return TrySave(prefsShown,prefsShown,() => {
 				actionSave();
 				return true;
-			});
+			},funcAskSignIns);
 		}
 
 		///<summary>For a click that saves by itself, compared with what this computer has now.</summary>
@@ -39,12 +39,16 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>funcSave returns false when it saved nothing (a page refused, the user answered No). saved: the window, or what is kept as long as it.</summary>
-		public static bool TrySave(PrefsShown? prefsShown,object saved,Func<bool> funcSave) {
+		///<summary>funcAskSignIns: PreferenceSave.Run.</summary>
+		public static bool TrySave(PrefsShown? prefsShown,object saved,Func<bool> funcSave,Func<IReadOnlyList<EbillSignIn>?>? funcAskSignIns=null) {
 			if(!IsOn()) {
 				return funcSave();
 			}
 			try {
-				return PreferenceSave.Run(prefsShown,saved,funcSave,AskIsMine);
+				return PreferenceSave.Run(prefsShown,saved,funcSave,AskIsMine,funcAskSignIns);
+			}
+			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {//the user pressed Cancel, and knows
+				return false;
 			}
 			catch(ApiException ex) {
 				ShowRefusal(ex);
@@ -52,12 +56,16 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>For a window that saves as it closes. True when it may close: the save is done, or the user closes without it.</summary>
-		public static bool TrySaveClosing(PrefsShown prefsShown,Action actionSave) {
-			return TrySave(prefsShown,actionSave) || Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?"));
+		///<summary>For a window that saves as it closes. True when it may close: the save is done, or the user closes without it. window: its title, for LogOffL.IsClosedUnsaved.</summary>
+		public static bool TrySaveClosing(PrefsShown prefsShown,Action actionSave,string window) {
+			return TrySave(prefsShown,actionSave)
+				|| LogOffL.IsClosedUnsaved(window,() => Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?")));
 		}
 
 		private static bool AskIsMine(List<string> listWords) {
+			if(LogOffL.IsToldLater(Lans.g("PrefsL","Another computer changed these settings, and yours were not saved:")+"\r\n"+string.Join("\r\n",listWords))) {
+				return false;
+			}
 			return Ask(PrefEdits.GetConflictQuestion(listWords));
 		}
 
@@ -87,6 +95,9 @@ namespace OpenPmsDental {
 			}
 			else if(apiException.Status==0) {
 				text+="\r\n"+Lans.g("PrefsL","Nothing was saved. The program goes on with the settings as they are.");
+			}
+			if(LogOffL.IsToldLater(text)) {
+				return;
 			}
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);

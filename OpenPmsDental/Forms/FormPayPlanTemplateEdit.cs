@@ -11,6 +11,8 @@ namespace OpenPmsDental {
 	public partial class FormPayPlanTemplateEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private PayPlanTemplate _payPlanTemplate;
+		///<summary>As the window read it, for its save.</summary>
+		private PayPlanTemplate _payPlanTemplateOld;
 
 		public FormPayPlanTemplateEdit(PayPlanTemplate payPlanTemplate) {
 			InitializeComponent();
@@ -27,6 +29,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPayPlanTemplateEdit_Load(object sender,EventArgs e) {
+			_payPlanTemplateOld=SetupListsL.Copy(_payPlanTemplate);
 			checkHidden.Checked=_payPlanTemplate.IsHidden;
 			if(_payPlanTemplate.PayPlanTemplateName!=null) {
 				textTemplateName.Text=_payPlanTemplate.PayPlanTemplateName;
@@ -214,7 +217,8 @@ namespace OpenPmsDental {
 					PayPlanTemplates.Insert(_payPlanTemplate);
 					return;
 				}
-				PayPlanTemplates.Update(_payPlanTemplate);
+				ChangedElsewhereL.Save(this,() => PayPlanTemplates.Update(_payPlanTemplate,_payPlanTemplateOld),
+					(name,value) => name==nameof(PayPlanTemplate.NumberOfPayments) || name==nameof(PayPlanTemplate.InterestDelay) || name==nameof(PayPlanTemplate.APR) ? value?.ToJsonString() : null);
 			})) {
 				return;
 			}

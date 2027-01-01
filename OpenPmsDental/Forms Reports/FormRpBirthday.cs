@@ -165,18 +165,18 @@ namespace OpenPmsDental
 			patientsPrinted=0;
 			PaperSize paperSize;
 			PrintoutOrientation orient=PrintoutOrientation.Default;
-			if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==1) {
+			if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==1) {
 				paperSize=new PaperSize("Postcard",400,600);
 				orient=PrintoutOrientation.Landscape;
 			}
-			else if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==3) {
+			else if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==3) {
 				paperSize=new PaperSize("Postcard",850,1100);
 			}
 			else {//4
 				paperSize=new PaperSize("Postcard",850,1100);
 				orient=PrintoutOrientation.Landscape;
 			}
-			int totalPages=(int)Math.Ceiling((double)BirthdayTable.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet));
+			int totalPages=(int)Math.Ceiling((double)BirthdayTable.Rows.Count/(double)PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet));
 			PrinterL.TryPreview(pdCards_PrintPage,
 				PrintedItem.Of(PrintedKind.BirthdayPostcards),
 				PrintSituation.Postcard,
@@ -190,7 +190,7 @@ namespace OpenPmsDental
 
 		///<summary>raised for each page to be printed.</summary>
 		private void pdCards_PrintPage(object sender,PrintPageEventArgs ev) {
-			int totalPages=(int)Math.Ceiling((double)BirthdayTable.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet));
+			int totalPages=(int)Math.Ceiling((double)BirthdayTable.Rows.Count/(double)PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet));
 			Graphics g=ev.Graphics;
 			float yPos=0;//these refer to the upper left origin of each postcard
 			float xPos=0;
@@ -242,10 +242,10 @@ namespace OpenPmsDental
 					+BirthdayTable.Rows[patientsPrinted]["State"].ToString()+"   "
 					+BirthdayTable.Rows[patientsPrinted]["Zip"].ToString()+"\r\n";
 				g.DrawString(str,new Font(FontFamily.GenericSansSerif,11),Brushes.Black,xPos+320,yPos+240);
-				if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==1) {
+				if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==1) {
 					yPos+=400;
 				}
-				else if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==3) {
+				else if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==3) {
 					yPos+=366;
 				}
 				else {//4

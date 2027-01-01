@@ -1,7 +1,7 @@
 -- Show Site in the title bar: ticked once for a practice that uses public health and has patients with a site
 --
--- Fork migration step 2026122410 (package THREE-SETTINGS, docs/specs/settings-made-to-work.md, section 1; owner, 2026-12-24: "Yes, tick it for
--- them"). The main window's title showed the patient's site whatever the box Show Site said; now the box counts, and it is off by default, so
+-- Fork migration step 2026122410 (package THREE-SETTINGS, docs/specs/settings-made-to-work.md, section 1; decided).
+-- The main window's title showed the patient's site whatever the box Show Site said; now the box counts, and it is off by default, so
 -- a practice that sees its sites would lose them without having changed anything. This sets the preference TitleBarShowSite to 1 where Public
 -- Health is on (EasyHidePublicHealth off) and a patient who is not deleted (PatStatus 4) has a site with a description. Everywhere else, a new
 -- database included, nothing changes. It happens once: a practice that takes the tick away later keeps it so, since the step does not run

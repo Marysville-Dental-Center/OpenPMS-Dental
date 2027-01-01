@@ -39,6 +39,36 @@ namespace ApiTrialTests.Actions {
 				Type(form,"textLogOffAfterMinutes","");
 				Press(form,"butSave_Click");
 			})),
+			//The settings of somebody else than who is signed in: the list in memory has the own ones alone
+			new TrialAction("Another user's log-off time and DoseSpot numbers are shown, and kept when the name is changed",ArrangeUserWithSettings,x => EditUser(x,form => {
+				SayUserSettings(x,form);
+				Type(form,"textUserName",Get<Control>(form,"textUserName").Text+" B");
+				Press(form,"butSave_Click");
+			})),
+			new TrialAction("Another user's stored log-off time is changed",ArrangeUserWithSettings,x => EditUser(x,form => {
+				SayUserSettings(x,form);
+				Type(form,"textLogOffAfterMinutes","25");
+				Press(form,"butSave_Click");
+			})),
+			new TrialAction("Another user's stored log-off time is cleared, the DoseSpot numbers stay",ArrangeUserWithSettings,x => EditUser(x,form => {
+				SayUserSettings(x,form);
+				Type(form,"textLogOffAfterMinutes","");
+				Press(form,"butSave_Click");
+			})),
+			new TrialAction("Another user's DoseSpot number is changed",ArrangeUserWithSettings,x => EditUser(x,form => {
+				SayUserSettings(x,form);
+				Get<Control>(form,"textDoseSpotUserID").Text="1003";
+				Press(form,"butSave_Click");
+			})),
+			new TrialAction("Another user gets the DoseSpot number of a third one",x => {
+				ArrangeUserWithSettings(x);
+				x.Keys["third"]=NewUser(x.Keys["group"]);
+				InsertDoseSpotNumber(x.Keys["third"],0,"1009");
+				UserOdPrefs.RefreshCache();
+			},x => EditUser(x,form => {
+				Get<Control>(form,"textDoseSpotUserID").Text="1009";
+				Press(form,"butSave_Click");
+			})),
 			new TrialAction("A user gets a second user group",ArrangeUser,x => EditUser(x,form => {
 				Get<OpenPmsDental.UI.ListBox>(form,"listUserGroup").SetSelected(IndexOfGroup(form,x.Keys["second"]));
 				Press(form,"butSave_Click");
@@ -253,7 +283,7 @@ namespace ApiTrialTests.Actions {
 				x.Keys["other"]=NewUser(x.Keys["group"]);
 				DataCore.NonQ("UPDATE userod SET BadgeId='4715' WHERE UserNum="+POut.Long(x.Keys["other"]));
 				RefreshCaches();
-			},x => EditBadge(x,"0004715")) { Permission=EnumPermType.BadgeIdEdit },
+			},x => EditBadge(x,"0004715")) { Permission=EnumPermType.BadgeIdEdit,ChangesNothing="the window refuses: somebody else has the number" },
 			new TrialAction("A user's badge is taken away",x => {
 				ArrangeUser(x);
 				DataCore.NonQ("UPDATE userod SET BadgeId='4713' WHERE UserNum="+POut.Long(x.Keys["user"]));
@@ -467,6 +497,23 @@ namespace ApiTrialTests.Actions {
 			};
 			new FrmUserSetting().ShowDialog();
 			UserSettings.SendWaiting();//else two seconds later, after the action was compared
+		}
+
+		///<summary>A user of their own with 15 minutes until the log-off, and with a DoseSpot number for all clinics and one for a clinic.</summary>
+		private static void ArrangeUserWithSettings(TrialContext x) {
+			ArrangeUser(x);
+			UserOdPrefs.Insert(new UserOdPref { UserNum=x.Keys["user"],FkeyType=UserOdFkeyType.LogOffTimerOverride,ValueString="15" });
+			InsertDoseSpotNumber(x.Keys["user"],0,"1001");
+			InsertDoseSpotNumber(x.Keys["user"],Rows.CLINIC,"1002");
+			UserOdPrefs.RefreshCache();
+		}
+
+		private static void InsertDoseSpotNumber(long userNum,long clinicNum,string number) {
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userNum,Fkey=Programs.GetCur(ProgramName.eRx).ProgramNum,FkeyType=UserOdFkeyType.Program,ClinicNum=clinicNum,ValueString=number });
+		}
+
+		private static void SayUserSettings(TrialContext x,Form form) {
+			x.Say("Shown","minutes "+Get<Control>(form,"textLogOffAfterMinutes").Text+", DoseSpot "+Get<Control>(form,"textDoseSpotUserID").Text);
 		}
 	}
 }

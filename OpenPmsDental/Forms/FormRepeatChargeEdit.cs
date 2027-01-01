@@ -330,6 +330,13 @@ namespace OpenPmsDental{
 		}
 
 		private void butCalculate_Click(object sender,EventArgs e) {
+			foreach(TextBox textBox in new[] { textTotalAmount,textNumOfCharges }) {
+				if(textBox.Text.Trim()!="" && !double.TryParse(textBox.Text,out double _)) {//else it counts as 0, and the Charge Amount goes back to the stored one
+					MsgBox.Show(this,"Please enter a valid number.");
+					textBox.Focus();
+					return;
+				}
+			}
 			if(CompareDouble.IsZero(PIn.Double(textNumOfCharges.Text))	|| CompareDouble.IsZero(PIn.Double(textTotalAmount.Text))) {
 				textChargeAmt.Text=_repeatCharge.ChargeAmt.ToStringNetFx("F");
 				return;

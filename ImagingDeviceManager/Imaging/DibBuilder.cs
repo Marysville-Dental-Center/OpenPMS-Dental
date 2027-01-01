@@ -20,6 +20,8 @@ namespace ImagingDeviceManager.Imaging {
 		private readonly int _srcRowBytes;
 		///<summary>Source rows, top to bottom. A row stays null until a strip covers it.</summary>
 		private readonly List<byte[]> _listRows=new List<byte[]>();
+		///<summary>In bytes of a source row.</summary>
+		private readonly RowCoverage _rowCoverage;
 
 		///<summary>width and height come from TW_IMAGEINFO. height is -1 (or 0) when the source does not know it in advance,
 		///as with some document feeders. palette holds B,G,R,0 quads for TWPT_PALETTE images and is ignored otherwise.
@@ -41,6 +43,7 @@ namespace ImagingDeviceManager.Imaging {
 			_xDpi=xDpi;
 			_yDpi=yDpi;
 			_srcRowBytes=(int)(((long)width*bitsPerPixel+7)/8);
+			_rowCoverage=new RowCoverage(_srcRowBytes);
 			if(height>0) {
 				_listRows.Capacity=height;
 			}
@@ -63,6 +66,14 @@ namespace ImagingDeviceManager.Imaging {
 
 		///<summary>Number of rows received so far (the highest row index written, plus one).</summary>
 		public int RowsReceived => _listRows.Count;
+		///<summary>Anything of the image came.</summary>
+		public bool IsAnythingReceived => _rowCoverage.IsAny;
+		///<summary>Set before Build: the source broke the image off.</summary>
+		public bool IsBrokenOff { get; set; }
+		///<summary>After Build: the rows that did not come whole although the source said that the image was done, or null.</summary>
+		public ImageMissingRows MissingRows { get; private set; }
+		///<summary>A source that did not say the height sent more rows than ImageSizeLimit takes: why the image is refused, else null.</summary>
+		public string SizeProblem { get; private set; }
 
 		///<summary>Copies one strip out of the transfer buffer. bufferLength is the size of the buffer at pBuffer.</summary>
 		public void AddStrip(IntPtr pBuffer,int bufferLength,TW_IMAGEMEMXFER strip) {
@@ -84,18 +95,20 @@ namespace ImagingDeviceManager.Imaging {
 			}
 			for(long r=0;r<strip.Rows;r++) {
 				long srcOffset=r*bytesPerRow;
-				if(srcOffset+bytesToCopy>bufferLength) {
-					break;//The source claimed more rows than fit in the buffer.
-				}
 				long y=strip.YOffset+r;
 				if(_heightExpected>0 && y>=_heightExpected) {
 					break;
 				}
-				if(y>int.MaxValue-1) {
+				if(y>=ImageSizeLimit.GetMaxRows(_srcRowBytes)) {
+					SizeProblem=ImageSizeLimit.GetTooManyRowsProblem(ImageSizeLimit.GetMaxRows(_srcRowBytes));
 					break;
 				}
+				if(srcOffset>=bufferLength) {
+					break;//The source claimed more rows than fit in the buffer.
+				}
 				byte[] row=GetRow((int)y);
-				Marshal.Copy(new IntPtr(pBuffer.ToInt64()+srcOffset),row,xByteOffset,bytesToCopy);
+				//Rows that do not fit in the buffer, or that the source did not write, did not come (the image is then incomplete, never thrown away).
+				_rowCoverage.Add((int)y,xByteOffset,RowCoverage.ReadStrip(pBuffer,bufferLength,strip.BytesWritten,srcOffset,bytesToCopy,row,xByteOffset));
 			}
 		}
 
@@ -103,6 +116,7 @@ namespace ImagingDeviceManager.Imaging {
 		public void AddRow(int y,byte[] source) {
 			byte[] row=GetRow(y);
 			Buffer.BlockCopy(source,0,row,0,Math.Min(source.Length,row.Length));
+			_rowCoverage.Add(y,0,source.Length);
 		}
 
 		private byte[] GetRow(int y) {
@@ -115,8 +129,9 @@ namespace ImagingDeviceManager.Imaging {
 			return _listRows[y];
 		}
 
-		///<summary>Creates the DIB. Throws if no rows were received.</summary>
-		public DibImage Build() {
+		///<summary>Creates the DIB. Throws if no rows were received. isMissingStriped: what did not come is striped (MissingRowsPattern), for an image
+		///of a device; a scanned page keeps it 0, because scanners may announce a longer page than they scan.</summary>
+		public DibImage Build(bool isMissingStriped=false) {
 			int height=_heightExpected>0 ? _heightExpected : _listRows.Count;
 			if(height<=0 || _listRows.Count==0) {
 				throw new ImagingDeviceException("The scanner did not send any image data.",EZTwainErrorCode.EZTEC_BAD_MEMXFER);
@@ -155,7 +170,36 @@ namespace ImagingDeviceManager.Imaging {
 				int dstStart=(height-1-y)*dstStride;//bottom-up
 				ConvertRow(src,pixels,dstStart,shift16);
 			}
+			MissingRows=_rowCoverage.GetMissing(height,IsBrokenOff && _heightExpected<=0);
+			if(MissingRows!=null && isMissingStriped) {
+				FillMissing(pixels,dstStride,dstBitCount,height);
+			}
 			return DibImage.Create(_width,height,dstBitCount,palette,pixels,DibImage.DpiToPelsPerMeter(_xDpi),DibImage.DpiToPelsPerMeter(_yDpi));
+		}
+
+		private void FillMissing(byte[] pixels,int dstStride,int dstBitCount,int height) {
+			foreach(ImageRowRange range in MissingRows.ListRanges) {
+				for(int y=range.First;y<=range.Last;y++) {
+					int dstStart=(height-1-y)*dstStride;
+					for(int x=0;x<_width;x++) {
+						if(_rowCoverage.HasUnit(y,(int)((long)x*_bitsPerPixel/8)) && _rowCoverage.HasUnit(y,(int)(((long)(x+1)*_bitsPerPixel-1)/8))) {
+							continue;
+						}
+						bool isStripe=MissingRowsPattern.IsStripe(x,y);
+						if(dstBitCount==24) {
+							for(int i=0;i<3;i++) {
+								pixels[dstStart+x*3+i]=(byte)(isStripe ? 128 : 0);
+							}
+							continue;
+						}
+						int shift=8-dstBitCount-x*dstBitCount%8;//the first pixel is in the highest bits
+						int mask=((1<<dstBitCount)-1)<<shift;
+						int value=(isStripe ? 1<<(dstBitCount-1) : 0)<<shift;
+						int idx=dstStart+x*dstBitCount/8;
+						pixels[idx]=(byte)((pixels[idx]&~mask)|value);
+					}
+				}
+			}
 		}
 
 		private int GetMaxSample16() {

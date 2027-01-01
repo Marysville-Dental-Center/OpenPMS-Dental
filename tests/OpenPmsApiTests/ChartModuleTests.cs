@@ -356,6 +356,65 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The first opening after the start, in a practice with a chart view, when the answer takes longer than the moment without a word: "Loading..." draws the module before there was a patient. It ended
+		///the program.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheFirstPatient_WhoseAnswerIsSlow_IsShownToo_WithAChartView() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				ChartView chartView=new ChartView { Description="Sample view",ShowProcNotes=true,ProcStatuses=ChartViewProcStat.All,ObjectTypes=ChartViewObjs.All,DatesShowing=ChartViewDates.All };
+				OpenPmsDentalBusiness.Crud.ChartViewCrud.Insert(chartView);
+				ChartViews.RefreshCache();
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+					moduleRig.Practice!.HoldReads=holdReads;
+					moduleRig.Module.ModuleSelected(_chartDb.Anna.PatNum);
+					moduleRig.WaitUntil(() => moduleRig.Notice?.Text=="Loading...","the word that it is loading");
+					Assert.AreEqual(-1,moduleRig.Grid("gridChartViews").GetSelectedIndex());
+					holdReads.Set();
+					moduleRig.Practice.HoldReads=null;
+					moduleRig.WaitShown();
+					Assert.IsFalse(moduleRig.Notice!.Visible);
+					Assert.AreEqual("Sample view",moduleRig.Prog.Title);
+					Assert.AreEqual(0,moduleRig.Grid("gridChartViews").GetSelectedIndex(),"The view is marked.");
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					DataCore.NonQ("DELETE FROM chartview WHERE ChartViewNum="+chartView.ChartViewNum);
+					ChartViews.RefreshCache();
+				}
+			});
+		}
+
+		///<summary>The search begins half a second after the last letter: by then somebody can have chosen another patient, or left the module. It ended the program.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASearchThatIsTypedJustBeforeLeaving_SearchesNothing() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				void type(string text) {
+					moduleRig.Get<Control>("textSearch").Text=text;
+					moduleRig.Call("textSearch_TextChanged",null,EventArgs.Empty);//on a tab that nobody has opened the box raises nothing by itself
+				}
+				moduleRig.Show(_chartDb.Anna);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				type("sample");
+				moduleRig.Module.ModuleSelected(_chartDb.Dora.PatNum);//the answer is on its way, and nothing says so yet
+				Assert.IsTrue(moduleRig.Get<bool>("_isSearchPending"));
+				moduleRig.Call("_timerSearch_Tick",null,EventArgs.Empty);
+				holdReads.Set();
+				moduleRig.Practice.HoldReads=null;
+				moduleRig.WaitShown();
+				type("sample");
+				moduleRig.Module.ModuleUnselected();
+				Assert.IsTrue(moduleRig.Get<bool>("_isSearchPending"));
+				moduleRig.Call("_timerSearch_Tick",null,EventArgs.Empty);
+			});
+		}
+
 		///<summary>Also the columns that the list does not show: the commands work on them. Each kind of row alone too.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -523,6 +582,62 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(_chartDb.Ben.PatNum,moduleRig.Module.Pd.PatNum);
 			});
 			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
+		///<summary>F2 in the list opens the marked group note. The main window, which has the key first, changed to the second chart view with it as well.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void F2_OnAMarkedGroupNote_DoesNotChangeTheChartView() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				List<long> listChartViewNums=new[] { "Sample view 1","Sample view 2" }.Select((x,i) => OpenPmsDentalBusiness.Crud.ChartViewCrud.Insert(new ChartView { Description=x,ItemOrder=i,ShowProcNotes=true,
+					ProcStatuses=ChartViewProcStat.All,ObjectTypes=ChartViewObjs.All })).ToList();
+				ChartViews.RefreshCache();
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.Show(_chartDb.Anna);
+					int GetView() => moduleRig.Grid("gridChartViews").GetSelectedIndex();
+					Assert.AreEqual(0,GetView());
+					moduleRig.FormMain.Activate();
+					if(!moduleRig.Prog.Focus()) {
+						Assert.Inconclusive("Nobody is signed in to this computer's screen, so no list gets the keyboard.");
+					}
+					moduleRig.Prog.SetAll(false);
+					moduleRig.Prog.SetSelected(moduleRig.RowOf("Sample note of the visit."),true);
+					moduleRig.Module.FunctionKeyPressContrChart(Keys.F2);
+					Assert.AreEqual(0,GetView(),"The key is the list's.");
+					moduleRig.Prog.SetAll(false);
+					moduleRig.Module.FunctionKeyPressContrChart(Keys.F2);
+					Assert.AreEqual(1,GetView(),"Without a group note it is the second view, as ever.");
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					listChartViewNums.ForEach(x => DataCore.NonQ("DELETE FROM chartview WHERE ChartViewNum="+x));
+					ChartViews.RefreshCache();
+				}
+			});
+		}
+
+		///<summary>The same patient is asked for again, after a save or a window that closed, and somebody types a code before the answer is there.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACodeThatIsBeingTyped_StaysWhenTheAnswerComes_AndAnotherPatientBeginsWithTheHint() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_chartDb.Anna);
+				TextBox textProcCode=moduleRig.Get<TextBox>("textProcCode");
+				moduleRig.FormMain.Activate();
+				if(!textProcCode.Focus()) {
+					Assert.Inconclusive("Nobody is signed in to this computer's screen, so no box gets the keyboard.");
+				}
+				moduleRig.Module.ModuleSelected(_chartDb.Anna.PatNum);
+				textProcCode.Text="D01";
+				moduleRig.WaitShown();
+				Assert.IsTrue(textProcCode.Focused);
+				Assert.AreEqual("D01",textProcCode.Text);
+				moduleRig.Show(_chartDb.Ben);
+				Assert.AreNotEqual("D01",textProcCode.Text,"Not the code that was begun for the patient before.");
+			});
 		}
 
 		[TestMethod]

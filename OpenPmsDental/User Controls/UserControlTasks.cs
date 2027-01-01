@@ -1871,7 +1871,12 @@ namespace OpenPmsDental {
 			if(formTaskEdit.TaskObjectTypeGoTo!=TaskObjectType.None) {
 				TaskObjectTypeGoTo=formTaskEdit.TaskObjectTypeGoTo;
 				KeyNumGoTo=formTaskEdit.KeyNumGoTo;
-				FormOpenDental.S_TaskGoTo(TaskObjectTypeGoTo,KeyNumGoTo);
+				try {
+					FormOpenDental.S_TaskGoTo(TaskObjectTypeGoTo,KeyNumGoTo);
+				}
+				catch(ApiException ex) {//the task's window is closing: it stayed open, at every try, and the program with it. Its button goes there once more, and says why not.
+					ApiLog.Write("Go To of a task: "+ex.ToLogLine());
+				}
 			}
 			if(!this.IsDisposed) {
 				FillGrid();

@@ -295,7 +295,7 @@ namespace OpenPmsDental {
 				}
 				PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 				if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
-					BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur,() => {
+					BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,unfinalPay.ClaimCur,unfinalPay.PatientCur,famCur,isSaved => {
 						if(!IsDisposed) {
 							LoadData();
 							FillGrid();
@@ -339,14 +339,16 @@ namespace OpenPmsDental {
 		private void deleteEOBToolStripMenuItem_Click(object sender,EventArgs e) {
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
 			ClaimPayment claimPayment=null;
+			List<ClaimPaySplit> listClaimPaySplits=null;
 			//As it is now: somebody may have finished it, changed its date or deleted it since the list was filled.
 			if(!TryRead(() => {
 				unfinalPay.ReadRecords();
 				claimPayment=unfinalPay.ClaimPaymentCur==null ? null : ClaimPayments.GetOne(unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+				listClaimPaySplits=claimPayment==null ? null : ClaimPaymentsRouted.ReadClaimsOf(claimPayment.ClaimPaymentNum);
 			})) {
 				return;
 			}
-			if(claimPayment==null) {
+			if(claimPayment==null || listClaimPaySplits==null) {
 				MsgBox.Show(this,"This claim payment has been deleted.");
 				return;
 			}
@@ -357,7 +359,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			try {
-				ClaimPaymentsRouted.Delete(claimPayment);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
+				ClaimPaymentsRouted.DeleteShown(claimPayment,listClaimPaySplits);//CLAIMS-MOVE-7: deleteClaimPayment, which writes the log, with the area served
 				if(!ClaimPaymentsRouted.IsLogTheApis()) {
 					SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPayment.ClaimPaymentNum))+" deleted");//NAMES-2
 				}

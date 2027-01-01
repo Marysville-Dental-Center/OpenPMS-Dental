@@ -58,8 +58,8 @@ namespace OpenPmsDental {
 				//Even if the new pref blocks "None" from showing.
 				//In that case, the setter above, will show "None", but selectedIndex will be -1,
 				//preventing user from saving down below.
+				textNotes.Text=claimTracking.Note;//a new entry keeps the note it was opened with: an ERA's remarks
 			}
-			textNotes.Text=claimTracking?.Note??"";
 			FillComboErrorCode();
 			SetTextErrorDesc();
 		}

@@ -1,4 +1,4 @@
-// READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 9): Select Payment Plan read through the OpenPMS API: the figures of the plans that it was opened with. Off in this build, where the database is
+// READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 9): Select Payment Plan read through the OpenPMS API: the figures of the plans that it was opened with. With the area off, the database is
 // read. The grid is filled by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

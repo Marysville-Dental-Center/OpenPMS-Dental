@@ -23,4 +23,4 @@ API ([CH-API](CH-API.md)); it applies to every clearinghouse. No visual change, 
 
 The consistency audit's finding F5: an Edit Claim opened before an import saved the payer's number put it back to empty when saved. Edit Claim
 (`FormClaimEdit`) keeps the stored number when it showed none and the box is still empty (`PayerClaimNumbers.GetForEditClaimSave`, tested in
-`PayerClaimNumber277Tests`). No window change.
+`PayerClaimNumber277Tests`). No window change. Through the OpenPMS API the save's comparison does it (`ClaimSeen`, `ClaimEditReadTests`).

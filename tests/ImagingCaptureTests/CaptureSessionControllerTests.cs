@@ -325,6 +325,67 @@ namespace ImagingCapture.Tests {
 		#endregion Deliberate start
 
 		#region Targets and receive
+		///<summary>The driver hangs: staff are told not to expose, nothing is stopped, and the usual words come back when it answers.</summary>
+		[TestMethod]
+		public void DriverDoesNotAnswer_StaffAreTold_NothingIsStopped_UntilItAnswersAgain() {
+			_harness.Started();
+			_harness.Status(TwainCaptureState.WaitingForImage);
+			string textWaiting=Controller.IndicatorText;
+			_harness.Twain.RaiseStatus(TwainCaptureState.WaitingForImage,isAnswering:false);
+			_harness.Dispatcher.RunPending();
+			Assert.AreEqual(CaptureIndicatorState.Error,Controller.IndicatorState);
+			Assert.AreEqual(TwainCaptureSession.NotAnsweringText,Controller.IndicatorText);
+			CollectionAssert.Contains(_harness.ListSounds,CaptureSound.Error);
+			Assert.AreEqual(1,_harness.Store.ListLogTexts.Count(x => x.Contains("does not answer; it may still hold an image.")));
+			Assert.AreEqual(0,_harness.Twain.ListDisables.Count,"A stop could not reach the driver, and ending it would lose an exposure.");
+			_harness.Twain.RaiseStatus(TwainCaptureState.WaitingForImage,isAnswering:true);
+			_harness.Dispatcher.RunPending();
+			Assert.AreEqual(CaptureIndicatorState.WaitingForExposure,Controller.IndicatorState);
+			Assert.AreEqual(textWaiting,Controller.IndicatorText);
+		}
+
+		///<summary>Part of an exposure did not arrive: the image goes into its slot, the series goes on, and staff are told at once and until they start again.</summary>
+		[TestMethod]
+		public void IncompleteImage_IsSavedInItsSlot_AndStaffAreTold() {
+			_harness.Started();
+			_harness.Image(actionConfigure:image => {
+				image.IncompleteText="This image is incomplete: 50% of it is missing.";
+				image.CountRowsMissing=2;
+			});
+			Assert.AreEqual(1,Controller.CountImages);
+			Assert.AreEqual(0,_harness.Twain.ListQuarantined.Count);
+			Assert.AreEqual(CaptureIndicatorState.Saved,Controller.IndicatorState);
+			Assert.AreEqual("Saved to slot 1 (teeth 1,2,3); the image is incomplete",Controller.IndicatorText);
+			string notice="Slot 1 (teeth 1,2,3): This image is incomplete: 50% of it is missing. Do not expose again before the dentist has looked at it.";
+			Assert.AreEqual(notice,Controller.NoticeText);
+			CollectionAssert.Contains(_harness.ListSounds,CaptureSound.NotReceived);
+			CollectionAssert.DoesNotContain(_harness.ListSounds,CaptureSound.Saved);
+			Assert.IsTrue(_harness.Store.ListLogTexts.Any(x => x.Contains("an image arrived incomplete: 2 of its 4 rows are missing. It is kept.")),
+				string.Join("\r\n",_harness.Store.ListLogTexts));
+			_harness.Ended(TwainCaptureEndReason.Completed);
+			Assert.AreEqual(2,_harness.Twain.ListEnables.Count,"The series goes on with the next slot.");
+			_harness.Expose();
+			Assert.AreEqual(notice,Controller.NoticeText,"The next image doesn't take it away.");
+		}
+
+		///<summary>The sensor software broke the image off: what came is in the slot, but the software may still hold the whole image, so the next exposure waits
+		///for a person.</summary>
+		[TestMethod]
+		public void ImageBrokenOff_IsSavedInItsSlot_AndNothingIsEnabledByItself() {
+			_harness.Started();
+			_harness.Image(actionConfigure:image => {
+				image.IncompleteText="This image is incomplete: the sensor software broke off while it was sending it.";
+				image.CountRowsMissing=-1;
+			});
+			Assert.AreEqual(1,Controller.CountImages);
+			Assert.IsTrue(_harness.Store.ListLogTexts.Any(x => x.Contains("an image arrived incomplete: an unknown number of rows, below the 4 that came, are missing.")),
+				string.Join("\r\n",_harness.Store.ListLogTexts));
+			_harness.Ended(TwainCaptureEndReason.Completed,actionConfigure:ended => ended.SourceMayHoldImages=true);
+			Assert.AreEqual(1,_harness.Twain.ListEnables.Count,"No automatic enable.");
+			StringAssert.Contains(Controller.IndicatorText,"may still hold images");
+			StringAssert.Contains(Controller.NoticeText,"broke off");
+		}
+
 		[TestMethod]
 		public void PerSlot_AFullMount_StaysReady_ExtrasGoToTheUnmountedBar_UntilEnd() {
 			CaptureSessionSummary summaryRaised=null;
@@ -1100,6 +1161,16 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("Sensor software closed without an image: No calibration. Do not re-expose until you have checked the sensor software.",
 				Controller.IndicatorText);
 			CollectionAssert.Contains(_harness.ListSounds,CaptureSound.NotReceived);
+		}
+
+		[TestMethod]
+		public void TransferFailed_ImageRefusedForItsSize_TheReasonIsShown() {
+			_harness.Started();
+			_harness.Ended(TwainCaptureEndReason.TransferFailed,ended => {
+				ended.TransferFailureCount=1;
+				ended.ErrorText="The device's software announced an image of 90000 x 5 points.";
+			});
+			Assert.AreEqual(CaptureEndText.ImageNotReceived+" The device's software announced an image of 90000 x 5 points.",Controller.IndicatorText);
 		}
 
 		[TestMethod]

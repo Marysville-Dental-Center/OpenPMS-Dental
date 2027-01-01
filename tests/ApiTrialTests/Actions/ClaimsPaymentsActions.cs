@@ -15,7 +15,7 @@ using static ApiTrialTests.Actions.ClaimsWindows;
 using static ApiTrialTests.WindowParts;
 
 namespace ApiTrialTests.Actions {
-	public static class ClaimsPaymentsActions {
+	public static partial class ClaimsPaymentsActions {
 		public static readonly TrialAction[] Actions=new[] {
 			#region What was paid
 			new TrialAction("By Procedure: both procedures are paid",ArrangeSent,PayByProcedure) { Permission=EnumPermType.InsPayCreate },
@@ -72,6 +72,31 @@ namespace ApiTrialTests.Actions {
 				TypeInRow(x,form,"filling",("Ins Pay","100"));
 				TypeInRow(x,form,"crown",("Ins Pay","500"));
 			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Payments are typed into the rows of Edit Claim, with a note of the claim, and saved with the claim",ArrangeSent,x => Edit(x,form => {
+				TypeInRow(x,form,"filling",("Ins Pay","100"));
+				TypeInRow(x,form,"crown",("Ins Pay","500"));
+				Type(form,"textNote","Paid by phone order");
+			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("By Procedure: both procedures are paid, then a note of the claim is typed and saved",ArrangeSent,x => {
+				On(x,nameof(FormClaimPayTotal),form => {
+					TypePaid(form,0,"100");
+					TypePaid(form,1,"500");
+				});
+				Edit(x,form => {
+					SelectRows(form);
+					Press(form,"butPayProc_Click");
+					Type(form,"textNote","Paid by phone order");
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Payments are typed into the rows of Edit Claim and saved with the claim, whose note is typed too",ArrangeSent,x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"filling",("Ins Pay","100"));
+					TypeInRow(x,form,"crown",("Ins Pay","500"));
+					Type(form,"textNote","Example note");
+					PressSave(x,form);//once more when it says that nothing was saved
+				},"");
+				x.Say("The note",Claims.GetClaim(x.Keys["claim"]).ClaimNote);
+			}) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("What insurance paid is corrected in the row of Edit Claim",ArrangePaid,x => Edit(x,form => {
 				TypeInRow(x,form,"crown",("Ins Pay","450"),("Write-off","50"));
 				Press(form,"butSavePayment_Click");
@@ -141,6 +166,29 @@ namespace ApiTrialTests.Actions {
 					Press(form,"textInsPayAmt_Leave");
 				});
 				Edit(x,form => DoubleClick(form,"gridProc",FindRow(x,form,"crown")));
+				SayShares(x,"Changed");
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The payment of a lingual filling is changed in Edit Claim Procedure",x => {
+				ArrangePaid(x);
+				DataCore.NonQ("UPDATE procedurelog SET Surf='L' WHERE ProcNum="+POut.Long(x.Keys["filling"]));
+			},x => {
+				On(x,nameof(FormClaimProc),form => {
+					Type(form,"textInsPayAmt","90");
+					Press(form,"textInsPayAmt_Leave");
+				});
+				Edit(x,form => DoubleClick(form,"gridProc",FindRow(x,form,"filling")));
+				SayShares(x,"Changed");
+			}) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("The payment of a lingual filling that is marked as Class V is changed in Edit Claim Procedure",x => {
+				ArrangePaid(x);
+				DataCore.NonQ("UPDATE procedurelog SET Surf='L' WHERE ProcNum="+POut.Long(x.Keys["filling"]));
+				ProcLingualClassVs.Set(x.Keys["filling"],true);
+			},x => {
+				On(x,nameof(FormClaimProc),form => {
+					Type(form,"textInsPayAmt","90");
+					Press(form,"textInsPayAmt_Leave");
+				});
+				Edit(x,form => DoubleClick(form,"gridProc",FindRow(x,form,"filling")));
 				SayShares(x,"Changed");
 			}) { Permission=EnumPermType.InsPayEdit },
 			new TrialAction("The transfers of a total payment, and Edit Claim Procedure is saved without a change",x => ArrangeSpread(x,60,400,240),x => {
@@ -455,8 +503,11 @@ namespace ApiTrialTests.Actions {
 
 		///<summary>Typed where the claim's procedures stand in Edit Claim (FormClaimEdit.PayInPlace.cs). procedure: its name in Keys. arrayCells: the headings of the columns, and what is typed.</summary>
 		private static void TypeInRow(TrialContext trialContext,Form formClaimEdit,string procedure,params (string column,string text)[] arrayCells) {
+			TypeAt(trialContext,formClaimEdit,FindRow(trialContext,formClaimEdit,procedure),arrayCells);
+		}
+
+		private static void TypeAt(TrialContext trialContext,Form formClaimEdit,int row,params (string column,string text)[] arrayCells) {
 			GridOD gridOD=Get<GridOD>(formClaimEdit,"gridProc");
-			int row=FindRow(trialContext,formClaimEdit,procedure);
 			foreach((string column,string text) in arrayCells) {
 				int col=gridOD.Columns.GetIndex(column);
 				string refusal=(string)formClaimEdit.GetType().GetMethod("PayInPlace_GetRefusal",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formClaimEdit,new object[] { col,row })!;

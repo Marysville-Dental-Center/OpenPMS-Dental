@@ -39,6 +39,8 @@ namespace OpenPmsDental {
 		private readonly ScreenLoadNotice? _screenLoadNotice;
 		private readonly ScreenNoticePanel? _screenNoticePanel;
 		private bool _isFilling;
+		///<summary>The filling stopped half-way. It is not tried again: some of it would be there twice.</summary>
+		private bool _isFillFailed;
 
 		///<param name="name">For the log: the window's name.</param>
 		///<param name="actionFill">Fills the window from the first answer, after the drawing: it can ask something, or close the window.</param>
@@ -103,7 +105,7 @@ namespace OpenPmsDental {
 		}
 
 		private void StateChanged(ScreenLoadState screenLoadState,Exception? exception) {
-			if(IsFilled || _form.IsDisposed) {
+			if(IsFilled || _isFillFailed || _form.IsDisposed) {
 				return;//what is shown stays, and it is asked for again by itself
 			}
 			if(screenLoadState==ScreenLoadState.Failed && (exception as ApiException)?.Status==404) {
@@ -139,7 +141,7 @@ namespace OpenPmsDental {
 
 		private void Fill() {
 			TData? data=_apiScreen.Shown;
-			if(data==null || IsClosed || _isFilling) {
+			if(data==null || IsClosed || _isFilling || _isFillFailed) {
 				return;
 			}
 			if(IsFilled) {//it came while the window was being filled
@@ -147,15 +149,22 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isFilling=true;
+			bool isDone=false;
 			try {
-				IsFilled=true;
-				_listControlsCovered.ForEach(x => x.Enabled=true);
-				_actionFill(data);
+				OpeningWindow.Fill(_form,() => {
+					IsFilled=true;
+					_listControlsCovered.ForEach(x => x.Enabled=true);
+					_actionFill(data);
+					isDone=true;
+				},SetNotFilled);
 			}
 			finally {
 				_isFilling=false;
+				if(!isDone) {//a refusal or a fault too: the window stays then, covered
+					SetNotFilled();
+				}
 			}
-			if(IsClosed) {
+			if(IsClosed || !IsFilled) {
 				return;
 			}
 			_screenLoadNotice!.Tell(ScreenLoadState.Shown);
@@ -167,6 +176,17 @@ namespace OpenPmsDental {
 			if(_apiScreen.Shown!=null && _apiScreen.Shown!=data) {
 				_actionTake(_apiScreen.Shown);
 			}
+		}
+
+		///<summary>Half of it is there, under the cover: no key may reach Save, and the window's closing has nothing to save.</summary>
+		private void SetNotFilled() {
+			if(_isFillFailed || _form.IsDisposed) {
+				return;
+			}
+			_isFillFailed=true;
+			IsFilled=false;
+			_listControlsCovered.ForEach(x => x.Enabled=false);
+			_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.Failed,_coveredWindowTexts.NotShown+"\r\n\r\n"+Lan.g("CoveredWindowReads","Close this window and open it again."));
 		}
 
 		public void Dispose() {

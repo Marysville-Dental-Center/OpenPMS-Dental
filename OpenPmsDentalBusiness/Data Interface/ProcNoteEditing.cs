@@ -82,6 +82,8 @@ namespace OpenPmsDentalBusiness {
 	public class ProcNoteSaveResult {
 		public ProcNoteSaveStatus Status;
 		public string Reason="";
+		///<summary>Refused: the save got no answer, so that it may have been done (ApiException.IsMaybeDone).</summary>
+		public bool IsMaybeSaved;
 		///<summary>The procedure as saved (Saved), or as it is now in the database (other states, null when Deleted).</summary>
 		public Procedure? Procedure;
 		///<summary>MergeNeeded: the newer note row.</summary>

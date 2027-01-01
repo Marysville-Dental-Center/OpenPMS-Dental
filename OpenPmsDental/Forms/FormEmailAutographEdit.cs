@@ -14,6 +14,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		///<summary></summary>
 		public EmailAutograph EmailAutographCur;
+		///<summary>LOST-CHANGES: the autograph as it was read.</summary>
+		private EmailAutograph _emailAutographOld;
 
 		///<summary></summary>
 		public FormEmailAutographEdit(EmailAutograph emailAutograph,bool isNew=false)
@@ -32,6 +34,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormEmailTemplateEdit_Load(object sender, System.EventArgs e) {
+			_emailAutographOld=EmailAutographCur.Copy();
 			textDescription.Text=EmailAutographCur.Description;
 			textEmailAddress.Text=EmailAutographCur.EmailAddress;
 			textAutographText.Text=EmailAutographCur.AutographText;
@@ -52,11 +55,16 @@ namespace OpenPmsDental{
 			EmailAutographCur.Description=textDescription.Text;
 			EmailAutographCur.EmailAddress=textEmailAddress.Text;
 			EmailAutographCur.AutographText=textAutographText.Text;
-			if(IsNew){
-				EmailAutographs.Insert(EmailAutographCur);
-			}
-			else{
-				EmailAutographs.Update(EmailAutographCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew) {
+					EmailAutographs.Insert(EmailAutographCur);
+				}
+				else {
+					ChangedElsewhereL.Save(this,() => EmailAutographs.Update(EmailAutographCur,_emailAutographOld));
+				}
+			},EmailAutographCur,_emailAutographOld);//refused, the list behind has what is stored
+			if(!isSaved) {
+				return;
 			}
 			DialogResult=DialogResult.OK;
 		}

@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-TASKS, tasks, commlogs, alerts and staff messages through the OpenPMS API, switched off
+# Port note: MA-ROUTE-TASKS, tasks, commlogs, alerts and staff messages through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-tasks-commlog.md](../specs/api-tasks-commlog.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
 fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`. The API does not serve the area's operations yet but `createTask`, `finishTask` and four reads.
-**The program is unchanged:** `ApiArea.TasksCommlog` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 40, 41 and 42
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.TasksCommlog` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. Fixed with the area off too: bugs 40, 41 and 42
 ([section 9](../specs/api-tasks-commlog.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line. A refusal is shown in the program's words where it had some, else in the API's; nothing is saved, and the window

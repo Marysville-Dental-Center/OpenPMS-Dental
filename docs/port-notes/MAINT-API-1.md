@@ -51,7 +51,7 @@ code 144) described below were removed; maintenance routes with its release on e
   through `ForkSettings.Save` under Security Admin (the permission checked there, the log entry, the signal). Setup > OpenPMS API is now
   shown with an API address (Practice settings stays hidden until API-SET; ui-organization.md #3). Gallery at 100% and 150% in four states
   (`ApiAreasWindowTests`, `OPMS_MAINT_API_GALLERY`), audited; how-to section in
-  [set-up-the-openpms-api.md](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
+  [set-up-the-openpms-api.md](../how-to/set-up-the-openpms-api.md).
 
 ## Tests
 

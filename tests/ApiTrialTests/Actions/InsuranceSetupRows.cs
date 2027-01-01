@@ -319,6 +319,7 @@ namespace ApiTrialTests.Actions {
 			using ControlFamily controlFamily=new ControlFamily();
 			controlFamily.InitializeOnStartup();
 			controlFamily.ModuleSelected(trialContext.Keys[patient]);
+			WindowParts.WaitForReads();
 			action(controlFamily);
 		}
 

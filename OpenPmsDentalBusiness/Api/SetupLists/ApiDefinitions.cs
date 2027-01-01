@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public static class ApiDefinitions {
@@ -106,10 +108,22 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				SetupListCalls.ToText(mergeDefinitionsRequest),funcConfirm);
 		}
 
-		///<summary>The record's links of the type become exactly these.</summary>
-		public static void SetLinks(DefLinkType defLinkType,long fKey,List<long> listDefNums) {
-			SetupListCalls.Send<SetDefLinksResponse>(new ApiCall(ApiOperations.SetDefLinks) { Body=new SetDefLinksRequest { LinkType=defLinkType.ToString(),FKey=fKey,
-				DefNums=listDefNums.Where(x => x>0).Distinct().ToList() } });
+		///<summary>The record's links of the type become exactly these.
+		///listDefNumsShown: those that the window showed. funcReadStored: those that are stored now. What was added and taken out in the window comes to them (ChangedWhole); a patient has one specialty, which is
+		///replaced.</summary>
+		public static void SetLinks(DefLinkType defLinkType,long fKey,List<long> listDefNums,List<long> listDefNumsShown,Func<IEnumerable<long>> funcReadStored) {
+			JsonObject ToBody(IEnumerable<long> enumerableDefNums) {
+				return new JsonObject { [nameof(SetDefLinksRequest.LinkType)]=defLinkType.ToString(),[nameof(SetDefLinksRequest.FKey)]=fKey,
+					[nameof(SetDefLinksRequest.DefNums)]=new JsonArray(enumerableDefNums.Where(x => x>0).Distinct().Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
+			}
+			void Send(JsonObject jsonObjectBody) {
+				SetupListCalls.Send<SetDefLinksResponse>(new ApiCall(ApiOperations.SetDefLinks) { Body=jsonObjectBody });
+			}
+			if(defLinkType==DefLinkType.Patient) {
+				Send(ToBody(listDefNums));
+				return;
+			}
+			ChangedWhole.Save(ApiOperations.SetDefLinks,"list",ToBody(listDefNums),ToBody(listDefNumsShown),() => ToBody(funcReadStored()),Send);
 		}
 	}
 }

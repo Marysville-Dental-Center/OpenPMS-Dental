@@ -44,9 +44,15 @@ namespace OpenPmsDentalBusiness {
 			if(patient==null) {
 				return listCoverages;
 			}
-			foreach(PatPlan patPlan in listPatPlans.Take(2)) {
+			foreach(PatPlan patPlan in listPatPlans) {
+				if(listCoverages.Count==2) {
+					break;
+				}
 				InsSub insSub=InsSubs.GetSub(patPlan.InsSubNum,listInsSubs);
-				InsPlan insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
+				InsPlan? insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
+				if(insPlan==null) {
+					continue;//its subscription or plan is gone
+				}
 				double GetDeductible(BenefitCoverageLevel benefitCoverageLevel) => Benefits.GetDeductGeneralDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,benefitCoverageLevel);
 				double deductibleFamily=GetDeductible(BenefitCoverageLevel.Family);
 				CoverageLeft coverageLeft=new CoverageLeft { PatPlanNum=patPlan.PatPlanNum,FamilyAnnualMax=ToNull(Benefits.GetAnnualMaxDisplay(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,true)),FamilyDeductible=ToNull(deductibleFamily) };
@@ -77,7 +83,7 @@ namespace OpenPmsDentalBusiness {
 			if(discountPlanSub==null || discountPlan==null) {
 				return null;
 			}
-			DateTime dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(discountPlanSub.DateEffective);
+			DateTime dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(discountPlanSub.DateEffective,dateAsOf);
 			DateTime dateTerm=DiscountPlanSubs.GetAnnualMaxDateTerm(discountPlanSub.DateTerm);
 			if(dateAsOf.Date<dateEffective.Date || dateAsOf.Date>dateTerm.Date) {
 				return null;

@@ -2,7 +2,7 @@
   <!-- Tests for the library update package LIB-WEB (docs/port-notes/LIB-WEB.md): WebView2 in place of the Internet Explorer WebBrowser control.
        A static check that no IE browser type, mshtml or SHDocVw interop or IE emulation key is left in shipped code; unit tests of the WebView2
        rules (profile folder, link handling, context menu, cookies, a runtime that will not start) and of the HTML the program builds (encoding,
-       a CCD as XML with no stylesheet run in the program, the wiki's links, the preference details page); and a WebView2 smoke test in a small
+       a CCD as XML with no stylesheet run in the program, the preference details page); and a WebView2 smoke test in a small
        off-screen window, which is inconclusive only when the WebView2 Runtime is missing or does not start here, or when LIBWEB_SKIP_WEBVIEW2=1.
        It uses only local pages and .invalid addresses, whose navigations are cancelled before any request goes out. EmailPreviewTemplateTests,
        moved out of the legacy UnitTests project (package S0-T of the .NET 10 plan), uses one scratch database on the local MariaDB (127.0.0.1,
@@ -46,7 +46,7 @@
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
-    <!-- For FormWiki.ParseLink and FormWebBrowserPrefs.BuildHtml (static methods). No window of the program is ever shown. -->
+    <!-- For FormWebBrowserPrefs.BuildHtml (a static method). No window of the program is ever shown. -->
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
     <!-- The table helpers (PatientT, ReferralT, RecallT, PrefT, UserodT) of EmailPreviewTemplateTests. -->
     <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />

@@ -411,8 +411,10 @@ namespace OpenPmsDentalBusiness {
 		///created. A plan number that is not the patient's current Active plan (Inactive, Saved, another patient's, or a plan another workstation
 		///just made inactive) is refused. Every entry is checked before anything is written; throws an ODException listing the problems.</summary>
 		///<param name="funcAsk">Puts a question of the OpenPMS API to the user (an auto code), once the procedures are routed; null for none.</param>
+		///<param name="listProceduresOfWindow">A list that a window keeps for all its tries, filled with the new procedures: the OpenPMS API knows by it that a try after one without an answer is the same one,
+		///so that nothing is added twice. Null for a single try.</param>
 		public static ProcAddResult AddToActivePlan(long patNum,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP,
-			Func<Api.ApiQuestion,string> funcAsk=null)
+			Func<Api.ApiQuestion,string> funcAsk=null,List<Procedure> listProceduresOfWindow=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(listProcAddEntries==null || listProcAddEntries.Count==0) {
@@ -430,7 +432,7 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(string.Join("\r\n",listErrors));
 			}
 			if(ProcedureSaves.IsLeftToApi(Api.ApiArea.TreatmentPlans)) {
-				return AddEntries(patNum,treatPlanNum,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk);
+				return AddEntries(patNum,treatPlanNum,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk,MakeResult(listProceduresOfWindow));
 			}
 			TreatPlan treatPlanActive=TreatPlans.GetActiveForPat(patNum);
 			if(treatPlanNum!=0) {
@@ -449,7 +451,7 @@ namespace OpenPmsDentalBusiness {
 			if(patientData.Patient==null) {
 				throw new ODException(Lans.g(LANS,"Patient not found."));
 			}
-			ProcAddResult procAddResult=new ProcAddResult();
+			ProcAddResult procAddResult=MakeResult(listProceduresOfWindow);
 			procAddResult.PatientData=patientData;
 			if(ProceduresArea.IsOn()) {
 				AddRouted(procAddResult,treatPlanActive,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk);
@@ -509,12 +511,21 @@ namespace OpenPmsDentalBusiness {
 			return procAddResult;
 		}
 
+		private static ProcAddResult MakeResult(List<Procedure> listProceduresOfWindow) {
+			if(listProceduresOfWindow==null) {
+				return new ProcAddResult();
+			}
+			listProceduresOfWindow.Clear();//of the try before
+			return new ProcAddResult { ListProcedures=listProceduresOfWindow };
+		}
+
 		///<summary>READS-TP: what was entered and nothing else, when nothing is read from the database: the provider, the clinic, the fee and what else a new procedure has are the OpenPMS API's to fill in, by the rule of
 		///ChartModules.SetFieldsForEntry, and it refuses a plan that is no longer the active one. TreatPlanActive has the plan's number only, 0 when the API made it.</summary>
 		private static ProcAddResult AddEntries(long patNum,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,DateTime dateTP,ToothNumberingNomenclature toothNumberingNomenclature,
-			Func<Api.ApiQuestion,string> funcAsk)
+			Func<Api.ApiQuestion,string> funcAsk,ProcAddResult procAddResult)
 		{
-			ProcAddResult procAddResult=new ProcAddResult { IsTreatPlanCreated=treatPlanNum==0,TreatPlanActive=new TreatPlan { TreatPlanNum=treatPlanNum,PatNum=patNum,TPStatus=TreatPlanStatus.Active } };
+			procAddResult.IsTreatPlanCreated=treatPlanNum==0;
+			procAddResult.TreatPlanActive=new TreatPlan { TreatPlanNum=treatPlanNum,PatNum=patNum,TPStatus=TreatPlanStatus.Active };
 			List<Procedure> listProceduresLingualClassV=new List<Procedure>();
 			foreach(ProcAddEntry procAddEntry in listProcAddEntries) {
 				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procAddEntry.CodeNum);

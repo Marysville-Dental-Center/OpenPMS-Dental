@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
@@ -62,13 +63,13 @@ namespace GoldenOutputTests {
 			Golden.AssertText("x837-5010-dental.txt",NormaliseDateTimes(batch));
 		}
 
-		///<summary>The program still writes 4010 batches for a clearinghouse set to x837D_4010 (x837Controller.GenerateBatch).</summary>
+		///<summary>4010 is no longer sent (ClaimFormat4010): a connection that is still set to it is refused by its name, and nothing is made.</summary>
 		[TestMethod]
-		public void X837_4010_Dental_Batch() {
-			string batch=GenerateBatch(GoldenData.ClearinghouseNum4010);
-			StringAssert.StartsWith(batch,"ISA*");
-			StringAssert.Contains(batch,"004010X097A1");
-			Golden.AssertText("x837-4010-dental.txt",NormaliseDateTimes(batch));
+		public void X837_4010_IsRefused_InWordsThatNameTheConnection() {
+			string message=Assert.ThrowsExactly<ODException>(() => GenerateBatch(GoldenData.ClearinghouseNum4010)).Message;
+			StringAssert.StartsWith(message,"The connection Synthetic clearinghouse 4010 is set to the format 4010");
+			StringAssert.Contains(message,"set its Format to 5010");
+			StringAssert.Contains(Eclaims.GetMissingData(Clearinghouses.GetClearinghouse(GoldenData.ClearinghouseNum4010),Claims.GetQueueList(GoldenData.ClaimNum,0,0)[0]).MissingData,message);
 		}
 
 		[TestMethod]

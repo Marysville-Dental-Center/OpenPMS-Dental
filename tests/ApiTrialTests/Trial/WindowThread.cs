@@ -115,9 +115,21 @@ namespace ApiTrialTests {
 			return result;
 		}
 
+		///<summary>The open windows as they are now. The list is the whole program's: one that opens or closes on another thread meanwhile stops whoever goes through it.</summary>
+		private static List<Form> GetOpenForms() {
+			for(int i=0;;i++) {
+				try {
+					return Application.OpenForms.Cast<Form>().ToList();
+				}
+				catch(InvalidOperationException) when(i<100) {
+					Thread.Sleep(1);
+				}
+			}
+		}
+
 		///<summary>An exception that comes after a window was opened and before it had its first answer is its Load's: the newest window has it, those behind it had theirs or wait for it.</summary>
 		private void NoteWindowNotLoaded() {
-			Form? form=Application.OpenForms.Cast<Form>().LastOrDefault(x => x.Modal && !x.IsDisposed && !IsProgress(x));
+			Form? form=GetOpenForms().LastOrDefault(x => x.Modal && !x.IsDisposed && !IsProgress(x));
 			if(form!=null && !_tableSeen.TryGetValue(form,out _)) {
 				_tableNotLoaded.TryAdd(form,new object());
 			}
@@ -125,7 +137,8 @@ namespace ApiTrialTests {
 
 		///<summary>A message box gets the answer the action names for its words, or Yes or OK. A window gets what the action names for it, or is closed. One that did not load gets nothing.</summary>
 		private void AnswerWindows() {
-			List<Form> listForms=Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible && !x.IsDisposed && !IsProgress(x)).ToList();
+			List<Form> listFormsOpen=GetOpenForms();
+			List<Form> listForms=listFormsOpen.Where(x => x.Modal && x.Visible && !x.IsDisposed && !IsProgress(x)).ToList();
 			FormUiMessageBox? formUiMessageBox=listForms.OfType<FormUiMessageBox>().LastOrDefault();
 			if(formUiMessageBox!=null) {
 				if(_tableSeen.TryAdd(formUiMessageBox,new object())) {
@@ -133,9 +146,12 @@ namespace ApiTrialTests {
 				}
 				return;
 			}
-			CodeBase.MsgBoxCopyPaste? msgBoxCopyPaste=Application.OpenForms.OfType<CodeBase.MsgBoxCopyPaste>().FirstOrDefault(x => !x.Modal && x.Visible);
+			CodeBase.MsgBoxCopyPaste? msgBoxCopyPaste=listFormsOpen.OfType<CodeBase.MsgBoxCopyPaste>().FirstOrDefault(x => !x.Modal && x.Visible);
 			if(msgBoxCopyPaste!=null) {//a message that stays open beside the window
-				_funcGetTrialContext().Say("Message []",msgBoxCopyPaste.textMain.Text.TrimEnd());//an empty line at its end says nothing
+				string textShown=msgBoxCopyPaste.textMain.Text.TrimEnd();//an empty line at its end says nothing
+				if(!SaveBreaker.TakeMessage(textShown)) {
+					_funcGetTrialContext().Say("Message []",textShown);
+				}
 				msgBoxCopyPaste.Close();
 				return;
 			}
@@ -143,7 +159,7 @@ namespace ApiTrialTests {
 			if(form==null || _listFormsActing.Contains(form)) {
 				return;
 			}
-			if(Application.OpenForms.Cast<Form>().Any(x => x.Modal && x.Visible && !x.IsDisposed && IsProgress(x))) {
+			if(listFormsOpen.Any(x => x.Modal && x.Visible && !x.IsDisposed && IsProgress(x))) {
 				return;//the window behind it is not ready: one that fills its grid as it opens has no rows yet, on one side longer than on the other
 			}
 			if(form is OpenPmsDental.FormEmailInbox && form.Cursor==Cursors.WaitCursor) {
@@ -171,11 +187,12 @@ namespace ApiTrialTests {
 				form.Hide();//ends its ShowDialog as Cancel does, also when it refuses to be closed
 				return;
 			}
-			if(!trialContext.Windows.TryGetValue(name,out Action<Form>? action)) {
-				return;//closed at the next tick
-			}
 			_listFormsActing.Add(form);
 			try {
+				WindowParts.WaitForReads();
+				if(!trialContext.Windows.TryGetValue(name,out Action<Form>? action)) {
+					return;//closed at the next tick
+				}
 				action(form);
 			}
 			catch(ControlIsOffException ex) {
@@ -200,9 +217,13 @@ namespace ApiTrialTests {
 			DialogResult[] arrayResults=UiMessageBoxLayout.GetButtonResults(request.Buttons);
 			TrialContext trialContext=_funcGetTrialContext();
 			DialogResult answer=(_isPuttingAway ? _arrayAnswersNoSave
-				: trialContext.Answers.Where(x => request.Text.Contains(x.Key)).Select(x => x.Value).Concat(_arrayAnswersUsual)).Where(x => arrayResults.Contains(x))
+				: trialContext.Answers.Where(x => request.Text.Contains(x.Key)).SelectMany(x => x.Value==DialogResult.Cancel ? new[] { x.Value,DialogResult.No } : new[] { x.Value })
+				.Concat(_arrayAnswersUsual))//a question of the API has Yes and No where the program had OK and Cancel
+				.Where(x => arrayResults.Contains(x))
 				.DefaultIfEmpty(arrayResults[0]).First();
-			trialContext.Say("Message ["+string.Join(", ",request.Labels??arrayResults.Select(x => x.ToString()).ToArray())+"]",request.Text+" -> "+answer);
+			if(!SaveBreaker.TakeMessage(request.Text+" -> "+answer)) {
+				trialContext.Say("Message ["+string.Join(", ",request.Labels??arrayResults.Select(x => x.ToString()).ToArray())+"]",request.Text+" -> "+answer);
+			}
 			Button button=formUiMessageBox.Buttons[Array.IndexOf(arrayResults,answer)];
 			formUiMessageBox.BeginInvoke(new Action(() => button.PerformClick()));//a worker's box is on a thread of its own
 		}
@@ -240,6 +261,38 @@ namespace ApiTrialTests {
 			Application.DoEvents();//what it does with the result
 		}
 
+		///<summary>Only where a window reads through the API (RoutedConnection.IsReadsOn): how many requests went out so far, and whether one of them has no answer yet.</summary>
+		public static Func<(int CountSent,bool IsWaiting)>? FuncGetRequests;
+
+		///<summary>A window that reads through the API opens before what it shows is there, with its controls off, and asks again after a save. Staff look at what it shows before they click: nothing is pressed or typed
+		///until no request has been under way for a moment and no window says that it is loading: on a busy computer the next request can take longer than that moment. isThere: what else says so, for a module that no
+		///open window holds.</summary>
+		public static void WaitForReads(Func<bool>? isThere=null) {
+			if(FuncGetRequests==null) {
+				return;
+			}
+			long ticksLimit=Environment.TickCount64+60000;
+			long ticksChanged=Environment.TickCount64;
+			int count=FuncGetRequests().CountSent;
+			while((Environment.TickCount64-ticksChanged<150 || IsLoading() || isThere?.Invoke()==false) && Environment.TickCount64<ticksLimit) {
+				Application.DoEvents();
+				Thread.Sleep(10);
+				(int countNow,bool isWaiting)=FuncGetRequests();
+				if(countNow!=count || isWaiting) {
+					count=countNow;
+					ticksChanged=Environment.TickCount64;
+				}
+			}
+		}
+
+		private static bool IsLoading() {
+			static bool IsLoadingIn(Control control) {
+				return (control is OpenPmsDental.UI.ScreenNoticePanel screenNoticePanel && (screenNoticePanel.Kind==ScreenLoadNoticeKind.Waiting || screenNoticePanel.Kind==ScreenLoadNoticeKind.Loading))
+					|| control.Controls.Cast<Control>().Any(IsLoadingIn);
+			}
+			return Application.OpenForms.Cast<Form>().ToArray().Any(x => !x.IsDisposed && !x.InvokeRequired && x.Visible && IsLoadingIn(x));
+		}
+
 		///<summary>Calls a handler or method: Press(form,"butSave_Click"), if its button is on. An event handler's arguments may be left out.</summary>
 		public static void Press(object window,string method,params object?[] arrayArgs) {
 			window=GetWindow(window);
@@ -250,6 +303,7 @@ namespace ApiTrialTests {
 				throw new MissingMethodException(window.GetType().Name,method);
 			}
 			WaitForAging(window);
+			WaitForReads();
 			CheckIsOn(window,method.Split('_')[0]);
 			try {
 				methodInfo.Invoke(window,arrayArgs.Length==0 && methodInfo.GetParameters().Length==2 ? new object?[] { window,EventArgs.Empty } : arrayArgs);
@@ -258,6 +312,7 @@ namespace ApiTrialTests {
 				ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
 			}
 			WaitForAging(window);
+			WaitForReads();
 		}
 
 		public static T Get<T>(object window,string field) {
@@ -272,6 +327,7 @@ namespace ApiTrialTests {
 
 		///<summary>Types into a text box, combo box or note field of the window.</summary>
 		public static void Type(object window,string control,string text) {
+			WaitForReads();
 			CheckIsOn(GetWindow(window),control);
 			object found=Get<object>(window,control);
 			if(found is Control controlFound) {

@@ -30,7 +30,6 @@ namespace OpenPmsApi.Tests {
 			["activeinstance databasemaintenance forkreleasepart loginattempt terminalactive updatehistory"]="what a running program keeps of itself",
 			["centralconnection connectiongroup conngroupattach"]="the Central Manager's, which this program does not write",
 			["hl7msg"]="queued inside other areas' saves and by the HL7 service; of the setup lists only its note",
-			["wikilisthist wikipage wikipagehist"]="the wiki is not routed: it goes (docs/specs/wiki-removal.md)",
 		};
 
 		[TestMethod]

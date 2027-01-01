@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 			_softphoneWindows=new SoftphoneWindows(this,_softphoneService);
 			_softphoneService.WindowHost=_softphoneWindows;
 			//CRM-3c: the dial prefix's one home is the OpenPMS API's softphone record of this workstation (owner, 2026-11-30); no copy is kept.
-			_softphoneService.DialPrefixStore=new OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneDialPrefixStore(() => OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null,
+			_softphoneService.DialPrefixStore=new OpenPmsDentalBusiness.Api.Comm.ApiSoftphoneDialPrefixStore(
 				OpenPmsDentalBusiness.Api.ApiConnection.GetSession,() => Computers.GetCur()?.ComputerNum??0,x => Logger.WriteLine(x,"Softphone"));
 			_clickToCallDialer=new SoftphoneClickToCallDialer(_softphoneService,x => Logger.WriteLine(x,"Softphone"));
 			//CRM-3b: who is calling, the reports and the line, for each sign-in whose CRM is there (crm.md 13.2); CRM-3a's do-nothing ones otherwise.

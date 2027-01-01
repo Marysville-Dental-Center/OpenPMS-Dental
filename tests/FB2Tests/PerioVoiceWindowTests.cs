@@ -737,6 +737,10 @@ namespace FB2Tests {
 			Assert.AreEqual("1:1,5:1",Fb2Db.Scalar("SELECT GROUP_CONCAT(CONCAT(IntTooth,':',ToothValue) ORDER BY IntTooth) FROM periomeasure WHERE PerioExamNum="+perioExamNum));
 			PerioMeasures.SetSkipped(perioExamNum,new List<int>());
 			Assert.AreEqual(0,PerioMeasures.GetSkipped(perioExamNum).Count);
+			//What somebody else marked since stays
+			PerioMeasures.SetSkipped(perioExamNum,new List<int> { 1,9 });
+			CollectionAssert.AreEqual(new[] { 5,9 },PerioMeasures.ChangeSkipped(perioExamNum,new List<int> { 5 },new List<int> { 1 }));
+			CollectionAssert.AreEquivalent(new[] { 5,9 },PerioMeasures.GetSkipped(perioExamNum));
 		}
 		#endregion The database refuses
 

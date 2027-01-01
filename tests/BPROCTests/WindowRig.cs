@@ -119,6 +119,39 @@ namespace BPROCTests {
 			methodInfo!.Invoke(window,arrayArgs);
 		}
 
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+		private static extern bool PostMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+		///<summary>ALT and the letter, as Windows sends it to the control that has the focus, and what comes of it.</summary>
+		public static void PressAlt(Control control,char letter) {
+			Assert.IsTrue(control.Focused,control.Name+" has no focus.");
+			Post(control,0x0106,letter,0x20000001);//WM_SYSCHAR
+		}
+
+		///<summary>The letter alone.</summary>
+		public static void PressLetter(Control control,char letter) {
+			Assert.IsTrue(control.Focused,control.Name+" has no focus.");
+			Post(control,0x0102,letter,1);//WM_CHAR
+		}
+
+		private static void Post(Control control,int msg,char letter,int lParam) {
+			Assert.IsTrue(PostMessage(control.Handle,msg,new IntPtr(letter),new IntPtr(lParam)));
+			DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(300);
+			while(DateTime.Now<dateTimeEnd) {
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+		}
+
+		///<summary>Opens the cell of a grid and types into it, without leaving it.</summary>
+		public static TextBoxBase TypeInCell(OpenPmsDental.UI.GridOD gridOD,int col,int row,string text) {
+			gridOD.SetSelected(new System.Drawing.Point(col,row));
+			TextBoxBase textBox=Get<TextBoxBase>(gridOD,"textEdit");
+			textBox.Focus();
+			textBox.Text=text;
+			return textBox;
+		}
+
 		///<summary>A handler with its own event arguments (a grid's are no EventArgs).</summary>
 		public static void CallWith(object window,string method,object eventArgs) {
 			MethodInfo? methodInfo=window.GetType().GetMethod(method,FLAGS);

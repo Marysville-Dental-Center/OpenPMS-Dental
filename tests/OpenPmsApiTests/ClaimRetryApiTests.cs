@@ -190,6 +190,9 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.ListDeliveries[0].State="Pending";
 			Assert.IsFalse(OpenPmsApiClaimsToSend.Retry(rig.Client,claimRetry!,out message));
 			Assert.AreEqual("This delivery has no failed part to retry.",message,"The API's words.");
+			rig.Fake.HashSetDeliveryNumsIncomplete.Add(29);
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Retry(rig.Client,claimRetry!,out string messageIncomplete));
+			Assert.AreEqual(FakeClearinghouseApi.TITLE_INCOMPLETE+"\r\n"+FakeClearinghouseApi.DETAIL_INCOMPLETE,messageIncomplete,"For which procedures it waits.");
 			Assert.IsFalse(message.Contains("Synthetic detail"),"Never the problem's detail.");
 			Assert.AreEqual(0,rig.Fake.ListRetries.Count);
 			//Read again: nothing to ask.

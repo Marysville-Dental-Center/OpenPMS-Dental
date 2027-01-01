@@ -5,6 +5,8 @@
 // ApiSettingsEditor; this window only collects it.
 // SEAT-DATE-3 (docs/specs/seat-date-claims.md, section 6): a list of records has a filter box above it (a carrier list can be long); what is checked
 // stays checked while the filter hides it (ApiSettingOptionFilter). Workflow Setup opens this window for its ReferenceList settings too.
+// A colour (docs/specs/api-practice-settings.md, section 3.1) is its code, the colour beside it and Pick color... (SettingColorBox). A setting whose
+// permission the user lacks is shown to read only, with the permission's name (section 3.2).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -42,6 +44,7 @@ namespace OpenPmsDental {
 			ApiSettingKind apiSettingKind=_apiSettingRow.Kind;
 			textValue.Visible=apiSettingKind==ApiSettingKind.Duration || apiSettingKind==ApiSettingKind.Integer
 				|| (apiSettingKind==ApiSettingKind.Text && !_apiSettingRow.IsLongText);
+			colorValue.Visibility=apiSettingKind==ApiSettingKind.Color ? Visibility.Visible : Visibility.Collapsed;
 			checkValue.Visible=apiSettingKind==ApiSettingKind.Boolean;
 			comboValue.Visible=apiSettingKind==ApiSettingKind.Choice || apiSettingKind==ApiSettingKind.Reference;
 			listValues.Visible=apiSettingKind==ApiSettingKind.Weekdays || apiSettingKind==ApiSettingKind.ReferenceList;
@@ -54,6 +57,10 @@ namespace OpenPmsDental {
 				if(apiSettingKind==ApiSettingKind.Text) {
 					textValue.Width=textList.Width;
 				}
+			}
+			if(apiSettingKind==ApiSettingKind.Color) {
+				colorValue.TextDefault=_apiSettingsEditor.GetDefaultText(_apiSettingRow);
+				colorValue.Text=_apiSettingsEditor.GetEditText(_apiSettingRow);
 			}
 			checkValue.Checked=_apiSettingsEditor.GetEditText(_apiSettingRow)=="true";
 			if(textList.Visible) {
@@ -78,7 +85,26 @@ namespace OpenPmsDental {
 			}
 			labelHint.Text=_apiSettingsEditor.GetHint(_apiSettingRow);
 			labelDescription.Text=_apiSettingRow.Description;
+			if(_apiSettingRow.IsReadOnly) {
+				ShowReadOnly();
+			}
 			LayOut();
+		}
+
+		///<summary>The user may not change it (section 3.2): the value to read, the permission's name after the description, and Close alone.</summary>
+		private void ShowReadOnly() {
+			textValue.ReadOnly=true;
+			textList.ReadOnly=true;
+			colorValue.ReadOnly=true;
+			checkValue.IsEnabled=false;
+			comboValue.IsEnabled=false;
+			listValues.IsEnabled=false;
+			foreach(TextBox textBox in new[] { textValue,textList }) {
+				textBox.ColorText=UiTheme.GetColorWpf(EnumUiColor.TextSecondary);
+			}
+			labelDescription.Text+=(labelDescription.Text=="" ? "" : " ")+_apiSettingRow.ReadOnlyReason;
+			butOK.Visible=false;
+			butCancel.Text="_Close";
 		}
 
 		///<summary>The options whose text holds the filter, each checked as the user left it.</summary>
@@ -157,7 +183,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmApiSettingEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
-			if(butOK.IsAltKey(Key.O,e)) {
+			if(butOK.Visible && butOK.IsAltKey(Key.O,e)) {
 				butOK_Click(this,new EventArgs());
 			}
 			if(butCancel.IsAltKey(Key.C,e)) {
@@ -166,6 +192,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butOK_Click(object? sender,EventArgs e) {
+			if(_apiSettingRow.IsReadOnly) {
+				return;
+			}
 			string text;
 			switch(_apiSettingRow.Kind) {
 				case ApiSettingKind.Boolean:
@@ -183,6 +212,9 @@ namespace OpenPmsDental {
 				case ApiSettingKind.ReferenceList:
 					ReadChecks();
 					text=_apiSettingOptionFilter?.GetValueText()??"";
+					break;
+				case ApiSettingKind.Color:
+					text=colorValue.Text;
 					break;
 				case ApiSettingKind.TextList:
 					text=textList.Text.Replace("\r\n","\n");

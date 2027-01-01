@@ -1,7 +1,6 @@
 // The in-memory pages of ODWebView2.NavigateToHtml (CodeBase.Controls.WebView2PageStore), without the browser: a page and the files of its own
-// folder are found by the file: address the browser asks for, and nothing else is; a replaced page is gone; nothing is written to disk; the
-// shared folder of the wiki's cloud images replaces an image shown again and keeps at most SharedBytesMax; a link to an in-memory file is never
-// a web address; what a page may load is the same as for a page on disk; and the one-time clean-up deletes only the page files an older version
+// folder are found by the file: address the browser asks for, and nothing else is; a replaced page is gone; nothing is written to disk; a
+// link to an in-memory file is never a web address; what a page may load is the same as for a page on disk; and the one-time clean-up deletes only the page files an older version
 // left in the temp folder.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -126,40 +125,6 @@ namespace LibWebTests {
 		}
 
 		[TestMethod]
-		public void SharedFolder_ReplacesAnImageShownAgain_AndKeepsTheNewestUpToItsLimit() {
-			WebView2PageStore.ClearShared();
-			try {
-				string pathFirst=WebView2PageStore.AddSharedFile(@"\\cloud\AtoZ\Wiki\a.png",_byteArrayImage,".png");
-				StringAssert.StartsWith(pathFirst,WebView2PageStore.GetSharedFolder()+"\\");
-				Assert.IsTrue(pathFirst.EndsWith(".png"));
-				Assert.IsFalse(File.Exists(pathFirst));
-				string pathAgain=WebView2PageStore.AddSharedFile(@"\\cloud\atoz\wiki\A.PNG",new byte[] { 9,9 },"png");
-				Assert.AreEqual(pathFirst,pathAgain,"The same image again: the same address, replaced.");
-				Assert.AreEqual(2,WebView2PageStore.BytesShared);
-				Assert.IsTrue(WebView2PageStore.TryGetFile(new Uri(pathFirst).AbsoluteUri,out byte[] content,out string contentType));
-				CollectionAssert.AreEqual(new byte[] { 9,9 },content);
-				Assert.AreEqual("image/png",contentType);
-				//Over the limit, the oldest go first.
-				int size=(int)(WebView2PageStore.SharedBytesMax/3)+1;
-				List<string> listPaths=new List<string>();
-				for(int i=0;i<4;i++) {
-					listPaths.Add(WebView2PageStore.AddSharedFile(@"\\cloud\AtoZ\Wiki\big"+i+".jpg",new byte[size],".jpg"));
-				}
-				Assert.IsTrue(WebView2PageStore.BytesShared<=WebView2PageStore.SharedBytesMax);
-				Assert.IsFalse(WebView2PageStore.Exists(pathFirst),"The oldest went.");
-				Assert.IsFalse(WebView2PageStore.Exists(listPaths[0]));
-				Assert.IsTrue(WebView2PageStore.Exists(listPaths[2]));
-				Assert.IsTrue(WebView2PageStore.Exists(listPaths[3]),"The newest stays.");
-				Assert.IsFalse(Directory.Exists(WebView2PageStore.GetRootFolder()));
-				//An odd extension gives a name without one.
-				StringAssert.DoesNotMatch(Path.GetFileName(WebView2PageStore.AddSharedFile("x",_byteArrayImage,"a/b")),new System.Text.RegularExpressions.Regex("[/\\\\]"));
-			}
-			finally {
-				WebView2PageStore.ClearShared();
-			}
-		}
-
-		[TestMethod]
 		public void Links_ToAnInMemoryFile_AreNeverWebAddresses() {
 			WebView2Page webView2Page=WebView2PageStore.AddPage("<a href=\"image001.png\">",
 				new Dictionary<string,byte[]> { { "image001.png",_byteArrayImage } });
@@ -184,19 +149,19 @@ namespace LibWebTests {
 				List<string> listNone=new List<string>();
 				Assert.IsTrue(WebView2Policy.IsPageResourceAllowed(webView2Page.Uri,webView2Page.Uri,listNone,false));
 				Assert.IsTrue(WebView2Policy.IsPageResourceAllowed(GetUri(webView2Page.Folder,"a.png"),webView2Page.Uri,listNone,false));
-				//Another page's files, the shared folder, the rest of the temp folder: only when allowed.
+				//Another page's files, a folder of pictures, the rest of the temp folder: only when allowed.
 				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(GetUri(webView2PageOther.Folder,"b.png"),webView2Page.Uri,listNone,false));
-				string uriShared=new Uri(WebView2PageStore.AddSharedFile("k",_byteArrayImage,".png")).AbsoluteUri;
-				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(uriShared,webView2Page.Uri,listNone,false),"A received email never gets the wiki's images.");
-				Assert.IsTrue(WebView2Policy.IsPageResourceAllowed(uriShared,webView2Page.Uri,new List<string> { WebView2PageStore.GetSharedFolder() },false),
-					"A wiki page gets them (MarkupEdit.GetImageFolders).");
+				string folderPictures=Path.Combine(Path.GetTempPath(),"EmailImages");
+				string uriPicture=new Uri(Path.Combine(folderPictures,"a.png")).AbsoluteUri;
+				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(uriPicture,webView2Page.Uri,listNone,false),"A received email never gets the practice's pictures.");
+				Assert.IsTrue(WebView2Policy.IsPageResourceAllowed(uriPicture,webView2Page.Uri,new List<string> { folderPictures },false),
+					"An email that is written here gets them (MarkupEdit.GetImageFolders).");
 				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(new Uri(Path.Combine(Path.GetTempPath(),ProgramNames.TempFolderName,"x.png")).AbsoluteUri,
 					webView2Page.Uri,listNone,false),"The program's temp folder is no longer a page's own folder.");
 			}
 			finally {
 				WebView2PageStore.RemovePage(webView2Page);
 				WebView2PageStore.RemovePage(webView2PageOther);
-				WebView2PageStore.ClearShared();
 			}
 		}
 
@@ -253,9 +218,6 @@ namespace LibWebTests {
 				Assert.IsFalse(email.Contains(text),"EmailPreviewControl.cs: "+text);
 			}
 			StringAssert.Contains(email,"EmailMessages.GetMimeImageBytes(entity,attachment?.ActualFileName)");
-			string markup=TestPaths.ReadSource("OpenPmsDentalBusiness","Db Multi Table","MarkupEdit.cs");
-			StringAssert.Contains(markup,"CodeBase.Controls.WebView2PageStore.AddSharedFile(fullPath,byteArray,Path.GetExtension(fullPath))",
-				"The wiki's images from cloud storage stay in memory.");
 			Assert.IsFalse(TestPaths.ReadSource("OpenPmsDentalBusiness","Data Interface","EmailMessages.cs").Contains("SaveMimeImageToFile"));
 		}
 	}

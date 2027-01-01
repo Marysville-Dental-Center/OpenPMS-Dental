@@ -7,7 +7,10 @@ When the OpenPMS API does not answer, the schedule cannot be shown. Each compute
 ## Open the copy
 
 - **Open PMS is running:** where the schedule should be, click **Show the Copy of** with its time.
-- **You just started Open PMS:** the button is in the log-on window, if your Windows account is linked to your user. See [Link users to their Windows accounts](link-users-to-windows-accounts.md).
+- **You just started Open PMS:** the message that the server does not answer has the button **Show the Copy of** beside **Retry**.
+- **You were logged off:** the button is in the log-on window.
+
+After the start and after a log-off you see the copy only in your own Windows session, and only if your Windows account is linked to your user. See [Link users to their Windows accounts](link-users-to-windows-accounts.md).
 
 No button means that this computer has no copy for you. Try the computer that you used last.
 
@@ -24,6 +27,6 @@ Opening and printing the copy is in the Audit Trail as soon as the server answer
 
 ## Settings
 
-Preferences > Appointments > General, **Copy of the Schedule**: on or off, how often it is made, how many working days, and **Don't keep a copy on this computer for my Windows account** where several people share one Windows account.
+**Setup** > **Preferences** > **Appointment - General**, **Copy of the Schedule**: on or off, how often it is made, how many working days, and **Don't keep a copy on this computer for my Windows account** where several people share one Windows account.
 
 More: [what is kept and how it is protected](../specs/schedule-copy.md).

@@ -181,6 +181,7 @@ namespace ApiTrialTests.Actions {
 				using ControlAppt controlAppt=new ControlAppt();
 				controlAppt.InitializeOnStartup();
 				controlAppt.ModuleSelected(x.Keys["patient"]);
+				WindowParts.WaitForReads();
 				x.Windows[nameof(FormOperatoryEdit)]=form => Press(form,"ButUpdateProvs_Click");
 				using FormOperatoryEdit formOperatoryEdit=new FormOperatoryEdit(Operatories.GetOperatory(x.Keys["operatory"])) { ControlApptRef=controlAppt,ListOperatories=Operatories.GetDeepCopy() };
 				formOperatoryEdit.ShowDialog();
@@ -242,6 +243,7 @@ namespace ApiTrialTests.Actions {
 			using ControlAppt controlAppt=new ControlAppt();
 			controlAppt.InitializeOnStartup();
 			controlAppt.ModuleSelectedWithPinboard(trialContext.Keys["patient"],new List<long> { aptNum },Day(),showSearch:false);
+			WindowParts.WaitForReads();
 			action(controlAppt);
 		}
 

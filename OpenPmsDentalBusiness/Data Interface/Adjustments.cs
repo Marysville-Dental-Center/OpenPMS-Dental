@@ -357,7 +357,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			DateTime startDate=DiscountPlanSubs.GetAnnualMaxDateEffective(dateStart);
 			DateTime endDate=DiscountPlanSubs.GetAnnualMaxDateTerm(dateStop);
-			if(dateIndex<startDate || dateIndex>endDate) {
+			if(dateIndex.Date<startDate || dateIndex.Date>endDate) {
 				return -1;
 			}
 			int index=GetDifferenceNumberOfYears(startDate,dateIndex);

@@ -41,8 +41,6 @@ namespace OpenPmsDental {
 	public static class PatientNoteL {
 		///<summary>The longest that a log-off waits for the notes under way.</summary>
 		public static readonly TimeSpan TimeSpanLogOffMax=TimeSpan.FromSeconds(5);
-		///<summary>What could not be shown to its user, on the main window's thread. In memory only: it can be a patient's note.</summary>
-		private static readonly List<(long userNum,string text)> _listWaiting=new List<(long userNum,string text)>();
 		///<summary>The notes whose save in the background has no answer yet, or whose window has not heard of it. Locked: a save ends on its own thread.</summary>
 		private static readonly List<NoteUnderWay> _listUnderWay=new List<NoteUnderWay>();
 
@@ -128,12 +126,22 @@ namespace OpenPmsDental {
 			BackgroundSaves.Shared.Run(SaveInSignIn,() => control.BeginInvoke(NotSaved));
 		}
 
+		///<summary>What stands before the reason and a typed text whose save failed. After a save that got no answer nobody knows: it may be in the chart, and a text that says "not saved" would be entered
+		///twice. "" when the reason says it itself (IsMaybeSaved).</summary>
+		internal static string GetHeading(ApiException? apiException,string textNotSaved,string textMaybeSaved) {
+			if(apiException==null || !apiException.IsMaybeDone) {
+				return textNotSaved;
+			}
+			return apiException.IsMaybeSaved ? "" : textMaybeSaved;
+		}
+
 		private static string GetText(ApiException? apiException,string text,string noteOf) {
-			string message=apiException!=null && apiException.IsMaybeSaved ? "" : Lan.g("PatientNoteL","This note was not saved:")+" ";
+			string message=GetHeading(apiException,Lan.g("PatientNoteL","This note was not saved:"),
+				Lan.g("PatientNoteL","This note may have been saved, or not. Look there before you enter it again."))+" ";
 			if(apiException!=null) {
 				message+=SetupListsL.GetText(apiException);
 			}
-			return message.TrimEnd()+(noteOf=="" ? "" : "\r\n\r\n"+noteOf+":")+"\r\n\r\n"+text;
+			return message.Trim()+(noteOf=="" ? "" : "\r\n\r\n"+noteOf+":")+"\r\n\r\n"+text;
 		}
 
 		#region A text that has no box any more
@@ -144,9 +152,7 @@ namespace OpenPmsDental {
 
 		internal static void Tell(long userNum,string text) {
 			if(IsLogOffForced || Security.CurUser==null || Security.CurUser.UserNum!=userNum) {
-				if(userNum!=0) {
-					_listWaiting.Add((userNum,text));
-				}
+				LogOffL.TellLater(userNum,text);
 				return;
 			}
 			Show(userNum,"",new List<string> { text });
@@ -156,8 +162,7 @@ namespace OpenPmsDental {
 		public static void TellWaiting() {
 			IsLogOffForced=false;
 			long userNum=Security.CurUser?.UserNum??0;
-			List<string> listTexts=_listWaiting.Where(x => x.userNum==userNum && userNum!=0).Select(x => x.text).ToList();
-			_listWaiting.RemoveAll(x => x.userNum==userNum);
+			List<string> listTexts=LogOffL.TakeWaiting(userNum);
 			if(listTexts.Count>0) {
 				Show(userNum,Lan.g("PatientNoteL","From before you were logged off:")+"\r\n\r\n",listTexts);
 			}
@@ -176,6 +181,24 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The program closes, and somebody is there: what waits for the user's next sign-in is shown now, as it is in memory alone, with what a window said as the program closed it after a fault: nobody would
+		///hear of it. After a cancelled sign-in nobody is signed in, and whoever is there may be somebody else: nothing is shown then (LogNotTold).</summary>
+		public static void TellBeforeTheEnd() {
+			long userNum=Security.CurUser?.UserNum??0;
+			List<string> listTexts=LogOffL.TakeWaiting(userNum);
+			if(listTexts.Count>0) {
+				Show(userNum,"",listTexts);
+			}
+		}
+
+		///<summary>What nobody could be shown: how many, and not a word of them, which can be a patient's note.</summary>
+		public static void LogNotTold() {
+			int count=LogOffL.CountWaiting();
+			if(count>0) {
+				ApiLog.Write("The program closed with "+count+" messages for its users that nobody was there to read.");
+			}
+		}
+
 		private static void Show(long userNum,string heading,List<string> listTexts) {
 			string text=heading+string.Join("\r\n\r\n",listTexts);
 			if(ActionShowOverride!=null) {
@@ -185,7 +208,7 @@ namespace OpenPmsDental {
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(text);
 			msgBoxCopyPaste.FormClosing+=(sender,e) => {
 				if(IsLogOffForced) {//the program closes it, and nobody has read it perhaps: it is shown again
-					_listWaiting.AddRange(listTexts.Select(x => (userNum,x)));
+					listTexts.ForEach(x => LogOffL.TellLater(userNum,x));
 				}
 			};
 			msgBoxCopyPaste.ShowDialog();

@@ -1,4 +1,4 @@
-﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): the Chart's Planned Appts tab on a computer with an OpenPMS API address. A Scheduling column
+﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): the Chart's Planned Appts tab. A Scheduling column
 // gives each planned appointment's release in one line, read with one listSchedulingReleases call for the patient after the tab fills (in the
 // background: the tab shows at once and the column fills when the API answers); a right-click Scheduling... opens the appointment at its Scheduling
 // tab.
@@ -18,14 +18,9 @@ namespace OpenPmsDental {
 		private int _schedulingReleasesGeneration;
 		private ContextMenuStrip? _contextMenuPlanned;
 
-		///<summary>Whether the Planned Appts grid has the Scheduling column (an API address on this computer).</summary>
-		private static bool SchedulingReleases_IsShown() {
-			return UserControlSchedulingRelease.IsShown();
-		}
-
 		///<summary>After FillPlanned: the right-click menu, once, and the column's lines for the patient, in the background.</summary>
 		private void SchedulingReleases_AfterFillPlanned() {
-			if(!SchedulingReleases_IsShown() || IsPatientNull()) {
+			if(IsPatientNull()) {
 				return;
 			}
 			if(_contextMenuPlanned==null) {
@@ -90,7 +85,7 @@ namespace OpenPmsDental {
 			long aptNum=(long)gridPlanned.ListGridRows[index].Tag;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
-				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown),
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown,isSaved),
 					formApptEdit => formApptEdit.IsOpenAtScheduling=true,patNum:patNumShown);
 				return;
 			}

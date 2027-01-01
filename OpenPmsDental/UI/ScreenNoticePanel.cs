@@ -86,6 +86,22 @@ namespace OpenPmsDental.UI {
 			Place();
 		}
 
+		///<summary>While it has the keyboard of the module, Tab and the arrows do not carry it to a button or a box of the patient before.</summary>
+		protected override bool ProcessDialogKey(Keys keyData) {
+			if(_isLetGo && (keyData & (Keys.Control|Keys.Alt))==Keys.None && (keyData & Keys.KeyCode).In(Keys.Tab,Keys.Left,Keys.Right,Keys.Up,Keys.Down)) {
+				return true;
+			}
+			return base.ProcessDialogKey(keyData);
+		}
+
+		///<summary>What is typed on meanwhile goes nowhere. Without this a plain letter presses the button that has it as its access key, as in a window without a box.</summary>
+		protected override bool ProcessDialogChar(char charCode) {
+			if(_isLetGo && (ModifierKeys & Keys.Alt)==Keys.None) {
+				return true;
+			}
+			return base.ProcessDialogChar(charCode);
+		}
+
 		protected override void OnPaint(PaintEventArgs e) {
 			if(Kind!=ScreenLoadNoticeKind.Waiting) {
 				Draw(e.Graphics,Size,Text,_layoutManager);

@@ -50,7 +50,7 @@ namespace OpenPmsApi.Tests {
 	}
 
 	[TestClass]
-	public class AppointmentEditTests {
+	public partial class AppointmentEditTests {
 		private const string CODE="T0121";
 		private const string FIELD="Sample shade";
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
@@ -59,6 +59,7 @@ namespace OpenPmsApi.Tests {
 		private static string? _skipReason;
 		private static string _folderTemp="";
 		private static long _provNum;
+		private static long _provNumOther;
 		private static long _operatoryNum;
 		private static Patient _patient=null!;
 		private static Appointment _appointment=null!;
@@ -109,6 +110,7 @@ namespace OpenPmsApi.Tests {
 			Prefs.UpdateBoolNoCache(PrefName.EasyHideDentalSchools,true);
 			Cache.Refresh(InvalidType.AllLocal);
 			_provNum=Crud.ProviderCrud.Insert(new Provider { Abbr="DocE",LName="Sample",FName="Dana" });
+			_provNumOther=Crud.ProviderCrud.Insert(new Provider { Abbr="DocF",LName="Sample",FName="Farid" });
 			_operatoryNum=Crud.OperatoryCrud.Insert(new Operatory { OpName="Sample 1",Abbrev="S1",ProvDentist=_provNum });
 			Crud.ProcedureCodeCrud.Insert(new ProcedureCode { ProcCode=CODE,Descript="Sample exam",AbbrDesc="Exam",ProcCat=Defs.GetDefsForCategory(DefCat.ProcCodeCats,true)[0].DefNum });
 			Crud.ApptFieldDefCrud.Insert(new ApptFieldDef { FieldName=FIELD,PickList="" });
@@ -737,6 +739,701 @@ namespace OpenPmsApi.Tests {
 				Cache.Refresh(InvalidType.AllLocal);
 			}
 		}
+
+		#region A visit that has to be broken first
+		///<summary>With "Force users to break scheduled appointments before rescheduling": the question missed or cancelled, closed, leaves the visit scheduled. Answered, the answer goes with the save also in a practice
+		///without the codes of the broken procedures; without it the save was refused.</summary>
+		[TestMethod]
+		public void ToTheUnscheduledList_TheQuestionClosedChangesNothing_AndItsAnswerIsSaved_WithoutTheCodes() {
+			using Rig rig=new Rig(isApi:true);
+			List<JsonObject> listBodies=new List<JsonObject>();
+			rig.Kit!.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+				listBodies.Add((JsonObject)call.Body.DeepClone());
+				JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+				jsonObject["AptStatus"]="UnschedList";
+				return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+					["Warnings"]=new JsonArray(),["Appointment"]=jsonObject };
+			},call => null!);
+			bool isRequired=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove);
+			Prefs.UpdateBoolNoCache(PrefName.BrokenApptRequiredOnMove,true);
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					OpenPmsDental.UI.ComboBox comboStatus=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus");
+					comboStatus.SetSelectedEnum(ApptStatus.UnschedList);
+					WindowRig.Call(form,"comboStatus_SelectionChangeCommitted");//the rig closes the question
+					Assert.AreEqual(ApptStatus.Scheduled,comboStatus.GetSelected<ApptStatus>());
+					comboStatus.SetSelectedEnum(ApptStatus.UnschedList);
+					WindowRig.Set(form,"_isBrokenMissed",true);//what the question gives, where there is no code to give
+					Assert.IsTrue(Save(form));
+				});
+			}
+			finally {
+				Prefs.UpdateBoolNoCache(PrefName.BrokenApptRequiredOnMove,isRequired);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+			Assert.AreEqual("Missed",(string?)listBodies.Single()["Broken"]!["BreakType"]);
+			Assert.AreEqual("UnschedList",(string?)listBodies[0]["Appointment"]!["AptStatus"]);
+		}
+
+		///<summary>The first Save broke the visit, and its answer was lost; the second one was refused; then the other one of Broken and Unscheduled is chosen, or the Unscheduled List for the broken one. It is broken, and charged,
+		///once, and goes where the user wants it. The user is told of the broken procedure
+		///once, with the refusal, as the window can be closed after it.</summary>
+		[TestMethod]
+		public void BrokenBySaveWithoutAnswer_ThenRefused_ThenChangedAgain_IsBrokenOnce() {
+			foreach((ApptStatus statusFirst,ApptStatus statusLast,ApptBreakSelection selectionLast,string statusSent) in new[] {
+				(ApptStatus.Broken,ApptStatus.UnschedList,ApptBreakSelection.Unsched,"UnschedList"),
+				(ApptStatus.Broken,ApptStatus.Broken,ApptBreakSelection.Unsched,"UnschedList"),
+				(ApptStatus.UnschedList,ApptStatus.Broken,ApptBreakSelection.None,"Broken"),
+				(ApptStatus.Broken,ApptStatus.Scheduled,ApptBreakSelection.None,"Scheduled"),
+			}) {
+				string what=statusFirst+", then "+statusLast+" "+selectionLast;
+				using Rig rig=new Rig(isApi:true);
+				string path="/appointments/"+_appointment.AptNum;
+				JsonObject stored=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+				rig.Kit!.Api.Documents[path]=stored;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => MakeWindow((Appointment)ApiRowValues.FromJson(ApiRowTables.Get<Appointment>(),stored,"test"));
+				List<JsonObject> listBodies=new List<JsonObject>();
+				rig.Kit.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+					listBodies.Add((JsonObject)call.Body.DeepClone());
+					if(listBodies.Count==2) {
+						throw new FakeSetupListsApi.Refusal(422,"validation_failed","Not now.");
+					}
+					stored=(JsonObject)stored.DeepClone();
+					foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body["Appointment"]!.AsObject()) {
+						stored[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+					}
+					rig.Kit.Api.Documents[path]=stored;
+					rig.Practice.Change();
+					return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+						["Warnings"]=new JsonArray(),["Appointment"]=stored.DeepClone() };
+				},call => null!);
+				bool isRequired=PrefC.GetBool(PrefName.BrokenApptRequiredOnMove);
+				Prefs.UpdateBoolNoCache(PrefName.BrokenApptRequiredOnMove,true);
+				Cache.Refresh(InvalidType.Prefs);
+				AppointmentL.FuncShowBrokenOverride=x => true;
+				List<string> listMessages;
+				try {
+					listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+						Pump();
+						OpenPmsDental.UI.ComboBox comboStatus=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus");
+						comboStatus.SetSelectedEnum(statusFirst);
+						WindowRig.Set(form,"_isBrokenMissed",true);
+						WindowRig.Set(form,"_procedureCodeBroken",new ProcedureCode { CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcCode="D9986" });//without a code none is charted
+						rig.Kit.Api.CountAnswersToLose=3;//and of the retries
+						Assert.IsFalse(Save(form));
+						rig.Kit.Api.CountAnswersToLose=0;
+						Pump(1000);
+						WindowRig.Get<Control>(form,"textNote").Text="Called";
+						Assert.IsFalse(Save(form));//the first is there; this one is refused
+						Pump(1000);
+						comboStatus.SetSelectedEnum(statusLast);
+						WindowRig.Set(form,"_apptBreakSelection",selectionLast);
+						Assert.IsTrue(Save(form));
+					});
+				}
+				finally {
+					AppointmentL.FuncShowBrokenOverride=null;
+					Prefs.UpdateBoolNoCache(PrefName.BrokenApptRequiredOnMove,isRequired);
+					Cache.Refresh(InvalidType.Prefs);
+				}
+				Assert.AreEqual(3,listBodies.Count,what);
+				CollectionAssert.AreEqual(new[] { true,false,false },listBodies.Select(x => x["Broken"]!=null && (bool?)x["Broken"]!["IsProcedureCharted"]!=false).ToArray(),what+": charged once");
+				Assert.AreEqual(statusSent=="Broken",listBodies[2]["Broken"]!=null,what);
+				Assert.AreEqual(statusSent,(string?)listBodies[2]["Appointment"]!["AptStatus"],what);
+				Assert.AreEqual("Called",(string?)listBodies[2]["Appointment"]!["Note"]);
+				Assert.AreEqual(3,listMessages.Count,what+", no answer, the refusal and the break: "+string.Join("\n",listMessages));
+				StringAssert.Contains(listMessages[2],"Your first Save broke this appointment.");
+			}
+		}
+
+		///<summary>A new appointment is set to Broken, and Lab stores it: the save that closes the window asks nothing more of the break, and sends none. Sent to the Unscheduled List meanwhile, it goes there.</summary>
+		[TestMethod]
+		public void ANewAppointment_BrokenWhileTheWindowStaysOpen_IsBrokenOnce() {
+			foreach(bool isUnscheduledAfter in new[] { false,true }) {
+				using Rig rig=new Rig(isApi:true);
+				List<JsonObject> listBodies=new List<JsonObject>();
+				rig.Kit!.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+					listBodies.Add((JsonObject)call.Body.DeepClone());
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+					jsonObject["AptStatus"]=(string?)call.Body["Appointment"]!["AptStatus"]??"Broken";
+					rig.Kit.Api.Documents["/appointments/"+_appointment.AptNum]=jsonObject;
+					rig.Practice.Change();
+					return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+						["Warnings"]=new JsonArray(),["Appointment"]=jsonObject.DeepClone() };
+				},call => (long?)call.Body["AptNum"]==null ? "" : null!);
+				InWindow(MakeNew,form => {
+					Pump();
+					Invert(form,"Attached");//a new appointment is not saved without a procedure (ApptsRequireProc), and the answer after the save has this one on it
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Broken);
+					WindowRig.Set(form,"_isBrokenMissed",true);
+					Assert.IsTrue(Save(form,isClosing:false));
+					Pump(1000);
+					if(isUnscheduledAfter) {
+						WindowRig.Set(form,"_apptBreakSelection",ApptBreakSelection.Unsched);
+					}
+					Assert.IsTrue(Save(form));
+				});
+				Assert.AreEqual(2,listBodies.Count);
+				Assert.AreEqual("Missed",(string?)listBodies[0]["Broken"]!["BreakType"]);
+				Assert.IsNull(listBodies[1]["Broken"]);
+				Assert.AreEqual(isUnscheduledAfter ? "UnschedList" : null,(string?)listBodies[1]["Appointment"]!["AptStatus"]);
+			}
+		}
+		#endregion A visit that has to be broken first
+
+		#region What others do with the procedures
+		///<summary>The stored appointment of each procedure of the window's answer, by the test's names; null: on none. One that is not in it is deleted.</summary>
+		private static JsonObject MakeWindowWith(Dictionary<string,long?> dictAptNums,Appointment? appointment=null) {
+			JsonObject jsonObject=MakeWindow(appointment??_appointment);
+			jsonObject["Procedures"]=ScreenPractice.ToArray(dictAptNums.Select(x => {
+				JsonObject jsonObjectProc=MakeProcedure(_dictProcs[x.Key],50);
+				jsonObjectProc["AptNum"]=x.Value;
+				return jsonObjectProc;
+			}));
+			return jsonObject;
+		}
+
+		private static void Invert(FormApptEdit form,string name) {
+			GridOD grid=WindowRig.Get<GridOD>(form,"gridProc");
+			WindowRig.CallThis(form,"InvertCurProcSelected",grid.ListGridRows.FindIndex(x => ((Procedure)x.Tag).ProcNum==_dictProcs[name].ProcNum));
+		}
+
+		private static bool Save(FormApptEdit form,bool isClosing=true) {
+			return (bool)typeof(FormApptEdit).GetMethod("UpdateListAndDB",FLAGS)!.Invoke(form,new object[] { isClosing,false,false })!;
+		}
+
+		///<summary>Each save's procedures go to listSent, by the test's names. actionFail: throws for a save that fails.</summary>
+		private static void ServeSave(Rig rig,List<string> listSent,Action? actionFail=null) {
+			rig.Kit!.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+				listSent.Add(string.Join(",",call.Body["ProcNums"]!.AsArray().Select(x => _dictProcs.Single(y => y.Value.ProcNum==(long)x!).Key).OrderBy(x => x,StringComparer.Ordinal)));
+				actionFail?.Invoke();
+				JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+				if((string?)call.Body["Appointment"]!["AptStatus"] is string aptStatus) {
+					jsonObject["AptStatus"]=aptStatus;
+				}
+				rig.Practice.Change();
+				return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+					["Warnings"]=new JsonArray(),["Appointment"]=jsonObject };
+			},call => null!);//the version is not what these tests are about
+		}
+
+		///<summary>While the window is open somebody puts a procedure on the appointment, takes one off, or deletes one. The save sent what was ticked: it undid the first two, and was refused for the third.</summary>
+		[TestMethod]
+		public void WhatOthersDidWithTheProcedures_Stays_AndTheUsersOwnChoiceToo() {
+			long aptNum=_appointment.AptNum;
+			long aptNumOther=_appointmentOther.AptNum;
+			//What the user ticks or unticks, what is stored then, what is sent, and whether something is said
+			foreach((string own,Dictionary<string,long?> dictNow,string sent,bool isTold) in new (string,Dictionary<string,long?>,string,bool)[] {
+				("",new Dictionary<string,long?> { ["Attached"]=aptNum,["Free"]=aptNum,["Elsewhere"]=aptNumOther },"Attached,Free",false),//put on it
+				("Attached",new Dictionary<string,long?> { ["Attached"]=aptNum,["Free"]=aptNum,["Elsewhere"]=aptNumOther },"Free",false),//put on it, and the user takes the other off
+				("Free",new Dictionary<string,long?> { ["Attached"]=null,["Free"]=null,["Elsewhere"]=aptNumOther },"Free",false),//taken off, and the user puts the other on
+				("Free",new Dictionary<string,long?> { ["Attached"]=aptNum,["Elsewhere"]=aptNumOther },"Attached",true),//the one the user ticked is deleted
+				("Attached",new Dictionary<string,long?> { ["Free"]=aptNum,["Elsewhere"]=aptNumOther },"Free",false),//the one the user unticked is deleted
+			}) {
+				using Rig rig=new Rig(isApi:true);
+				bool isChanged=false;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowWith(dictNow) : MakeWindow(_appointment);
+				List<string> listSent=new List<string>();
+				ServeSave(rig,listSent);
+				string what=own+" / "+string.Join(",",dictNow.Select(x => x.Key+"="+x.Value));
+				List<string> listMessages=InWindow(() => new FormApptEdit(aptNum),form => {
+					Pump();
+					if(own!="") {
+						Invert(form,own);
+					}
+					isChanged=true;
+					rig.Happens("procedure.updated",_dictProcs["Free"].ProcNum);
+					WaitUntil(() => WindowRig.Get<bool>(form,"_isChangedElsewhere"),"the news");
+					Assert.IsTrue(Save(form),what);
+				});
+				Assert.AreEqual(sent,string.Join(" | ",listSent),what);
+				Assert.AreEqual(isTold ? 1 : 0,listMessages.Count,what+": "+string.Join("\n",listMessages));
+				if(isTold) {
+					StringAssert.Contains(listMessages[0],ProcedureCodes.GetProcCode(_dictProcs[own].CodeNum).ProcCode+" #3");
+				}
+			}
+		}
+
+		///<summary>Deleted between the window's reading and its save: the API refuses the number as not found. The user is told so, and the next Save takes it off and names it.</summary>
+		[TestMethod]
+		public void AProcedureDeletedJustBeforeTheSave_IsTakenOffWithTheNextSave() {
+			using Rig rig=new Rig(isApi:true);
+			bool isDeleted=false;
+			rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isDeleted ? MakeWindowWith(new Dictionary<string,long?> { ["Attached"]=_appointment.AptNum,["Elsewhere"]=_appointmentOther.AptNum }) : MakeWindow(_appointment);
+			List<string> listSent=new List<string>();
+			ServeSave(rig,listSent,() => {
+				if(!isDeleted) {
+					isDeleted=true;
+					throw new FakeSetupListsApi.Refusal(400,"validation_failed","The request is not valid.",x => x["errors"]=new JsonArray(new JsonObject { ["field"]="ProcNums",["message"]="No such procedure.",["code"]="not_found" }));
+				}
+			});
+			List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				Invert(form,"Free");
+				Assert.IsFalse(Save(form));
+				Assert.IsTrue(Save(form));
+			});
+			Assert.AreEqual("Attached,Free | Attached",string.Join(" | ",listSent));
+			Assert.AreEqual(2,listMessages.Count,string.Join("\n",listMessages));
+			StringAssert.Contains(listMessages[0],"was deleted on another computer");
+			StringAssert.Contains(listMessages[1],ProcedureCodes.GetProcCode(_dictProcs["Free"].CodeNum).ProcCode);
+		}
+
+		///<summary>A procedure that the user has not seen is never completed, and so billed: it is shown, and saved with the next Save. Also when a save before that was refused for something else: it had taken the procedure
+		///in without a word, and the visit was completed with it.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AVisitSetComplete_WithAProcedurePutOnItElsewhere_IsSavedWithTheNextSave(bool isRefusedBefore) {
+			using Rig rig=new Rig(isApi:true);
+			bool isChanged=false;
+			rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowWith(new Dictionary<string,long?> { ["Attached"]=_appointment.AptNum,["Free"]=_appointment.AptNum,["Elsewhere"]=_appointmentOther.AptNum })
+				: MakeWindow(_appointment);
+			List<string> listSent=new List<string>();
+			ServeSave(rig,listSent);
+			PrefName[] arrayPrefNames=new[] { PrefName.ApptAllowFutureComplete,PrefName.FutureTransDatesAllowed };//the visit is of a later day
+			bool[] arrayBefore=arrayPrefNames.Select(x => PrefC.GetBool(x)).ToArray();
+			foreach(PrefName prefName in arrayPrefNames) {
+				Prefs.UpdateBoolNoCache(prefName,true);
+			}
+			Cache.Refresh(InvalidType.Prefs);
+			List<string> listMessages;
+			try {
+				listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					isChanged=true;
+					rig.Happens("procedure.updated",_dictProcs["Free"].ProcNum);
+					WaitUntil(() => WindowRig.Get<bool>(form,"_isChangedElsewhere"),"the news");
+					if(isRefusedBefore) {
+						Control controlArrived=WindowRig.Get<Control>(form,"textTimeArrived");
+						string arrived=controlArrived.Text;
+						controlArrived.Text="no time";
+						Assert.IsFalse(Save(form));
+						controlArrived.Text=arrived;
+						Pump();
+					}
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+					Assert.IsFalse(Save(form));
+					Assert.AreEqual(0,listSent.Count,"Nothing is saved yet.");
+					Assert.AreEqual(2,WindowRig.Get<GridOD>(form,"gridProc").SelectedIndices.Length,"It is shown.");
+					Assert.IsTrue(Save(form));
+				});
+			}
+			finally {
+				for(int i=0;i<arrayPrefNames.Length;i++) {
+					Prefs.UpdateBoolNoCache(arrayPrefNames[i],arrayBefore[i]);
+				}
+				Cache.Refresh(InvalidType.Prefs);
+			}
+			Assert.AreEqual("Attached,Free",listSent.Single());
+			Assert.AreEqual(isRefusedBefore ? 2 : 1,listMessages.Count,string.Join("\n",listMessages));
+			if(isRefusedBefore) {
+				StringAssert.Contains(listMessages[0],"Time Arrived invalid.");
+			}
+			StringAssert.Contains(listMessages.Last(),"Nothing was saved yet");
+			StringAssert.Contains(listMessages.Last(),"was put on this appointment");
+		}
+
+		///<summary>The visit is of a later day: it can be completed, and its procedures with it.</summary>
+		private static void WithFutureCompletions(Action action) {
+			PrefName[] arrayPrefNames=new[] { PrefName.ApptAllowFutureComplete,PrefName.FutureTransDatesAllowed };
+			bool[] arrayBefore=arrayPrefNames.Select(x => PrefC.GetBool(x)).ToArray();
+			foreach(PrefName prefName in arrayPrefNames) {
+				Prefs.UpdateBoolNoCache(prefName,true);
+			}
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				action();
+			}
+			finally {
+				for(int i=0;i<arrayPrefNames.Length;i++) {
+					Prefs.UpdateBoolNoCache(arrayPrefNames[i],arrayBefore[i]);
+				}
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
+		///<summary>The window's answer after a colleague did something with one of its procedures. action gets the procedure of the answer; null: it is deleted.</summary>
+		private static JsonObject MakeWindowAfter(string name,Action<JsonObject>? action,Appointment? appointment=null) {
+			JsonObject jsonObject=MakeWindow(appointment??_appointment);
+			JsonArray jsonArray=jsonObject["Procedures"]!.AsArray();
+			JsonObject jsonObjectProc=jsonArray.Select(x => x!.AsObject()).Single(x => ((long)x["ProcNum"]!)==_dictProcs[name].ProcNum);
+			if(action==null) {
+				jsonArray.Remove(jsonObjectProc);
+			}
+			else {
+				action(jsonObjectProc);
+			}
+			return jsonObject;
+		}
+
+		private static string GetLine(string name,string happened) {
+			return ProcedureCodes.GetProcCode(_dictProcs[name].CodeNum).ProcCode+(_dictProcs[name].ToothNum=="" ? "" : " #"+_dictProcs[name].ToothNum)+" Sample exam: "+happened;
+		}
+
+		///<summary>A colleague's change of a procedure, which no event has told yet, and the visit is set complete or broken: nothing is sent, so nothing is attached or charged. One message names the procedure and what
+		///happened, the grid shows it, what was typed stays, and the next Save goes by what is shown. The window went by its old ticks when it thought that it was up to date: the one that was taken off was attached
+		///again and charged, and one that was completed or got another fee or provider was completed unseen.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void AVisitCompletedOrBroken_AfterAColleaguesChange_IsSavedOnlyWhenItWasSeen() {
+			WithFutureCompletions(() => {
+				foreach((ApptStatus apptStatus,string name,Action<JsonObject>? action,string happened,string sent) in new (ApptStatus,string,Action<JsonObject>?,string,string)[] {
+					(ApptStatus.Complete,"Attached",x => x["AptNum"]=null,"was taken off this appointment","Free"),
+					(ApptStatus.Complete,"Attached",null,"was deleted, or is on another appointment now, and is taken off this one","Free"),
+					(ApptStatus.Complete,"Attached",x => x["ProcStatus"]="C","was set complete","Attached,Free"),
+					(ApptStatus.Complete,"Elsewhere",x => x["AptNum"]=_appointment.AptNum,"was put on this appointment","Attached,Elsewhere,Free"),
+					(ApptStatus.Complete,"Attached",x => x["ProcFee"]=150,"fee 150.00 (before: 100.00)","Attached,Free"),
+					(ApptStatus.Complete,"Attached",x => x["ProvNum"]=_provNumOther,"provider DocF (before: DocE)","Attached,Free"),
+					(ApptStatus.Complete,"Free",x => x["ProcFee"]=75,"fee 75.00 (before: 50.00)","Attached,Free"),//one that the user ticked just now
+					(ApptStatus.Broken,"Attached",x => x["AptNum"]=null,"was taken off this appointment","Free"),
+				}) {
+					string what=apptStatus+", "+name+" "+happened;
+					using Rig rig=new Rig(isApi:true);
+					bool isChanged=false;
+					rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowAfter(name,action) : MakeWindow(_appointment);
+					List<string> listSent=new List<string>();
+					ServeSave(rig,listSent);
+					List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+						Pump();
+						Invert(form,"Free");
+						WindowRig.Get<Control>(form,"textNote").Text="Typed here";
+						WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(apptStatus);
+						WindowRig.Set(form,"_isBrokenMissed",true);//what the question of a break gives, where there is no code to give
+						isChanged=true;
+						Assert.IsFalse(Save(form),what);
+						Assert.AreEqual(0,listSent.Count,what+": nothing is sent");
+						Assert.AreEqual("Typed here",WindowRig.Get<Control>(form,"textNote").Text,what);
+						Assert.AreEqual(sent,string.Join(",",WindowRig.Get<GridOD>(form,"gridProc").SelectedTags<Procedure>().Select(x => _dictProcs.Single(y => y.Value.ProcNum==x.ProcNum).Key).OrderBy(x => x,StringComparer.Ordinal)),
+							what+": the window shows it");
+						Assert.IsTrue(Save(form),what);
+					});
+					Assert.AreEqual(sent,string.Join(" | ",listSent),what);
+					Assert.AreEqual(1,listMessages.Count,what+": "+string.Join("\n",listMessages));
+					StringAssert.Contains(listMessages[0],GetLine(name,happened),what);
+					StringAssert.Contains(listMessages[0],"Nothing was saved yet",what);
+				}
+			});
+		}
+
+		///<summary>The save that completes the visit fails without an answer, and is not stored; a colleague changes a procedure; Save is clicked again. The kept request went out again word for word before anything was read:
+		///the procedure that was taken off meanwhile was completed with it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACompletionThatNeverArrived_IsNotSentAgain_BeforeAColleaguesChangeIsSeen() {
+			WithFutureCompletions(() => {
+				foreach((Action<JsonObject> action,string happened,string stored,bool isOtherVersion,string word) in new (Action<JsonObject>,string,string,bool,string)[] {
+					(x => x["AptNum"]=null,"was taken off this appointment","Free",true,"Your last save got no answer"),//its description is another, so the kept request goes and is refused
+					(x => x["ProcFee"]=150,"fee 150.00 (before: 100.00)","Attached,Free",false,"Nothing was saved yet"),
+				}) {
+					using Rig rig=new Rig(isApi:true);
+					bool isDown=true;
+					bool isChanged=false;
+					rig.Practice.FuncMake=(aptNumAsked,dictQuery) => {
+						JsonObject jsonObject=isChanged ? MakeWindowAfter("Attached",action) : MakeWindow(_appointment);
+						if(isChanged && isOtherVersion) {
+							jsonObject["Appointment"]!["ETag"]="\"another\"";
+						}
+						return jsonObject;
+					};
+					List<string> listSent=new List<string>();
+					ServeSave(rig,listSent,() => {
+						string sent=listSent.Last();
+						if(isDown) {
+							listSent.RemoveAt(listSent.Count-1);
+							throw new FakeSetupListsApi.Refusal(500,"internal_error","It failed.");
+						}
+						if(stored=="Free" && sent.Contains("Attached",StringComparison.Ordinal)) {//the version of the kept request: the description of the procedures is another since
+							listSent.RemoveAt(listSent.Count-1);
+							throw new FakeSetupListsApi.Refusal(412,"precondition_failed","It changed.");
+						}
+					});
+					List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+						Pump();
+						Invert(form,"Free");
+						WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+						Assert.IsFalse(Save(form),happened);
+						isDown=false;
+						isChanged=true;
+						Assert.IsFalse(Save(form),happened);
+						Assert.AreEqual(0,listSent.Count,happened+": nothing is stored before it was seen");
+						Assert.IsTrue(Save(form),happened);
+					});
+					Assert.AreEqual(stored,string.Join(" | ",listSent),happened);
+					Assert.AreEqual(2,listMessages.Count,happened+", of the failed save and of the change: "+string.Join("\n",listMessages));
+					StringAssert.Contains(listMessages[1],GetLine("Attached",happened));
+					StringAssert.Contains(listMessages[1],word);
+				}
+			});
+		}
+
+		///<summary>The save that completes or breaks the visit gets no answer, and the user then wants it to stay scheduled. When it never arrived, it is not sent any more: it went first, and completed and charged the visit, before
+		///the new one set it back. When it is stored, its answer is fetched, and the visit is set back. When nobody can say, nothing goes.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ACompletionWithoutAnAnswer_AndThenScheduled_NeverCompletesTheVisit() {
+			WithFutureCompletions(() => {
+				foreach((ApptStatus apptStatus,bool isStored,bool isReadable,bool isWithAnswer) in new[] { (ApptStatus.Complete,false,true,false),(ApptStatus.Broken,false,true,false),(ApptStatus.Complete,true,true,false),
+					(ApptStatus.Complete,false,false,false),(ApptStatus.Complete,false,true,true) })
+				{
+					//isWithAnswer: the first Save has the version of the appointment as it is read by itself, the row's and that of the answer; the window's answer has the row's alone
+					string what=apptStatus+", stored: "+isStored+", readable: "+isReadable+", the longer version: "+isWithAnswer;
+					bool isFirstTried=false;
+					using Rig rig=new Rig(isApi:true);
+					Appointment appointmentNow=_appointment.Copy();
+					bool isDown=!isStored;
+					rig.Practice.FuncMake=(aptNumAsked,dictQuery) => {
+						JsonObject jsonObject=MakeWindow(appointmentNow);
+						if(isWithAnswer && !isFirstTried) {
+							jsonObject["Appointment"]!["ETag"]="\"a"+_appointment.AptNum+".0123456789abcdef01234567\"";
+						}
+						return jsonObject;
+					};
+					List<string> listStored=new List<string>();
+					rig.Kit!.Api.Documents["/appointments/"+_appointment.AptNum]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+					rig.Kit.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+						if(isDown) {
+							throw new FakeSetupListsApi.Refusal(500,"internal_error","It failed.");
+						}
+						JsonNode? status=call.Body["Appointment"]!["AptStatus"];
+						listStored.Add(((string?)status??"as it is")+" "+(string?)call.Body["Appointment"]!["Note"]);
+						if(status!=null) {
+							appointmentNow=appointmentNow.Copy();
+							appointmentNow.AptStatus=Enum.Parse<ApptStatus>((string)status!);
+						}
+						JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointmentNow);
+						rig.Kit.Api.Documents["/appointments/"+_appointment.AptNum]=(JsonObject)jsonObject.DeepClone();
+						rig.Practice.Change();
+						return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+							["Warnings"]=new JsonArray(),["Appointment"]=jsonObject };
+					},call => null!);
+					List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+						Pump();
+						OpenPmsDental.UI.ComboBox comboStatus=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus");
+						comboStatus.SetSelectedEnum(apptStatus);
+						WindowRig.Set(form,"_isBrokenMissed",true);
+						rig.Kit.Api.CountAnswersToLose=isStored ? 3 : 0;//and of the retries
+						Assert.IsFalse(Save(form),what);
+						isFirstTried=true;
+						rig.Kit.Api.CountAnswersToLose=0;
+						isDown=false;
+						comboStatus.SetSelectedEnum(ApptStatus.Scheduled);
+						WindowRig.Get<Control>(form,"textNote").Text="Stays";
+						if(!isReadable) {
+							rig.Practice.CodeRefusal="forbidden";
+							Assert.IsFalse(Save(form),what);
+							Assert.AreEqual(0,listStored.Count,what+": nothing goes while nobody can say what became of the first");
+							rig.Practice.CodeRefusal="";
+						}
+						Assert.IsTrue(Save(form),what);
+					});
+					Assert.AreEqual(isStored ? "Complete  | Scheduled Stays" : "as it is Stays",string.Join(" | ",listStored),what);
+					Assert.AreEqual(ApptStatus.Scheduled,appointmentNow.AptStatus,what);
+					Assert.AreEqual(isReadable ? 1 : 2,listMessages.Count,what+": "+string.Join("\n",listMessages));
+				}
+			});
+		}
+
+		///<summary>The completion is stored, and only its answer is lost: that its procedures are complete now is this window's own doing, and no news.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACompletionWhoseAnswerIsLost_IsNoNews() {
+			WithFutureCompletions(() => {
+				using Rig rig=new Rig(isApi:true);
+				bool isStored=false;
+				Appointment appointmentCompleted=_appointment.Copy();
+				appointmentCompleted.AptStatus=ApptStatus.Complete;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isStored ? MakeWindowAfter("Attached",x => x["ProcStatus"]="C",appointmentCompleted) : MakeWindow(_appointment);
+				List<string> listSent=new List<string>();
+				ServeSave(rig,listSent,() => isStored=true);
+				List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+					rig.Kit!.Api.CountAnswersToLose=3;//and of the retries
+					Assert.IsFalse(Save(form));
+					rig.Kit.Api.CountAnswersToLose=0;
+					Assert.IsTrue(Save(form));
+				});
+				Assert.AreEqual("Attached",string.Join(" | ",listSent),"stored once");
+				Assert.AreEqual(1,listMessages.Count,"of the lost answer alone: "+string.Join("\n",listMessages));
+			});
+		}
+
+		///<summary>While the user fills in the broken procedure, a colleague takes a procedure off the visit: it is looked at once more just before the save.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatAColleagueDoes_WhileTheBrokenProcedureIsFilledIn_IsSeenBeforeTheSave() {
+			using Rig rig=new Rig(isApi:true);
+			bool isChanged=false;
+			rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowAfter("Attached",x => x["AptNum"]=null) : MakeWindow(_appointment);
+			List<string> listSent=new List<string>();
+			ServeSave(rig,listSent);
+			AppointmentL.FuncShowBrokenOverride=x => {
+				if(!isChanged) {
+					isChanged=true;
+					Thread.Sleep(2500);//longer than the reading at the start of the save is good for
+				}
+				return true;
+			};
+			List<string> listMessages;
+			try {
+				listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					Invert(form,"Free");
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Broken);
+					WindowRig.Set(form,"_isBrokenMissed",true);
+					WindowRig.Set(form,"_procedureCodeBroken",new ProcedureCode { CodeNum=ProcedureCodes.GetProcCode(CODE).CodeNum,ProcCode="D9986" });
+					Assert.IsFalse(Save(form));
+					Assert.AreEqual(0,listSent.Count);
+					Assert.IsTrue(Save(form));
+				});
+			}
+			finally {
+				AppointmentL.FuncShowBrokenOverride=null;
+			}
+			Assert.AreEqual("Free",listSent.Single());
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+			StringAssert.Contains(listMessages[0],GetLine("Attached","was taken off this appointment"));
+		}
+
+		///<summary>A save that keeps the window open (Lab, for one) takes over what a colleague put on the visit, and says nothing of it: it is told before the visit is completed.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatASaveTookOverWithoutAWord_IsToldBeforeTheVisitIsCompleted() {
+			WithFutureCompletions(() => {
+				using Rig rig=new Rig(isApi:true);
+				bool isChanged=false;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowAfter("Free",x => { x["AptNum"]=_appointment.AptNum;x["ProcFee"]=75; }) : MakeWindow(_appointment);
+				List<string> listSent=new List<string>();
+				ServeSave(rig,listSent);
+				List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					isChanged=true;
+					rig.Happens("procedure.updated",_dictProcs["Free"].ProcNum);
+					WaitUntil(() => WindowRig.Get<bool>(form,"_isChangedElsewhere"),"the news");
+					Assert.IsTrue(Save(form,isClosing:false));
+					Pump();
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+					Assert.IsFalse(Save(form));
+					Assert.IsTrue(Save(form));
+				});
+				Assert.AreEqual("Attached,Free | Attached,Free",string.Join(" | ",listSent));
+				Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+				StringAssert.Contains(listMessages[0],GetLine("Free","was put on this appointment"));
+			});
+		}
+
+		///<summary>A colleague changes a fee, and no event has told it when a save keeps the window open: the answer after that save has the new fee. The save itself changes no fee, so it is told before the visit is
+		///completed.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AFeeThatCameWithTheWindowsOwnSave_IsToldBeforeTheVisitIsCompleted() {
+			WithFutureCompletions(() => {
+				using Rig rig=new Rig(isApi:true);
+				bool isChanged=false;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => isChanged ? MakeWindowAfter("Attached",x => x["ProcFee"]=150) : MakeWindow(_appointment);
+				List<string> listSent=new List<string>();
+				ServeSave(rig,listSent);
+				List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					isChanged=true;
+					Assert.IsTrue(Save(form,isClosing:false));
+					Pump();
+					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+					Assert.IsFalse(Save(form));
+					Assert.IsTrue(Save(form));
+				});
+				Assert.AreEqual("Attached | Attached",string.Join(" | ",listSent));
+				Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+				StringAssert.Contains(listMessages[0],GetLine("Attached","fee 150.00 (before: 100.00)"));
+			});
+		}
+
+		///<summary>The save is stored and its answer lost. What the user changes after it is what counts: a procedure that is unticked again stays off, and a note that is typed further is saved. Both took the
+		///window's own first save for somebody else's.</summary>
+		[TestMethod]
+		public void AfterALostAnswer_TheFirstSaveGoesOnceMore_AndThenWhatWasChangedSince() {
+			foreach((bool isUntickedAgain,bool isTypedFurther) in new[] { (false,false),(true,false),(false,true) }) {
+				using Rig rig=new Rig(isApi:true);
+				string what="unticked again: "+isUntickedAgain+", typed further: "+isTypedFurther;
+				string path="/appointments/"+_appointment.AptNum;
+				JsonObject stored=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),_appointment);
+				rig.Kit!.Api.Documents[path]=stored;
+				bool isFreeOn=false;
+				rig.Practice.FuncMake=(aptNumAsked,dictQuery) => MakeWindowWith(new Dictionary<string,long?> { ["Attached"]=_appointment.AptNum,["Free"]=isFreeOn ? _appointment.AptNum : (long?)null,
+					["Elsewhere"]=_appointmentOther.AptNum },(Appointment)ApiRowValues.FromJson(ApiRowTables.Get<Appointment>(),stored,"test"));
+				List<string> listSent=new List<string>();
+				rig.Kit.Api.Serve(ApiOperations.SaveAppointmentEdit,call => {
+					List<long> listProcNums=call.Body["ProcNums"]!.AsArray().Select(x => (long)x!).ToList();
+					isFreeOn=listProcNums.Contains(_dictProcs["Free"].ProcNum);
+					listSent.Add(listProcNums.Count+" "+(string?)call.Body["Appointment"]!["Note"]);
+					stored=(JsonObject)stored.DeepClone();
+					foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body["Appointment"]!.AsObject()) {
+						stored[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+					}
+					rig.Kit.Api.Documents[path]=stored;
+					rig.Practice.Change();
+					return new JsonObject { ["Placement"]="Kept",["DeletedAptNums"]=new JsonArray(),["ProcNumsCompleted"]=new JsonArray(),["ProcNumsScheduled"]=new JsonArray(),["ProcNumsElsewhere"]=new JsonArray(),
+						["Warnings"]=new JsonArray(),["Appointment"]=stored.DeepClone() };
+				},call => null!);
+				List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					Invert(form,"Free");
+					WindowRig.Get<Control>(form,"textNote").Text="A";
+					rig.Kit.Api.CountAnswersToLose=3;//and of the retries
+					Assert.IsFalse(Save(form),what);
+					rig.Kit.Api.CountAnswersToLose=0;
+					Pump(1000);//the window may read by itself meanwhile
+					Assert.AreEqual(2,WindowRig.Get<GridOD>(form,"gridProc").SelectedIndices.Length,what);
+					if(isUntickedAgain) {
+						Invert(form,"Free");
+						Pump(1000);
+					}
+					if(isTypedFurther) {
+						WindowRig.Get<Control>(form,"textNote").Text="AB";
+					}
+					rig.TakeAsked();
+					Assert.IsTrue(Save(form),what);
+					string asked=rig.TakeAsked();
+					Assert.IsTrue(asked.StartsWith("POST ",StringComparison.Ordinal),"The first save goes before anything is read: "+asked);
+				});
+				Assert.AreEqual("2 A"+(isUntickedAgain ? " | 1 " : isTypedFurther ? " | 2 AB" : ""),string.Join(" | ",listSent),what);
+				Assert.AreEqual(1,listMessages.Count,what+", of the lost answer alone: "+string.Join("\n",listMessages));
+			}
+		}
+
+		///<summary>What the window saved itself is no news: a save that leaves it open, and one of which the API can't say whether it was stored.</summary>
+		[TestMethod]
+		public void TheWindowsOwnSaves_AreNoNews() {
+			using Rig rig=new Rig(isApi:true);
+			bool isFreeOn=false;
+			rig.Practice.FuncMake=(aptNumAsked,dictQuery) => MakeWindowWith(new Dictionary<string,long?> { ["Attached"]=_appointment.AptNum,["Free"]=isFreeOn ? _appointment.AptNum : (long?)null,
+				["Elsewhere"]=_appointmentOther.AptNum });
+			List<string> listSent=new List<string>();
+			int countFailures=0;
+			ServeSave(rig,listSent,() => {
+				isFreeOn=listSent.Last().Contains("Free",StringComparison.Ordinal);
+				if(countFailures-->0) {
+					throw new FakeSetupListsApi.Refusal(409,"save_in_doubt","It may have been saved.");
+				}
+			});
+			List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				Invert(form,"Free");
+				countFailures=1;
+				Assert.IsFalse(Save(form,isClosing:false));
+				Pump();
+				Invert(form,"Free");//it may be stored with it
+				Assert.IsTrue(Save(form,isClosing:false));
+				Pump();
+				Invert(form,"Free");
+				Assert.IsTrue(Save(form));
+			});
+			Assert.AreEqual("Attached,Free | Attached | Attached,Free",string.Join(" | ",listSent));
+			Assert.AreEqual(1,listMessages.Count,"of the save in doubt alone: "+string.Join("\n",listMessages));
+		}
+		#endregion What others do with the procedures
 
 		///<summary>Somebody else's change moves nothing in an open window. Save asks where the appointment stands only when something was told.</summary>
 		[TestMethod]

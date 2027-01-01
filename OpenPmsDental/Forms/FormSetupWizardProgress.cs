@@ -54,7 +54,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Call the Control Done method for the setup class.
-			ControlDone();
+			if(!ControlDone()) {
+				return;
+			}
 			_indexSetupClasses++;
 			if(_listSetupWizClasses.Count-1<_indexSetupClasses) {
 				MsgBox.Show("FormSetupWizard","You have finished setup.");
@@ -70,18 +72,23 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Any conditional relational setup should be done here. 
-		///Eg, clinic setup should be added if the user the user is setting up "All" and they checked "Clinics" when setting up Basic Features.</summary>
-		private void ControlDone() {
-			_listSetupWizClasses[_indexSetupClasses].SetupControl.OnControlDone?.Invoke(this,new EventArgs());
+		///Eg, clinic setup should be added if the user the user is setting up "All" and they checked "Clinics" when setting up Basic Features. False when the save of the control was refused.</summary>
+		private bool ControlDone() {
+			SetupWizControl setupWizControl=_listSetupWizClasses[_indexSetupClasses].SetupControl;
+			setupWizControl.IsSaveRefused=false;
+			setupWizControl.OnControlDone?.Invoke(this,new EventArgs());
+			if(setupWizControl.IsSaveRefused) {
+				return false;
+			}
 			if(!_isSetupAll) {
-				return;
+				return true;
 			}
 			if(!Security.IsAuthorized(EnumPermType.ClinicEdit,true)) {
-				return;
+				return true;
 			}
 			#region Clinic Show Feature
 			if(_listSetupWizClasses[_indexSetupClasses].GetType()==typeof(SetupWizard.FeatureSetup)) {
-				return;
+				return true;
 			}
 			SetupWizard.ClinicSetup clinicSetup=new SetupWizard.ClinicSetup();
 			//if Clinics got enabled but there is no clinic setup item, add it.
@@ -103,6 +110,7 @@ namespace OpenPmsDental {
 				_listSetupWizClasses.RemoveAll(x => x.Name==clinicSetup.Name);
 			}
 			#endregion
+			return true;
 		}
 
 		private void butSkip_Click(object sender,EventArgs e) {

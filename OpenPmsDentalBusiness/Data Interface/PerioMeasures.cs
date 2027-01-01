@@ -140,6 +140,33 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>The skipped teeth of an exam after a change in the Perio Chart: what was marked and unmarked there is added to what is stored, and what somebody else marked or unmarked meanwhile stays. SetSkipped is for a
+		///new exam, which has none yet. listSkippedTeethShown: those that the chart showed before the change. Returns what is stored now.</summary>
+		public static List<int> ChangeSkipped(long perioExamNum,List<int> listSkippedTeeth,List<int> listSkippedTeethShown) {
+			Meth.NoCheckMiddleTierRole();
+			return ChangeSkipped(perioExamNum,0,listSkippedTeeth,listSkippedTeethShown);
+		}
+
+		///<summary>patNum: the exam's patient, 0 when the caller doesn't know.</summary>
+		public static List<int> ChangeSkipped(long perioExamNum,long patNum,List<int> listSkippedTeeth,List<int> listSkippedTeethShown) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.Clinical.ClinicalCalls.IsRouted()) {
+				if(patNum==0) {
+					patNum=Api.Rows.ApiRows.Get<PerioExam>(perioExamNum)?.PatNum??0;
+				}
+				return Api.Clinical.PerioSaves.ChangeSkipped(perioExamNum,patNum,listSkippedTeeth,listSkippedTeethShown);
+			}
+			List<int> listTeeth=MergeSkipped(GetSkipped(perioExamNum),listSkippedTeeth,listSkippedTeethShown);
+			SetSkipped(perioExamNum,listTeeth);
+			return listTeeth;
+		}
+
+		///<summary>listStored with the difference between listShown and listNew; each tooth once, in order.</summary>
+		public static List<int> MergeSkipped(List<int> listStored,List<int> listNew,List<int> listShown) {
+			Meth.NoCheckMiddleTierRole();
+			return listStored.Except(listShown.Except(listNew)).Union(listNew.Except(listShown)).OrderBy(x => x).ToList();
+		}
+
 		///<summary>Used in FormPerio.Add_Click. For the specified exam, gets a list of all skipped teeth. The ArrayList valid values are 1-32 int.</summary>
 		public static List<int> GetSkipped(long perioExamNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

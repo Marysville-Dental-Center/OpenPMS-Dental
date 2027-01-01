@@ -86,7 +86,7 @@ decision of 2026-11-07, CAP design 23); passing the phantom acceptance does not 
    - timeouts.
 
    Check each one against the neutral value the contract gives, by reading the setting or from the source's log, as the contract describes. Open PMS - Dental never reads these settings. Rotation and flip must be neutral, because Open PMS - Dental applies each mount slot's own rotation; a rotation in the source would be applied twice. Record every value. The one allowed exception is the source's own session timeout (section 4.3).
-6. **No Import Automatically.** Make sure nobody runs Imaging > Import > Import Automatically on a capture computer. It keeps running when the patient changes and can file images under the wrong patient.
+6. **No Import Automatically.** Make sure nobody runs Imaging > Import > Import Automatically on a capture computer. The files that come into its folder become images of the patient for whom it was started, beside the X-rays of the capture session.
 7. **Automatic logoff.** Know the automatic logoff time that applies to each capture user (section 4.3).
 
 ## 3. Create capture.ini and set the folder permissions
@@ -332,6 +332,8 @@ Capture notices appear in a small window titled **Capture**. One window lists ev
 | "The sensor software may still hold images from this series. Do not re-expose. See the runbook." | The source did not finish within 30 s after a stop, or an image it offered after a stop could not be transferred. Images it took may still be in the sensor software. | Section 10.3. |
 | "Sensor software ended without an image: (reason). Do not re-expose until you have checked the sensor software." | The source ended the session with a reason: for example no sensor connected, no calibration, a session timeout, or a failure. The reason is the source's text, or a hex code whose meaning is in the source's contract. | Section 10.4. |
 | "Image not received. Do not re-expose until you have checked the sensor software." As Open PMS - Dental's message box, or as a notice (when the source stopped responding, and in a Twain Multi batch). | A transfer failed, or the source stopped responding. | Section 10.4. |
+| "The sensor software does not answer. Do not expose: it may still hold an image. Leave everything open and wait." | The source's driver has been stuck for 30 s. | Wait a few minutes. If it stays so, note the time and the patient, close the sensor software in its own window if it lets you, and only then Open PMS - Dental: an image the driver still held may be lost. Look in Unassigned captures, and let the dentist decide before anybody exposes again. |
+| "This image is incomplete: (how much) of it is missing, (where) as the sensor sent it (rows). The missing part is striped. ..." | The source said that the image was done, but a part of it never came, or it broke off while it was sending it. The image is saved with what came. | Do not expose again before the dentist has looked at the image. Check the sensor's cable and its software. If it happens again, take a test image, and give the capture log to the source's supplier. |
 | "Unable to save: (message)" (Open PMS - Dental's own message box) | The image arrived but could not be stored. Its journal copy may be the only copy. | Section 10.1, before anything else. |
 
 ## 10. Failure procedures

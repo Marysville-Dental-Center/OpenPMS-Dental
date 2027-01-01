@@ -550,7 +550,7 @@ namespace OpenPmsDental{
 			}
 			if(_listClinicNumsHiddenNew!=null) {
 				IsNew=false;//it is stored: Save pressed again changes it, and Cancel leaves it
-				if(!SetupListsL.TrySave(() => FormProgramLinkHideClinics.SaveHidden(ProgramCur.ProgramNum,_listClinicNumsHiddenNew))) {
+				if(!SetupListsL.TrySave(() => FormProgramLinkHideClinics.SaveHidden(ProgramCur.ProgramNum,_listClinicNumsHiddenNew,new List<long>()))) {
 					return;
 				}
 				_listClinicNumsHiddenNew=null;

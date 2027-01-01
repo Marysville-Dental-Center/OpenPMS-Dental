@@ -1,10 +1,9 @@
 // API-2: the main window's part of the Workflow window (docs/specs/openpms-api-mode.md, section 3.7.1): the alert monitor on its own thread,
-// the toolbar count, Manage > Workflow, the Family module's Workflow history, and the one Workflow window. Nothing here runs without an API
-// address; the state is this window's (fields), made at sign-in and dropped at log off, as the API session is.
+// the toolbar count, Manage > Workflow, the Family module's Workflow history, and the one Workflow window. The state is this window's (fields), made at sign-in and dropped at log off, as the API session is.
 // UI-ORG-1 (docs/specs/ui-organization.md, 4.2; owner, 2026-12-02, answers 1, 2 and 4): the daily part (Alerts, Runs, History) opens from the Manage
 // module's Workflow button, the toolbar's Workflow alerts (on Alerts) and the Family module's Workflow history (on History); the setup part (Jobs,
-// Templates, Settings) from Setup > Manage > Workflow. One window per part, of the one class. Every entry is shown from sign-in whenever this
-// computer has an API address (the toolbar's count also needs the alert check on); a window that cannot show its part says why.
+// Templates, Settings) from Setup > Manage > Workflow. One window per part, of the one class. Every entry is always
+// shown; a window that cannot show its part says why.
 // ALERTS-ONE (docs/specs/consistency-fixes.md, section 4; owner, 2026-12-11, "one alert list, in the Alerts menu"): the poll stays (same thread and
 // interval, and at once on workflow.alert.*) but feeds Alerts (n); the toolbar's Workflow alerts (n) and the daily window's Alerts tab are gone. The
 // Alerts window lists the API's alerts with the program's (AlertList); their acknowledge, resolve and Open are here (GetAlertListWorkflow,
@@ -36,16 +35,13 @@ namespace OpenPmsDental {
 		private FrmWorkflow? _frmWorkflowDaily;
 		///<summary>The setup Workflow window (Jobs, Templates, Settings), while it is open.</summary>
 		private FrmWorkflow? _frmWorkflowSetup;
-		private MenuItemOD? _menuItemWorkflow;
 
 		///<summary>Starts the poll of the open workflow alerts (3.7.1) at the program's alert interval (AlertCheckFrequencySeconds; 0: never), on a thread of
-		///its own; its first poll runs at once (API-2b: promptly after sign-in). Nothing when this computer has no API address. Workflow's entries are
-		///shown by the address alone (WorkflowEntry), so they are set here too, at each sign-in.</summary>
+		///its own; its first poll runs at once (API-2b: promptly after sign-in). What Workflow's entries open is set here too.</summary>
 		private void BeginWorkflowAlertsThread() {
-			bool hasAddress=ApiConnection.GetAddress()!=null;
-			this.InvokeIfRequired(() => SetWorkflowMenuItem(hasAddress));
+			this.InvokeIfRequired(SetWorkflowEntries);
 			int seconds=PrefC.GetInt(PrefName.AlertCheckFrequencySeconds);
-			if(!WorkflowEntry.IsPollStarted(hasAddress,Security.CurUser!=null,seconds)) {
+			if(!WorkflowEntry.IsPollStarted(Security.CurUser!=null,seconds)) {
 				return;
 			}
 			if(IsThreadAlreadyRunning(FormODThreadNames.WorkflowAlerts)) {
@@ -71,21 +67,14 @@ namespace OpenPmsDental {
 			TimeSpan timeSpanInactive=WorkflowAlertMonitor.GetInactiveLimit(PrefC.GetInt(PrefName.AlertInactiveMinutes),
 				PrefC.GetInt(PrefName.SecurityLogOffAfterMinutes));
 			DateTime dateTimeSignIn=DateTime.Now;
-			_workflowAlertMonitor=new WorkflowAlertMonitor(() => ApiConnection.GetAddress()!=null,ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
+			_workflowAlertMonitor=new WorkflowAlertMonitor(ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
 				() => Security.DateTimeLastActivity>dateTimeSignIn ? Security.DateTimeLastActivity : dateTimeSignIn,() => DateTime.Now,timeSpanInactive);
 			return _workflowAlertMonitor;
 		}
 
-		///<summary>Workflow's entries, set at each sign-in from the address alone (WorkflowEntry; owner, 2026-12-02; UI-ORG-1, U8): Setup > Manage >
-		///Workflow, the Manage module's Workflow button (on Runs; ALERTS-ONE) and the Family module's Workflow history.</summary>
-		private void SetWorkflowMenuItem(bool hasAddress) {
-			bool isShown=WorkflowEntry.IsMenuShown(hasAddress);
-			if(_menuItemWorkflow!=null) {
-				_menuItemWorkflow.Available=isShown;
-			}
+		///<summary>What Workflow's entries in the modules open: the Manage module's Workflow button (on Runs; ALERTS-ONE) and the Family module's Workflow history.</summary>
+		private void SetWorkflowEntries() {
 			controlManage.ActionOpenWorkflow=() => OpenWorkflow(WorkflowPart.Daily,WorkflowTab.Runs,0);
-			controlManage.SetWorkflowShown(isShown);
-			controlFamily.FuncIsWorkflowHistoryShown=() => isShown;
 			controlFamily.ActionWorkflowHistory=patNum => OpenWorkflow(WorkflowPart.Daily,WorkflowTab.History,patNum);
 			LayoutToolBar();
 		}
@@ -122,9 +111,9 @@ namespace OpenPmsDental {
 
 		///<summary>ALERTS-ONE: what the Alerts window needs for the API's alerts (AlertList; consistency-fixes.md, section 4): its read through the
 		///sign-in's monitor (the capabilities first when they were not read), the acknowledge or resolve with a note (FrmWorkflowForm, saved off the UI
-		///thread), the users' names and the line the menu has. Null without an API address or a signed-in user.</summary>
+		///thread), the users' names and the line the menu has. Null without a signed-in user.</summary>
 		private AlertListWorkflow? GetAlertListWorkflow() {
-			if(Security.CurUser==null || ApiConnection.GetAddress()==null) {
+			if(Security.CurUser==null) {
 				return null;
 			}
 			WorkflowAlertMonitor workflowAlertMonitor=GetOrCreateWorkflowMonitor();
@@ -381,10 +370,6 @@ namespace OpenPmsDental {
 						PollWorkflowAlertsSoon();
 						return;
 					case AlertOpenKind.SetupFrontDeskDevices:
-						if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-							MsgBox.Show(this,"Front Desk Devices needs this computer's OpenPMS API address.");
-							return;
-						}
 						if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 							return;
 						}
@@ -777,8 +762,7 @@ namespace OpenPmsDental {
 		///Refresh), on a background thread; the empty state's when the API cannot serve the part (WorkflowEntry; owner, 2026-12-02). Its FuncRecheck looks
 		///again.</summary>
 		private async System.Threading.Tasks.Task<WorkflowWindowContext> GetWorkflowContextAsync(WorkflowPart workflowPart,long patNum,bool isRecheck) {
-			bool hasAddress=ApiConnection.GetAddress()!=null;
-			if(hasAddress && (isRecheck || GetWorkflowAccess()==null) && _workflowAlertStatus.State!=WorkflowAlertMonitorState.Ended
+			if((isRecheck || GetWorkflowAccess()==null) && _workflowAlertStatus.State!=WorkflowAlertMonitorState.Ended
 				&& Security.CurUser!=null)
 			{
 				WorkflowAlertMonitor workflowAlertMonitor=GetOrCreateWorkflowMonitor();
@@ -795,7 +779,7 @@ namespace OpenPmsDental {
 				}
 			}
 			WorkflowAccess? workflowAccess=GetWorkflowAccess();
-			WorkflowUnavailable? workflowUnavailable=WorkflowEntry.GetUnavailable(hasAddress,_workflowAlertStatus,workflowAccess,workflowPart);
+			WorkflowUnavailable? workflowUnavailable=WorkflowEntry.GetUnavailable(_workflowAlertStatus,workflowAccess,workflowPart);
 			WorkflowWindowContext workflowWindowContext=workflowUnavailable==null ? CreateWorkflowContext(workflowAccess!,patNum)
 				: new WorkflowWindowContext { UnavailableText=workflowUnavailable.Text,IsLoadAutomatic=false };
 			workflowWindowContext.Part=workflowPart;
@@ -869,7 +853,14 @@ namespace OpenPmsDental {
 				case WorkflowReferenceKind.Clinic:
 					return Clinics.GetDeepCopy(true).Select(x => new KeyValuePair<long,string>(x.ClinicNum,x.Abbr)).ToList();
 				case WorkflowReferenceKind.TaskList:
-					return TaskLists.GetAll().Select(x => new KeyValuePair<long,string>(x.TaskListNum,x.Descript)).ToList();
+					try {
+						return OpenPmsDentalBusiness.Api.TasksArea.TaskClickReads.GetAllLists().Select(x => new KeyValuePair<long,string>(x.TaskListNum,x.Descript)).ToList();
+					}
+					catch(ApiException ex) {//the form opens without them, and keeps the one that is chosen
+						ApiLog.Write("Workflow: the task lists to choose from were not read: "+ex.ToLogLine());
+						MessageBox.Show(Lan.g("FrmWorkflow","The task lists could not be read, so none can be chosen now. Close this form and open it again to choose one."));
+						break;
+					}
 				case WorkflowReferenceKind.TaskPriority:
 					return Defs.GetDefsForCategory(DefCat.TaskPriorities,true).Select(x => new KeyValuePair<long,string>(x.DefNum,x.ItemName)).ToList();
 				case WorkflowReferenceKind.User:

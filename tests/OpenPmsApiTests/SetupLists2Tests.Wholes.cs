@@ -461,6 +461,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Not allowed to delete. Already in use by 9 patients, including \r\nExample, Ann\r\nPatient 13\r\n",ex.Message);
 			Assert.IsFalse(_listLog.Any(x => x.Contains("Ann")));
 		}
+
+		///<summary>The API names the items that patients have, and no patients. The message said "in use by 1 patients, including", and then nothing.</summary>
+		[TestMethod]
+		public void PatField_WhosePickListIsInUse_NamesTheItems() {
+			PatFieldDef patFieldDef=new PatFieldDef { FieldName="Shirt",FieldType=PatFieldType.PickList };
+			OpenPatField(patFieldDef,"Red","Blue");
+			JsonObject jsonObjectProblem=FakeSetupWholesApi.MakeProblem(409,"in_use","Not allowed to delete. These pick list items are still in use:");
+			jsonObjectProblem["count"]=1;
+			jsonObjectProblem["detail"]="Red";
+			Fake.NextRefusal=jsonObjectProblem;
+			Assert.AreEqual("Not allowed to delete. These pick list items are still in use:\r\nRed",Assert.ThrowsExactly<ApplicationException>(() => PatFieldDefs.Delete(patFieldDef)).Message);
+		}
 		#endregion Patient fields
 
 		#region HL7 definitions
@@ -495,6 +507,21 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("typed-once",(string)jsonObject["SftpPassword"]!);
 			Assert.AreEqual("0;1",Texts(jsonObject["Messages"]![0]!["Segments"]![0]!["Fields"],"OrdinalPos"));
 			Assert.IsFalse(_listLog.Any(x => x.Contains("typed-once")));
+			//The password that is stored is typed again, and goes with the same save.
+			_server.ClearRequests();
+			JsonArray jsonArrayFields=Fake.Get("hl7defs",hL7Def.HL7DefNum)!["Messages"]![0]!["Segments"]![0]!["Fields"]!.AsArray();
+			for(int i=0;i<jsonArrayFields.Count;i++) {//as the window loads it
+				hL7Def.hl7DefMessages[0].ListHL7DefSegments[0].hl7DefFields[i].HL7DefFieldNum=(long)jsonArrayFields[i]!["HL7DefFieldNum"]!;
+			}
+			hL7DefEdit=new HL7DefEdit(hL7Def);
+			hL7Def.HL7Server="SERVER2";
+			Fake.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("SftpPassword");
+			hL7DefEdit.Save(null,x => {
+				Assert.AreEqual("SftpPassword 0",x.Single().Name+" "+x.Single().ClinicNum);
+				return new[] { "typed-twice" };
+			});
+			Assert.AreEqual(("SERVER2","typed-twice"),((string)GetBodySent()["HL7Server"]!,(string)GetBodySent()["SftpPassword"]!));
+			Assert.IsFalse(_listLog.Any(x => x.Contains("typed-twice")));
 			HL7Defs.Delete(hL7Def.HL7DefNum);
 			Assert.IsNull(Fake.Get("hl7defs",hL7Def.HL7DefNum));
 		}

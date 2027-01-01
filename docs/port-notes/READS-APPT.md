@@ -1,5 +1,7 @@
 # READS-APPT: Edit Appointment and the lists beside the schedule, read by read
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Two screens of [reading through the OpenPMS API](../specs/api-reads.md) (RD-3), before any code. Compared: everything the program reads for them today with the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) of 2026-12-27. By reading only, nothing was run.
 

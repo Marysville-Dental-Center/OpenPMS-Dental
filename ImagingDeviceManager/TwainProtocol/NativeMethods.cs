@@ -76,6 +76,15 @@ namespace ImagingDeviceManager.TwainProtocol {
 		[return: MarshalAs(UnmanagedType.Bool)]
 		public static extern bool PostMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
 
+		[DllImport("user32.dll",SetLastError=true)]
+		private static extern IntPtr SendMessageTimeout(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam,uint fuFlags,uint uTimeout,out UIntPtr lpdwResult);
+
+		///<summary>The thread of hwnd takes messages: it answers one that does nothing within timeoutMs.</summary>
+		public static bool IsAnswering(IntPtr hwnd,int timeoutMs) {
+			UIntPtr result;
+			return SendMessageTimeout(hwnd,WM_NULL,IntPtr.Zero,IntPtr.Zero,0,(uint)timeoutMs,out result)!=IntPtr.Zero;
+		}
+
 		[DllImport("user32.dll")]
 		public static extern void PostQuitMessage(int nExitCode);
 

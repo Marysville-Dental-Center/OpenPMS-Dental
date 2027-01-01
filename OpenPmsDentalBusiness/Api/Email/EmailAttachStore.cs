@@ -1,6 +1,6 @@
 // READS-SETUP (docs/port-notes/READS-SETUP.md, section 14): the files of an e-mail's attachments through the OpenPMS API: uploadEmailAttach gives it a file and answers with the name under which messages and
 // templates keep it, getEmailAttachFile answers with the file. This computer opens no folder of the practice for them and has copies only, in the program's temporary folder, which is emptied when the program
-// closes. Off in this build, where the attachments folder is used.
+// closes. With the area off, the attachments folder is used.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -1,6 +1,6 @@
 -- Release channel: add the forkreleasepart table and copy the published release into it
 --
--- Fork migration step 2026121242 (package FORK-ROWS, docs/specs/fork-rows.md, section 4; owner, 2026-12-12). The program keeps its published
+-- Fork migration step 2026121242 (package FORK-ROWS, docs/specs/fork-rows.md, section 4; decided). The program keeps its published
 -- release (the program part and the runtime part, each a manifest and the segments of its archive) in a table of its own instead of rows of its
 -- own in Open Dental's documentmisc table (DocMiscType 100 to 103). This step creates the table (CREATE TABLE IF NOT EXISTS followed by the
 -- declaration of ForkReleaseTables, OpenPmsDentalBusiness/Misc/ForkMigrations/ForkReleaseTables.cs, character for character; a test holds the two

@@ -15,7 +15,6 @@ namespace UnitTestsCore {
 			};
 			long payorTypeNum=PayorTypes.Insert(payorType);
 			payorType.PayorTypeNum=payorTypeNum;
-			PayorTypes.Update(payorType);
 			return payorType;
 		}
 	}

@@ -79,6 +79,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			catch(ApiException ex) {
 				result.Status=ex.Status==404 ? ProcNoteSaveStatus.Deleted : ex.Status==400 ? ProcNoteSaveStatus.Invalid : ProcNoteSaveStatus.Refused;
 				result.Reason=ex.Status==404 ? Lans.g(LAN,"The procedure was deleted by another user.") : ProcedureCalls.GetUserText(ex);
+				result.IsMaybeSaved=ex.IsMaybeDone;
 				return result;
 			}
 			result.Status=procNoteSaved.Saved ? ProcNoteSaveStatus.Saved : ProcNoteSaveStatus.NothingToSave;

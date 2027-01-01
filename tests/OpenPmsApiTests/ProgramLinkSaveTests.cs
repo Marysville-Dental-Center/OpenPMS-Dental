@@ -65,9 +65,11 @@ namespace OpenPmsApi.Tests {
 			ApiRows.FuncGetSessionOverride=null;
 			SetupListsL.ActionShowOverride=null;
 			SetupListsL.FuncAskOverride=null;
+			SetupListsL.FuncTypeAgainOverride=null;
+			Clinics.ClearCache();
 			_transport.Dispose();
 			_server.Dispose();
-			foreach(string secret in new[] { "alpha","beta","gamma","delta","osd1$" }) {
+			foreach(string secret in new[] { "alpha","beta","gamma","delta","osd1$","epsilon","zeta" }) {
 				Assert.IsFalse(_listLog.Any(x => x.Contains(secret)),"A credential in the log.");
 			}
 		}
@@ -90,6 +92,7 @@ namespace OpenPmsApi.Tests {
 				new B.Program { ProgramNum=NUM_XCHARGE,ProgName=ProgramName.Xcharge.ToString(),ProgDesc="X-Charge",Enabled=true },
 				new B.Program { ProgramNum=NUM_OWN,ProgName="",ProgDesc="Viewer",Path="viewer.exe" },
 				new B.Program { ProgramNum=NUM_USPS,ProgName=ProgramName.USPSAddresses.ToString(),ProgDesc="USPS",Enabled=true } },"Program"));
+			Clinics.FillCacheFromTable(B.Crud.ClinicCrud.ListToTable(new List<B.Clinic> { new B.Clinic { ClinicNum=5,Abbr="North" } }));
 			ProgramProperties.FillCacheFromTable(B.Crud.ProgramPropertyCrud.ListToTable(_listProperties,"ProgramProperty"));
 			ToolButItems.FillCacheFromTable(B.Crud.ToolButItemCrud.ListToTable(new List<ToolButItem> {
 				new ToolButItem { ToolButItemNum=1,ProgramNum=NUM_OWN,ToolBar=EnumToolBar.ChartModule,ButtonText="View" } },"ToolButItem"));
@@ -372,6 +375,86 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(listSaves[0].GetHeader("If-Match"),listSaves[1].GetHeader("If-Match"));
 		}
 
+		///<summary>Each stored password that the API needs again is typed again, the practice's and a clinic's, and goes with the same save. Cancel saves nothing, and one that the API
+		///needs again although it was sent isn't asked for twice.</summary>
+		[TestMethod]
+		public void AChangedServer_AsksForEachPasswordOnce_AndSendsThemWithTheSameSave() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			Action actionWrites=() => {
+				program.Path="https://new.example.com";
+				Programs.Update(program);
+			};
+			List<string> listAsked=new List<string>();
+			IReadOnlyList<string>? listTyped=null;
+			SetupListsL.FuncTypeAgainOverride=(text,listLabels) => {
+				listAsked.Add(string.Join("|",listLabels));
+				return listTyped;
+			};
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("Secrets.API Secret","Secrets.API Secret.5","Secrets.Server 1.2 key");
+			Assert.IsFalse(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.AreEqual((1,0,""),(listAsked.Count,_listShown.Count,program.Path),"Cancel: nothing is saved, and nothing more is said.");
+			Assert.AreEqual("API Secret (practice)|API Secret (North)|Server 1.2 key (practice)",listAsked[0],"Digits alone after the last dot are a clinic.");
+			JsonObject jsonObjectFirst=GetBodySent();
+			listTyped=new[] { "epsilon","zeta","epsilon" };
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("Secrets.API Secret","Secrets.API Secret.5","Secrets.Server 1.2 key");
+			_server.ClearRequests();
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			List<RecordedRequest> listSaves=_server.GetRequests().Where(x => x.Method=="POST").ToList();
+			Assert.AreEqual(2,listSaves.Count);
+			Assert.AreEqual(jsonObjectFirst.ToJsonString(),listSaves[0].Body);
+			jsonObjectFirst["Secrets"]=new JsonArray(new JsonObject { ["PropertyDesc"]="API Secret",["ClinicNum"]=0,["Value"]="epsilon" },
+				new JsonObject { ["PropertyDesc"]="API Secret",["ClinicNum"]=5,["Value"]="zeta" },new JsonObject { ["PropertyDesc"]="Server 1.2 key",["ClinicNum"]=0,["Value"]="epsilon" });
+			Assert.AreEqual(jsonObjectFirst.ToJsonString(),listSaves[1].Body);
+			Assert.AreNotEqual(listSaves[0].GetHeader("Idempotency-Key"),listSaves[1].GetHeader("Idempotency-Key"));
+			Assert.AreEqual(listSaves[0].GetHeader("If-Match"),listSaves[1].GetHeader("If-Match"));
+			//Needed again although it was sent: said, and not asked for a second time.
+			FillCaches();//the link as it was
+			program=GetProgram(NUM_PAYCONNECT);
+			int countAsked=listAsked.Count;
+			SetupListsL.FuncTypeAgainOverride=(text,listLabels) => {
+				listAsked.Add(string.Join("|",listLabels));
+				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("Secrets.SftpPassword");
+				return new[] { "epsilon" };
+			};
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("Secrets.SftpPassword");
+			Assert.IsFalse(SetupListsL.TrySaveProgramLink(program,actionWrites));
+			Assert.AreEqual((countAsked+1,"SFTP password",1,""),(listAsked.Count,listAsked.Last(),_listShown.Count,program.Path));
+		}
+
+		///<summary>A password that is typed in the window goes in its own place; one that is typed again takes the place of the one in the save.</summary>
+		[TestMethod]
+		public void AChangedServer_APasswordTypedAgain_ReplacesTheOneInTheSave() {
+			SetupListsL.FuncTypeAgainOverride=(text,listLabels) => new[] { "zeta" };
+			_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeSecretNeeded("Secrets.API Secret.5");
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(NUM_PAYCONNECT,() => {
+				ProgramProperty programProperty=ProgramProperties.GetForProgram(NUM_PAYCONNECT).Find(x => x.ClinicNum==5 && x.PropertyDesc=="API Secret")!;
+				ProgramProperties.UpdateProgramPropertyWithValue(programProperty,Protect("delta"));
+			}));
+			JsonArray jsonArraySecrets=GetBodySent()["Secrets"]!.AsArray();
+			Assert.AreEqual("zeta",(string)jsonArraySecrets.Single()!["Value"]!);
+		}
+
+		///<summary>A program whose users each have a password: the question says how many, and Yes goes back as its Reason.</summary>
+		[TestMethod]
+		public void AChangedServerOfUsersPasswords_IsAsked_WithTheirNumber() {
+			B.Program program=GetProgram(NUM_PAYCONNECT);
+			List<string> listAsked=new List<string>();
+			SetupListsL.FuncAskOverride=x => {
+				listAsked.Add(x);
+				return true;
+			};
+			JsonObject problem=FakeSetupWholesApi.MakeProblem(409,"confirm_required","Two users type theirs again.");
+			problem["Reason"]="users_type_again";
+			problem["count"]=2;
+			_server.SetupWholes!.NextRefusal=problem;
+			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
+				program.Path="https://new.example.com";
+				Programs.Update(program);
+			}));
+			StringAssert.Contains(listAsked.Single(),"Users with a stored password: 2");
+			Assert.AreEqual("[\"users_type_again\"]",GetBodySent()["Confirm"]!.ToJsonString());
+		}
+
 		///<summary>The lines the API writes with a save are there once, and there is none of what nobody changed.</summary>
 		[TestMethod]
 		public void TheApisLines_AreItsOwn_AndThereIsNoneWhenNothingWasSent() {
@@ -519,7 +602,7 @@ namespace OpenPmsApi.Tests {
 			problem["errors"]=new JsonArray(new JsonObject { ["field"]="ProgDesc",["code"]="required",["message"]="required" },
 				new JsonObject { ["field"]="Path",["code"]="invalid",["message"]="Please enter a full address." });
 			_server.SetupWholes!.NextRefusal=problem;
-			Assert.IsFalse(SetupListsL.TrySave(() => ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 5 })));
+			Assert.IsFalse(SetupListsL.TrySave(() => ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 5 },new List<long>(),() => new long[0])));
 			Assert.AreEqual("The request is not valid\r\nProgDesc: required\r\nPlease enter a full address.",_listShown.Single());
 		}
 
@@ -528,8 +611,10 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(Programs.InsertIfMissing(ProgramName.PostcardMania,"PostcardMania"));
 			Assert.AreEqual("{\"ProgNames\":[\"PostcardMania\"]}",GetBodySent().ToJsonString());
 			Assert.IsTrue(ProgramLinkSave.Ensure(null));
-			ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 0,5 });
+			ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 0,5 },new List<long> { 7 },() => new long[] { 7 });
 			Assert.AreEqual("{\"ClinicNums\":[0,5]}",GetBodySent().ToJsonString());
+			ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 0,5 },new List<long> { 0 },() => new long[] { 0,9 });
+			Assert.AreEqual("{\"ClinicNums\":[0,9,5]}",GetBodySent().ToJsonString(),"Somebody else hid it for 9 meanwhile.");
 			Assert.IsTrue(ProgramProperties.InsertForClinic(NUM_PAYCONNECT,new List<long> { 8 }));
 			Assert.IsFalse(ProgramProperties.InsertForClinic(NUM_PAYCONNECT,new List<long>()),"Nothing is asked for no clinic.");
 			ProgramPropertyRefreshTokenStore programPropertyRefreshTokenStore=new ProgramPropertyRefreshTokenStore(NUM_PAYCONNECT,"Refresh Token");
@@ -544,7 +629,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(new DateTimeOffset(2027,3,1,8,30,0,TimeSpan.Zero),DateTimeOffset.Parse((string)jsonObject["RefreshTokenExpires"]!,
 				System.Globalization.CultureInfo.InvariantCulture));
 			Assert.AreEqual("Autocodes deleted due to no items: 2\r\n",DatabaseMaintenances.AutoCodesDeleteWithNoItems(false,DbmMode.Fix));
-			CollectionAssert.AreEqual(new[] { "POST /programs/Ensure","POST /programs/Ensure","POST /programs/12/SetHiddenClinics","POST /programs/CopyToClinics",
+			CollectionAssert.AreEqual(new[] { "POST /programs/Ensure","POST /programs/Ensure","POST /programs/12/SetHiddenClinics","POST /programs/12/SetHiddenClinics","POST /programs/CopyToClinics",
 				"POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/10/RotateSecret","POST /programs/MaintenanceCheck" },TakeRequests());
 		}
 
@@ -597,6 +682,21 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(key,"Text","Note"));
 				Assert.IsTrue(ForkSettings.UpdateOwnValueIfUnchanged(key,"Text","Note"),"Dictation's way.");
 				Assert.AreEqual("{\"Setting\":\"DictationShowFirst\",\"SettingValue\":\"Note\",\"ValueOld\":\"Text\"}",GetBodySent().ToJsonString());
+			});
+		}
+
+		///<summary>CRASH-FOLDER: an API from before the setting refuses it, and the user reads that; one that knows it stores it.</summary>
+		[TestMethod]
+		public void TheFolderForCrashReports_WithAnApiThatDoesNotKnowIt_AndWithOneThatDoes() {
+			ForkSettings.FillCacheFromTable(B.Crud.ForkSettingCrud.ListToTable(new List<ForkSetting>(),"ForkSetting"));
+			RunAsSetupUser(() => {
+				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(422,"unknown_setting","Some keys are not settings.");
+				StringAssert.Contains(CrashFolder.Save("\\\\server\\share"),"doesn't know this setting yet");
+				Assert.AreEqual("",CrashFolder.GetStored());
+				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Changed.");
+				Assert.AreNotEqual("",CrashFolder.Save("\\\\server\\share"));
+				Assert.AreEqual("",CrashFolder.Save("\\\\server\\share"));
+				Assert.AreEqual("{\"Items\":[{\"SettingKey\":\"CrashReportFolder\",\"SettingValue\":\"\\\\\\\\server\\\\share\",\"ValueOld\":null}]}",GetBodySent().ToJsonString());
 			});
 		}
 

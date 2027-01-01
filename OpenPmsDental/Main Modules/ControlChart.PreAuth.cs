@@ -77,10 +77,9 @@ namespace OpenPmsDental {
 			await PreAuthReminder_Show(listProcNums);
 		}
 
-		///<summary>True when the practice's list (Setup > Predeterminations) can make a reminder: this computer has an OpenPMS API address and the
-		///list is not empty (design section 7).</summary>
+		///<summary>True when the practice's list (Setup > Predeterminations) can make a reminder: it is not empty (design section 7).</summary>
 		private static bool IsPredetPracticeListCounted() {
-			return OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null && !string.IsNullOrWhiteSpace(PredetSettings.GetCandidateCodes());
+			return !string.IsNullOrWhiteSpace(PredetSettings.GetCandidateCodes());
 		}
 
 		///<summary>False while a modal dialog is open: a modal dialog (Windows Forms, WPF or message box) disables the main window.</summary>
@@ -97,11 +96,9 @@ namespace OpenPmsDental {
 		///and the procedures stay flagged in the Treatment Plan and Appointments modules.</summary>
 		private async System.Threading.Tasks.Task PreAuthReminder_Show(List<long> listProcNums) {
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
-			//F4 (design section 7): with an API address the practice's list gives candidates too; PredetLogic.GetNeeds keeps them only when the
-			//states are shown.
-			bool isPracticeListCounted=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null;
-			List<PreAuthNeed> listCandidates=IsReadThroughApi ? CarrierPreAuths.GetNeedsForProcNums(listProcNums,Pd.ListPatPlans,Pd.ListInsSubs,Pd.ListInsPlans,isPracticeListCounted)
-				: CarrierPreAuths.GetNeedsForProcNums(listProcNums,isPracticeListCounted);
+			//F4 (design section 7): the practice's list gives candidates too; PredetLogic.GetNeeds keeps them only when the states are shown.
+			List<PreAuthNeed> listCandidates=IsReadThroughApi ? CarrierPreAuths.GetNeedsForProcNums(listProcNums,Pd.ListPatPlans,Pd.ListInsSubs,Pd.ListInsPlans,isPracticeListCounted:true)
+				: CarrierPreAuths.GetNeedsForProcNums(listProcNums,isPracticeListCounted:true);
 			if(listCandidates.Count==0) {
 				return;
 			}

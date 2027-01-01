@@ -40,7 +40,7 @@ How to use panel control:
 			//Width=200;
 			//Height=200;
 			PreviewMouseDown+=panel_PreviewMouseDown;
-			Unloaded+=panel_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 			//I tried lots of other things to make click work, but unsuccessful. 
 			//Tried border.MouseDown, scrollViewer.MouseDown, grid.MouseDown, and preview versions of some.
 			//I tried adding backgrounds to things so that click would register, but that didn't work either.
@@ -136,7 +136,7 @@ How to use panel control:
 			Click?.Invoke(this,new EventArgs());
 		}
 
-		private void panel_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			FieldInfo fieldInfo=typeof(Panel).GetField("Click",System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
 			if(fieldInfo!=null) {
 				fieldInfo.SetValue(this,null);

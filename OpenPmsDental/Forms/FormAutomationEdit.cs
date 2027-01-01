@@ -213,11 +213,13 @@ namespace OpenPmsDental{
 		private void butProcCode_Click(object sender,EventArgs e) {
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			textProcCodes.Text=string.Join(",",new[] { textProcCodes.Text,ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected) }.Where(x => !string.IsNullOrEmpty(x)));
+			//CODES-SEVERAL: several at once
+			textProcCodes.Text=string.Join(",",formProcCodes.ListProcedureCodesSelected.Select(x => x.ProcCode).Prepend(textProcCodes.Text).Where(x => !string.IsNullOrEmpty(x)));
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {

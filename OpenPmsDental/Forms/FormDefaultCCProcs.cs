@@ -45,15 +45,12 @@ namespace OpenPmsDental {
 		private void butAddProc_Click(object sender,EventArgs e) {
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			string procCode=ProcedureCodes.GetStringProcCode(formProcCodes.CodeNumSelected);
-			if(_listStrCCProcs.Exists(x => x==procCode)) {
-				return;
-			}
-			_listStrCCProcs.Add(procCode);
+			_listStrCCProcs=_listStrCCProcs.Union(formProcCodes.ListProcedureCodesSelected.Select(x => x.ProcCode)).ToList();//CODES-SEVERAL: several at once, none twice
 			_listStrCCProcs.Sort();
 			FillProcs();
 		}

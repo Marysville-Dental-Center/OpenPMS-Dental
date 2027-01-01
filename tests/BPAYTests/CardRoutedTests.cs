@@ -193,6 +193,78 @@ namespace BPAYTests {
 			});
 		}
 
+		private static bool IsVoidAsked(string text) => text.Contains("This will void the transaction");
+		private static bool IsClosingAsked(string text) => text.Contains("Close the window with the card charged?");
+
+		///<summary>With the server away, or a payment that a colleague has changed or deleted, nothing can be voided here. Nobody could leave the window: neither with Yes to the void nor with No. Now it is asked, in so many words, and the charge and its payment stay as they
+		///are; whoever stays voids it once the server is back, one time.</summary>
+		[TestMethod]
+		[DataRow(503,false)]
+		[DataRow(503,true)]
+		[DataRow(412,false)]
+		[DataRow(404,false)]
+		public void Routed_ClosingAfterACharge_ThatCannotBeSaved_CanBeLeft_WithTheCardCharged(int status,bool isServerBack) {
+			Patient patient=BPayDb.CreatePatient("Away");
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["PayConnect"];
+			WithApi(kit => {
+				bool isLeaving=false;
+				List<string> listMessages=Sell(patient,action,x => {
+					Func<OpenPmsApi.Tests.RecordedRequest,FakeRawAnswer?>? funcRaw=kit.Server.FuncRaw;
+					kit.Server.FuncRaw=y => new FakeRawAnswer { Status=status,ContentType="application/problem+json",
+						Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now\",\"status\":"+status+"}") };
+					x.Close();
+					Assert.AreEqual(DialogResult.None,x.DialogResult,"No goes back.");
+					Assert.IsTrue(x.Visible);
+					isLeaving=!isServerBack;
+					if(isServerBack) {
+						kit.Server.FuncRaw=funcRaw;
+					}
+					x.Close();
+					Assert.IsFalse(x.Visible);
+					Assert.AreEqual(isServerBack ? DialogResult.Cancel : DialogResult.OK,x.DialogResult);
+				},null,text => IsVoidAsked(text) || text.Contains("Close the window all the same?") ? DialogResult.Yes : IsClosingAsked(text) ? (isLeaving ? DialogResult.Yes : DialogResult.No) : (DialogResult?)null);
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				Assert.AreEqual(isServerBack ? 1 : 2,listMessages.Count(IsClosingAsked),messages);
+				StringAssert.Contains(listMessages.First(IsClosingAsked),status==404 ? "It stays charged, and its payment is no longer on the account." : "It stays charged, and the payment of $50.00 stays on the account.");
+				CollectionAssert.AreEqual(isServerBack ? new List<decimal> { 50m,-50m } : new List<decimal> { 50m },GetAmounts(kit),messages);
+				Assert.AreEqual(isServerBack ? 1 : 0,_fakeHttpHandler.Requests.Count(x => x.RequestUri.AbsolutePath.EndsWith("/voids")),messages);
+				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
+		///<summary>The splits are read before the question about the void. When that was refused, the window closed on "Yes" to a general question, and nobody read that the card stays charged.</summary>
+		[TestMethod]
+		public void Routed_ClosingAfterACharge_WhoseSplitsCannotBeRead_SaysThatTheCardStaysCharged() {
+			Patient patient=BPayDb.CreatePatient("Splits");
+			Action<FormPayment> action=SetUpEveryProcessor(patient)["PayConnect"];
+			WithApi(kit => {
+				bool isLeaving=false;
+				Func<ApiArea,bool>? funcReadWas=ApiRouting.FuncIsReadRoutedOverride;
+				List<string> listMessages=Sell(patient,action,x => {
+					ApiRouting.FuncIsReadRoutedOverride=y => y==ApiArea.Ledger;
+					try {
+						kit.Server.FuncRaw=y => new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+							Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not allowed\",\"status\":403}") };
+						x.Close();
+						Assert.IsTrue(x.Visible,"No goes back.");
+						isLeaving=true;
+						x.Close();
+						Assert.IsFalse(x.Visible);
+						Assert.AreEqual(DialogResult.OK,x.DialogResult,"The payment is on the account.");
+					}
+					finally {
+						ApiRouting.FuncIsReadRoutedOverride=funcReadWas;
+					}
+				},null,text => IsVoidAsked(text) || text.Contains("Close the window all the same?") ? DialogResult.Yes : IsClosingAsked(text) ? (isLeaving ? DialogResult.Yes : DialogResult.No) : (DialogResult?)null);
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				Assert.AreEqual(2,listMessages.Count(IsClosingAsked),messages);
+				StringAssert.Contains(listMessages.First(IsClosingAsked),"The card was not voided. It stays charged, and the payment of $50.00 stays on the account.");
+				Assert.IsFalse(listMessages.Any(IsVoidAsked),messages);
+				CollectionAssert.AreEqual(new List<decimal> { 50m },GetAmounts(kit),messages);
+				Assert.AreEqual(0,_fakeHttpHandler.Requests.Count(x => x.RequestUri.AbsolutePath.EndsWith("/voids")),messages);
+			});
+		}
+
 		///<summary>PayConnect, PaySimple and Global Payments V1 answer a void with the number of the charge here, as a company may: it is not sent as the void's own.</summary>
 		[TestMethod]
 		public void Routed_AVoid_NeverHasTheNumberOfItsCharge() {

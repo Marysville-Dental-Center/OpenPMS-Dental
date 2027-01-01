@@ -62,7 +62,7 @@ namespace UiRefreshTests {
 
 		private static InsuranceCheckScheduleView GetView(string state,List<ScheduledProcess> listRows) {
 			if(state=="not-api") {
-				return InsuranceCheckSchedule.GetView(false,true,null,null,listRows,false);
+				return InsuranceCheckSchedule.GetView(false,null,null,listRows,false);
 			}
 			SystemCapabilities systemCapabilities=new SystemCapabilities { ApiVersion="1.0",TimeZone="America/Los_Angeles" };
 			SystemPart systemPart=new SystemPart { Name="workflow",Enabled=true };
@@ -73,7 +73,7 @@ namespace UiRefreshTests {
 				TriggerFrom=InsuranceCheckSchedule.TriggerFromPractice,LastRunAt=new DateTimeOffset(2026,12,11,21,0,0,TimeSpan.Zero),
 				Trigger=new WorkflowTrigger { Kind="Schedule" } };
 			bool isJobRead=state!="no-setup";
-			return InsuranceCheckSchedule.GetView(true,true,systemCapabilities,isJobRead ? workflowJob : null,listRows,isJobRead);
+			return InsuranceCheckSchedule.GetView(true,systemCapabilities,isJobRead ? workflowJob : null,listRows,isJobRead);
 		}
 
 		///<summary>The rows as the window's FillGrid had them before INSCHECK-TIME (its database read left out).</summary>

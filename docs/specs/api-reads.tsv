@@ -2284,36 +2284,6 @@ OpenPmsDentalBusiness	yes	list	part of a save	Chart and clinical	OpenPmsDentalBu
 OpenPmsDentalBusiness	yes	list	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Vitalsigns.cs	44	Vitalsigns.GetMostRecent	1	vitalsign	1	FormSheetImport	listVitalsigns	yes	
 OpenPmsDentalBusiness	yes	list	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Vitalsigns.cs	53	Vitalsigns.GetFromEhrNotPerformedNum	1	vitalsign	1	FormEhrNotPerformedEdit	listVitalsigns	yes	filter EhrNotPerformedNum
 OpenPmsDentalBusiness	yes	list	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Vitalsigns.cs	62	Vitalsigns.GetListFromPregDiseaseNum	1	vitalsign	1	FrmDiseaseEdit	listVitalsigns	yes	filter PregDiseaseNum
-OpenPmsDentalBusiness	yes	cache	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiListHeaderWidths.cs	17	WikiListHeaderWidths.GetCacheFromDb	1	wikilistheaderwidth	0		listWikiListHeaderWidths	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiListHeaderWidths.cs	65	WikiListHeaderWidths.GetForListNoCache	2	wikilistheaderwidth	3	FormWikiListEdit FormWikiListHeaders FormWikiListHistory	listWikiListHeaderWidths	no	
-OpenPmsDentalBusiness	yes	list	no caller	Other	OpenPmsDentalBusiness/Data Interface/WikiListHeaderWidths.cs	92	WikiListHeaderWidths.GetForList	1		0				no operation
-OpenPmsDentalBusiness	yes	joined	part of a save	Other	OpenPmsDentalBusiness/Data Interface/WikiListHeaderWidths.cs	109	WikiListHeaderWidths.UpdateNamesAndWidths	1		1	FormWikiListHeaders			no operation
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiListHists.cs	15	WikiListHists.GetByNameNoContent	1	wikilisthist	1	FormWikiListHistory	listWikiListHists	no	
-OpenPmsDentalBusiness	yes	one row by key	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiListHists.cs	27	WikiListHists.SelectOne	1	wikilisthist	1	FormWikiListHistory	getWikiListHist	no	
-OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	49	WikiLists.CheckExists	1		3	FormWikiListEdit FormWikiLists MarkupL			no operation
-OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	66	WikiLists.GetByName	2		2	FormWikiListEdit FormWikiListHistory			no operation
-OpenPmsDentalBusiness	yes	list	part of a save	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	118	WikiLists.AddColumn	1		1	FormWikiListEdit			no operation
-OpenPmsDentalBusiness	yes	one value	read	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	154	WikiLists.CheckColumnEmpty	1		1	FormWikiListEdit			no operation
-OpenPmsDentalBusiness	yes	list	part of a save	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	174	WikiLists.ShiftColumnLeft	1		1	FormWikiListEdit			no operation
-OpenPmsDentalBusiness	yes	list	part of a save	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	192	WikiLists.ShiftColumnRight	1		1	FormWikiListEdit			no operation
-OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	237	WikiLists.GetItem	1		1	FormWikiListItemEdit			no operation
-OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/WikiLists.cs	266	WikiLists.GetAllLists	1		1	FormWikiLists			no operation
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPageHists.cs	13	WikiPageHists.GetByTitleNoPageContent	1	wikipagehist	1	FormWikiHistory	listWikiPageHists	no	
-OpenPmsDentalBusiness	yes	one value	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPageHists.cs	22	WikiPageHists.GetPageContent	1	wikipagehist	1	FormWikiHistory	listWikiPageHists	no	filter WikiPageNum
-OpenPmsDentalBusiness	yes	list	no caller	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPageHists.cs	34	WikiPageHists.GetDeletedPages	3	wikipagehist wikipage	0				no operation
-OpenPmsDentalBusiness	yes	list	no caller	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPageHists.cs	115	WikiPageHists.GetDeletedByTitle	1	wikipagehist	0		listWikiPageHists	no	filter DateTimeSaved
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	84	WikiPages.GetWikiPages	1	wikipage	19	EmailPreviewControl FormBillingDefaults FormDunningEdit FormEmailEdit	listWikiPages	no	filter WikiPageNum
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	98	WikiPages.GetByTitle	1	wikipage	9	FormWiki FormWikiAllPages FormWikiDrafts FormWikiEdit	listWikiPages	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	110	WikiPages.GetLatestHistByTitle	1	wikipagehist	1	FormWikiDrafts	listWikiPageHists	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	136	WikiPages.GetForStaticExport	1	wikipage	5	FormWiki FormWikiEdit FormWikiHistory FormWikiSearch	listWikiPages	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	152	WikiPages.GetDraftsByTitle	1	wikipage	2	FormWiki FormWikiDrafts	listWikiPages	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	235	WikiPages.GetForSearch	3	wikipage	2	FormWikiAllPages FormWikiSearch	listWikiPages	no	filter KeyWords, PageContent, PageContentPlainText, PageTitle
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	393	WikiPages.GetIncomingLinks	1	wikipage	1	FormWikiIncomingLinks	listWikiPages	no	filter PageContent
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	489	WikiPages.CheckPageNamesExist	1	wikipage	19	EmailPreviewControl FormBillingDefaults FormDunningEdit FormEmailEdit	listWikiPages	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	541	WikiPages.ConvertTitlesToPageNums	1	wikipage	1	FormWikiEdit	listWikiPages	no	filter PageTitle
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	583	WikiPages.GetMissingPageTitles	1	wikipage	1	FormWikiEdit	listWikiPages	no	filter PageTitle
-OpenPmsDentalBusiness	yes	one row by key	part of a save	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	743	WikiPages.GetOne	1	wikipage	1	FormWiki	getWikiPage	no	
-OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/WikiPages.cs	751	WikiPages.GetAll	1	wikipage	1	FormDatabaseMaintenance	listWikiPages	no	
 OpenPmsDentalBusiness	yes	list	read	Ledger	OpenPmsDentalBusiness/Data Interface/XChargeTransactions.cs	23	XChargeTransactions.GetOneMatch	1	xchargetransaction	1	FormXChargeReconcile			no read
 OpenPmsDentalBusiness	yes	joined	read	Ledger	OpenPmsDentalBusiness/Data Interface/XChargeTransactions.cs	66	XChargeTransactions.GetMissingPaymentsTable	2	xchargetransaction payment programproperty	1	FormXChargeReconcile			no operation
 OpenPmsDentalBusiness	yes	joined	read	Patients and family	OpenPmsDentalBusiness/Data Interface/XChargeTransactions.cs	114	XChargeTransactions.GetMissingXTransTable	1	patient payment programproperty xchargetransaction	1	FormXChargeReconcile			no operation

@@ -50,6 +50,8 @@ namespace OpenPmsDentalBusiness {
 	///key's size limit and logs it by its display name; a key not listed (the CRM's two, FORKSET) keeps the general rules: VALUE_LENGTH_MAX
 	///characters, logged as the key with its stored values. Fixed data: the list is built once and never changes.</summary>
 	public static class ForkSettingKeys {
+		public const string KEY_WIKI_EXPORT_PATH="WikiReadOnlyExportPath";
+		public const string KEY_WIKI_AUTO_EXPORT="WikiReadOnlyAutoExport";
 		///<summary>The longest EHR value-set import record, in UTF-8 bytes: the column (text) holds 65,535.</summary>
 		public const int EHR_RELEASE_BYTES_MAX=60000;
 		///<summary>The level of the SQL step that moved the listed keys' values out of the preference table (FORKSET-2), in this package's range
@@ -86,12 +88,18 @@ namespace OpenPmsDentalBusiness {
 				x => TimeSyncCheck.ParseMode(x).ToString()),
 			new ForkSettingKey(ToothChartExtractionGraphic.KEY_NAME,"ForkToothChartShowCompletedExtractions","TC-5",
 				"Show completed extractions with an X on the tooth chart",x => FormatOnOff(x,true)),
-			new ForkSettingKey(WikiStaticExport.KEY_EXPORT_PATH,"ForkWikiReadOnlyExportPath","B-WIKI","Wiki read-only copy folder",
+			//The wiki's two. It left the program (docs/specs/wiki-removal.md) and nothing reads them; what a practice stored stays as it is, with its name in the Audit Trail.
+			new ForkSettingKey(KEY_WIKI_EXPORT_PATH,"ForkWikiReadOnlyExportPath","B-WIKI","Wiki read-only copy folder",
 				x => string.IsNullOrWhiteSpace(x) ? "(none: no read-only copy)" : x!.Trim()),
-			new ForkSettingKey(WikiStaticExport.KEY_AUTO_EXPORT,"ForkWikiReadOnlyAutoExport","B-WIKI","Wiki read-only copy, update after each save",
-				x => WikiStaticExport.GetAutoExportFromValue(x) ? "On" : "Off"),
+			new ForkSettingKey(KEY_WIKI_AUTO_EXPORT,"ForkWikiReadOnlyAutoExport","B-WIKI","Wiki read-only copy, update after each save",
+				x => FormatOnOff(x,true)),
 			new ForkSettingKey(StatementInserterBarcode.KEY_NAME,"BillingStatementInserterBarcode","B-PRINT","Print inserter barcode on statements",
 				x => FormatOnOff(x,false)),
+		};
+
+		///<summary>The settings that were never a preference: no row of theirs was moved (STEP_FILE_NAME).</summary>
+		public static readonly IReadOnlyList<ForkSettingKey> ListKeysOwn=new List<ForkSettingKey> {
+			new ForkSettingKey(CrashFolder.KEY,"","CRASH-FOLDER","Folder for crash reports",x => string.IsNullOrWhiteSpace(x) ? "(none: only on each computer)" : x!.Trim()),
 		};
 
 		///<summary>The listed key (without case, as the column compares keys), or null.</summary>
@@ -102,7 +110,7 @@ namespace OpenPmsDentalBusiness {
 			if(Api.Speech.AftercareTexts.IsKey(key)) {//SCRIBE-7: one row for each procedure code; the text is not written into the security log
 				return new ForkSettingKey(key,"","SCRIBE-7","Text",null);
 			}
-			return ListKeys.FirstOrDefault(x => string.Equals(x.Key,key,StringComparison.OrdinalIgnoreCase));
+			return ListKeys.Concat(ListKeysOwn).FirstOrDefault(x => string.Equals(x.Key,key,StringComparison.OrdinalIgnoreCase));
 		}
 
 		///<summary>"On" or "Off" for a stored boolean (1 or 0, as POut.Bool writes it); a missing or blank value is the default.</summary>

@@ -414,7 +414,7 @@ namespace ImagingTests {
 			}
 		}
 
-		///<summary>The images a wiki page or an e-mail template names in its text.</summary>
+		///<summary>The images an e-mail template names in its text.</summary>
 		[TestMethod]
 		public void TheCheckOfADatabase_CountsTextsWithSuchAnImage() {
 			string command=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("tools","check_stored_file_names.sql")));

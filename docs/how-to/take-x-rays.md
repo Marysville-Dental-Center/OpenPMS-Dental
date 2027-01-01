@@ -38,8 +38,21 @@ The details for each step: [the clinic setup runbook](../admin/intraoral-capture
 A retake goes into the slot you tapped, and the old X-ray is kept in the unmounted bar. Expose again without tapping the slot and the new
 X-ray goes into the next empty slot, under the wrong teeth.
 
+**An image is incomplete?** If a part of an X-ray didn't arrive, the message says how much is missing and where, and that part is striped. The X-ray is
+saved in its slot all the same. Let the dentist look at it before anybody exposes again.
+
 **Never re-expose a patient until the images are checked.** If an image seems missing, see
 [what to check first](../admin/intraoral-capture-setup.md#1-rules-that-always-apply).
+
+## When the server is away
+
+Go on taking X-rays. Each one waits on this computer and is filed by itself when the server is back. **Don't expose again because an X-ray isn't in the patient's images yet.**
+
+- In a mount that was open already, the session goes on.
+- A new mount can't be started: **Mount / Acquire** says so before you expose. Take single images, without a mount, and use **Group into Mount** when the server is back.
+- Stay signed in on this computer until the images are filed. After somebody else signed in, they have to be [filed by hand](x-rays-that-wait-on-a-computer.md).
+
+More: [when the server is away](when-the-server-is-away.md).
 
 ## Per slot, continuous and batch
 

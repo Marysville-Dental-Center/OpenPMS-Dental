@@ -70,6 +70,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3L,(long)body["Procedure"]!["ProvNum"]!);
 		}
 
+		///<summary>A procedure that came through the API has it beside its columns. previewClaimEstimates refuses it among an estimate's values, and this call takes the same ones.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void AddEstimate_OfAProcedureReadThroughTheApi_WithoutItsClassV(bool isLingualClassV) {
+			Fake.AnswerJson("createClaimProcEstimate",new CreateClaimProcEstimateResponse { Created=false,ClaimProc=new ClaimProc { ClaimProcNum=602 } });
+			B.ClaimsLeftoversRouted.AddEstimate(new B.Procedure { ProcNum=50,Surf="L",IsLingualClassV=isLingualClassV },0,5,6,false,x => new B.ClaimProc { ClaimProcNum=x },out string _);
+			JsonObject procedure=Fake.Calls.Single().BodyJson!["Procedure"]!.AsObject();
+			Assert.IsFalse(procedure.ContainsKey("IsLingualClassV"));
+			Assert.AreEqual("L",(string)procedure["Surf"]!);
+		}
+
 		[TestMethod]
 		public void AddEstimate_ThePlansRowItHad_NotNew_NoHistoryLeftOut() {
 			Fake.AnswerJson("createClaimProcEstimate",new CreateClaimProcEstimateResponse { Created=false,ClaimProc=new ClaimProc { ClaimProcNum=602 } });

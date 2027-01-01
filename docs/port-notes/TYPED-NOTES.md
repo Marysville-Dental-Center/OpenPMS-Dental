@@ -52,7 +52,7 @@ Clinical notes; text messages, and the commlog that records one as it was sent (
 two families become one; Database Maintenance; earlier versions in `taskhist`, `histappointment` and `commloghist`, which keep what was. The Audit Trail quotes none of these texts: its lines on tasks, commlogs, appointments and
 the patient's notes say that a text changed, not what it says.
 
-Notes already written are not changed. They are counted first, and the owner is asked again. The count is a read-only query, made of the expression of fork step 2026122420, with numbers only.
+Notes already written stay as they are ([decision](../decisions/owner-questions.md#old-entries-and-notes-stay-as-written-2026-12-30)).
 
 ## Read in the service
 
@@ -65,8 +65,8 @@ were also written out in a script and given the same texts: our whole table of c
   background, the title says that it was not saved. Direct there is no refusal: the text is masked, then signed.
 - **Where text is added to a note** (`appendAppointmentNote`, the note of a broken appointment, an HL7 message, a longer task description) the note is a changed one and is masked whole, since `b716e25c`, as the program does it with every
   note it stores.
-- **Fixed here:** a code behind an expiration with a slash (05/30), which the service took and the program did not. It holds for payment notes too, and for the fork step for
-  older ones ([MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md#card-data-in-notes)).
+- **Fixed here:** a code behind an expiration with a slash (05/30), which the service took and the program did not. It holds for payment notes too
+  ([MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md#card-data-in-notes)).
 
 ## Tests
 

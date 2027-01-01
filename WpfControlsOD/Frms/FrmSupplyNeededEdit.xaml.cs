@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 	public partial class FrmSupplyNeededEdit:FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public SupplyNeeded SupplyNeededCur;
+		///<summary>As the window read it, for its save.</summary>
+		private SupplyNeeded _supplyNeededOld;
 
 		public FrmSupplyNeededEdit() {
 			InitializeComponent();
@@ -26,6 +28,7 @@ namespace OpenPmsDental {
 
 		private void FrmSupplyNeededEdit_Load(object sender,EventArgs e) {
 			Lang.F(this);
+			_supplyNeededOld=SetupListsL.Copy(SupplyNeededCur);
 			textVDate.Text=SupplyNeededCur.DateAdded.ToShortDateString();
 			textDescription.Text=SupplyNeededCur.Description;
 		}
@@ -69,7 +72,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				if(!SetupListsL.TrySave(() => SupplyNeededs.Update(SupplyNeededCur))) {
+				if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(null,() => SupplyNeededs.Update(SupplyNeededCur,_supplyNeededOld)),SupplyNeededCur,_supplyNeededOld)) {
 					return;
 				}
 			}

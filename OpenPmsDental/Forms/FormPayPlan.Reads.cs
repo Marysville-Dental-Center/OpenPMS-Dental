@@ -1,5 +1,5 @@
 // READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 8): the window of insurance payment plans and older patient plans read through the OpenPMS API: one answer, with what was paid on the plan.
-// Off in this build, where the database is read. The fields are filled by the same code either way (Fill, FillCharges).
+// With the area off, the database is read. The fields are filled by the same code either way (Fill, FillCharges).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -111,8 +111,7 @@ namespace OpenPmsDental {
 			if(_apiDialog==null) {
 				return PayPlans.GetKeyDataForSignature(_payPlan);
 			}
-			Patient? patientGuarantor=GetPatientLim(_payPlan.Guarantor);
-			return patientGuarantor==null ? "" : PayPlans.GetHashStringForSignature(PayPlans.GetKeyDataStringForSignature(_payPlan,_patient,patientGuarantor));
+			return LedgerL.GetPayPlanSignatureKey(this,_apiDialog.Data!,_payPlan,_patient,ref _patientGuarantorChosen);
 		}
 
 		///<summary>With every column, for the window of a payment or a claim. Out of the family, which the same click nearly always needs too: one question (CLICKS).</summary>

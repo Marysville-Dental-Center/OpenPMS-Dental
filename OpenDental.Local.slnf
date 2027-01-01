@@ -59,7 +59,6 @@
       "tests\\BTASKTests\\BTASKTests.csproj",
       "tests\\BTIMETests\\BTIMETests.csproj",
       "tests\\BTPTests\\BTPTests.csproj",
-      "tests\\BWIKITests\\BWIKITests.csproj",
       "tests\\ChartLetterTests\\ChartLetterTests.csproj",
       "tests\\CLAIMDCMTests\\CLAIMDCMTests.csproj",
       "tests\\CryptoTests\\CryptoTests.csproj",

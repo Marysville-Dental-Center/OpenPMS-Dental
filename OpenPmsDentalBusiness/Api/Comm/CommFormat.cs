@@ -697,6 +697,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	///drawn.</summary>
 	public sealed class CommInboxGridRow {
 		public string Name { get; set; }="";
+		public string CallerId { get; set; }="";
 		public string Phone { get; set; }="";
 		public string Status { get; set; }="";
 		public string Reached { get; set; }="";
@@ -738,7 +739,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					latest=answeredBy=="" ? "Answered: needs a note" : "Answered by "+answeredBy+": needs a note";
 				}
 				listGridRows.Add(new CommInboxGridRow {
-					Name=CrmInboxRows.ContactText(commInboxRow.Contact,commInboxRow.CallerName),
+					Name=CrmInboxRows.ContactText(commInboxRow.Contact),
+					CallerId=CrmInboxRows.CallerIdText(commInboxRow.Contact,commInboxRow.CallerName),
 					Phone=CrmInboxRows.PhoneText(commInboxRow.Contact),
 					Status=CommFormat.StatusText(commInboxRow.Contact),
 					Reached=CommFormat.ReachedText(commInboxRow.Contact,timeZoneInfo),

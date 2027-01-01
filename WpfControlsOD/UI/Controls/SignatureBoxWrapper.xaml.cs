@@ -32,6 +32,8 @@ How to use the SignatureBoxWrapper control:
 	public partial class SignatureBoxWrapper:UserControl,IContentLook {
 		///<summary>The namespace on this field is misleading. This is the winforms wrapper that's over in OpenPmsDentalBusiness.</summary>
 		public OpenPmsDental.UI.SignatureBoxWrapper signatureBoxWrapper;
+		///<summary>What this_Loaded has subscribed to the box: the handlers of SignatureChanged then.</summary>
+		private EventHandler _signatureChangedForwarded;
 		//private Window window;
 
 		///<summary>A WPF/Xaml wrapper for the Winforms signature box wrapper</summary>
@@ -42,7 +44,7 @@ How to use the SignatureBoxWrapper control:
 			windowsFormsHost.Child = signatureBoxWrapper;
 			ApplyLook();
 			Loaded+=this_Loaded;
-			Unloaded+=this_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 			//System.Windows.Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
 			//window.Content=this;
 			//ElementHost.EnableModelessKeyboardInterop(window);
@@ -73,7 +75,9 @@ How to use the SignatureBoxWrapper control:
 
 		private void this_Loaded(object sender,RoutedEventArgs e) {
 			//Events need to be here since if they are in the constructor, the event subscription in the hosting form of this control will fire after this one does (therefore making this event null). EX: The subscription event here will fire, with the event being null, then the one in FrmCommItem will fire, which will result in this event still being null.
-			signatureBoxWrapper.SignatureChanged+=SignatureChanged;
+			signatureBoxWrapper.SignatureChanged-=_signatureChangedForwarded;//Loaded can come more than once
+			_signatureChangedForwarded=SignatureChanged;
+			signatureBoxWrapper.SignatureChanged+=_signatureChangedForwarded;
 			///Have tried and failed:
 			//ElementHost.EnableModelessKeyboardInterop();//No window to pass in
 			//Window.GetWindow();//Returns null whether passing in this, signatureBoxWrapper, windowsFormsHost, and can't cast the windowsFormsHost either.
@@ -86,7 +90,8 @@ How to use the SignatureBoxWrapper control:
 			
 		}
 
-		private void this_Unloaded(object sender,RoutedEventArgs e) {
+		///<summary>Only when its window is gone: this ends the signature box, and with it a signature that is not saved yet.</summary>
+		private void CleanUp() {
 			signatureBoxWrapper.Dispose();
 			windowsFormsHost.Child=null;
 			if(this.IsEnabled) {

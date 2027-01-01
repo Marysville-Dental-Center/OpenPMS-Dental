@@ -57,6 +57,13 @@ namespace OpenPmsApi.Tests {
 			return new Refusal(status,code,title).Problem;
 		}
 
+		///<summary>409 secret_needed_again, with the passwords it needs.</summary>
+		public static JsonObject MakeSecretNeeded(params string[] arrayFields) {
+			JsonObject jsonObject=MakeProblem(409,"secret_needed_again","The server was changed.");
+			jsonObject["errors"]=new JsonArray(arrayFields.Select(x => (JsonNode)new JsonObject { ["field"]=x,["code"]="secret_needed_again",["message"]="Enter it again: the server was changed." }).ToArray());
+			return jsonObject;
+		}
+
 		public bool IsPath(string path) {
 			string[] arrayParts=path.Trim('/').Split('/');
 			return _dictWholes.ContainsKey(arrayParts[0]) || path.EndsWith("/Reorder",StringComparison.Ordinal) || IsOther(arrayParts[0])

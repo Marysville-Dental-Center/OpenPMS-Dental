@@ -488,6 +488,8 @@ namespace OpenPmsDentalBusiness {
 		public Document DocumentOld;
 		public Document DocumentNew;
 		public Exception Error;
+		///<summary>With Error: the OpenPMS API didn't answer, and the same edit is sent again by itself. It is said once, not at every try.</summary>
+		public bool IsTriedAgain;
 	}
 
 	///<summary>Tracks one chart letter opened for editing. The letter's file is copied to a private working folder and the editor works on that
@@ -514,6 +516,8 @@ namespace OpenPmsDentalBusiness {
 		private Timer _timer;
 		private int _debounceMs;
 		private int _countRetries;
+		private int _retryMs;
+		private bool _isWaitingTold;
 		private bool _isDisposed;
 		///<summary>The newest version of the letter. Changes each time a version is written.</summary>
 		public Document DocumentCur { get; private set; }
@@ -621,13 +625,15 @@ namespace OpenPmsDentalBusiness {
 			return documentNew;
 		}
 
-		///<summary>Watches the working copy and calls CheckForChanges once the editor has been quiet for debounceMs after a save.</summary>
-		public void StartWatching(int debounceMs=1500) {
+		///<summary>Watches the working copy and calls CheckForChanges once the editor has been quiet for debounceMs after a save. While the OpenPMS API doesn't answer, an edit is sent again every retryMs: nobody has
+		///to save the letter in the editor once more.</summary>
+		public void StartWatching(int debounceMs=1500,int retryMs=60000) {
 			lock(_lock) {
 				if(_fileSystemWatcher!=null || _isDisposed) {
 					return;
 				}
 				_debounceMs=debounceMs;
+				_retryMs=retryMs;
 				_timer=new Timer(Timer_Tick,null,Timeout.Infinite,Timeout.Infinite);
 				_fileSystemWatcher=new FileSystemWatcher(Path.GetDirectoryName(WorkingFilePath));
 				//Editors often save to a temporary file and rename it over the original, so watch the whole folder.
@@ -662,6 +668,7 @@ namespace OpenPmsDentalBusiness {
 		private void Timer_Tick(object state) {
 			try {
 				CheckForChanges();
+				_isWaitingTold=false;
 			}
 			catch(IOException) {
 				lock(_lock) {
@@ -671,9 +678,27 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
+			catch(Exception ex) when(FindApiException(ex) is ApiException apiException && CaptureSaves.IsToWait(apiException)) {//MA-ROUTE-FORMS: the edit is kept in the working copy
+				bool isTold=_isWaitingTold;
+				_isWaitingTold=true;
+				lock(_lock) {
+					_timer?.Change(_retryMs,Timeout.Infinite);
+				}
+				if(!isTold) {
+					VersionSaved?.Invoke(this,new ChartLetterVersionEventArgs { DocumentOld=DocumentCur,Error=apiException,IsTriedAgain=true });
+				}
+			}
 			catch(Exception ex) {
 				VersionSaved?.Invoke(this,new ChartLetterVersionEventArgs { DocumentOld=DocumentCur,Error=ex });
 			}
+		}
+
+		///<summary>What the OpenPMS API said, inside the words for staff; null when it was something else.</summary>
+		private static ApiException FindApiException(Exception exception) {
+			while(exception!=null && !(exception is ApiException)) {
+				exception=exception.InnerException;
+			}
+			return (ApiException)exception;
 		}
 
 		///<summary>Opens the session file and keeps it open, readable by others but not writable, for the session's life. Writes the current

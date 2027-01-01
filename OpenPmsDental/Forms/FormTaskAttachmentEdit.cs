@@ -40,6 +40,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormTaskAttachmentEdit_Load(object sender,EventArgs e) {
+			//Half filled, Save would store the empty text over the one that is there.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					OpeningWindow.CloseLater(this);//still loading
+				}
+			}
+		}
+
+		private void FillWindow() {
 			_taskAttachmentOld=TaskAttachmentCur.Copy();
 			if(!CanEditAttachments()) {
 				DisableAllExcept(textValue);

@@ -1,7 +1,9 @@
-# Port note: MA-ROUTE-PAT, patients and families through the OpenPMS API, switched off
+# Port note: MA-ROUTE-PAT, patients and families through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-patients.md](../specs/api-patients.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `b6429d1`; `682c7be` for the imports, the maintenance checks and the masked numbers, `720d4db` for the image folder, the family's note and the order of a procedure's referrals.
-**The program is unchanged:** `ApiArea.Patients` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with insurance plans, with [the chart's area](MA-ROUTE-CHART.md) or after it (`Patients_IsNotSwitchedOnWithoutTheChart`), and only when no `PatientCalls.KeepDirect` is left.
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Patients` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on together with insurance plans, with [the chart's area](MA-ROUTE-CHART.md) or after it (`Patients_IsNotSwitchedOnWithoutTheChart`), and only when no `PatientCalls.KeepDirect` is left.
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes. A refusal is shown and the window stays open; nothing unsaved is shown as saved. Someone else's change of the same field is refused with the
 field's name; of another field it is kept, and the save goes through.

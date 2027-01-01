@@ -387,7 +387,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);
 				return;
 			}
-			EmailMessages.Insert(emailMessage);
+			if(!EmailSaveL.TrySave(this,() => EmailMessages.Insert(emailMessage))) {
+				return;
+			}
 			using FormEmailMessageEdit formE=new FormEmailMessageEdit(emailMessage,emailAddressFrom);//Not "new" message because it already exists in db due to pre-insert.
 			if(formE.ShowDialog()==DialogResult.OK) {
 				EhrMeasureEvent newMeasureEvent=new EhrMeasureEvent();

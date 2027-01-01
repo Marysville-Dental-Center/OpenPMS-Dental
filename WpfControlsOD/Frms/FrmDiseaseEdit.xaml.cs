@@ -32,6 +32,16 @@ namespace OpenPmsDental {
 
 		private void FrmDiseaseEdit_Load(object sender,EventArgs e) {
 			Lang.F(this);
+			try {
+				FillWindow();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {//half filled, Save would send an empty note, no dates and no status
+				SetupListsL.Tell(Lang.g("ScreenLoad","This could not be read. Please try again."));
+				IsDialogOK=false;
+			}
+		}
+
+		private void FillWindow() {
 			DiseaseDef diseaseDef=DiseaseDefs.GetItem(_disease.DiseaseDefNum);//guaranteed to have one
 			textProblem.Text=diseaseDef.DiseaseName;
 			string snomedDesc=Snomeds.GetCodeAndDescription(diseaseDef.SnomedCode);

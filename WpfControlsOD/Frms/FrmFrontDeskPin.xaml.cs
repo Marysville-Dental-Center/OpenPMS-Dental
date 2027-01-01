@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 			FrontDeskPinWindowData frontDeskPinWindowData=new FrontDeskPinWindowData();
 			frontDeskPinWindowData.IsSelf=true;
 			frontDeskPinWindowData.Name=Security.CurUser?.UserName??"";
-			frontDeskPinWindowData.Address=ApiConnection.GetAddress()?.ToString()??"";
+			frontDeskPinWindowData.Address=ApiConnection.GetAddressText();
 			ApiFrontDesk apiFrontDesk=new ApiFrontDesk(ApiConnection.GetSession,ApiConnection.ETags);
 			string address=frontDeskPinWindowData.Address;
 			frontDeskPinWindowData.FuncPrepare=() => {

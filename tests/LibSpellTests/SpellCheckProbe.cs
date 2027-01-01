@@ -256,6 +256,9 @@ namespace LibSpellTests {
 		///<summary>Points this process's business layer at the scratch database, and stands in for FormOpenDental.DataValid_BecameInvalid, which
 		///refreshes this computer's caches of the signalled types.</summary>
 		public void Connect(string databaseName) {
+			//The words are read from and written to the scratch database: this process has no OpenPMS API, whatever the release reads and saves through one.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => false;
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 			new DataConnection().SetDb(ScratchDb.Server,databaseName,ScratchDb.User,ScratchDb.Password,"","",DatabaseType.MySql,true,DevDbTls.GetSslCa(ScratchDb.Server));
 			OpenPmsDental.DataValid.EventInvalid+=(sender,e) => {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 
@@ -92,6 +93,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The tabs that somebody else has stored.</summary>
+		private static string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			return string.Join(", ",value.AsArray().Select(x => (string)x["TabName"]));
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			bool isVisible=false;
 			for(int i=0;i<_listOrthoChartTabsNew.Count;i++) {
@@ -104,7 +110,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"At least one tab must not be hidden.");
 				return;
 			}
-			if(!ClinicalL.TrySave(() => OrthoChartTabs.Sync(_listOrthoChartTabsNew,_listOrthoChartTabsDb))) {//MA-ROUTE-CHART
+			if(!ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,() => OrthoChartTabs.Sync(_listOrthoChartTabsNew,_listOrthoChartTabsDb),GetTextOfStored))) {//MA-ROUTE-CHART
 				return;
 			}
 			ClinicalL.SetInvalid(InvalidType.OrthoChartTabs);

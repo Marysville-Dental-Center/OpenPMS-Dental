@@ -362,7 +362,7 @@ namespace OpenPmsApi.Tests {
 			AssertSameRows(MountItemGuides.GetForMountItems(listMountItems.Select(x => x.MountItemNum).ToList()),imageViewDataMount.ListGuides);
 			AssertSameRows(DrawingsOfDb.RefreshForMount(_imagesDb.Mount.MountNum),imageViewDataMount.ListImageDraws);
 			PearlRequest pearlRequest=ImageViewReads.Get(_imagesDb.Small.DocNum,0,_imagesDb.Anna.PatNum)!.GetAnalysis(_imagesDb.Small.DocNum)!;
-			PearlRequest pearlRequestDb=PearlRequests.GetOneByDocNum(_imagesDb.Small.DocNum);
+			PearlRequest pearlRequestDb=OpenPmsDentalBusiness.Crud.PearlRequestCrud.SelectOne("SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(_imagesDb.Small.DocNum));
 			Assert.AreEqual((pearlRequestDb.RequestStatus,pearlRequestDb.DateTSent,pearlRequestDb.DateTChecked),(pearlRequest.RequestStatus,pearlRequest.DateTSent,pearlRequest.DateTChecked));
 			Assert.IsNull(ImageRecords.GetDocument(999999,_imagesDb.Anna.PatNum));
 			Assert.IsNull(ImageRecords.GetMount(999999,_imagesDb.Anna.PatNum));
@@ -438,6 +438,7 @@ namespace OpenPmsApi.Tests {
 				using ModuleRig moduleRig=new ModuleRig(this,isApi:true);
 				moduleRig.Show(_imagesDb.Anna);
 				string list="GET /imagesmodules/"+_imagesDb.Anna.PatNum;
+				ModuleRig.WaitUntil(() => moduleRig.Kit!.Server.GetRequests().Any(x => x.PathAndQuery.EndsWith("/documents/Adopt",StringComparison.Ordinal)),"the files of the patient's folder");//behind the screen
 				List<string> listCalls=moduleRig.TakeCalls();
 				Assert.AreEqual(1,listCalls.Count(x => x.StartsWith(list,StringComparison.Ordinal) && !x.EndsWith("(again)",StringComparison.Ordinal)),string.Join("\n",listCalls));
 				moduleRig.Select(_imagesDb.Photo.DocNum);
@@ -473,30 +474,13 @@ namespace OpenPmsApi.Tests {
 				moduleRig.TakeCalls();
 				HeldCommandsTests.Press(moduleRig.Module);
 				WindowRig.CallThis(moduleRig.Module,"ToolBarCamera_Click",moduleRig.Module,EventArgs.Empty);
-				int countImported=0;
-				int countOther=0;
-				Action actionImport=() => countImported++;
-				Action actionOther=() => countOther++;
-				MethodInfo methodInfoWhenHere=typeof(ControlImages).GetMethod("RunWhenPatientHere",FLAGS)!;
-				Assert.IsTrue((bool)methodInfoWhenHere.Invoke(moduleRig.Module,new object[] { actionImport,actionOther })!,"A file of the automatic import waits for the patient.");
 				ReadingRig.Pump(300);
-				Assert.AreEqual(0,countImported+countOther);
 				Assert.IsTrue(moduleRig.Module.IsHoldingCommands,"Nobody is shown yet, and nobody else was chosen.");
 				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => !x.Contains(_imagesDb.Anna.PatNum.ToString(),StringComparison.Ordinal))));
 				holdReads.Set();
 				moduleRig.WaitShown();
 				Assert.IsFalse(moduleRig.Module.IsHoldingCommands);
 				Assert.AreEqual(_imagesDb.Anna.PatNum,moduleRig.Patient_!.PatNum);
-				ReadingRig.WaitUntil(() => countImported==1,"the file, now that the patient is here");
-				using ManualResetEventSlim holdReadsNext=new ManualResetEventSlim();
-				moduleRig.Practice.HoldReads=holdReadsNext;
-				moduleRig.Module.ModuleSelected(_imagesDb.Ben.PatNum);
-				methodInfoWhenHere.Invoke(moduleRig.Module,new object[] { actionImport,actionOther });
-				moduleRig.Module.ModuleSelected(_imagesDb.Anna.PatNum);
-				ReadingRig.WaitUntil(() => countOther==1,"that the file was not imported");
-				Assert.AreEqual(1,countImported,"Never into the images of another patient.");
-				holdReadsNext.Set();
-				moduleRig.WaitShown();
 			});
 			Assert.AreEqual("",string.Join(" | ",listMessages));
 		}
@@ -544,6 +528,31 @@ namespace OpenPmsApi.Tests {
 				moduleRig.Practice.IsDown=false;
 				moduleRig.WaitShown();
 				Assert.IsTrue(moduleRig.IsListed(_imagesDb.OfBen.DocNum));
+			});
+		}
+
+		///<summary>Paste is always there: right after a click on an image it asked for the category of one that the display did not know yet, and the copy went into the default category.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatIsPastedBeforeTheChosenImageIsHere_GoesIntoItsCategory() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(this,isApi:true,isHosted:true);
+				moduleRig.Show(_imagesDb.Anna);
+				Assert.AreNotEqual(_imagesDb.DefXrays.DefNum,Defs.GetImageCategoryForNew(0),"Not the default one.");
+				long GetCategory() => (long)typeof(ControlImageDisplay).GetMethod("GetCurrentCategory",FLAGS)!.Invoke(moduleRig.Display,null)!;
+				foreach((EnumImageNodeType enumImageNodeType,long key,long defNumExpected) in new[] { (EnumImageNodeType.Document,_imagesDb.Small.DocNum,_imagesDb.DefXrays.DefNum),
+					(EnumImageNodeType.Mount,_imagesDb.Mount.MountNum,_imagesDb.DefXrays.DefNum),(EnumImageNodeType.Document,_imagesDb.Old.DocNum,Defs.GetImageCategoryForNew(0)) })//hidden: nothing new goes there
+				{
+					using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+					moduleRig.Practice!.HoldReads=holdReads;
+					moduleRig.Module.SelectTreeNode1(new NodeTypeAndKey(enumImageNodeType,key));
+					Assert.IsNull(moduleRig.Display!.ViewShown,"It is on its way.");
+					Assert.AreEqual(defNumExpected,GetCategory(),enumImageNodeType+" "+key);
+					holdReads.Set();
+					moduleRig.Practice.HoldReads=null;
+					moduleRig.WaitShown();
+					Assert.AreEqual(defNumExpected,GetCategory(),enumImageNodeType+" "+key+", shown");
+				}
 			});
 		}
 

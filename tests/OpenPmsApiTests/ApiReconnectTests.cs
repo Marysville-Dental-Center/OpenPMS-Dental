@@ -376,7 +376,7 @@ namespace OpenPmsApi.Tests {
 
 		#region CRM
 		private static CrmSession CheckCrm(Rig rig) {
-			return CrmSession.Check(true,UserNum,x => true,() => rig.SignIn.GetSession(null),new ApiETags());
+			return CrmSession.Check(UserNum,x => true,() => rig.SignIn.GetSession(null),new ApiETags());
 		}
 
 		[TestMethod]
@@ -393,10 +393,10 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(crmSession.IsRecheckDue);
 			Assert.AreEqual(ApiSession.MessageTimedOut,crmSession.MessageEnded,"The banner says it reconnects.");
 			Assert.IsFalse(crmSession.CanWrite);
-			Assert.IsFalse(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)),"No input since the end: still ended.");
+			Assert.IsFalse(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)),"No input since the end: still ended.");
 			Assert.AreEqual(CrmState.Ended,crmSession.State);
 			rig.Act();
-			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)));
 			Assert.AreEqual(CrmState.Available,crmSession.State);
 			Assert.IsTrue(crmSession.CanWrite);
 			crmSession.Client.CountInbox();
@@ -417,7 +417,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(crmSession.IsRecheckDue);
 			Assert.AreEqual(ApiSession.MessageEnded,crmSession.MessageEnded);
 			rig.Act();
-			Assert.IsFalse(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.IsFalse(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)));
 			Assert.AreEqual(CrmState.Ended,crmSession.State);
 			Assert.AreEqual(1,rig.CountCreates);
 		}
@@ -431,7 +431,7 @@ namespace OpenPmsApi.Tests {
 			crmSession.ApplyRefresh(false,Assert.ThrowsExactly<ApiException>(() => crmSession.Client.CountInbox()));
 			rig.Server.RefuseSessionsCode="user_not_available";
 			rig.Act();
-			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
 			Assert.AreEqual(CrmState.Ended,crmSession.State);
 			Assert.IsTrue(crmSession.IsEndFinal);
 			Assert.AreEqual(ApiSession.MessageEnded,crmSession.MessageEnded);
@@ -446,12 +446,12 @@ namespace OpenPmsApi.Tests {
 			crmSession.ApplyRefresh(false,Assert.ThrowsExactly<ApiException>(() => crmSession.Client.CountInbox()));
 			rig.Server.LockedSeconds=240;
 			rig.Act();
-			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)),"What the banner says changed.");
 			Assert.IsFalse(crmSession.IsEndFinal);
 			StringAssert.StartsWith(crmSession.MessageEnded,"Your user is locked until about ");
 			rig.Server.LockedSeconds=0;
 			rig.Clock.Advance(TimeSpan.FromSeconds(241));
-			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)));
 			Assert.AreEqual(CrmState.Available,crmSession.State);
 		}
 
@@ -469,6 +469,10 @@ namespace OpenPmsApi.Tests {
 			DateTime dateTimeUntil=TimeZoneInfo.ConvertTime(rig.Clock.GetUtcNow().AddSeconds(200),rig.Clock.LocalTimeZone).DateTime.AddMinutes(1).AddTicks(-1);
 			StringAssert.StartsWith(apiUserLockedException.Message,"Your user is locked until about "+dateTimeUntil.ToShortTimeString()+", because a wrong password was entered for it");
 			StringAssert.Contains(apiUserLockedException.Message,"You are still signed in.");
+			//At the start nobody has a window open yet, and somebody else can log on instead.
+			StringAssert.StartsWith(apiUserLockedException.MessageAtStart,"Your user is locked until about "+dateTimeUntil.ToShortTimeString()+", because a wrong password was entered for it");
+			StringAssert.EndsWith(apiUserLockedException.MessageAtStart,"click Retry then, or let somebody else log on.");
+			Assert.IsFalse(apiUserLockedException.MessageAtStart.Contains("still signed in"));
 			//A save takes it as one that got no answer: surely not done, to be tried again.
 			Assert.IsFalse(apiUserLockedException.IsMaybeDone);
 			Assert.AreEqual(0,apiUserLockedException.Status);
@@ -536,9 +540,9 @@ namespace OpenPmsApi.Tests {
 			CrmSession crmSession=CheckCrm(rig);
 			Assert.AreEqual(CrmState.NotServed,crmSession.State);
 			Assert.IsTrue(crmSession.IsRecheckDue,"NotServed is asked again at each refresh.");
-			Assert.IsFalse(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.IsFalse(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)));
 			fakeCommApi.IsPartEnabled=true;
-			Assert.IsTrue(crmSession.Recheck(true,x => true,() => rig.SignIn.GetSession(null)));
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.SignIn.GetSession(null)));
 			Assert.AreEqual(CrmState.Available,crmSession.State);
 		}
 

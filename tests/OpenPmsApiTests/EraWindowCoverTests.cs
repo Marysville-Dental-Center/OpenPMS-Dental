@@ -75,6 +75,10 @@ namespace OpenPmsApi.Tests {
 			///<summary>The answers for one ERA cannot be used.</summary>
 			public volatile bool IsEraRefused;
 			public volatile bool IsFirstEntered;
+			///<summary>For the match of one claim of the ERA, by its place: "Attached" (as all are without it), or "Found" while it has only been found by its number.</summary>
+			public volatile Func<int,string>? FuncGetMatchKind;
+			///<summary>The claim that the payer has answered in parts: with FuncGetMatchKind each part is matched with it, as in a practice.</summary>
+			private const long CLAIM_IN_PARTS=81;
 
 			public EraPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
 			}
@@ -101,9 +105,14 @@ namespace OpenPmsApi.Tests {
 					jsonObject["Choices"]=new JsonArray(MakeChoice("0001"),MakeChoice("0002"));
 					return jsonObject;
 				}
-				foreach(JsonNode? claim in jsonObject["Message"]!["Claims"]!.AsArray()) {
-					claim!["Sums"]=MakeSums();
-					claim["UnsentClaims"]=new JsonArray();
+				JsonArray jsonArrayClaims=jsonObject["Message"]!["Claims"]!.AsArray();
+				for(int i=0;i<jsonArrayClaims.Count;i++) {
+					jsonArrayClaims[i]!["Sums"]=MakeSums();
+					jsonArrayClaims[i]!["UnsentClaims"]=new JsonArray();
+					jsonArrayClaims[i]!["MatchKind"]=FuncGetMatchKind?.Invoke(i)??"Attached";
+					if(FuncGetMatchKind!=null && jsonArrayClaims[i]!["SplitWith"]!.AsArray().Count>0) {
+						jsonArrayClaims[i]!["Claim"]!["ClaimNum"]=CLAIM_IN_PARTS;
+					}
 				}
 				jsonObject["Message"]!["Claims"]![0]!["IsEntered"]=IsFirstEntered;
 				return jsonObject;
@@ -291,6 +300,7 @@ namespace OpenPmsApi.Tests {
 			WindowRig.Run(() => {
 				using Rig rig=new Rig("_readsNotice");
 				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("getEtrans",new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS,Note="Sample note" },"\"3\"");
 				fakeClaimsApi.AnswerProblem("updateEtransNote",503,"","Not now.");
 				fakeClaimsApi.AnswerJson("updateEtransNote",new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS });
 				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
@@ -315,6 +325,193 @@ namespace OpenPmsApi.Tests {
 					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
 				}
 			});
+		}
+
+		///<summary>A claim that is matched with the ERA is not matched again, by a double click or by its tracking status: a claim that was split off from it would lose its place on the ERA, and its payment would be
+		///shown as the first one's. One that the API has only found is matched, once. Somebody who may not enter payments can open a matched claim: nothing is asked of the API.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AClaimThatIsMatched_IsNotMatchedAgain_AndOneThatWasFoundOnce() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("attachEraClaim",new { });
+				List<FakeClaimsApi.Call> GetMatches() => fakeClaimsApi.Calls.FindAll(x => x.OperationId=="attachEraClaim");
+				int indexFound=-1;
+				rig.Practice.FuncGetMatchKind=x => x==indexFound && GetMatches().Count==0 ? "Found" : "Attached";
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+				try {
+					rig.OpenEra();
+					rig.AssertFree("gridClaimDetails","the ERA");
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+					Security.CurUser=new Userod { UserNum=987654,UserName="Without rights" };//the match comes before the payment or the claim, which this test does not need
+					Form form=rig.WindowShown!;
+					GridOD gridClaimDetails=WindowRig.Get<GridOD>(form,"gridClaimDetails");
+					ContextMenuStrip contextMenuStrip=WindowRig.Get<ContextMenuStrip>(form,"_contextMenuClaimDetails");
+					void DoubleClick(int row) => WindowRig.CallWith(form,"gridClaimDetails_CellDoubleClick",new ODGridClickEventArgs(0,row,MouseButtons.Left));
+					void AddTracking(int row) {
+						gridClaimDetails.SetAll(false);
+						gridClaimDetails.SetSelected(row);
+						WindowRig.CallThis(form,"gridClaimDetails_RightClickHelper",contextMenuStrip.Items[1],EventArgs.Empty);
+					}
+					Assert.IsTrue(gridClaimDetails.ListGridRows.Exists(x => ((Hx835_Claim)x.Tag).IsSplitClaim),"One claim is in parts, and the others of its parts are asked about with it.");
+					for(int i=0;i<gridClaimDetails.ListGridRows.Count;i++) {
+						Assert.IsTrue(((Hx835_Claim)gridClaimDetails.ListGridRows[i].Tag).IsAttachedToClaim);
+						DoubleClick(i);
+						AddTracking(i);
+						Assert.AreEqual(0,GetMatches().Count,"the claim "+i);
+					}
+					indexFound=gridClaimDetails.ListGridRows.FindIndex(x => !((Hx835_Claim)x.Tag).IsSplitClaim);
+					rig.Practice.Change();
+					WindowRig.Call(form,"Reads_AskAnew");
+					rig.WaitUntil(() => !((Hx835_Claim)gridClaimDetails.ListGridRows[indexFound].Tag).IsAttachedToClaim,"the claim that is only found");
+					DoubleClick(indexFound);
+					DoubleClick(indexFound);
+					AddTracking(indexFound);
+					FakeClaimsApi.Call call=GetMatches().Single();
+					Assert.AreEqual(((Hx835_Claim)gridClaimDetails.ListGridRows[indexFound].Tag).ClaimNum,(long)call.BodyJson!["ClaimNum"]!);
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
+		///<summary>The payer answered a claim in two parts. One is matched with the claim already, the other is only found by its number: opening that one matches it alone. Matched again too, the first one would take the
+		///claims that were split off from it off the ERA.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APartThatIsMatchedWithTheClaim_IsNotMatchedAgain_WithTheOtherPart() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("attachEraClaim",new { });
+				List<FakeClaimsApi.Call> GetMatches() => fakeClaimsApi.Calls.FindAll(x => x.OperationId=="attachEraClaim");
+				rig.Practice.FuncGetMatchKind=x => x==0 && GetMatches().Count==0 ? "Found" : "Attached";
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+				try {
+					rig.OpenEra();
+					rig.AssertFree("gridClaimDetails","the ERA");
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+					Security.CurUser=new Userod { UserNum=987654,UserName="Without rights" };//the match comes before the payment, which this test does not need
+					Form form=rig.WindowShown!;
+					GridOD gridClaimDetails=WindowRig.Get<GridOD>(form,"gridClaimDetails");
+					Hx835_Claim GetPart(int i) => (Hx835_Claim)gridClaimDetails.ListGridRows[i].Tag;
+					Assert.IsTrue(GetPart(0).IsSplitClaim && GetPart(1).IsSplitClaim);
+					Assert.AreEqual(GetPart(0).ClaimNum,GetPart(1).ClaimNum);
+					Assert.IsTrue(!GetPart(0).IsAttachedToClaim && GetPart(1).IsAttachedToClaim);
+					int clpSegmentIndex=GetPart(0).ClpSegmentIndex;
+					WindowRig.CallWith(form,"gridClaimDetails_CellDoubleClick",new ODGridClickEventArgs(0,0,MouseButtons.Left));
+					Assert.AreEqual(clpSegmentIndex,(int)GetMatches().Single().BodyJson!["ClpSegmentIndex"]!);
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
+		///<summary>A double click right after Detach Claim, before the ERA is read again, asks which claim it is. It matched the claim again that had just been detached.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AClaimThatWasDetachedAMomentAgo_IsAskedFor() {
+			List<string> listWindows=new List<string>();
+			WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				using ManualResetEventSlim hold=new ManualResetEventSlim();
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("attachEraClaim",new { });
+				fakeClaimsApi.AnswerJson("detachEraClaim",new { });
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+				try {
+					rig.OpenEra();
+					rig.AssertFree("gridClaimDetails","the ERA");
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+					Form form=rig.WindowShown!;
+					rig.Practice.HoldEra=hold;
+					WindowRig.CallThis(form,"DetachClaimHelper",new List<int> { 3 });
+					Assert.AreEqual(1,fakeClaimsApi.Calls.Count(x => x.OperationId=="detachEraClaim"));
+					Hx835_Claim hx835_Claim=(Hx835_Claim)WindowRig.Get<GridOD>(form,"gridClaimDetails").ListGridRows[3].Tag;
+					Assert.IsTrue(hx835_Claim.ClaimNum==0 && hx835_Claim.StateOfApi.Claim!=null,"The ERA is not read again yet.");
+					listWindows.Clear();
+					WindowRig.CallWith(form,"gridClaimDetails_CellDoubleClick",new ODGridClickEventArgs(0,3,MouseButtons.Left));
+					Assert.AreEqual(nameof(FormEtrans835ClaimSelect),listWindows.FirstOrDefault());
+					Assert.AreEqual(0,fakeClaimsApi.Calls.Count(x => x.OperationId=="attachEraClaim"));
+					Assert.AreEqual(0L,hx835_Claim.ClaimNum);
+				}
+				finally {
+					hold.Set();
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			},form => {
+				listWindows.Add(form.GetType().Name);
+				return false;
+			});
+		}
+
+		///<summary>A colleague wrote a note while the ERA was open here. Closed without Save, the window sent the old note back over it. Save asks first; No leaves both as they are.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteThatAColleagueWroteMeanwhile_IsNotWrittenOver() {
+			List<string> listAsked=new List<string>();
+			bool isYes=false;
+			ChangedElsewhereL.FuncAskOverride=x => {
+				listAsked.Add(x);
+				return isYes;
+			};
+			Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=null;
+			bool isRouted=false;
+			try {
+				WindowRig.Run(() => {
+					foreach(bool isSaved in new[] { false,true }) {
+						using Rig rig=new Rig("_readsNotice");
+						FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+						fakeClaimsApi.AnswerJson("getEtrans",new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS,Note="Of a colleague" },"\"4\"");
+						fakeClaimsApi.AnswerJson("updateEtransNote",new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS });
+						OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+						rig.OpenEra();
+						rig.AssertFree("gridClaimDetails","the ERA");
+						funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+						isRouted=true;
+						OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => x==OpenPmsDentalBusiness.Api.ApiArea.Claims;
+						List<FakeClaimsApi.Call> GetSaves() => fakeClaimsApi.Calls.FindAll(x => x.OperationId=="updateEtransNote");
+						if(isSaved) {
+							Control textNote=WindowRig.Get<Control>(rig.WindowShown!,"textNote");
+							textNote.Text="Called the payer";
+							WindowRig.CallWith(rig.WindowShown!,"butSave_Click",EventArgs.Empty);
+							Assert.AreEqual(1,listAsked.Count);
+							StringAssert.Contains(listAsked[0],"Of a colleague");
+							StringAssert.Contains(listAsked[0],"Called the payer");
+							Assert.AreEqual(0,GetSaves().Count,"No.");
+							Assert.IsFalse(rig.WindowShown!.IsDisposed,"It stays open.");
+							Assert.AreEqual("Called the payer",textNote.Text);
+							isYes=true;
+							WindowRig.CallWith(rig.WindowShown!,"butSave_Click",EventArgs.Empty);
+							StringAssert.Contains(GetSaves().Single().Body,"Called the payer");
+						}
+						else {
+							rig.WindowShown!.Close();
+							Assert.AreEqual("Of a colleague",(string)GetSaves().Single().BodyJson!["Note"]!,"As it is stored.");
+							Assert.AreEqual(0,listAsked.Count);
+						}
+						Assert.IsTrue(rig.WindowShown!.IsDisposed);
+						OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+						isRouted=false;
+					}
+				});
+			}
+			finally {
+				ChangedElsewhereL.FuncAskOverride=null;
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				if(isRouted) {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+				}
+			}
 		}
 
 		///<summary>Batch: the payment is made, and none of the ERA's claims is known here to open it with. Nothing was said, and a second Batch was tried.</summary>

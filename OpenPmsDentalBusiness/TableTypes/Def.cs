@@ -194,7 +194,7 @@ namespace OpenPmsDentalBusiness {
 		[Description("Auto Note Categories")]
 		AutoNoteCats,
 		///<summary>42 - Web Sched New Patient Appointment Types. Displays in Web Sched. Each appointment can be assigned one appointment.AppointmentTypeNum. Multiple AppointmentTypes are linked to this definition through the DefLink table, where deflink.DefNum=definition.DefNum,  deflink.LinkType=2, and deflink.FKey=appointmenttype.AppointmentTypeNum.</summary>
-		[Description("Web Sched New Pat Appt Types")]
+		[Description("Online Scheduling, New Patient Appt Types")]
 		WebSchedNewPatApptTypes,
 		///<summary>43 - Custom Claim Status Error Code.</summary>
 		[Description("Claim Error Code")]
@@ -222,13 +222,13 @@ namespace OpenPmsDentalBusiness {
 		[Description("Time Card Adj Types")]
 		TimeCardAdjTypes,
 		///<summary>51 - Web Sched Existing Appt Types. Each appointment can be assigned one appointment.AppointmentTypeNum. Multiple AppointmentTypes are linked to this definition through the DefLink table, where deflink.DefNum=definition.DefNum,  deflink.LinkType=2, and deflink.FKey=appointmenttype.AppointmentTypeNum.</summary>
-		[Description("Web Sched Existing Appt Types")]
+		[Description("Online Scheduling, Existing Patient Appt Types")]
 		WebSchedExistingApptTypes,
 		///<summary>52 - Categories for the Certifications feature.</summary>
 		[Description("Certification Categories")]
 		CertificationCategories,
 		///<summary>53 - Images the office prompts the patient to submit when checking in via eClipboard</summary>
-		[Description("eClipboard Images")]
+		[Description("Check-in Images")]
 		EClipboardImageCapture,
 		///<summary>54 - Task categories (task.Category). HQ only before Open Dental 25.2; shown to every office when the TaskCategoryShow preference is on.</summary>
 		[Description("Task Categories")]

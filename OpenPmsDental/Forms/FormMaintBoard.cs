@@ -39,7 +39,7 @@ namespace OpenPmsDental {
 
 		private void FormMaintBoard_Load(object sender,EventArgs e) {
 			if(!RefreshData()) {
-				BeginInvoke(new Action(Close));
+				OpeningWindow.CloseLater(this);
 				return;
 			}
 			FillComboAssignee();

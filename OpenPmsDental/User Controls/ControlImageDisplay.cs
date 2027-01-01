@@ -6,7 +6,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
@@ -329,8 +328,11 @@ Here is the desired behavior:
 		#endregion Properties
 
 		#region Methods - Public
+		///<summary>A window with an image of this patient was opened beside the module, which closes it when another patient is chosen.</summary>
+		public event EventHandler<FormImageViewer> EventViewerOpened;
+
 		///<summary>IMG-DISP-2: Image Info's Open (design 4.9): the other image of a pair in the image viewer, its own window, rendered as Claim
-		///attachments render a document (a DICOM through its stored window), so it opens even when its category is hidden.</summary>
+		///attachments render a document (a DICOM through its stored window), so it opens even when its category is hidden. It says whose image it is.</summary>
 		public void OpenDocumentInViewer(Document document) {
 			if(document==null) {
 				return;
@@ -340,11 +342,16 @@ Here is the desired behavior:
 			if(bitmap==null) {
 				return;
 			}
+			ShowInViewer(bitmap,document);
+		}
+
+		private void ShowInViewer(Bitmap bitmap,Document document) {
 			FormImageViewer formImageViewer=new FormImageViewer();
 			formImageViewer.SetStartBounds(this);
-			formImageViewer.SetImage(bitmap,Defs.GetName(DefCat.ImageCats,document.DocCategory)+", "+document.DateCreated.ToShortDateString()
+			formImageViewer.SetImage(bitmap,(PatientCur==null ? "" : PatientCur.GetNameLF()+": ")+Defs.GetName(DefCat.ImageCats,document.DocCategory)+", "+document.DateCreated.ToShortDateString()
 				+(string.IsNullOrEmpty(document.Description) ? "" : ", "+document.Description));
 			formImageViewer.Show();
+			EventViewerOpened?.Invoke(this,formImageViewer);
 		}
 
 		///<summary>IMG-DISP-2 (design 4.9, owner 2026-12-02 Q4): the other images of the pairs of listDocuments, which a delete takes along, after
@@ -415,80 +422,9 @@ Here is the desired behavior:
 
 		///<summary>Deletes the specified document from the database and refreshes the tree view. Set securityCheck false when creating a new document that might get cancelled.  Document is passed in because it might not be in the tree if the image folder it belongs to is now hidden.</summary>
 		public void DeleteDocument(bool isVerbose,bool doSecurityCheck,Document document) {
-			if(doSecurityCheck) {
-				//24.4: a signed image also needs SignedImageEdit.
-				if(!ImageSignaturePermissions.IsAuthorizedToDelete(document)) {
-					return;
-				}
-			}
-			TaskAttachment taskAttachment=IsReadThroughApi ? null : TaskAttachments.GetOneByDocNum(document.DocNum);//READS-IMAGES: what it is attached to the API says, before it deletes anything
-			if(taskAttachment!=null) {
-				MessageBox.Show(Lan.g(this,"This document is attached to")+" "+new StoredTextNamer().GetShownOne(RecordKind.Task,taskAttachment.TaskNum,isShort:false)+". "+Lan.g(this,"Detach document from this task before deleting the document."));//NAMES-2: the task by name
+			if(!TryDelete(isVerbose,doSecurityCheck,document)) {
 				return;
 			}
-			EhrLab ehrLab=IsReadThroughApi ? null : EhrLabImages.GetFirstLabForDocNum(document.DocNum);
-			if(ehrLab!=null) {
-				string dateStr=ehrLab.ObservationDateTimeStart.PadRight(8,'0').Substring(0,8);//stored in DB as yyyyMMddhhmmss-zzzz
-				DateTime dateTime=PIn.Date(dateStr.Substring(4,2)+"/"+dateStr.Substring(6,2)+"/"+dateStr.Substring(0,4));
-				MessageBox.Show(Lan.g(this,"This image is attached to a lab order for this patient on "+dateTime.ToShortDateString()+". "+Lan.g(this,"Detach image from this lab order before deleting the image.")));
-				return;
-			}
-			//EnableAllToolBarButtons(false);
-			List<Document> listPartners=new List<Document>();
-			if(doSecurityCheck) {
-				listPartners=GetPartnersToDelete(new List<Document> { document });
-				if(listPartners==null) {
-					return;
-				}
-			}
-			if(isVerbose && listPartners.Count>0) {
-				//IMG-DISP-2: deleting either image of a pair always deletes both (owner, 2026-12-02); the one question names both.
-				bool isOriginal=IsOriginalOfPair(document.DocNum);
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isOriginal ? "Delete this 16-bit original and its display image, the X-ray staff work with?"
-					: "Delete this X-ray and its 16-bit original?"))
-				{
-					return;
-				}
-			}
-			else if(isVerbose) {
-				if(IsMountItemSelected()){
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete item from within the mount?")) {
-						return;
-					}
-				}
-				else if(document.ImgType.In(ImageType.Document,ImageType.File)){
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete document?")) {
-						return;
-					}
-				}
-				else{
-					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete image?")) {
-						return;
-					}
-				}
-			}
-			List<long> listDocNumsOfStatements=GetDocNumsOfStatements(new[] { document }.Concat(listPartners));
-			if(listDocNumsOfStatements==null) {
-				return;
-			}
-			if(_controlVideoPlayer?.Document!=null && _controlVideoPlayer.Document.DocNum==document.DocNum) {
-				_controlVideoPlayer.StopAndRelease();//the video being shown is open in the player: let go of it, after the checks and the question
-			}
-			//SelectTreeNode(null);//Release access to current image so it may be properly deleted.
-			Document[] documentArray=new[] { document }.Concat(listPartners).ToArray();
-			try {
-				ImageStore.DeleteDocuments(documentArray,PatFolder,isCancelled:!isVerbose && !doSecurityCheck);//without both: Item Info of a new document was closed without saving
-			}
-			catch(Exception ex) {  //Image could not be deleted, in use.
-				MessageBox.Show(this,GetTextAfter(Lan.g(this,"The image was not deleted."),ex));
-				DetachFromStatements(listDocNumsOfStatements);//of a pair the other image may be gone
-				EventFillTree?.Invoke(this,true);
-				return;//it is still there, and stays on the screen
-			}
-			if(IsDocumentShowing()){
-				LeaveView();
-			}
-			DetachFromStatements(listDocNumsOfStatements);
 			if(IsDocumentShowing()){
 				EventFillTree?.Invoke(this,false);
 				ClearObjects();
@@ -505,6 +441,95 @@ Here is the desired behavior:
 				ThumbnailRefresh();
 				panelMain.Invalidate();
 			}
+		}
+
+		///<summary>An image in the unmounted bar of the mount that shows: the permissions, the questions and the entries of the Audit Trail of Delete. False when it stays; why was said.</summary>
+		public bool DeleteUnmounted(Document document) {
+			return TryDelete(isVerbose:true,doSecurityCheck:true,document,question:"Permanently delete the image selected below?");
+		}
+
+		///<summary>Without what shows the document. question: in place of the one for what is selected. False when nothing was deleted; why was said.</summary>
+		private bool TryDelete(bool isVerbose,bool doSecurityCheck,Document document,string question="") {
+			if(doSecurityCheck) {
+				//24.4: a signed image also needs SignedImageEdit.
+				if(!ImageSignaturePermissions.IsAuthorizedToDelete(document)) {
+					return false;
+				}
+			}
+			TaskAttachment taskAttachment=IsReadThroughApi ? null : TaskAttachments.GetOneByDocNum(document.DocNum);//READS-IMAGES: what it is attached to the API says, before it deletes anything
+			if(taskAttachment!=null) {
+				MessageBox.Show(Lan.g(this,"This document is attached to")+" "+new StoredTextNamer().GetShownOne(RecordKind.Task,taskAttachment.TaskNum,isShort:false)+". "+Lan.g(this,"Detach document from this task before deleting the document."));//NAMES-2: the task by name
+				return false;
+			}
+			EhrLab ehrLab=IsReadThroughApi ? null : EhrLabImages.GetFirstLabForDocNum(document.DocNum);
+			if(ehrLab!=null) {
+				string dateStr=ehrLab.ObservationDateTimeStart.PadRight(8,'0').Substring(0,8);//stored in DB as yyyyMMddhhmmss-zzzz
+				DateTime dateTime=PIn.Date(dateStr.Substring(4,2)+"/"+dateStr.Substring(6,2)+"/"+dateStr.Substring(0,4));
+				MessageBox.Show(Lan.g(this,"This image is attached to a lab order for this patient on "+dateTime.ToShortDateString()+". "+Lan.g(this,"Detach image from this lab order before deleting the image.")));
+				return false;
+			}
+			//EnableAllToolBarButtons(false);
+			List<Document> listPartners=new List<Document>();
+			if(doSecurityCheck) {
+				listPartners=GetPartnersToDelete(new List<Document> { document });
+				if(listPartners==null) {
+					return false;
+				}
+			}
+			if(isVerbose && listPartners.Count>0) {
+				//IMG-DISP-2: deleting either image of a pair always deletes both (owner, 2026-12-02); the one question names both.
+				bool isOriginal=IsOriginalOfPair(document.DocNum);
+				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isOriginal ? "Delete this 16-bit original and its display image, the X-ray staff work with?"
+					: "Delete this X-ray and its 16-bit original?"))
+				{
+					return false;
+				}
+			}
+			else if(isVerbose) {
+				if(question!="") {
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,question)) {
+						return false;
+					}
+				}
+				else if(IsMountItemSelected()){
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete item from within the mount?")) {
+						return false;
+					}
+				}
+				else if(document.ImgType.In(ImageType.Document,ImageType.File)){
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete document?")) {
+						return false;
+					}
+				}
+				else{
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete image?")) {
+						return false;
+					}
+				}
+			}
+			List<long> listDocNumsOfStatements=GetDocNumsOfStatements(new[] { document }.Concat(listPartners));
+			if(listDocNumsOfStatements==null) {
+				return false;
+			}
+			if(_controlVideoPlayer?.Document!=null && _controlVideoPlayer.Document.DocNum==document.DocNum) {
+				_controlVideoPlayer.StopAndRelease();//the video being shown is open in the player: let go of it, after the checks and the question
+			}
+			//SelectTreeNode(null);//Release access to current image so it may be properly deleted.
+			Document[] documentArray=new[] { document }.Concat(listPartners).ToArray();
+			try {
+				ImageStore.DeleteDocuments(documentArray,PatFolder,isCancelled:!isVerbose && !doSecurityCheck);//without both: Item Info of a new document was closed without saving
+			}
+			catch(Exception ex) {  //Image could not be deleted, in use.
+				MessageBox.Show(this,GetTextAfter(Lan.g(this,"The image was not deleted."),ex));
+				DetachFromStatements(listDocNumsOfStatements);//of a pair the other image may be gone
+				EventFillTree?.Invoke(this,true);
+				return false;//it is still there, and stays on the screen
+			}
+			if(IsDocumentShowing()){
+				LeaveView();
+			}
+			DetachFromStatements(listDocNumsOfStatements);
+			return true;
 		}
 
 		public void DocumentAcquiredForMount(Document document,Bitmap bitmap,MountItem mountItem,bool flipOnAcquire){
@@ -2717,6 +2742,10 @@ Here is the desired behavior:
 				MsgBox.Show(this,"No item is currently selected");
 				return;
 			}
+			if(IsMountShowing() && !IsMountItemSelected() && _idxSelectedInMount!=-1 && _documentArrayShowing.Any(x => x!=null)) {//somebody who chose a slot means the image in it, and not all the others
+				MsgBox.Show(this,"The selected place in the mount has no image, so nothing was deleted. To delete the whole mount, select it in the list first, so that no place in it is selected.");
+				return;
+			}
 			//can't get to here if category selected
 			NodeTypeAndKey nodeTypeAndKeyAbove=ImageSelector_.GetItemAbove();//always successful
 			if(IsDocumentShowing()){
@@ -2804,7 +2833,7 @@ Here is the desired behavior:
 			ImageStore.DeleteThumbnailOfDeletedMount(_mountShowing,PatFolder);//S0-F
 			Def defDocCategory = Defs.GetDef(DefCat.ImageCats,_mountShowing.DocCategory);
 			string logText = "Mount Deleted: "+_mountShowing.Description+" with category "
-				+defDocCategory.ItemName;
+				+defDocCategory?.ItemName;
 			SecurityLogs.MakeLogEntry(EnumPermType.ImageDelete,PatientCur.PatNum,logText);
 			EventFillTree?.Invoke(this,false);
 			EventSelectTreeNode?.Invoke(this,nodeTypeAndKeyAbove);
@@ -2876,7 +2905,7 @@ Here is the desired behavior:
 				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,GetDocumentShowing(0).DocCategory);
 				string logText="Document Exported: "+GetDocumentShowing(0).FileName+trimNote+" with category "
-					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
+					+defDocCategory?.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
 				if(!AuditTrailLines.IsOn()) {//else told before the file was written
 					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,GetDocumentShowing(0).DocNum,GetDocumentShowing(0).DateTStamp);
 				}
@@ -2955,7 +2984,7 @@ Here is the desired behavior:
 				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 				string logText="Document Exported: "+_documentArrayShowing[_idxSelectedInMount].FileName+trimNote+" within mount "
-					+_mountShowing.Description+" with category "+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
+					+_mountShowing.Description+" with category "+defDocCategory?.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
 				if(!AuditTrailLines.IsOn()) {//else told before the file was written
 					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText,_documentArrayShowing[_idxSelectedInMount].DocNum,
 						_documentArrayShowing[_idxSelectedInMount].DateTStamp);
@@ -2996,7 +3025,7 @@ Here is the desired behavior:
 				ShowExportDone();
 				Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_mountShowing.DocCategory);
 				string logText="Mount Exported: "+_mountShowing.Description+" with category "
-					+defDocCategory.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
+					+defDocCategory?.ItemName+" to "+Path.GetDirectoryName(saveFileDialog.FileName);
 				if(!AuditTrailLines.IsOn()) {//else told before the file was written
 					SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,PatientCur.PatNum,logText);
 				}
@@ -3402,7 +3431,7 @@ Here is the desired behavior:
 					return;
 				}	
 				if(GetDocumentShowing(0).CropW>0
-					&& GetDocumentShowing(0).CropX!=0 && GetDocumentShowing(0).CropY!=0)//but if cropped and centered,then we do allow rotate.
+					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3422,7 +3451,7 @@ Here is the desired behavior:
 					return;
 				}
 				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& _documentArrayShowing[_idxSelectedInMount].CropX!=0 && _documentArrayShowing[_idxSelectedInMount].CropY!=0)
+					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3455,7 +3484,7 @@ Here is the desired behavior:
 					return;
 				}
 				if(GetDocumentShowing(0).CropW>0
-					&& GetDocumentShowing(0).CropX!=0 && GetDocumentShowing(0).CropY!=0)//but if cropped and centered,then we do allow rotate.
+					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3473,7 +3502,7 @@ Here is the desired behavior:
 					return;
 				}	
 				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& _documentArrayShowing[_idxSelectedInMount].CropX!=0 && _documentArrayShowing[_idxSelectedInMount].CropY!=0)
+					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3503,7 +3532,7 @@ Here is the desired behavior:
 					return;
 				}
 				if(GetDocumentShowing(0).CropW>0
-					&& GetDocumentShowing(0).CropX!=0 && GetDocumentShowing(0).CropY!=0)//but if cropped and centered,then we do allow rotate.
+					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3525,7 +3554,7 @@ Here is the desired behavior:
 					return;
 				}	
 				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& _documentArrayShowing[_idxSelectedInMount].CropX!=0 && _documentArrayShowing[_idxSelectedInMount].CropY!=0)
+					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
 				{
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
@@ -3570,7 +3599,7 @@ Here is the desired behavior:
 					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: else the API logged the window's save
 						Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[0].DocCategory);
 						string logText="Document Edited: "+_documentArrayShowing[0].FileName+" with category "
-							+defDocCategory.ItemName+" was adjusted using the Size button";
+							+defDocCategory?.ItemName+" was adjusted using the Size button";
 						SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
 						ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[0],"was adjusted using the Size button");//24.4
 					}
@@ -3596,7 +3625,7 @@ Here is the desired behavior:
 					if(!ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 						Def defDocCategory=Defs.GetDef(DefCat.ImageCats,_documentArrayShowing[_idxSelectedInMount].DocCategory);
 						string logText="Document Edited: "+_documentArrayShowing[_idxSelectedInMount].FileName+" within mount "
-							+_mountShowing.Description+" with category "+defDocCategory.ItemName+" was adjusted using the Size button";
+							+_mountShowing.Description+" with category "+defDocCategory?.ItemName+" was adjusted using the Size button";
 						SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
 						ImageSignaturePermissions.LogSignedImageEdited(_documentArrayShowing[_idxSelectedInMount],"was adjusted using the Size button");//24.4
 					}
@@ -5358,7 +5387,7 @@ Here is the desired behavior:
 			return bitmap;
 		}
 
-		///<summary>For API. Downloads the file contained in a document's note field, if there is one to be downloaded. A url must be prepended with a "_download_:" prefix or a base64 string with a "_rawBase64_:" prefix, which is removed upon successful download. The new file is saved in the current patient's folder.  </summary>
+		///<summary>For API. Downloads the file contained in a document's note field, if there is one to be downloaded. The address, which must be the practice's own server's (NoteFileAddress), is prepended with a "_download_:" prefix or a base64 string with a "_rawBase64_:" prefix, which is removed upon successful download. The new file is saved in the current patient's folder.  </summary>
 		private void DownloadDocumentNoteFile(NodeTypeAndKey nodeTypeAndKey) {
 			Document document=GetDocumentShowing(0);
 			if(document==null) {
@@ -5382,12 +5411,15 @@ Here is the desired behavior:
 			ProgressWin progressOD=new ProgressWin();
 			Document documentImported=new Document();
 			if(document.Note.StartsWith(downloadPrefix)) {
-				string url=document.Note.Substring(downloadPrefix.Length);
-				string tempFileName=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),PatientCur.PatNum.ToString()+Path.GetExtension(url));
-				WebClient webClient=new WebClient();
+				Uri uri=NoteFileAddress.GetAllowed(document.Note.Substring(downloadPrefix.Length));
+				if(uri==null) {
+					MsgBox.Show(this,"The file of this document is not here: its note has the address where it is, outside the practice's server, and Open PMS does not fetch files from there. Please import the file.");
+					return;
+				}
+				string tempFileName=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),PatientCur.PatNum.ToString()+Path.GetExtension(uri.AbsolutePath));
 				progressOD.StartingMessage=Lan.g(this,"Downloading file from url")+"...";
 				progressOD.ActionMain=() => {
-					webClient.DownloadFile(url,tempFileName);
+					NoteFileAddress.Fetch(uri,tempFileName);
 					progressOD.CancellationToken.ThrowIfCancellationRequested();//Cancelled during the download: nothing is imported (S3a-1b).
 					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the document stays, and gets the file
 						documentImported=DocumentSaves.ConvertNote(document,ImageFile.Of(tempFileName),Path.GetExtension(tempFileName));
@@ -6641,10 +6673,16 @@ Here is the desired behavior:
 			}
 			EventSelectTreeNode?.Invoke(this,null);
 			if(stringArrayFileNames.Length==1){
-				_idxSelectedInMount=listMountItemsAvail[0].ItemOrder-1;//-1 is to account for 1-indexed vs 0-indexed.
-				panelMain.Invalidate();
+				SelectImported(listMountItemsAvail[0]);
 			}
 			ThumbnailRefresh();
+		}
+
+		///<summary>After the import of one file its place is the selected one. By its number: the unmounted images and the texts of a mount stand before its places in the list, so that
+		///ItemOrder isn't the position there.</summary>
+		private void SelectImported(MountItem mountItem){
+			_idxSelectedInMount=GetIdxOfMountItem(mountItem.MountItemNum);
+			panelMain.Invalidate();
 		}
 
 		///<summary>Not importing to mount. Supports multiple imports at once.</summary>

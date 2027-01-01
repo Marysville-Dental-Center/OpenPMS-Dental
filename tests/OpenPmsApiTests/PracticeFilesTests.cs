@@ -47,7 +47,6 @@ namespace OpenPmsApi.Tests {
 		[TestCleanup]
 		public void TestCleanup() {
 			ApiRouting.FuncIsReadRoutedOverride=null;
-			WikiPages.ClearCache();
 			PracticeFiles.TimeProviderCur=TimeProvider.System;
 			PracticeFiles.ActionWait=null;
 			_kit.Dispose();
@@ -178,7 +177,7 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion New files
 
-		#region Sheets, claim forms, e-mail and wiki
+		#region Sheets, claim forms and e-mail
 		private static Sheet MakeSheet(params string[] arrayNames) {
 			return new Sheet { Width=800,Height=1000,SheetFields=arrayNames.Select(x => new SheetField { FieldType=SheetFieldType.Image,FieldName=x,FieldValue="",XPos=10,YPos=100,Width=40,Height=30,
 				FontName="Arial",FontSize=10,GrowthBehavior=GrowthBehaviorEnum.None }).ToList() };
@@ -221,9 +220,50 @@ namespace OpenPmsApi.Tests {
 		///<summary>A sheet isn't laid out, and so not printed, as if it had no picture when only the answer is missing.</summary>
 		[TestMethod]
 		public void Sheet_WithoutAnAnswer_IsNotPrinted() {
-			_files.Broken=(503,"store_unavailable");
+			_files.Broken=(503,"database_unavailable");
 			Assert.Throws<ApiException>(() => SheetUtil.CalculateHeights(MakeSheet("logo.png")));
 			SheetUtil.CalculateHeights(MakeSheet("Patient Info.gif"));//built in
+		}
+
+		///<summary>Every print and every PDF lays the sheet out first. There a logo that cannot be read now stopped the statement, before the page could leave its place blank; and a logo that is gone from a signed form
+		///had no place any more for the word that it is missing.</summary>
+		[TestMethod]
+		public void Sheet_WithAPictureThatCannotBeReadNow_IsLaidOut_AndASignedOneKeepsThePlaceOfOneThatIsGone() {
+			int CountDrawn(Sheet sheet) {
+				using Bitmap bitmap=new Bitmap(100,200);
+				using Graphics graphics=Graphics.FromImage(bitmap);
+				graphics.Clear(Color.White);
+				//By name, as in GetColorDrawn.
+				typeof(SheetDrawingJob).GetMethod("DrawFieldPicture")!.Invoke(new SheetDrawingJob(),new object?[] { sheet.SheetFields.Find(x => x.FieldType==SheetFieldType.Image),sheet,graphics,null });
+				return Enumerable.Range(0,100*200).Count(x => bitmap.GetPixel(x%100,x/100).ToArgb()!=Color.White.ToArgb());
+			}
+			Sheet MakeSigned(string name) {
+				Sheet sheet=MakeSheet(name);
+				sheet.SheetFields.Add(new SheetField { FieldType=SheetFieldType.SigBox,FieldName="",FieldValue="0synthetic",XPos=10,YPos=300,Width=40,Height=30,FontName="Arial",FontSize=10 });
+				return sheet;
+			}
+			int HeightOf(Sheet sheet) => sheet.SheetFields.Find(x => x.FieldType==SheetFieldType.Image)!.Height;
+			Sheet sheetSignedGone=MakeSigned("gone.png");
+			SheetUtil.CalculateHeights(sheetSignedGone);
+			Assert.AreEqual(30,HeightOf(sheetSignedGone));
+			Assert.AreNotEqual(0,CountDrawn(sheetSignedGone),"The word that it is missing.");
+			//Laid out before it was signed, when the picture was gone already: nothing is missing of what was signed.
+			sheetSignedGone.SheetFields.Find(x => x.FieldType==SheetFieldType.Image)!.Height=0;
+			Assert.AreEqual(0,CountDrawn(sheetSignedGone));
+			foreach((int status,string code) in new[] { (503,"store_unavailable"),(409,"file_damaged") }) {
+				_files.Broken=(status,code);
+				Sheet sheet=MakeSheet("logo.png");
+				SheetUtil.CalculateHeights(sheet);
+				Assert.AreEqual(30,HeightOf(sheet),"Its place stays.");
+				Assert.AreEqual(0,CountDrawn(sheet),"Blank.");
+				Sheet sheetSigned=MakeSigned("logo.png");
+				SheetUtil.CalculateHeights(sheetSigned);
+				if(code=="file_damaged") {
+					Assert.AreNotEqual(0,CountDrawn(sheetSigned),"As good as gone: the word.");
+					continue;
+				}
+				Assert.IsInstanceOfType<ApiException>(Assert.ThrowsExactly<System.Reflection.TargetInvocationException>(() => CountDrawn(sheetSigned)).InnerException);
+			}
 		}
 
 		///<summary>Without the API too: images kept in the database have no folder, and the sheet was refused for a picture that is built in.</summary>
@@ -259,8 +299,7 @@ namespace OpenPmsApi.Tests {
 			byte[] arrayRed=FakePracticeFiles.MakePicture(Color.Red);
 			_files.Files["EmailImages/logo.png"]=arrayRed;
 			_files.Files["EmailImages/north/logo.png"]=FakePracticeFiles.MakePicture(Color.Blue);
-			string html=MarkupEdit.TranslateToXhtml("[[img:logo.png]] [[img:north/logo.png]] [[img:other/logo.png]] [[img:gone.png]] [[img:https://example.com/a.png]]",
-				isPreviewOnly:false,isEmail:true,canAggregate:false);
+			string html=MarkupEdit.TranslateToXhtml("[[img:logo.png]] [[img:north/logo.png]] [[img:other/logo.png]] [[img:gone.png]] [[img:https://example.com/a.png]]",canAggregate:false);
 			List<string> listSources=System.Text.RegularExpressions.Regex.Matches(html,"src=\"([^\"]*)\"").Select(x => x.Groups[1].Value).ToList();
 			CollectionAssert.AreEqual(arrayRed,File.ReadAllBytes(listSources[0]));
 			CollectionAssert.AreEqual(_files.Files["EmailImages/north/logo.png"],File.ReadAllBytes(listSources[1]));
@@ -279,24 +318,14 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void MarkupPicture_IsThereOrNot() {
-			_files.Files["Wiki/plan.png"]=FakePracticeFiles.MakePicture(Color.Red);
-			Assert.IsTrue(MarkupPictures.IsThere("plan.png",isEmail:false,out string named));
-			Assert.IsFalse(MarkupPictures.IsThere("plan.png",isEmail:true,out named));
-			Assert.AreEqual("plan.png",named);
+			_files.Files["EmailImages/plan.png"]=FakePracticeFiles.MakePicture(Color.Red);
+			Assert.IsTrue(MarkupPictures.IsThere("plan.png",out string named));
+			Assert.IsFalse(MarkupPictures.IsThere("gone.png",out named));
+			Assert.AreEqual("gone.png",named);
 			_files.Broken=(503,"store_unavailable");
-			Assert.Throws<ApiException>(() => MarkupPictures.IsThere("other.png",isEmail:false,out _));
+			Assert.Throws<ApiException>(() => MarkupPictures.IsThere("other.png",out _));
 		}
-
-		[TestMethod]
-		public void WikiPage_ShowsThePictureOfTheServer() {
-			_files.Files["Wiki/plan.png"]=FakePracticeFiles.MakePicture(Color.Red,120,80);
-			WikiPages.WikiPageMaster=new WikiPage { PageTitle="_Master",PageContent="<html><head></head>@@@body@@@</html>" };
-			string html=MarkupEdit.TranslateToXhtml("[[img:plan.png]]",isPreviewOnly:true,canAggregate:false);
-			StringAssert.Contains(html,CodeBase.Controls.WebView2PageStore.SharedFolderName);
-			StringAssert.Contains(Assert.Throws<ODException>(() => MarkupEdit.TranslateToXhtml("[[img:gone.png]]",isPreviewOnly:true,canAggregate:false)).Message,"gone.png");
-			CollectionAssert.AreEqual(new[] { CodeBase.Controls.WebView2PageStore.GetSharedFolder() },MarkupEdit.GetImageFolders(isEmail:false));
-		}
-		#endregion Sheets, claim forms, e-mail and wiki
+		#endregion Sheets, claim forms and e-mail
 
 		#region Its size on a claim (also without the API)
 		///<summary>A background whose name ends in capital letters, or in .jpeg or .png, was left out, in the setup and in print, and nobody was told.</summary>

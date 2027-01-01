@@ -402,7 +402,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			};
 		}
 
-		///<summary>The needs (the [PreAuth] marker's, the Chart reminder's) the decisions leave: with no states (no API address, or the API not
+		///<summary>The needs (the [PreAuth] marker's, the Chart reminder's) the decisions leave: with no states (the API not
 		///answering) all of them, as Open Dental shows them; else those whose procedure is undecided, plus those on their way when
 		///isOnItsWayKept.</summary>
 		public static List<T> FilterNeeds<T>(List<T> listNeeds,Func<T,long> funcGetProcNum,PredetRead? predetRead,bool isOnItsWayKept) {

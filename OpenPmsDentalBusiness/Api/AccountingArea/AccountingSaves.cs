@@ -302,8 +302,31 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 				CashIncomeAccountNum=accountingSetup.CashIncomeAccountNum }).ToJsonString();
 		}
 
-		public static void SaveQuickBooks(object saved,QuickBooksSetup quickBooksSetup) {
-			AccountingCalls.Area.Save<QuickBooksSetup>(saved,ApiOperations.SaveQuickBooksSetup,quickBooksSetup);
+		///<summary>The QuickBooks setup as it is saved. A window keeps this of what it showed.</summary>
+		public static JsonObject ToBody(QuickBooksSetup quickBooksSetup) {
+			JsonArray ToTexts(List<string> listTexts) => new JsonArray(listTexts.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+			return new JsonObject { [nameof(QuickBooksSetup.CompanyFile)]=quickBooksSetup.CompanyFile,[nameof(QuickBooksSetup.DepositAccounts)]=ToTexts(quickBooksSetup.DepositAccounts),
+				[nameof(QuickBooksSetup.IncomeAccounts)]=ToTexts(quickBooksSetup.IncomeAccounts),[nameof(QuickBooksSetup.ClassRefsEnabled)]=quickBooksSetup.ClassRefsEnabled,
+				[nameof(QuickBooksSetup.ClassRefs)]=ToTexts(quickBooksSetup.ClassRefs) };
+		}
+
+		///<summary>As the preferences in memory have it.</summary>
+		public static QuickBooksSetup GetQuickBooks() {
+			List<string> GetTexts(PrefName prefName) => PrefC.GetString(prefName).Split(',').Where(x => x!="").ToList();
+			return new QuickBooksSetup { CompanyFile=PrefC.GetString(PrefName.QuickBooksCompanyFile),DepositAccounts=GetTexts(PrefName.QuickBooksDepositAccounts),
+				IncomeAccounts=GetTexts(PrefName.QuickBooksIncomeAccount),ClassRefsEnabled=PrefC.GetBool(PrefName.QuickBooksClassRefsEnabled),ClassRefs=GetTexts(PrefName.QuickBooksClassRefs) };
+		}
+
+		///<summary>What is stored now, read again.</summary>
+		public static JsonObject ReadQuickBooks() {
+			Prefs.RefreshCache();
+			return ToBody(GetQuickBooks());
+		}
+
+		///<summary>bodyShown: the setup as the window opened it (ToBody); what somebody else changed beside it stays. funcReadStored: ReadQuickBooks.</summary>
+		public static void SaveQuickBooks(object saved,QuickBooksSetup quickBooksSetup,JsonObject bodyShown,Func<JsonObject> funcReadStored) {
+			ChangedWhole.Save(ApiOperations.SaveQuickBooksSetup,"QuickBooks setup",ToBody(quickBooksSetup),bodyShown,funcReadStored,
+				x => AccountingCalls.Area.Save<QuickBooksSetup>(saved,ApiOperations.SaveQuickBooksSetup,x));
 		}
 
 		///<summary>Accounting, Lock, with its line in the log when the date is another. DateTime.MinValue takes the lock away.</summary>

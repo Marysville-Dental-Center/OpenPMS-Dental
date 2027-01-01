@@ -15,6 +15,7 @@ using Newtonsoft.Json;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Email;
+using OpenPmsDentalBusiness.Api.SetupLists;
 using ApiEmailAddress=OpenPmsDentalBusiness.Api.EmailAddress;
 using EmailAddress=OpenPmsDentalBusiness.EmailAddress;
 
@@ -23,6 +24,8 @@ namespace OpenPmsDental{
 	public partial class FormEmailAddressEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private EmailAddress _emailAddress;
+		///<summary>LOST-CHANGES: the address as it was read, or last saved here.</summary>
+		private readonly EmailAddress _emailAddressOld;
 		private bool _isNew;
 		private OAuthType _authenticationType=OAuthType.None;
 		///<summary>OS-EMAIL: the address as the OpenPMS API has it (its credential's state, who signed in, the last download's error); the API keeps
@@ -35,6 +38,8 @@ namespace OpenPmsDental{
 		///<summary>Whether the Gmail and Microsoft 365 choices show, as Load decides (Control.Visible reads false until the window shows).</summary>
 		private bool _isRadioGmailShown;
 		private bool _isRadioMicrosoftShown;
+		///<summary>Something was stored, also when the window is closed without Save: a sign-in stores the address first.</summary>
+		public bool IsStored { get; private set; }
 
 		///<summary></summary>
 		public FormEmailAddressEdit(EmailAddress emailAddress,bool isOpenedFromEmailSetup=false) {
@@ -46,7 +51,8 @@ namespace OpenPmsDental{
 			_textLimits.Set<EmailAddress>(textSMTPserverIncoming,nameof(EmailAddress.Pop3ServerIncoming));
 			_textLimits.Set<EmailAddress>(textParams,nameof(EmailAddress.QueryString));
 			Lan.F(this);
-			_emailAddress=emailAddress;
+			_emailAddress=emailAddress.Clone();//what is typed and not saved stays out of the list behind
+			_emailAddressOld=emailAddress.Clone();
 			_authenticationType=emailAddress.AuthenticationType;
 			List<long> listDefaultAddressNums=new List<long>();
 			listDefaultAddressNums.Add(PrefC.GetLong(PrefName.EmailNotifyAddressNum));
@@ -582,7 +588,7 @@ namespace OpenPmsDental{
 			}
 			bool isDownloading=oAuthType==OAuthType.Google ? checkDownloadGmail.Checked : checkDownloadMicrosoft.Checked;
 			_authenticationType=oAuthType;
-			if(!SaveAddress()) {
+			if(!SaveAddress(isBeforeSignIn:true)) {
 				return false;
 			}
 			EmailSignInMethod emailSignInMethod=EmailSignInMethod.Browser;
@@ -644,7 +650,17 @@ namespace OpenPmsDental{
 				}
 				return false;
 			}
+			TakeSignedIn(oAuthType,isDownloading,emailSignIn);
+			DataValid.SetInvalid(InvalidType.Email);
+			return true;
+		}
+
+		///<summary>What a completed sign-in changes in the window.</summary>
+		private void TakeSignedIn(OAuthType oAuthType,bool isDownloading,EmailSignIn emailSignIn) {
 			if(isDownloading && emailSignIn.ReadAccessGranted==false) {
+				//The OpenPMS API turned the download off, so ticking the box again is a change.
+				_emailAddress.DownloadInbox=false;
+				_emailAddressOld.DownloadInbox=false;
 				MsgBox.Show(this,"Read access was not granted; this address can send but not download mail.");
 				if(oAuthType==OAuthType.Google) {
 					checkDownloadGmail.Checked=false;
@@ -660,8 +676,6 @@ namespace OpenPmsDental{
 			if(!string.IsNullOrWhiteSpace(emailSignIn.SignedInAs) && oAuthType==OAuthType.Microsoft) {
 				textUsername.Text=emailSignIn.SignedInAs;
 			}
-			DataValid.SetInvalid(InvalidType.Email);
-			return true;
 		}
 
 		///<summary>Microsoft's device code: opens the page and shows the code in a message on a thread of its own, so the progress window keeps waiting
@@ -744,10 +758,26 @@ namespace OpenPmsDental{
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>What somebody else changed of the address, in words.</summary>
+		private static string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			switch(name) {
+				case nameof(EmailAddress.ServerPort):
+				case nameof(EmailAddress.ServerPortIncoming):
+					return value?.ToString();
+				case nameof(EmailAddress.UserNum):
+					return value==null ? null : Userods.GetName((long)value);
+				case nameof(EmailAddress.AuthenticationType):
+					string authenticationType=value?.ToString();
+					return authenticationType==nameof(OAuthType.Google) ? "Gmail" : authenticationType==nameof(OAuthType.Microsoft) ? "Microsoft 365" : Lan.g("FormEmailAddressEdit","Password");
+				default:
+					return null;
+			}
+		}
+
 		///<summary>OS-EMAIL: checks and saves the address through the OpenPMS API (createEmailAddress or updateEmailAddress), then a typed password
 		///(setEmailAddressPassword, write-only). The window stays open: Save closes it, a sign-in goes on. Returns false, with the reason shown, if
-		///nothing was saved.</summary>
-		private bool SaveAddress() {
+		///not all of it was saved. isBeforeSignIn: a download that is ticked now waits for the sign-in that grants the read access, which the OpenPMS API asks for; Save stores it.</summary>
+		private bool SaveAddress(bool isBeforeSignIn=false) {
 			if(_textLimits.IsTooLong()) {
 				return false;
 			}
@@ -795,22 +825,41 @@ namespace OpenPmsDental{
 				_emailAddress.DownloadInbox=checkDownloadMicrosoft.Checked;
 				_emailAddress.QueryString=""; //This value is not used by Microsoft OAuth
 			}
+			if(isBeforeSignIn && _emailAddress.EmailAddressNum!=0 && !_emailAddressOld.DownloadInbox && _emailAddressOld.AuthenticationType==_authenticationType) {
+				_emailAddress.DownloadInbox=false;
+			}
 			try {
 				if(_isNew || _emailAddress.EmailAddressNum==0) {
 					EmailAddresses.Insert(_emailAddress);
 					_isNew=false;
 				}
 				else {
-					EmailAddresses.Update(_emailAddress);
+					ChangedElsewhereL.Save(this,() => EmailAddresses.Update(_emailAddress,_emailAddressOld,
+						x => textPassword.Text!="" ? new List<string> { textPassword.Text } : SetupListsL.AskSecrets(x)),GetTextOfStored);//one typed here already isn't asked for
 				}
-				if(_authenticationType==OAuthType.None && textPassword.Text!="") {
-					_emailAddressApi=ApiEmail.GetClient().SetPassword(_emailAddress.EmailAddressNum,textPassword.Text);
-					textPassword.Text="";//Written once; never read back.
-				}
+				SetupListRefusal.CopyColumns(_emailAddress,_emailAddressOld);
+			}
+			catch(ApiConfirmDeclinedException) {//Cancel, where the password was asked for, or No to replacing what somebody else changed
+				SetupListRefusal.CopyColumns(_emailAddressOld,_emailAddress);
+				return false;
 			}
 			catch(ApiException ex) {
+				SetupListRefusal.CopyColumns(_emailAddressOld,_emailAddress);
 				MessageBox.Show(this,ex.GetMessageAfter(Lan.g(this,"The email address was not saved.")));
 				return false;
+			}
+			IsStored=true;
+			if(_authenticationType==OAuthType.None && textPassword.Text!="") {
+				try {
+					ApiEmail.GetClient().SetPassword(_emailAddress.EmailAddressNum,textPassword.Text);
+				}
+				catch(ApiException ex) {
+					MessageBox.Show(this,ex.GetMessageAfter(Lan.g(this,"The email address was saved, but not its password.")));
+					DataValid.SetInvalidAfterRefusal(InvalidType.Email);
+					ReadApiAddress();
+					return false;
+				}
+				textPassword.Text="";//Written once; never read back.
 			}
 			DataValid.SetInvalid(InvalidType.Email);
 			ReadApiAddress();

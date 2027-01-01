@@ -54,7 +54,7 @@ namespace OpenPmsDental {
 				ImageStore.DeleteThumbnailImage(document,PatFolder);
 			}
 			string logText="Document Edited: "+document.FileName+(isInMount ? " within mount "+_mountShowing.Description : "")+" with category "
-				+Defs.GetDef(DefCat.ImageCats,document.DocCategory).ItemName+" "+action;
+				+Defs.GetName(DefCat.ImageCats,document.DocCategory)+" "+action;
 			SecurityLogs.MakeLogEntry(EnumPermType.ImageEdit,PatientCur.PatNum,logText);
 			ImageSignaturePermissions.LogSignedImageEdited(document,action);//24.4
 			return true;

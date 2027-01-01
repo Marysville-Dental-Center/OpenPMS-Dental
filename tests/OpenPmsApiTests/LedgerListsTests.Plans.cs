@@ -188,6 +188,86 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3,listLines.Count(x => x.StartsWith("gridCharges[")),"Two charges and a payment.");
 		}
 
+		///<summary>The guarantor of an old plan can have no chart any more. The window opens with an empty name, as from the database, and the plan can be seen to.</summary>
+		[TestMethod]
+		public void APlanWhoseGuarantorHasNoChart_Opens_WithoutAName() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddOlderPlan();
+			payPlan.Guarantor=owed.PatientCur.PatNum+1000000;
+			ListsPractice.FromDatabase(() => Crud.PayPlanCrud.Update(payPlan));
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi:isApi);
+				if(isApi) {
+					ServePlan(rig,owed.PatientCur,payPlan);
+				}
+				List<string> listMessages=InWindow(() => new FormPayPlan(payPlan),"FormPayPlan_Load",form => {
+					if(isApi) {
+						WaitUntil(() => IsFilled(form),"the window");
+					}
+					Pump();
+					List<string> listLines=AdjustmentEditTests.Describe(form);
+					foreach(string line in new[] { "textPatient=Sampleton, Fay","textNote=A plan" }) {
+						Assert.IsTrue(listLines.Any(x => x.StartsWith(line)),isApi+" "+line+"\n"+string.Join("\n",listLines));
+					}
+				});
+				Assert.AreEqual("",string.Join("\n",listMessages),isApi.ToString());
+			}
+		}
+
+		///<summary>Signed as the old program and the service sign it: with the key of the plan's terms and both names (PayPlans.GetKeyDataForSignature).</summary>
+		private static string SignPlan(PayPlan payPlan) {
+			using SignatureBox signatureBox=new SignatureBox();
+			signatureBox.SetAutoKeyData(ListsPractice.FromDatabase(() => PayPlans.GetKeyDataForSignature(payPlan)));
+			signatureBox.SetPointList(new List<System.Drawing.PointF> { new System.Drawing.PointF(10,10),new System.Drawing.PointF(40,30),new System.Drawing.PointF(0,0),new System.Drawing.PointF(80,15) });
+			return signatureBox.GetSigString();
+		}
+
+		private static bool IsSignatureValid(Form form) {
+			SignatureBoxWrapper signatureBoxWrapper=WindowRig.Get<SignatureBoxWrapper>(form,"signatureBoxWrapper");
+			return signatureBoxWrapper.IsValid && !signatureBoxWrapper.SigIsBlank;
+		}
+
+		///<summary>A signature is valid for the names that the plan had when it was signed. One from before the guarantor's chart went stays as it was shown: valid while the chart is there. One from after it went was
+		///shown as invalid.</summary>
+		[TestMethod]
+		[DataRow(false,false,true,DisplayName="Signed and shown with the guarantor's chart: valid")]
+		[DataRow(false,true,false,DisplayName="Signed with the chart, which went since: not valid, as before")]
+		[DataRow(true,true,true,DisplayName="Signed after the chart went: valid")]
+		public void ThePlansSignature_IsAsFromTheDatabase(bool isGoneWhenSigned,bool isGoneNow,bool isValid) {
+			using Owed owed=new Owed();
+			foreach(bool isDynamic in new[] { false,true }) {
+				PayPlan payPlan=isDynamic ? owed.AddDynamicPlan() : owed.AddOlderPlan();
+				long patNumGone=owed.PatientCur.PatNum+1000000;
+				payPlan.Guarantor=isGoneWhenSigned ? patNumGone : owed.PatientCur.PatNum;
+				payPlan.Signature=SignPlan(payPlan);
+				payPlan.Guarantor=isGoneNow ? patNumGone : owed.PatientCur.PatNum;
+				ListsPractice.FromDatabase(() => Crud.PayPlanCrud.Update(payPlan));
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi:isApi);
+					if(isApi) {
+						ServePlan(rig,owed.PatientCur,payPlan);
+						ServeProcedures(rig,owed);
+						ServeCharges(rig,owed.PatientCur);
+					}
+					string where=(isDynamic ? "dynamic " : "older ")+(isApi ? "API" : "database");
+					if(isDynamic) {
+						InWindow(() => new FormPayPlanDynamic(ListsPractice.FromDatabase(() => PayPlans.GetOne(payPlan.PayPlanNum))),"FormPayPlanDynamic_Load",form => {
+							OpenDynamic(rig,isApi,form);
+							Assert.AreEqual(isValid,IsSignatureValid(form),where);
+						});
+						continue;
+					}
+					InWindow(() => new FormPayPlan(payPlan),"FormPayPlan_Load",form => {
+						if(isApi) {
+							WaitUntil(() => IsFilled(form),"the window");
+						}
+						Pump();
+						Assert.AreEqual(isValid,IsSignatureValid(form),where);
+					});
+				}
+			}
+		}
+
 		[TestMethod]
 		public void AnInsurancePlan_IsTheSameWindow_InOneCall() {
 			using Owed owed=new Owed();

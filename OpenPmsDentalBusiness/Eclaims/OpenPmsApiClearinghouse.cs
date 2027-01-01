@@ -75,11 +75,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const int PollSecondsMin=1;
 		public const int PollSecondsMax=60;
 
-		///<summary>The setup window's line for the connection (design section 6): this computer's API address, or that it has none.</summary>
+		///<summary>The setup window's line for the connection (design section 6): this computer's API address.</summary>
 		public static string GetConnectionText(string address) {
-			if(string.IsNullOrWhiteSpace(address)) {
-				return "This computer has no OpenPMS API connection: set its address in the connection settings tool (OpenPmsDentalDbSettings.exe).";
-			}
 			return "Claims, reports and eligibility go through this computer's OpenPMS API connection ("+address+").";
 		}
 

@@ -121,6 +121,13 @@ namespace SparksToothChart {
 			return tcd;
 		}
 
+		///<summary>The same data, not copied, on a chart of another size: to be read only, and at once.</summary>
+		public ToothChartData WithSize(Size size) {
+			ToothChartData toothChartData=(ToothChartData)MemberwiseClone();
+			toothChartData.SizeControl=size;
+			return toothChartData;
+		}
+
 		///<summary>This gets set whenever the wrapper resizes.  It's the size of the control in screen pixels.</summary>
 		public Size SizeControl {
 			get {
@@ -401,6 +408,14 @@ namespace SparksToothChart {
 			return 1;
 		}*/
 
+
+		///<summary>Whether the chart shows the number, or the primary tooth's letter: the rule of GetToothAtPoint and of the numbers' drawing.</summary>
+		public bool IsNumberShown(string toothId) {
+			if(!Tooth.IsValidDB(toothId) || ListToothGraphics[toothId].HideNumber) {
+				return false;
+			}
+			return !Tooth.IsPrimary(toothId) || ListToothGraphics[Tooth.PriToPerm(toothId)].ShowPrimaryLetter;
+		}
 
 		///<summary>Input is pixel coordinates of control.  Always returns a string, 1 through 32 or A through T.  Primary letters are only returned if that tooth is set as primary.</summary>
 		public string GetToothAtPoint(Point point) {
@@ -1099,9 +1114,12 @@ namespace SparksToothChart {
 			if(siteVal==-1 || siteVal==0) {
 				return new PointF(0,0);
 			}
+			//PERIO-MARKS: beside each other when a site has both, else in its middle.
+			bool isBoth=((BleedingFlags)siteVal & (BleedingFlags.Blood|BleedingFlags.Suppuration))==(BleedingFlags.Blood|BleedingFlags.Suppuration);
+			float xBeside=isBoth ? GetPerioMarkWidth(intTooth,isBoth:true)*.52f : 0;
 			if(isBleeding) {
 				if(((BleedingFlags)siteVal & BleedingFlags.Blood) == BleedingFlags.Blood) {
-					return new PointF(xshift-.3f,yshift);//shift bleeding points slightly to left.
+					return new PointF(xshift-xBeside,yshift);
 				}
 				else {
 					return new PointF(0,0);
@@ -1109,7 +1127,7 @@ namespace SparksToothChart {
 			}
 			else {//suppuration
 				if(((BleedingFlags)siteVal & BleedingFlags.Suppuration) == BleedingFlags.Suppuration) {
-					return new PointF(xshift+.3f,yshift);//shift suppuration points slightly to right.
+					return new PointF(xshift+xBeside,yshift);
 				}
 				else {
 					return new PointF(0,0);
@@ -1117,16 +1135,10 @@ namespace SparksToothChart {
 			}
 		}
 
-		///<summary>Returns a series of points that can be used to create a droplet shape for bleeding and suppuration.  The points form a pentagon with a sixth implied point at 0,0.  Use the points and 0,0 to create 5 triangles.  Coordinates are in mm's.  If the droplet needs to be scaled, that will be done inside this method rather than externally.  The droplet will need to be flipped or rotated about the 0,0 point for use in the mandibular.</summary>
-		public Vertex3f[] GetDropletVertices() {
-			float scale=1f;
-			return new Vertex3f[] {
-				new Vertex3f(0,scale*.89f,0),//top point
-				new Vertex3f(scale*.34f,scale*.049f,0),//upper right
-				new Vertex3f(scale*.21f,scale*-.35f,0),//lower right
-				new Vertex3f(scale*-.21f,scale*-.35f,0),//lower left
-				new Vertex3f(scale*-.34f,scale*.049f,0)//upper left
-			};
+		///<summary>PERIO-MARKS: how wide, in mm, the bleeding or suppuration mark of a site is drawn: as large as the place between this tooth's sites allows, half of it when a site has both.</summary>
+		public float GetPerioMarkWidth(int intTooth,bool isBoth) {
+			float widthSite=Math.Abs(GetXShiftPerioSite(intTooth,PerioSurf.MB));
+			return isBoth ? Math.Min(1.2f,widthSite*.48f) : Math.Min(1.3f,widthSite*.9f);
 		}
 
 		///<summary>Scales given mouse location (mouseX,mouseY) from standard chart size stored in SizeOriginalDrawing to given sizeChart.

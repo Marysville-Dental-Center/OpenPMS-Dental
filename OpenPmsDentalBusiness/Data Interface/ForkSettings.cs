@@ -257,7 +257,7 @@ namespace OpenPmsDentalBusiness {
 				return Api.PreferencesArea.PreferenceSave.CollectProgramSettings(listNew,logPrefix);
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {//The API checks each setting, writes the log line and signals the other computers.
-				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => IsValueKnown(x) ? GetCachedOrDefault(x,null) : null,logPrefix);
+				List<string> listKeysSaved=Api.SetupLists.ProgramSettingsSave.Save(listNew,x => IsValueKnown(x) && TryGetCached(x,out string? value) ? (true,value) : (false,null),logPrefix);
 				UpdateCache(listNew,listKeysSaved);
 				return listKeysSaved;
 			}

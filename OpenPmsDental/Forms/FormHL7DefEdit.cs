@@ -686,7 +686,7 @@ namespace OpenPmsDental {
 			if(_notShownBoxSftpPassword.IsNotShown) {
 				isPasswordKept=password=="" && !_notShownBoxSftpPassword.IsTakenAway && (HL7DefCur.ModeTx==ModeTxHL7.Sftp || hL7DefOld.ModeTx!=ModeTxHL7.Sftp);
 			}
-			return SetupListsL.TrySave(() => _hL7DefEdit.Save(isPasswordKept ? null : password),HL7DefCur,hL7DefOld);
+			return SetupListsL.TrySave(() => _hL7DefEdit.Save(isPasswordKept ? null : password,SetupListsL.AskSecrets),HL7DefCur,hL7DefOld);
 		}
 
 	}

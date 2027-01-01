@@ -183,20 +183,26 @@ namespace WindowChecksTests.InProc {
 			ExpectModuleShows(ui,checkResult,"Chart, then Account",controlAccount,"gridAccount",1);
 			//On the right beside Family, then back alone
 			GoToModule(ui,EnumModuleType.Family);
-			PostMain(ui,"Account on the right beside Family",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.Account));
-			ExpectModuleShows(ui,checkResult,"Account on the right beside Family",controlAccount,"gridAccount",1);
-			checkResult.AddShot(ui.Shot(MainHwnd(ui),"FB4A-2-account-right.png"),"Account on the right beside Family");
-			PostMain(ui,"The right side closed",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.None));
-			GoToModule(ui,EnumModuleType.Account);
-			ExpectModuleShows(ui,checkResult,"The right side closed, then Account",controlAccount,"gridAccount",1);
-			//Account's button while it is on the right beside Family: it moves to the left
-			GoToModule(ui,EnumModuleType.Family);
-			PostMain(ui,"Account on the right beside Family again",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.Account));
-			GoToModule(ui,EnumModuleType.Account);
-			ExpectModuleShows(ui,checkResult,"Account's button while Account is on the right",controlAccount,"gridAccount",1);
-			GoToModule(ui,EnumModuleType.Family);
-			ExpectModuleShows(ui,checkResult,"Family again: its own choice on the right, Account",controlAccount,"gridAccount",1);
-			PostMain(ui,"The right side closed",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.None));
+			string refusal=ui.Invoke(() => (string)Ui.Call(FormMain,"ModuleRight_GetRefusal",EnumModuleType.Account));//a small screen has no room for both
+			if(refusal!="") {
+				checkResult.Note("Account beside Family: "+refusal);
+			}
+			else {
+				PostMain(ui,"Account on the right beside Family",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.Account));
+				ExpectModuleShows(ui,checkResult,"Account on the right beside Family",controlAccount,"gridAccount",1);
+				checkResult.AddShot(ui.Shot(MainHwnd(ui),"FB4A-2-account-right.png"),"Account on the right beside Family");
+				PostMain(ui,"The right side closed",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.None));
+				GoToModule(ui,EnumModuleType.Account);
+				ExpectModuleShows(ui,checkResult,"The right side closed, then Account",controlAccount,"gridAccount",1);
+				//Account's button while it is on the right beside Family: it moves to the left
+				GoToModule(ui,EnumModuleType.Family);
+				PostMain(ui,"Account on the right beside Family again",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.Account));
+				GoToModule(ui,EnumModuleType.Account);
+				ExpectModuleShows(ui,checkResult,"Account's button while Account is on the right",controlAccount,"gridAccount",1);
+				GoToModule(ui,EnumModuleType.Family);
+				ExpectModuleShows(ui,checkResult,"Family again: its own choice on the right, Account",controlAccount,"gridAccount",1);
+				PostMain(ui,"The right side closed",() => Ui.Call(FormMain,"ModuleRight_Choose",EnumModuleType.None));
+			}
 			//In its own window, then put back
 			PostMain(ui,"Account in its own window",() => Ui.Call(FormMain,"ModuleWindows_Open",EnumModuleType.Account,null));
 			ExpectModuleShows(ui,checkResult,"Account in its own window",controlAccount,"gridAccount",1);

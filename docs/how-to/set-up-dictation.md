@@ -6,7 +6,6 @@ microphones and buttons the providers wear. Everything is in **Setup** > **Chart
 
 ## Before you start
 
-- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one the menu item is not shown.
 - The practice has a transcription computer: one computer that runs the transcription service and reports to the OpenPMS API.
 - **Practice** and **Providers' Devices** need the **Security Admin** permission; without it they can only be looked at. Anyone may set
   **This Computer**.

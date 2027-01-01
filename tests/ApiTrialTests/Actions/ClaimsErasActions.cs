@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental;
@@ -91,6 +92,65 @@ namespace ApiTrialTests.Actions {
 				Open(x,form => Press(form,"butAutoProcess_Click"),"");
 				ClaimsPaymentsActions.SayBesides(x);
 				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers: an ERA's payment is entered for a claim that waits, and a transfer's amount is changed",x => {
+				ArrangeEraOfSpread(x,null,false);
+			},x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => {
+					SayPayments(x,form,"Before it is entered");
+					TypePayment(form,Get<GridOD>(form,"gridPayments").ListGridRows.FindIndex(y => ((ClaimProc)y.Tag).ProcNum==x.Keys["filling"] && ((ClaimProc)y.Tag).InsPayAmt==40),"_idxInsPayEst","33");
+				});
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers without a date: an ERA's payment is entered for a claim that waits",x => {
+				ArrangeEraOfSpread(x,null,false);
+				ClaimsPaymentsActions.RemoveDates(x);
+			},x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers without a date: an ERA's payment is entered for a claim that waits, and a transfer's amount is changed",x => {
+				ArrangeEraOfSpread(x,null,false);
+				ClaimsPaymentsActions.RemoveDates(x);
+			},x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => {
+					SayPayments(x,form,"Before it is entered");
+					TypePayment(form,Get<GridOD>(form,"gridPayments").ListGridRows.FindIndex(y => ((ClaimProc)y.Tag).ProcNum==x.Keys["filling"] && ((ClaimProc)y.Tag).InsPayAmt==40),"_idxInsPayEst","33");
+				});
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers without a date: an ERA's payment is entered for a received claim",x => {
+				ArrangeEraOfSpread(x,400,false);
+				ClaimsPaymentsActions.RemoveDates(x);
+			},x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers without a date: an ERA takes back and corrects what was paid",x => {
+				ArrangeEraOfSpread(x,400,true);
+				ClaimsPaymentsActions.RemoveDates(x);
+			},x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails",1));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Transfers without a date: an ERA is processed by one click",x => {
+				ArrangeEraOfSpread(x,400,false);
+				ClaimsPaymentsActions.RemoveDates(x);
+			},x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
 			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
 			#endregion An ERA for a claim whose total payment was spread over its procedures
 			#region A split, and the total payment that the ERA then has for the procedure that left
@@ -194,6 +254,138 @@ namespace ApiTrialTests.Actions {
 				Open(x,form => EtransL.ImportEraClaimData(Get<X835>(form,"_x835"),Get<X835>(form,"_x835").ListClaimsPaid[0],Claims.GetClaim(x.Keys["claim"]),Patients.GetPat(x.Keys["patient"]),
 					ClaimProcs.RefreshForClaim(x.Keys["claim"])));
 			}) { Permission=EnumPermType.InsPayCreate },
+			#region The same line of an ERA is opened a second and a third time, after something was changed
+			new TrialAction("Again: a procedure is split off in the ERA, the payment is entered, and the line is opened and saved once more",ArrangeEra,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => Split(form,1),"");
+				OpenLine(x,"After the split");
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Second opening"));
+				OpenLine(x,"After the second opening");
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Third opening"));
+				OpenLine(x,"After the third opening");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: a procedure is split off and saved at once, and the line is opened and saved once more",ArrangeEra,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => Split(form,1));
+				OpenLine(x,"After the split");
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Second opening"));
+				OpenLine(x,"After the second opening");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: the payment of an ERA's claim is entered, and the line is opened and saved twice more",ArrangeEra,x => {
+				foreach(string when in new[] { "First opening","Second opening","Third opening" }) {
+					On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,when));
+					OpenLine(x,"After it: "+when);
+				}
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: the payment is entered with another amount, and the line is opened once more and given up",ArrangeEra,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => TypePayment(form,0,"_idxInsPayEst","90"));
+				OpenLine(x,"After the first opening");
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Second opening"),"");
+				OpenLine(x,"After the second opening");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: an ERA is processed by one click, and its line is opened and saved",ArrangeEra,x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				SayAllRows(x,"After the click");
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened"));
+				OpenLine(x,"After the opening");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: a claim is detached from an ERA, found again, and its payment is entered",x => {
+				ArrangeEra(x);
+				Attach(x);
+			},x => {
+				Open(x,form => {
+					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
+					Press(form,"butDetachClaim_Click");
+				});
+				SayAllRows(x,"Detached");
+				Open(x,form => {
+					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
+					Press(form,"buttonFindClaimMatch_Click");
+				});
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened"));
+				OpenLine(x,"Entered");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: the payment is entered, the claim is detached and found again, and the line is opened once more",ArrangeEra,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => { });
+				OpenLine(x,"Entered");
+				Open(x,form => {
+					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
+					Press(form,"butDetachClaim_Click");
+				});
+				Open(x,form => {
+					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
+					Press(form,"buttonFindClaimMatch_Click");
+				});
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Second opening"));
+				OpenLine(x,"After the second opening");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: an ERA takes back and corrects what an ERA paid, and its line is opened and saved once more",x => ArrangeLaterEra(x,true,false),x => {
+				foreach((int row,string when) in new[] { (0,"Taken back"),(1,"Corrected"),(1,"Corrected, opened again"),(0,"Taken back, opened again") }) {
+					On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,when));
+					OpenLine(x,"After it: "+when,row);
+				}
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: the check of an ERA is entered, and the ERA is asked for its check once more",ArrangeEraPaid,x => {
+				On(x,nameof(FormClaimPayEdit),form => Type(form,"textNote","From the ERA"));
+				On(x,nameof(FormClaimPayBatch),form => { });
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"After the first");
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"After the second");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: two claims of one ERA are entered, go on one check, and both lines and the check are opened once more",ArrangeEraOfTwoPatients,x => {
+				foreach(int row in new[] { 0,1 }) {
+					On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Claim "+(row+1)));
+					OpenLine(x,"After claim "+(row+1),row);
+				}
+				On(x,nameof(FormClaimPayEdit),form => Type(form,"textNote","For both"));
+				On(x,nameof(FormClaimPayBatch),form => { });
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"On the check");
+				foreach(int row in new[] { 1,0 }) {
+					On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Claim "+(row+1)+" again"));
+					OpenLine(x,"After claim "+(row+1)+" again",row);
+				}
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"After the check once more");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: two claims of one ERA are processed by one click, and each line is opened once more",ArrangeEraOfTwoPatients,x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				SayAllRows(x,"After the click");
+				foreach(int row in new[] { 0,1 }) {
+					On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Claim "+(row+1)));
+					OpenLine(x,"After claim "+(row+1),row);
+				}
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: two claims of one ERA, one is entered and on a check, then the other one is entered and the check is asked for once more",ArrangeEraOfTwoPatients,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => { });
+				OpenLine(x,"After claim 1");
+				On(x,nameof(FormClaimPayEdit),form => { });
+				On(x,nameof(FormClaimPayBatch),form => { });
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"The first one's check");
+				OpenLine(x,"After claim 2",1);
+				Open(x,form => Press(form,"butBatch_Click"),"");
+				SayAllRows(x,"After the check once more");
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Again: somebody who may not enter payments opens the line of a claim of which a procedure was split off",x => {
+				Userod userod=Security.CurUser;
+				Security.CurUser=Userods.GetUserByName(TrialUser.Administrator,false);//the claim was made and sent by somebody else
+				try {
+					ArrangeEra(x);
+				}
+				finally {
+					Security.CurUser=userod;
+				}
+				Attach(x);
+				long claimNum=x.Keys["claim"];
+				Claim claimSplit=Claims.InsertSplitClaim(Claims.GetClaim(claimNum),new List<ClaimProc> { GetRows(claimNum).First(y => y.ProcNum==x.Keys["crown"]) });
+				Etrans835Attaches.Insert(new Etrans835Attach { EtransNum=x.Keys["era"],ClaimNum=claimSplit.ClaimNum,ClpSegmentIndex=GetEra(x).ListClaimsPaid[0].ClpSegmentIndex });
+			},x => {
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				SayAllRows(x,"After it");
+				x.Say("Claims on the ERA",DataCore.GetScalar("SELECT COUNT(*) FROM etrans835attach WHERE EtransNum="+POut.Long(x.Keys["era"])+" AND ClaimNum>0"));
+			}) { User=TrialUser.NoPermission,ChangesNothing="it is only looked at" },
+			#endregion The same line of an ERA is opened a second and a third time, after something was changed
+
 			#region Two ERAs of one file, with one time of import, for one claim
 			new TrialAction("Two ERAs of one file pay one claim, and both are entered",ArrangeTwoEras,x => {
 				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened"));
@@ -244,7 +436,10 @@ namespace ApiTrialTests.Actions {
 				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"To be saved"));
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
 			}) { Permission=EnumPermType.InsPayCreate },
-			new TrialAction("The claim of an ERA gets a custom tracking entry from the ERA's window",ArrangeEra,x => {
+			new TrialAction("The claim of an ERA gets a custom tracking entry from the ERA's window",x => {
+				ClaimsOtherActions.ArrangeUntracked(x);//with the entries that staff choose from
+				AddEra(x,100,500);
+			},x => {
 				On(x,nameof(FormClaimCustomTrackingUpdate),form => ClaimsOtherActions.ChooseTracking(form,"Asked the payer about the denial"));
 				Open(x,form => {
 					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
@@ -274,7 +469,7 @@ namespace ApiTrialTests.Actions {
 				Get<GridOD>(form,"gridClaims").SetSelected(0,true);
 				Press(form,"MenuItemProcessSecondaryClaims_Click");
 			})) { Permission=EnumPermType.InsPayCreate },
-		}.Select(WithChangeBack).ToArray();
+		}.Concat(GetCut()).Select(WithChangeBack).ToArray();
 
 		public static readonly TrialRace[] Races=new[] {
 			new TrialRace("A claim's note is saved while its payment is entered from an ERA",x => {
@@ -301,6 +496,174 @@ namespace ApiTrialTests.Actions {
 				OpenAgain(x);
 			}) { Permission=EnumPermType.InsPayCreate,MeetAt=new[] { "saveClaimEdit","receiveClaimPayment" },SavedBefore="getClaim",TimesAsked=2 },
 		};
+
+		///<summary>The payment is stored and its answer lost, so many times; then Save is pressed as often as the window stays open. After each step what stands in the database is noted beside the result, and what the window said.</summary>
+		private static void SaveLost(TrialContext trialContext,Form form,int times,bool isPressedOn) {
+			PressLost(trialContext,form,"receiveEraClaim",times,isPressedOn,() => Press(form,"butSave_Click"),() => form.DialogResult==DialogResult.OK,() => ClaimsPaymentsActions.GetState(trialContext));
+		}
+
+		///<summary>Of a split, the same: the button is Split Procs, and it is done when the procedure has left the window.</summary>
+		private static void SplitLost(TrialContext trialContext,Form form,int times,bool isPressedOn) {
+			GridOD gridOD=Get<GridOD>(form,"gridPayments");
+			int Find() => gridOD.ListGridRows.FindIndex(x => ((ClaimProc)x.Tag).ProcNum==trialContext.Keys["crown"] && ((ClaimProc)x.Tag).ClaimPaymentNum==0 && IsToSplit((ClaimProc)x.Tag));
+			bool IsToSplit(ClaimProc claimProc) => !gridOD.ListGridRows.Exists(x => ((ClaimProc)x.Tag).ProcNum==claimProc.ProcNum && ((ClaimProc)x.Tag).Status==ClaimProcStatus.Supplemental)
+				|| claimProc.Status==ClaimProcStatus.Supplemental;
+			void TypeSplit() {
+				TypePayment(form,Find(),"_idxInsPayEst","0");
+				TypePayment(form,Find(),"_idxWriteoff","0");
+				TypePayment(form,Find(),"_idxSplit","X");
+			}
+			TypeSplit();
+			PressLost(trialContext,form,"splitEraClaim",times,isPressedOn,() => {
+				if(gridOD.ListGridRows[Find()].Cells[Get<int>(form,"_idxSplit")].Text!="X") {
+					SaveBreaker.Note("the X is gone, and is typed again");
+					TypeSplit();
+				}
+				Press(form,"butSplitProcs_Click");
+			},() => Find()<0,() => GetStateOfAll(trialContext));
+		}
+
+		///<summary>Of all claims of the patient, in their order: also those that were split off, and how many stand on the ERA.</summary>
+		private static string GetStateOfAll(TrialContext trialContext) {
+			string patNum=POut.Long(trialContext.Keys["patient"]);
+			return "claims "+DataCore.GetScalar("SELECT GROUP_CONCAT(c.ClaimStatus,' fee ',c.ClaimFee,' paid ',c.InsPayAmt,' write-off ',c.WriteOff,' [',IFNULL((SELECT GROUP_CONCAT(p.CodeSent,' ',p.Status,' ',p.InsPayAmt ORDER BY p.ClaimProcNum SEPARATOR ', ') "
+				+"FROM claimproc p WHERE p.ClaimNum=c.ClaimNum),''),']' ORDER BY c.ClaimNum SEPARATOR '; ') FROM claim c WHERE c.PatNum="+patNum)
+				+"; on the ERA "+DataCore.GetScalar("SELECT COUNT(*) FROM etrans835attach WHERE ClaimNum>0 AND EtransNum="+POut.Long(trialContext.Keys["era"]));
+		}
+
+		private static void PressLost(TrialContext trialContext,Form form,string operationId,int times,bool isPressedOn,Action Save,Func<bool> isDone,Func<string> getState) {
+			if(!OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.Claims)) {
+				Save();
+				return;
+			}
+			void NoteState(string when) => SaveBreaker.Note(when+": "+(isDone() ? "done, the window " : "NOT done, the window ")+(form.DialogResult==DialogResult.OK ? "is closed" : "is open")+"; "+getState());
+			SaveBreaker.Note("");
+			NoteState("== before");
+			string stateBefore=getState();
+			SaveBreaker.Arm(operationId,SaveBreaker.AFTER_THE_ANSWER,times);
+			try {
+				Save();
+				Thread.Sleep(1000);
+				NoteState("after the lost answer, cut "+SaveBreaker.CountCut+" of "+times);
+				if(SaveBreaker.CountCut!=times || getState()==stateBefore) {
+					trialContext.Say("NOT MET","cut "+SaveBreaker.CountCut+" of "+times);
+				}
+				for(int i=1;isPressedOn && i<=3 && !isDone();i++) {
+					Save();
+					Thread.Sleep(500);
+					NoteState("after press "+i);
+				}
+			}
+			finally {
+				SaveBreaker.End();
+			}
+		}
+
+		///<summary>A further payment of a claim that was received, by hand, and a first one by one click: the connection is cut while it is saved (SaveBreaker).</summary>
+		private static IEnumerable<TrialAction> GetCut() {
+			foreach((int ms,int times,string when) in ClaimsPaymentsActions.GetCuts()) {
+				yield return new TrialAction("Cut, an ERA's further payment: "+when,x => {
+					ClaimsPaymentsActions.ArrangeSpread(x,60,400,240);
+					AddEra(x,100,500);
+				},x => {
+					On(x,nameof(FormEtrans835ClaimPay),form => ClaimsPaymentsActions.SaveCut(x,"receiveEraClaim",ms,times,() => Press(form,"butSave_Click"),() => form.DialogResult!=DialogResult.OK),"");
+					Open(x,form => DoubleClick(form,"gridClaimDetails"));
+					SayRows(x);
+				}) { Permission=EnumPermType.InsPayCreate };
+				yield return new TrialAction("Cut, an ERA for a claim that waits and has transfers: "+when,x => ArrangeEraOfSpread(x,null,false),x => {
+					On(x,nameof(FormEtrans835ClaimPay),form => {
+						ClaimsPaymentsActions.SaveCut(x,"receiveEraClaim",ms,times,() => Press(form,"butSave_Click"),() => form.DialogResult!=DialogResult.OK);
+						for(int i=0;i<2 && form.DialogResult!=DialogResult.OK;i++) {//whoever does what the window says presses the button once more
+							SaveBreaker.Note("still open, "+form.DialogResult+": pressed once more");
+							Press(form,"butSave_Click");
+						}
+						if(form.DialogResult!=DialogResult.OK) {
+							x.Say("Still open",form.DialogResult);
+						}
+					},"");
+					Open(x,form => DoubleClick(form,"gridClaimDetails"));
+					ClaimsPaymentsActions.SayBesides(x);
+					ClaimsPaymentsActions.SayShares(x,"After the ERA");
+				}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator };
+				yield return new TrialAction("Cut, an ERA by one click: "+when,ArrangeEra,x => {
+					Open(x,form => ClaimsPaymentsActions.SaveCut(x,"autoProcessEra",ms,times,() => Press(form,"butAutoProcess_Click"),() => GetRows(x.Keys["claim"]).Exists(y => y.Status==ClaimProcStatus.NotReceived)),"");
+					SayRows(x);
+				}) { Permission=EnumPermType.InsPayCreate };
+			}
+			foreach((string whose,Action<TrialContext> arrange) in new (string,Action<TrialContext>)[] { ("a claim that waits",ArrangeEra),("a claim that waits and has transfers",x => ArrangeEraOfSpread(x,null,false)),
+				("a received claim, which it pays further",x => {
+					ClaimsPaymentsActions.ArrangeSpread(x,60,400,240);
+					AddEra(x,100,500);
+				}) })
+			{
+				foreach((string how,int times,bool isAgreed,bool isPressedOn) in new[] { ("once, and the program tries again",1,true,true),("twice, and somebody says Yes to one more try",2,true,true),
+					("twice, and somebody says No and presses Save again",2,false,true),("twice, and somebody says No, closes the window and opens the ERA again",2,false,false) })
+				{
+					yield return new TrialAction("Lost, an ERA's payment of "+whose+": "+how,arrange,x => {
+						if(!isAgreed) {
+							x.Answers["Try it once more now?"]=DialogResult.No;
+						}
+						On(x,nameof(FormEtrans835ClaimPay),form => SaveLost(x,form,times,isPressedOn),"");
+						Open(x,form => DoubleClick(form,"gridClaimDetails"));
+						SayAllRows(x,"After it");
+						if(!isPressedOn) {
+							On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened again"));
+							OpenLine(x,"After it was opened again");
+						}
+						ClaimsPaymentsActions.SayShares(x,"In the end");
+					}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator };
+				}
+			}
+			foreach((string whose,Action<TrialContext> arrange) in new (string,Action<TrialContext>)[] { ("a claim that waits",ArrangeEra),("a claim that was paid before",x => {
+					ArrangeEra(x);
+					SetPaid(x.Keys["claim"],50,0);
+				}) })
+			{
+				foreach((string how,int times,bool isAgreed,bool isPressedOn) in new[] { ("once",1,true,true),("twice, and somebody says Yes to one more try",2,true,true),
+					("twice, and somebody says No and presses the button again",2,false,true),("twice, and somebody says No, closes the window and opens the ERA again",2,false,false) })
+				{
+					foreach(bool isSplitLost in new[] { true,false }) {
+						yield return new TrialAction("Lost beside a split, "+(isSplitLost ? "the split's own answer" : "the payment's answer after the split")+", "+whose+": "+how,arrange,x => {
+							if(!isAgreed) {
+								x.Answers["Try it once more now?"]=DialogResult.No;
+							}
+							On(x,nameof(FormEtrans835ClaimPay),form => {
+								SplitLost(x,form,isSplitLost ? times : 0,isPressedOn || !isSplitLost);
+								if(!isSplitLost) {
+									SaveLost(x,form,times,isPressedOn);
+								}
+								else if(isPressedOn) {
+									Press(form,"butSave_Click");
+								}
+							},"");
+							Open(x,form => DoubleClick(form,"gridClaimDetails"));
+							SayAllRows(x,"After it");
+							On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Opened again"));
+							OpenLine(x,"After it was opened again");
+							x.Say("In the end",GetStateOfAll(x));
+						}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator };
+					}
+				}
+			}
+			yield return new TrialAction("Old window: an ERA is posted by one click meanwhile, then Save of a claim that is only sent",ArrangeEra,x => {
+				Edit(x,form => {
+					Open(x,formEra => Press(formEra,"butAutoProcess_Click"),"");
+					Type(form,"textNote","Example note");
+					ClaimsPaymentsActions.PressSave(x,form);
+				},"");
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate };
+			yield return new TrialAction("Old window: an ERA's payment is entered by hand meanwhile, then Save of a claim that is only sent",ArrangeEra,x => {
+				Edit(x,form => {
+					On(x,nameof(FormEtrans835ClaimPay),formPay => { });
+					Open(x,formEra => DoubleClick(formEra,"gridClaimDetails"));
+					Type(form,"textNote","Example note");
+					ClaimsPaymentsActions.PressSave(x,form);
+				},"");
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate };
+			yield return ClaimsPaymentsActions.CountLater("Cut, what all ERAs come to two minutes later");
+		}
 
 		///<summary>Edit Claim as whoever was refused opens it again: it must show what is stored now. Closed without a save.</summary>
 		private static void OpenAgain(TrialContext trialContext) {
@@ -425,6 +788,22 @@ namespace ApiTrialTests.Actions {
 			return listSegments.FindIndex(x => x.StartsWith("SE*",StringComparison.Ordinal))-listSegments.FindIndex(x => x.StartsWith("ST*",StringComparison.Ordinal))+1;
 		}
 
+		///<summary>The ERA pays another patient's claim too, with 80 for the filling and 420 for the crown: 1100 on one check.</summary>
+		private static void ArrangeEraOfTwoPatients(TrialContext trialContext) {
+			string[] arrayKeys={ "patient","claim","filling","crown" };
+			ArrangeSent(trialContext);
+			Dictionary<string,long> dictOther=arrayKeys.Where(x => trialContext.Keys.ContainsKey(x)).ToDictionary(x => x,x => trialContext.Keys[x]);
+			DataCore.NonQ("UPDATE claim SET ClaimIdentifier='' WHERE ClaimIdentifier='"+IDENTIFIER+"X'");//of the action before
+			DataCore.NonQ("UPDATE claim SET ClaimIdentifier='"+IDENTIFIER+"X' WHERE ClaimNum="+POut.Long(dictOther["claim"]));
+			ArrangeEra(trialContext);
+			trialContext.Keys["other_patient"]=dictOther["patient"];
+			trialContext.Keys["other_claim"]=dictOther["claim"];
+			string messageOther=GetMessage(Patients.GetPat(dictOther["patient"]),(FILLING,200,80),(CROWN,1200,420));
+			int start=messageOther.IndexOf("~CLP*",StringComparison.Ordinal);
+			string claimOther=messageOther.Substring(start,messageOther.IndexOf("~SE*",StringComparison.Ordinal)-start).Replace("CLP*"+IDENTIFIER+"*","CLP*"+IDENTIFIER+"X*").Replace("EXAMPLECONTROL","EXAMPLECONTROLX");
+			ChangeMessage(trialContext,x => x.Replace("~BPR*I*600*","~BPR*I*1100*").Replace("~SE*"+CountSegments(x)+"*",claimOther+"~SE*"+(CountSegments(x)+claimOther.Count(y => y=='~'))+"*"));
+		}
+
 		private static void ChangeMessage(TrialContext trialContext,Func<string,string> funcChange) {
 			string where=" WHERE EtransMessageTextNum="+POut.Long(trialContext.Keys["era_text"]);
 			string message=DataCore.GetScalar("SELECT MessageText FROM etransmessagetext"+where);
@@ -517,6 +896,32 @@ namespace ApiTrialTests.Actions {
 			Show(trialContext,formEtrans835Edit,action,close);
 			SayClaims(trialContext);
 			CheckSums(trialContext);
+		}
+
+		///<summary>A double-click on a claim of the ERA, and then the rows of every claim of the patient.</summary>
+		private static void OpenLine(TrialContext trialContext,string when,int row=0) {
+			Open(trialContext,form => DoubleClick(form,"gridClaimDetails",row));
+			SayAllRows(trialContext,when);
+		}
+
+		///<summary>Every claim of the patient with its rows, also one that was split off, the other patient's of the same ERA, and what the checks come to.</summary>
+		private static void SayAllRows(TrialContext trialContext,string when) {
+			foreach(string key in new[] { "patient","other_patient" }.Where(x => trialContext.Keys.ContainsKey(x))) {
+				string patNum=POut.Long(trialContext.Keys[key]);
+				foreach(System.Data.DataRow row in DataCore.GetTable("SELECT c.ClaimStatus,c.InsPayAmt,p.CodeSent,p.Status,p.InsPayAmt PaidRow,p.WriteOff,p.DedApplied,IF(p.ClaimPaymentNum>0,', on a check','') IsOnCheck,"
+					+"(SELECT COUNT(*) FROM claim q WHERE q.PatNum=c.PatNum AND q.ClaimNum<=c.ClaimNum) Place FROM claim c LEFT JOIN claimproc p ON p.ClaimNum=c.ClaimNum WHERE c.PatNum="+patNum
+					+" ORDER BY c.ClaimNum,p.CodeSent,p.InsPayAmt,p.WriteOff").Rows)
+				{
+					trialContext.Say(when,key+" claim "+row["Place"]+" "+row["ClaimStatus"]+" paid "+row["InsPayAmt"]+"; "+row["CodeSent"]+" status "+row["Status"]+", paid "+row["PaidRow"]+", write-off "+row["WriteOff"]
+						+", deductible "+row["DedApplied"]+row["IsOnCheck"]);
+				}
+			}
+			string patNums=string.Join(",",new[] { "patient","other_patient" }.Where(x => trialContext.Keys.ContainsKey(x)).Select(x => POut.Long(trialContext.Keys[x])));
+			foreach(System.Data.DataRow row in DataCore.GetTable("SELECT c.CheckAmt,c.IsPartial,SUM(p.InsPayAmt) Attached,COUNT(DISTINCT p.ClaimNum) Claims FROM claimpayment c JOIN claimproc p ON p.ClaimPaymentNum=c.ClaimPaymentNum "
+				+"WHERE p.PatNum IN ("+patNums+") GROUP BY c.ClaimPaymentNum ORDER BY c.ClaimPaymentNum").Rows)
+			{
+				trialContext.Say(when,"a check of "+row["CheckAmt"]+", partial "+row["IsPartial"]+", with "+row["Claims"]+" claims that come to "+row["Attached"]);
+			}
 		}
 
 		///<summary>What the lists of ERAs say of both, and the claim's rows.</summary>

@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public static class ApiSetupRecords {
@@ -360,10 +361,15 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 
 		#region HL7 messages
 		///<summary>The note alone: whatever the HL7 service wrote to the message meanwhile (its status) stays.</summary>
-		public static void SetHL7MsgNote(long hL7MsgNum,string note) {
-			Dictionary<string,long> dictPath=SetupListCalls.Path("HL7MsgNum",hL7MsgNum);
-			string eTag=SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.GetHL7Msg) { PathValues=dictPath }).ETag;
-			SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.SetHL7MsgNote) { PathValues=dictPath,IfMatch=eTag,Body=new SetHL7MsgNoteRequest { Note=note } });
+		public static void SetHL7MsgNote(HL7Msg hL7MsgShown,string note) {
+			Dictionary<string,long> dictPath=SetupListCalls.Path("HL7MsgNum",hL7MsgShown.HL7MsgNum);
+			HL7Msg hL7Msg=hL7MsgShown.Copy();
+			hL7Msg.Note=note;
+			HL7Msg ToNote(ApiHL7Msg apiHL7Msg) => new HL7Msg { HL7MsgNum=hL7MsgShown.HL7MsgNum,Note=apiHL7Msg.Note??"" };//the note alone is compared
+			ChangedFields.Save(hL7Msg,hL7MsgShown,"message",ApiOperations.SetHL7MsgNote,x => new JsonObject { [nameof(SetHL7MsgNoteRequest.Note)]=x.Note??"" },() => {
+				ApiResponse<ApiHL7Msg> apiResponse=SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.GetHL7Msg) { PathValues=dictPath });
+				return (ToNote(apiResponse.Value!),apiResponse.ETag);
+			},(body,eTag) => ToNote(SetupListCalls.Send<ApiHL7Msg>(new ApiCall(ApiOperations.SetHL7MsgNote) { PathValues=dictPath,IfMatch=eTag,Body=body }).Value!));
 		}
 		#endregion HL7 messages
 

@@ -59,7 +59,7 @@ namespace LibWebTests {
 		public void ShippedSource_UsesNoInternetExplorerBrowser() {
 			List<string> listFiles=TestPaths.GetShippedFiles(".cs",".xaml");
 			//The scan covers the program, so a folder list that went wrong cannot pass by checking nothing.
-			Assert.IsTrue(listFiles.Any(x => x.EndsWith(@"OpenPmsDental\Forms\FormWiki.cs",StringComparison.OrdinalIgnoreCase)));
+			Assert.IsTrue(listFiles.Any(x => x.EndsWith(@"OpenPmsDental\Forms\FormEmailEdit.cs",StringComparison.OrdinalIgnoreCase)));
 			Assert.IsTrue(listFiles.Any(x => x.EndsWith(@"CodeBase\Controls\ODWebView2.cs",StringComparison.OrdinalIgnoreCase)));
 			Assert.IsTrue(listFiles.Any(x => x.EndsWith(@"WpfControlsOD\Frms\FrmTestAllControls.xaml",StringComparison.OrdinalIgnoreCase)));
 			List<string> listViolations=new List<string>();

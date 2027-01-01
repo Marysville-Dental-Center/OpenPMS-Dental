@@ -78,16 +78,22 @@ namespace OpenPmsDentalBusiness {
 		private const string PROBLEMS_BOTH="Problems: the form says both None and a problem";
 
 		private const string PATIENT_REFUSED="Patient information not imported: ";
+		///<summary>The start of the lines of a save of which nobody can tell what became of it.</summary>
+		private const string PATIENT_UNSURE="Patient information may be missing in the chart: ";
+		private const string HEALTH_UNSURE="Allergies and problems may be missing in the chart: ";
+		private const string UNSURE="the server could not say whether all of it was saved. Compare the chart with the form.";
 
 		///<summary>READS-SETUP: the reasons of logAuditLines, each with the start of its line here, in the order in which the lines stand (EFormImported).</summary>
 		private static IEnumerable<(string reason,string start)> GetReasons() {
 			yield return ("EmailOnOtherChart",GetEmailNotImportedText());
 			yield return ("PatientRefused",PATIENT_REFUSED);
+			yield return ("PatientRefused",PATIENT_UNSURE);
 			yield return ("AllergiesNotStopped",GetAllergiesNotStoppedText());
 			yield return ("ProblemsNotStopped",GetProblemsNotStoppedText());
 			yield return ("AllergiesUnmatched",GetAllergyNotImportedText(""));//the OpenPMS API's line of it is the same (importHealthHistory)
 			yield return ("ProblemsUnmatched",GetProblemNotImportedText(""));
 			yield return ("HealthRefused",GetHealthRefusedText());
+			yield return ("HealthRefused",HEALTH_UNSURE);
 			yield return ("AllergyNames",CHECK_NAME+"allergy \"");
 			yield return ("ProblemNames",CHECK_NAME+"problem \"");
 			yield return ("AllergiesNoneAndNamed",ALLERGIES_BOTH);
@@ -106,6 +112,12 @@ namespace OpenPmsDentalBusiness {
 		private static List<AuditLeftOut> GetLeftOut(List<string> listNotImported,Dictionary<string,int> dictCounts) {
 			return GetReasons().Select(x => new AuditLeftOut { Reason=x.reason,Count=listNotImported.Where(y => y.StartsWith(x.start,StringComparison.Ordinal))
 				.Sum(y => dictCounts.TryGetValue(y,out int count) ? count : 1) }).Where(x => x.Count>0).ToList();
+		}
+
+		///<summary>Whether the next try may still get it through. Beside no answer at all: the first request is still running (the transport sends one again at once when the connection breaks), or somebody else is saving
+		///the record at this moment. Neither is a refusal of what the form says.</summary>
+		private static bool IsToTryAgain(ApiException apiException) {
+			return Api.ImagesArea.ImagesCalls.IsWithoutAnswer(apiException) || apiException.IsRecordBusy || apiException.Code=="idempotency_in_progress";
 		}
 
 		private static bool IsLeftInChart(string line) {
@@ -454,6 +466,13 @@ namespace OpenPmsDentalBusiness {
 		///entry while EFormImportAllergiesAsOther or EFormImportProblemsAsOther is off (ODOPTS), and the names that look almost like another one. Those lines go in the form's EFormImport Audit Trail
 		///entry, apart from its count of changes, so a skipped entry is never dropped without a trace; the caller shows them to the user.</summary>
 		public static List<string> ImportAutoFields(EForm eForm,out List<string> listNotImported) {
+			return ImportAutoFields(eForm,new EFormAutoImportProgress(),out listNotImported);
+		}
+
+		///<summary>For an import that is tried again: with the same form and the same progress, what an earlier try had done is left out, since somebody may have corrected it in the chart meanwhile. A part whose answer
+		///was lost is what the first try asked for, not what the form and the chart say now: it may be stored since. Throws ApiException when the OpenPMS API didn't answer; what was refused is a line of
+		///listNotImported.</summary>
+		public static List<string> ImportAutoFields(EForm eForm,EFormAutoImportProgress progress,out List<string> listNotImported) {
 			listNotImported=new List<string>();
 			List<string> listChangesAll=new List<string>();
 			List<EFormField> listEFormFields=GetAutoImportFields(eForm);
@@ -472,57 +491,78 @@ namespace OpenPmsDentalBusiness {
 				return listChangesAll;
 			}
 			Patient patient=patientOld.Copy();
-			PatientNote patientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
-			PatientNote patientNoteOld=patientNote.Copy();
-			List<string> listChangesPatient=ApplyPatientFields(listEFormFields,patient,patientNote);
-			//UNIQUE-EMAIL: checked before anything is saved. An address on another patient's chart is left out and reported; the rest is imported.
-			if(PatientEmailRule.KeepEmailIfTaken(patient,patientOld.Email)) {
-				listChangesPatient.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
-				listNotImported.Add(GetEmailNotImportedText());
-			}
 			bool isRouted=!PatientCalls.IsDirect();
-			if(isRouted) {//MA-ROUTE-ROWS: with the referral source, in one save that writes its own lines
-				listChangesAll.AddRange(ImportPatientRouted(eForm,patient,patientOld,patientNote,patientNoteOld,listChangesPatient,
-					FindReferredFrom(patient.PatNum,listEFormFields.Find(x => x.DbLink=="referredFrom")?.ValueString),listNotImported));
+			if(!progress.IsPatientDone && progress.PatientAsked!=null) {
+				List<string> listNotImportedAgain=new List<string>();
+				progress.ListChanges.AddRange(ImportPatientAgain(eForm,progress.PatientAsked,patientOld,listNotImportedAgain));
+				progress.ListNotImported.AddRange(listNotImportedAgain);
+				progress.IsPatientDone=true;
 			}
-			else if(listChangesPatient.Count>0) {
-				Patients.Update(patient,patientOld);
-				PatientNotes.Update(patientNote,patientNoteOld,patient.Guarantor);
-				SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
-				listChangesAll.AddRange(listChangesPatient);
+			if(!progress.IsPatientDone) {
+				PatientNote patientNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
+				PatientNote patientNoteOld=patientNote.Copy();
+				List<string> listNotImportedPatient=new List<string>();
+				List<string> listChangesPatient=ApplyPatientFields(listEFormFields,patient,patientNote);
+				//UNIQUE-EMAIL: checked before anything is saved. An address on another patient's chart is left out and reported; the rest is imported.
+				if(PatientEmailRule.KeepEmailIfTaken(patient,patientOld.Email)) {
+					listChangesPatient.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
+					listNotImportedPatient.Add(GetEmailNotImportedText());
+				}
+				if(isRouted) {//MA-ROUTE-ROWS: with the referral source, in one save that writes its own lines
+					Referral referral=FindReferredFrom(patient.PatNum,listEFormFields.Find(x => x.DbLink=="referredFrom")?.ValueString);
+					progress.PatientAsked=new EFormPatientAsked { Patient=patient,PatientOld=patientOld,PatientNote=patientNote,PatientNoteOld=patientNoteOld,Referral=referral,
+						ListChanges=new List<string>(listChangesPatient),ListNotImported=new List<string>(listNotImportedPatient) };
+					listChangesPatient=ImportPatientRouted(eForm,patient,patientOld,patientNote,patientNoteOld,listChangesPatient,referral,listNotImportedPatient);
+				}
+				else if(listChangesPatient.Count>0) {
+					Patients.Update(patient,patientOld);
+					PatientNotes.Update(patientNote,patientNoteOld,patient.Guarantor);
+					SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesPatient));
+				}
+				progress.ListChanges.AddRange(listChangesPatient);
+				progress.ListNotImported.AddRange(listNotImportedPatient);
+				progress.IsPatientDone=true;
 			}
-			List<string> listNamesToCheck=GetNamesToCheck(eForm,listEFormFields,patient.PatNum);
-			bool isHealthRouted=Api.Clinical.ClinicalCalls.IsOn();
-			if(isHealthRouted) {//MA-ROUTE-CHART: allergies and problems in one save, which writes a line in the security log for each list that changed
-				listChangesAll.AddRange(ImportHealthRouted(eForm,listEFormFields,patient.PatNum,listNotImported));
+			if(!progress.IsHealthDone) {
+				List<string> listNotImportedHealth=new List<string>();
+				List<string> listNamesToCheck=progress.ListNamesToCheck??=GetNamesToCheck(eForm,listEFormFields,patient.PatNum);//of the chart before the import
+				if(Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: allergies and problems in one save, which writes a line in the security log for each list that changed
+					progress.ListChanges.AddRange(ImportHealthRouted(eForm,listEFormFields,patient.PatNum,listNotImportedHealth,progress));
+				}
+				else {
+					List<string> listChangesAllergies=ImportAllergies(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImportedHealth);
+					if(listChangesAllergies.Count>0) {
+						SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesAllergies));
+						progress.ListChanges.AddRange(listChangesAllergies);
+					}
+					List<string> listChangesProblems=ImportProblems(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImportedHealth);
+					if(listChangesProblems.Count>0) {
+						SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesProblems));
+						progress.ListChanges.AddRange(listChangesProblems);
+					}
+				}
+				progress.ListNotImported.AddRange(listNotImportedHealth);
+				progress.ListNotImported.AddRange(listNamesToCheck);
+				progress.IsHealthDone=true;
 			}
-			List<string> listChangesAllergies=isHealthRouted ? new List<string>() : ImportAllergies(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
-			if(listChangesAllergies.Count>0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesAllergies));
-				listChangesAll.AddRange(listChangesAllergies);
-			}
-			List<string> listChangesProblems=isHealthRouted ? new List<string>() : ImportProblems(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImported);
-			if(listChangesProblems.Count>0) {
-				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesProblems));
-				listChangesAll.AddRange(listChangesProblems);
-			}
-			listNotImported.AddRange(listNamesToCheck);
+			listNotImported.AddRange(progress.ListNotImported);
 			AddLeftInChart(eForm,patient.PatNum,listNotImported,dictCounts);
 			EFormField eFormFieldReferral=listEFormFields.Find(x => x.DbLink=="referredFrom");
 			if(eFormFieldReferral!=null && !isRouted) {
 				string changeReferral=ImportReferredFrom(patient.PatNum,eFormFieldReferral.ValueString);
 				if(changeReferral!="") {
 					SecurityLogs.MakeLogEntry(EnumPermType.RefAttachAdd,patient.PatNum,changeReferral+" (auto import from "+strSource+")");
-					listChangesAll.Add(changeReferral);
+					progress.ListChanges.Add(changeReferral);
 				}
 			}
 			//Ins Pick fields (Open Dental 25.2) make pending insurance, never real plans. Each created row logs its own EFormImport entry. A field that
 			//can't be imported (no subscriber ID, conflicting relationship) is left for the manual import, which shows why.
-			List<EFormField> listEFormFieldsInsPick=listEFormFields.FindAll(x => x.FieldType==EnumEFormFieldType.InsPick);
-			if(listEFormFieldsInsPick.Count>0) {
-				List<InsPickImportResult> listInsPickImportResults=ImportInsPickFields(eForm,listEFormFieldsInsPick);
-				listChangesAll.AddRange(listInsPickImportResults.FindAll(x => x.IsCreated).Select(x => x.Description));
+			foreach(EFormField eFormField in listEFormFields.FindAll(x => x.FieldType==EnumEFormFieldType.InsPick && !progress.HashSetInsPicksDone.Contains(x))) {
+				List<InsPickImportResult> listInsPickImportResults=ImportInsPickFields(eForm,new List<EFormField> { eFormField },isThrownWithoutAnswer:true,progress.DictInsPendingsAsked);
+				progress.ListChanges.AddRange(listInsPickImportResults.FindAll(x => x.IsCreated).Select(x => x.Description));
+				progress.HashSetInsPicksDone.Add(eFormField);
 			}
+			listChangesAll.AddRange(progress.ListChanges);
 			LogAutoImport(eForm,strSource,listChangesAll,listNotImported,dictCounts);
 			return listChangesAll;
 		}
@@ -550,20 +590,27 @@ namespace OpenPmsDentalBusiness {
 				() => SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,eForm.PatNum,logText));
 		}
 
-		///<summary>MA-ROUTE-CHART: the allergy and problem fields through the OpenPMS API. A refusal is reported with what was not imported.</summary>
-		private static List<string> ImportHealthRouted(EForm eForm,List<EFormField> listEFormFields,long patNum,List<string> listNotImported) {
+		///<summary>MA-ROUTE-CHART: the allergy and problem fields through the OpenPMS API. A refusal is reported with what was not imported. Throws ApiException when no answer came: the next
+		///try sends the same request with its key, so that what was stored is not added again after somebody took it off the chart. The API itself adds nothing that the patient has.</summary>
+		private static List<string> ImportHealthRouted(EForm eForm,List<EFormField> listEFormFields,long patNum,List<string> listNotImported,EFormAutoImportProgress progress) {
 			try {
-				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
-					eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
-					DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther(),listNotImported));
+				if(progress.HealthAsked==null) {
+					List<string> listLeft=new List<string>();
+					progress.HealthAsked=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
+						eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
+						DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther(),listLeft);
+					progress.ListHealthLeft.AddRange(listLeft);
+				}
+				listNotImported.AddRange(progress.ListHealthLeft);
+				Api.HealthImportResult healthImportResult=Api.Clinical.HealthImports.Import(eForm,patNum,progress.HealthAsked);
 				if(healthImportResult==null) {
 					return new List<string>();
 				}
 				listNotImported.AddRange(healthImportResult.NotImported);
 				return healthImportResult.Changes;
 			}
-			catch(Api.ApiException ex) {
-				listNotImported.Add(GetHealthRefusedText()+" "+ex.Message);
+			catch(Api.ApiException ex) when(!IsToTryAgain(ex)) {
+				listNotImported.Add(ex.IsMaybeSaved ? HEALTH_UNSURE+UNSURE : GetHealthRefusedText()+" "+ex.Message);
 				return new List<string>();
 			}
 		}
@@ -865,7 +912,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>MA-ROUTE-ROWS (docs/specs/api-patients.md, 7.1): the patient's part of an auto import through importPatientForm, which writes its Audit Trail lines. Returns
-		///the changes made. The form is saved already, so a refusal is no error of its save: it is one more line of what was not imported.</summary>
+		///the changes made. The form is saved already, so a refusal is no error of its save: it is one more line of what was not imported. Throws ApiException when no answer came.</summary>
 		public static List<string> ImportPatientRouted(EForm eForm,Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld,
 			List<string> listChangesPatient,Referral referral,List<string> listNotImported)
 		{
@@ -876,9 +923,9 @@ namespace OpenPmsDentalBusiness {
 			try {
 				patientFormImported=PatientImports.ImportForm(patientFormSave);
 			}
-			catch(ApiException ex) {
+			catch(ApiException ex) when(!IsToTryAgain(ex) && ex.Code!=PatientImports.CodeOtherRequest) {//only a try after a lost answer gets that one
 				ApiLog.Write("MA-ROUTE-ROWS: an eForm's auto import was refused: "+ex.ToLogLine());
-				listNotImported.Add(PATIENT_REFUSED+ex.Message);
+				listNotImported.Add(ex.IsMaybeSaved ? PATIENT_UNSURE+UNSURE : PATIENT_REFUSED+ex.Message);
 				return new List<string>();
 			}
 			if(patientFormImported==null) {
@@ -892,6 +939,43 @@ namespace OpenPmsDentalBusiness {
 				listChanges.Add(GetReferredFromText(referral));
 			}
 			return listChanges;
+		}
+
+		///<summary>The patient's part again, whose answer was lost: nobody knows whether the first try is stored. patientNow: as the chart has them now. A field that is neither as it was then nor as the form has it was
+		///entered since, and stays. Without one, the same request goes again with its key: stored, the API only repeats its answer. With one, the rest goes with that key, and an API that knows it says so
+		///(idempotency_mismatch), whatever became of the first one: stored, still running, or cut off as the server stopped. The chart tells which: with the form's values there it is stored, and nothing more is to do.
+		///Otherwise staff are told to look.</summary>
+		private static List<string> ImportPatientAgain(EForm eForm,EFormPatientAsked asked,Patient patientNow,List<string> listNotImported) {
+			PatientNote patientNoteNow=PatientNotes.Refresh(patientNow.PatNum,patientNow.Guarantor);
+			Patient patient=asked.Patient.Copy();
+			PatientNote patientNote=asked.PatientNote.Copy();
+			List<string> listEntered=PatientImports.LeaveEnteredSince(patient,asked.PatientOld,patientNow);
+			listEntered.AddRange(PatientImports.LeaveEnteredSince(patientNote,asked.PatientNoteOld,patientNoteNow));
+			List<string> listChanges=asked.ListChanges.FindAll(x => !listEntered.Exists(y => x.StartsWith(y+" ",StringComparison.Ordinal)));
+			if(listEntered.Count>0) {
+				ApiLog.Write("MA-ROUTE-FORMS: entered in the chart since eForm "+eForm.EFormNum+" was saved, and left as it is: "+string.Join(", ",listEntered));
+			}
+			listNotImported.AddRange(asked.ListNotImported);
+			try {
+				return ImportPatientRouted(eForm,patient,asked.PatientOld,patientNote,asked.PatientNoteOld,listChanges,asked.Referral,listNotImported);
+			}
+			catch(ApiException ex) when(ex.Code==PatientImports.CodeOtherRequest) {
+				(List<string> listAsAsked,List<string> listAsBefore)=PatientImports.CompareWithChart(patient,asked.PatientOld,patientNow);
+				(List<string> listAsAskedNote,List<string> listAsBeforeNote)=PatientImports.CompareWithChart(patientNote,asked.PatientNoteOld,patientNoteNow);
+				listAsBefore.AddRange(listAsBeforeNote);
+				//These say nothing: an address on another chart is left out, and the user may not see the other two.
+				listAsBefore.RemoveAll(x => x==nameof(Patient.Email) || (x==nameof(Patient.SSN) && patientNow.IsSsnMasked) || (x==nameof(Patient.Birthdate) && !patientNow.IsBirthdateTold));
+				if(listAsAsked.Count+listAsAskedNote.Count==0 || listAsBefore.Count>0) {
+					ApiLog.Write("MA-ROUTE-FORMS: it is not known whether the patient's part of eForm "+eForm.EFormNum+" is stored; as before the import: "+string.Join(", ",listAsBefore));
+					listNotImported.Add(PATIENT_UNSURE+UNSURE);
+					return new List<string>();
+				}
+				if(patient.Email!=asked.PatientOld.Email && patientNow.Email==asked.PatientOld.Email) {//the API left it out: it is on another chart
+					listNotImported.Add(GetEmailNotImportedText());
+					return asked.ListChanges.FindAll(x => !x.StartsWith("Email changed from '",StringComparison.Ordinal));
+				}
+				return asked.ListChanges;
+			}
 		}
 
 		///<summary>The master-list medication that a typed eForm medication name links to on import: an exact name match (ignoring case) among the
@@ -1035,8 +1119,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Imports Ins Pick fields of the form (all of them when listEFormFieldsInsPick is null): inserts the pending rows that GetInsPickImport
-		///works out and logs each one (EFormImport, "Pending insurance created from eForm #N"). Returns one result per field.</summary>
-		public static List<InsPickImportResult> ImportInsPickFields(EForm eForm,List<EFormField> listEFormFieldsInsPick=null) {
+		///works out and logs each one (EFormImport, "Pending insurance created from eForm #N"). Returns one result per field. isThrownWithoutAnswer: throws ApiException when no answer came, for a caller that
+		///tries again: a row that is there by then is found. dictInsPendingsAsked: for such a caller, the rows that its tries before have asked for: the same one goes again with its key, so that one that was stored, and
+		///deleted or made a plan by now, is not made anew.</summary>
+		public static List<InsPickImportResult> ImportInsPickFields(EForm eForm,List<EFormField> listEFormFieldsInsPick=null,bool isThrownWithoutAnswer=false,Dictionary<EFormField,InsPending> dictInsPendingsAsked=null) {
 			List<InsPickImportResult> listResults=new List<InsPickImportResult>();
 			if(listEFormFieldsInsPick==null) {
 				listEFormFieldsInsPick=eForm.ListEFormFields.FindAll(x => x.FieldType==EnumEFormFieldType.InsPick);
@@ -1050,11 +1136,17 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listEFormFieldsInsPick.Count;i++) {
 				List<InsPending> listInsPendingsPat=InsPendings.GetForPat(eForm.PatNum);
 				InsPickImportResult result=GetInsPickImport(eForm,listEFormFieldsInsPick[i],family,listPatPlans,listInsPendingsPat);
+				if(result.InsPending!=null && dictInsPendingsAsked!=null) {
+					if(dictInsPendingsAsked.TryGetValue(listEFormFieldsInsPick[i],out InsPending insPendingAsked)) {
+						result.InsPending=insPendingAsked;
+					}
+					dictInsPendingsAsked[listEFormFieldsInsPick[i]]=result.InsPending;
+				}
 				if(result.InsPending!=null) {
 					try {
 						InsertPending(result.InsPending,eForm,eForm.PatNum,family);
 					}
-					catch(Api.ApiException ex) {//MA-ROUTE-INS: the field stays, for the manual import
+					catch(Api.ApiException ex) when(!isThrownWithoutAnswer || !IsToTryAgain(ex)) {//MA-ROUTE-INS: the field stays, for the manual import
 						Api.ApiLog.Write("MA-ROUTE-INS: the pending insurance of eForm "+InsuranceCalls.ToText(eForm.EFormNum)+" was not saved: "+ex.ToLogLine());
 						result.InsPending=null;
 						result.Error=InsuranceCalls.GetUserText(ex);
@@ -1077,6 +1169,35 @@ namespace OpenPmsDentalBusiness {
 				+" ("+eForm.Description+"): "+InsPendings.GetDescription(insPending,family));
 		}
 		#endregion Ins Pick (Open Dental 25.2)
+	}
+
+	///<summary>What the tries of one form's auto import have done so far (EFormImport.ImportAutoFields). Not thread-safe.</summary>
+	public sealed class EFormAutoImportProgress {
+		///<summary>The patient's fields, with the referral source when it goes through the OpenPMS API.</summary>
+		internal bool IsPatientDone;
+		///<summary>Allergies and problems.</summary>
+		internal bool IsHealthDone;
+		///<summary>What the first try asked for, for the tries after it: its answer may be the only thing that was lost. Null before it.</summary>
+		internal EFormPatientAsked PatientAsked;
+		internal Api.ImportHealthHistoryRequest HealthAsked;
+		internal readonly List<string> ListHealthLeft=new List<string>();
+		internal List<string> ListNamesToCheck;
+		internal readonly Dictionary<EFormField,InsPending> DictInsPendingsAsked=new Dictionary<EFormField,InsPending>();
+		internal readonly HashSet<EFormField> HashSetInsPicksDone=new HashSet<EFormField>();
+		internal readonly List<string> ListChanges=new List<string>();
+		internal readonly List<string> ListNotImported=new List<string>();
+	}
+
+	///<summary>The patient's part of a form's auto import as it was first asked for.</summary>
+	internal sealed class EFormPatientAsked {
+		public Patient Patient;
+		///<summary>As the chart had them before it.</summary>
+		public Patient PatientOld;
+		public PatientNote PatientNote;
+		public PatientNote PatientNoteOld;
+		public Referral Referral;
+		public List<string> ListChanges;
+		public List<string> ListNotImported;
 	}
 
 	///<summary>What importing one Ins Pick field did or would do.</summary>

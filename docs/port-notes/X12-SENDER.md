@@ -110,6 +110,7 @@ P262ClaimsTests 42, NoHqTests 84, MiddleTierMockTests 151.
   133052274) names the practice in NM1 and PER (with PER02); the 270's ISA06 and GS02 carry the practice's TIN; a blank practice title, or a
   short phone and no Default Provider, refuse the 5010 and 4010 batches (and `CanMakeSender`) and show in the claim's Missing Info; the
   preferences are put back afterwards. None of the outputs contains Open Dental Inc's values.
+- **4010 is no longer written** (owner, 2026-12-28; `Eclaims/ClaimFormat4010.cs`): what this note says of `X837_4010` and `x837-4010-dental.txt` was so until then.
 - **Fixtures not re-recorded.** The golden fixtures `x837-5010-dental.txt` and `x837-4010-dental.txt` were recorded with a clearinghouse
   whose Sender TIN is set (991234567, "Golden Synthetic Billing", 5035550199), so they pin the unchanged "Sender TIN set" path and stay
   byte for byte. The practice-sender batches are checked against them with only the four sender lines replaced (the diff, per batch):

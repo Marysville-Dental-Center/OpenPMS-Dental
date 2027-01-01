@@ -1,5 +1,7 @@
 # READS-SETUP: the setup windows and lists, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Which windows under Setup, Lists and the maintenance menus read more than the lists in memory, and what one answer can serve, for the packages RD-7 and RD-1 of [reading through the OpenPMS API](../specs/api-reads.md).
 Nothing is switched on by this note.
 
@@ -300,7 +302,7 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 |---|---|---|
 | Lists, Employees with Edit Employee; Setup Wizard, Employees | payroll number, wireless phone, own e-mail address | `listEmployees`, once at the opening and after each change (`Employees.GetWhole`), under the progress window. Without an answer the reason is shown, and what the window shows stays |
 | Setup Wizard, its list and Providers | tax number | `listProviders` (`Providers.GetWhole`), once for each, under the progress window. Without an answer the list takes their status from the list in memory. One that the user may not see is "(not shown)" and doesn't count as missing |
-| Practice; the Swiss payment slip | the practice's bank number | `listPreferences` (`PreferenceReads`). When it doesn't answer, the box is blank, which keeps the number |
+| Practice; the Swiss payment slip | the practice's bank number | `listPreferences` (`PreferenceReads`). When it doesn't answer, the box is blank, which keeps the number. A changed one is saved with the number that was shown (`ValueOld`), as every setting that is no credential |
 | Preferences, Main Window: Miscellaneous; Server Connections; Report Setup; Edit HL7 Definition; Edit Clearinghouse, DentalXChange; eRx Setup with its clinics | sync code, passwords, keys | not told at all: the box is empty and says "(not shown)" (`NotShownBox`). Blank keeps what is stored, the Delete key in the empty box (for the sync code the button Clear) takes it away, and a value leaves the window only when somebody typed it |
 | Preferences, Enterprise | whether the update password is set | the line, which nobody could change there, is not shown |
 

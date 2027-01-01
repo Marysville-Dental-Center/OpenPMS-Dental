@@ -140,17 +140,31 @@ namespace OpenPmsDental {
 		}
 
 		private void OfferDomainPath() {
-			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to use your current domain as the domain login path?")) {
-				DirectoryEntry directoryEntryRoot = new DirectoryEntry("LDAP://RootDSE");
-				if(directoryEntryRoot.Properties["defaultNamingContext"].Value==null) {
-					MsgBox.Show(this,"Unable to bind to the current domain.");
-					return;
-				}
-				string defaultNamingContext=directoryEntryRoot.Properties["defaultNamingContext"].Value.ToString();
-				textDomainLoginPath.Text="LDAP://"+defaultNamingContext;
-				DirectoryEntry directoryEntryTest=new DirectoryEntry(textDomainLoginPath.Text);
-				_domainObjectGuid=directoryEntryTest.Guid.ToString();
+			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to use your current domain as the domain login path?")) {
+				return;
 			}
+			string ldapPath="";
+			string domainObjectGuid="";
+			string problem="";
+			Cursor=Cursors.WaitCursor;
+			try {
+				IDomainDirectory domainDirectory=DomainLogin.GetDirectory();
+				string defaultNamingContext=domainDirectory.GetDefaultNamingContext();
+				if(!string.IsNullOrWhiteSpace(defaultNamingContext)) {
+					ldapPath="LDAP://"+defaultNamingContext;
+					domainObjectGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//as DomainLogin.CheckPath: Windows throws many kinds on a computer without a domain, or when its server is away
+				problem=ex.Message;
+			}
+			Cursor=Cursors.Default;
+			if(string.IsNullOrWhiteSpace(domainObjectGuid)) {
+				MessageBox.Show((Lan.g(this,"Unable to bind to the current domain.")+"\r\n\r\n"+problem).Trim());
+				return;
+			}
+			textDomainLoginPath.Text=ldapPath;
+			_domainObjectGuid=domainObjectGuid;
 		}
 
 		///<summary>Validation for the domain login path provided. 

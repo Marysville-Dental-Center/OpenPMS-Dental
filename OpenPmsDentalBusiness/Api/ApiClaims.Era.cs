@@ -107,6 +107,12 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=new UpdateEtransNoteRequest { Note=note??"",EraWindowClosed=isEraWindowClosed ? (bool?)true : null } }).ETag;
 		}
 
+		///<summary>The transaction's note as it is stored now, and its ETag.</summary>
+		public static (string note,string eTag) GetEtransNote(long etransNum) {
+			ApiResponse<Etrans> apiResponse=Send<Etrans>(new ApiCall(ApiOperations.GetEtrans) { PathValues=PathEtrans(etransNum) });
+			return (apiResponse.Value?.Note??"",apiResponse.ETag);
+		}
+
 		///<summary>deleteEra with the transaction's ETag: the ERA, its message text unless shared, and its matches. Throws ApiException (409
 		///era_has_received_claims with the program's words).</summary>
 		public static void DeleteEra(long etransNum) {

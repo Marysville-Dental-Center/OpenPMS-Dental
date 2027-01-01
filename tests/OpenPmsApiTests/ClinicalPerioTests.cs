@@ -168,6 +168,40 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "GET /perioexams/31","PUT /perioexams/31/SkippedTeeth" },_kit.TakeRequests());
 		}
 
+		///<summary>The exam with these skipped teeth, in the patient's chart; another note for each, so that it has another ETag.</summary>
+		private void StoreSkipped(params int[] arrayTeeth) {
+			B.PerioExam perioExam=MakeExam();
+			perioExam.Note=string.Join(" ",arrayTeeth);
+			_kit.Store(perioExam);
+			JsonObject jsonObjectExam=MakeWhole(perioExam);
+			jsonObjectExam["SkippedTeeth"]=new JsonArray(arrayTeeth.Select(x => (JsonNode)x).ToArray());
+			jsonObjectExam["ETag"]=FakeSetupListsApi.ETagOf(_kit.Api.Documents["/perioexams/31"]);
+			_kit.Api.Documents["/patients/5/PerioChart"]=new JsonObject { ["PatNum"]=5,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(5) },["CrownTeeth"]=new JsonArray(),["ImplantTeeth"]=new JsonArray(),["MissingTeeth"]=new JsonArray(),["Exams"]=new JsonArray(jsonObjectExam) };
+		}
+
+		///<summary>All skipped teeth of the exam were sent as the window had them: one that somebody else had marked meanwhile was no longer skipped, and one that they had unmarked was again.</summary>
+		[TestMethod]
+		public void SkippedTeeth_OnlyWhatWasChangedHere_IsChanged() {
+			_kit.Api.Serve(ApiOperations.SetPerioExamSkippedTeeth,call => {
+				StoreSkipped(call.Body["ToothNums"]!.AsArray().Select(x => (int)x!).ToArray());
+				return _kit.Api.Documents["/patients/5/PerioChart"]["Exams"]![0]!.DeepClone();
+			},call => "/perioexams/31");
+			StoreSkipped(1,9);//the window has 1 and 16: 9 was marked and 16 unmarked since
+			CollectionAssert.AreEqual(new[] { 5,9 },B.PerioMeasures.ChangeSkipped(31,5,new List<int> { 16,5 },new List<int> { 1,16 }));
+			ClinicalKit.AssertJson("{\"ToothNums\":[5,9]}",_kit.GetBody());
+			CollectionAssert.AreEqual(new[] { "GET /patients/5/PerioChart","PUT /perioexams/31/SkippedTeeth" },_kit.TakeRequests());
+			//Somebody else did the same already
+			CollectionAssert.AreEqual(new[] { 5,9 },B.PerioMeasures.ChangeSkipped(31,5,new List<int> { 5 },new List<int> { 1 }));
+			CollectionAssert.AreEqual(new[] { "GET /patients/5/PerioChart" },_kit.TakeRequests());
+			//Changed between the read and the save
+			_kit.Api.ActionBeforeWrite=() => StoreSkipped(5,9,30);
+			CollectionAssert.AreEqual(new[] { 5,9,12,30 },B.PerioMeasures.ChangeSkipped(31,5,new List<int> { 5,9,12 },new List<int> { 5,9 }));
+			Assert.AreEqual(4,_kit.TakeRequests().Count);
+			//Deleted
+			_kit.Api.Documents["/patients/5/PerioChart"]["Exams"]=new JsonArray();
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.PerioMeasures.ChangeSkipped(31,5,new List<int> { 5 },new List<int>()));
+		}
+
 		[TestMethod]
 		public void TheNote_IsSavedBesideWhatAnotherUserChanged() {
 			B.PerioExam perioExamTheirs=MakeExam();

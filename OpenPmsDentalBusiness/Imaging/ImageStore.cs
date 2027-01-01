@@ -778,8 +778,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>BUGS-IMAGES 6: imports a document the program made (a sheet's or treatment plan's PDF, a merged letter) under a name of its own: funcDescription gives the description for the new document's number, and the file is named after it, with "x" added while the patient's folder has a file of that name. As Import: the row with its name, then the file, then the log line; when the file cannot be saved, or the save is cancelled, the row is deleted again and the reason thrown.</summary>
+		///<param name="dateTimeCreated">For a try that may be repeated: the same at each, by which a copy that the OpenPMS API has already is found and not doubled. Left out: now.</param>
 		public static Document ImportArchive(string pathImportFrom,long docCategory,Patient pat,Func<string,string> funcDescription,string extension=".pdf",
-			DocumentOrigin documentOrigin=DocumentOrigin.None)
+			DocumentOrigin documentOrigin=DocumentOrigin.None,DateTime dateTimeCreated=default(DateTime))
 		{
 			string patFolder="";
 			if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) && !IsFolderOfApi()) {
@@ -787,7 +788,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			Document doc=new Document();
 			doc.ImgType=ImageType.Document;
-			doc.DateCreated=DateTime.Now;
+			doc.DateCreated=dateTimeCreated==default(DateTime) ? DateTime.Now : dateTimeCreated;
 			doc.PatNum=pat.PatNum;
 			doc.DocCategory=docCategory;
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: the API puts its number into its description
@@ -1908,7 +1909,7 @@ namespace OpenPmsDentalBusiness {
 				logMsg+=" "+Lans.g("ContrImages","with description")+" "+descriptDoc;
 			}
 			Def docCat=Defs.GetDef(DefCat.ImageCats,doc.DocCategory);
-			logMsg+=" "+Lans.g("ContrImages","with category")+" "+docCat.ItemName;
+			logMsg+=" "+Lans.g("ContrImages","with category")+" "+docCat?.ItemName;
 			if(userNum==0) {
 				SecurityLogs.MakeLogEntry(perm,doc.PatNum,logMsg,doc.DocNum,secDatePrevious);
 				return;

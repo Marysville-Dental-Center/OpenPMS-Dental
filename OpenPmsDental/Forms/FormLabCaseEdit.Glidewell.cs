@@ -17,11 +17,15 @@ namespace OpenPmsDental {
 		private bool _isGlidewellShown;
 		///<summary>The lab case's products as edited; saved with the lab case (SaveToDb).</summary>
 		private List<LabCaseProduct> _listLabCaseProducts=new List<LabCaseProduct>();
+		///<summary>As they were loaded, or last saved: LOST-CHANGES.</summary>
+		private List<LabCaseProduct> _listLabCaseProductsOld=new List<LabCaseProduct>();
 		private List<GlidewellAcct> _listGlidewellAccts=new List<GlidewellAcct>();
 		///<summary>The lab case's row in glidewellmsg, or null when it was not sent.</summary>
 		private GlidewellMsg _glidewellMsg;
 		///<summary>True once the user picked an account, so a change of provider no longer picks that provider's default.</summary>
 		private bool _isGwAccountPicked;
+		///<summary>The accounts and what was sent are in the database alone: the OpenPMS API does not have them. Without a database the lab case and its products are there, and nothing is sent.</summary>
+		private static bool HasGlidewellRows => !OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn;
 
 		private void LoadGlidewell(Patient patient) {
 			if(!GlidewellProgram.IsEnabled()) {
@@ -30,9 +34,10 @@ namespace OpenPmsDental {
 			}
 			_isGlidewellShown=true;
 			groupGlidewell.Visible=true;
-			_listGlidewellAccts=GlidewellAccts.GetAll();
-			_glidewellMsg=GlidewellMsgs.GetForLabCase(LabCaseCur.LabCaseNum);
+			_listGlidewellAccts=HasGlidewellRows ? GlidewellAccts.GetAll() : new List<GlidewellAcct>();
+			_glidewellMsg=HasGlidewellRows ? GlidewellMsgs.GetForLabCase(LabCaseCur.LabCaseNum) : null;
 			_listLabCaseProducts=_labCaseWindow?.ListLabCaseProducts??LabCaseProducts.GetForLabCase(LabCaseCur.LabCaseNum);
+			_listLabCaseProductsOld=_listLabCaseProducts.ConvertAll(x => x.Copy());
 			comboGwScanner.Items.Clear();
 			comboGwScanner.Items.Add(GlidewellLabCases.VENDOR_NAME_ITERO,GlidewellScanner.ITero);
 			comboGwScanner.Items.Add(GlidewellLabCases.VENDOR_NAME_MEDIT,GlidewellScanner.Medit);
@@ -113,7 +118,11 @@ namespace OpenPmsDental {
 			}
 			butGwSend.Text=Lan.g(this,"Send to Glidewell");
 			labelGwStatus.Text=GlidewellLabCases.GetStatusLine(null);
-			if(_listGlidewellAccts.Count==0) {
+			if(!HasGlidewellRows) {
+				butGwSend.Enabled=false;
+				labelGwStatus.Text=Lan.g(this,"Sending to Glidewell can't be done here yet.");
+			}
+			else if(_listGlidewellAccts.Count==0) {
 				labelGwStatus.Text+="\r\n"+Lan.g(this,"Add the office's Glidewell account in Setup, Program Links, Glidewell lab cases.");
 			}
 			else if(!GlidewellClients.Current.IsAvailable) {
@@ -208,7 +217,12 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,string.Join("\r\n\r\n",listProblems));
 				return;
 			}
+			List<LabCaseProduct> listLabCaseProductsShown=_listLabCaseProducts;
 			if(!SaveToDb()) {
+				return;
+			}
+			if(AppointmentCalls.IsOn() && !LabSaves.IsAsShown(listLabCaseProductsShown,_listLabCaseProducts)) {//never sent without having been seen
+				MsgBox.Show(this,"Somebody else changed the products of this lab case while it was open here. They are shown now. Nothing was sent. Look at them, then send it.");
 				return;
 			}
 			Patient patient=Patients.GetPat(LabCaseCur.PatNum);

@@ -131,12 +131,23 @@ namespace OpenPmsDental {
 				return;
 			}
 			InsurancePaymentData insurancePaymentData=_apiScreenPayment.Shown;
-			_readsNotice!.Release();
-			_claimPayment=insurancePaymentData.CopyPayment();
-			LoadPayment();
-			_isFilled=true;
-			Reads_ShowPayment(insurancePaymentData);
-			if(!HasGridOut()) {
+			void fill() {
+				_readsNotice!.Release();
+				_claimPayment=insurancePaymentData.CopyPayment();
+				LoadPayment();
+				_isFilled=true;
+				Reads_ShowPayment(insurancePaymentData);
+			}
+			if(IsFromClaim && IsNew) {//its Cancel deletes the payment: it is never closed by itself, and stays as it is
+				fill();
+			}
+			else {
+				OpeningWindow.Fill(this,fill,() => {
+					_isFilled=false;
+					_readsNotice!.Hold();
+				});
+			}
+			if(!_isFilled || !HasGridOut()) {
 				return;
 			}
 			_readsNoticeOut=new ReadsNotice(this,gridOut,LayoutManager,Lan.g(this,"The outstanding claims cannot be shown now."));

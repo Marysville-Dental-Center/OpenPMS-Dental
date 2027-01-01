@@ -67,6 +67,10 @@ namespace ImagingDeviceManager.Capture {
 		private TwainCaptureStopReason _stopReasonCurrent;
 		///<summary>RedeliverCap was set TRUE and has not been set FALSE again.</summary>
 		private bool _isRedeliverMaybeSet;
+		///<summary>Watches this worker from outside while its source is open.</summary>
+		private DriverThreadWatch _driverThreadWatch;
+		///<summary>The source answers again after it did not, and the worker has not said so yet.</summary>
+		private volatile bool _isAnsweringAgain;
 		#endregion Fields
 
 		#region Construction and properties
@@ -377,6 +381,7 @@ namespace ImagingDeviceManager.Capture {
 							return command;
 						}
 					}
+					TellIfAnsweringAgain();
 					uint tickMs=(uint)Math.Max(10,_options.TickMilliseconds);
 					NativeMethods.MsgWaitForMultipleObjectsEx(1,arrayHandles,tickMs,NativeMethods.QS_ALLINPUT,NativeMethods.MWMO_INPUTAVAILABLE);
 					while(NativeMethods.PeekMessage(pMsg,IntPtr.Zero,0,0,NativeMethods.PM_REMOVE)) {
@@ -432,6 +437,8 @@ namespace ImagingDeviceManager.Capture {
 			catch(Exception ex) {
 				Log("Closing the source failed: "+ex.Message);
 			}
+			_driverThreadWatch?.Dispose();
+			_driverThreadWatch=null;
 			try {
 				_session?.Dispose();
 			}
@@ -579,6 +586,41 @@ namespace ImagingDeviceManager.Capture {
 			Raise(StatusChanged,status,"StatusChanged");
 		}
 
+		///<summary>What the window says while the driver hangs.</summary>
+		public const string NotAnsweringText="The sensor software does not answer. Do not expose: it may still hold an image. Leave everything open and wait.";
+
+		///<summary>From DriverThreadWatch, on a thread of the thread pool: the worker is stuck in a call to the source, or answers again. That it answers
+		///again is for the worker itself to say, when it next waits: read from here, its state could be older than what it has said meanwhile, and the
+		///window would say "ready" while an image is being received or the source is being stopped.</summary>
+		private void OnIsAnsweringChanged(bool isAnswering) {
+			if(isAnswering) {
+				_isAnsweringAgain=true;
+				Wake();
+				return;
+			}
+			_isAnsweringAgain=false;
+			RaiseIsAnswering(false);
+		}
+
+		///<summary>On the worker, while it waits for a command or an image: tells once that the source answers again, with the state as it is now.</summary>
+		private void TellIfAnsweringAgain() {
+			if(_isAnsweringAgain) {
+				_isAnsweringAgain=false;
+				RaiseIsAnswering(true);
+			}
+		}
+
+		private void RaiseIsAnswering(bool isAnswering) {
+			EnableContext context=_enable;
+			TwainCaptureState state=(TwainCaptureState)_state;
+			Log(isAnswering ? "The source answers again."
+				: "Capture event: the source has not answered for "+_options.NotAnsweringAfter.TotalSeconds.ToStringNetFx("0.#",CultureInfo.InvariantCulture)+" s ("
+					+GetStateText(state)+(context==null ? "" : ", enable "+context.Id)+"). It may still hold an image; nothing is ended.");
+			Raise(StatusChanged,new TwainCaptureStatus { State=state,EnableId=context?.Id??0,Text=isAnswering ? GetStateText(state) : NotAnsweringText,
+				IsSafeDisableInEffect=context!=null && context.IsSafeDisableInEffect,LayoutUnusableText=context?.LayoutUnusableTextRunning,IsAnswering=isAnswering },
+				"StatusChanged");
+		}
+
 		private void SetState(TwainCaptureState state,int enableId) {
 			_state=(int)state;
 			EnableContext context=_enable;
@@ -670,6 +712,7 @@ namespace ImagingDeviceManager.Capture {
 				_productName=_session.SourceName;
 				_session.Settings=_options.ToSessionSettings(_session.SourceName);
 				_hwndWake=_session.ProxyWindowHandle;
+				_driverThreadWatch=new DriverThreadWatch(_hwndWake,_options.NotAnsweringAfter,OnIsAnsweringChanged);
 				_sourceInfo=ReadSourceInfo();
 				ReadSettingsSchema(_sourceInfo);
 				ReadCapabilityLabels(_sourceInfo);
@@ -1069,6 +1112,7 @@ namespace ImagingDeviceManager.Capture {
 				if(isLayoutUnusable && context.LayoutUnusableText==null) {
 					context.LayoutUnusableText=_session.LayoutUnusableText;
 				}
+				context.ErrorText=_session.SizeProblemText??context.ErrorText;
 				Log("Capture event: image not received from \""+_session.SourceName+"\" (enable "+context.Id+"): "+_session.ErrorText);
 				if(isLayoutUnusable && context.IsContinuous && !StopContinuousAfterLayoutUnusable(context)) {
 					return false;
@@ -1103,6 +1147,7 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>Called from the message loop on each of its own wake-ups (WM_APP_WAKE, the tick), never on a message for the source: a command
 		///is waiting, the session is closing, or the session timeout passed.</summary>
 		private bool IsInterruptRequested() {
+			TellIfAnsweringAgain();
 			lock(_lock) {
 				if(_listCommands.Count>0) {
 					return true;
@@ -1325,6 +1370,10 @@ namespace ImagingDeviceManager.Capture {
 				case AcquiredImageKind.Drained: context.CountDrained++; break;
 				default: context.CountNormal++; break;
 			}
+			if(image.IsIncomplete) {
+				Log("Capture event: image "+image.IndexInEnable+" of enable "+context.Id+" is incomplete, "
+					+ImageMissingRows.GetCountText(image.CountRowsMissing,image.Height)+" are missing. It is kept and handed on.");
+			}
 			CheckDisplay(image);
 			bool isClosingAtArrival=_isClosing;
 			TwainCaptureQuarantineContext quarantineContext=QuarantineContext;//Read once: the PatNum and the name of one patient.
@@ -1474,6 +1523,10 @@ namespace ImagingDeviceManager.Capture {
 			}
 			record.ListCaptureFields.Add(new SidecarField("RequestedBits",image.RequestedBits.ToString(CultureInfo.InvariantCulture)));
 			record.ListCaptureFields.Add(new SidecarField("DeliveredAs8BitIn16BitEnable",image.IsDeliveredAs8BitIn16BitEnable ? "1" : "0"));
+			if(image.IsIncomplete) {
+				record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.Incomplete,image.IncompleteText));
+				record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.RowsMissing,image.CountRowsMissing.ToString(CultureInfo.InvariantCulture)));
+			}
 			record.ListCaptureFields.Add(new SidecarField("TransferMechanism",image.TransferMechanism.ToString()));
 			record.ListCaptureFields.Add(new SidecarField("PixelFlavor",image.PixelFlavor.ToString(CultureInfo.InvariantCulture)));
 			record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.PixelType,image.PixelType.ToString(CultureInfo.InvariantCulture)));

@@ -294,7 +294,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			double y=Pad+27*2;
-			double heightBand=ctrlTextBox.BandHeight;
+			double heightBand=ctrlTextBox.GetBandHeight(height-y-4-Pad-ButtonHeight-Pad);//what the band and the timeline share
 			Place(ctrlTextBox,0,y,width,heightBand);
 			if(heightBand>0) {
 				y+=heightBand+4;

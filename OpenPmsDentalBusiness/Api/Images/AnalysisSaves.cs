@@ -2,8 +2,10 @@
 // status in one save, in the image's own pixels. The API puts them where the image is at that moment, also when it was moved or turned since it was sent.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -39,11 +41,35 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
+		///<summary>The image's request as it is now, with its RequestId: the service is asked for its findings by that, and each save names it. What the screen reads of an image has only the status.
+		///Null when the image was never sent, or is gone.</summary>
+		public static PearlRequest? GetRequest(long docNum) {
+			JsonObject answer;
+			try {
+				answer=ImagesCalls.ReadWhole(ApiOperations.GetImageAnalysis,nameof(Document.DocNum),docNum).answer;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+			string? requestId=(string?)answer["RequestId"];
+			if(requestId==null) {
+				return null;
+			}
+			if(!Enum.TryParse((string?)answer["Status"],out EnumPearlStatus pearlStatus)) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetImageAnalysis.OperationId,"Status");
+			}
+			return new PearlRequest { DocNum=docNum,RequestId=requestId,RequestStatus=pearlStatus,DateTSent=ReadTime(answer["DateTSent"]),DateTChecked=ReadTime(answer["DateTChecked"]) };
+		}
+
+		private static DateTime ReadTime(JsonNode? jsonNode) {
+			return DateTimeOffset.TryParse((string?)jsonNode,CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTimeOffset dateTimeOffset) ? PracticeClock.FromApi(dateTimeOffset) : DateTime.MinValue;
+		}
+
 		///<summary>The status as it is now. A request nobody has waited for in 10 minutes is TimedOut, so the image can be sent again after the program that waited was closed.
 		///</summary>
 		public static EnumPearlStatus GetStatus(PearlRequest pearlRequest) {
 			JsonObject answer=ImagesCalls.ReadWhole(ApiOperations.GetImageAnalysis,nameof(Document.DocNum),pearlRequest.DocNum).answer;
-			return System.Enum.TryParse((string?)answer["Status"],out EnumPearlStatus pearlStatus) ? pearlStatus : pearlRequest.RequestStatus;
+			return Enum.TryParse((string?)answer["Status"],out EnumPearlStatus pearlStatus) ? pearlStatus : pearlRequest.RequestStatus;
 		}
 
 		///<summary>The findings and the request; a person's drawings stay.</summary>

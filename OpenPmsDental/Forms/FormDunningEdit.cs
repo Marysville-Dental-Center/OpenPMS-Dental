@@ -13,6 +13,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private Dunning _dunning;
+		///<summary>As the window read it, for its save.</summary>
+		private Dunning _dunningOld;
 
 		///<summary></summary>
 		public FormDunningEdit(Dunning dunning)
@@ -31,6 +33,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDunningEdit_Load(object sender, System.EventArgs e) {
+			_dunningOld=_dunning.Copy();
 			if(PrefC.HasClinicsEnabled) {
 				if(_dunning.ClinicNum==-2) {
 					comboClinics.IsAllSelected=true;
@@ -127,6 +130,17 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>What somebody else stored meanwhile, for the numbers that have a name in this window.</summary>
+		private static string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			return name switch {
+				nameof(Dunning.BillingType) => (long)value==0 ? Lan.g("FormDunningEdit","all") : Defs.GetName(DefCat.BillingTypes,(long)value),
+				nameof(Dunning.AgeAccount) => ((int)value).ToString(),
+				nameof(Dunning.DaysInAdvance) => ((int)value).ToString(),
+				nameof(Dunning.ClinicNum) => (long)value==-2 ? Lan.g("FormDunningEdit","All") : Clinics.GetAbbr((long)value),
+				_ => null,
+			};
+		}
+
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(_textLimits.IsTooLong()) {
 				return;
@@ -164,16 +178,14 @@ namespace OpenPmsDental{
 			if(PrefC.HasClinicsEnabled) {
 				_dunning.ClinicNum=comboClinics.GetClinicNumToStore(_dunning.ClinicNum);
 			}
-			try {
+			//SP-STMT: refused by the OpenPMS API, _dunning is again what the list behind this window shows.
+			if(!SetupListsL.TrySave(() => {
 				if(IsNew){
 					Dunnings.Insert(_dunning);
+					return;
 				}
-				else{
-					Dunnings.Update(_dunning);
-				}
-			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//SP-STMT: the OpenPMS API refused it.
-				MessageBox.Show(this,ex.Message);
+				ChangedElsewhereL.Save(this,() => Dunnings.Update(_dunning,_dunningOld),GetTextOfStored);
+			},_dunning,_dunningOld)) {
 				return;
 			}
 			DialogResult=DialogResult.OK;

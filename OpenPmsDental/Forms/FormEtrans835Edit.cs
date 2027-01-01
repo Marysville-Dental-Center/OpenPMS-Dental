@@ -154,6 +154,7 @@ namespace OpenPmsDental {
 			}
 			textCheckNumOrRefNum.Text=_x835.TransRefNum;
 			textNote.Text=EtransCur.Note;
+			_eraNoteBegun.Take(EtransCur.Note);
 		}
 
 		///<summary>Reads the X12 835 text in the MessageText variable and displays the information from Table 2 (Detail).</summary>
@@ -345,7 +346,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//From this point on claim is not null.
-			bool isMatchKnown=hx835_Claim.StateOfApi?.Claim?.ClaimNum==claim.ClaimNum;
+			bool isMatchKnown=hx835_Claim.ClaimNum==claim.ClaimNum && hx835_Claim.StateOfApi?.Claim?.ClaimNum==claim.ClaimNum;
 			Patient patient=isMatchKnown ? hx835_Claim.StateOfApi.Patient : IsReadThroughApi ? _patientPicked : Patients.GetPat(claim.PatNum);
 			if(patient==null) {
 				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
@@ -367,7 +368,9 @@ namespace OpenPmsDental {
 				List<Hx835_Claim> listHx835_ClaimsOtherNotDetachedSplit=hx835_Claim.GetOtherNotDetachedSplitClaims();
 				for(int i=0;i<listHx835_ClaimsOtherNotDetachedSplit.Count;i++) {
 					Hx835_Claim hx835_ClaimSplit=listHx835_ClaimsOtherNotDetachedSplit[i];
-					if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_ClaimSplit,claim.ClaimNum,isAttachNeeded,_listEtrans835Attaches),
+					//One that is matched with this claim already is not matched again: the claims that were split off from it would lose their place on the ERA.
+					bool isAttachNeededSplit=isAttachNeeded && !(hx835_ClaimSplit.IsAttachedToClaim && hx835_ClaimSplit.ClaimNum==claim.ClaimNum);
+					if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_ClaimSplit,claim.ClaimNum,isAttachNeededSplit,_listEtrans835Attaches),
 						hx835_ClaimSplit,"attachEraClaim"))
 					{
 						FillClaimDetailsFromDb();//CLAIMS-MOVE-12 (F10): stopped at the first refusal; the matches made before it are kept.
@@ -693,10 +696,11 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				return;
 			}
+			string noteBefore=EtransCur.Note;
 			EtransCur.Note=textNote.Text;//update happens in FormClosing
 			Cursor=Cursors.Default;
 			DialogResult=DialogResult.OK;
-			Close();
+			CloseWithNote(noteBefore);
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -725,7 +729,7 @@ namespace OpenPmsDental {
 
 		///<summary>Close, after EtransCur took the note. When the note is another and could not be saved, which was said, the window stays open with it: Save tries again, and the X closes it without the note.</summary>
 		private void CloseWithNote(string noteBefore) {
-			_isNoteToSave=(EtransCur.Note??"")!=(noteBefore??"");
+			_isNoteToSave=_eraNoteBegun.IsChanged(EtransCur.Note);
 			Close();
 			if(_isNoteToSave && !IsDisposed && _formEtrans835Edit!=null) {//it stayed open
 				EtransCur.Note=noteBefore;

@@ -1,7 +1,9 @@
 # READS-PAYMENTS: payments, payment plans, adjustments, repeating charges and cards, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before the windows opened from the Account (piece RD-6 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure)) are built: what Edit Payment, the income transfer, the payment plans, the adjustments, the repeating and recurring charges and the card windows read today, what one answer has to bring in its place, and what is missing in the specification.
-The windows are built since ("The plan of the build" and the pieces below it), and all of it is **switched off**: `ApiRouting.AreasReadInThisBuild` is empty, the database is still read, and the windows look and work as before.
+The windows are built since ("The plan of the build" and the pieces below it), and all of it came with version 1.0. Until then `ApiRouting.AreasReadInThisBuild` was empty and the database was read.
 
 **Compared:** the program at `132de6c95` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. The Account and the insurance payments are in [READS-RD6](READS-RD6.md). The saves, their checks and the rules of the amounts are in [api-ledger.md](../specs/api-ledger.md) (3.19 is the rule of what is owed) and are not repeated.
 
@@ -94,6 +96,7 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
 
 - **The older plan, the plan of insurance and the dynamic plan** are each one question, covered until the answer is there. A save takes the version that is shown and reads nothing before. Save and Delete close the window and ask nothing more; after any other save the plan is read again.
 - **A later answer** brings what others did, for example a payment. Terms that are typed and production that is chosen but not saved stay as they are.
+- **After its own save** the window knows its new production by the numbers in the save's answer, so that the next save goes also when the plan could not be read again in between.
 - **The schedule of a dynamic plan** is the API's for the stored terms. For terms that are not saved the program works it out itself, with its own code and only from the answer (`PayPlanFacts`): it asks nothing while someone types.
 - **Charges that are due** are issued by the API when the plan is opened. When that is not possible, staff are told why and the plan opens with the charges it has.
 - **Select Production** is `getAccountCharges` with `Unattached`, without what the window already has. **Tx Credits** works on the entries of P4. **Select Payment Plan** is `listPayPlanFigures`.

@@ -112,6 +112,23 @@ namespace ImagingCapture.Tests {
 		}
 
 		[TestMethod]
+		public void IncompleteImage_TheListAndTheDetailsSaySo() {
+			Dictionary<string,string> dictFields=RecoveryFiles.SessionFields();
+			dictFields[CaptureSidecarKeys.Incomplete]="This image is incomplete: 40% of it is missing.";
+			dictFields[CaptureSidecarKeys.RowsMissing]="2";
+			_harness.Files.Quarantine(dictFields,_receivedAt);
+			CaptureRecoveryModel model=Model(CaptureRecoveryView.Unassigned);
+			CaptureRecoveryItem item=model.Items.Single();
+			StringAssert.Contains(item.NoteText,"40% of it is missing");
+			model.Select(0);
+			StringAssert.Contains(model.DetailsText,"Incomplete: This image is incomplete: 40% of it is missing.");
+			string error;
+			AcquiredImage image=_harness.Files.Store.ReadImage(item.Entry,out error);
+			Assert.AreEqual("This image is incomplete: 40% of it is missing.",image?.IncompleteText,"Filed later, it says so in the chart. "+error);
+			Assert.AreEqual(2,image.CountRowsMissing);
+		}
+
+		[TestMethod]
 		public void Gray16_ReassignedAsAn8BitCopy_TheNoteAndTheStepsSaySoPlainly() {
 			_harness.Files.Quarantine16(RecoveryFiles.SessionFields(),_receivedAt);//its mount and slot are known
 			_harness.Files.Quarantine16(RecoveryFiles.SessionFields(patNum:0,captureId:"cap-8"),_receivedAt.AddMinutes(1));//no patient

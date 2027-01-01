@@ -380,10 +380,11 @@ namespace M201Tests {
 			//The OpenPMS API clearinghouse (step 2026121401; owner, 2026-12-14) is added to a database that has none, and made the practice's
 			//default dental and eligibility clearinghouse (preference rows, left out below); the clearinghouse table is checked on its own below.
 			//The setting Legacy Open Dental claims (step 2026121651, CLAIMS-MOVE; owner, 2026-12-16) is written off, one row of the program's own
-			//table forksetting. So is the time from which quarterly repeating charges are billed every three months (step 2026122520; owner, 2026-12-25).
+			//table forksetting. So is the time from which quarterly repeating charges are billed every three months (step 2026122520; owner, 2026-12-25),
+			//and that the claims' data is the API's, whoever sends the claims (step 2026123001, THE-SWITCH).
 			//And every user group gets Email Delete (step 2026122701; owner, 2026-12-27), rows of the program's own table forkgrouppermission.
 			List<string> listChanges=_resultOd261.ListChanges.Where(x => !x.StartsWith(prefixSeed26_1) && !IsForkTableCreate(x) && !IsStep26_2Change(x)
-				&& !x.StartsWith("2026121401: ") && !x.StartsWith("2026121651: ") && !x.StartsWith("2026122520: ")
+				&& !x.StartsWith("2026121401: ") && !x.StartsWith("2026121651: ") && !x.StartsWith("2026122520: ") && !x.StartsWith("2026123001: ")
 				&& !x.StartsWith("2026122701: ")).ToList();
 			Assert.AreEqual(0,listChanges.Count,string.Join("\r\n",listChanges));
 			HashSet<string> setDifferences26_2=GetDifferences26_2();

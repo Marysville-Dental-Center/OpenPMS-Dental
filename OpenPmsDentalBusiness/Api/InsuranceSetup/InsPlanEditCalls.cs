@@ -81,6 +81,11 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			nameof(Benefit.TreatArea),nameof(Benefit.ToothRange) };
 
 		#region Save
+		///<summary>Whether the plan is changed for everybody on it, and their estimates and appointments with it: that can take minutes (InsuranceCalls.TimeoutMany), so not on the window's thread.</summary>
+		public static bool IsForMany(InsPlanEditRequest request) {
+			return request.IsForAll || GetWhose(request).key==0;
+		}
+
 		///<summary>Saves it, or throws: ApiPreconditionFailedException when another window or computer changed what this window edits, ApiConfirmDeclinedException
 		///when the user stopped at a question of the API, else ApiException. funcAsk is asked a question the window has not asked yet. Afterwards request.Plan,
 		///Sub and PatPlan are as stored: the plan is the one the subscription is on now.</summary>
@@ -99,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 					body=MakeBody(request,apiResponse.Value!);
 				}
 				jsonObject=InsuranceCalls.Save<JsonObject>(request.Plan,apiOperation,body,"",x => funcAsk(x) ? InsuranceCalls.Yes : null,funcReadETag:() => eTag,
-					signature:signature);
+					timeout:IsForMany(request) ? InsuranceCalls.TimeoutMany : (TimeSpan?)null,signature:signature);
 			}
 			catch(ApiPreconditionFailedException ex) when(ex.Code!=CODE_CHANGED) {
 				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,TextChanged);
@@ -118,12 +123,12 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		}
 
 		///<summary>For request.Plan with IsUnanswered: the request of that Save once more, word for word and with its key, whatever the rows of request have by now. The API answers with what it did, or goes on
-		///from there. Of request only Plan, Sub and PatPlan are looked at: they are as stored afterwards. Throws as Save.</summary>
+		///from there, which can take minutes: not on the window's thread. Of request only Plan, Sub and PatPlan are looked at: they are as stored afterwards. Throws as Save.</summary>
 		public static InsPlanEditResult SaveAgain(InsPlanEditRequest request,Func<ApiQuestion,bool> funcAsk) {
 			ApiOperation apiOperation=ApiOperations.SaveInsPlanEdit;
 			ApiKeptSave apiKeptSave=SetupListCalls.GetSession().KeptSaves.Get(request.Plan)??throw ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,CODE_CHANGED,"",TextChanged);
 			try {
-				return TakeStored(request,InsuranceCalls.SaveKept<JsonObject>(request.Plan,apiOperation,apiKeptSave,x => funcAsk(x) ? InsuranceCalls.Yes : null));
+				return TakeStored(request,InsuranceCalls.SaveKept<JsonObject>(request.Plan,apiOperation,apiKeptSave,x => funcAsk(x) ? InsuranceCalls.Yes : null,InsuranceCalls.TimeoutMany));
 			}
 			catch(ApiPreconditionFailedException ex) {
 				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,TextChanged);

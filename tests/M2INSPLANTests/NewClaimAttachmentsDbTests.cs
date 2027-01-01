@@ -136,15 +136,15 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(2,createClaimDataWrapper.CountClaimsAttachmentsNotRead);
 		}
 
-		///<summary>A computer without the API: the claim is made as before, with nothing to say.</summary>
+		///<summary>A computer without an address of the API: the program does not ask whether there is one, so the claim is made and its attachments count as not read.</summary>
 		[TestMethod]
-		public void NoApi_NothingToSay() {
+		public void NoAddress_TheClaimIsMade_AndItsAttachmentsAreNotRead() {
 			SetAddress(null);
 			(Patient patient,Procedure procedure)=NewCase(hasSecondary:false);
 			CreateClaimDataWrapper? createClaimDataWrapper=null;
 			WindowRig.Run(() => createClaimDataWrapper=ClaimL.CreateClaimFromWrapper(false,GetWrapper(patient,procedure)));
 			Assert.AreEqual(1,createClaimDataWrapper!.CountClaimsCreated);
-			Assert.AreEqual(0,createClaimDataWrapper.CountClaimsAttachmentsNotRead);
+			Assert.AreEqual(1,createClaimDataWrapper.CountClaimsAttachmentsNotRead);
 		}
 
 		private static Claim NewClaim(Patient patient,Procedure procedure) {

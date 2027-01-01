@@ -405,11 +405,19 @@ namespace OpenPmsDental{
 					TellWordFailed(Lan.g(this,"The letter is open in Word, but it could not be saved in the Imaging module:"),letterMerge,ex);
 				}
 			}
+			string fileName="";
 			if(document!=null) {
-				//Open document from the atoz folder.
-				string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
-				string fileName=OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.MakeCopy(document,isReadOnly:true)//Word then says that changes are not kept
-					: ImageStore.GetFilePath(document,patFolder);
+				try {
+					//Open document from the atoz folder.
+					string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+					fileName=OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.MakeCopy(document,isReadOnly:true)//Word then says that changes are not kept
+						: ImageStore.GetFilePath(document,patFolder);
+				}
+				catch(Exception ex) {//the merged letter stays open
+					TellWordFailed(Lan.g(this,"The letter is saved in the Imaging module, but it could not be opened from there. It is open in Word:"),letterMerge,ex);
+				}
+			}
+			if(fileName!="") {
 				if(!FileAtoZ.Exists(fileName)){
 					MsgBox.Show(Lan.g(this,"Error saving file to the Imaging module: ")+" "+document.FileName);
 					return;

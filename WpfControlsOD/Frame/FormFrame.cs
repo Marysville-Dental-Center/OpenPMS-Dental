@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 	//This code was copied from FormODBase, and then stripped down.
 
 	///<summary>This form is the frame around all WPF controls.</summary>
-	public class FormFrame : Form {
+	public class FormFrame : Form,IWindowContent {
 		#region Fields - Public
 		///<summary>Set to true to use traditional MS borders for all forms.</summary>
 		public static bool AreBordersMS;
@@ -229,23 +229,27 @@ namespace OpenPmsDental {
 		}
 
 		#region Closing
-		//Every handler of the closing runs in DataValid.WhileClosing: a list that cannot be read again never keeps the window open.
+		//Every handler of the closing runs in ClosingWindow: with the OpenPMS API away the window can always be left.
 #pragma warning disable WFDEV004//OnClosing and OnClosed raise the events that many windows still use
 		protected override void OnClosing(System.ComponentModel.CancelEventArgs e) {
-			DataValid.WhileClosing(() => base.OnClosing(e));
+			ClosingWindow.Raise(this,e,() => base.OnClosing(e));
 		}
 
 		protected override void OnClosed(EventArgs e) {
-			DataValid.WhileClosing(() => base.OnClosed(e));
+			ClosingWindow.RaiseClosed(this,e,() => base.OnClosed(e));
 		}
 #pragma warning restore WFDEV004
 
 		protected override void OnFormClosing(FormClosingEventArgs e) {
-			DataValid.WhileClosing(() => base.OnFormClosing(e));
+			if(IsDisposed) {//The log-off took it away (FormODBase.DisposeWindow) after its handlers ran. ShowDialog asks once more: one that says no again, or fails as there is no handle, kept it waiting for a window that is gone.
+				e.Cancel=false;
+				return;
+			}
+			ClosingWindow.Raise(this,e,() => base.OnFormClosing(e));
 		}
 
 		protected override void OnFormClosed(FormClosedEventArgs e) {
-			DataValid.WhileClosing(() => base.OnFormClosed(e));
+			ClosingWindow.RaiseClosed(this,e,() => base.OnFormClosed(e));
 		}
 		#endregion Closing
 
@@ -258,6 +262,12 @@ namespace OpenPmsDental {
 			base.OnHandleCreated(e);
 			//UI-3: Windows 11's rounded corners and a Windows-drawn border in the outline colour, by default; FramePainter.ENV_DWM_CORNERS=off turns them off.
 			ApplyDwmFrame();
+		}
+
+		void IWindowContent.DisableContent() {
+			if(ElementHostUI!=null) {
+				ElementHostUI.Enabled=false;//and with it what it hosts
+			}
 		}
 
 		protected override void OnLoad(EventArgs e){
@@ -311,7 +321,7 @@ namespace OpenPmsDental {
 				//panelBorders and ElementHostingUI are laid out in UIManager.LayoutFormBoundsAndFonts()
 			}
 			UIManager_.LayoutFormBoundsAndFonts();
-			base.OnLoad(e);
+			OpeningWindow.Raise(this,false,() => base.OnLoad(e));
 			//The above line is calling Form.OnLoad.
 			//Remember that we are already inside FormFrame.OnLoad override.
 			//The above line causes all FormFrame.Load event handlers to be invoked, like the one over in FrmODBase for example.

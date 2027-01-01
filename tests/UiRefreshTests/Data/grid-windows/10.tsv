@@ -70,12 +70,6 @@ OpenPmsDental.FormUnschedListPatient	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormUpdateHistory	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormUserPrefAdditional	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormWaitingRoom	10	tool	UI-12-10 batch 2
-OpenPmsDental.FormWikiDrafts	10	tool	UI-12-10 batch 2
-OpenPmsDental.TextBoxWiki	10	tool	UI-12-10 batch 2
-OpenPmsDental.FormWikiHistory	10	tool	UI-12-10 batch 2
-OpenPmsDental.FormWikiIncomingLinks	10	tool	UI-12-10 batch 2
-OpenPmsDental.FormWikiListEdit	10	tool	UI-12-10 batch 2
-OpenPmsDental.FormWikiListItemEdit	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormXConnectValidation	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormXWeb	10	tool	UI-12-10 batch 2
 OpenPmsDental.FormXchargeTokenTool	10	tool	UI-12-10 batch 2

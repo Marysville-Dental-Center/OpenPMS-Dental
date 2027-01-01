@@ -133,10 +133,29 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit
 		///removed, the security log). Throws ApiException (409 while an EOB is attached or the payment is on a deposit). isWithEobs: the EOBs of a
-		///payment that this user has just made go with it.</summary>
-		public static void DeleteClaimPayment(long claimPaymentNum,bool isWithEobs=false) {
+		///payment that this user has just made go with it. actionRead: SaveClaimProc.</summary>
+		public static void DeleteClaimPayment(long claimPaymentNum,bool isWithEobs=false,Action<ClaimPayment>? actionRead=null) {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum),
-				IfMatch=GetClaimPaymentETag(claimPaymentNum),Query=isWithEobs ? new[] { new KeyValuePair<string,string>("DeleteEobs","true") } : null });
+				IfMatch=GetClaimPaymentETag(claimPaymentNum,actionRead),Query=isWithEobs ? new[] { new KeyValuePair<string,string>("DeleteEobs","true") } : null });
+		}
+
+		///<summary>deleteClaimPayment's refusal in the program's words (the detail has them).</summary>
+		public const string CodeClaimPaymentDeleteRefused="claimpayment_delete_refused";
+		///<summary>The setting for how long after it was entered a new payment may be deleted together with its EOBs, in hours; the user who entered it may do so until they sign out, also after that.</summary>
+		public const string KeyClaimPaymentCancelHours="Workflow.ClaimPayments.CancelHours";
+
+		///<summary>KeyClaimPaymentCancelHours as it is set now; null when this user or this server does not give it. Never throws ApiException: it is read for a text alone.</summary>
+		public static int? ReadClaimPaymentCancelHours() {
+			try {
+				JsonElement jsonElementValues=Send<SystemSettingValues>(new ApiCall(ApiOperations.GetSettingValues) {
+					Query=new[] { new KeyValuePair<string,string>("Part",ApiSettingsParts.Workflow) } }).Value!.Values;
+				return jsonElementValues.ValueKind==JsonValueKind.Object && jsonElementValues.TryGetProperty(KeyClaimPaymentCancelHours,out JsonElement jsonElement)
+					&& jsonElement.ValueKind==JsonValueKind.Number && jsonElement.TryGetInt32(out int hours) && hours>=0 ? hours : (int?)null;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("The hours for the delete of a new insurance payment could not be read: "+ex.ToLogLine());
+				return null;
+			}
 		}
 
 		///<summary>attachClaimsToClaimPayment with the payment's ETag read now: the claims' received, unattached rows attached as the batch window

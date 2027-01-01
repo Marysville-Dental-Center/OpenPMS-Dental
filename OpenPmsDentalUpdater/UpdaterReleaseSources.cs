@@ -11,9 +11,9 @@ namespace OpenPmsDentalUpdater {
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsApiAskedOverride;
 
-		///<summary>Off in this build: the release that changes over turns it on, together with the program's reading.</summary>
+		///<summary>On in this build, together with the program's reading.</summary>
 		public static bool IsApiAsked {
-			get { return FuncIsApiAskedOverride?.Invoke()??false; }
+			get { return FuncIsApiAskedOverride?.Invoke()??true; }
 		}
 
 		///<summary>The API when it has a release to tell of, or says that there is none. When it has not the operation yet or cannot be reached: the database, where the settings name one. Null: neither.

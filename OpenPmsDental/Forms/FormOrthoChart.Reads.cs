@@ -1,5 +1,5 @@
 // READS-ORTHO, part 1 (docs/port-notes/READS-ORTHO.md, part 9): the Ortho Chart read through the OpenPMS API: one answer when it opens, and one with the lock and with the day that it begins. It follows what is changed
-// anywhere; the rows of whoever holds the chart are not drawn anew once something was typed. Off in this build, where the database answers; the window fills itself by the same code either way.
+// anywhere; the rows of whoever holds the chart are not drawn anew once something was typed. With the area off, the database answers; the window fills itself by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -67,15 +67,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			_orthoChartData=_apiScreen.Shown;
-			_readsNotice!.Release();
-			_isFilled=true;
-			if(_orthoChartData.IsPatientGone(_patStatusAtOpen)) {
-				CloseAsPatientGone();
-				return;
-			}
-			FillLockedInitial();
-			_listOrthoChartRows=_orthoChartData.CopyRows();
-			ShowRows();
+			OpeningWindow.Fill(this,() => {
+				_readsNotice!.Release();
+				_isFilled=true;
+				if(_orthoChartData!.IsPatientGone(_patStatusAtOpen)) {
+					CloseAsPatientGone();
+					return;
+				}
+				FillLockedInitial();
+				_listOrthoChartRows=_orthoChartData.CopyRows();
+				ShowRows();
+			},() => {
+				_isFilled=false;
+				_readsNotice!.Hold();
+			});
 		}
 
 		///<summary>Each later answer: a change made anywhere, and those of this window's own lock and day.</summary>

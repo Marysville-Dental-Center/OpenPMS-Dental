@@ -25,6 +25,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormAllergyEdit_Load(object sender,EventArgs e) {
+			//Half filled, Save would store no reaction, no date and "not active" once an allergy is chosen.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			int allergyIndex=-1;//a definition that no longer exists: nothing selected, so Save asks for one
 			_listAllergyDefs=AllergyDefs.GetListForAllergy(AllergyCur.IsNew ? 0 : AllergyCur.AllergyDefNum);
 			if(_listAllergyDefs.Count<1) {

@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness.VendorDirect {
 		///<summary>Groups of digits, up to three spaces or dashes between two of them.</summary>
 		private static readonly Regex _regexRow=new Regex("[0-9]+(?:"+_separator+"[0-9]+)*",RegexOptions.CultureInvariant,TimeMax);
 		private static readonly Regex _regexDigits=new Regex("[0-9]+",RegexOptions.CultureInvariant,TimeMax);
-		///<summary>The security code after a word for it. The longer code first, each its own pass, as the fork step for older notes does it (2026122420).</summary>
+		///<summary>The security code after a word for it. The longer code first, each its own pass.</summary>
 		private static readonly Regex[] _arrayRegexCodes=new[] { 4,3 }.Select(x => new Regex("(?<![A-Za-z0-9_])((?:cvv2?|cvc2?|cid|security code)[^A-Za-z0-9\\r\\n]{0,5})[0-9]{"+x+"}(?![0-9])",
 			RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeMax)).ToArray();
 		///<summary>The security code of three digits and of four behind a card number and its expiration with a slash (05/30, 5/2030), from the end of the number. A postal code of five may follow it; other

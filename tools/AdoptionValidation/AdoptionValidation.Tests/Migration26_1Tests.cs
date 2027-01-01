@@ -62,16 +62,10 @@ namespace AdoptionValidation.Tests {
 			List<AllowedRule> listRulesPatient=allowed.Rules.Where(x => x.Table=="patient").ToList();
 			Assert.AreEqual("ColumnChanged "+SchemaVerifier.PortalActiveEmailColumn,string.Join(", ",listRulesPatient.Select(x => x.Kind+" "+x.Column)));
 			StringAssert.Contains(listRulesPatient[0].Reason,PatientEmailRule.STEP_LEVEL);
-			//xwebresponse: the note and the token of the X-Web answers that deleted a card, fork step 2026122310's (ANS-LEDGER), checked row by row by adopt.
-			List<AllowedRule> listRulesXWeb=allowed.Rules.Where(x => x.Table==CardTokenPlan.TABLE_XWEBRESPONSE).ToList();
-			Assert.AreEqual("ColumnChanged "+CardTokenPlan.COLUMN_PAYNOTE+", ColumnChanged "+CardTokenPlan.COLUMN_ALIAS,string.Join(", ",listRulesXWeb.Select(x => x.Kind+" "+x.Column)));
-			Assert.IsTrue(listRulesXWeb.All(x => x.Reason.Contains(CardTokenPlan.STEP_LEVEL.ToString())));
-			//The notes and receipts with card data, fork step 2026122420's (MA-ROUTE-LEDGER), checked row by row by adopt; claimpayment.Note's rule is the 26.1 step's too.
-			List<AllowedRule> listRulesNotes=allowed.Rules.Where(x => x.Table=="payment" || x.Table=="creditcard" || x.Table=="payconnectresponseweb").ToList();
-			Assert.AreEqual("payment.PayNote, payment.Receipt, payconnectresponseweb.PayNote, creditcard.Note",string.Join(", ",listRulesNotes.Select(x => x.Table+"."+x.Column)));
-			Assert.IsTrue(listRulesNotes.All(x => x.Kind=="ColumnChanged" && x.Reason.Contains(CardNotePlan.STEP_LEVEL.ToString())));
-			List<string> listColumnsChanged=allowed.Rules.Except(listRulesNotes).Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
-				&& x.Table!=DxcCreditScorePlan.TABLE_PROGRAM && x.Table!=ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY && x.Table!=CardTokenPlan.TABLE_XWEBRESPONSE).Select(x => x.Table+"."+x.Column).ToList();
+			//What was stored stays as it was written (owner, 2026-12-30): no rule for the old hashes of the audit trail, or for the notes of payments and saved cards and their copies.
+			Assert.IsFalse(allowed.Rules.Any(x => AdoptionRowCheck.ArrayTablesLeftAsTheyWere.Contains(x.Table)));
+			List<string> listColumnsChanged=allowed.Rules.Where(x => x.Kind=="ColumnChanged" && x.Table!="displayreport" && x.Table!="patient"
+				&& x.Table!=DxcCreditScorePlan.TABLE_PROGRAM && x.Table!=ProgramPropertyDescPlan.TABLE_PROGRAMPROPERTY).Select(x => x.Table+"."+x.Column).ToList();
 			CollectionAssert.AreEqual(Sorted(Migration26_1Plan.ArrayValueChangingColumns),Sorted(listColumnsChanged));
 			foreach(string item in Migration26_1Plan.ArrayValueChangingColumns) {
 				CollectionAssert.Contains(changes.ListColumnsChanged,item,"The reference changes "+item+".");

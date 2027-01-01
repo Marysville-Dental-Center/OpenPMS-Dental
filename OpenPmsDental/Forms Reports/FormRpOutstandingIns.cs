@@ -503,7 +503,7 @@ namespace OpenPmsDental {
 			Family fam=Patients.GetFamily(pat.PatNum);
 			PatientWindows patientWindows=BesideProgramWindows.GetMainPatientWindows(out Form formMain);
 			if(patientWindows!=null) {//FB-2d-1 part C: Edit Claim beside the program; the report refills when it closes
-				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,pat,fam,() => { if(!IsDisposed) { FillGrid(listPatNumsSaved:new List<long> { claim.PatNum }); } });
+				BesideProgramWindows.ShowClaimEdit(patientWindows,formMain,claim,pat,fam,isSaved => { if(!IsDisposed) { FillGrid(listPatNumsSaved:new List<long> { claim.PatNum }); } });
 				return;
 			}
 			using FormClaimEdit FormCE=new FormClaimEdit(claim,pat,fam);
@@ -527,7 +527,19 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The list counts a mistyped number of days as blank while somebody types. It isn't printed or exported like that.</summary>
+		private bool AreDaysOldValid() {
+			if(tabControlDate.SelectedTab!=tabDaysOld || (textDaysOldMin.IsValid() && textDaysOldMax.IsValid())) {
+				return true;
+			}
+			MsgBox.Show(this,"Please fix data entry errors first.");
+			return false;
+		}
+
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(!AreDaysOldValid()) {
+				return;
+			}
 			pagesPrinted=0;	
 			headingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.OutstandingInsClaims),PrintoutOrientation.Landscape);
@@ -826,6 +838,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butExport_Click(object sender,System.EventArgs e) {			
+			if(!AreDaysOldValid()) {
+				return;
+			}
 			string fileName=Lan.g(this,"Outstanding Insurance Claims");
 			string filePath=ODFileUtils.CombinePaths(Path.GetTempPath(),fileName);
 			SaveFileDialog saveFileDialog=new SaveFileDialog();

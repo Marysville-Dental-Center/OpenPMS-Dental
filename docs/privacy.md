@@ -9,19 +9,20 @@ installing or operating it.** What that means in practice:
 - The program sends no usage statistics, telemetry, licence checks or update checks to the project, to Open Dental Software or to anyone
   else. The project runs no server the program talks to. Tests check on every run that nothing calls Open Dental's servers
   ([NoHqTests](../NoHqTests/)).
-- Crash reports are text files on the computer (`%LOCALAPPDATA%\OpenPMS-Dental\CrashReports`); nothing uploads them.
+- Crash reports and the program's logs are text files on the computer; nothing uploads them ([where they are, and what is in them](admin/when-a-computer-does-not-connect.md#where-the-program-writes-things-down)).
+  A practice can name a folder of its own for copies of the crash reports, which leave out what could name a patient ([Collect the crash reports](how-to/collect-crash-reports.md)); none is set as shipped.
 
 ## The practice's own systems
 
-The program connects to the systems the practice sets up and names: its database server, its update server (one of its own computers;
-updates never come from the internet), the Middle Tier when used, the OpenPMS API on the practice's own server when an address is set
-([Set up the OpenPMS API](how-to/set-up-the-openpms-api.md)), and its phone system for the softphone.
+The program connects to the systems the practice sets up and names: the OpenPMS API on the practice's own server
+([Set up the OpenPMS API](how-to/set-up-the-openpms-api.md)), its Windows domain when somebody signs in, its update server (one of its own computers;
+updates never come from the internet), and its phone system for the softphone.
 
 ## Integrations, only when the practice turns them on
 
 Every link to an outside service ships turned off: clearinghouses and payers' services, e-prescribing, card and payment processors,
 patient financing, e-mail providers, address checks, postcards and other vendors' services. Its buttons, menus and background work appear
-only after the practice turns it on with its own account. Then the program sends that service what the task needs, straight from the
+only after the practice turns it on with its own account. Then the program, or the practice's OpenPMS API server, sends that service what the task needs, straight from the
 practice's computers to the vendor, and the vendor's own privacy policy applies. Which services to use, and the agreements with them, are
 the practice's decision.
 
@@ -41,6 +42,8 @@ recording that not everyone agreed to is deleted at once and is sent nowhere ([R
   for example). Microsoft's privacy statement covers it.
 - **The setup** downloads Microsoft's Visual C++ installer only when the person installing chooses that (`/PREREQS=download`, or Download
   on the setup's page); otherwise it downloads nothing.
+- **`connect.cmd`,** which connects a computer with the practice's server, downloads the same installer from Microsoft by itself, when
+  the runtime is missing or too old and the file is not in its folder.
 - The program's other libraries ([THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt)) send nothing on their own.
 
 ## The project site and GitHub

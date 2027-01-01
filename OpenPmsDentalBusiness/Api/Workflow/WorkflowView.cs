@@ -14,6 +14,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	///permissions (x-permission names, mapped to EnumPermType by exact name; a name this build does not have allows nothing), a button when its
 	///operation is served and allowed too. The API enforces all of it again.</summary>
 	public sealed class WorkflowAccess {
+		private static readonly ApiOperation[] _arrayOperationsJobs={ ApiOperations.ListWorkflowJobTypes,ApiOperations.ListWorkflowJobs,ApiOperations.GetWorkflowJob };
+		private static readonly ApiOperation[] _arrayOperationsTemplates={ ApiOperations.ListWorkflowTemplates,ApiOperations.GetWorkflowTemplate };
 		private readonly HashSet<string> _hashSetServed;
 		private readonly Func<EnumPermType,bool> _funcIsAuthorized;
 
@@ -57,14 +59,22 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return IsServed(arrayOperations) && arrayOperations.All(IsAllowed);
 		}
 
+		///<summary>The permission that Jobs or Templates needs and the user doesn't have, as staff know it; "" when the tab is shown, or the server doesn't serve it. Where one of several is enough, the first.
+		///</summary>
+		public string GetPermissionMissing(WorkflowTab workflowTab) {
+			ApiOperation[] arrayOperations=workflowTab==WorkflowTab.Jobs ? _arrayOperationsJobs : workflowTab==WorkflowTab.Templates ? _arrayOperationsTemplates : Array.Empty<ApiOperation>();
+			ApiOperation? apiOperation=IsServed(arrayOperations) ? arrayOperations.FirstOrDefault(x => !IsAllowed(x)) : null;
+			return apiOperation==null ? "" : ApiTransport.GetPermissionNames(apiOperation.Permission.Split(',')[0]);
+		}
+
 		///<summary>Workflow is offered: the server serves the alerts (ALERTS-ONE: counted in Alerts (n) and listed in the Alerts window for every user).
 		///</summary>
 		public bool IsWorkflowShown { get { return IsServed(ApiOperations.ListWorkflowAlerts); } }
-		public bool IsJobsShown { get { return Can(ApiOperations.ListWorkflowJobTypes,ApiOperations.ListWorkflowJobs,ApiOperations.GetWorkflowJob); } }
+		public bool IsJobsShown { get { return Can(_arrayOperationsJobs); } }
 		public bool CanEditJobs { get { return IsJobsShown && Can(ApiOperations.CreateWorkflowJob,ApiOperations.UpdateWorkflowJob,ApiOperations.DeleteWorkflowJob); } }
 		public bool CanPreviewJobs { get { return IsJobsShown && Can(ApiOperations.PreviewWorkflowJob); } }
 		public bool CanRunJobs { get { return IsJobsShown && Can(ApiOperations.RunWorkflowJob); } }
-		public bool IsTemplatesShown { get { return Can(ApiOperations.ListWorkflowTemplates,ApiOperations.GetWorkflowTemplate); } }
+		public bool IsTemplatesShown { get { return Can(_arrayOperationsTemplates); } }
 		public bool CanEditTemplates { get { return IsTemplatesShown
 			&& Can(ApiOperations.CreateWorkflowTemplate,ApiOperations.UpdateWorkflowTemplate,ApiOperations.DeleteWorkflowTemplate); } }
 		public bool CanPreviewTemplates { get { return IsTemplatesShown && Can(ApiOperations.PreviewWorkflowTemplate); } }
@@ -304,7 +314,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		public static bool CanCancel(WorkflowRun workflowRun) {
-			return workflowRun.State=="Queued" || workflowRun.State=="Running";
+			return !IsEnded(workflowRun);
+		}
+
+		public static bool IsEnded(WorkflowRun workflowRun) {
+			return workflowRun.State!="Queued" && workflowRun.State!="Running";
 		}
 
 		///<summary>A run's items, or a patient's history (withJob: the job's name first).</summary>
@@ -479,6 +493,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(apiException.Code=="run_in_progress") {
 				message+=" A run of this job is in progress: turn the job off or wait for the run to end.";
 			}
+			if(apiException.Code==JobPreviews.CodeUnavailable && apiException.UserDetail!="") {
+				message=message.TrimEnd('.')+". "+apiException.UserDetail;
+			}
 			if(apiException.Code=="job_disabled") {
 				message+=" The job is off: turn it on first.";
 			}
@@ -529,7 +546,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	}
 
 	public enum WorkflowAlertMonitorState {
-		///<summary>No API address on this computer (or no poll yet): nothing is shown.</summary>
+		///<summary>No poll yet: nothing is shown.</summary>
 		Off,
 		///<summary>The server does not serve the workflow alerts: nothing is shown.</summary>
 		NotServed,
@@ -566,7 +583,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The inactivity after which polls stop when neither the alert nor the log-off setting is set.</summary>
 		public static readonly TimeSpan InactiveLimitDefault=TimeSpan.FromMinutes(30);
 		private readonly object _lock=new object();
-		private readonly Func<bool> _funcHasAddress;
 		private readonly Func<ApiSession> _funcGetSession;
 		private readonly ApiETags _apiETags;
 		private readonly Action<string> _actionLog;
@@ -577,10 +593,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		private WorkflowAlertStatus _workflowAlertStatus=new WorkflowAlertStatus(WorkflowAlertMonitorState.Off,0,false,"");
 		private string _logLast="";
 
-		public WorkflowAlertMonitor(Func<bool> funcHasAddress,Func<ApiSession> funcGetSession,ApiETags apiETags,Action<string> actionLog,
+		public WorkflowAlertMonitor(Func<ApiSession> funcGetSession,ApiETags apiETags,Action<string> actionLog,
 			Func<DateTime> funcLastActivity,Func<DateTime> funcNow,TimeSpan timeSpanInactiveLimit)
 		{
-			_funcHasAddress=funcHasAddress;
 			_funcGetSession=funcGetSession;
 			_apiETags=apiETags;
 			_actionLog=actionLog;
@@ -628,9 +643,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>Polls once (on the monitor's thread, never the UI thread) and returns the status. Never throws an ApiException.</summary>
 		public WorkflowAlertStatus Poll() {
 			WorkflowAlertStatus workflowAlertStatus=Status;
-			if(!_funcHasAddress()) {
-				return SetStatus(new WorkflowAlertStatus(WorkflowAlertMonitorState.Off,0,false,""));
-			}
 			if(workflowAlertStatus.State==WorkflowAlertMonitorState.Ended || IsInactive()) {
 				return workflowAlertStatus;
 			}

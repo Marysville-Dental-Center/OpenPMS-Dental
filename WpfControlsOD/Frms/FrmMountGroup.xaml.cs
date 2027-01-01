@@ -277,9 +277,7 @@ namespace OpenPmsDental {
 			groupRequest.GridColumns=GetColumns();
 			groupRequest.DocCategory=defNum;
 			groupRequest.Description=textDescription.Text.Trim();
-			DateTime dateChosen=textDate.Value;
-			DateTime dateImages=MountRegroup.GetGroupDate(_listDocuments);
-			groupRequest.DateCreated=dateChosen.Date==dateImages.Date ? dateImages : dateChosen.Date;
+			groupRequest.DateCreated=MountRegroup.GetGroupDateChosen(_listDocuments,textDate.Value);
 			groupRequest.ListDocumentsBySlot=_listBySlot.Take(listSlots.Count).ToList();
 			groupRequest.ListDocumentsOverflow=_listBySlot.Skip(listSlots.Count).Where(x => x!=null).Select(x => x!).ToList();
 			groupRequest.FuncSizeBitmap=x => _funcSize(x);

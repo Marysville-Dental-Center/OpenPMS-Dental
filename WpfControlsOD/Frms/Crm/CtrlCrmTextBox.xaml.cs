@@ -1,8 +1,9 @@
 // CRM-2: the Send a text band (docs/specs/crm.md, 14.3), at the top of the contact window's History and above the patient's Communication window's
-// timeline: the title row (to and from, the From combo with several texting lines, the templates), the box (Ctrl+Enter sends), the row under it
-// (Picture..., the picture's preview, size and Remove; the counter and Send text), and the last row (the hint, or the band's message or the quiet
-// hours; Asked not to be texted? at its end, with its box in place under the band). A reason a text cannot go takes the place of the box. The band's
-// height does not change with its state, so nothing below it moves. The logic is in OpenPmsDentalBusiness.Api.Comm (CrmTextBand, CrmTextDraft,
+// timeline: the title row (to and from, the From combo with several texting lines, the templates), the box (Ctrl+Enter sends) with Send text and
+// Picture... beside it, and the last row (the hint, or the band's message or the quiet hours; the counter; Asked not to be texted? at its end, with
+// its box in place under the band). A picture has a row between the two, its room taken from the box. A reason a text cannot go takes the place of the
+// box. The box is five or six lines high at the window's smallest size and grows with the window (GetBandHeight); the band's height does not change
+// with its state, so nothing below it moves. The logic is in OpenPmsDentalBusiness.Api.Comm (CrmTextBand, CrmTextDraft,
 // CommTextLength, CrmTextSendResult, CommTextPicture); every call runs off the UI thread. The words, the number and the picture are never logged.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -39,14 +40,24 @@ namespace OpenPmsDental {
 		private const double FieldHeight=23;
 		private const double Pitch=27;
 		private const double ButtonHeight=24;
-		private const double BoxHeight=42;
-		private const double LastRowHeight=34;
+		///<summary>Between the band's rows from the box down, and between the buttons beside the box.</summary>
+		private const double RowGap=4;
+		private const double ReasonHeight=42;
+		private const int LinesBoxTight=5;
+		private const int LinesBoxSmallest=6;
+		private const int LinesBoxMost=12;
+		///<summary>What the list under the band has at least before the box takes a sixth line.</summary>
+		private const double HeightListAtLeast=170;
+		///<summary>The room that the box and the list share from which on the box grows, by a quarter of what is more.</summary>
+		private const double HeightSharedGrows=400;
 		private CrmUi? _crmUi;
 		private CrmTextTarget _crmTextTarget=new CrmTextTarget();
 		private readonly CrmTextDraft _crmTextDraft=new CrmTextDraft();
 		private CommSendCheck? _commSendCheck;
 		private string _quietHours="";
 		private string? _codeRefusedAtSend;
+		///<summary>The server's words of that refusal.</summary>
+		private string _titleRefusedAtSend="";
 		private bool _isQuietRefusedAtSend;
 		private bool _isSending;
 		private bool _isOptOutOpen;
@@ -237,14 +248,32 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The band's height for its parent's layout: the same in every state, more while Asked not to be texted? is open.</summary>
-		public double BandHeight {
-			get {
-				if(!IsShown) {
-					return 0;
-				}
-				return Pitch+BoxHeight+6+ButtonHeight+4+LastRowHeight+(_isOptOutOpen ? 4+Pitch+FieldHeight : 0);
+		///<summary>The band's height for its parent's layout, from the height that the band and the list under it share. The box is six lines high at the
+		///window's usual smallest size (five where the list would be short of room), and takes a quarter of what a larger window has more, up to twelve;
+		///the list takes the rest. The height is the same in every state, and more while Asked not to be texted? is open.</summary>
+		public double GetBandHeight(double heightShared) {
+			if(!IsShown) {
+				return 0;
 			}
+			double heightRows=Pitch+RowGap+FieldHeight;
+			double height=heightShared-heightRows;//for the box and the list
+			double heightLine=HeightOfLine();
+			int lines=LinesBoxSmallest+(int)Math.Max(0,Math.Floor((height-HeightSharedGrows)/4/heightLine));
+			lines=Math.Min(lines,LinesBoxMost);
+			if(height-BoxHeight(lines)<HeightListAtLeast) {
+				lines=LinesBoxTight;
+			}
+			return heightRows+BoxHeight(lines)+(_isOptOutOpen ? HeightOptOut : 0);
+		}
+
+		private const double HeightOptOut=RowGap+Pitch+FieldHeight;
+
+		private double BoxHeight(int lines) {
+			return Math.Ceiling(lines*HeightOfLine())+10;
+		}
+
+		private double HeightOfLine() {
+			return Measure("Ag",labelHint,double.PositiveInfinity).Height;
 		}
 
 		///<summary>Words to start with (a confirmation message, where the replaced patient text window opened with one), unless something is typed.
@@ -279,6 +308,8 @@ namespace OpenPmsDental {
 				IsApiAnswering=crmUi.Session.IsApiAnswering,
 				Check=_commSendCheck,
 				CodeRefusedAtSend=_codeRefusedAtSend,
+				TitleRefusedAtSend=_titleRefusedAtSend,
+				HasTextService=CommFormat.HasTextService(crmUi.LinesLastRead),
 				QuietHours=_quietHours,
 				IsQuietRefusedAtSend=_isQuietRefusedAtSend,
 				HasChart=_crmTextTarget.ChartPatNum>0,
@@ -355,10 +386,11 @@ namespace OpenPmsDental {
 				&& !_crmTextBandState.IsBoxReadOnly;
 		}
 
-		///<summary>The band's rows (14.3), laid out from the grid's numbers.</summary>
+		///<summary>The band's rows (14.3), laid out from the grid's numbers, in the height that the window gave it (GetBandHeight).</summary>
 		private void LayOutBand() {
 			double width=ActualWidth>0 ? ActualWidth : Width;
-			if(double.IsNaN(width) || width<=0) {
+			double height=double.IsNaN(Height) ? ActualHeight : Height;
+			if(double.IsNaN(width) || width<=0 || height<=0) {
 				return;
 			}
 			double widthInner=width-Pad*2;
@@ -386,67 +418,72 @@ namespace OpenPmsDental {
 			else {
 				Place(labelToFrom,x,0,Math.Max(0,Math.Min(widthToFrom,xRight-x)),FieldHeight);
 			}
-			//Row 2: the box, or the reason in its place.
+			//The last row: the hint or the message, the counter, and at its end Asked not to be texted?.
+			bool hasPicture=!isReason && (_crmTextDraft.Picture!=null || _crmTextDraft.IsPicturePreparing);
+			bool isMessage=labelHint.Text!=CommFormat.TextHint;
+			bool hasCounter=!isReason && labelCounter.Text!="";
+			double widthCounter=Math.Ceiling(MeasureText(labelCounter.Text,labelCounter))+8;
+			double widthOptOut=linkOptOut.Visible ? Math.Ceiling(MeasureText(linkOptOut.Text,labelHint))+12 : 0;
+			double widthLast=widthInner-(widthOptOut>0 ? widthOptOut+Pad : 0);
+			bool isCounterBeside=Math.Ceiling(MeasureText(labelHint.Text,labelHint))+8+Pad+widthCounter<=widthLast;
+			//A row between the box and the last one for the picture, and for a counter too long to stand beside the hint or the message (always in quiet
+			//hours, so that nothing moves with the first letter).
+			bool isMiddleRow=hasPicture || (!isReason && ((isMessage && _crmTextBandState.IsQuiet) || (hasCounter && !isCounterBeside)));
+			bool isCounterLast=hasCounter && !isMiddleRow;
+			double heightMiddle=hasPicture ? ButtonHeight : Math.Ceiling(HeightOfLine())+2;
+			double widthHint=Math.Max(0,widthLast-(isCounterLast ? widthCounter+Pad : 0));
+			double heightHint=Math.Max(FieldHeight,Math.Ceiling(Measure(labelHint.Text,labelHint,Math.Max(1,widthHint-4)).Height)+2);
+			double yOptOut=height-(_isOptOutOpen ? HeightOptOut-RowGap : 0);
+			double yLast=yOptOut-(_isOptOutOpen ? RowGap : 0)-heightHint;
+			Place(labelHint,Pad,yLast,widthHint,heightHint);
+			Place(linkOptOut,width-Pad-widthOptOut,yLast,widthOptOut,FieldHeight);
+			double yMiddle=yLast-(hasPicture ? RowGap : 0)-heightMiddle;
+			//The box with Send text and Picture... beside it, or the reason in its place.
 			double y=Pitch;
+			double heightBox=Math.Max(FieldHeight,(isMiddleRow ? yMiddle : yLast)-RowGap-y);
+			butSend.Width=Math.Max(90,Math.Ceiling(MeasureText(butSend.Text.Replace("_",""),labelTitle))+24);
+			double widthBox=Math.Max(80,widthInner-Pad-butSend.Width);
+			labelReason.Visible=isReason;
 			if(isReason) {
 				double widthLink=linkOpenChart.Visible ? Math.Ceiling(MeasureText(linkOpenChart.Text,labelReason))+12 : 0;
-				Place(labelReason,Pad,y,Math.Max(0,widthInner-(widthLink>0 ? widthLink+Pad : 0)),BoxHeight);
+				Place(labelReason,Pad,y,Math.Max(0,widthInner-(widthLink>0 ? widthLink+Pad : 0)),ReasonHeight);
 				Place(linkOpenChart,width-Pad-widthLink,y,widthLink,FieldHeight);
-			}
-			labelReason.Visible=isReason;
-			double yRow=y+BoxHeight+6;
-			if(isReason) {
-				//The words typed before stay readable, to copy (14.3), in the row under the reason.
+				//The words typed before stay readable, to copy (14.3), under the reason.
 				textMessage.Visible=_crmTextDraft.Words!="";
-				Place(textMessage,Pad,yRow,widthInner,ButtonHeight);
+				Place(textMessage,Pad,y+ReasonHeight+RowGap,widthInner,Math.Max(FieldHeight,heightBox-ReasonHeight-RowGap));
 			}
 			else {
 				textMessage.Visible=true;
-				Place(textMessage,Pad,y,widthInner,BoxHeight);
+				Place(textMessage,Pad,y,widthBox,heightBox);
 			}
-			//Row 3: Picture..., the picture, and at the right the counter and Send text.
+			Place(butSend,width-Pad-butSend.Width,y,butSend.Width,ButtonHeight);
+			butPicture.Visible=!isReason && butPicture.Visible;
+			Place(butPicture,width-Pad-butSend.Width,y+ButtonHeight+RowGap,butSend.Width,ButtonHeight);
+			//The picture's row.
 			x=Pad;
-			bool isPictureRow=!isReason;
-			butPicture.Visible=isPictureRow && butPicture.Visible;
-			if(butPicture.Visible) {
-				Place(butPicture,x,yRow,butPicture.Width,ButtonHeight);
-				x+=butPicture.Width+Pad;
-			}
-			bool hasPicture=isPictureRow && (_crmTextDraft.Picture!=null || _crmTextDraft.IsPicturePreparing);
 			pictureBoxPreview.Visible=hasPicture && _crmTextDraft.Picture!=null;
 			labelPicture.Visible=hasPicture;
 			butRemovePicture.Visible=hasPicture;
 			if(pictureBoxPreview.Visible) {
-				Place(pictureBoxPreview,x,yRow,ButtonHeight,ButtonHeight);
+				Place(pictureBoxPreview,x,yMiddle,ButtonHeight,ButtonHeight);
 				x+=ButtonHeight+6;
 			}
 			if(hasPicture) {
 				double widthPicture=Math.Ceiling(MeasureText(labelPicture.Text,labelPicture))+8;
-				Place(labelPicture,x,yRow,widthPicture,ButtonHeight);
+				Place(labelPicture,x,yMiddle,widthPicture,ButtonHeight);
 				x+=widthPicture+6;
-				Place(butRemovePicture,x,yRow,butRemovePicture.Width,ButtonHeight);
+				Place(butRemovePicture,x,yMiddle,butRemovePicture.Width,ButtonHeight);
 				x+=butRemovePicture.Width+Pad;
 			}
-			butSend.Width=Math.Max(90,Math.Ceiling(MeasureText(butSend.Text.Replace("_",""),labelTitle))+24);
-			Place(butSend,width-Pad-butSend.Width,yRow,butSend.Width,ButtonHeight);
-			double widthCounter=Math.Ceiling(MeasureText(labelCounter.Text,labelCounter))+8;
-			double xCounterMin=x;
-			double widthCounterRoom=width-Pad-butSend.Width-Pad-xCounterMin;
-			labelCounter.Visible=isPictureRow && labelCounter.Text!="" && widthCounter<=widthCounterRoom;
-			if(isPictureRow && labelCounter.Text!="" && !labelCounter.Visible) {
-				//Too long for the row (special characters): the counter's words go to the last row.
-				labelHint.Text=labelCounter.Text;
-				labelHint.ColorText=labelCounter.ColorText;
+			//The counter, at the right: under the box in the picture's row, else before Asked not to be texted?.
+			labelCounter.Visible=hasCounter;
+			double xCounterEnd=isMiddleRow ? Pad+widthBox : Pad+widthLast;
+			if(isMiddleRow && x+widthCounter>xCounterEnd) {
+				xCounterEnd=width-Pad;
 			}
-			Place(labelCounter,width-Pad-butSend.Width-Pad-Math.Min(widthCounter,Math.Max(0,widthCounterRoom)),yRow,
-				Math.Min(widthCounter,Math.Max(0,widthCounterRoom)),ButtonHeight);
-			//Row 4: the hint or the message; Asked not to be texted? at its end.
-			double yLast=yRow+ButtonHeight+4;
-			double widthOptOut=linkOptOut.Visible ? Math.Ceiling(MeasureText(linkOptOut.Text,labelHint))+12 : 0;
-			Place(labelHint,Pad,yLast,Math.Max(0,widthInner-(widthOptOut>0 ? widthOptOut+Pad : 0)),LastRowHeight);
-			Place(linkOptOut,width-Pad-widthOptOut,yLast,widthOptOut,FieldHeight);
+			double xCounter=Math.Max(isMiddleRow ? x : Pad,xCounterEnd-widthCounter);
+			Place(labelCounter,xCounter,isMiddleRow ? yMiddle : yLast,Math.Max(0,xCounterEnd-xCounter),isMiddleRow ? heightMiddle : FieldHeight);
 			//The opt-out box in place under the band (14.8).
-			double yOptOut=yLast+LastRowHeight+4;
 			labelOptOutAsk.Visible=_isOptOutOpen;
 			textOptOutHow.Visible=_isOptOutOpen;
 			butOptOutRecord.Visible=_isOptOutOpen;
@@ -469,9 +506,15 @@ namespace OpenPmsDental {
 		}
 
 		private static double MeasureText(string text,WpfControls.UI.Label label) {
-			TextBlock textBlock=new TextBlock { Text=text,FontSize=label.FontSize,FontFamily=label.FontFamily,FontWeight=label.IsBold ? FontWeights.Bold : FontWeights.Normal };
-			textBlock.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-			return textBlock.DesiredSize.Width;
+			return Measure(text,label,double.PositiveInfinity).Width;
+		}
+
+		///<summary>The size of a text in a label's font, wrapped at a width.</summary>
+		private static Size Measure(string text,WpfControls.UI.Label label,double width) {
+			TextBlock textBlock=new TextBlock { Text=text,FontSize=label.FontSize,FontFamily=label.FontFamily,FontWeight=label.IsBold ? FontWeights.Bold : FontWeights.Normal,
+				TextWrapping=double.IsInfinity(width) ? TextWrapping.NoWrap : TextWrapping.Wrap };
+			textBlock.Measure(new Size(width,double.PositiveInfinity));
+			return textBlock.DesiredSize;
 		}
 		#endregion State
 
@@ -666,7 +709,7 @@ namespace OpenPmsDental {
 					+CommFormat.Clean(commTextSendAnswer.Text.State,20)+(commTextSendAnswer.IsReplayed ? ", replayed" : ""));
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
-				crmTextSendOutcome=CrmTextSendResult.FromException(ex);
+				crmTextSendOutcome=CrmTextSendResult.FromException(ex,CommFormat.HasTextService(crmUi.LinesLastRead));
 				ApiLog.Write("The CRM's text was not sent: "+ex.GetType().Name+" "+((ex as ApiException)?.Status??0).ToString(CultureInfo.InvariantCulture)
 					+" "+((ex as ApiException)?.Code??""));
 			}
@@ -680,6 +723,7 @@ namespace OpenPmsDental {
 				SetWords("");
 			}
 			_codeRefusedAtSend=crmTextSendOutcome.ReasonCode;
+			_titleRefusedAtSend=crmTextSendOutcome.ReasonTitle;
 			_isQuietRefusedAtSend=crmTextSendOutcome.IsQuiet;
 			_message=crmTextSendOutcome.Message;
 			_isMessageProblem=crmTextSendOutcome.IsProblem;

@@ -148,10 +148,11 @@ namespace M2ESTTests {
 		[TestMethod]
 		public void TheTreatmentPlanModule_ShowsThem_AndSavesThemAsOfTodayOnly() {
 			NewProcedureWithLab();
+			DateTime dateOther=DateTime.Today.AddDays(DateTime.Today.AddDays(1).DayOfYear==1 ? -1 : 1);//of the same benefit year, whose maximum it is
 			foreach(bool isFrequency in new[] { true,false }) {
 				ProcedureT.SetPriority(_procedure,0);
 				if(isFrequency) {
-					Assert.AreEqual("300 300",Shown(DateTime.Today.AddDays(1),isFrequency));
+					Assert.AreEqual("300 300",Shown(dateOther,isFrequency));
 					Assert.AreEqual(" ",Stored(_procedure)+" "+Stored(_procedureLab),"Another day than today is only looked at.");
 				}
 				Assert.AreEqual("300 300",Shown(DateTime.Today,isFrequency));

@@ -482,7 +482,7 @@ namespace ReleaseFlowTests {
 				List<string> listPlan=scriptResult.Lines.Where(x => x.StartsWith("PLAN ")).ToList();
 				Assert.AreEqual(6,listPlan.Count,scriptResult.Output);
 				Assert.IsTrue(scriptResult.Lines.Any(x => Regex.IsMatch(x,@"^Windows Sandbox: (on|off)")),scriptResult.Output);
-				StringAssert.Contains(scriptResult.Output,"/VERYSILENT /SUPPRESSMSGBOXES /PREREQS=download /DBSERVER=localhost");
+				StringAssert.Contains(scriptResult.Output,"/VERYSILENT /SUPPRESSMSGBOXES /PREREQS=download)");
 				StringAssert.Contains(scriptResult.Output,"A real run would refuse: No setup found");
 				CollectionAssert.Contains(scriptResult.Lines,"Nothing was changed.");
 				CollectionAssert.Contains(scriptResult.Lines,"Exit code 0");
@@ -576,10 +576,8 @@ namespace ReleaseFlowTests {
 				Assert.IsFalse(File.ReadAllBytes(results).Any(x => x>=0x80),"The results file is ASCII.");
 				Assert.AreEqual("c.dll|b.dll|extra.txt|3",Value(scriptResult,"CMP"));
 				string arguments=Value(scriptResult,"ARGS");
-				Assert.AreEqual(@"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PREREQS=download /DBSERVER=localhost /DBNAME=opms_sandbox /DBUSER=opms_user "
+				Assert.AreEqual(@"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /PREREQS=download "
 					+@"/LOG=""C:\launch\results\setup.log""",arguments);
-				//A database server on the sandbox's own computer: a silent setup runs no connection settings tool for it.
-				Assert.IsTrue(DataConnectionBase.DbConnectionSecurity.IsLoopbackServer("localhost"));
 				//The setup knows /PREREQS=download.
 				string iss=TestPaths.ReadSource("installer","OpenPmsDental.iss");
 				StringAssert.Contains(iss,"{param:PREREQS|ask}");

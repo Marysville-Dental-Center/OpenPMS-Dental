@@ -124,8 +124,6 @@ namespace CodeBase {
 		Shutdown,
 		///<summary>Events that occur during Userod operations.  e.g. changing users</summary>
 		Userod,
-		///<summary>Events that occurs when the wiki edit window should automatically save.</summary>
-		WikiSave,
 
 
 		

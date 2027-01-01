@@ -703,6 +703,7 @@ namespace OpenPmsApi.Tests {
 				DoubleClickRow(formScheduleDayEdit,grid,"Staff meeting");
 				Assert.AreEqual("Staff meeting",rig.Practice.ListSchedules.Single(x => x.Note.StartsWith("Staff")).Note);
 				StringAssert.Contains(string.Join("\n",WindowRig.Get<List<Schedule>>(formScheduleDayEdit,"_listSchedules").Select(x => x.Note)),"Staff meeting at noon");
+				StringAssert.Contains(string.Join("\n",GetRows(grid)),"Staff meeting at noon","The list went on showing it as it was, while the next Save sends what was typed.");
 				Assert.IsFalse(formScheduleDayEdit.IsAnySaved);
 			},form => WriteNote(form,"Staff meeting at noon"));
 			Assert.AreEqual(2,listMessages.Count,string.Join("\n",listMessages));

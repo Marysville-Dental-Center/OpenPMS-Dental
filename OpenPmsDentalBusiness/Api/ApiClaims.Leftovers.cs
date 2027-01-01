@@ -117,7 +117,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public static RequestEligibilityResponse RequestEligibility(RequestEligibilityRequest requestEligibilityRequest,
 			System.Threading.CancellationToken cancellationToken=default)
 		{
-			return Send<RequestEligibilityResponse>(new ApiCall(ApiOperations.RequestEligibility) { Body=requestEligibilityRequest,
+			return SendNew<RequestEligibilityResponse>(new ApiCall(ApiOperations.RequestEligibility) { Body=requestEligibilityRequest,
 				CancellationToken=cancellationToken }).Value ?? new RequestEligibilityResponse();
 		}
 

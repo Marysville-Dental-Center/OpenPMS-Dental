@@ -59,5 +59,34 @@ namespace FB2Tests {
 				Assert.ThrowsExactly<System.ArgumentException>(() => fontItalic.GetHeight(),"The italic made here is disposed.");
 			});
 		}
+
+		///<summary>KeptFont, for a printout or a picture: the font that the control showed, its own or its parent's, is gone by the time it goes back.</summary>
+		[TestMethod]
+		public void KeptFont_TheFontShownIsDisposedMeanwhile_GoesBackToAValidOne() {
+			StaRunner.Run(() => {
+				using Panel panel=new Panel();
+				Font fontParent=new Font(FontFamily.GenericSansSerif,9f);
+				using Font fontParentNew=new Font(FontFamily.GenericSansSerif,10f);
+				using Font fontPrint=new Font(FontFamily.GenericSansSerif,8f);
+				panel.Font=fontParent;
+				Font fontOwn=new Font(FontFamily.GenericSansSerif,11f,FontStyle.Bold);
+				Label labelOwn=new Label { Font=fontOwn };
+				Label labelParents=new Label();
+				panel.Controls.AddRange(new Control[] { labelOwn,labelParents });
+				panel.CreateControl();
+				KeptFont keptFontOwn=new KeptFont(labelOwn);
+				KeptFont keptFontParents=new KeptFont(labelParents);
+				labelOwn.Font=fontPrint;
+				labelParents.Font=fontPrint;
+				panel.Font=fontParentNew;
+				fontOwn.Dispose();
+				fontParent.Dispose();
+				keptFontOwn.Restore();
+				keptFontParents.Restore();
+				Assert.AreEqual((11f,FontStyle.Bold),(labelOwn.Font.Size,labelOwn.Font.Style));
+				Assert.IsTrue(labelOwn.Font.GetHeight()>0,"The font shown is valid.");
+				Assert.AreSame(fontParentNew,labelParents.Font,"It shows its parent's current font again.");
+			});
+		}
 	}
 }

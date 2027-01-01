@@ -1,6 +1,6 @@
 // A WebView2 Runtime that is installed but will not start (damaged, blocked by antivirus or AppLocker, a profile folder that cannot be used) is
 // reported: ODWebView2.Init logs it, tells the user once per program session what an administrator can do, and throws ODException, so the windows
-// that only call NavigateToHtml (wiki, email, CCD) never stay blank without a word. The environment is made to fail through ODWebView2's test
+// that only call NavigateToHtml (email, CCD) never stay blank without a word. The environment is made to fail through ODWebView2's test
 // seam (FuncCreateEnvironment); the message is recorded instead of shown (ActionShowMessage). No browser starts and no window is shown.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;

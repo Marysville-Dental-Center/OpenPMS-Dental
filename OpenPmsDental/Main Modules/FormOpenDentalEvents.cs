@@ -60,7 +60,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>READS-L5: the user is signed in: waits for their lists, which were asked for with the session (ApiLists.LoadForUserSoon). False when the program is closing. At once while this build reads
-		///nothing through the API.</summary>
+		///nothing through the API. Without them the window says why, with three ways on: again, somebody else, or the end. Somebody else: whoever was signed in without being asked (their Windows account) can be the one
+		///whom the API refuses, and would be the same one at the next start.</summary>
 		private bool WaitForListsOfUser() {
 			if(!ApiLists.IsOn() || Security.CurUser==null) {
 				return true;
@@ -78,17 +79,37 @@ namespace OpenPmsDental {
 				TakeRowOfUser();
 				return true;
 			}
-			using FormConnectionLost formConnectionLost=new FormConnectionLost(() => {
-				ApiLists.LoadForUserSoon();
-				return ApiLists.GetErrorOfUser(isWait:true)==null;
-			},CodeBase.ODEventType.DataConnection,error);
-			if(formConnectionLost.ShowDialog()==DialogResult.Cancel) {
-				ExitCode=106;//as without a database
-				Environment.Exit(ExitCode);
-				return false;
+			using FormConnectionLost formConnectionLost=new FormConnectionLost(null,CodeBase.ODEventType.DataConnection,error) {
+				FuncRetry=() => {
+					ApiLists.LoadForUserSoon();
+					return ApiLists.GetErrorOfUser(isWait:true)??"";
+				},
+				TextOther=Lan.g(this,"Log On as Somebody Else"),
+			};
+			switch(formConnectionLost.ShowDialog()) {
+				case DialogResult.OK:
+					TakeRowOfUser();
+					return true;
+				case DialogResult.No:
+					return LogOnAsSomebodyElse();
+				default:
+					ExitCode=106;//as without a database
+					Environment.Exit(ExitCode);
+					return false;
 			}
-			TakeRowOfUser();
-			return true;
+		}
+
+		///<summary>The sign-in that got no session is over, and the log-on window comes, which also offers the copy of the schedule while the API is away. False when the program is closing.</summary>
+		private bool LogOnAsSomebodyElse() {
+			ApiConnection.EndSession();
+			Security.CurUser=null;
+			Security.IsUserLoggedIn=false;
+			ShowLogOn();//waits for their lists too where the program starts without a database
+			if(Security.CurUser==null) {
+				return false;//cancelled
+			}
+			StartApiStreamSoon();//the one before ended with its sign-in
+			return WaitForListsOfUser();//at once when they are here
 		}
 
 		///<summary>READS-L5: at the program's start, before anybody signs in: what tells this program that it is to close, and asks whether it may go on before the event stream is opened. Nothing while
@@ -177,10 +198,10 @@ namespace OpenPmsDental {
 			ProcessKillCommand();
 		}
 
-		///<summary>At sign-in (SetThreads): opens the API session off the UI thread when this computer has an API address, then starts the stream
+		///<summary>At sign-in (SetThreads): opens the API session off the UI thread, then starts the stream
 		///when the API serves it. Nothing otherwise; the timers and every Refresh work as before.</summary>
 		private void BeginApiEventsThread() {
-			if(Security.CurUser==null || ApiConnection.GetAddress()==null || _apiEventStream!=null) {
+			if(Security.CurUser==null || _apiEventStream!=null) {
 				return;
 			}
 			long generation=_generationApiEvents;

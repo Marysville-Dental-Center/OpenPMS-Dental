@@ -68,9 +68,10 @@ namespace OpenPmsDental {
 		private void butPlacementProcsEdit_Click(object sender,EventArgs e) {
 			using FormProcCodes formProcCodes = new FormProcCodes();
 			formProcCodes.IsSelectionMode = true;
+			formProcCodes.CanAllowMultipleSelections = true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult == DialogResult.OK) {
-				_listOrthoPlacementCodeNums.Add(formProcCodes.CodeNumSelected);
+				_listOrthoPlacementCodeNums.AddRange(formProcCodes.ListProcedureCodesSelected.Select(x => x.CodeNum));//CODES-SEVERAL: several at once
 			}
 			RefreshListBoxProcs();
 		}

@@ -38,8 +38,8 @@ namespace OpenPmsDentalBusiness {
 	public static class ClaimsLegacySetting {
 		///<summary>The forksetting key of Legacy Open Dental claims.</summary>
 		public const string KEY_LEGACY="ClaimsLegacyProgram";
-		///<summary>The forksetting key of the second row, 1: Legacy Open Dental claims says only who sends. The release that leaves the area to the API adds it, whatever the setting's value,
-		///with its schema step (slice LS-8); it is never edited. Until then no database has it, and nothing of this changes anything.</summary>
+		///<summary>The forksetting key of the second row, 1: Legacy Open Dental claims says only who sends. Fork step 2026123001, of the release that leaves the area to the API, writes it, whatever
+		///the setting's value; it is never edited. A database without it is one of an earlier version: with the setting on, the area is the program's there.</summary>
 		public const string KEY_SENDING_ONLY="ClaimsLegacySendingOnly";
 		///<summary>The forksetting key of the time the API makes each day's claims.</summary>
 		public const string KEY_CREATION_TIME="ClaimCreationTime";
@@ -245,7 +245,7 @@ namespace OpenPmsDentalBusiness {
 				systemCapabilities=ApiConnection.GetCapabilitiesOpening();
 			}
 			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out" && !(ex is ApiConfigurationException)) {
-				ApiConnection.FailFast.NoteFailure();
+				ApiConnection.FailFast.NoteFailure(ex);
 				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,ApiConnection.GetAddressText(),ex);
 			}
 			if(systemCapabilities==null) {

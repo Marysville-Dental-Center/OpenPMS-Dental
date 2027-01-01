@@ -17,6 +17,8 @@ namespace ImagingDeviceManager.Imaging {
 
 		///<summary>The packed DIB bytes.</summary>
 		public byte[] Data { get; }
+		///<summary>The rows that did not arrive, or null for a whole image.</summary>
+		public ImageMissingRows MissingRows { get; set; }
 
 		private DibImage(byte[] data) {
 			Data=data;
@@ -111,6 +113,11 @@ namespace ImagingDeviceManager.Imaging {
 			return dib;
 		}
 
+		///<summary>Why a packed DIB in unmanaged memory is refused for the size its header announces (ImageSizeLimit), or null.</summary>
+		public static string GetSizeProblem(IntPtr pDib) {
+			return ImageSizeLimit.GetProblem(Marshal.ReadInt32(pDib,4),Math.Abs((long)Marshal.ReadInt32(pDib,8)),Marshal.ReadInt16(pDib,14));
+		}
+
 		///<summary>Computes the size of a packed DIB in unmanaged memory from its header. Returns 0 if the header is not valid.</summary>
 		public static long GetPackedLength(IntPtr pDib) {
 			int headerSize=Marshal.ReadInt32(pDib,0);
@@ -144,6 +151,37 @@ namespace ImagingDeviceManager.Imaging {
 			byte[] data=new byte[length];
 			Marshal.Copy(pDib,data,0,(int)length);
 			return FromPackedDib(data);
+		}
+
+		///<summary>An X-ray whose memory block ends before the last row its header describes: what is there is kept, because the patient has been exposed,
+		///the rest is striped (MissingRowsPattern) and MissingRows names it. FromUnmanaged when nothing is missing, or when not one row is there.</summary>
+		public static DibImage FromUnmanagedIncomplete(IntPtr pDib,long availableLength) {
+			long length=pDib==IntPtr.Zero ? 0 : GetPackedLength(pDib);
+			if(length<=0 || length>int.MaxValue || availableLength<=0 || availableLength>=length) {
+				return FromUnmanaged(pDib,availableLength);
+			}
+			byte[] data=new byte[length];
+			Marshal.Copy(pDib,data,0,(int)availableLength);
+			DibImage dib=FromPackedDib(data);
+			long countWhole=(availableLength-dib.PixelOffset)/dib.Stride;
+			if(availableLength<dib.PixelOffset || countWhole==0) {
+				return FromUnmanaged(pDib,availableLength);//throws: truncated
+			}
+			RowCoverage rowCoverage=new RowCoverage(1);
+			for(int i=0;i<countWhole;i++) {
+				rowCoverage.Add(dib.IsTopDown ? i : dib.Height-1-i,0,1);
+			}
+			dib.MissingRows=rowCoverage.GetMissing(dib.Height);
+			int bytesPerPixel=dib.BitCount/8;
+			for(int i=(int)countWhole;i<dib.Height;i++) {
+				int rowStart=dib.PixelOffset+i*dib.Stride;
+				int y=dib.IsTopDown ? i : dib.Height-1-i;
+				for(int b=0;b<dib.Stride;b++) {
+					int x=bytesPerPixel>0 ? b/bytesPerPixel : b*8/dib.BitCount;
+					data[rowStart+b]=(byte)(MissingRowsPattern.IsStripe(x,y) ? 0x80 : 0);
+				}
+			}
+			return dib;
 		}
 
 		///<summary>Builds a bottom-up packed DIB with a 40 byte header. palette holds B,G,R,0 quads, or is null.
@@ -215,7 +253,9 @@ namespace ImagingDeviceManager.Imaging {
 					pixels[dstStart+x]=(byte)Math.Min(255,sample>>shift);
 				}
 			}
-			return Create(width,height,8,CreateGrayPalette(256,false),pixels,XPelsPerMeter,YPelsPerMeter);
+			DibImage dib=Create(width,height,8,CreateGrayPalette(256,false),pixels,XPelsPerMeter,YPelsPerMeter);
+			dib.MissingRows=MissingRows;
+			return dib;
 		}
 
 		///<summary>Right shift that maps 16 bit samples whose largest value is maxSample into 8 bits. Many sensors put 10 to 14

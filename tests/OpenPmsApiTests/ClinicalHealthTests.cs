@@ -372,6 +372,12 @@ namespace OpenPmsApi.Tests {
 			patientNote.Medical="Same";
 			HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:null);
 			Assert.AreEqual(1,_kit.TakeRequests().Count(x => x.StartsWith("POST ",StringComparison.Ordinal)));
+			//The smoking status
+			jsonObjectPatient["SmokingSnoMed"]="8517006";
+			patient.SmokingSnoMed="266919005";
+			ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => HealthSaves.SaveMedical(this,patient,patientOld,patientNoteOld,patientNoteOld,isMedsDocumented:null));
+			Assert.AreEqual("SmokingSnoMed: 8517006",string.Join(", ",ex.Stored.Select(x => x.Key+": "+x.Value)));
+			Assert.AreEqual(0,_kit.TakeRequests().Count(x => x.StartsWith("POST ",StringComparison.Ordinal)));
 		}
 
 		[TestMethod]

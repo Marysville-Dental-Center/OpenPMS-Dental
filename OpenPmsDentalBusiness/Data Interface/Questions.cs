@@ -17,14 +17,14 @@ namespace OpenPmsDentalBusiness {
 			return Crud.QuestionCrud.SelectMany(command).ToArray();
 		}	
 
-		///<summary></summary>
-		public static void Update(Question quest) {
+		///<summary>questOld: as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(Question quest,Question questOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),quest);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),quest,questOld);
 				return;
 			}
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
-				Api.PatientsArea.PatientCalls.Rows<Question>().Update(quest);
+				Api.Rows.ChangedFields.SaveRow(quest,questOld,"answer");
 				return;
 			}
 			Crud.QuestionCrud.Update(quest);

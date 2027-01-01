@@ -16,6 +16,11 @@ namespace ImagingDeviceManager.Acquire {
 		public const string MayStillHoldImages="The sensor software may still hold images from this series. Do not re-expose. See the runbook.";
 		///<summary>LastErrorText of a by-name acquisition whose image transfer failed, and the notice for a source that stopped responding.</summary>
 		public const string ImageNotReceived="Image not received. Do not re-expose until you have checked the sensor software.";
+		///<summary>The notice for an image whose rows did not all arrive: it is saved all the same.</summary>
+		public static string GetIncomplete(string incompleteText) {
+			return incompleteText+" It is saved as it is. "+IncompleteAdvice;
+		}
+		public const string IncompleteAdvice="Do not expose again before the dentist has looked at it.";
 		///<summary>Unassigned captures older than this turn the status window's count into a warning (design 7.12 "Visibility").</summary>
 		public const int UnassignedWarningDays=30;
 

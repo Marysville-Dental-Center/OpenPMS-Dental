@@ -371,6 +371,7 @@ namespace OpenPmsDental {
 			}
 			//Sync changes because the user may have changed the clinic of a schedule in form
 			if(!TrySaveDay()) {
+				FillGrid();//what was typed is in the window's day, and Save tries it again
 				return;
 			}
 			if(Reads_TakeSaved()) {

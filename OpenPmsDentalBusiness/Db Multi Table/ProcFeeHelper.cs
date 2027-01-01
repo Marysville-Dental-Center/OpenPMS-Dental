@@ -62,7 +62,8 @@ namespace OpenPmsDentalBusiness {
 				PatPlan priPatPlan=procFeeHelper.ListPatPlans[0];
 				InsSub priInsSub=InsSubs.GetSub(priPatPlan.InsSubNum,procFeeHelper.ListInsSubs);
 				InsPlan priInsPlan=InsPlans.GetPlan(priInsSub.PlanNum,procFeeHelper.ListInsPlans);
-				procFeeHelper.ListBenefitsPrimary=procFeeHelper.ListBenefitsPrimary??Benefits.GetForPlanOrPatPlan(priInsPlan.PlanNum,priPatPlan.PatPlanNum);
+				procFeeHelper.ListBenefitsPrimary=procFeeHelper.ListBenefitsPrimary
+					??(priInsPlan==null ? new List<Benefit>() : Benefits.GetForPlanOrPatPlan(priInsPlan.PlanNum,priPatPlan.PatPlanNum));//null: gone
 			}
 			else {
 				procFeeHelper.ListBenefitsPrimary=new List<Benefit>();

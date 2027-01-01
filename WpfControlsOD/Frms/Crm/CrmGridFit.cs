@@ -43,6 +43,24 @@ namespace OpenPmsDental {
 			_grid.MouseLeave+=(sender,e) => _grid.ToolTip=null;
 		}
 
+		///<summary>Other widths for the columns that stand there, by their headings. The rows, what is selected and the widths that staff gave stay.</summary>
+		public void SetWidths(IReadOnlyDictionary<string,int> dictWidths) {
+			for(int i=0;i<_grid.Columns.Count;i++) {//ToList has copies
+				if(dictWidths.TryGetValue(_grid.Columns[i].Heading,out int width)) {
+					_grid.Columns[i].ColWidth=width;
+				}
+			}
+			int indexSelected=_grid.GetSelectedIndex();
+			int scrollValue=(int)_grid.ScrollValue;
+			_grid.BeginUpdate();
+			_grid.EndUpdate();
+			if(indexSelected>=0 && indexSelected<_grid.ListGridRows.Count) {
+				_grid.SetSelected(indexSelected);
+			}
+			_grid.ScrollValue=scrollValue;
+			Apply();
+		}
+
 		///<summary>Keeps the full texts of the rows just filled (call after EndUpdate) and fits them to the columns.</summary>
 		public void Capture() {
 			_listTexts=_grid.ListGridRows.Select(x => x.Cells.Select(y => y.Text).ToArray()).ToList();

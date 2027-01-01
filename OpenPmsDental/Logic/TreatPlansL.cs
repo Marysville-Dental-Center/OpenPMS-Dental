@@ -20,7 +20,10 @@ namespace OpenPmsDental {
 				return true;
 			}
 			catch(ApiException ex) {
-				MessageBox.Show(owner,TreatPlanCalls.GetUserText(ex));
+				string text=TreatPlanCalls.GetUserText(ex);
+				if(text!="") {//none for a save that the user stopped
+					MessageBox.Show(owner,text);
+				}
 				return false;
 			}
 		}

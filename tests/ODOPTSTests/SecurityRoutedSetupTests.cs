@@ -165,6 +165,35 @@ namespace ODOPTSTests {
 			AssertNoLines();
 		}
 
+		///<summary>One of its questions gets no answer as it opens. Left open, Save stored what the boxes that were never filled say.</summary>
+		[TestMethod]
+		public void EditProvider_ThatCannotBeRead_SaysSo_AndCloses_AndSavesNothing() {
+			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example",FeeScheds.GetFirst(true).FeeSchedNum);
+			Providers.RefreshCache();
+			SwitchOn();
+			string tables=GetTables();
+			List<string> listShown=new List<string>();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
+			ApiRows.FuncGetSessionOverride=() => throw new ApiException("listEhrProvKeys",503,"unavailable","","The database cannot be reached");
+			SetupListsL.ActionShowOverride=listShown.Add;
+			try {
+				AccessRig.Run(() => {
+					using FormProvEdit formProvEdit=new FormProvEdit { ProviderCur=Providers.GetProv(provNum) };
+					AccessRig.Call(formProvEdit,"FormProvEdit_Load");
+					Assert.AreEqual(DialogResult.Cancel,formProvEdit.DialogResult);
+					AccessRig.Call(formProvEdit,"FormProvEdit_Closing",null,new CancelEventArgs());
+				});
+			}
+			finally {
+				SetupListsL.ActionShowOverride=null;
+				ApiRows.FuncGetSessionOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual("This could not be read. Please try again.",string.Join(" | ",listShown));
+			Assert.AreEqual(0,_listCalls.Count);
+			Assert.AreEqual(tables,GetTables());
+		}
+
 		[TestMethod]
 		public void ANewProvider_Cancelled_WritesNothing_AndHidingOneSendsTheAnswers() {
 			long provNum=ProviderT.CreateProvider(AccessRig.NewName("P"),"Pat","Example",FeeScheds.GetFirst(true).FeeSchedNum);

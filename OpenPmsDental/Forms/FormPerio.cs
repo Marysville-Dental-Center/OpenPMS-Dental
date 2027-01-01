@@ -599,6 +599,10 @@ namespace OpenPmsDental{
 				e.Cancel=true;
 				return;
 			}
+			if(_windowReads?.IsFilled==false) {//its exams were never shown, or not to the end: there is nothing to save
+				_voiceController?.Dispose();
+				return;
+			}
 			//There is no OK vs Cancel. It just always saves.
 			if(PatientNoteL.IsLogOffForced) {
 				SaveAtForcedLogOff();
@@ -834,19 +838,19 @@ namespace OpenPmsDental{
 			yPos+=20;//Offset for printed text
 			yPos+=688+3*13-19;//Offset for grid that we already drew: 3 auto Att Ging rows taller (24.4), with a smaller gap below it so the summary still fits the page.
 			using Font font=new Font("Arial",9);
-			g.FillEllipse(new SolidBrush(colorPlaque),xPos,yPos+3,8,8);
+			PerioMarks.DrawOne(g,new RectangleF(xPos,yPos+3,9,9),BleedingFlags.Plaque,colorPlaque);
 			g.DrawString(Lan.g(nameof(FormPerio),"Plaque Index:")+" "+contrPerio.ComputeIndex(BleedingFlags.Plaque)+" %"
 				,font,Brushes.Black,xPos+12,yPos);
 			yPos+=20;
-			g.FillEllipse(new SolidBrush(colorCalculus),xPos,yPos+3,8,8);
+			PerioMarks.DrawOne(g,new RectangleF(xPos,yPos+3,9,9),BleedingFlags.Calculus,colorCalculus);
 			g.DrawString(Lan.g(nameof(FormPerio),"Calculus Index:")+" "+contrPerio.ComputeIndex(BleedingFlags.Calculus)+" %"
 				,font,Brushes.Black,xPos+12,yPos);
 			yPos+=20;
-			g.FillEllipse(new SolidBrush(colorBleed),xPos,yPos+3,8,8);
+			PerioMarks.DrawOne(g,new RectangleF(xPos,yPos+3,9,9),BleedingFlags.Blood,colorBleed);
 			g.DrawString(Lan.g(nameof(FormPerio),"Bleeding Index:")+" "+contrPerio.ComputeIndex(BleedingFlags.Blood)+" %"
 				,font,Brushes.Black,xPos+12,yPos);
 			yPos+=20;
-			g.FillEllipse(new SolidBrush(colorPus),xPos,yPos+3,8,8);
+			PerioMarks.DrawOne(g,new RectangleF(xPos,yPos+3,9,9),BleedingFlags.Suppuration,colorPus);
 			g.DrawString(Lan.g(nameof(FormPerio),"Suppuration Index:")+" "+contrPerio.ComputeIndex(BleedingFlags.Suppuration)+" %"
 				,font,Brushes.Black,xPos+12,yPos);
 			yPos+=20;
@@ -1313,19 +1317,23 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Store Font and Size information for the control so that we can adjust temporarily for printing.
-			Font fontOriginal=contrPerio.Font;
+			KeptFont keptFont=new KeptFont(contrPerio);
 			Size sizeContrOriginal=contrPerio.Size;
-			SetUpForPrint(contrPerio,LayoutManager);
-			PrinterL.TryPrint(pd2_PrintPage,
-				PrintedItem.OfRecord(PrintedKind.PerioChart,_perioExam.PerioExamNum,_patient.PatNum,_perioExam.ExamDate),
-				PrintSituation.TPPerio,
-				new Margins(0,0,0,0),
-				PrintoutOrigin.AtMargin
-			);
-			contrPerio.LayoutManager.Is96dpi=false;
-			contrPerio.Font=fontOriginal;
-			LayoutManager.MoveSize(contrPerio,sizeContrOriginal);
-			contrPerio.FitToSize=true;//FB-2d (3.1): SetUpForPrint drew it at today's size
+			try {
+				SetUpForPrint(contrPerio,LayoutManager);
+				PrinterL.TryPrint(pd2_PrintPage,
+					PrintedItem.OfRecord(PrintedKind.PerioChart,_perioExam.PerioExamNum,_patient.PatNum,_perioExam.ExamDate),
+					PrintSituation.TPPerio,
+					new Margins(0,0,0,0),
+					PrintoutOrigin.AtMargin
+				);
+			}
+			finally {
+				contrPerio.LayoutManager.Is96dpi=false;
+				keptFont.Restore();
+				LayoutManager.MoveSize(contrPerio,sizeContrOriginal);
+				contrPerio.FitToSize=true;//FB-2d (3.1): SetUpForPrint drew it at today's size
+			}
 			contrPerio.Focus();
 		}
 
@@ -1342,6 +1350,12 @@ namespace OpenPmsDental{
 					control.Anchor=AnchorStyles.Top|AnchorStyles.Right;
 				}
 			}
+			//PERIO-MARKS: the key to the marks. Each color button shows the mark of its row in its own color.
+			foreach((Control button,BleedingFlags bleedingFlag) in new (Control,BleedingFlags)[] { (butColorPlaque,BleedingFlags.Plaque),(butColorCalculus,BleedingFlags.Calculus),(butColorBleed,BleedingFlags.Blood),
+				(butColorPus,BleedingFlags.Suppuration) })
+			{
+				button.Paint+=(sender,e) => PerioMarks.DrawOnButton(e.Graphics,button.ClientRectangle,bleedingFlag,button.BackColor);
+			}
 			//Top to bottom: upper facial, upper lingual, lower lingual, lower facial.
 			_labelsSection=new System.Windows.Forms.Label[] { label2,label5,label4,label3 };
 		}
@@ -1351,9 +1365,8 @@ namespace OpenPmsDental{
 			if(_listSectionLabelOffsets==null) {
 				return;
 			}
-			float heightFactor=contrPerio.PerioChartFitCur.HeightFactor;
 			for(int i=0;i<_labelsSection.Length;i++) {
-				int middle=contrPerio.Top+(int)(_listSectionLabelOffsets[i]*heightFactor);
+				int middle=contrPerio.Top+(int)contrPerio.GetYNow(_listSectionLabelOffsets[i]);
 				LayoutManager.MoveLocation(_labelsSection[i],new Point(_labelsSection[i].Left,middle-_labelsSection[i].Height/2));
 			}
 		}
@@ -1474,6 +1487,7 @@ namespace OpenPmsDental{
 			bool isFitToSize=contrPerio.FitToSize;
 			bool is96dpi=contrPerio.LayoutManager.Is96dpi;
 			Font fontOriginal=contrPerio.Font;
+			KeptFont keptFont=new KeptFont(contrPerio);
 			using Font fontAt100=new Font(fontOriginal.FontFamily,fontOriginal.Size/layoutManager.ScaleMyFont(),fontOriginal.Style,fontOriginal.Unit);
 			try {
 				contrPerio.LayoutManager.Is96dpi=true;
@@ -1489,7 +1503,7 @@ namespace OpenPmsDental{
 			}
 			finally {
 				contrPerio.LayoutManager.Is96dpi=is96dpi;
-				contrPerio.Font=fontOriginal;
+				keptFont.Restore();
 				contrPerio.FitToSize=isFitToSize;
 			}
 			return bitmap;
@@ -1974,7 +1988,7 @@ namespace OpenPmsDental{
 			if(!listSkippedTeeth.Contains(toothNum)) {
 				listSkippedTeeth.Add(toothNum);
 			}
-			if(!ClinicalL.TrySave(() => contrPerio.ActionSaveSkipped(_perioExam.PerioExamNum,listSkippedTeeth))) {
+			if(!ClinicalL.TrySave(() => contrPerio.FuncSaveSkipped(_perioExam.PerioExamNum,listSkippedTeeth,contrPerio.GetSkippedTeeth()))) {
 				return false;
 			}
 			RefreshListExams();

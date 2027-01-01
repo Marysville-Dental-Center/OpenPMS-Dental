@@ -64,7 +64,7 @@ namespace OpenPmsDental{
 				comboClinic.SetWithoutAll();
 			}
 			LayoutMenu();
-			SchedulingReleases_MakeFilter();//SREL-1: Released, with an API address
+			SchedulingReleases_AddFilter();//SREL-1: Released
 			InitDateRange();
 			RefreshAptList();
 			Cursor=Cursors.Default;

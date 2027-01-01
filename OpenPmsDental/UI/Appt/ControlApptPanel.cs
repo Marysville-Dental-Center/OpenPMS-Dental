@@ -625,6 +625,9 @@ namespace OpenPmsDental.UI{
 				return _minPerIncr;
 			}
 			set{
+				if(!(value>=1)) {//no setup saves such a number; the height of the day is divided by it
+					value=10;
+				}
 				if(value==_minPerIncr){
 					return;
 				}
@@ -657,6 +660,9 @@ namespace OpenPmsDental.UI{
 				return _rowsPerIncr;
 			}
 			set{
+				if(!(value>=1)) {//an old row of a view can have 0, which its window shows as 1. The lines are drawn in steps of it: with 0 the program would never come to the end of them.
+					value=1;
+				}
 				if(value==_rowsPerIncr){
 					return;
 				}
@@ -705,6 +711,9 @@ namespace OpenPmsDental.UI{
 		[DefaultValue(8f)]
 		public float SizeFont{
 			set{
+				if(!(value>=1)) {//Preferences refuses it, and there is no font of that size
+					value=8;
+				}
 				//if(_sizeFont==value){//can't do this. Even at 8, we still need to apply zoom.
 				//	return;
 				//}
@@ -2933,7 +2942,7 @@ namespace OpenPmsDental.UI{
 			string txtBlock;
 			RectangleF rectF;
 			for(int i=0;i<listSchedulesWebSchedASAP.Count;i++) {
-				txtBlock=Lan.g(this,"Web Sched ASAP Slot")+"\r\n"+listSchedulesWebSchedASAP[i].Note;
+				txtBlock=Lan.g(this,"Online Scheduling ASAP Slot")+"\r\n"+listSchedulesWebSchedASAP[i].Note;
 				for(int o=0;o<listSchedulesWebSchedASAP[i].Ops.Count;o++) {
 					TimeSpan timeSpan=listSchedulesWebSchedASAP[i].StopTime-listSchedulesWebSchedASAP[i].StartTime;
 					if(IsWeeklyView) {

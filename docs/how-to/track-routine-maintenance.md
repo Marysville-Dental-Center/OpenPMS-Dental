@@ -50,11 +50,9 @@ the board count (Monday to Friday until changed; needs Maintenance Setup). The i
 - **History** and **All History** list every completion, with its results and corrective actions, and **Print** and **Export** for an inspection. A completion is never deleted;
   its recorder can **Correct** it, and the correction is logged.
 
-## With the OpenPMS API
+## When the server does not answer
 
-Maintenance works through the OpenPMS API on every computer: [Parts of the program that use the API](set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api).
-The API keeps the items, completions and audit entries. On a computer without an API address, or when the API is not answering, the board
-says so and offers **Retry**.
+The board says so and offers **Retry** ([when the server is away](when-the-server-is-away.md)).
 
 ## More
 

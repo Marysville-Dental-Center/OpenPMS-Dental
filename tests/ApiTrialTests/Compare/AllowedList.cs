@@ -76,11 +76,18 @@ namespace ApiTrialTests {
 			foreach(Difference difference in differences) {
 				AllowedDifference? allowedDifference=Entries.FirstOrDefault(x => x.Allows(action,difference));
 				if(allowedDifference==null) {
+					if(RoutedConnection.IsReadsOn && difference.IsOfReads) {
+						continue;
+					}
 					listNotAllowed.Add(difference);
 				}
 				else {
 					allowedDifference.HasHappened=true;
 				}
+			}
+			if(RoutedConnection.IsReadsOn) {//the time of the write that gave the patient's folder its name
+				HashSet<string> hashSetKeys=differences.Where(x => x.IsOfReads && x.Column=="ImageFolder").Select(x => x.KeyA).ToHashSet();
+				listNotAllowed.RemoveAll(x => x.Kind==DifferenceKind.Value && x.Table=="patient" && x.Column=="DateTStamp" && hashSetKeys.Contains(x.KeyA));
 			}
 			return listNotAllowed;
 		}

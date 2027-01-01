@@ -1,5 +1,7 @@
 # READS-SCHOOL: the dental school's windows, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What these windows read today, what the service answers in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
 The code came afterwards (section 6). Nothing is switched on by it.
 

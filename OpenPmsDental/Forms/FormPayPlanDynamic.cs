@@ -179,6 +179,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_dynamicPaymentPlanData=PayPlanEdit.GetDynamicPaymentPlanModuleData(_dynamicPaymentPlanData.PayPlan);
+			NoteOverridesRead(_dynamicPaymentPlanData.ListPayPlanLinks);
 			//PAYPLAN-PROJ: the charges to come are read again from the OpenPMS API the next time the grid is filled.
 			_payPlanProjection=null;
 			_payPlanTermsSaved=null;
@@ -607,6 +608,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butTemplates_Click(object sender,EventArgs e) {
+			if(!textDateFirstPay.IsValid()) {//else the interest start date of the template is counted from no date
+				MsgBox.Show(this,"Please enter a valid date for 'Date of First Payment'.");
+				textDateFirstPay.Focus();
+				return;
+			}
 			using FormPayPlanTemplates formPayPlanTemplates=new FormPayPlanTemplates();
 			formPayPlanTemplates.IsSelectionMode=true;
 			formPayPlanTemplates.ShowDialog();
@@ -615,6 +621,11 @@ namespace OpenPmsDental {
 			}
 			//Apply template to plan terms
 			PayPlanTemplate payPlanTemplate=formPayPlanTemplates.PayPlanTemplateCur;
+			if(payPlanTemplate.APR>0 && textDateFirstPay.Text=="") {
+				MsgBox.Show(this,"Please enter a valid date for 'Date of First Payment'.");
+				textDateFirstPay.Focus();
+				return;
+			}
 			if(PIn.Double(textDownPayment.Text)!=payPlanTemplate.DownPayment && textDownPayment.ReadOnly) { 
 				if(!MsgBox.Show(MsgBoxButtons.YesNo,"You cannot change the downpayment. Would you like to apply everything else from the template?")) {
 					return;
@@ -1072,6 +1083,9 @@ namespace OpenPmsDental {
 			_heldForCell??=_apiDialog?.Holds();
 		}
 
+		///<summary>What was typed in the cell was no number, and the message that says so is about to come.</summary>
+		private bool _isOverrideRefused;
+
 		private void gridLinkedProduction_CellLeave(object sender,ODGridClickEventArgs e) {
 			using IDisposable held=_heldForCell;//the answer that waited is taken after what was typed
 			_heldForCell=null;
@@ -1091,7 +1105,11 @@ namespace OpenPmsDental {
 			string textOverride=gridLinkedProduction.ListGridRows[e.Row].Cells[e.Col].Text;
 			if(textOverride.Trim()!="" && !decimal.TryParse(textOverride,out decimal _)) {//it would count as 0, which takes the override away
 				FillProduction();//the stored one again
-				BeginInvoke(() => MsgBox.Show(this,"The amount override is not a number, so it was not changed."));//after the cell has let go of the keyboard
+				_isOverrideRefused=true;
+				BeginInvoke(() => {//after the cell has let go of the keyboard
+					_isOverrideRefused=false;
+					MsgBox.Show(this,"The amount override is not a number, so it was not changed.");
+				});
 				return;
 			}
 			decimal overrideVal=PIn.Decimal(textOverride);//if zero, attempting to remove override if set.
@@ -1651,6 +1669,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,System.EventArgs e) {
+			if(!textDate.IsValid()) {//else it counts as no date, which is before every lock date
+				MsgBox.Show(this,"Please enter a valid date for 'Date of Agreement'.");
+				textDate.Focus();
+				return;
+			}
 			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text)) || IsStoredDateLocked()) {
 				return;
 			}
@@ -1676,6 +1699,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(_isOverrideRefused) {//the refusal is said next
+				return;
+			}
 			if(_dynamicPaymentPlanData.PayPlan.IsClosed) {
 				//At this point, the button says "Reopen"
 				butSave.Text="Save";

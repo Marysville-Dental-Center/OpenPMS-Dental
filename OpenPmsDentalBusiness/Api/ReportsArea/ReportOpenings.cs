@@ -44,7 +44,8 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 				SecurityLogs.MakeLogEntry(permType,0,logText);
 				return;
 			}
-			ApiLog.Write("Audit Trail: no line for \""+logText+"\": this OpenPMS API does not enter it ("+Feature+"), and there is no database.");
+			//Not the text: the last lines of this log go into the copy of a crash report, and the text may name what a user made.
+			ApiLog.Write("Audit Trail: no line for "+permType+": this OpenPMS API does not enter it ("+Feature+"), and there is no database.");
 		}
 	}
 }

@@ -12,8 +12,10 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness.Api.ImagesArea {
 	///<summary>What one save of Fill eForm is for.</summary>
 	public sealed class EFormSaveOptions {
-		///<summary>The answers can be changed in the window: it was not signed when it opened, or somebody unlocked it.</summary>
+		///<summary>The answers may be changed in the window: it was not signed when it opened, or somebody pressed Unlock. Only then do its signatures go with a changed answer.</summary>
 		public bool IsUnlocked { get; set; }
+		///<summary>As SheetSaveOptions.IsLocked.</summary>
+		public bool IsLocked { get; set; }
 		///<summary>None is checked under the medication list; it is kept nowhere.</summary>
 		public bool IsMedicationNone { get; set; }
 	}
@@ -145,7 +147,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			List<(object field,JsonObject json)> listFields=new List<(object,JsonObject)>();
 			List<EFormField> listKey=new List<EFormField>();
 			bool isValueChanged=false;
-			for(int i=0;i<eForm.ListEFormFields.Count;i++) {
+			bool isAnswersKept=_isOverwriting && options.IsLocked;
+			for(int i=0;i<eForm.ListEFormFields.Count && !isAnswersKept;i++) {
 				EFormField eFormField=eForm.ListEFormFields[i];
 				EFormField eFormFieldStored=_listEFormFieldsStored[i];
 				JsonObject field=new JsonObject { [nameof(EFormField.EFormFieldNum)]=eFormFieldStored.EFormFieldNum };
@@ -171,7 +174,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(listFields.Count>0) {
 				body["Fields"]=ImagesCalls.ToArray(listFields.Select(x => x.json));
 			}
-			if(isSigned && (options.IsUnlocked || _isOverwriting) && (isValueChanged || isBoxChanged)) {
+			if(isSigned && options.IsUnlocked && (isValueChanged || isBoxChanged)) {//without it the API refuses such a save (signed)
 				body["ClearSignatures"]=true;
 			}
 			return body;

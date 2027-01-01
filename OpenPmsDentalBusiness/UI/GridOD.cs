@@ -204,6 +204,8 @@ using OpenPmsDental.UI;
 		private StringFormat _stringFormat;
 		///<summary>TextBoxBase so that it can be a normal TextBox or a RichTextBox.</summary>
 		private TextBoxBase textEdit;
+		///<summary>CellLeave is running. A message that it shows takes the focus from the box once more, and it would run again, with the next message, without an end.</summary>
+		private bool _isLeavingCell;
 		///<summary>Truncates the note to this many characters. UEs can occur at lengths greater than 32,000</summary>
 		public const int TEXT_LENGTH_LIMIT=30000;
 		///<summary></summary>
@@ -2753,8 +2755,23 @@ using OpenPmsDental.UI;
 		}
 
 		void comboBox_LostFocus(object sender,EventArgs e) {
-			CellLeave?.Invoke(this, new ODGridClickEventArgs(_selectedCellOld.X, _selectedCellOld.Y, MouseButtons.None));
-			comboBox.Visible=false;
+			LeaveCell(() => {
+				CellLeave?.Invoke(this, new ODGridClickEventArgs(_selectedCellOld.X, _selectedCellOld.Y, MouseButtons.None));
+				comboBox.Visible=false;
+			});
+		}
+
+		private void LeaveCell(Action action) {
+			if(_isLeavingCell) {
+				return;
+			}
+			_isLeavingCell=true;
+			try {
+				action();
+			}
+			finally {
+				_isLeavingCell=false;
+			}
 		}
 
 		void comboBox_KeyDown(object sender,KeyEventArgs e) {
@@ -2883,6 +2900,10 @@ using OpenPmsDental.UI;
 		}
 
 		void textEdit_LostFocus(object sender,EventArgs e) {
+			LeaveCell(LeaveEditBox);
+		}
+
+		private void LeaveEditBox() {
 			Debug.WriteLine("Lost Focus.");
 			//editBox_Leave wouldn't catch all scenarios
 			CellLeave?.Invoke(this, new ODGridClickEventArgs(_selectedCellOld.X, _selectedCellOld.Y, MouseButtons.None));
@@ -3862,6 +3883,31 @@ using OpenPmsDental.UI;
 				CreateEditBox();
 			}
 			Invalidate();
+		}
+
+		///<summary>Opens the box (or the list) of a cell again that somebody was typing in, with the cursor where it was: it went away as it was left for a button, and the window stays open. False when the cell can no
+		///longer be edited.</summary>
+		public bool EditCellAgain(Point pointCell,int selectionStart,int selectionLength) {
+			if(pointCell.X<0 || pointCell.X>=Columns.Count || pointCell.Y<0 || pointCell.Y>=ListGridRows.Count) {
+				return false;
+			}
+			if(IsCellEditBox(pointCell.X,pointCell.Y)) {
+				_selectedCell=pointCell;
+				textEdit?.Dispose();
+				CreateEditBox();
+				if(textEdit==null) {//a message of CellEnter took the focus from it, and it is gone again
+					return false;
+				}
+				int start=Math.Min(selectionStart,textEdit.TextLength);
+				textEdit.Select(start,Math.Min(selectionLength,textEdit.TextLength-start));
+				return true;
+			}
+			if(IsCellComboBox(pointCell.X,pointCell.Y)) {
+				_selectedCell=pointCell;
+				CreateComboBox();
+				return true;
+			}
+			return false;
 		}
 
 		///<summary>If one row is selected, it returns the index to that row.  If more than one row are selected, it returns the first selected row.  Really only useful for SelectionMode.One.  If no rows selected, returns -1.</summary>

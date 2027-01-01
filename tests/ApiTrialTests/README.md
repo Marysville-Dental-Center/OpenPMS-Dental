@@ -12,6 +12,9 @@ $env:OPMS_API_TRIAL_ACTION='Set Complete;;recall'     # only the actions with on
 $env:OPMS_API_TRIAL_MINUTES='20'                      # for each area; the result names what was not reached
 ```
 
+**All areas direct against direct** take two to two and a half hours with 12 threads (22 areas, 3,550 actions; `Claims` alone half an hour), so give them no shorter limit. An area's result file is written anew while it runs and says GOOD until a difference comes: read it when the area has ended.
+What such a run shows besides true differences: a fault that only the direct way has and that both sides have alike ("The direct side broke"; the rows of `Allowed` that explain it are for the service's side and don't count here), numbers of new rows inside a text without a rule for it, and the clipboard on a locked screen.
+
 An ordinary run has the tests of the comparison and the harness's own few actions. The actions of the areas run only when `OPMS_API_TRIAL_DIRECT` names their areas: each takes about a second, and all of them hold the machine for
 long. The result of each area is in the test's output and in `%TEMP%\opms-api-trial\<area>.txt`: the actions, what staff saw, the tables compared and those that no action touched.
 
@@ -36,6 +39,10 @@ nothing of the service is stopped. The area's own `ApiArea` has to be in its row
 
 The result is `<area>-routed.txt` in a folder of the run's own, which the script names (`-Results` chooses it), with the operations of the area that no action has called yet, and beside a difference each request with its ID.
 
+**With the reads on.** `-ReadsOn` compares the saves as ever, but the routed side also reads through the API, in every area that the release reads so (`ApiRouting.AreasReadOfRelease`): a window then saves what the service gave it. It is a run of its own, not the
+default, with `-Results` of its own: a difference can be a read's too. What an action arranges is still written and read in the database, and the lists are asked of the service again after it. The table `signalod` is left out, since a program that
+reads its lists through the API writes no signals.
+
 **The kit's two image folders** must let the service and the Windows user of the trial write into what the other one made: the program makes a patient's folder as soon as it looks for pictures. When the service runs in
 Linux on this computer, a default ACL on both folders for the service's user does it.
 
@@ -48,6 +55,10 @@ and `-User trial.oneclinic` are for the areas in which a limit of days or a clin
 **Saves at once.** `-Together` compares nothing: each save of an action that names an ETag is sent four times at the same moment, and only one may be taken ([the design](../../docs/specs/api-trial.md#412-saves-at-once)).
 
 **The start** without the service is a new database with the trial's practice and its old rows ([tools/ApiTrial](../../tools/ApiTrial/README.md)), or the dump that `OPMS_API_TRIAL_START` names, which has made-up patients too.
+
+**What a trial proves, and what not.** Both sides of it get what a computer has to find by itself: the harness hands the program a connection that is made already (`ApiConnection.TransportOverride`, in `RoutedConnection`), so nothing here reads a computer's settings file, its certificate or its office CA.
+On the kit's own computer the answers are quick, and a press is a raised event, not a mouse. A run that is all good says that the two ways do the same. It doesn't say that the program starts, nor what staff see while an answer is on its way.
+What to do for that, and with which helpers: [the start, slow answers, and the settings of a practice](../../docs/develop/testing.md#the-start-slow-answers-and-the-settings-of-a-practice).
 
 ## Add an action
 

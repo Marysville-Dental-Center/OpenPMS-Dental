@@ -145,40 +145,38 @@ namespace AdoptionValidation {
 			("ReplicationWriteReadDelayMS","250"),
 		};
 
-		///<summary>Audit trail entries as Open Dental's form import window wrote them (EnumPermType.SheetEdit), with synthetic Social Security numbers: the
-		///first two hold one, which fork step 2026122220 removes; the third holds none and stays. Every one has a hash row, as Open Dental wrote it.</summary>
+		///<summary>EnumPermType.SheetEdit and CreditCardEdit.</summary>
+		public const int PermSheetEdit=42;
+		public const int PermCreditCardEdit=213;
+		///<summary>XWebTransactionStatus.DtgAliasDeleted: X-Web deleted a saved card.</summary>
+		private const int StatusCardDeleted=9;
+		///<summary>Audit trail entries as Open Dental's form import window wrote them (EnumPermType.SheetEdit), all values synthetic.
+		///Every one has a hash row, as Open Dental wrote it. Adoption leaves the entries and the hash rows as they are.</summary>
 		public static readonly string[] ArrayAuditImportTexts={
 			"synthetic imported Pat Sampleton. The following fields were changed: \r\nLName changed from 'Sample' to 'Sampleton'\r\nSSN changed from '000-12-3456' to '000654321'\r\n"
 				+"City changed from '' to 'Exampleville'\r\n",
 			"synthetic imported Lee Sampleton. The following fields were changed: \r\nSSN changed from '' to '000 98\r\n/7'654'\r\n",
 			"synthetic imported Kim Sampleton. The following fields were changed: \r\nCity changed from '' to 'Exampleville'\r\n",
 		};
-		///<summary>How many of ArrayAuditImportTexts hold a Social Security number.</summary>
-		public const int CountAuditSsn=2;
-		///<summary>Audit trail entries as Open Dental's Edit Credit Card wrote them (EnumPermType.CreditCardEdit), with synthetic tokens: the first holds three, which fork step
-		///2026122310 removes; the second holds none and stays. Both have a hash row.</summary>
+		///<summary>Audit trail entries as Open Dental's Edit Credit Card wrote them (EnumPermType.CreditCardEdit), with synthetic tokens: the first holds three.
+		///Both have a hash row. Adoption leaves them as they are.</summary>
 		public static readonly string[] ArrayAuditCardTexts={
 			"Zip changed from: 00000 to 00001.\r\nXChargeToken changed from: XAWsynthetic1 to XAWsynthetic2.\r\nPayConnectToken changed from: 9000001 to .\r\n"
 				+"PaySimpleToken changed from:  to 7300009.\r\n",
 			"ItemOrder changed from: 1 to 2.\r\n",
 		};
-		///<summary>How many of ArrayAuditCardTexts hold a token.</summary>
-		public const int CountAuditCardToken=1;
-		///<summary>Notes of X-Web answers: of a card's deletion, with the whole card as Open Dental wrote it, and of a payment. (CreditCardNum 31.) Both have a token (Alias); the step takes the
-		///deleted card's.</summary>
+		///<summary>Notes of X-Web answers: of a card's deletion, with the whole card as Open Dental wrote it, and of a payment. (CreditCardNum 31.) Both have a token
+		///(Alias). Adoption leaves them as they are.</summary>
 		public static readonly string[] ArrayXWebNotes={
 			"Deleted CreditCard: {\"CreditCardNum\":31,\"PatNum\":1,\"Address\":\"\",\"Zip\":\"00000\",\"XChargeToken\":\"XAWsynthetic3\",\"CCNumberMasked\":\"XXXXXXXXXXXX1111\"}",
 			"Synthetic payment",
 		};
 
-		///<summary>The notes with card data that step 2026122420 changes, one of each kind (the card networks' published test number, a synthetic token), and what it leaves. The first keeps the
-		///processor's number, which looks like a card's.</summary>
+		///<summary>Stored notes with card data, one of each kind (the card networks' published test number, a synthetic token); the first has a processor's number too, which looks like a card's.
+		///Adoption leaves them as they are.</summary>
 		public const string CardNotePayment="RESULT=SUCCESS\r\nXCACCOUNTID=XAWsynthetic5\r\nXCTRANSACTIONID=4111111111111111\r\nCall 425-555-0123, card 5555 5555 5555 4444 0530 123";
-		public const string CardNotePaymentAfter="RESULT=SUCCESS\r\nXCACCOUNTID=(not kept)\r\nXCTRANSACTIONID=4111111111111111\r\nCall 425-555-0123, card XXXX XXXX XXXX 4444 0530 ***";
 		public const string CardNoteInsurance="Claim 4111111111111111\r\nVirtual card 5555555555554444";
-		public const string CardNoteInsuranceAfter="Claim 4111111111111111\r\nVirtual card XXXXXXXXXXXX4444";
 		public const string CardNoteSavedCard="Visa 4111-1111-1111-1111";
-		public const string CardNoteSavedCardAfter="Visa XXXX-XXXX-XXXX-1111";
 
 		///<summary>Settings of clinics (clinicpref). Step 2026122510 removes the first two, which Open Dental's Edit Clinic stored without the new clinic's number.</summary>
 		public static readonly (long ClinicNum,string PrefName,string Value)[] ArrayClinicSettings={ (0,"InsDefaultAssignBen","0"),(0,"InsAutoReceiveNoAssign","1"),(0,"PracticeTitle","Synthetic"),
@@ -225,8 +223,8 @@ namespace AdoptionValidation {
 					+"B-SHELL step disables and deletes, and "+OtherButtons+" XVWeb toolbar button it keeps; the Trojan Express Collect program link (ProgramNum "
 					+TrojanProgramNum+") disabled, with "+TrojanProperties+" properties and its Account module button (ToolButItemNum "+TrojanButtonNum+"), as Open "
 					+"Dental's 19.2.29 conversion left it, of which the P262-LINKS step deletes the button only; "+AuditImportRows+" audit trail entries of imported forms "
-					+"with their hash rows, "+CountAuditSsn+" of them with a synthetic Social Security number, which step 2026122220 removes; "+ArrayAuditCardTexts.Length+" audit trail entries of credit cards, "+CountAuditCardToken
-					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note and that card's token, which step 2026122310 removes; a note of a payment, of an insurance payment, of an answer of X-Web and one of PayConnect, and of a saved card with a synthetic card number, and an audit trail entry that quotes the last, which step 2026122420 masks.";
+					+"with their hash rows, two of them with a synthetic Social Security number; "+ArrayAuditCardTexts.Length+" audit trail entries of credit cards, one"
+					+" of them with synthetic card tokens, and "+ArrayXWebNotes.Length+" X-Web answers, one with a deleted card in its note and that card's token; a note of a payment, of an insurance payment, of an answer of X-Web and one of PayConnect, and of a saved card with a synthetic card number, and an audit trail entry that quotes the last: adoption leaves all of these as they are.";
 			}
 		}
 
@@ -293,7 +291,7 @@ namespace AdoptionValidation {
 			//The audit trail entries of imported forms.
 			foreach(string logText in ArrayAuditImportTexts) {
 				long securityLogNum=sink.NextId("securitylog");
-				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=AuditSsnPlan.PERM_SHEET_EDIT,["UserNum"]=1,
+				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=PermSheetEdit,["UserNum"]=1,
 					["LogDateTime"]=new DateTime(2026,5,4,9,30,0),["LogText"]=logText,["PatNum"]=1,["CompName"]="SYNTHETIC" });
 				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
 					["LogHash"]="c3ludGhldGlj" });
@@ -302,16 +300,16 @@ namespace AdoptionValidation {
 			//Those of credit cards, and the X-Web answers.
 			foreach(string logText in ArrayAuditCardTexts) {
 				long securityLogNum=sink.NextId("securitylog");
-				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=CardTokenPlan.PERM_CREDIT_CARD_EDIT,["UserNum"]=1,
+				sink.Insert("securitylog",new Row { ["SecurityLogNum"]=securityLogNum,["PermType"]=PermCreditCardEdit,["UserNum"]=1,
 					["LogDateTime"]=new DateTime(2026,5,4,9,40,0),["LogText"]=logText,["PatNum"]=1,["CompName"]="SYNTHETIC-CARD" });
 				sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=securityLogNum,
 					["LogHash"]="c3ludGhldGlj" });
 			}
 			long logNumCardNote=sink.NextId("securitylog");
-			sink.Insert("securitylog",new Row { ["SecurityLogNum"]=logNumCardNote,["PermType"]=CardTokenPlan.PERM_CREDIT_CARD_EDIT,["UserNum"]=1,["LogDateTime"]=new DateTime(2026,5,4,9,42,0),
+			sink.Insert("securitylog",new Row { ["SecurityLogNum"]=logNumCardNote,["PermType"]=PermCreditCardEdit,["UserNum"]=1,["LogDateTime"]=new DateTime(2026,5,4,9,42,0),
 				["LogText"]="Note changed from: "+CardNoteSavedCard+" to .\r\n",["PatNum"]=1,["CompName"]="SYNTHETIC-NOTE" });
 			sink.Insert("securityloghash",new Row { ["SecurityLogHashNum"]=sink.NextId("securityloghash"),["SecurityLogNum"]=logNumCardNote,["LogHash"]="c3ludGhldGlj" });
-			sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,["DateTUpdate"]=new DateTime(2026,5,4,9,43,0),["Amount"]=0,
+			sink.Insert("xwebresponse",new Row { ["XWebResponseNum"]=sink.NextId("xwebresponse"),["PatNum"]=1,["DateTUpdate"]=new DateTime(2026,5,4,9,43,0),["Amount"]=0,
 				["TransactionID"]="SYNTHETIC-NOTE",["TransactionStatus"]=6,["PayNote"]=CardNoteSavedCard });
 			sink.Insert("payconnectresponseweb",new Row { ["PayConnectResponseWebNum"]=sink.NextId("payconnectresponseweb"),["PatNum"]=1,["RefNumber"]="SYNTHETIC-NOTE",["PayNote"]=CardNoteSavedCard });
 			sink.Insert("creditcard",new Row { ["CreditCardNum"]=sink.NextId("creditcard"),["PatNum"]=1,["CCNumberMasked"]="XXXXXXXXXXXX1111",["Note"]=CardNoteSavedCard,["Nickname"]="SYNTHETIC-NOTE" });
@@ -321,9 +319,9 @@ namespace AdoptionValidation {
 					["ValueString"]=setting.value });
 			}
 			foreach(string note in ArrayXWebNotes) {
-				sink.Insert(CardTokenPlan.TABLE_XWEBRESPONSE,new Row { ["XWebResponseNum"]=sink.NextId(CardTokenPlan.TABLE_XWEBRESPONSE),["PatNum"]=1,
+				sink.Insert("xwebresponse",new Row { ["XWebResponseNum"]=sink.NextId("xwebresponse"),["PatNum"]=1,
 					["DateTUpdate"]=new DateTime(2026,5,4,9,41,0),["PayNote"]=note,["Amount"]=0,["TransactionID"]="SYNTHETIC-CARD",
-					["Alias"]=note==ArrayXWebNotes[0] ? "XAWsynthetic3" : "XAWsynthetic4",["TransactionStatus"]=note==ArrayXWebNotes[0] ? CardTokenPlan.STATUS_CARD_DELETED : 6 });
+					["Alias"]=note==ArrayXWebNotes[0] ? "XAWsynthetic3" : "XAWsynthetic4",["TransactionStatus"]=note==ArrayXWebNotes[0] ? StatusCardDeleted : 6 });
 			}
 			//A bridge with a password Open Dental encrypted, and a clearinghouse password in Open Dental's concealed form.
 			long programNum=sink.NextId("program");

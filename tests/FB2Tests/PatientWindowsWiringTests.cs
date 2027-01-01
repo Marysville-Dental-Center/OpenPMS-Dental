@@ -60,6 +60,13 @@ namespace FB2Tests {
 			StringAssert.Contains(GetMethod(source,"private void menuPatient_Click("),"PatientWindows_TryLeave(patNumNew)");
 			StringAssert.Contains(GetMethod(source,"public bool CloseOpenForms("),"PatientWindows_TryCloseAll()");
 			StringAssert.Contains(source,"PatientWindows_Start();");
+			foreach(string method in new[] { "private bool TrySetPatient(long patNum)","private void Contr_PatientSelected(","private void RefreshCurrentModule(bool" }) {//READS-HELD: nobody, and not one under the title of the other
+				StringAssert.Contains(GetMethod(source,method),"PatientChoice.Show(");
+			}
+			foreach(string method in new[] { "private void menuPatient_Click(","private void GotoModule_ModuleSelected(ModuleEventArgs e)","private void TaskGoTo(" }) {
+				StringAssert.Contains(GetMethod(source,method),"ChoosePatNum(");
+				Assert.IsFalse(GetMethod(source,method).Contains("PatNumCur=",StringComparison.Ordinal),method);
+			}
 		}
 
 		private static int CountOf(string source,string text) {

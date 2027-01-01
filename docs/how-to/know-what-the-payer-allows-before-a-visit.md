@@ -39,7 +39,7 @@ reason is printed, e-mailed and signed with the plan, so the patient's estimate 
 ## Alerts
 
 The **Alerts** window lists a visit where the patient owes ("Patient owes $508.00 at a visit: ..."): **Open** shows the Treatment Plan.
-When **Freq Limit** is off (Setup > Preferences > Treat Plan - General > Frequency Limitations), an alert says so and **Open** goes to
+When **Enable Insurance Frequency Checking** is off (Setup > Preferences > Treat Plan - General > Frequency Limitations), an alert says so and **Open** goes to
 that page.
 
 These parts show only when the OpenPMS API offers the payer's history. Its settings are in the Workflow window, under the insurance check

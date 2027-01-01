@@ -329,6 +329,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e){
+			//However it was asked for: Image Edit for the image's date, and Signed Image Edit for a signed one (24.4).
+			if(!_isDocCreate && !ImageSignaturePermissions.IsAuthorizedToEdit(_documentOld)) {
+				return;//The message names the permission.
+			}
+			if(_isOkDisabled) {
+				return;
+			}
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
@@ -348,10 +355,6 @@ namespace OpenPmsDental {
 			if(!DateTime.TryParse(textTime.Text,out date)) {
 				MsgBox.Show(this,"Please enter a valid time.");
 				return;
-			}
-			//24.4: editing a signed image needs SignedImageEdit. Checked here too because Enter saves even when the Save button is disabled.
-			if(!_isDocCreate && !ImageSignaturePermissions.IsAuthorizedForSigned(_documentOld)) {
-				return;//The message names the permission.
 			}
 			//We had a security bug where users could change the date to a more recent date, and then subsequently delete.
 			//The code below is for that specific scenario.

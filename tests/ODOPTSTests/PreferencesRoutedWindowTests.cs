@@ -94,11 +94,16 @@ namespace ODOPTSTests {
 
 		///<summary>Opens Setup, Preferences, lets the test change it and presses Save, as often as actionsChange has entries.</summary>
 		private static DialogResult SavePreferences(params Action<FormPreferences>[] actionsChange) {
+			return SavePreferences(DialogResult.Yes,actionsChange);
+		}
+
+		///<summary>dialogResultYesNo: the answer to each question.</summary>
+		private static DialogResult SavePreferences(DialogResult dialogResultYesNo,Action<FormPreferences>[] actionsChange) {
 			DialogResult dialogResult=DialogResult.None;
 			AccessRig.Run(() => {
 				using FormPreferences formPreferences=new FormPreferences { StartPosition=FormStartPosition.Manual,Location=new Point(-4000,0),ShowInTaskbar=false };
 				dialogResult=formPreferences.ShowDialog();
-			},new[] { DialogResult.OK,DialogResult.Yes },form => {
+			},new[] { DialogResult.OK,dialogResultYesNo },form => {
 				if(form is FormPreferences formPreferences) {
 					foreach(Action<FormPreferences> action in actionsChange) {
 						action(formPreferences);
@@ -174,6 +179,93 @@ namespace ODOPTSTests {
 			}));
 			Assert.AreEqual(2,_listBodies.Count);
 			Assert.AreEqual(_listBodies[0].ToJsonString(),_listBodies[1].ToJsonString());
+		}
+
+		///<summary>The new default note goes into the unsaved plans, and the COB rule and the locked time into every plan and appointment, only when the Save has gone through.</summary>
+		[TestMethod]
+		public void Preferences_WhatChangesExistingRecords_WaitsForTheSave() {
+			ScratchDb.SetPrefRaw("TreatmentPlanNote","The former note");
+			ScratchDb.SetPrefRaw("InsDefaultCobRule",POut.Int((int)EnumCobRule.Basic));
+			ScratchDb.SetPrefRaw("AppointmentTimeIsLocked","0");
+			long treatPlanNum=OpenPmsDentalBusiness.Crud.TreatPlanCrud.Insert(new TreatPlan { PatNum=0,Heading="Active",Note="The former note",TPStatus=TreatPlanStatus.Active });
+			long planNum=OpenPmsDentalBusiness.Crud.InsPlanCrud.Insert(new InsPlan { GroupName="Synthetic",CobRule=EnumCobRule.Basic });
+			long aptNum=OpenPmsDentalBusiness.Crud.AppointmentCrud.Insert(new Appointment { AptStatus=ApptStatus.Scheduled,AptDateTime=new DateTime(2026,3,4,9,0,0) });
+			string GetState() => AccessRig.Value("treatplan","Note","TreatPlanNum",treatPlanNum)+"|"+AccessRig.Value("insplan","CobRule","PlanNum",planNum)+"|"
+				+AccessRig.Value("appointment","TimeLocked","AptNum",aptNum);
+			string stateBefore="The former note|"+POut.Int((int)EnumCobRule.Basic)+"|0";
+			try {
+				Assert.AreEqual(stateBefore,GetState());
+				_refusal=new ApiException("savePreferences",403,"not_granted","req-1","You may not change this.");
+				Assert.AreEqual(DialogResult.OK,SavePreferences(x => {
+					AccessRig.Get<Control>(Page<UserControlTreatPlanGeneral>(x),"textTreatNote").Text="The new note";
+					UserControlFamilyInsurance userControlFamilyInsurance=Page<UserControlFamilyInsurance>(x);
+					AccessRig.Get<OpenPmsDental.UI.ComboBox>(userControlFamilyInsurance,"comboCobRule").SelectedIndex=(int)EnumCobRule.Standard;
+					AccessRig.Call(userControlFamilyInsurance,"comboCobRule_SelectionChangeCommitted");
+					UserControlApptGeneral userControlApptGeneral=Page<UserControlApptGeneral>(x);
+					SetChecked(userControlApptGeneral,"checkAppointmentTimeIsLocked",true);
+					AccessRig.Call(userControlApptGeneral,"checkAppointmentTimeIsLocked_MouseUp");
+					Assert.AreEqual(stateBefore,GetState(),"Cancel would still leave everything as it was.");
+				},x => Assert.AreEqual(stateBefore,GetState(),"The Save was refused.")));
+				Assert.AreEqual("The new note|"+POut.Int((int)EnumCobRule.Standard)+"|1",GetState());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM treatplan WHERE TreatPlanNum="+POut.Long(treatPlanNum));
+				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+POut.Long(planNum));
+				DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+POut.Long(aptNum));
+			}
+		}
+
+		///<summary>Another computer changed the COB rule and the locked time as well, and the user leaves them to it: the plans and appointments stay as they are too.</summary>
+		[TestMethod]
+		public void Preferences_WhenTheOtherComputersValueStays_ExistingRecordsStayToo() {
+			ScratchDb.SetPrefRaw("InsDefaultCobRule",POut.Int((int)EnumCobRule.Basic));
+			ScratchDb.SetPrefRaw("AppointmentTimeIsLocked","1");
+			long planNum=OpenPmsDentalBusiness.Crud.InsPlanCrud.Insert(new InsPlan { GroupName="Synthetic",CobRule=EnumCobRule.Basic });
+			long aptNum=OpenPmsDentalBusiness.Crud.AppointmentCrud.Insert(new Appointment { AptStatus=ApptStatus.Scheduled,AptDateTime=new DateTime(2026,3,4,9,0,0) });
+			void SetWanted(object page,string field) {//as after Yes to its question
+				page.GetType().GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(page,true);
+			}
+			try {
+				Assert.AreEqual(DialogResult.OK,SavePreferences(DialogResult.No,new Action<FormPreferences>[] { x => {
+					UserControlFamilyInsurance userControlFamilyInsurance=Page<UserControlFamilyInsurance>(x);
+					AccessRig.Get<OpenPmsDental.UI.ComboBox>(userControlFamilyInsurance,"comboCobRule").SelectedIndex=(int)EnumCobRule.Standard;
+					SetWanted(userControlFamilyInsurance,"_isCobRuleForAll");
+					SetWanted(Page<UserControlApptGeneral>(x),"_isLockForAll");
+					//meanwhile on another computer
+					ScratchDb.SetPrefRaw("InsDefaultCobRule",POut.Int((int)EnumCobRule.CarveOut));
+					ScratchDb.SetPrefRaw("AppointmentTimeIsLocked","0");
+				} }));
+				Assert.AreEqual(0,_listBodies.Count,"Nothing of the user's is left to save.");
+				Assert.AreEqual(POut.Int((int)EnumCobRule.Basic),AccessRig.Value("insplan","CobRule","PlanNum",planNum));
+				Assert.AreEqual("0",AccessRig.Value("appointment","TimeLocked","AptNum",aptNum));
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+POut.Long(planNum));
+				DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+POut.Long(aptNum));
+			}
+		}
+
+		///<summary>What is mistyped in a box that stands on two pages stays there to be corrected. The stored value took its place without a word when another such box was changed.</summary>
+		[TestMethod]
+		public void Preferences_AMistypedNumber_StaysToBeCorrected() {
+			ScratchDb.SetPrefRaw("SignalInactiveMinutes","30");
+			ScratchDb.SetPrefRaw("PaymentsPromptForPayType","0");
+			void Leave(FormPreferences formPreferences,string text) {
+				UserControlMainWindowMisc userControlMainWindowMisc=Page<UserControlMainWindowMisc>(formPreferences);
+				AccessRig.Get<Control>(userControlMainWindowMisc,"textSignalInactiveMinutes").Text=text;
+				AccessRig.Call(userControlMainWindowMisc,"textSignalInactiveMinutes_Validating");
+			}
+			Assert.AreEqual(DialogResult.OK,SavePreferences(x => {
+				Leave(x,"3o");
+				UserControlAccountPayments userControlAccountPayments=Page<UserControlAccountPayments>(x);
+				SetChecked(userControlAccountPayments,"checkPaymentsPromptForPayType",true);
+				AccessRig.Call(userControlAccountPayments,"checkPaymentsPromptForPayType_Click");
+				Assert.AreEqual("3o",AccessRig.Get<Control>(Page<UserControlMainWindowMisc>(x),"textSignalInactiveMinutes").Text);
+			},x => {
+				Assert.AreEqual(0,_listBodies.Count,"Save refuses it.");
+				Leave(x,"40");
+			}));
+			CollectionAssert.AreEquivalent(new[] { "SignalInactiveMinutes=40 (30)","PaymentsPromptForPayType=1 (0)" },GetSent());
 		}
 
 		[TestMethod]
@@ -385,6 +477,111 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new[] { "UnschedDaysPast=90 (365)" },GetSent());
 			Assert.AreEqual(1,_listShown.Count);
 			Assert.AreEqual(365,PrefC.GetInt(PrefName.UnschedDaysPast));
+		}
+
+		private static ApiException MakeRefusal() => new ApiException("savePreferences",403,"not_granted","req-1","You may not change this.");
+
+		///<summary>Confirmations, Reactivation and Recall: the message was typed in Edit Message, which was closed already when its save was refused.</summary>
+		[TestMethod]
+		public void Refused_ATypedMessage_ComesAgainAsItWasTyped() {
+			ScratchDb.SetPrefRaw("ConfirmPostcardMessage","Before");
+			_refusal=MakeRefusal();
+			List<string> listOffered=new List<string>();
+			bool Save(string message) => PrefsL.TrySave(() => Prefs.UpdateString(PrefName.ConfirmPostcardMessage,message));
+			MessageTextL.Edit(PrefName.ConfirmPostcardMessage,"Before",Save,message => {
+				listOffered.Add(message);
+				return message=="Before" ? "Typed" : message;
+			});
+			CollectionAssert.AreEqual(new[] { "Before","Typed" },listOffered);
+			Assert.AreEqual(1,_listShown.Count);
+			Assert.AreEqual(2,_listBodies.Count);
+			listOffered.Clear();
+			_refusal=MakeRefusal();
+			MessageTextL.Edit(PrefName.ConfirmPostcardMessage,"Before",Save,message => {
+				listOffered.Add(message);
+				return listOffered.Count==1 ? "Typed again" : null;//Cancel
+			});
+			CollectionAssert.AreEqual(new[] { "Before","Typed again" },listOffered);
+			Assert.AreEqual(3,_listBodies.Count);
+		}
+
+		///<summary>The program logs the user off while the refusal stands on the screen, or while the message is offered again: it waits for that user, and is offered to nobody else.</summary>
+		[TestMethod]
+		public void ATypedMessage_WhenTheProgramLogsOff_WaitsForItsUser() {
+			List<string> listWaited=new List<string>();
+			PatientNoteL.ActionShowOverride=listWaited.Add;
+			Userod userod=Security.CurUser;
+			try {
+				PatientNoteL.TellWaiting();//what another test left
+				foreach(bool isAtTheRefusal in new[] { true,false }) {
+					listWaited.Clear();
+					int countOffered=0;
+					MessageTextL.Edit(PrefName.ConfirmPostcardMessage,"Before",message => {
+						PatientNoteL.IsLogOffForced=isAtTheRefusal;
+						return false;
+					},message => {
+						countOffered++;
+						if(countOffered==1) {
+							return "Typed";
+						}
+						PatientNoteL.IsLogOffForced=true;
+						return null;//closed by the program
+					});
+					Assert.AreEqual(isAtTheRefusal ? 1 : 2,countOffered);
+					Assert.AreEqual(0,listWaited.Count);
+					Security.CurUser=new Userod { UserNum=userod.UserNum+1000,UserName="Synthetic-other" };
+					PatientNoteL.TellWaiting();
+					Assert.AreEqual(0,listWaited.Count,"Another user.");
+					Security.CurUser=userod;
+					PatientNoteL.TellWaiting();
+					StringAssert.Contains(listWaited.Single(),"Typed");
+				}
+			}
+			finally {
+				Security.CurUser=userod;
+				PatientNoteL.IsLogOffForced=false;
+				PatientNoteL.ActionShowOverride=null;
+			}
+		}
+
+		///<summary>The wizard went on to its next page, and what was typed was not saved.</summary>
+		[TestMethod]
+		public void Refused_TheSetupWizardStaysOnItsPage() {
+			ScratchDb.SetPrefRaw("EasyHideCapitation","0");
+			AccessRig.Run(() => {
+				using FormSetupWizardProgress formSetupWizardProgress=new FormSetupWizardProgress(
+					new List<SetupWizard.SetupWizClass> { new SetupWizard.FeatureSetup(),new SetupWizard.SetupComplete("Synthetic") },isSetupAll:false);
+				AccessRig.Call(formSetupWizardProgress,"FormSetupWizardProgress_Load");
+				Control control=AccessRig.Get<List<SetupWizard.SetupWizClass>>(formSetupWizardProgress,"_listSetupWizClasses")[0].SetupControl;
+				AccessRig.Call(control,"RefreshControls");
+				SetChecked(control,"checkCapitation",false);
+				_refusal=MakeRefusal();
+				AccessRig.Call(formSetupWizardProgress,"butNext_Click");
+				Assert.AreEqual(0,AccessRig.Get<int>(formSetupWizardProgress,"_indexSetupClasses"));
+				Assert.AreEqual(1,_listShown.Count);
+				AccessRig.Call(formSetupWizardProgress,"butNext_Click");
+				Assert.AreEqual(1,AccessRig.Get<int>(formSetupWizardProgress,"_indexSetupClasses"));
+			});
+			Assert.AreEqual(2,_listBodies.Count);
+		}
+
+		[TestMethod]
+		public void Refused_UpdateSetup_ShowsTheStoredTime() {
+			DateTime dateTimeStored=new DateTime(2026,12,1,18,0,0);
+			ScratchDb.SetPrefRaw("UpdateDateTime",POut.DateT(dateTimeStored,false));
+			AccessRig.Run(() => {
+				using FormUpdateSetup formUpdateSetup=new FormUpdateSetup();
+				Control textUpdateTime=AccessRig.Get<Control>(formUpdateSetup,"textUpdateTime");
+				textUpdateTime.Text=dateTimeStored.ToString();
+				_refusal=MakeRefusal();
+				AccessRig.Call(formUpdateSetup,"butChangeTime_Click");
+				Assert.AreEqual(dateTimeStored.ToString(),textUpdateTime.Text);
+				Assert.AreEqual(1,_listBodies.Count);
+				Assert.AreEqual(1,_listShown.Count);
+			},actionWindow:form => {
+				((FormTimePick)form).DateTimeSelected=dateTimeStored.AddDays(1);
+				form.DialogResult=DialogResult.OK;
+			});
 		}
 		#endregion Other windows
 	}

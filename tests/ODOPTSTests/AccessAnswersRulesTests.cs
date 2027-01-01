@@ -5,9 +5,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using DataConnectionBase;
+using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -52,18 +52,13 @@ namespace ODOPTSTests {
 			Assert.IsTrue(Authentication.CheckPassword(Userods.GetUserNoCache(userod.UserNum),"Synthetic-1"));
 		}
 
+		///<summary>With Windows accounts only, no password helps: the guide names the command on the API's server, and no statement that stores a password.</summary>
 		[TestMethod]
-		public void InstallingMd_NoAdministratorCanLogOn_TheStatementGivesOneAPassword() {
-			string text=ScratchDb.ReadRepoFile("docs","admin","installing.md").Replace("\r\n","\n");
-			Match match=Regex.Match(text,@"UPDATE userod SET Password=.*?;",RegexOptions.Singleline);
-			Assert.IsTrue(match.Success);
-			Userod userod=AccessRig.NewUser("",null,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
-			DataCore.NonQ("UPDATE userod SET FailedAttempts=5,DateTFail=NOW() WHERE UserNum="+POut.Long(userod.UserNum));
-			string command=match.Value.TrimEnd(';').Replace("'Admin'","'"+POut.String(userod.UserName)+"'").Replace("write a password here","Synthetic-4");
-			DataCore.NonQ(command);
-			Assert.IsNotNull(Userods.CheckUserAndPassword(userod.UserName,"Synthetic-4",isEcw:false));
-			Assert.IsTrue(Userods.GetUserNoCache(userod.UserNum).IsPasswordResetRequired);
-			StringAssert.StartsWith(AccessRig.UserValue("Password",userod.UserNum),"SHA3_512$");
+		public void InstallingMd_NoAdministratorCanSignIn_NamesTheCommandOfTheServer() {
+			string text=ScratchDb.ReadRepoFile("docs","admin","installing.md");
+			StringAssert.Contains(text,"**No administrator can sign in,**");
+			StringAssert.Contains(text,"`openpms-api-setup administrator`");
+			Assert.IsFalse(text.Contains("SET Password",StringComparison.Ordinal));
 		}
 		#endregion Blank passwords (2)
 

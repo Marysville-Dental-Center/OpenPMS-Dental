@@ -134,8 +134,6 @@ namespace FORKSETTests {
 				Assert.IsFalse(StatementAutoSend.IsSetupSavedHere());
 				Assert.AreEqual(EnumTimeSyncMode.Off,TimeSyncCheck.GetMode());
 				Assert.IsTrue(ToothChartExtractionGraphic.IsOn(),"On by default.");
-				Assert.AreEqual("",WikiStaticExport.GetExportPath());
-				Assert.IsTrue(WikiStaticExport.GetAutoExport(),"On by default.");
 				Assert.IsFalse(StatementInserterBarcode.IsEnabled());
 				//Stored values, as another workstation saved them.
 				WriteRow(PatientSelectedAudit.KEY_NAME,"1");
@@ -149,8 +147,6 @@ namespace FORKSETTests {
 				WriteRow(StatementAutoSend.KEY_SETUP_SAVED,"1");
 				WriteRow(TimeSyncCheck.KEY_NAME,"1");
 				WriteRow(ToothChartExtractionGraphic.KEY_NAME,"0");
-				WriteRow(WikiStaticExport.KEY_EXPORT_PATH,@"C:\Synthetic\WikiReadOnly");
-				WriteRow(WikiStaticExport.KEY_AUTO_EXPORT,"0");
 				WriteRow(StatementInserterBarcode.KEY_NAME,"1");
 				Assert.IsTrue(PatientSelectedAudit.IsEnabled());
 				Assert.AreEqual("Synthetic Partner",DxcPartnerIdentity.GetCur().Client);
@@ -163,8 +159,6 @@ namespace FORKSETTests {
 				Assert.IsTrue(StatementAutoSend.IsSetupSavedHere());
 				Assert.AreEqual(EnumTimeSyncMode.Warn,TimeSyncCheck.GetMode());
 				Assert.IsFalse(ToothChartExtractionGraphic.IsOn());
-				Assert.AreEqual(@"C:\Synthetic\WikiReadOnly",WikiStaticExport.GetExportPath());
-				Assert.IsFalse(WikiStaticExport.GetAutoExport());
 				Assert.IsTrue(StatementInserterBarcode.IsEnabled());
 			}
 			finally {
@@ -185,11 +179,10 @@ namespace FORKSETTests {
 				Assert.IsTrue(StatementAutoSend.SetSetupSavedHere());
 				Assert.IsTrue(TimeSyncCheck.SaveMode(EnumTimeSyncMode.Warn));
 				Assert.IsTrue(ToothChartExtractionGraphic.Save(false));
-				Assert.IsTrue(WikiStaticExport.SaveSettings(@"C:\Synthetic\WikiReadOnly",isAutoExport:false));
 				Assert.IsTrue(StatementInserterBarcode.SetEnabled(true));
 				//Each in forksetting, none in preference. SP-RECALL: the OpenPMS API writes the automatic Prophy and Perio switch's row.
 				foreach(ForkSettingKey forkSettingKey in ForkSettingKeys.ListKeys.Where(x => x.Key!=EhrValueSetImport.KEY_RELEASE
-					&& x.Key!=RecallProphyPerioSwitch.KEY_NAME))
+					&& x.Key!=RecallProphyPerioSwitch.KEY_NAME && x.Key!=ForkSettingKeys.KEY_WIKI_EXPORT_PATH && x.Key!=ForkSettingKeys.KEY_WIKI_AUTO_EXPORT))
 				{
 					Assert.IsNotNull(ForksetDb.Scalar("SELECT SettingValue FROM forksetting WHERE SettingKey='"+forkSettingKey.Key+"'"),forkSettingKey.Key);
 					Assert.AreEqual("0",ForksetDb.Scalar("SELECT COUNT(*) FROM preference WHERE PrefName='"+forkSettingKey.PrefNameBefore+"'"),
@@ -207,8 +200,6 @@ namespace FORKSETTests {
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Statement Send Setup saved in this program: No to Yes").Count);
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Check the database server's clock every 4 hours (time check): Off to Warn").Count);
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Setup,"Show completed extractions with an X on the tooth chart: On to Off").Count);
-				CollectionAssert.AreEqual(new List<string> { "Wiki read-only copy folder: (none: no read-only copy) to C:\\Synthetic\\WikiReadOnly; "
-					+"Wiki read-only copy, update after each save: On to Off" },ForksetDb.GetLogTexts(EnumPermType.Setup,"Wiki read-only copy folder:"));
 				Assert.AreEqual(1,ForksetDb.GetLogTexts(EnumPermType.Billing,"Print inserter barcode on statements: Off to On").Count);
 			}
 			finally {

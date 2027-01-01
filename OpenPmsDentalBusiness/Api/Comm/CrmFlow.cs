@@ -506,6 +506,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	///<summary>One row of Recently closed (12.3, item 6): one closed item, not one contact.</summary>
 	public sealed class CrmClosedRow {
 		public string Contact { get; set; }="";
+		public string CallerId { get; set; }="";
 		public string Was { get; set; }="";
 		public string Closed { get; set; }="";
 		public string How { get; set; }="";
@@ -621,7 +622,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 					long? textNum=GetClosingTextNum(commInboxItem);
 					CommText? commText=textNum!=null && dictTexts!=null && dictTexts.TryGetValue(textNum.Value,out CommText? commTextRead) ? commTextRead : null;
 					listClosedRows.Add(new CrmClosedRow {
-						Contact=CrmInboxRows.ContactText(commInboxRow.Contact,commInboxRow.CallerName),
+						Contact=CrmInboxRows.ContactText(commInboxRow.Contact),
+						CallerId=CrmInboxRows.CallerIdText(commInboxRow.Contact,commInboxRow.CallerName),
 						Was=CommFormat.InboxReasonText(commInboxItem.Reason),
 						Closed=CommFormat.DateTimeText(commInboxItem.DateTimeResolved??commInboxItem.DateTimeLastEvent,timeZoneInfo),
 						How=How(commInboxItem,commInboxRow.Contact,commCall,timeZoneInfo,commText,funcUserName),
@@ -644,14 +646,21 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				|| !string.IsNullOrWhiteSpace(commContact.PatientName);
 		}
 
-		///<summary>The name; without one the number, and "Caller ID: NAME" when the API gives a caller ID name.</summary>
-		public static string ContactText(CommContact commContact,string? callerNameRow=null) {
+		///<summary>The name; without one the number.</summary>
+		public static string ContactText(CommContact commContact) {
 			if(HasName(commContact) && !string.IsNullOrWhiteSpace(commContact.DisplayName)) {
 				return ApiTransport.CleanText(commContact.DisplayName,200).Trim();
 			}
-			string callerName=!string.IsNullOrWhiteSpace(callerNameRow) ? callerNameRow! : (commContact.CallerName??"");
-			string number=CommFormat.FormatPhone(commContact.Phone);
-			return string.IsNullOrWhiteSpace(callerName) ? number : number+", Caller ID: "+ApiTransport.CleanText(callerName,100).Trim();
+			return CommFormat.FormatPhone(commContact.Phone);
+		}
+
+		///<summary>The Caller ID column (docs/specs/no-api-question.md, section 3): the name that the phone company sends, of the row's own call when it has one; "" for none.</summary>
+		public static string CallerIdText(CommContact commContact,string? callerNameRow=null) {
+			return CallerIdText(!string.IsNullOrWhiteSpace(callerNameRow) ? callerNameRow : commContact.CallerName);
+		}
+
+		public static string CallerIdText(string? callerName) {
+			return ApiTransport.CleanText(callerName,100).Trim();
 		}
 
 		///<summary>The Phone column: the number when the row shows a name, else "".</summary>
@@ -672,6 +681,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 
 	public sealed class CrmLiveRow {
 		public string Caller { get; set; }="";
+		public string CallerId { get; set; }="";
 		public string State { get; set; }="";
 		public string Time { get; set; }="";
 		///<summary>Open for a contact the API knows; Add and open for a new number.</summary>
@@ -701,13 +711,9 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			List<CrmLiveRow> listRows=new List<CrmLiveRow>();
 			foreach(CommLiveCall commLiveCall in commLiveCallList.Items.OrderBy(x => x.DateTimeStart)) {
 				string contactName=ApiTransport.CleanText(commLiveCall.ContactName,200).Trim();
-				string caller=contactName!="" ? contactName : CommFormat.FormatPhone(commLiveCall.Phone);
-				string callerName=ApiTransport.CleanText(commLiveCall.CallerName,100).Trim();
-				if(callerName!="" && !string.Equals(callerName,contactName,StringComparison.OrdinalIgnoreCase)) {
-					caller+=", Caller ID: "+callerName;
-				}
 				listRows.Add(new CrmLiveRow {
-					Caller=caller,
+					Caller=contactName!="" ? contactName : CommFormat.FormatPhone(commLiveCall.Phone),
+					CallerId=CrmInboxRows.CallerIdText(commLiveCall.CallerName),
 					State=commLiveCall.State=="Answered" ? "Answered" : "Not answered yet",
 					Time=ElapsedText(commLiveCall.DateTimeStart,commLiveCallList.ServerDateTime),
 					IsKnownContact=commLiveCall.ContactNum>0,

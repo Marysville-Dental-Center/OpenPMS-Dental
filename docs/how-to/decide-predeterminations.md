@@ -6,8 +6,6 @@ and each procedure's state, and files the follow-up tasks.
 
 ## Before you start
 
-- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one the **Predet** column and
-  the setup window are not shown, and the module is as before.
 - The providers' user group has **Predetermination Decision** (Setup > Users and Security > Security, under the OpenPMS API's permissions). Without it the
   column is shown read-only.
 - The practice has a default dental clearinghouse that sends 837 claims (Setup > Family / Insurance > Clearinghouses).
@@ -32,8 +30,8 @@ and each procedure's state, and files the follow-up tasks.
    makes and sends it.
 
 If something stops it (no clearinghouse, a procedure marked "Do not bill to ins", procedures of different clinics), nothing is made, the
-procedures stay ticked, and a **workflow alert** says why ("A predetermination was not sent", in the Workflow window and the **Workflow
-alerts** count on the toolbar; [use the Workflow window](use-the-workflow-window.md)). If the preauthorization is made but cannot be sent
+procedures stay ticked, and an alert in the **Alerts** window says why ("A predetermination was not sent";
+[work through the alerts](use-the-workflow-window.md#work-through-the-work-list)). If the preauthorization is made but cannot be sent
 (missing claim data, a clearinghouse that does not send 837s), it waits in Send Claims and the alert says why. Fix the reason and open the
 patient again: the program sends it then, and the alert clears by itself. The alert names the patient and the procedures by number only.
 

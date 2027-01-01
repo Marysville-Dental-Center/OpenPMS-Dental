@@ -1,6 +1,8 @@
 # Reading through the OpenPMS API: no database access from the program (API-READS)
 
-Status (2026-12-28): **design**, with the owner's answers (section 12) and the plan for building (section 15). Built: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first three screens, S1, Select Patient ([port note](../port-notes/READS-S1.md#e-built)), S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)), and the first group of RD-5, the Images module ([port note](../port-notes/READS-IMAGES.md#15-built)); all switched off. The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: **in version 1.0**, which reads everything through the API; what each part does now is in the port notes. This is the design, with the owner's answers (section 12) and the plan for building (section 15). Built first, by 2026-12-28: pieces G1, G3 to G9, G11, G12 and L2 to L4 of the groundwork (section 15), the first three screens, S1, Select Patient ([port note](../port-notes/READS-S1.md#e-built)), S2, the day of the schedule ([port note](../port-notes/READS-S2.md#f-built)), and S3, Family ([port note](../port-notes/READS-S3.md#e-built)), the Audit Trail with the audit buttons ([3.5](#35-the-audit-trail)), and the first group of RD-5, the Images module ([port note](../port-notes/READS-IMAGES.md#15-built)). The owner, 2026-12-26: "Design reading as well. We want no db access from the program" and "You should have performance in mind. Load fast
 and also update after write." ([owner-questions.md](../decisions/owner-questions.md#reading-through-the-api-no-database-access-from-the-program-2026-12-26)). It is section 7 of the [migration plan](api-migration.md).
 
 **The plan in short**
@@ -652,7 +654,7 @@ An expired password does not stop a badge, since no password is shown with it; W
 
 **A new practice.** The domain and the accounts exist first. The server's tool that makes the database asks for the Windows account of the first administrator, asks the directory whether it exists and is active, and links it to the first user. The program never opens by itself any more because a database is new and nobody has a password.
 
-**The way back in.** The same tool, on the server, links a named domain account to a user and gives them Security Admin if nobody has it (`restore-admin <UserName>` with the account), after the directory has said that the account is active. It lifts the user's lock in Open PMS and writes a line to the Audit Trail. It needs the server's administrator and no password of ours; it replaces the statement of [installing.md](../admin/installing.md#users-and-passwords) that writes one.
+**The way back in.** The same tool, on the server, links a named domain account to a user and gives them Security Admin if nobody has it (`restore-admin <UserName>` with the account), after the directory has said that the account is active. It lifts the user's lock in Open PMS and writes a line to the Audit Trail. It needs the server's administrator and no password of ours; it replaces the statement of [installing.md](../admin/installing.md#users-and-windows-accounts) that writes one.
 
 **There is always an administrator** now means one with a linked account. The checks of [api-security-practice.md](api-security-practice.md#43-nobody-is-locked-out) count only those, and they also cover taking a link away. A click on Save cannot know that an account was switched off in Windows; for that there is the way back in.
 
@@ -683,7 +685,7 @@ The columns stay, as they are Open Dental's.
 | **The stored value in lists** | `UserodCrud.cs`, the users in memory, each `SELECT *` on `userod` (`Userods.cs`, `Providers.cs:585`, `CDSPermissions.cs:54`): the service's rows have no such field |
 | **Bridges and other programs** | the hash from eClinicalWorks (`FormOpenDental.cs:1140-1157`); Central Manager's sign-in and push (`FormCentralLogOn.cs:222,229`, `CentralUserods.cs:81`, `CentralPasswordReset`, `FormCentralPasswordChange`, `FormCentralUserPasswordEdit`); the Middle Tier (`DtoProcessor.cs:162`, `Security.cs:438`) |
 | **In the API** | `setUserodPasswordHash`; `PasswordHash`, `IsStrong` and `IsPasswordResetRequired` in `saveUserod`, `copyUserod`, `createProviderUsers`, `saveProvider` and `applyCentralSecurity`; `badge_needs_password`. Then nothing made from a password reaches the API at all |
-| **In the texts** | [ANS-ACCESS](../port-notes/ANS-ACCESS.md), "Users and passwords" in [installing.md](../admin/installing.md#users-and-passwords), section 4.2 of [api-security-practice.md](api-security-practice.md#42-passwords), the how-to guides of signing in: rewritten with the release, as they describe what holds until then |
+| **In the texts** | [ANS-ACCESS](../port-notes/ANS-ACCESS.md), "Users and passwords" in [installing.md](../admin/installing.md#users-and-windows-accounts), section 4.2 of [api-security-practice.md](api-security-practice.md#42-passwords), the how-to guides of signing in: rewritten with the release, as they describe what holds until then |
 
 The windows are built and switched off: with `DomainLogin.IsWindowsAccountsOnly` none of them asks for a password or has a rule for one ([SIGNIN-1](../port-notes/SIGNIN-1.md#no-password-in-any-window)).
 
@@ -802,6 +804,7 @@ A difference found is a bug of the program that the move fixes, a decision of th
 - every area is read through the API or none, and only once every area is saved through it: a computer that writes a table itself tells nobody (4.3), and with the lists in memory the refresh signals end;
 - reading needs the sign-in with Windows accounts only ([8](#8-signing-in)): the users in the lists have no password, so a password of the program could be neither checked nor changed;
 - the claims are the API's to write as soon as one of the first seven is, whoever sends them ([legacy-claims-sending.md](legacy-claims-sending.md), section 9): a practice whose database lacks that step doesn't start either;
+- the release's schema step ([2026123001](../../db/migrations/2026123001_areas_through_the_api.sql)) marks the database for all of them: a program of an earlier version stops at its start. One that is still open would go on writing until it is closed, so the step does not run while a computer was heard of in the last 7 minutes, and gives these computers' numbers. All checks are asked before the first step runs, and with them the service's own rules: a practice with HL7 messages, a medical lab's too, or eClinicalWorks stays on the version that it has until the service exchanges them;
 - without a database only with the lists: `StartWithoutDatabase.IsOn` asks for both.
 
 **What a service must have for each area** is in [api-areas.json](api-areas.json), written from the program's own lists: the feature with its path, the jobs, every operation for the saves and for the reads, and what else the reads need of it. One that is missing refuses the whole area.
@@ -823,11 +826,11 @@ One release for everything is a larger step for a practice than ten small ones w
 
 **How long it takes:** section 15.4 has the first estimate for the program's side.
 
-**The way back is the backup of that evening:** the database, the service's own records and the images, made when Open PMS is closed everywhere and before the service applies the release's steps. What was entered since is lost, or is typed in again. The release before doesn't open the database as it is then: it stops at a step that it doesn't know (exit code 172, [release-process.md](../develop/release-process.md#startup-checks)), so that no computer writes beside the API. The service of the version before goes back with it, since the new one works only on a database that has the steps. No script takes the steps' marks out.
+**The way back is the backup of that evening, and nothing else:** the database, the service's own records and the images, made when Open PMS is closed everywhere and before the service applies the release's steps. What was entered since is lost, or is typed in again. The release before doesn't open the database as it is then: it stops at a step that it doesn't know (exit code 172, [release-process.md](../develop/release-process.md#startup-checks)), so that no computer writes beside the API. The service of the version before goes back with it, since the new one works only on a database that has the steps. No script takes the steps' marks out.
 
 **When the account goes.** The release does not use it. But the release before it does, on the database of the backup. So:
 
-1. Every computer runs the release, and the search of 8.6 has found no other user of the account: a script on the server **locks** the account. Going back means putting the backup back and unlocking the account.
+1. Every computer runs the release, and the search of 8.6 has found no other user of the account: a script on the server **locks** the account. Not on the evening itself. Going back afterwards means putting the backup back and unlocking the account.
 2. The practice says it needs no way back: the account is **deleted** on the server, the setup has removed the password from each computer's settings, and the stored passwords of the users are replaced (8.5).
 
 The direct code goes from the program one release later, with the Middle Tier's lines and the SQL of the 1,357 methods.

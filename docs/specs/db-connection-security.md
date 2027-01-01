@@ -1,5 +1,7 @@
 # Database connection security (client side)
 
+**Since version 1.0 a computer has no connection to the database** ([connection-settings-without-database.md](connection-settings-without-database.md)): what this document says of a computer holds for the versions before. The certificates and the office CA are used for the OpenPMS API.
+
 Status: 2026-11-02. Owner decisions Q1 to Q7 and the follow-up decisions S1 to S4 of 2026-11-02, all final. Packages `next/dbsec-1`, its
 review fixes `next/dbsec-2`, the follow-up `next/dbsec-scope-1`, and the test of the account's rights `next/fu-grants-1` (section 9.5).
 The server-side set-up is in
@@ -176,6 +178,8 @@ each workstation, the update server first, publishing the release only when v0.0
 `require_secure_transport=ON`).
 
 ## 4. The settings tool: `OpenPmsDentalDbSettings.exe`
+
+**Replaced where it speaks of a database** (server, database, user, password, Test connection) by [the connection settings without a database](connection-settings-without-database.md). What it says of the client certificate (4.3) and of the copy of the office CA (4.4) holds.
 
 A WinForms exe in the program folder (`ProgramNames.DbSettingsExeFileName`), `requireAdministrator` in its manifest, the program's icon. It
 changes only the connection settings of this computer: server, database, user, the CA certificate, the client certificate (import or
@@ -379,7 +383,8 @@ program's own.
   section 2.3, and the password stored with DPAPI (or the client certificate) of this computer is used when the command-line user is the
   configured user. For a server on this computer the command-line password is used as before. The program's own user-login parameters
   (`UserName=`, `OdPassword=`, `OdPassObfuscated=`, `PassHash=`) are unchanged. A silent update (`IsSilentUpdate=true`) to a server over
-  the network needs no database password on the command line.
+  the network needs no database password on the command line. Without a connection to the database there is no silent update: it is refused
+  with exit code 182 ([READS-RD9](../port-notes/READS-RD9.md), section 8).
 - The self-update passes the password hash to UpdateFileCopier only for a loopback server; after an update to a network server the
   program reads its stored credentials.
 - `CentralConnections.TryToConnect` sets `DataConnection.ClientCertificateThumbprint` and `DataConnection.OfficeCaPath` from this computer's
@@ -434,6 +439,8 @@ Tests: `tests/DbConnectionSecurityTests/PreferenceServerTests.cs`, `PreferenceSe
 databases `test_dbsec_*`).
 
 ## 6. The installer (`installer/OpenPmsDental.iss`)
+
+**Replaced** by [the connection settings without a database, section 3](connection-settings-without-database.md#3-setup).
 
 - The connection page asks server, database and user (defaults `localhost`, `opendental` and, since S2, `opmsd`, the guide's account;
   the page says the user is the program's own account, not `root`); a second page asks the office CA certificate file and the client
@@ -518,7 +525,7 @@ Answered on 2026-11-02:
 - `FreeDentalConfig.xml`: every save with the tool sets its rights back to the program folder's (section 3).
 - The read-only and reporting servers keep their old TLS behaviour (S1, section 5.1): nothing changes.
 - The former open point 1 (the account rights of section 9 untested): tested on the local MariaDB 10.11 with a temporary account on
-  2026-11-02 (section 9.5), not yet on the office server. The owner took the test's recommendations as they stand: `INDEX` is out of the
+  2026-11-02 (section 9.5). The owner took the test's recommendations as they stand: `INDEX` is out of the
   standing grant (granted only to convert an Open Dental database older than 17.4.46, section 9.4), the guide removes MariaDB's default
   rights on `test` databases before it creates the account, and it says what the backup, `DROP` and `CREATE` grants allow beyond what the
   program does.
@@ -583,7 +590,7 @@ choose otherwise (`docs/decisions/owner-questions.md`, DB-SEC 3):
 
 The guide ([docs/admin/db-connection-security.md](../admin/db-connection-security.md), section 5) gives the account, `opmsd` (and `opmsd_pw` for the
 password fallback), the narrowest rights with which the program runs, updates the database and makes the backup before every update, in
-place of `ALL PRIVILEGES ON *.*`. **Tested on a local MariaDB 10.11 server on 2026-11-02 (section 9.5), not yet on the office server:**
+place of `ALL PRIVILEGES ON *.*`. **Tested on a local MariaDB 10.11 server on 2026-11-02 (section 9.5):**
 with these grants the program did everything it does, each right was shown to be needed by a refusal, and every right they leave out was
 refused. The privilege names are MariaDB 10.11's (`BINLOG MONITOR` is 10.5.2's name for `REPLICATION CLIENT`; `REPLICA MONITOR`, alias
 `SLAVE MONITOR`, exists from 10.5.9, and `SHOW GRANTS` prints it as `SLAVE MONITOR`). Line numbers are those of `next/fu-grants-1`, the

@@ -31,7 +31,7 @@ namespace OpenPmsApi.Tests {
 				Server.Comm=Comm;
 				Transport=ApiTestKit.CreateTransport(Server.Address,ListLog);
 				Session=ApiSession.Open(Transport,TimeProvider.System,UserNum,ApiAuthMethod.Password,"WS-EXAMPLE");
-				Store=new ApiSoftphoneDialPrefixStore(() => true,() => Session,() => ComputerNum,x => { lock(ListLog) { ListLog.Add(x); } });
+				Store=new ApiSoftphoneDialPrefixStore(() => Session,() => ComputerNum,x => { lock(ListLog) { ListLog.Add(x); } });
 			}
 
 			public void Dispose() {

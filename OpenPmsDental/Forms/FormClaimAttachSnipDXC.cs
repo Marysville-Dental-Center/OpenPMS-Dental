@@ -41,7 +41,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachmentItemEdit_Load(object sender,EventArgs e) {
+			textNarrative.Text=ClaimCur.Narrative;
 			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out _)) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					Close();
+				}
+				return;
+			}
 			//Jordan wants not visible for now
 			checkIsXrayMirrored.Visible=false;
 			List<Def> listDefsClaimAttachments=GetImageCatDefs();
@@ -50,7 +58,6 @@ namespace OpenPmsDental {
 			}
 			Plugins.HookAddCode(this,"FormClaimAttachment.Load_end",Patient,ClaimCur,(Action<Bitmap>)ShowImageAttachmentItemEdit);
 			StartSnipping();//this also minimizes
-			textNarrative.Text=ClaimCur.Narrative;
 			ValidateClaimDXC();
 		}
 
@@ -61,7 +68,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool ValidateClaimDXC() {
-			Clearinghouse clearingHouse=ClaimConnect.GetClearingHouseForClaim(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out Clearinghouse clearingHouse)) {//somebody else can have changed the plan while the window was open
+				return false;
+			}
 			if(XConnect.IsEnabled(clearingHouse)) {
 				return ValidateXConnect();
 			}

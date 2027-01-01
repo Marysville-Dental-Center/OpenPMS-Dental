@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-ACCT, the time clock, supplies and accounting through the OpenPMS API, switched off
+# Port note: MA-ROUTE-ACCT, the time clock, supplies and accounting through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-accounting-time-supplies.md](../specs/api-accounting-time-supplies.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A
 feature of the fork's own. Specification: OpenPMS-Dental-API `7e03c22`; since then `303ada7`.
-**The program is unchanged:** `ApiArea.TimeClock`, `ApiArea.Supplies` and `ApiArea.Accounting` are not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. They are three areas, each
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.TimeClock`, `ApiArea.Supplies` and `ApiArea.Accounting` were not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. They are three areas, each
 switched on by itself: the time clock whenever it is served, supplies with procedures or before them, accounting together with deposits and payments.
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line. A refusal is shown in the API's or the program's words, nothing is saved, and the window stays open. What was changed elsewhere since
@@ -29,7 +31,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, Frm/ 
 | `timecardrule`; for several employees; Delete Selected | DI/`TimeCardRules`; F/FormTimeCardRuleEdit, FormTimeCardSetup | get, update; `createTimeCardRules`, `deleteTimeCardRules` | T |
 | maintenance: `ClockEventInFuture`, `TimeCardRuleEmployeeNumInvalid`, `EmployeeMissingSupervisor`, `PreferenceTimeCardOvertimeFirstDayOfWeek`, and these tables' part of `DatesNoZeros` and `TablesWithClinicNumNegative` | DI/`DatabaseMaintenances`; `WideMaintenance` | `runTimeCardMaintenanceCheck` | T |
 | **Supplies** | | | |
-| `supply` with `supplysetting`, its opening stock and its place; the quantity to order; Up and Down; Delete | F/FormSupplyEdit, FormSupplies | `saveSupply`, `getSupply`, `updateSupply`, `moveSupplies`, `deleteSupply` | S |
+| `supply` with `supplysetting`, its opening stock and its place; the quantity to order; Up and Down; Delete | F/FormSupplyEdit, FormSupplies | `saveSupply`, `getSupply`, `getSupplyStock` (the settings, before a change of them), `updateSupply`, `moveSupplies`, `deleteSupply` | S |
 | `supplier`, with the sign-in to its website; a look at the password | F/FormSupplierEdit | create, get, update, delete; `showSupplierPassword` | S |
 | `supplyneeded` | Frm/FrmSupplyNeededEdit | create, get, update, delete | S |
 | `supplyorder`, `supplyorderitem`, the total, the lines in the log | F/FormSupplyOrders, FormSupplyOrderEdit, FormSupplyOrderItemEdit, FormSupplies | `createSupplyOrder`, `createSupplyOrders`, `addSupplyOrderItems`, get, update, delete of each | S |

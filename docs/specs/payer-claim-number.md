@@ -45,7 +45,8 @@ not the claim's identifier never matched by name and member number. The import n
 Found by the consistency audit of 2026-12-11 (finding F5): Edit Claim saves the whole claim row, so a number a 277 or ERA import saved while
 the window was open was put back to empty at the window's next save. Edit Claim now remembers the number it showed; at save, when it showed
 none and the box is still empty, it keeps the number the claim has in the database (`PayerClaimNumbers.GetForEditClaimSave`). A number the
-person cleared or typed is saved as it is. The other columns keep Open Dental's save.
+person cleared or typed is saved as it is. The other columns keep Open Dental's save. When the claim is saved through the OpenPMS API, the save's
+own comparison (`ClaimSeen`) keeps the stored number, and Edit Claim shows it after the save.
 
 ## Tests
 

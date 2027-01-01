@@ -1,5 +1,7 @@
 # READS-RD6: the Account and the claim windows, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before piece RD-6 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the Account module shows and works out today, what one answer has to bring in its place, and what is missing in the specification.
 Nothing is switched on by this note, and no code of a screen came with it. Part 1 is the Account module, part 2 the claim windows: Edit Claim, Enter Payment, Insurance Claims and the insurance payments.
 
@@ -287,7 +289,7 @@ The window's own code fills it either way (`LoadClaim`, `FillForm`, `FillGrids`)
 
 - **Opening:** one call. Until the claim is there everything in the window is grey and a notice says "Loading..." or why it cannot be shown; closing asks nothing.
 - **A later answer** (an event, or after a save) changes the Delivery row, the warning of an open send and the seat strip, nothing that somebody may have typed over.
-- **After a save or a dialog** the claim, its rows, its payments and its history come with one answer: the one that the save brought with it, else one call. Around a save the program looks at the claim several times (`ClaimSeen`, `ClaimProcsSeen`): it asks once before and at most once after.
+- **After a save or a dialog** the claim, its rows, its payments and its history come with one answer: the one that the save brought with it, while this program has written nothing since (a print or a send does), else one call. Around a save the program looks at the claim several times (`ClaimSeen`, `ClaimProcsSeen`): it asks once before and at most once after.
 - **When reading again fails,** what is shown stays and a message says so. No answer never means "deleted".
 - **Another coverage chosen for "other coverage"** is named from the choice, carrier and subscriber, until the claim is saved; before, the whole patient's plans were read for that text. The words can differ a little (the subscriber's last name first).
 - **"(other fam):" before a plan** that the family doesn't have, as from the database: the answer has the claim's plan in any case, so the window looks whether the subscriber is a member or the patient is covered by it (`InsPlans.IsOfFamily`; in Edit Claim Procedure too, when it is opened from there). Edit Procedure and an ERA's payment have all plans of the family, so there the words stand as before. `FALLBACK` until the answers say it (`IsOfFamily`, as `getPayPlanEdit` does): a plan of another family's subscriber that covers only a brother or sister of the patient gets the words here, and doesn't from the database.
@@ -377,7 +379,7 @@ Where the two ways differ on purpose:
 
 ## 17. The files of the program's own connections, recorded
 
-[CLAIM-GOLDEN](CLAIM-GOLDEN.md) has them: X12 5010, Renaissance and the Dutch format, each beside what it was made of, and the faults that were corrected. X12 4010 has its record in `tests/GoldenOutputTests`.
+[CLAIM-GOLDEN](CLAIM-GOLDEN.md) has them: X12 5010, Renaissance and the Dutch format, each beside what it was made of, and the faults that were corrected. X12 4010 is no longer written (`Eclaims/ClaimFormat4010.cs`).
 
 ## 18. Insurance Claims as built
 

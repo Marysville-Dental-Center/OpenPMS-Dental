@@ -1,5 +1,7 @@
 # Port note: READS-G, the groundwork for reading through the OpenPMS API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Design: [api-reads.md](../specs/api-reads.md); the pieces are those of [its section 15.1](../specs/api-reads.md#151-groundwork-rd-0). A feature of the fork's own (no Open Dental code).
 **Nothing changes for staff:** no window reads through the API yet. One chapter for each piece.
 

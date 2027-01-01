@@ -19,7 +19,10 @@ namespace OpenPmsDental {
 		public static Action<string>? ActionShowOverride { get; set; }
 		///<summary>Tests only: answers a question instead of the message box.</summary>
 		public static Func<string,bool>? FuncAskOverride { get; set; }
+		///<summary>Tests only: types what a save needs again (the text above, and the labels) instead of the window; null is Cancel.</summary>
+		public static Func<string,IReadOnlyList<string>,IReadOnlyList<string>?>? FuncTypeAgainOverride { get; set; }
 		private const string REASON_STORED_HOST_KEY="stored_host_key";
+		private const string REASON_USERS_TYPE_AGAIN="users_type_again";
 
 		///<summary>Runs a save. A refusal of the OpenPMS API is shown and false is returned: the caller stays open. row, when given with the row as it was
 		///loaded, gets its values back, since it is often the list's own object: nothing unsaved is shown as saved. Without the API nothing here changes
@@ -74,10 +77,56 @@ namespace OpenPmsDental {
 		///changed: then nothing is sent, and there is no line.</summary>
 		public static bool TrySaveProgramLink(Program program,Action actionWrites,out bool isLoggedByApi) {
 			bool isByApi=false;
-			bool isSaved=TrySave(() => isByApi=ProgramLinkSave.Run(program,actionWrites,Confirm),program,Copy(program));
+			bool isSaved=TrySave(() => isByApi=ProgramLinkSave.Run(program,actionWrites,Confirm,AskSecrets),program,Copy(program));
 			isLoggedByApi=isByApi;
 			return isSaved;
 		}
+
+		///<summary>The same for writes of a link of which the window has the number alone.</summary>
+		public static bool TrySaveProgramLink(long programNum,Action actionWrites) {
+			return TrySave(() => ProgramLinkSave.Run(programNum,actionWrites,Confirm,AskSecrets));
+		}
+
+		#region Typed again
+		///<summary>Asks for each password that a save needs again because the address of its server is changed (SecretsAgain.Save), in one window. Null: Cancel.</summary>
+		public static IReadOnlyList<string>? AskSecrets(IReadOnlyList<SecretNeeded> listNeeded) {
+			bool hasClinics=listNeeded.Any(x => x.ClinicNum!=0);
+			string getLabel(SecretNeeded secretNeeded) {
+				string name=secretNeeded.Name=="SftpPassword" ? Lans.g("SetupListsL","SFTP password") : secretNeeded.Name;//the name of a member; any other is a setting's own, for staff
+				if(!hasClinics) {
+					return name;
+				}
+				return name+" ("+(secretNeeded.ClinicNum==0 ? Lans.g("SetupListsL","practice") : Clinics.GetAbbr(secretNeeded.ClinicNum))+")";
+			}
+			return TypeAgain(Lans.g("SetupListsL","The address of a server is changed. The stored password is not sent to another server by itself: please type it again. It may be the same one."),
+				listNeeded.Select(x => (getLabel(x),true)).ToList());
+		}
+
+		///<summary>One window with text and a box for each label; every one must be filled. Null: Cancel.</summary>
+		public static IReadOnlyList<string>? TypeAgain(string text,IReadOnlyList<(string label,bool isPassword)> listAsked) {
+			if(FuncTypeAgainOverride!=null) {
+				return FuncTypeAgainOverride(text,listAsked.Select(x => x.label).ToList());
+			}
+			List<string> listTyped=listAsked.Select(x => "").ToList();
+			while(true) {
+				InputBox inputBox=new InputBox(MakeTypeAgainParams(text,listAsked,listTyped));
+				inputBox.SetTitle(Lans.g("SetupListsL","Type Again"));
+				inputBox.ShowDialog();
+				if(!inputBox.IsDialogOK) {
+					return null;
+				}
+				listTyped=inputBox.ListControls.Select(x => x is WpfControls.UI.TextPassword textPassword ? textPassword.Text : ((WpfControls.UI.TextBox)x).Text).ToList();
+				if(listTyped.All(x => x!="")) {
+					return listTyped;
+				}
+				MsgBox.Show("SetupListsL","Please fill in every box.");
+			}
+		}
+
+		public static List<InputBoxParam> MakeTypeAgainParams(string text,IReadOnlyList<(string label,bool isPassword)> listAsked,IReadOnlyList<string> listTyped) {
+			return listAsked.Select((x,i) => new InputBoxParam { InputBoxType_=InputBoxType.TextBox,IsPassswordCharStar=x.isPassword,Text=listTyped[i],LabelText=(i==0 ? text+"\r\n\r\n" : "")+x.label }).ToList();
+		}
+		#endregion Typed again
 
 		///<summary>A question the API asks before it saves a program link. True for Yes.</summary>
 		private static bool Confirm(ApiException apiException) {
@@ -89,6 +138,11 @@ namespace OpenPmsDental {
 					+"gives them. Ask that company by telephone, at a number the practice has from its contract, or look on the company's own website; an e-mail is not enough.")+"\r\n\r\n"
 					+Lans.g("SetupListsL","Are the two fingerprints the same? With No nothing is saved. If they are different, an administrator removes the stored key in SSH Host Keys.");
 			}
+			else if(apiException.ConfirmReason==REASON_USERS_TYPE_AGAIN) {
+				text=Lans.g("SetupListsL","The address of the server is changed. The passwords that users have stored for it are not sent to another server: they are removed, and each user types theirs again in User "
+					+"Settings, beside the program's button.")+"\r\n\r\n"+Lans.g("SetupListsL","Users with a stored password:")+" "+apiException.CountUsers+"\r\n\r\n"
+					+Lans.g("SetupListsL","Save the new address and remove these passwords?");
+			}
 			return FuncAskOverride!=null ? FuncAskOverride(text) : MsgBox.Show(MsgBoxButtons.YesNo,text);
 		}
 
@@ -98,6 +152,9 @@ namespace OpenPmsDental {
 
 		///<summary>text: translated.</summary>
 		public static void Tell(string text) {
+			if(LogOffL.IsToldLater(text)) {
+				return;
+			}
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
 				return;

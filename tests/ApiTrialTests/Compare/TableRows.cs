@@ -82,6 +82,11 @@ namespace ApiTrialTests {
 				&& ((GetAdded(x).Count>0 && !Comparer.DictAddedAloneLeftOut.ContainsKey(x)) || GetDeleted(x).Count>0 || GetChanged(x).Count>0));
 		}
 
+		///<summary>The rows added, deleted and changed, by table; tables without any are left out.</summary>
+		public SortedDictionary<string,int> CountRowsChanged() {
+			return new SortedDictionary<string,int>(After.Keys.ToDictionary(x => x,x => GetAdded(x).Count+GetDeleted(x).Count+GetChanged(x).Count).Where(x => x.Value>0).ToDictionary(x => x.Key,x => x.Value),StringComparer.Ordinal);
+		}
+
 		public void Add(TableRows before,TableRows after) {
 			Before[before.Shape.Name]=before;
 			After[after.Shape.Name]=after;

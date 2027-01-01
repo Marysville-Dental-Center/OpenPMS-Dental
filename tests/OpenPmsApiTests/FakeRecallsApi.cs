@@ -232,7 +232,11 @@ namespace OpenPmsApi.Tests {
 				if(ifMatch!=ETag(1)) {
 					return Problem(412,"precondition_failed","The recall type changed.");
 				}
-				RecallType recallTypeNew=JsonSerializer.Deserialize<RecallType>(body,ApiJson.Options)!;
+				System.Text.Json.Nodes.JsonObject jsonObjectNew=JsonSerializer.SerializeToNode(recallTypeStored,ApiJson.Options)!.AsObject();//only the fields sent change
+				foreach(KeyValuePair<string,System.Text.Json.Nodes.JsonNode?> keyValuePair in System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject()) {
+					jsonObjectNew[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+				}
+				RecallType recallTypeNew=jsonObjectNew.Deserialize<RecallType>(ApiJson.Options)!;
 				recallTypeNew.RecallTypeNum=num;
 				DictTypes[num]=recallTypeNew;
 				return Json(200,recallTypeNew,ETag(1));

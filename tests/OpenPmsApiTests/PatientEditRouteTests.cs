@@ -406,6 +406,21 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /referrals/44","DELETE /referrals/44");
 		}
 
+		///<summary>The first press moved it, though its answer was lost, and the list shows that. Up again moves it one further.</summary>
+		[TestMethod]
+		public void PatientsReferral_MovedUpAgainAfterALostAnswer_IsAnotherMove() {
+			int countMoved=0;
+			_kit.Lists.Serve(ApiOperations.MoveRefAttach,call => {
+				countMoved++;
+				return new JsonObject();
+			});
+			_kit.Lists.CountAnswersToLose=10;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => ReferralSaves.MoveAttach(5,isUp:true));
+			_kit.Lists.CountAnswersToLose=0;
+			ReferralSaves.MoveAttach(5,isUp:true);
+			Assert.AreEqual(2,countMoved);
+		}
+
 		[TestMethod]
 		public void PatientsReferral_Added_Changed_Moved_AndDetached() {
 			RefAttach refAttach=new RefAttach { PatNum=10,ReferralNum=44,RefType=ReferralType.RefFrom,RefDate=new DateTime(2026,3,2),ItemOrder=2,Note="" };
@@ -489,12 +504,12 @@ namespace OpenPmsApi.Tests {
 			Walk("/patfields",new PatField { PatNum=10,FieldName="Shoe size",FieldValue="8" },PatFields.Insert,x => x.FieldValue="9",(x,xOld) => PatFields.Update(x,xOld),PatFields.Delete);
 			PatFields.MakeDeleteLogEntry(new PatField());//the API's lines
 			PatFields.MakeEditLogEntry(new PatField(),new PatField());
-			Walk("/payortypes",new PayorType { PatNum=10,DateStart=new DateTime(2026,3,2),SopCode="1" },PayorTypes.Insert,x => x.Note="x",(x,xOld) => PayorTypes.Update(x),
+			Walk("/payortypes",new PayorType { PatNum=10,DateStart=new DateTime(2026,3,2),SopCode="1" },PayorTypes.Insert,x => x.Note="x",(x,xOld) => PayorTypes.Update(x,xOld),
 				x => PayorTypes.Delete(x.PayorTypeNum));
 			Walk("/reactivations",new Reactivation { PatNum=10,ReactivationNote="" },Reactivations.Insert,x => x.DoNotContact=true,(x,xOld) => Reactivations.Update(x),
 				x => Reactivations.Delete(x.ReactivationNum));
 			long questionNum=_kit.Rows.Add(ApiRowTables.Get<Question>(),new JsonObject { ["Answer"]="No" });
-			Questions.Update(new Question { QuestionNum=questionNum,Answer="Yes" });
+			Questions.Update(new Question { QuestionNum=questionNum,Answer="Yes" },new Question { QuestionNum=questionNum,Answer="No" });
 			_kit.AssertRequests("GET /questions/"+questionNum,"PUT /questions/"+questionNum);
 			long formPatNum=_kit.Rows.Add(ApiRowTables.Get<FormPat>(),new JsonObject());
 			FormPats.Delete(formPatNum);

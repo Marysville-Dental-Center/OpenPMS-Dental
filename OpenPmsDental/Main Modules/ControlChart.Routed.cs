@@ -18,6 +18,9 @@ namespace OpenPmsDental {
 		///<summary>The procedures of the click being made that need no window, in their order, sent by ChartEntry_Send.</summary>
 		private List<Procedure> _listProceduresToEnter=new List<Procedure>();
 
+		///<summary>CODES-SEVERAL: while codes chosen in the list are entered; null for a procedure button and everything else.</summary>
+		private CodesLeftOut _codesLeftOut;
+
 		///<summary>AddQuick: worked out now, stored at the end of the click.</summary>
 		private void ChartEntry_AddQuick(Procedure procedure,List<Fee> listFees) {
 			if(ChartEntry_SetFields(procedure,listFees,_procStatNew,IsEntryLeftToApi)) {
@@ -32,6 +35,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!ChartEntry_Send()) {//what the click entered before it, first
+				_codesLeftOut?.Add(procedure.CodeNum,procedure.ToothNum);
 				return;
 			}
 			ChartEntry_OpenWindow(procedure);
@@ -55,6 +59,9 @@ namespace OpenPmsDental {
 			formProcEdit.ListTreatPlanNums=ChartEntry_GetTreatPlanNums();
 			if(formProcEdit.ShowDialog()==DialogResult.OK) {
 				ChartEntry_Entered(procedure);
+			}
+			else if(_codesLeftOut!=null && _codesLeftOut.IsUserGone) {//closed by the program, and not by Cancel
+				_codesLeftOut.Add(procedure.CodeNum,procedure.ToothNum);
 			}
 		}
 
@@ -102,6 +109,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {//no fee, no window that would show 0
 				ProceduresQuestionL.ShowRefusal(this,ex);
+				_codesLeftOut?.Add(procedure.CodeNum,procedure.ToothNum);
 				return false;
 			}
 		}
@@ -172,8 +180,18 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Set Complete on an appointment (5.3): as the Appointments module completes one (owner, 2026-12-22), the question about completed procedures with another
-		///provider asked before anything is written.</summary>
-		private void CompleteAppointmentRouted(Appointment appointment) {
+		///provider asked before anything is written. appointmentShown: as the Chart showed it when the user clicked; null when that is not known. Has it other procedures since, it is not completed, and the user is told.</summary>
+		private void CompleteAppointmentRouted(Appointment appointment,Appointment appointmentShown) {
+			if(appointmentShown!=null) {
+				try {
+					AppointmentCompletion.ThrowIfProceduresChanged(appointmentShown.ProcDescript,appointment.ProcDescript);
+				}
+				catch(ApiException ex) {
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					RefreshChartAnew();//nothing was sent, so nothing else would bring what is stored now, and the next Set Complete would be refused again
+					return;
+				}
+			}
 			List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
 			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C),out bool isProviderTold);
 			try {
@@ -188,7 +206,7 @@ namespace OpenPmsDental {
 			}
 			AutomationL.Trigger(EnumAutomationTrigger.ApptComplete,null,appointment.PatNum);
 			AutomationL.Trigger(EnumAutomationTrigger.ProcedureComplete,listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList(),appointment.PatNum);
-			ODEvent.Fire(ODEventType.AppointmentEdited,Appointments.GetOneApt(appointment.AptNum)??appointment);
+			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);//as the answer has it
 		}
 
 		///<summary>MA-ROUTE-APPT (docs/specs/api-appointments.md, 4.7): Done on the planned appointments: all of them are deleted, then the patient is marked; unticked, only

@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness.Api {
 			return ToSecond(GetClock().GetNow()??Ask());
 		}
 
-		///<summary>For what may not wait for an answer, or fail without one (a punch at the time clock): after the computer slept the server's time by this computer's clock and their last known
+		///<summary>For what may not wait for an answer, or fail without one (a punch at the time clock, a date limit): after the computer slept the server's time by this computer's clock and their last known
 		///difference. Asks as GetNow does only when the server never said its time to this program.</summary>
 		public static DateTime GetNowWithoutAsking() {
 			return ToSecond(GetClock().GetNowOrLikely()??Ask());
@@ -125,7 +125,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The server's date. Without the API the database is asked once and then again after ten minutes or when the computer slept (ApiServerClock.AgeMax, ComputerWoke), not for each look.</summary>
 		public static DateTime GetToday() {
 			if(IsOn()) {
-				return GetNow().Date;
+				return GetNowWithoutAsking().Date;//looked at on the window's thread, also right after the computer slept. The API checks every date limit itself, by its own clock
 			}
 			if(OverrideDatabase==null && ODBuild.IsDebug()) {
 				return MiscData.GetNowDateTime().Date;//this computer's time, which the tests move

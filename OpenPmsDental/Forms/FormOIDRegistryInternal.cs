@@ -149,7 +149,8 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, of the rows that changed
-				if(ClinicalL.TrySave(() => EhrSetupSaves.SaveOids(_listOIDInternals,_listOIDInternalsOld))) {
+				if(ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,
+					() => EhrSetupSaves.SaveOids(_listOIDInternals,_listOIDInternalsOld,OIDInternals.GetAll)))) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

@@ -60,19 +60,20 @@ namespace OpenPmsDentalBusiness {
 			Crud.ApptFieldCrud.Update(apptField);
 		}
 
-		///<summary>Deletes any pre-existing appt fields for the AptNum and FieldName combo and then inserts the apptField passed in.</summary>
-		public static long Upsert(ApptField apptField) {
+		///<summary>Deletes any pre-existing appt fields for the AptNum and FieldName combo and then inserts the apptField passed in, unless its value is blank. apptFieldOld: as the window showed it. Through the
+		///OpenPMS API ApiFieldsChangedException when somebody else stored another value since.</summary>
+		public static long Upsert(ApptField apptField,ApptField apptFieldOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				apptField.ApptFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptField);
+				apptField.ApptFieldNum=Meth.GetLong(MethodBase.GetCurrentMethod(),apptField,apptFieldOld);
 				return apptField.ApptFieldNum;
 			}
 			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {//its number is not used by any caller
-				Api.AppointmentsArea.AppointmentSaves.SetField(apptField.AptNum,apptField.FieldName,apptField.FieldValue);
+				Api.AppointmentsArea.AppointmentSaves.SetField(apptField,apptFieldOld,() => Api.AppointmentsArea.AppointmentSaves.ReadField(apptField.AptNum,apptField.FieldName));
 				return apptField.ApptFieldNum;
 			}
 			//There could already be an appt field in the database due to concurrency.  Delete all entries prior to inserting the new one.
 			DeleteFieldForAppt(apptField.FieldName,apptField.AptNum);//Last in wins.
-			return Insert(apptField);
+			return string.IsNullOrEmpty(apptField.FieldValue) ? 0 : Insert(apptField);
 		}
 
 		#endregion
@@ -90,16 +91,13 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 
-		///<summary>Deletes all fields for the appointment and field name passed in.</summary>
+		///<summary>Deletes all fields for the appointment and field name passed in. A window empties a field with Upsert.</summary>
 		public static void DeleteFieldForAppt(string fieldName,long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),fieldName,aptNum);
 				return;
 			}
-			if(Api.AppointmentsArea.AppointmentCalls.IsRouted()) {
-				Api.AppointmentsArea.AppointmentSaves.SetField(aptNum,fieldName,"");
-				return;
-			}
+			Api.AppointmentsArea.AppointmentCalls.CheckDirect("ApptFields.DeleteFieldForAppt");
 			string command=$@"DELETE FROM apptfield 
 				WHERE AptNum = {POut.Long(aptNum)}
 				AND FieldName ='{POut.String(fieldName)}'";

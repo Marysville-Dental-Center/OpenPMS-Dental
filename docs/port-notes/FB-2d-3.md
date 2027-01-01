@@ -23,6 +23,11 @@ Step FB-2d-3 of package FB-2d. Design: [fb2d-windows-beside-the-program.md](../s
 - Unsaved edits of the three windows: the watch of FB-2d-2 (`UnsavedEditWatch`). Yes is each window's Save with every check; No is its own
   close.
 
+- **What follows the closing** (`BesideProgramWindows.RunAtClosing`, for all nine windows): the module or list behind the window is read
+  again in the window's FormClosed. When that gets no answer, or is refused, the window goes all the same, and the failure is said right
+  after. Before, the exception kept the window open for good: a saved lab case looked unsaved, and the X on it deleted it. During the
+  program's own log-off the failure goes to the log alone.
+
 ## Callers
 
 Changed (nothing waits for the result): the Account module's procedure and payment rows (account grid and service-date view), its unearned

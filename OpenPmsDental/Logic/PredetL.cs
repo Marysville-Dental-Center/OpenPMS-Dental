@@ -1,11 +1,11 @@
 // PREDET-2 (docs/specs/predetermination-decision.md): the program's way to the OpenPMS API's predeterminations: a client for this sign-in's
-// session when the computer has an API address (null when it has none: the Predet column is hidden and Open Dental's [PreAuth] behaviour stays),
-// and a read off the UI thread. The decisions and states themselves are the API's (PredetClient); what they mean is PredetLogic's.
+// session, and a read off the UI thread. The decisions and states themselves are the API's (PredetClient); what they mean is PredetLogic's.
 // PREDET-CATCHUP (docs/specs/catch-up-program.md, section 4): the catch-up at sign-in, run by the main window's thread (RunCatchUp).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using CodeBase;
 using Task=System.Threading.Tasks.Task;
@@ -15,11 +15,8 @@ using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public static class PredetL {
-		///<summary>A client for this sign-in's session, or null when this computer has no OpenPMS API address.</summary>
-		public static PredetClient? CreateClient() {
-			if(ApiConnection.GetAddress()==null) {
-				return null;
-			}
+		///<summary>A client for this sign-in's session.</summary>
+		public static PredetClient CreateClient() {
 			return new PredetClient(ApiConnection.GetSession,ApiConnection.GetCapabilities,ApiConnection.GetAddressText());
 		}
 
@@ -28,15 +25,22 @@ namespace OpenPmsDental {
 			return Security.IsAuthorized(EnumPermType.PredeterminationDecide,suppressMessage:true);
 		}
 
-		///<summary>The patient's states read on a worker thread; null when there is no API address. Never throws for the API's failures (the read
+		///<summary>Tests only: in place of the API.</summary>
+		public static Func<long,PredetRead?>? FuncReadOverride { get; set; }
+
+		///<summary>The patient's states read on a worker thread; null for no patient, and on a thread without a message loop (a test), where no window could show them. Never throws for the API's failures (the read
 		///says why it is not shown). Design section 8 (F7): with the states, the procedures only declined treatment options hold, from the database
 		///(PredetRead.DeclinedOnly), so the column, the marker, the reminder and the tag read them as the API's DeclinedOption. With the treatment plans
 		///read through the API its own states are enough.</summary>
 		public static Task<PredetRead?> ReadAsync(long patNum) {
-			PredetClient? predetClient=CreateClient();
-			if(predetClient==null || patNum<=0) {
+			if(FuncReadOverride!=null) {
+				return Task.FromResult(FuncReadOverride(patNum));
+			}
+			//The plain context, which Windows Forms leaves on a thread whose message loop has ended, brings the answer on another thread: it would fill the grid while this one fills it.
+			if(patNum<=0 || SynchronizationContext.Current==null || SynchronizationContext.Current.GetType()==typeof(SynchronizationContext)) {
 				return Task.FromResult<PredetRead?>(null);
 			}
+			PredetClient predetClient=CreateClient();
 			return Task.Run<PredetRead?>(() => {
 				PredetRead predetRead=predetClient.Read(patNum);
 				if(predetRead.IsShown) {
@@ -47,12 +51,12 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>PREDET-CATCHUP: the deferred predeterminations due across patients, made and sent once each, on one computer at a time (the lease in
-		///forksetting). On the sign-in thread, never the UI thread. Nothing without an API address, without a session (logged), or when the API does
+		///forksetting). On the sign-in thread, never the UI thread. Nothing without a session (logged), or when the API does
 		///not list listDueWorkflowPredeterminations (the per-patient catch-up remains); a 403 or the API not answering is logged and skipped. Each
 		///patient as the Treatment Plan module's per-patient catch-up runs it (PredetPreAuths.RunAndReport, no renewals). Stops when the user signs out.
 		///Null when nothing was tried.</summary>
 		public static PredetCatchUpResult? RunCatchUp() {
-			if(ApiConnection.GetAddress()==null || Security.CurUser==null) {
+			if(Security.CurUser==null) {
 				return null;
 			}
 			long generationSignIn=ApiConnection.GetGenerationSignIn();

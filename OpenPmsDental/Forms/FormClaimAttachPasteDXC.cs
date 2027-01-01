@@ -35,7 +35,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClaimAttachPasteDXC_Load(object sender,EventArgs e) {
+			textNarrative.Text=ClaimCur.Narrative;//first: what fails below leaves the window open, and an empty box takes the narrative away at DentalXChange and on the claim (Send)
 			_claimAttachmentSave=new ClaimAttachmentSave(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out _)) {
+				DialogResult=DialogResult.Cancel;
+				if(!Modal) {
+					Close();
+				}
+				return;
+			}
 			if(ClaimAttaches.IsDxcAttachmentSubmitted(ClaimCur.AttachedFlags)) {
 				Text+=" - "+Lan.g(this,"attachments already submitted");
 			}
@@ -64,7 +72,6 @@ namespace OpenPmsDental {
 			catch {
 				return;
 			}
-			textNarrative.Text=ClaimCur.Narrative;
 		}
 
 		private void FillGrid() {
@@ -178,7 +185,9 @@ namespace OpenPmsDental {
 		}
 
 		private bool ValidateClaimDXC() {
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(ClaimCur);
+			if(!ClaimL.TryGetClearinghouse(this,ClaimCur,out Clearinghouse clearinghouse)) {//somebody else can have changed the plan while the window was open
+				return false;
+			}
 			if(XConnect.IsEnabled(clearinghouse)) {
 				return ValidateXConnect();
 			}

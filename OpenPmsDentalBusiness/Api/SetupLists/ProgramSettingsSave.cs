@@ -14,15 +14,27 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private static readonly string[] _arrayOwnSettings=new[] { "DictationHoldToTalk","DictationShowFirst","DictationTemplate" };
 
 		///<summary>updateProgramSettings: returns the keys whose value changed. funcGetValueRead: the value this computer has read, null for none; the
-		///API refuses when it is another one by now. Throws an ApplicationException with the API's words for any refusal, as ForkSettings.Save does for its
+		///API refuses when it is another one by now, also when there was none and somebody else has set it meanwhile. isKnown false: it was not told, and the API compares nothing. Throws an ApplicationException with the API's words for any refusal, as ForkSettings.Save does for its
 		///own. logPrefix: with the record of an import of EHR value sets, what the import did, which begins the API's log line; the API has the words of every other
 		///setting's line itself.</summary>
-		internal static List<string> Save(List<ForkSetting> listSettings,Func<string,string?> funcGetValueRead,string logPrefix) {
+		internal static List<string> Save(List<ForkSetting> listSettings,Func<string,(bool isKnown,string? value)> funcGetValueRead,string logPrefix) {
+			System.Text.Json.Nodes.JsonArray jsonArray=new System.Text.Json.Nodes.JsonArray();
+			foreach(ForkSetting forkSetting in listSettings) {
+				System.Text.Json.Nodes.JsonObject jsonObject=new System.Text.Json.Nodes.JsonObject {
+					[nameof(UpdateProgramSettingsRequestItemsItem.SettingKey)]=forkSetting.SettingKey,[nameof(UpdateProgramSettingsRequestItemsItem.SettingValue)]=forkSetting.SettingValue };
+				(bool isKnown,string? value)=funcGetValueRead(forkSetting.SettingKey);
+				if(isKnown) {
+					jsonObject[nameof(UpdateProgramSettingsRequestItemsItem.ValueOld)]=value;//null says that there was none; left out, the last save would win
+				}
+				string? logText=forkSetting.SettingKey==EhrValueSetImport.KEY_RELEASE ? ToLogText(logPrefix) : null;
+				if(logText!=null) {
+					jsonObject[nameof(UpdateProgramSettingsRequestItemsItem.LogText)]=logText;
+				}
+				jsonArray.Add(jsonObject);
+			}
 			try {
 				return SetupListsApi.GetSession().Send<ProgramSettingsChanged>(new ApiCall(ApiOperations.UpdateProgramSettings) {
-					Body=new UpdateProgramSettingsRequest { Items=listSettings.Select(x => new UpdateProgramSettingsRequestItemsItem { SettingKey=x.SettingKey,
-						SettingValue=x.SettingValue,ValueOld=funcGetValueRead(x.SettingKey),
-						LogText=x.SettingKey==EhrValueSetImport.KEY_RELEASE ? ToLogText(logPrefix) : null }).ToList() } }).Value!.Changed;
+					Body=new System.Text.Json.Nodes.JsonObject { [nameof(UpdateProgramSettingsRequest.Items)]=jsonArray } }).Value!.Changed;
 			}
 			catch(ApiException ex) {
 				throw new ApplicationException(string.Join("\r\n",new[] { ex.Message }.Concat(ex.FieldErrors.Select(x => x.Message)).Distinct()),ex);

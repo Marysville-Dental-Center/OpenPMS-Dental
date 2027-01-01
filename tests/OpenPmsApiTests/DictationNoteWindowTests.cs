@@ -218,6 +218,53 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A locked note that nobody signed: Append is for whoever may change the note, as in the Chart's list.</summary>
+		[TestMethod]
+		public void LockedGroupNote_IsAppendedTo_OnlyByWhoMayChangeIt() {
+			Run(() => {
+				using DictationHostRig rig=new DictationHostRig(dictationRecords:new DictationRecords());
+				rig.Host.Start();
+				Procedure procedureGroup=NewGroupNote("Patient seen.",isLocked:true);
+				Userod userodAdmin=Security.CurUser;
+				try {
+					foreach(bool hasRights in new[] { true,false }) {
+						Security.CurUser=hasRights ? userodAdmin : new Userod { UserNum=userodAdmin.UserNum+500,UserName="NoRights" };
+						using FormProcGroup formProcGroup=MakeGroupNote(Procedures.GetOneProc(procedureGroup.ProcNum,true),rig);
+						Assert.AreEqual(hasRights,Get<Control>(formProcGroup,"butAppend").Enabled);
+					}
+				}
+				finally {
+					Security.CurUser=userodAdmin;
+				}
+			});
+		}
+
+		///<summary>Adding to a locked note takes another user's signature away: it asks first, as the row in the Chart does. One's own goes without a question.</summary>
+		[TestMethod]
+		public void AppendedTo_ANoteThatAnotherUserSigned_AsksFirst() {
+			foreach(bool isOwn in new[] { true,false }) {
+				long procNum=0;
+				DialogResult dialogResult=DialogResult.None;
+				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+					ScratchDb.Connect(_dbName);
+					Security.CurUser=Userods.GetFirstOrDefault(x => x.UserName=="Admin")??Userods.GetFirstOrDefault(x => true);
+					procNum=NewGroupNote("Patient seen.","not a real signature",isLocked:true).ProcNum;
+					Procedure procedure=ProcNoteEditing.LoadProcedure(procNum)!;
+					if(!isOwn) {
+						procedure.UserNum+=500;
+					}
+					using FormProcNoteAppend formProcNoteAppend=Load(new FormProcNoteAppend { ProcedureCur=procedure,FuncDictationHost=() => null! });
+					Get<ODtextBox>(formProcNoteAppend,"textAppended").Text="One more line.";
+					Click(formProcNoteAppend,"butSave_Click");
+					dialogResult=formProcNoteAppend.DialogResult;
+				});
+				Assert.AreEqual(isOwn ? 0 : 1,listMessages.Count(x => x.Contains("removes another user's signature",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+				Assert.AreEqual(isOwn ? DialogResult.OK : DialogResult.None,dialogResult,"The question was closed, which is Cancel.");
+				ScratchDb.Connect(_dbName);
+				Assert.AreEqual(isOwn,Procedures.GetOneProc(procNum,true).Note.Contains("One more line.",StringComparison.Ordinal));
+			}
+		}
+
 		///<summary>Review finding 6: a note signed and not locked opens in its own window, which asks before a signature is cleared; another user's, without
 		///the permission to edit it, takes nothing.</summary>
 		[TestMethod]

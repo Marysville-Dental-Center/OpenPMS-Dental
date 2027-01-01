@@ -162,6 +162,25 @@ Name=Not gated
 			Assert.IsFalse(model.GetSettingsText().Contains("Safe values"));
 		}
 
+		///<summary>A test image that is not whole proves nothing about the sensor: no record, and the step says what to do.</summary>
+		[TestMethod]
+		public void IncompleteTestImage_NoRecord() {
+			TestCaptureModel model=Model();
+			model.OnOpening();
+			model.OnOpenResult(Opened());
+			model.OnEnablePosted(1);
+			AcquiredImage image=Image16();
+			image.IncompleteText="This image is incomplete: 10% of it is missing.";
+			model.OnImage(image);
+			Assert.IsFalse(model.CanWriteRecord);
+			string error;
+			Assert.IsNull(model.BuildRecord(DateTime.Now,out error));
+			StringAssert.Contains(error,"The test image is incomplete.");
+			StringAssert.Contains(string.Join("\r\n",model.Analysis.GetResultLines()),"10% of it is missing");
+			model.OnImage(Image16());
+			Assert.IsTrue(model.CanWriteRecord);
+		}
+
 		[TestMethod]
 		public void Flow_OpenEnableImageEnded() {
 			TestCaptureModel model=Model();

@@ -83,6 +83,8 @@ namespace OpenPmsDental{
 		///<summary>CRM-3c: the patient grid's phone rows and what they call (the call button and the row's menu); refilled with the grid.</summary>
 		private Dictionary<GridRow,CallTarget> _dictCallTargetsPatient=new Dictionary<GridRow,CallTarget>();
 		private ProcedureCode _procedureCodeBroken=null;
+		///<summary>Missed or cancelled, as the user said when the status was chosen, also in a practice without the code of a broken procedure. Null: nobody was asked.</summary>
+		private bool? _isBrokenMissed=null;
 		private DataTable _tableComms;
 		private DataTable _tableFields;
 		///<summary>Timer prevents accidental clicks by delaying interaction with gridProc, listQuickAdd, and butAttachAll based on PrefName.FormClickDelay value. Disposed.</summary>
@@ -458,8 +460,8 @@ namespace OpenPmsDental{
 			textNote.Focus();
 			textNote.SelectionStart = 0;
 			_isOnLoad=false;
-			Scheduling_Load();//SREL-1: a planned appointment's Scheduling tab, with an API address
-			Predet_Load();//PREDET-3: the note on the predeterminations of the appointment's procedures, with an API address
+			Scheduling_Load();//SREL-1: a planned appointment's Scheduling tab
+			Predet_Load();//PREDET-3: the note on the predeterminations of the appointment's procedures
 			PayerHistory_Load();//PAYER-FREQ: Read Payer History and its line, when the OpenPMS API serves the payer's history
 			VisitSummary_Load();//SCRIBE-7: Visit Summary, while documents are drafted from the chart
 			RecordVisit_Load();//SCRIBE-8b: Record Visit, where the practice records visits
@@ -563,16 +565,21 @@ namespace OpenPmsDental{
 		}
 
 		private void comboStatus_SelectionChangeCommitted(object sender,EventArgs e) {
+			_apptBreakSelection=ApptBreakSelection.None;//of the status chosen before
+			_procedureCodeBroken=null;
+			_isBrokenMissed=null;
 			//This block of logic must happen first(The if statement).
 			if(PrefC.GetBool(PrefName.BrokenApptRequiredOnMove)) {
 				if(_appointmentOld.AptStatus==ApptStatus.Scheduled && GetApptStatusSelected()==ApptStatus.UnschedList) {
 					FrmApptBreakRequired frmApptBreakRequired=new FrmApptBreakRequired();
 					frmApptBreakRequired.ShowDialog();
 					if(!frmApptBreakRequired.IsDialogOK) {
+						SetAptCurComboStatusSelection();//as for Broken below: else Save would send it there without the answer, and be refused
 						return;
 					}
 					_apptBreakSelection=ApptBreakSelection.Unsched;
 					_procedureCodeBroken=frmApptBreakRequired.ProcedureCodeBrokenSelected;
+					_isBrokenMissed=frmApptBreakRequired.IsMissed;
 					return;
 				}
 			}
@@ -599,12 +606,11 @@ namespace OpenPmsDental{
 					OnDelete_Click(isSkipDeletePrompt: true);//Skip the standard "Delete Appointment?" prompt since we have already prompted in FormApptBreak.
 					return;
 				}
-				_apptBreakSelection=ApptBreakSelection.None;
-				_procedureCodeBroken=null;
 				return;
 			}
 			_apptBreakSelection=formApptBreak.ApptBreakSelection_;
 			_procedureCodeBroken=formApptBreak.ProcedureCodeSelected;
+			_isBrokenMissed=formApptBreak.IsMissed;
 		}
 
 		private void gridProc_MouseLeave(object sender,EventArgs e) {
@@ -637,9 +643,18 @@ namespace OpenPmsDental{
 				MessageBox.Show(ex.Message);
 				return;
 			}
+			AddWithoutWindow(stringArrayProcCodes.ToList());
+		}
+
+		///<summary>Puts the codes onto the appointment in one save, as they are: a code can have its tooth with it (D0220#7). False when nothing was added.</summary>
+		private bool AddWithoutWindow(List<string> listProcCodes) {
 			using IDisposable savesOfScreen=Reads_Saves();
 			Reads_NeedCoverageForEntry();
-			List<Procedure> listProceduresAdded=ApptEdit.QuickAddProcs(GetAppointmentForNewProcs(),_patient,stringArrayProcCodes.ToList(),comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits);
+			List<Procedure> listProceduresAdded=null;
+			if(!AppointmentL.TrySave(this,() => listProceduresAdded=ApptEdit.QuickAddProcs(GetAppointmentForNewProcs(),_patient,listProcCodes,comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits,ClaimsApiQuestionL.Ask)))
+			{
+				return false;//refused, which was said, or Cancel at the question whether it is the same click as before
+			}
 			if(IsReadThroughApi) {
 				Reads_AddRows(listProceduresAdded);
 			}
@@ -659,6 +674,7 @@ namespace OpenPmsDental{
 			//SetTimeSliderColors();
 			CalcPatientFeeThisAppt();
 			RefreshEstPatientPortion();
+			return true;
 		}
 
 		private void menuItemArrivedNow_Click(object sender,EventArgs e) {
@@ -1000,27 +1016,68 @@ namespace OpenPmsDental{
 			}
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			using IDisposable savesOfScreen=Reads_Saves();
-			if(IsFeeOfAddFromApi) {
-				Reads_AddProc(formProcCodes.CodeNumSelected);
+			if(formProcCodes.ListProcedureCodesSelected.Count>1) {
+				AddSeveral(formProcCodes.ListProcedureCodesSelected);
 				return;
 			}
+			AddWithWindow(formProcCodes.CodeNumSelected);
+		}
+
+		///<summary>CODES-SEVERAL (docs/specs/choose-several-codes.md): the codes that need no tooth or area go onto the appointment at once in one save, as a click in the quick list does. Then Edit Procedure opens
+		///for each of the others, in the order they were chosen; Cancel there leaves that one out.</summary>
+		private void AddSeveral(List<ProcedureCode> listProcedureCodes) {
+			CodesLeftOut codesLeftOut=new CodesLeftOut(_patient);
+			//The quick list takes what follows a # for the tooth, so a code with one in its name goes by the window.
+			List<ProcedureCode> listWithoutWindow=listProcedureCodes.FindAll(x => x.TreatArea.In(TreatmentArea.None,TreatmentArea.Mouth) && !x.ProcCode.Contains('#'));
+			List<ProcedureCode> listWithWindow=listProcedureCodes.Except(listWithoutWindow).ToList();
+			if(listWithoutWindow.Count>0) {
+				if(_appointment.AptStatus==ApptStatus.Complete && !Security.IsAuthorized(EnumPermType.ProcComplCreate,_appointment.AptDateTime,false)) {
+					return;//as in the quick list: they would be marked complete when the window closes
+				}
+				if(!AddWithoutWindow(listWithoutWindow.ConvertAll(x => x.ProcCode))) {
+					listWithWindow.ForEach(x => codesLeftOut.Add(x.CodeNum));//why was said
+					codesLeftOut.Tell(this);
+					return;
+				}
+			}
+			for(int i=0;i<listWithWindow.Count;i++) {
+				if(codesLeftOut.IsAny || codesLeftOut.IsUserGone || IsDisposed || DialogResult!=DialogResult.None) {//no answer to the one before, or the program closed the windows behind Edit Procedure
+					codesLeftOut.Add(listWithWindow[i].CodeNum);
+					continue;
+				}
+				int CountRows() => _listProceduresForAppointment.Count(x => x.CodeNum==listWithWindow[i].CodeNum);
+				int countBefore=CountRows();
+				bool isOpened=AddWithWindow(listWithWindow[i].CodeNum);
+				if(!isOpened || (codesLeftOut.IsUserGone && CountRows()==countBefore)) {//or closed by the program, and not by Cancel
+					codesLeftOut.Add(listWithWindow[i].CodeNum);
+				}
+			}
+			codesLeftOut.Tell(this);
+		}
+
+		///<summary>Edit Procedure opens on a new procedure of this code. False when it could not open, which was said.</summary>
+		private bool AddWithWindow(long codeNum) {
+			using IDisposable savesOfScreen=Reads_Saves();
+			if(IsFeeOfAddFromApi) {
+				return Reads_AddProc(codeNum);
+			}
 			Reads_NeedCoverage();
-			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(codeNum);
 			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_listInsPlans);
 			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum); //Enforcing the discount plan date is done in Procedures.Insert
 			Appointment appointmentShown=GetAppointmentForNewProcs();
 			List<Fee> listFees=Fees.GetListFromObjects(new List<ProcedureCode>(){procedureCode },listMedicalCodes: null,//no procs to pull medical codes from yet
 				new List<long>(){comboProv.GetSelectedProvNum()},_patient.PriProv,_patient.SecProv,_patient.FeeSched,_listInsPlans,new List<long>(){appointmentShown.ClinicNum},
 				new List<Appointment>(){appointmentShown},listSubstitutionLinks,discountPlanNum);
-			Procedure procedure=Procedures.ConstructProcedureForAppt(formProcCodes.CodeNumSelected,appointmentShown,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
+			Procedure procedure=Procedures.ConstructProcedureForAppt(codeNum,appointmentShown,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
 			if(AppointmentCalls.IsOn()) {
 				Routed_AddProc(procedure,_family);
-				return;
+				return true;
 			}
 			procedure.ProcStatus=ProcStat.D;
 			Procedures.Insert(procedure);
@@ -1054,7 +1111,7 @@ namespace OpenPmsDental{
 				catch(Exception ex) {
 					MessageBox.Show(ex.Message);
 				}
-				return;
+				return true;
 			}
 			_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
 			FillProcedures();
@@ -1067,6 +1124,7 @@ namespace OpenPmsDental{
 			//SetTimeSliderColors();
 			CalcPatientFeeThisAppt();
 			RefreshEstPatientPortion();
+			return true;
 		}
 
 		private void butAttachAll_Click(object sender,EventArgs e) {
@@ -1170,7 +1228,11 @@ namespace OpenPmsDental{
 			//If this is to be changed, make sure that this window is registering for procedure changes via signals or by some other means.
 			Procedure procedure=FormProcEdit.GetToOpen(((Procedure)gridProc.ListGridRows[e.Row].Tag).ProcNum,_patient.PatNum);
 			using FormProcEdit formProcEdit=Reads_MakeProcEdit(procedure);
+			long countWrites=DataConnectionBase.ProgramWrites.Count;
 			formProcEdit.ShowDialog();
+			if(DataConnectionBase.ProgramWrites.Count!=countWrites) {
+				_hashSetProcNumsOwn.Add(procedure.ProcNum);
+			}
 			if(formProcEdit.DialogResult!=DialogResult.OK) {
 				CalculatePatternFromProcs();
 				//SetTimeSliderColors();
@@ -1583,8 +1645,13 @@ namespace OpenPmsDental{
 				using IDisposable savesOfScreen=Reads_Saves();
 				Reads_NeedCoverageForEntry();
 				Appointment appointmentShown=GetAppointmentForNewProcs();
-				Appointments.ApptTypeMissingProcHelper(appointmentShown,appointmentType,_listProceduresForAppointment,_patient,
-					canUpdateApptPattern: true,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits);
+				try {
+					Appointments.ApptTypeMissingProcHelper(appointmentShown,appointmentType,_listProceduresForAppointment,_patient,
+						canUpdateApptPattern: true,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits,ClaimsApiQuestionL.Ask);
+				}
+				catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {//Cancel at the question whether it is the same click as before
+					return false;
+				}
 				_appointment.Pattern=appointmentShown.Pattern;//the type's
 				FillProcedures();
 				//Since we have detached and attached all pertinent procs by this point it is safe to just use the PlannedAptNum or AptNum.
@@ -2463,11 +2530,14 @@ namespace OpenPmsDental{
 			}
 			DateTime datePrevious=_appointment.DateTStamp;
 			_dictAnswers.Clear();
-			//READS-APPT: through the API nothing is read again before the save. What only the database knows (a procedure on another appointment, the patient's coverage and restrictions, frequencies, fees) the save
+			//READS-APPT: through the API nothing is read again before the save, but for the procedures when something of the patient was changed since. What only the database knows (a procedure on another appointment, the patient's coverage and restrictions, frequencies, fees) the save
 			//itself looks at: it asks or refuses, in the same words. The checks here are those of what is typed.
 			bool isCheckedBySave=IsReadThroughApi && AppointmentCalls.IsOn();
 			if(!isCheckedBySave) {
 				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);//We need to refresh so we can check for concurrency issues.
+			}
+			else if(!Reads_TakeProceduresBeforeSave()) {//what others changed of the procedures: the save says all that the appointment is to have
+				return false;
 			}
 			FillProcedures();//This refills the tags in the grid so we can use the tags below.  Will also show concurrent changes by other users.
 			if(comboApptType.SelectedIndex>0) {

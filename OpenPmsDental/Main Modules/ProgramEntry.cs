@@ -16,6 +16,11 @@ using System.Runtime.InteropServices;
 
 namespace OpenPmsDental {
 	static class ProgramEntry {
+		///<summary>Before Main, whose first call of Windows Forms (SetDefaultFont) already brings its own part of the exit: ExitGuard's comes before that.</summary>
+		static ProgramEntry() {
+			ExitGuard.Install();//an answer that comes while the program ends is no crash
+		}
+
 		[STAThread]
 		static void Main(string[] args) {
 			//The stylesheet child of EhrStylesheetStarter (docs/port-notes/EHR-3.md): first, with no window, database, ODInitialize or Application call.
@@ -41,13 +46,23 @@ namespace OpenPmsDental {
 				//The PDF library's licence and font fallback, before anything makes a PDF.
 				PdfSharpSetup.Init();
 				Security.CurComputerName=ODEnvironment.MachineName;
+				//A question for the database on a computer that has none is refused at once, with a line in the log.
+				DataConnectionBase.WithoutDatabase.Install(() => OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn,OpenPmsDentalBusiness.Api.ApiLog.Write);
 			}
 			catch(Exception e) {
+				if(OpenPmsDentalBusiness.Api.StartCheck.IsAsked(args)) {//no window: nobody may be there, and the script that asked must not take it for a good answer
+					Environment.Exit(OpenPmsDentalBusiness.Api.StartCheck.TellBroken(args,e));
+				}
 				FriendlyException.Show("Critical Error: "+e.Message,e,isUnhandledException:true);
 				return;
 			}
+			//PUBLIC-INSTALL (docs/specs/public-install.md, section 4): whether the program would start here, without a window; for a script that connects a computer.
+			if(OpenPmsDentalBusiness.Api.StartCheck.IsAsked(args)) {
+				Environment.Exit(OpenPmsDentalBusiness.Api.StartCheck.Run(args,() => OpenPmsDentalBusiness.Api.StartCheck.AskThisComputer(AboutBoxInfo.ProductName)));
+			}
 			//FB-1: every exception nothing else handled gets a crash report (CodeBase.CrashReport), including those that end the process,
 			//which before left only Windows' event log entry. A task's exception nobody observed does not end the process; it is only reported.
+			CrashReportMask.FuncDescribe=CrashFolder.Describe;//CRASH-FOLDER
 			AppDomain.CurrentDomain.UnhandledException+=(object sender,UnhandledExceptionEventArgs e) => {
 				CrashReport.Write(e.ExceptionObject as Exception??new Exception("Non-exception object thrown: "+e.ExceptionObject),
 					"AppDomain.UnhandledException",e.IsTerminating);
@@ -56,6 +71,9 @@ namespace OpenPmsDental {
 				CrashReport.Write(e.Exception,"TaskScheduler.UnobservedTaskException",isTerminating:false);
 			};
 			CrashReport.Note("Program started");
+			//CRASH-FOLDER: the reports of earlier runs that wait for the practice's folder, also of one that Windows ended while it did not answer.
+			CrashFreezeWatch.TakeLeft();
+			CrashReportCopies.Start();
 			bool isSecondInstance=false ;//or more.
 			Process[] processes=Process.GetProcesses();
 			for(int i=0;i<processes.Length;i++) {
@@ -168,6 +186,7 @@ namespace OpenPmsDental {
 				});
 			};
 			Exception submittedException=null;
+			int countNoDatabaseShown=0;//1 while GetNoDatabaseText's message is on its way or on the screen
 			Action<Exception,string> actionUnhandled=new Action<Exception,string>((e,threadName) => {
 				//FB-1: the crash report first, before anything that could fail or wait for the user.
 				string pathCrashReport=CrashReport.Write(e,"Unhandled exception"+(string.IsNullOrEmpty(threadName) ? "" : " on thread "+threadName),isTerminating:false);
@@ -184,11 +203,25 @@ namespace OpenPmsDental {
 					title=Lans.g("ProgramEntry","Printing");
 				}
 				if(text==null) {
-					text=GetNoteFailureText(e);
+					text=GetNoteFailureText(e)??GetNoAnswerText(e,pathCrashReport);
 					title="";
 				}
+				if(text==null) {
+					text=GetNoDatabaseText(e)??GetNotToldText(e);
+					title="";
+					if(text!=null && Interlocked.Exchange(ref countNoDatabaseShown,1)==1) {
+						return;//one click can come to several of them: said once, and each is in the log
+					}
+				}
 				if(text!=null) {
-					Action actionShow=() => MessageBox.Show(text,title);
+					Action actionShow=() => {
+						try {
+							MessageBox.Show(text,title);
+						}
+						finally {
+							Interlocked.Exchange(ref countNoDatabaseShown,0);
+						}
+					};
 					if(formOpenDental.IsHandleCreated && formOpenDental.InvokeRequired) {
 						formOpenDental.BeginInvoke(actionShow);
 					}
@@ -244,6 +277,7 @@ namespace OpenPmsDental {
 				//This prevents zombie process when drawing icons in Direct2D EnumContext.Graphics.
 			}
 			else {
+				CrashFreezeWatch.Start();//CRASH-FOLDER
 				Application.Run(formOpenDental);
 				//S0-F: the main window's FormClosed ends the process with Environment.Exit. Should the message loop end without it, the process still ends
 				//here, instead of staying alive for any foreground thread that is left.
@@ -269,13 +303,12 @@ namespace OpenPmsDental {
 		///wrapping one): the API's words, its field errors, that the program keeps running, and the crash report's path. Null for any other exception
 		///(the program ends, as before).</summary>
 		internal static string GetApiFailureText(Exception e,string pathCrashReport) {
-			OpenPmsDentalBusiness.Api.ApiException apiException=e as OpenPmsDentalBusiness.Api.ApiException
-				??(e is ClaimsAreaFailedException ? e.InnerException as OpenPmsDentalBusiness.Api.ApiException : null);
+			OpenPmsDentalBusiness.Api.ApiException apiException=OpenPmsDentalBusiness.Api.ApiException.FindIn(e);
 			if(apiException==null) {
 				return null;
 			}
 			string text=Lans.g("ProgramEntry","Open PMS could not finish this: the OpenPMS API did not complete it.")+"\r\n"
-				+ClaimsAreaRouted.GetUserText(apiException)+"\r\n\r\n"
+				+ClaimsAreaRouted.GetUserText(e,apiException)+"\r\n\r\n"
 				+Lans.g("ProgramEntry","Open PMS keeps running; what you were doing was not finished.");
 			if(!string.IsNullOrEmpty(pathCrashReport)) {
 				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
@@ -287,6 +320,42 @@ namespace OpenPmsDental {
 		///</summary>
 		internal static string GetNoteFailureText(Exception e) {
 			return (e as OpenPmsDentalBusiness.VendorDirect.CardNumberCheckException)?.Message;
+		}
+
+		///<summary>A request that ended without an answer, or that was stopped, and that nobody caught: the server's computer switched off, the network gone, a service of a vendor that does not answer. That is outside this
+		///program, as the OpenPMS API's failure is, and ended it. Null for any other exception.</summary>
+		internal static string GetNoAnswerText(Exception e,string pathCrashReport) {
+			while(e is AggregateException aggregateException && aggregateException.InnerExceptions.Count==1) {
+				e=e.InnerException;
+			}
+			if(!(e is OperationCanceledException) && !(e is System.Net.Http.HttpRequestException)) {
+				return null;
+			}
+			string text=Lans.g("ProgramEntry","Open PMS could not finish this: there was no answer over the network, or it was stopped.")+"\r\n\r\n"
+				+Lans.g("ProgramEntry","Open PMS keeps running. If you were saving something, look whether it was saved.");
+			if(!string.IsNullOrEmpty(pathCrashReport)) {
+				text+="\r\n"+Lans.g("ProgramEntry","A crash report was saved for support:")+" "+pathCrashReport;
+			}
+			return text;
+		}
+
+		///<summary>A step that still asks the database, on a computer that has none: nothing was sent, so the program keeps running, as with the OpenPMS API's refusal. The log has who asked (WithoutDatabase). Null for any other exception.</summary>
+		internal static string GetNoDatabaseText(Exception e) {
+			if(!(e is DataConnectionBase.NoDatabaseException)) {
+				return null;
+			}
+			return Lans.g("ProgramEntry","This can't be done here yet. It has been noted for support.")+"\r\n\r\n"
+				+Lans.g("ProgramEntry","Open PMS keeps running. If you were saving something, look whether it was saved.");
+		}
+
+		///<summary>A window that worked with a value which the OpenPMS API does not tell this user (a birth date, a setting), and did not see to it: the value was not there, so nothing wrong was shown or stored by this step, and the
+		///program keeps running. The log has which value and who asked (ColumnNotKnownException.NoteReader). Null for any other exception.</summary>
+		internal static string GetNotToldText(Exception e) {
+			if(!(e is ColumnNotKnownException)) {
+				return null;
+			}
+			return Lans.g("ProgramEntry","This needs something that you may not see, such as a birth date. Ask somebody who may. It has been noted for support.")+"\r\n\r\n"
+				+Lans.g("ProgramEntry","Open PMS keeps running. If a window was just opening, close it without saving. If you were saving something, look whether it was saved.");
 		}
 
 		///<summary>FB-4f: true when the exception is a printer's failure: one a printer or GDI+ gives (ArgumentException itself, ExternalException

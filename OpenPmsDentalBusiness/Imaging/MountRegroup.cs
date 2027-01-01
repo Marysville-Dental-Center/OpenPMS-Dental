@@ -467,12 +467,16 @@ namespace OpenPmsDentalBusiness {
 			return defNumFirst;
 		}
 
-		///<summary>The new mount's date: the earliest date taken of the images, so the mount sorts with them.</summary>
+		///<summary>The new mount's date: the earliest date taken of the images, so the mount sorts with them. An image without a date has none to give.</summary>
 		public static DateTime GetGroupDate(List<Document> listDocuments) {
-			if(listDocuments.Count==0) {
-				return DateTime.Now;
-			}
-			return listDocuments.Min(x => x.DateCreated);
+			List<DateTime> listDates=listDocuments.Select(x => x.DateCreated).Where(x => x.Year>=1880).ToList();
+			return listDates.Count==0 ? DateTime.Now : listDates.Min();
+		}
+
+		///<summary>For the date that was typed: that of the images, with its time, when it is the same day or the box is empty.</summary>
+		public static DateTime GetGroupDateChosen(List<Document> listDocuments,DateTime dateChosen) {
+			DateTime dateImages=GetGroupDate(listDocuments);
+			return dateChosen.Year<1880 || dateChosen.Date==dateImages.Date ? dateImages : dateChosen.Date;
 		}
 
 		///<summary>The image as it goes into a slot: MountItemNum, the mount's category, the slot's teeth when it has none. Its own rotation

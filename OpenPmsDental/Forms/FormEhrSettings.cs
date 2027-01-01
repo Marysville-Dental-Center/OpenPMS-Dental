@@ -27,6 +27,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrSettings_Load(object sender,EventArgs e) {
+			//Stopped half-way, the default codes were not shown, and Save would store none.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			if(PrefC.GetString(PrefName.SoftwareName)!="") {
 				this.Text+=" - "+PrefC.GetString(PrefName.SoftwareName);
 			}

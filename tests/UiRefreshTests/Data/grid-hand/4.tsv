@@ -252,17 +252,6 @@ OpenPmsDental/Forms Reports/FormRpFinanceCharge.designer.cs	OpenPmsDental.FormRp
 OpenPmsDental/Forms Reports/FormRpFinanceCharge.designer.cs	OpenPmsDental.FormRpFinanceCharge	checkAllBilling	Location	134,28	134,26	by hand (layout script): on the grid
 OpenPmsDental/Forms Reports/FormRpFinanceCharge.designer.cs	OpenPmsDental.FormRpFinanceCharge	listBillingType	Location	134,52	134,50	by hand (layout script): on the grid
 OpenPmsDental/Forms Reports/FormRpFinanceCharge.designer.cs	OpenPmsDental.FormRpFinanceCharge	groupBox2	Location	263,48	263,50	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	butAdd	Location	675,160	672,160	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	butAdd	Size	75,23	84,23	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	butRemove	Location	675,187	672,187	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	butRemove	Size	75,23	84,23	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	gridPickList	Size	263,235	260,235	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	label1	Size	263,62	260,62	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	label3	Size	362,61	362,62	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	label2	Location	12,9	12,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	label2	Size	263,57	263,62	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	gridMain	Location	12,73	12,72	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	OpenPmsDental.FormWikiListHeaders	gridMain	Size	388,358	388,359	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormApptTypes.designer.cs	OpenPmsDental.FormApptTypes	butAdd	Location	345,120	347,52	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormApptTypes.designer.cs	OpenPmsDental.FormApptTypes	butUp	Location	345,148	347,80	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormApptTypes.designer.cs	OpenPmsDental.FormApptTypes	butDown	Location	345,176	347,108	by hand (layout script): on the grid

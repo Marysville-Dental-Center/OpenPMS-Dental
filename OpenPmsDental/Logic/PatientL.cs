@@ -141,9 +141,7 @@ namespace OpenPmsDental{
 				return retVal;
 			}
 			retVal+=" - "+patient.GetNameLF();
-			if(PrefC.GetBool(PrefName.TitleBarShowSpecialty)) {
-				retVal+=string.IsNullOrWhiteSpace(patient.Specialty) ? "" : " ("+patient.Specialty+")";
-			}
+			retVal+=GetTitleSpecialty(patient);
 			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-19): the patient number where the chart number was shown (2, ChartNumber)
 			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1 || PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
 				retVal+=" - "+patient.PatNum.ToString();
@@ -156,6 +154,21 @@ namespace OpenPmsDental{
 			retVal+=GetTitleSite(patient);
 			retVal+=MainTitleUpdateCountdown();
 			return retVal;
+		}
+
+		///<summary>The specialty's part of both titles; "" for none. It is read with the first title of a patient. When it cannot be read, the title goes without it: the name is what matters there.</summary>
+		private static string GetTitleSpecialty(Patient patient) {
+			if(!PrefC.GetBool(PrefName.TitleBarShowSpecialty)) {
+				return "";
+			}
+			try {
+				return string.IsNullOrWhiteSpace(patient.Specialty) ? "" : " ("+patient.Specialty+")";
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Main window: the title goes without the patient's specialty: "+ex.ToLogLine());
+				patient.Specialty="";//not asked again with each second of the countdown
+				return "";
+			}
 		}
 
 		///<summary>THREE-SETTINGS (docs/specs/settings-made-to-work.md, section 1): the site's part of both titles, as the preferences are now; "" for none.</summary>
@@ -203,9 +216,7 @@ namespace OpenPmsDental{
 				return retVal;
 			}
 			retVal+=" - "+_patientSelected.GetNameLF();
-			if(PrefC.GetBool(PrefName.TitleBarShowSpecialty)) {
-				retVal+=string.IsNullOrWhiteSpace(_patientSelected.Specialty) ? "" : " ("+_patientSelected.Specialty+")";
-			}
+			retVal+=GetTitleSpecialty(_patientSelected);
 			//CHART-PATNUM: the patient number where the chart number was shown (2, ChartNumber)
 			if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==1 || PrefC.GetLong(PrefName.ShowIDinTitleBar)==2) {
 				retVal+=" - "+_patientSelected.PatNum.ToString();

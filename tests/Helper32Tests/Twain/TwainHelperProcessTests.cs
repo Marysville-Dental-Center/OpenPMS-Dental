@@ -191,7 +191,7 @@ namespace Helper32Tests.Twain {
 			TwainHelperChannel channel=new TwainHelperChannel(client);
 			byte[] dataReply;
 			string[] arrayHello=channel.Call(TwainHelperCommands.Hello,new string[0],null,out dataReply,TimeSpan.FromSeconds(60));
-			Assert.AreEqual("4",arrayHello[0],"The TWAIN module's version (4 since the source information carries the capability names, IMG-CAPLABEL).");
+			Assert.AreEqual("6",arrayHello[0],"The TWAIN module's version (6 since a status says whether the driver answers, 5 since an image says what is missing of it, 4 since the source information carries the capability names, IMG-CAPLABEL).");
 			Assert.AreEqual("32",arrayHello[1],"The helper is a 32-bit process.");
 			Assert.AreEqual("8",arrayHello[3],"TW_USERINTERFACE in the helper: 8 bytes (x86).");
 			Assert.AreEqual("38",arrayHello[4],"TW_IMAGEMEMXFER in the helper: 38 bytes (x86).");
@@ -381,6 +381,32 @@ namespace Helper32Tests.Twain {
 			}
 			AssertCleanEnd(router,recorder,enableId,"stopped answering",folder);
 			Assert.AreEqual(0,client.ProcessId,"The helper client ended the helper that did not answer.");
+		}
+
+		///<summary>A driver that hangs in the real 32-bit helper: the program is told although the helper's pipe goes on answering, the helper is not ended, and the
+		///exposure the driver held arrives.</summary>
+		[TestMethod]
+		public void DriverHangsInTheHelper_TheProgramIsTold_TheHelperLives_TheImageArrives() {
+			HelperCopy helperCopy=NewCopy();
+			Helper32Client client=NewTwainClient(helperCopy,TwainTestDsm.SCENARIO_HANG_TRANSFER);
+			TwainCaptureSessionRouter router=NewRouter(NativeLister("Native Scanner"),new TwainHelperChannel(client),NewFolder(),TimeSpan.FromSeconds(3));
+			_listCleanup.Add(new DisposeAction(() => {
+				router.BeginClose();
+				router.WaitForClose(TimeSpan.FromSeconds(15));
+			}));
+			Recorder recorder=new Recorder(router);
+			TwainCaptureOptions options=NewOptions();
+			options.NotAnsweringAfter=TimeSpan.FromSeconds(1);
+			TwainCaptureOpenResult result=router.Open(TwainTestDsm.SENSOR,options);
+			Assert.IsTrue(result.IsOpen,result.ErrorText);
+			int processId=client.ProcessId;
+			int enableId=router.Enable(new TwainEnableRequest { Bits=8,TargetLabel="Slot 1" });
+			recorder.WaitUntil(() => recorder.ListStatus.Any(x => x.IsAnswering==false),"the word that the driver does not answer");
+			Assert.AreEqual(0,recorder.ListEnded.Count);
+			TwainCaptureEnded ended=recorder.WaitForEnded(enableId);
+			Assert.AreEqual(TwainCaptureEndReason.Completed,ended.Reason,ended.ErrorText);
+			Assert.AreEqual(1,recorder.ListImages.Count);
+			Assert.AreEqual(processId,client.ProcessId,"The same helper all the time, silent longer than a call may take.");
 		}
 
 		///<summary>The helper is missing: a stored 32-bit choice fails to open with the reason, and so does an unmarked one the program's DSM does

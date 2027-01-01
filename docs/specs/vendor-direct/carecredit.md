@@ -308,7 +308,7 @@ A webhook needs a public HTTPS listener. That would mean hosting something reach
 
 - The client talks only to the configured Synchrony hosts. URL settings must be `https`. Saving refuses any host ending in `opendental.com`, `opendentalsoft.com` or `patientviewer.com`, the same list as the Phase 1 grep guard.
 - Remove every CareCredit path through `IWebServiceMainHQ` (section 4.4). `GetSerializedProgramProperties` no longer collects merchant IDs.
-- **Partner code `1065`:** treated as not set. Sending Open Dental's partner identity would misattribute this office's traffic to Open Dental.
+- **Partner code `1065`:** treated as not set. Sending Open Dental's partner identity would misattribute a practice's traffic to Open Dental.
 - Nothing writes `HasLogged`, and nothing uploads transactions anywhere.
 
 ### 3.10 Vendor-neutral UI (rule 7)

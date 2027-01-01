@@ -31,13 +31,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessageNoPayer="No payer serves this carrier yet: the OpenPMS API makes one when a claim with its electronic ID is sent; "
 			+"a carrier without one is added in Clearinghouse Payers.";
 
-		///<summary>The line shows while the API is the dental clearinghouse and this computer has an API address (U8).</summary>
+		///<summary>The line shows while the API is the dental clearinghouse.</summary>
 		public static bool IsLineShown() {
 			return OpenPmsApiPayerList.IsApiDentalClearinghouse();
 		}
 
-		public static bool IsLineShown(EclaimsCommBridge? commBridgeDefaultDental,bool hasApiAddress) {
-			return OpenPmsApiPayerList.IsApiDentalClearinghouse(commBridgeDefaultDental,hasApiAddress);
+		public static bool IsLineShown(EclaimsCommBridge? commBridgeDefaultDental) {
+			return OpenPmsApiPayerList.IsApiDentalClearinghouse(commBridgeDefaultDental);
 		}
 
 		///<summary>Reads the payer that serves the carrier (off the UI thread). Never throws: a refusal or no answer comes back unread, with the API's

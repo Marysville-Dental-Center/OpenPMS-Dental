@@ -89,7 +89,7 @@ namespace OpenPmsDental {
 				RefreshPeriod();//Refused or cancelled: nothing was moved. Show what the schedule holds now.
 				return;
 			}
-			if(_isPatientMaybeChanged || _patient?.PatNum!=appointment.PatNum || !OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn()) {//CLICKS: else the move left the patient as they are on the screen
+			if(_isPatientMaybeChanged || !IsPatientShownKept(appointment.PatNum)) {//CLICKS: else the move left the patient as they are on the screen
 				RefreshModuleDataPatient(appointment.PatNum);
 			}
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);
@@ -102,6 +102,12 @@ namespace OpenPmsDental {
 		///<summary>CLICKS: the last move broke the appointment first, or asked whether the patient's status follows the operatory and was told Yes: nothing else of a move changes the patient.</summary>
 		private bool _isPatientMaybeChanged;
 
+		private string AskOfMove(OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion) {
+			string answer=AppointmentL.Ask(apiQuestion);
+			_isPatientMaybeChanged|=answer==AppointmentAnswer.Yes && (apiQuestion.Code==AppointmentAnswer.Prospective || apiQuestion.Code==AppointmentAnswer.NotProspective);
+			return answer;
+		}
+
 		///<summary>The last part of MoveAppointment: the save. appointmentToBreak: the appointment as it was, when the practice wants it broken first. False when it was
 		///refused or stopped: the user has been told, and nothing is stored.</summary>
 		private bool Routed_Move(Appointment appointment,Appointment appointmentOld,Patient patient,Appointment appointmentToBreak,ProcedureCode procedureCodeBroken,
@@ -112,15 +118,10 @@ namespace OpenPmsDental {
 				return false;
 			}
 			_isPatientMaybeChanged=appointmentBreak!=null;
-			string ask(OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion) {
-				string answer=AppointmentL.Ask(apiQuestion);
-				_isPatientMaybeChanged|=answer==AppointmentAnswer.Yes && (apiQuestion.Code==AppointmentAnswer.Prospective || apiQuestion.Code==AppointmentAnswer.NotProspective);
-				return answer;
-			}
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySaveBreak(this,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				appointmentPlacedResult=AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:false,appointmentBreak?.Broken,ask);
+				appointmentPlacedResult=AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:false,appointmentBreak?.Broken,AskOfMove);
 			})) {
 				return false;
 			}
@@ -135,11 +136,12 @@ namespace OpenPmsDental {
 		///<summary>The last part of the drop from the pinboard. Refused, the appointment stays on the pinboard.</summary>
 		private void Routed_DropFromPinboard(DataRow dataRowPinned,Appointment appointment,Appointment appointmentOld) {
 			bool isPlanned=appointmentOld.AptStatus==ApptStatus.Planned;
+			_isPatientMaybeChanged=false;
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				appointmentPlacedResult=isPlanned ? AppointmentSaves.SchedulePlanned(appointment,appointmentOld,AppointmentL.Ask,dataRowPinned)
-					: AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:true,null,AppointmentL.Ask,dataRowPinned);
+				appointmentPlacedResult=isPlanned ? AppointmentSaves.SchedulePlanned(appointment,appointmentOld,AskOfMove,dataRowPinned)
+					: AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:true,null,AskOfMove,dataRowPinned);
 			})) {
 				RefreshPeriod();
 				pinBoard_ApptMovedFromPinboard_Cleanup();
@@ -154,6 +156,7 @@ namespace OpenPmsDental {
 				CheckStatus();
 				formApptEdit.IsNew=true;
 				formApptEdit.ShowDialog();
+				_isPatientMaybeChanged=true;
 				if(formApptEdit.DialogResult!=DialogResult.OK) {//the window took the appointment back
 					RefreshModuleScreenButtonsRight();
 					RefreshPeriod();
@@ -163,10 +166,12 @@ namespace OpenPmsDental {
 			}
 			pinBoard.ClearApt(PIn.Long(dataRowPinned["AptNum"].ToString()));//a planned one: appointment is the one made from it
 			contrApptPanel.SelectedAptNum=appointment.AptNum;
-			RefreshModuleDataPatient(appointment.PatNum);//The operatory can have changed the patient's status.
+			if(_isPatientMaybeChanged || !IsPatientShownKept(appointment.PatNum)) {//the operatory can have changed the patient's status
+				RefreshModuleDataPatient(appointment.PatNum);
+			}
 			RefreshPeriod();
 			RefreshModuleScreenButtonsRight();
-			if(isCreate) {
+			if(isCreate && Automations.GetFirstOrDefault(x => x.Autotrigger==EnumAutomationTrigger.ProcSchedule)!=null) {//else nobody asks for the procedures
 				List<string> listProcCodes=Procedures.GetProcsForSingle(appointment.AptNum,false).Select(x => ProcedureCodes.GetProcCode(x.CodeNum).ProcCode).ToList();
 				AutomationL.Trigger(EnumAutomationTrigger.ProcSchedule,listProcCodes,appointment.PatNum);
 			}
@@ -187,9 +192,9 @@ namespace OpenPmsDental {
 			return apptBreakSelection==ApptBreakSelection.Pinboard && AppointmentL.ValidateApptToPinboard(appointmentBroken) ? "Pinboard" : "Stay";
 		}
 
-		private void Routed_Break(Appointment appointment,Patient patient,ProcedureCode procedureCode,ApptBreakSelection apptBreakSelection) {
+		private void Routed_Break(Appointment appointment,Patient patient,ProcedureCode procedureCode,bool? isMissed,ApptBreakSelection apptBreakSelection) {
 			string then=Routed_GetThen(appointment,apptBreakSelection);
-			if(AppointmentL.BreakRouted(appointment,patient,procedureCode,then) && then=="Pinboard") {
+			if(AppointmentL.BreakRouted(appointment,patient,procedureCode,then,isMissed:isMissed) && then=="Pinboard") {
 				AppointmentL.CopyAptToPinboardHelper(appointment);
 			}
 			ModuleSelected(patient.PatNum);

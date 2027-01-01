@@ -168,6 +168,9 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listPatPlanOrdered.Count;i++) {
 				InsSub sub=InsSubs.GetSub(listPatPlanOrdered[i].InsSubNum,subList);
 				InsPlan plan=InsPlans.GetPlan(sub.PlanNum,planList);
+				if(plan==null) {
+					continue;//its subscription or plan is gone
+				}
 				if(plan.IsMedical) {
 					if(priSecMed==PriSecMed.Medical) {
 						return listPatPlanOrdered[i].Ordinal;
@@ -619,6 +622,15 @@ namespace OpenPmsDentalBusiness{
 			//TODO: Consider the edge case where an office falls behind and the patient really needs to create multiple claims.
 			//E.g. NextClaimDate = 11/01/2016, today is 12/16/2016, this query would only show the Nov. row, but needs to also show a row for 12/01/2016.
 			return Db.GetTable(command);
+		}
+
+		///<summary>For a caller to whom IsPatPlanListValid said false: the list with what it has repaired. A coverage whose subscription is gone cannot be repaired (Database Maintenance deletes it): it is
+		///left out, as the OpenPMS API leaves it out of its screens, so that every coverage of the list has its plan.</summary>
+		public static List<PatPlan> RefreshRepaired(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			List<PatPlan> listPatPlans=Refresh(patNum);
+			listPatPlans.RemoveAll(x => InsPlans.GetPlan(InsSubs.GetSub(x.InsSubNum,null).PlanNum,null)==null);
+			return listPatPlans;
 		}
 
 		///<summary>Checks all attached inssubs to make sure they have valid insplans. returns true if list is valid. If it returns false, it fixed the db, and a new list will be needed.</summary>

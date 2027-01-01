@@ -14,7 +14,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	///<summary>Whether a plan's charges to come were read, and why not.</summary>
 	public enum PayPlanProjectionState {
 		Read,
-		NoAddress,
 		NotServed,
 		Unavailable,
 		NotFound,
@@ -71,12 +70,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				ApiLog.Write("PAYPLAN-PROJ: payment plan "+payPlan.PayPlanNum.ToString(CultureInfo.InvariantCulture)+": "+ex.ToLogLine());
 				return FromException(ex,billingChargesClient.Address);
 			}
-		}
-
-		///<summary>What the window says when the computer has no OpenPMS API address.</summary>
-		public static PayPlanProjection MakeNoAddress() {
-			return PayPlanProjection.MakeNotRead(PayPlanProjectionState.NoAddress,
-				"The charges to come cannot be shown: this computer has no OpenPMS API address."+OnlyMade);
 		}
 
 		///<summary>Why the schedule could not be read, in staff words.</summary>

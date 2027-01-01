@@ -70,6 +70,13 @@ namespace UiRefreshTests {
 							() => DocScreenshots.DrawDialog(new FormMaintRecordEdit(maintItemSporeTest,DateTime.Today,DateTime.Today)));
 						DocScreenshots.Save(folder,"howto-maintenance-item",listSaved,listFailed,
 							() => DocScreenshots.DrawDialog(new FormMaintItemEdit(maintItemSporeTest,isNew:false)));
+						DocScreenshots.Save(folder,"howto-crash-report-folder",listSaved,listFailed,() => DocScreenshots.DrawDialog(new FormPath(),form => {
+							foreach((string field,string text) in new[] { ("textDocPath","\\\\server\\OpenPmsImages\\"),("textLocalPath",""),("textExportPath","C:\\OpenPmsExport\\"),
+								("textLetterMergePath","\\\\server\\OpenPmsLetters\\"),("textClaimAttachPath","\\\\server\\OpenPmsClaims\\"),("textCrashFolder","\\\\server\\share\\crashes") })
+							{
+								((Control)GridColumnFitTests.GetField(form,field)).Text=text;
+							}
+						}));
 						DocScreenshots.Save(folder,"howto-db-settings",listSaved,listFailed,DrawDbSettings);
 						//The Adopt Database window as it opens on a restored copy of an Open Dental 25.3.48 database: the labels hold what
 						//RefreshPreflight writes for such a copy (Adoption.Preflight's message), with a fictional database name and server.
@@ -107,14 +114,12 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The connection settings tool (OpenPmsDentalDbSettings.exe, a plain window with its own title bar) filled with a fictional
-		///server, database and database user, as setup opens it. Never shown; its Load runs.</summary>
+		///address of the OpenPMS API, as setup opens it. Never shown; its Load runs.</summary>
 		private static Bitmap DrawDbSettings() {
 			Assembly assembly=WindowBuilder.LoadFromBuildFolder("OpenPmsDentalDbSettings","OpenPmsDentalDbSettings");
 			Type typeRequest=assembly.GetType("OpenPmsDentalDbSettings.DbSettingsRequest",throwOnError:true);
 			object request=Activator.CreateInstance(typeRequest);
-			typeRequest.GetField("Server").SetValue(request,"db-server");
-			typeRequest.GetField("Database").SetValue(request,"opendental");
-			typeRequest.GetField("User").SetValue(request,"opms_app");
+			typeRequest.GetField("ApiAddress").SetValue(request,"pms.example.com:8443");
 			Form form=(Form)Activator.CreateInstance(assembly.GetType("OpenPmsDentalDbSettings.FormDbSettings",throwOnError:true),
 				new object[] { "",null,request });
 			using(form) {
@@ -122,6 +127,13 @@ namespace UiRefreshTests {
 				form.Location=new Point(0,0);
 				DesignSheetWindows.CreateHandles(form);
 				typeof(Form).GetMethod("OnLoad",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(form,new object[] { EventArgs.Empty });
+				//Load reads this computer: its Group Policy's office CA and its certificate name a practice. The picture says what a new computer has.
+				foreach((string field,string text) in new[] { ("_labelCaCurrent",ApiSectionGallery.CaNoneLine),("_labelCertificateCurrent","Now: none. The OpenPMS API needs one."),
+					("_textApiCertificate","This computer has no client certificate. The OpenPMS API knows a computer by it."),("_labelDatabase","") })
+				{
+					((Control)form.GetType().GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form)).Text=text;
+				}
+				((Control)form.GetType().GetField("_butCaGroupPolicy",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(form)).Enabled=false;
 				DocScreenshots.Settle();
 				return PlainLookCopy.CaptureWindow(form);
 			}
@@ -154,7 +166,7 @@ namespace UiRefreshTests {
 				new SupplyProcCode { SupplyNum=supplyComposite.SupplyNum,Quantity=1 },
 				new SupplyProcCode { SupplyNum=supplyBond.SupplyNum,Quantity=1 },
 				new SupplyProcCode { SupplyNum=supplyEtch.SupplyNum,Quantity=1 },
-			});
+			},new List<SupplyProcCode>());
 			//A stock count in progress: three items counted, one of them one short of what the program holds.
 			foreach((Supply Supply,double Qty) count in new[] { (supplyComposite,13.0),(supplyBond,6.0),(supplyEtch,3.0) }) {
 				InventoryTracking.SaveCountLine(new SupplyCountLine { SupplyNum=count.Supply.SupplyNum,LotNumber="",QtyCounted=count.Qty },false);

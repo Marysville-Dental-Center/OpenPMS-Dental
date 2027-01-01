@@ -124,6 +124,35 @@ constant means all three again. The catalog makes both a change to one entry in 
 - **Types** the catalog needs for these parts: integer, boolean, duration, text, list of text, choice, weekdays, a reference to one record,
   and a list of references.
 
+### 3.1 A setting that is a colour (decided on 2026-12-31)
+
+An entry of the type `Text` may say what its text is, in the optional member `TextFormat`. `Color` means a colour written `#rrggbb`. Any other
+value, or none, is plain text as before, so a format that the program does not know yet never stops a setting from being changed.
+
+- **The value** is `#` and six hexadecimal digits, typed in upper or lower case and sent in lower case. Typing the colour that is stored in
+  another case is no change. It may be empty only where the entry is nullable (`null` is sent). A stored value that is not a colour is shown as its text, and
+  may be corrected; it stays as it is while nobody changes it.
+- **The list of a section** (Setup > CRM, Front Desk Devices, eForms, Dictation) has a narrow column with the colour before the value, only in
+  a section that has such an entry.
+- **Edit Setting and the Workflow window's form** show the same field (`SettingColorBox`): the code, which can be typed; the colour beside it,
+  which follows the typing; and **Pick color...**, which opens the program's colour window (`FrmColorDialog`) with the colour there is, else the
+  default's. The default is named in the hint, as for every entry.
+- **The swatch's colour is the practice's data,** not a colour of the program's look: the tokens of `UiTheme` draw its frame and everything around it.
+- **No preview of an e-mail.** The catalog does not say which entry colours an e-mail's head, line or link. A preview would tie the program to
+  the entries' keys, which this section avoids.
+
+### 3.2 A setting whose permission the user lacks
+
+Each entry names the permission that changes it. Where the signed-in user lacks it, the list shows the setting in the secondary colour, and **Edit...**
+opens Edit Setting to read only, with "Changing it needs the permission ..." under the description, as the Workflow window's form does. Before, it could be
+edited, and Save then refused every change of the section. Save still checks, and the API decides.
+
+An entry may also name the permission that reads it (`ReadPermission`). For a user who lacks it the API leaves the entry out of the catalog and its
+value out of the values. The program checks it once more: it leaves such an entry out of the list and of the Workflow window's form, and never sends it. A value left out otherwise means that the entry has its
+default; that rule holds only for what the user may read, or the default would stand there as if it were the practice's value.
+
+### 3.3 Where the catalog is built
+
 The catalog's shape goes into the specification repository (OpenPMS-Dental-API) from here, and a design for building it into the API's
 implementation; that repository's session builds it (CLAUDE.md, 2026-12-04).
 

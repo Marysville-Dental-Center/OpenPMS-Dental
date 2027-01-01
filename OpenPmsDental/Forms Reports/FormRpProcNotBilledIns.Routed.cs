@@ -1,5 +1,5 @@
 // READS-REPORTS (docs/port-notes/READS-REPORTS.md, "New Claims in Procedures Not Billed"): New Claims with the report read and the claims made through the OpenPMS API: the groups come from the list's own answer
-// (ProcsNotBilledGroups), and each is one request, createClaimsFromProcedures. Off in this build, where the window reads each patient and makes the claims itself.
+// (ProcsNotBilledGroups), and each is one request, createClaimsFromProcedures. With the area off, the window reads each patient and makes the claims itself.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

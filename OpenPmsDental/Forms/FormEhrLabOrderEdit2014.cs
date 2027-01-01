@@ -69,6 +69,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormLabPanelEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			Height=System.Windows.Forms.Screen.GetWorkingArea(this).Height;
 			this.SetDesktopLocation(DesktopLocation.X,0);
 			if(ClinicalCalls.IsOn() && !IsNew && !IsImport && !IsViewOnly) {//MA-ROUTE-CHART: refused, or the API is away: to look at only

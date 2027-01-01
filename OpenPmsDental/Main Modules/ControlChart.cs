@@ -606,7 +606,7 @@ namespace OpenPmsDental {
 				if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program
 					long patNumShown=Pd.PatNum;
 					BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,
-						patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown)));
+						patientSaved => BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown,patientSaved!=null ? true : (bool?)null)));
 					return;
 				}
 				using FormPatientEdit formPatientEdit=new FormPatientEdit();
@@ -1329,6 +1329,7 @@ namespace OpenPmsDental {
 			long patNum=Pd.PatNum;//local patNum variable to make sure the patient hasn't changed since the above list was created
 			#region One Appointment
 			bool isSilent=!CanDisplayAppointment();
+			List<Appointment> listAppointmentsShown=IsReadThroughApi ? _chartModuleData?.Facts.ListAppointments : null;//the check reads them anew, and the Chart can be drawn anew behind the question
 			if(CanCompleteAppointment(isCheckDb:true,isSilent:isSilent)) {
 				if(!isSilent && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Set appointment complete?")) {
 					return;
@@ -1341,7 +1342,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(ProceduresArea.IsOn()) {
-					CompleteAppointmentRouted(appointment);//MA-ROUTE-PROC, ControlChart.Routed.cs
+					CompleteAppointmentRouted(appointment,listAppointmentsShown?.Find(x => x.AptNum==appointment.AptNum));//MA-ROUTE-PROC, ControlChart.Routed.cs
 					ModuleSelected(Pd.PatNum);
 					return;
 				}
@@ -1945,8 +1946,13 @@ namespace OpenPmsDental {
 			TreatmentArea treatmentArea;
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
 			if(formProcCodes.DialogResult!=DialogResult.OK) {
+				return;
+			}
+			if(formProcCodes.ListProcedureCodesSelected.Count>1) {//CODES-SEVERAL (docs/specs/choose-several-codes.md): in one click, as a procedure button with these codes
+				EnterCodes(null,null,formProcCodes.ListProcedureCodesSelected.ConvertAll(x => x.CodeNum));
 				return;
 			}
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
@@ -2268,7 +2274,7 @@ namespace OpenPmsDental {
 								Plugins.HookAddCode(this, "ContrChart.gridProg_CellDoubleClick_proc", procedure, formProcEditPrepare);
 							},isSaved => {
 								Plugins.HookAddCode(this, "ContrChart.gridProg_CellDoubleClick_proc2", procedure, formProcEditBeside);
-								RefreshIfShowing(patNumShown);
+								RefreshIfShowing(patNumShown,isSaved);
 							},listToothInitials:Pd.ListToothInitials);
 							return;
 						}
@@ -2293,7 +2299,7 @@ namespace OpenPmsDental {
 					}
 					else if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
 						long patNumShown=commlog.PatNum;
-						BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+						BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown,isSaved));
 						return;
 					}
 					else {
@@ -2349,7 +2355,7 @@ namespace OpenPmsDental {
 				case ProgNotesRowType.Apt:
 					if(PatientWindowsOpen!=null && !Programs.UsingEcwTightOrFullMode()) {//FB-2d-3: beside the program (eCW's Complete closes the program: blocking)
 						long patNumShown=Pd.PatNum;
-						BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),rowPk,isSaved => RefreshIfShowing(patNumShown),
+						BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),rowPk,isSaved => RefreshIfShowing(patNumShown,isSaved),
 							formApptEditPrepare => formApptEditPrepare.IsInChartModule=true,patNum:patNumShown);
 						return;
 					}
@@ -3152,7 +3158,7 @@ namespace OpenPmsDental {
 			long aptNum=(long)gridPlanned.ListGridRows[e.Row].Tag;
 			if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
-				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown),patNum:patNumShown);
+				BesideProgramWindows.ShowApptEdit(PatientWindowsOpen,FindForm(),aptNum,isSaved => RefreshIfShowing(patNumShown,isSaved),patNum:patNumShown);
 				return;
 			}
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum);
@@ -3437,6 +3443,9 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			if(IsPatientNull()) {//somebody typed and has left the patient or the module since: there are no notes to search
+				return;
+			}
 			SearchProgNotes();
 		}
 		#endregion Methods - Event Handlers - Tab Show
@@ -3455,6 +3464,8 @@ namespace OpenPmsDental {
 			toothInitial.PatNum=Pd.PatNum;
 			toothInitial.ColorDraw=panelDrawColor.BackColor;
 			if(!ClinicalL.TrySave(() => ToothInitials.Insert(toothInitial))) {//MA-ROUTE-CHART
+				RefreshMarks(EnumPdTable.ToothInitial);//it is there when only the answer was lost
+				FillToothChart(true);
 				return;
 			}
 			radioMoveText.Checked=true;
@@ -4650,6 +4661,9 @@ namespace OpenPmsDental {
 					}
 					break;
 				case Keys.F2:
+					if(gridProg.Focused && NoteRow_IsOpenedByKey()) {
+						break;//the list opens the marked group note with it (FB-3a), and only that
+					}
 					if(gridChartViews.ListGridRows.Count>1) {
 						gridChartViews.SetSelected(1,true);
 						SetChartView(listChartViews[1]);
@@ -4957,7 +4971,7 @@ namespace OpenPmsDental {
 				ToolBarMain.Buttons.Add(button);
 			}
 			if(CrmCommunicationAvailable) {
-				//CRM-1 (docs/specs/crm.md, 11.2): the patient's calls, texts and notes from the OpenPMS API, beside the commlog; only while the CRM is there.
+				//CRM-1 (docs/specs/crm.md, 11.2): the patient's calls, texts and notes from the OpenPMS API, beside the commlog.
 				ODToolBarButton toolBarButtonCrm=new ODToolBarButton(Lan.g(this,"Communication"),EnumIcons.Call,
 					Lan.g(this,"The patient's calls, texts and notes in the CRM"),"CrmCommunication");
 				toolBarButtonCrm.Enabled=Pd.Patient!=null;
@@ -4968,8 +4982,7 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"ContrChart.LayoutToolBar_end",Pd.Patient);
 		}
 
-		///<summary>CRM-1: whether the CRM is available for the signed-in user (the main window's CrmHost sets it); the Communication button shows only then.
-		///</summary>
+		///<summary>CRM-1: whether the Communication button is there: always, but for a practice of basic modules only (the main window sets it).</summary>
 		public bool CrmCommunicationAvailable { get; set; }
 
 		///<summary>CRM-1: opens the patient's Communication window (the main window sets it).</summary>
@@ -5060,6 +5073,7 @@ namespace OpenPmsDental {
 				PlannedApptPromptHelper();
 			}
 			_isModuleSelected=false;
+			toothChartWrapper.ResetView();
 			if(IsReadThroughApi && _apiScreenChart!=null) {//READS-CHART: the next time is an opening again, and nobody who signs in later sees this patient
 				if(isLoggingOff) {
 					ChartClear();
@@ -5338,7 +5352,7 @@ namespace OpenPmsDental {
 				Logger.LogAction("FillProgNotes",LogPath.ChartModule,() => FillProgNotes(isRefreshData: false));
 			}
 			int selectedIndex=-1;
-			if(chartViewDisplayOld!=null) {
+			if(chartViewDisplayOld!=null && _listChartViews!=null) {//null until the first patient is drawn: "Loading..." draws the module before that
 				selectedIndex=_listChartViews.FindIndex(x=> x.ChartViewNum==chartViewDisplayOld.ChartViewNum);
 			}
 			gridChartViews.SetSelected(selectedIndex,true);
@@ -6550,6 +6564,7 @@ namespace OpenPmsDental {
 		///<summary>This is, of course, called when module refreshed.  But it's also called when user sets missing teeth or tooth movements.  In that case, the Progress notes are not refreshed, so it's a little faster.  This also fills in the movement amounts.</summary>
 		private void FillToothChart(bool retainSelection,DateTime dateLimit) {
 			//Cursor=Cursors.WaitCursor;//Jordan 12/2022 This was just causing annoying flickering.
+			ToothChartView_ResetIfOtherPatient();
 			_toothChartRelay.BeginUpdate();
 			_toothChartRelay.SetOrthoMode(checkOrthoMode.Checked);
 			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
@@ -7730,7 +7745,7 @@ namespace OpenPmsDental {
 			commlog.IsNew=true;
 			if(PatientWindowsOpen!=null) {//FB-2d-2: beside the program; the module refreshes when it closes
 				long patNumShown=Pd.PatNum;
-				BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown));
+				BesideProgramWindows.ShowCommlog(PatientWindowsOpen,commlog,isSaved => RefreshIfShowing(patNumShown,isSaved));
 				return;
 			}
 			FrmCommItem frmCommItem=new FrmCommItem(commlog);
@@ -8365,8 +8380,10 @@ namespace OpenPmsDental {
 
 		///<summary>After a window beside the program closed: the module refreshes when it still shows that patient; otherwise the next module
 		///switch does.</summary>
-		private void RefreshIfShowing(long patNum) {
+		///<param name="isSaved">What the window has saved is asked for at once, and also what it may have saved (null).</param>
+		private void RefreshIfShowing(long patNum,bool? isSaved=null) {
 			if(!IsDisposed && Visible && !IsPatientNull() && Pd.PatNum==patNum) {
+				ApiSaveScope.NoteSaved(_apiScreenChart?.Saved,isSaved);
 				ModuleSelected(patNum);
 			}
 		}
@@ -8990,6 +9007,9 @@ namespace OpenPmsDental {
 			listDx.SelectedIndex=-1;
 			//listProcButtons.SelectedIndex=-1;
 			listViewButtons.SelectedIndices.Clear();
+			if(_isDrawingAnswer && textProcCode.Focused) {
+				return;//an answer that comes while somebody types a code: what is typed stays, and the hint does not get into it
+			}
 			textProcCode.Text=Lan.g(this,"Type Proc Code");
 		}
 
@@ -9368,6 +9388,11 @@ namespace OpenPmsDental {
 
 		///<summary>If quickbutton, then pass in procButtonQuick and set procButton to null.</summary>
 		private void ProcButtonClicked(ProcButton procButton,ProcButtonQuick procButtonQuick=null) {
+			EnterCodes(procButton,procButtonQuick,null);
+		}
+
+		///<summary>What a procedure button enters. listCodeNumsChosen: CODES-SEVERAL, the codes chosen in the Procedure Codes list instead, without a button; null for a button.</summary>
+		private void EnterCodes(ProcButton procButton,ProcButtonQuick procButtonQuick,List<long> listCodeNumsChosen) {
 			if(!IsEntryDateValid()) {
 				return;
 			}
@@ -9378,7 +9403,8 @@ namespace OpenPmsDental {
 						+"If you want to be able to set procedures complete, you must turn on that option in Setup | Preferences | Chart - General | Procedures.");
 					return;
 				}
-				if(!Security.IsAuthorized(EnumPermType.ProcComplCreate,PIn.Date(textDate.Text))) {
+				//Of chosen codes some may be allowed before the lock date: that was asked before the list opened, and each is asked about by its code as it is entered.
+				if(listCodeNumsChosen==null && !Security.IsAuthorized(EnumPermType.ProcComplCreate,PIn.Date(textDate.Text))) {
 					return;
 				}
 			}
@@ -9387,7 +9413,11 @@ namespace OpenPmsDental {
 			int quadCount=0;//automates quadrant codes.
 			List<long> listCodeNums;
 			List<long> listAutoCodeNums;
-			if(procButton==null) {//Quick Button
+			if(listCodeNumsChosen!=null) {
+				listCodeNums=listCodeNumsChosen;
+				listAutoCodeNums=new List<long>();
+			}
+			else if(procButton==null) {//Quick Button
 				listCodeNums=new List<long>();
 				listCodeNums.Add(ProcedureCodes.GetCodeNum(procButtonQuick.CodeValue));
 				if(listCodeNums[0]==0) {
@@ -9464,8 +9494,15 @@ namespace OpenPmsDental {
 			}
 			Procedure procedure=null;
 			_listProceduresCharted=new List<Procedure>();
+			long patNum=Pd.PatNum;
+			CodesLeftOut codesLeftOut=listCodeNumsChosen==null ? null : new CodesLeftOut(Pd.Patient);
 			long[] arrayPriorityNumsVisit=ButtonVisits_GetPriorities(procButton,listCodeNums);//FB-3e: each code's visit as a priority
+			if(arrayPriorityNumsVisit==null) {//said already
+				_listProceduresCharted=null;
+				return;
+			}
 			try {
+			_codesLeftOut=codesLeftOut;
 			for(int i=0;i<listCodeNums.Count;i++) {
 				_priorityNumVisit=arrayPriorityNumsVisit[i];//FB-3e
 				//needs to loop at least once, regardless of whether any teeth are selected.
@@ -9474,6 +9511,13 @@ namespace OpenPmsDental {
 					procedure=new Procedure();//insert, so no need to set CurOld
 					procedure.CodeNum=ProcedureCodes.GetProcCode(listCodeNums[i]).CodeNum;
 					treatmentArea=ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea;
+					if(_codesLeftOut!=null && (_codesLeftOut.IsAny || _codesLeftOut.IsUserGone || Pd.PatNum!=patNum)) {//one before it could not be sent, or a window outlived its user: the rest is named instead
+						bool isByTooth=treatmentArea==TreatmentArea.Tooth || treatmentArea==TreatmentArea.Surf;
+						if(n==0 || isByTooth) {
+							_codesLeftOut.Add(procedure.CodeNum,isByTooth && n<_toothChartRelay.SelectedTeeth.Count ? _toothChartRelay.SelectedTeeth[n] : "");
+						}
+						continue;
+					}
 					//"Bug fix" for Dr. Lazar-------------
 					if(isPeriapicalSix) {
 						//PA code is already set to treatment area mouth by default.
@@ -9509,7 +9553,10 @@ namespace OpenPmsDental {
 						}
 					}
 					else if(treatmentArea==TreatmentArea.Quad) {
-						if(_toothChartRelay.SelectedTeeth.Count==0) {
+						if(_toothChartRelay.SelectedTeeth.Count==0 && listCodeNumsChosen!=null) {
+							AddProcedure(procedure,listFees);//a button is set up with its quadrants in this order; here nobody said which it is
+						}
+						else if(_toothChartRelay.SelectedTeeth.Count==0) {
 							switch(quadCount%4) {
 								case 0: procedure.Surf="UR"; break;
 								case 1: procedure.Surf="UL"; break;
@@ -9607,6 +9654,14 @@ namespace OpenPmsDental {
 			}
 			finally {
 				_priorityNumVisit=0;//FB-3e: the Auto Codes and every other entry take the Priority box
+				_codesLeftOut=null;
+			}
+			if(codesLeftOut!=null && (codesLeftOut.IsUserGone || Pd.PatNum!=patNum)) {//what is on the screen now is somebody else's
+				_listProceduresCharted=null;
+				_listProceduresToEnter.ForEach(x => codesLeftOut.Add(x.CodeNum,x.ToothNum));
+				_listProceduresToEnter=new List<Procedure>();
+				codesLeftOut.Tell(this,isPatientNamed:true);
+				return;
 			}
 			for(int i=0;i<listAutoCodeNums.Count;i++) {
 				for(int n=0;n==0 || n<_toothChartRelay.SelectedTeeth.Count;n++) {
@@ -9650,7 +9705,7 @@ namespace OpenPmsDental {
 								case 0: procedure.Surf="UR"; break;
 								case 1: procedure.Surf="UL"; break;
 								case 2: procedure.Surf="LL"; break;
-								case 4: procedure.Surf="LR"; break;
+								case 3: procedure.Surf="LR"; break;
 							}
 							quadCount++;
 							AddQuick(procedure,listFees);
@@ -9726,7 +9781,8 @@ namespace OpenPmsDental {
 								procedure.ToothRange=maxToothList;
 								string toothNum=maxToothList.Split(',')[0];
 								procedure.CodeNum=AutoCodeItems.GetCodeNum(listAutoCodeNums[i],toothNum,surf:"",procedure.IsAdditional,Pd.PatNum,Pd.Patient.Age,willBeMissing);
-								AddQuick(procedure,listFees);
+								AddQuick(procedure.Copy(),listFees);//what a click enters is sent at its end, and by then the same object has the values of the lower arch
+								listProcCodes.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode);//the lower one's is added below
 								procedure.ToothRange=manToothList;
 								toothNum=manToothList.Split(',')[0];
 								procedure.CodeNum=AutoCodeItems.GetCodeNum(listAutoCodeNums[i],toothNum,surf:"",procedure.IsAdditional,Pd.PatNum,Pd.Patient.Age,willBeMissing);
@@ -9749,7 +9805,10 @@ namespace OpenPmsDental {
 							}
 							//GetCodeNum ignores arch(surf) and only uses toothNum
 							procedure.CodeNum=AutoCodeItems.GetCodeNum(listAutoCodeNums[i],toothNum,surf:"",procedure.IsAdditional,Pd.PatNum,Pd.Patient.Age,willBeMissing);
-							AddQuick(procedure,listFees);
+							AddQuick(procedure.Copy(),listFees);//as above
+							if(j<listArches.Count-1) {
+								listProcCodes.Add(ProcedureCodes.GetProcCode(procedure.CodeNum).ProcCode);//the last one's is added below
+							}
 						}
 					}
 					else if(treatmentArea==TreatmentArea.Sextant) {
@@ -9762,7 +9821,14 @@ namespace OpenPmsDental {
 				}//n selected teeth
 			}//for i
 			//this was requiring too many irrelevant queries and going too slowly   //ModuleSelected(PatCur.PatNum);			
-			if(!ChartEntry_Send(procButton,listAutoCodeNums.Count>0)) {//MA-ROUTE-PROC: with the button's multi-visit groups
+			if(codesLeftOut!=null && codesLeftOut.IsAny) {//why was said already
+				if(_listProceduresToEnter.Count>0) {//chosen before the one that could not be entered
+					ChartEntry_Send();
+				}
+				codesLeftOut.Tell(this);
+				listProcCodes.Clear();
+			}
+			else if(!ChartEntry_Send(procButton,listAutoCodeNums.Count>0)) {//MA-ROUTE-PROC: with the button's multi-visit groups
 				listProcCodes.Clear();
 			}
 			RefreshMarks(EnumPdTable.ToothInitial);
@@ -9951,24 +10017,21 @@ namespace OpenPmsDental {
 		#endregion Methods - Private - Tab Movements
 
 		#region Methods - Private - Tab Planned
-		///<summary>The Planned Appts grid's columns; with isSchedulingShown (SREL-1, an API address) the Scheduling column after them, the note taking what
-		///is left. The grid is in BeginUpdate.</summary>
-		private void FillPlannedColumns(bool isSchedulingShown) {
+		///<summary>The Planned Appts grid's columns, the last one Scheduling (SREL-1), the note taking what is left. The grid is in BeginUpdate.</summary>
+		private void FillPlannedColumns() {
 			gridPlanned.Columns.Clear();
 			GridColumn col;
 			col=new GridColumn(Lan.g("TablePlannedAppts","#"),25,HorizontalAlignment.Center);
 			gridPlanned.Columns.Add(col);
 			col=new GridColumn(Lan.g("TablePlannedAppts","Min"),35);
 			gridPlanned.Columns.Add(col);
-			col=new GridColumn(Lan.g("TablePlannedAppts","Procedures"),isSchedulingShown ? 140 : 175);
+			col=new GridColumn(Lan.g("TablePlannedAppts","Procedures"),140);
 			gridPlanned.Columns.Add(col);
-			col=isSchedulingShown ? new GridColumn(Lan.g("TablePlannedAppts","Note"),60) { IsWidthDynamic=true } : new GridColumn(Lan.g("TablePlannedAppts","Note"),175);
+			col=new GridColumn(Lan.g("TablePlannedAppts","Note"),60) { IsWidthDynamic=true };
 			gridPlanned.Columns.Add(col);
 			col=new GridColumn(Lan.g("TablePlannedAppts","DateSched"),80);
 			gridPlanned.Columns.Add(col);
-			if(isSchedulingShown) {
-				gridPlanned.Columns.Add(new GridColumn(Lan.g("TablePlannedAppts","Scheduling"),115));
-			}
+			gridPlanned.Columns.Add(new GridColumn(Lan.g("TablePlannedAppts","Scheduling"),115));
 		}
 
 		private void FillPlanned() {
@@ -10002,8 +10065,7 @@ namespace OpenPmsDental {
 			}
 			//Fill grid
 			gridPlanned.BeginUpdate();
-			bool isSchedulingShown=SchedulingReleases_IsShown();//SREL-1: the Scheduling column, with an API address
-			FillPlannedColumns(isSchedulingShown);
+			FillPlannedColumns();
 			gridPlanned.ListGridRows.Clear();
 			GridRow row;
 			_tablePlannedAll=Pd.TablePlannedAppts;
@@ -10055,9 +10117,7 @@ namespace OpenPmsDental {
 				else {//scheduled, complete and ASAP
 					row.Cells.Add(_tablePlannedAll.Rows[i]["dateSched"].ToString());
 				}
-				if(isSchedulingShown) {
-					row.Cells.Add(GetReleaseLine(aptNum));//SREL-1: filled when the API answers (SchedulingReleases_FillColumnAsync)
-				}
+				row.Cells.Add(GetReleaseLine(aptNum));//SREL-1: filled when the API answers (SchedulingReleases_FillColumnAsync)
 				row.ColorText=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorText"].ToString()));
 				row.ColorBackG=Color.FromArgb(PIn.Int(_tablePlannedAll.Rows[i]["colorBackG"].ToString()));
 				row.Tag=PIn.Long(_tablePlannedAll.Rows[i]["AptNum"].ToString());

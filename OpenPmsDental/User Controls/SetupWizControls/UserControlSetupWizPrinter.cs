@@ -235,6 +235,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		private void SetSimple(bool isSimple,string compName,string printerName) {
 			bool isDone=false;
 			if(!SetupSaveL.TrySave(() => isDone=Printers.SetSimpleThroughApi(isSimple,compName,printerName))) {
+				IsSaveRefused=true;
 				return;
 			}
 			if(isDone) {
@@ -294,10 +295,11 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 					}
 				}
 				if(!SetupSaveL.TrySave(() => Printers.PutForSit((PrintSituation)i,compName,printerName,isChecked))) {
+					IsSaveRefused=true;
 					break;//refused for one, refused for all: said once
 				}
 			}
-			if(!checkSimple.Checked && PrefC.GetBool(PrefName.EasyHidePrinters) && !OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
+			if(!IsSaveRefused && !checkSimple.Checked && PrefC.GetBool(PrefName.EasyHidePrinters) && !OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls.IsDirect()) {
 				SetSimple(isSimple:false,compName,"");
 			}
 			DataValid.SetInvalid(InvalidType.Computers);

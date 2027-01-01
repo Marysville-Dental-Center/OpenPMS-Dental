@@ -11,6 +11,9 @@ It judges no amounts and no texts: that is what the comparisons of [the trial](a
 | the program with its main window in a process of its own, driven by a second thread | the window checks (`tests/WindowChecksTests/InProc`: `ProgramDriver`, `Ui`) |
 | who asks the database | [NoDatabaseWatch](../../tools/NoDatabaseWatch/README.md), loaded into that process |
 
+**What it can't find:** the run gives the program a connection that is made already, and its clicks are raised events. So it says nothing about the start of a computer with its own settings and certificate, nor about what lies under the mouse; and the kit answers quicker than a practice's server.
+The other ways to look: [the start, slow answers, and the settings of a practice](../develop/testing.md#the-start-slow-answers-and-the-settings-of-a-practice).
+
 The areas are switched on for that process alone, by the tests' own switches; the lists of the program (`ApiRouting.AreasInThisBuild`, `AreasReadInThisBuild`) are not touched. The code is in `tests/ApiTrialTests/Windows`.
 
 ## Start it

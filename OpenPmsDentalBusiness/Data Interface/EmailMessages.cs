@@ -3050,7 +3050,8 @@ namespace OpenPmsDentalBusiness {
 			return isTrusted;
 		}
 
-		///<summary>Returns true if trust already exists or has just been established for the given email address.</summary>
+		///<summary>Returns true if trust already exists or has just been established for the given email address. Through the OpenPMS API it throws an ApiException when the API refuses for another reason
+		///than a certificate that was not found, or does not answer.</summary>
 		public static bool TryAddTrustDirect(string strAddressTest,
 			List<X509Certificate2> listX509Certificate2sValidDirect=null,List<X509Certificate2> listX509Certificate2sInvalidDirect=null)
 		{
@@ -3594,6 +3595,22 @@ namespace OpenPmsDentalBusiness {
 			return emailMessage.IsSendInDoubt ? Lans.g("EmailMessages","May have been sent") : emailMessage.SentOrReceived.ToString();
 		}
 
+		///<summary>A draft is to go as a Direct message, which is encrypted: written into its FailReason before it is sent, because a send that is refused, or that gets no answer, records nothing of it. The send that
+		///goes, and one that the mail service refuses, put their own in its place. Of a message whose sending failed already the reason is the OpenPMS API's alone.</summary>
+		public static void NoteMeantAsDirect(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			if(emailMessage.SentOrReceived==EmailSentOrReceived.Neither) {
+				emailMessage.FailReason=nameof(EmailSentOrReceived.SentDirect)+" failed with error: It was not sent.";
+			}
+		}
+
+		///<summary>Of a draft, or a message whose sending failed: it was to go as a Direct message, which is encrypted. Only the reason that is stored says so (NoteMeantAsDirect, SetFailed, and the OpenPMS API
+		///writes it alike).</summary>
+		public static bool IsFailedDirect(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			return emailMessage.SentOrReceived.In(EmailSentOrReceived.Neither,EmailSentOrReceived.SendFailed) && (emailMessage.FailReason??"").Contains(nameof(EmailSentOrReceived.SentDirect)+" failed with error:",StringComparison.Ordinal);
+		}
+
 		///<summary>A new message with the text, the addresses and the files of one that may have been sent, which can't be changed any more.</summary>
 		public static EmailMessage CreateFromSendInDoubt(EmailMessage emailMessage) {
 			Meth.NoCheckMiddleTierRole();
@@ -3601,6 +3618,9 @@ namespace OpenPmsDentalBusiness {
 			emailMessageNew.EmailMessageNum=0;
 			emailMessageNew.SentOrReceived=EmailSentOrReceived.Neither;
 			emailMessageNew.FailReason="";
+			if(IsFailedDirect(emailMessage)) {
+				NoteMeantAsDirect(emailMessageNew);
+			}
 			emailMessageNew.IsSendInDoubt=false;
 			emailMessageNew.ETagOpened="";
 			emailMessageNew.HideIn=HideInFlags.None;
@@ -3659,7 +3679,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					bodyText=bodyText.Replace($"[cid:{fileName}]",$"[{fileName}]");//The place of an inline image: the name of its attachment.
 				}
-				bodyText=MarkupEdit.TranslateToXhtml(MarkupEdit.ToPlainMarkup(bodyText),isPreviewOnly:false,isEmail:true);
+				bodyText=MarkupEdit.TranslateToXhtml(MarkupEdit.ToPlainMarkup(bodyText));
 				emailMessage.AreImagesDownloaded=true;
 				emailMessage.Attachments=emailMessageReceived.Attachments;
 				emailMessage.RawEmailIn=bodyText;
@@ -3709,7 +3729,7 @@ namespace OpenPmsDentalBusiness {
 				emailMessage.AreImagesDownloaded=true;
 				return;
 			}
-			emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(emailMessage.BodyText,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true);
+			emailMessage.HtmlText=MarkupEdit.TranslateToXhtml(emailMessage.BodyText);
 			emailMessage.HtmlType=EmailType.Html;
 			emailMessage.AreImagesDownloaded=true;
 		}

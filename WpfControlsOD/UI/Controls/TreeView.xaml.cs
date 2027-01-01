@@ -49,15 +49,9 @@ How to use the TreeView control:
 			//Width=200;
 			//Height=400;
 			Items=new TreeViewItemCollection(this);
-			Unloaded+=TreeView_Unloaded;
+			UiUnload.CleanUpWhenGone(this,() => Content=null);
 		}
 		#endregion Constructor
-
-		#region Events
-		private void TreeView_Unloaded(object sender,RoutedEventArgs e) {
-			this.Content=null;
-		}
-		#endregion Events
 
 		#region Properties
 		///<summary>Replacement for SelectedNode.</summary>
@@ -186,10 +180,10 @@ How to use the TreeView control:
 			textBlock.VerticalAlignment=VerticalAlignment.Center;
 			grid.Children.Add(textBlock);
 			System.Windows.Controls.Grid.SetColumn(textBlock,1);
-			Unloaded+=TreeViewItem_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 		}
 
-		private void TreeViewItem_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			System.Windows.Controls.Grid grid=Header as System.Windows.Controls.Grid;
 			if(grid is null) {
 				return;

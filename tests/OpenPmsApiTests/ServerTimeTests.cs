@@ -102,6 +102,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(new DateTime(2031,6,16,3,0,0),ClockEvents.GetNowForPunch(),"What the server said comes first.");
 		}
 
+		///<summary>The first look at a date limit after the computer slept asked the server on the window's thread, and said that it is away while it was not reached yet.</summary>
+		[TestMethod]
+		public void AfterTheComputerSlept_ADateLimit_IsKnownWithoutAsking() {
+			using SecurityKit securityKit=new SecurityKit();
+			SetLock(days:3);
+			SecurityKit.SetGrants(new GroupPermission { GroupPermNum=1,UserGroupNum=SecurityKit.GroupMine,PermType=EnumPermType.AdjustmentEdit,NewerDays=9 });
+			_apiServerClock.Note(_noon);
+			_timersClock.Advance(TimeSpan.FromHours(14));//past the practice's midnight
+			ServerNow.ComputerWoke();
+			Assert.IsTrue(Security.IsAuthorized(EnumPermType.AdjustmentEdit,new DateTime(2031,6,14),suppressMessage:true));
+			Assert.IsFalse(Security.IsAuthorized(EnumPermType.AdjustmentEdit,new DateTime(2031,6,13),suppressMessage:true));
+			Assert.AreEqual(0,_countAsked);
+		}
+
 		///<summary>Without the API: a window that looks at the limits hundreds of times asks the database once, and again after ten minutes or when the computer slept.</summary>
 		[TestMethod]
 		public void WithoutTheApi_TheDatabaseIsAskedOnce_ForManyLooks() {

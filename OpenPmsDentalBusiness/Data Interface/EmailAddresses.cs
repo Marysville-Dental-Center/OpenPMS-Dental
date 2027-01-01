@@ -354,10 +354,21 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.UpdateAddress(emailAddress);//OS-EMAIL: every field but the credentials, which the API keeps.
+				Api.Email.ApiEmail.UpdateAddress(emailAddress,null);//OS-EMAIL: all but the credentials, which the API keeps.
 				return;
 			}
 			Crud.EmailAddressCrud.Update(emailAddress);
+		}
+
+		///<summary>For a window that can ask. emailAddressOld: the address as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException says that somebody else
+		///changed the same since. funcAskSecrets: asks for the password when a server is changed and the OpenPMS API saves it (SecretsAgain.Save).</summary>
+		public static void Update(EmailAddress emailAddress,EmailAddress emailAddressOld,Func<IReadOnlyList<Api.SecretNeeded>,IReadOnlyList<string>> funcAskSecrets) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.UpdateAddress(emailAddress,emailAddressOld,funcAskSecrets);
+				return;
+			}
+			Update(emailAddress);
 		}
 
 		///<summary></summary>

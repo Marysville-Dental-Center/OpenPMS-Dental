@@ -46,10 +46,10 @@ namespace OpenPmsDental {
 			return AccountClaimDelivery.GetDescription(description,claimDeliveryState,x => Lans.g("ContrAccount",x),x => Lans.g("FormClaimEdit",x));
 		}
 
-		///<summary>FillMain, after the rows, and on an event: the deliveries of the claims shown are read. Nothing without an OpenPMS API address, or
+		///<summary>FillMain, after the rows, and on an event: the deliveries of the claims shown are read. Nothing
 		///for a user with neither Claim Send nor Claim View.</summary>
 		private void ClaimDelivery_Request() {
-			if(IsDisposed || !IsHandleCreated || _patient==null || _dataSetMain==null || !OpenPmsApiClaimsToSend.IsShown() || Security.CurUser==null) {
+			if(IsDisposed || !IsHandleCreated || _patient==null || _dataSetMain==null || Security.CurUser==null) {
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend,true) && !Security.IsAuthorized(EnumPermType.ClaimView,true)) {

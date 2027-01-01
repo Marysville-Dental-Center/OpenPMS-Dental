@@ -401,6 +401,21 @@ namespace OpenPmsApi.Tests {
 		#endregion Both ways
 
 		#region Asking and showing
+		///<summary>The box for the inactive ones, ticked while the next patient is on the way, showed the ortho cases of the one before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void OrthoCases_OfThePatientBefore_AreNotShown_WhileTheNextOneIsOnTheWay() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_accountDb.Anna);
+				void SetField(string name,object? value) => typeof(ControlAccount).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(moduleRig.Module,value);
+				SetField("_listOrthoCases",new List<B.OrthoCase> { new B.OrthoCase { OrthoCaseNum=987654,PatNum=_accountDb.Anna.PatNum,IsActive=true } });
+				SetField("_patient",null);
+				moduleRig.Call("RefreshOrthoCasesGridRows");//as the box for the inactive ones does
+				Assert.AreEqual(0,moduleRig.Grid("gridOrthoCases").ListGridRows.Count);
+			});
+		}
+
 		///<summary>READS-HELD: the click that chose the patient, or a key right after it, can still end on what is drawn of the one before.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -866,6 +881,190 @@ namespace OpenPmsApi.Tests {
 					B.Prefs.RefreshCache();
 				}
 			});
+		}
+
+		///<summary>The entries of the account that is shown.</summary>
+		private static System.Data.DataTable GetEntries(ModuleRig moduleRig) {
+			return ((System.Data.DataSet)moduleRig.GetField("_dataSetMain")!).Tables["account"]!;
+		}
+
+		private static void SelectEntry(ModuleRig moduleRig,int index) {
+			Assert.IsTrue(index>=0,"The entry is not in the account.");
+			moduleRig.Grid("gridAccount").SetAll(false);
+			moduleRig.Grid("gridAccount").SetSelected(index,true);
+		}
+
+		///<summary>With Entire Family, entries of one member who is not the one shown: the limited statement was made out to the patient shown.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow(false,DisplayName="The guarantor is shown, the child's entry is chosen")]
+		[DataRow(true,DisplayName="The child is shown, the guarantor's entry is chosen")]
+		public void Limited_IsMadeOutToTheMemberWhoseEntriesWereChosen(bool isChildShown) {
+			B.Patient patientShown=isChildShown ? _accountDb.Ben : _accountDb.Anna;
+			B.Patient patientChosen=isChildShown ? _accountDb.Anna : _accountDb.Ben;
+			List<(long patNum,bool isSinglePatient)> listStatements=new List<(long,bool)>();
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(patientShown,isSelectingFamily:true);
+				SelectEntry(moduleRig,GetEntries(moduleRig).Rows.Cast<System.Data.DataRow>().ToList().FindIndex(x => x["AdjNum"].ToString()!="0" && x["PatNum"].ToString()==patientChosen.PatNum.ToString()));
+				moduleRig.Call("menuItemLimited_Click",null,EventArgs.Empty);
+				moduleRig.WaitUntil(() => listStatements.Count>0,"the statement's window");//the family's aging can come first
+			},form => {
+				if(form is FormStatementOptions formStatementOptions) {
+					listStatements.Add((formStatementOptions.StatementCur.PatNum,formStatementOptions.StatementCur.SinglePatient));
+				}
+				return false;
+			});
+			Assert.AreEqual((patientChosen.PatNum,true),listStatements.Single());
+		}
+
+		///<summary>A payment that is still in the account's list was deleted elsewhere: a right click on it ended in an error. The menu comes, without Refund.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APaymentDeletedElsewhere_TheMenuOfItsEntryOpens_WithoutRefund() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				bool IsRefundOn() {
+					moduleRig.Call("contextMenuAcctGrid_Popup",null,new System.ComponentModel.CancelEventArgs());
+					return ((ToolStripMenuItem)moduleRig.GetField("menuItemAddRefund")!).Enabled;
+				}
+				moduleRig.Show(_accountDb.Anna);
+				SelectEntry(moduleRig,GetEntries(moduleRig).Rows.Cast<System.Data.DataRow>().ToList().FindIndex(x => x["PayNum"].ToString()!="0"));
+				Assert.IsTrue(IsRefundOn(),"The payment is there.");
+				foreach(System.Data.DataRow dataRow in GetEntries(moduleRig).Rows) {
+					if(dataRow["PayNum"].ToString()!="0") {
+						dataRow["PayNum"]="987654";//no such payment
+					}
+				}
+				Assert.IsFalse(IsRefundOn());
+			});
+		}
+
+		///<summary>Delete Charge of a payment plan is in the menu only of a user who may edit payment plans.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void DeleteCharge_IsNotInTheMenu_WithoutTheRight_WhoeverOpenedItBefore() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				bool IsInMenu() {
+					moduleRig.Call("contextMenuAcctGrid_Popup",null,new System.ComponentModel.CancelEventArgs());
+					return ((ToolStripMenuItem)moduleRig.GetField("menuItemDeletePayPlanCharge")!).Available;//Visible is false until the menu shows
+				}
+				moduleRig.Show(_accountDb.Anna);
+				GetEntries(moduleRig).Rows[0]["PayPlanChargeNum"]="987654";
+				SelectEntry(moduleRig,0);
+				Assert.IsTrue(IsInMenu());
+				B.Userod userodWas=B.Security.CurUser;
+				B.Security.CurUser=new B.Userod { UserNum=987654,UserName="Example" };//in no group
+				try {
+					Assert.IsFalse(B.Security.IsAuthorized(B.EnumPermType.PayPlanEdit,suppressMessage:true));
+					Assert.IsFalse(IsInMenu());
+				}
+				finally {
+					B.Security.CurUser=userodWas;
+				}
+			});
+		}
+
+		///<summary>Runs with Show SuperFamily checked on Anna, the head of a super family with two more families: Olga's, and Aaron's, who was added after her.</summary>
+		private static void RunWithSuperFamily(Action<ModuleRig> action) {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				B.Patient patient=new B.Patient { LName="Sampleton",FName="Aaron",Birthdate=new DateTime(1971,2,3),PatStatus=B.PatientStatus.Patient,PriProv=_accountDb.ProvNum };
+				patient.PatNum=B.Crud.PatientCrud.Insert(patient);
+				B.DataCore.NonQ("UPDATE patient SET Guarantor=PatNum WHERE PatNum="+patient.PatNum);
+				B.DataCore.NonQ("UPDATE patient SET SuperFamily="+_accountDb.Anna.PatNum);
+				B.Prefs.UpdateBoolNoCache(B.PrefName.ShowFeatureSuperfamilies,true);
+				B.Prefs.RefreshCache();
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:false);
+					moduleRig.Show(_accountDb.Anna);
+					((OpenPmsDental.UI.CheckBox)moduleRig.GetField("checkUseSuperFam")!).Checked=true;
+					Assert.AreEqual("SuperFamily",moduleRig.Grid("gridAcctPat").Title);
+					action(moduleRig);
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					B.DataCore.NonQ("UPDATE patient SET SuperFamily=0");
+					B.DataCore.NonQ("DELETE FROM patient WHERE PatNum="+patient.PatNum);
+					B.DataCore.NonQ("DELETE FROM patientnote WHERE PatNum="+patient.PatNum);
+					B.Prefs.UpdateBoolNoCache(B.PrefName.ShowFeatureSuperfamilies,false);
+					B.Prefs.RefreshCache();
+				}
+			});
+		}
+
+		///<summary>The order that the practice chose for super families was the Family module's alone; here it was always by name.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void TheSuperFamilyList_IsInTheOrderThePracticeChose() {
+			RunWithSuperFamily(moduleRig => {
+				string orderWas=B.PrefC.GetString(B.PrefName.SuperFamSortStrategy);
+				try {
+					foreach((B.SortStrategy sortStrategy,string names) in new[] { (B.SortStrategy.NameAsc,"Anna,Aaron,Olga"),(B.SortStrategy.NameDesc,"Anna,Olga,Aaron"),(B.SortStrategy.PatNumAsc,"Anna,Olga,Aaron"),
+						(B.SortStrategy.PatNumDesc,"Anna,Aaron,Olga") })
+					{
+						B.Prefs.UpdateRaw(nameof(B.PrefName.SuperFamSortStrategy),((int)sortStrategy).ToString());
+						B.Prefs.RefreshCache();
+						moduleRig.Show(_accountDb.Anna,isSelectingFamily:true);
+						Assert.AreEqual(names,string.Join(",",moduleRig.Grid("gridAcctPat").ListGridRows.Select(x => ((B.Patient)x.Tag).FName)),sortStrategy.ToString());
+					}
+				}
+				finally {
+					B.Prefs.UpdateRaw(nameof(B.PrefName.SuperFamSortStrategy),orderWas);
+				}
+			});
+		}
+
+		///<summary>Each refresh made two new fonts for the balances and disposed none.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void TheBalances_KeepTheirFonts_FromOneRefreshToTheNext() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				Font[] GetFonts() => new[] { "labelTotalAmt","labelBalanceAmt","labelUnearnedAmt" }.Select(x => ((Label)moduleRig.GetField(x)!).Font).ToArray();
+				moduleRig.Show(_accountDb.Anna);
+				Font[] arrayFonts=GetFonts();
+				Assert.IsTrue(arrayFonts[0].Bold!=arrayFonts[1].Bold,"One of the two is the balance that counts.");
+				moduleRig.Show(_accountDb.Ben);
+				moduleRig.Show(_accountDb.Anna);
+				Font[] arrayFontsNow=GetFonts();
+				for(int i=0;i<arrayFonts.Length;i++) {
+					Assert.AreSame(arrayFonts[i],arrayFontsNow[i],"Label "+i);
+				}
+			});
+		}
+
+		///<summary>An account can show a whole family's entries. When procedures of another member are chosen, no claim is asked for, and the message names the patient. All of the patient's own go on.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void NewClaim_WithAnotherMembersProcedures_SaysWhoseTheyMustBe() {
+			const string REFUSED="These procedures are not all Anna Sampleton's. Choose only theirs, or choose the other patient first.";
+			foreach((bool isOtherChosen,bool isOwnChosen) in new[] { (true,true),(true,false),(false,true) }) {
+				List<string> listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:false);
+					moduleRig.Show(_accountDb.Anna,isSelectingFamily:true);
+					System.Data.DataTable table=GetEntries(moduleRig);
+					moduleRig.Grid("gridAccount").SetAll(false);
+					for(int i=0;i<table.Rows.Count;i++) {
+						bool isOwn=table.Rows[i]["PatNum"].ToString()==_accountDb.Anna.PatNum.ToString();
+						if(table.Rows[i]["AdjNum"].ToString()=="0" || !(isOwn ? isOwnChosen : isOtherChosen)) {
+							continue;
+						}
+						table.Rows[i]["ProcNum"]=(987000+i).ToString();//as if it were a procedure's
+						moduleRig.Grid("gridAccount").SetSelected(i,true);
+					}
+					Assert.IsTrue(moduleRig.Grid("gridAccount").SelectedIndices.Length>0);
+					moduleRig.WaitUntil(() => ((B.AccountAgingAfterShow)moduleRig.GetField("_accountAgingAfterShow")!).GetPendingAsync().IsCompleted,"the aging");
+					ToolBarOD toolBarOD=(ToolBarOD)moduleRig.GetField("ToolBarMain")!;
+					moduleRig.Call("ToolBarMain_ButtonClick",null,new ODToolBarButtonClickEventArgs(toolBarOD.Buttons["Insurance"]));
+					foreach(string method in new[] { "menuInsPri_Click","menuInsSec_Click","menuInsMedical_Click","menuInsOther_Click" }) {
+						moduleRig.Call(method,null,EventArgs.Empty);
+					}
+				});
+				Assert.AreEqual(5,listMessages.Count,string.Join(" | ",listMessages));
+				Assert.AreEqual(isOtherChosen ? 5 : 0,listMessages.Count(x => x.Contains(REFUSED)),string.Join(" | ",listMessages));
+			}
 		}
 		#endregion The module's own faults
 	}

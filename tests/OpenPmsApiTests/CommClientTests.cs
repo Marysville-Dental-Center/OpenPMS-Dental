@@ -46,17 +46,9 @@ namespace OpenPmsApi.Tests {
 
 		#region Availability
 		[TestMethod]
-		public void Availability_NoAddress_Off_AndNothingSent() {
-			int countSessions=0;
-			CrmSession crmSession=CrmSession.Check(false,UserNum,x => true,() => { countSessions++; throw new InvalidOperationException(); },new ApiETags());
-			Assert.AreEqual(CrmState.Off,crmSession.State);
-			Assert.AreEqual(0,countSessions,"No session without an address.");
-		}
-
-		[TestMethod]
 		public void Availability_NoPermission_NoSessionOpened() {
 			int countSessions=0;
-			CrmSession crmSession=CrmSession.Check(true,UserNum,x => x!=EnumPermType.CommContacts,() => { countSessions++; throw new InvalidOperationException(); },
+			CrmSession crmSession=CrmSession.Check(UserNum,x => x!=EnumPermType.CommContacts,() => { countSessions++; throw new InvalidOperationException(); },
 				new ApiETags());
 			Assert.AreEqual(CrmState.NoPermission,crmSession.State);
 			Assert.AreEqual(0,countSessions,"A user without Communication Contacts opens no API session.");
@@ -65,12 +57,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Availability_Served_PartOff_OperationMissing() {
 			using Rig rig=new Rig();
-			Assert.AreEqual(CrmState.Available,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State);
+			Assert.AreEqual(CrmState.Available,CrmSession.Check(UserNum,x => true,() => rig.Session,rig.ETags).State);
 			rig.Comm.IsPartEnabled=false;
-			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State,"A part turned off.");
+			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(UserNum,x => true,() => rig.Session,rig.ETags).State,"A part turned off.");
 			rig.Comm.IsPartEnabled=true;
 			rig.Comm.OperationsOmitted.Add("countCommInbox");
-			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags).State,"A core operation missing.");
+			Assert.AreEqual(CrmState.NotServed,CrmSession.Check(UserNum,x => true,() => rig.Session,rig.ETags).State,"A core operation missing.");
 		}
 
 		[TestMethod]
@@ -78,24 +70,39 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig();
 			bool isDown=true;
 			Func<ApiSession> funcSession=() => isDown ? throw new ApiUnavailableException("getCapabilities","The OpenPMS API is not answering.") : rig.Session;
-			CrmSession crmSession=CrmSession.Check(true,UserNum,x => true,funcSession,rig.ETags);
+			CrmSession crmSession=CrmSession.Check(UserNum,x => true,funcSession,rig.ETags);
 			Assert.AreEqual(CrmState.Unavailable,crmSession.State);
+			Assert.AreEqual("getCapabilities",(crmSession.ExceptionLast as ApiException)?.OperationId,"The module says why.");
 			isDown=false;
-			Assert.IsTrue(crmSession.Recheck(true,x => true,funcSession));
+			Assert.IsTrue(crmSession.Recheck(x => true,funcSession));
 			Assert.AreEqual(CrmState.Available,crmSession.State);
+			Assert.IsNull(crmSession.ExceptionLast);
 			//Once there, an outage keeps the module (review finding 5): only a refresh's banner changes.
 			isDown=true;
-			Assert.IsFalse(crmSession.Recheck(true,x => true,funcSession),"Presence is fixed at sign-in.");
+			Assert.IsFalse(crmSession.Recheck(x => true,funcSession),"Presence is fixed at sign-in.");
 			Assert.AreEqual(CrmState.Available,crmSession.State);
 			Assert.IsTrue(crmSession.ApplyRefresh(false,new ApiUnavailableException("countCommInbox","not answering")));
 			Assert.AreEqual(CrmState.Available,crmSession.State);
 			Assert.IsFalse(crmSession.CanWrite,"Writes are disabled while the API is not answering.");
 		}
 
+		///<summary>Whatever goes wrong with the check: the module says that the CRM cannot be shown, and it is asked again. It said "Loading..." for the rest of the sign-in.</summary>
+		[TestMethod]
+		public void Availability_AnotherFault_IsNoAnswer_AndAskedAgain() {
+			using Rig rig=new Rig();
+			bool isBroken=true;
+			CrmSession crmSession=CrmSession.Check(UserNum,x => true,() => isBroken ? throw new InvalidOperationException("synthetic") : rig.Session,rig.ETags);
+			Assert.AreEqual(CrmState.Unavailable,crmSession.State);
+			Assert.IsTrue(crmSession.IsRecheckDue);
+			isBroken=false;
+			Assert.IsTrue(crmSession.Recheck(x => true,() => rig.Session));
+			Assert.AreEqual(CrmState.Available,crmSession.State);
+		}
+
 		[TestMethod]
 		public void Availability_SessionEnded_IsFinal() {
 			using Rig rig=new Rig();
-			CrmSession crmSession=CrmSession.Check(true,UserNum,x => true,() => rig.Session,rig.ETags);
+			CrmSession crmSession=CrmSession.Check(UserNum,x => true,() => rig.Session,rig.ETags);
 			Assert.IsTrue(crmSession.ApplyRefresh(false,new ApiException("countCommInbox",401,"session_ended","",ApiSession.MessageEnded)));
 			Assert.AreEqual(CrmState.Ended,crmSession.State);
 			Assert.IsFalse(crmSession.CanWrite);

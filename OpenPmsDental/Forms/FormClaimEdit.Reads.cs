@@ -1,4 +1,4 @@
-// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Edit Claim read through the OpenPMS API: one question for the claim, which then follows the events. Off in this build, where the database is read. The
+// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Edit Claim read through the OpenPMS API: one question for the claim, which then follows the events. With the area off, the database is read. The
 // window is filled by the same code either way (LoadClaim, FillForm). What somebody types is never filled in again by itself: a later answer changes only the Delivery row and the seat strip, and the save
 // finds out what else became of the claim, as before (ClaimSeen, ClaimProcsSeen).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -94,11 +94,14 @@ namespace OpenPmsDental {
 		}
 		#endregion What is asked
 
-		///<summary>The payer's number as it is stored now. CLICKS: for Save through the API as it is shown, and nothing is asked: a claim that was changed since is refused by its version, and read then, and the save keeps the number
-		///that an import stored meanwhile (ClaimSeen.Merge).</summary>
-		private string GetOrigRefNumStored() {
-			Claim? claim=_isOkSave && IsReadThroughApi && IsClaimsAreaServedNow() && _claimEditScreen?.Shown!=null ? _claimEditScreen.Shown.Claim : Claims.GetClaim(_claim.ClaimNum);
-			return claim?.OrigRefNum??"";
+		///<summary>After a save through the API: a number of the payer that an import stored while the box was empty was kept by the save, and is shown now.</summary>
+		private void ShowOrigRefNumOfSave() {
+			if(textOrigRefNum.Text!="" || _origRefNumShown!="" || string.IsNullOrEmpty(_claim.OrigRefNum)) {
+				return;
+			}
+			textOrigRefNum.Text=_claim.OrigRefNum;
+			_origRefNumShown=_claim.OrigRefNum;
+			_claimSeen.ShowOrigRefNum(_claim.OrigRefNum);
 		}
 
 		///<summary>CLICKS: Save of a claim that waits to be sent brought its row of the claims to send in place of the claim: its status as it was stored then, and how much this program had written. Null: nothing came.</summary>
@@ -131,16 +134,30 @@ namespace OpenPmsDental {
 				return;
 			}
 			ClaimEditData claimEditData=_claimEditScreen.Shown;
-			_isFilled=true;
-			using(Reads_IsToldWhileFilling(claimEditData.Claim) ? null : new DrawPause(PanelClient)) {
-				_listControlsWaiting.ForEach(x => x.Enabled=true);
-				_listControlsWaiting.Clear();
-				Reads_FillWith(claimEditData);
+			void fill() {
+				_isFilled=true;
+				using(Reads_IsToldWhileFilling(claimEditData.Claim) ? null : new DrawPause(PanelClient)) {
+					_listControlsWaiting.ForEach(x => x.Enabled=true);
+					_listControlsWaiting.Clear();
+					Reads_FillWith(claimEditData);
+				}
+				if(IsDisposed || DialogResult!=DialogResult.None) {
+					return;//it said why, and closes
+				}
+				Reads_ShowRows(claimEditData);
 			}
-			if(IsDisposed || DialogResult!=DialogResult.None) {
-				return;//it said why, and closes
+			if(IsNew) {//its Cancel deletes the claim: it is never closed by itself, and stays as it is
+				fill();
 			}
-			Reads_ShowRows(claimEditData);
+			else {
+				OpeningWindow.Fill(this,fill,() => {
+					_isFilled=false;
+					Reads_Disable(PanelClient);
+				});
+			}
+			if(IsDisposed || DialogResult!=DialogResult.None || !_isFilled) {
+				return;
+			}
 			ShownClaim();
 		}
 
@@ -203,7 +220,7 @@ namespace OpenPmsDental {
 		#region The Delivery row and the seat strip
 		///<summary>Of every answer: nobody types there.</summary>
 		private void Reads_ShowRows(ClaimEditData claimEditData) {
-			if(!IsNew && OpenPmsApiClaimsToSend.IsShown()) {
+			if(!IsNew) {
 				Delivery_Show(OpenPmsApiClaimDelivery.GetStateOfEdit(claimEditData.DeliveryState,claimEditData.Delivery,Delivery_HasPermission()));
 			}
 			if(!IsNew && LegacyOpenSends.IsUsed()) {
@@ -315,16 +332,19 @@ namespace OpenPmsDental {
 
 		///<summary>For ClaimProcsSeen, before and after a write of the window. Empty when they cannot be read: then no row's time is sent.</summary>
 		private List<ClaimProc> ReadRowsSeen() {
-			if(!IsReadThroughApi) {
-				return ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });
-			}
 			try {
-				return ClaimReads.Read(_claim.ClaimNum)?.LoadData.ListClaimProcs.FindAll(x => x.ClaimNum==_claim.ClaimNum)??new List<ClaimProc>();
+				return ReadRowsNow();
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("READS-RD6: the rows of claim "+_claim.ClaimNum+" not read beside a save: "+ex.ToLogLine());
 				return new List<ClaimProc>();
 			}
+		}
+
+		///<summary>As they are stored. Throws ApiException.</summary>
+		private List<ClaimProc> ReadRowsNow() {
+			return IsReadThroughApi ? ClaimReads.Read(_claim.ClaimNum)?.LoadData.ListClaimProcs.FindAll(x => x.ClaimNum==_claim.ClaimNum)??new List<ClaimProc>()
+				: ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });
 		}
 
 		private bool ExistsPreAuthEob() {

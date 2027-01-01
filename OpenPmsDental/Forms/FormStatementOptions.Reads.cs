@@ -1,5 +1,5 @@
 // READS-RECALLS, section 5 (docs/port-notes/READS-RECALLS.md): the Statement window through the OpenPMS API: for one statement who heads the family and the super family comes with the statement; for many, one save
-// writes what was chosen into each. Off in this build, where the database answers.
+// writes what was chosen into each. With the area off, the database answers.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -48,13 +48,18 @@ namespace OpenPmsDental {
 			}
 			if(IsReadThroughApi && StatementCur.StatementNum!=0) {
 				StatementEditAnswer? statementEditAnswer=ReadStatementEdit();
-				return (statementEditAnswer?.Guarantor??new OpenPmsDentalBusiness.Patient(),statementEditAnswer?.SuperHead);
+				return statementEditAnswer==null ? (new OpenPmsDentalBusiness.Patient(),MakeHeadNotRead()) : (statementEditAnswer.Guarantor??new OpenPmsDentalBusiness.Patient(),statementEditAnswer.SuperHead);
 			}
 			if(IsReadThroughApi && FamilyOfAccount!=null) {
 				return GetHeadsOfAccount(FamilyOfAccount);
 			}
 			OpenPmsDentalBusiness.Patient patientGuarantor=Patients.GetFamily(StatementCur.PatNum).ListPats[0];
 			return (patientGuarantor,Patients.GetPat(patientGuarantor.SuperFamily));
+		}
+
+		///<summary>The number of who heads the super family that the statement is of: it stays the super family's, with its balances. Null for another statement.</summary>
+		private OpenPmsDentalBusiness.Patient? MakeHeadNotRead() {
+			return StatementCur.SuperFamily==0 ? null : new OpenPmsDentalBusiness.Patient { PatNum=StatementCur.SuperFamily };
 		}
 
 		///<summary>The guarantor comes first in the Account's family. Only the head of a super family who is not in it is read.</summary>
@@ -69,7 +74,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {
 				MessageBox.Show(this,ex.Message);
-				return (patientGuarantor,null);//the box for the super family stays off
+				return (patientGuarantor,MakeHeadNotRead());//the box for the super family can't be checked
 			}
 		}
 

@@ -34,6 +34,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormMedPat_Load(object sender, System.EventArgs e) {
+			//Half filled, Save would store no note, no start and no stop date: a medication that was stopped would count as active again.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_medicationPatOld=MedicationPatCur.Clone();
 			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {
 				labelPatNote.Text="Count, Instructions, and Refills";

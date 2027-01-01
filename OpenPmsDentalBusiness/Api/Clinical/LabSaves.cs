@@ -67,10 +67,21 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			ClinicalCalls.Save<ApiEmpty>(new object(),ApiOperations.DeleteEhrLab,null,ClinicalCalls.Path("EhrLabNum",ehrLabNum),() => eTag,what:WHAT);
 		}
 
-		///<summary>The images attached to the order, as they are to be; or that it waits for them.</summary>
-		public static void SetImages(long ehrLabNum,bool isWaiting,List<long> listDocNums) {
-			ClinicalCalls.Save<SetEhrLabImagesResponse>(new object(),ApiOperations.SetEhrLabImages,new SetEhrLabImagesRequest { IsWaiting=isWaiting,DocNums=listDocNums },
-				ClinicalCalls.Path("EhrLabNum",ehrLabNum));
+		///<summary>The images attached to the order, as they are to be; or that it waits for them. What the window showed and what is stored now (funcReadStored) are merged with it.</summary>
+		public static void SetImages(long ehrLabNum,bool isWaiting,List<long> listDocNums,bool isWaitingShown,List<long> listDocNumsShown,Func<(bool isWaiting,IEnumerable<long> docNums)> funcReadStored) {
+			JsonObject ToBody(bool isWaitingNow,IEnumerable<long> enumerableDocNums) {
+				return new JsonObject { [nameof(SetEhrLabImagesRequest.IsWaiting)]=isWaitingNow,
+					[nameof(SetEhrLabImagesRequest.DocNums)]=new JsonArray(enumerableDocNums.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
+			}
+			ChangedWhole.Save(ApiOperations.SetEhrLabImages,"lab order",ToBody(isWaiting,listDocNums),ToBody(isWaitingShown,listDocNumsShown),() => {
+				(bool isWaitingStored,IEnumerable<long> docNumsStored)=funcReadStored();
+				return ToBody(isWaitingStored,docNumsStored);
+			},body => {
+				if(body[nameof(SetEhrLabImagesRequest.DocNums)]!.AsArray().Count>0) {
+					body[nameof(SetEhrLabImagesRequest.IsWaiting)]=false;//somebody else attached one: it has not to wait any more
+				}
+				ClinicalCalls.Save<SetEhrLabImagesResponse>(new object(),ApiOperations.SetEhrLabImages,body,ClinicalCalls.Path("EhrLabNum",ehrLabNum));
+			});
 		}
 		#endregion Lab orders
 

@@ -1,7 +1,9 @@
-# Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API, switched off
+# Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd` and `527b3abb`: 14 was still open there and is closed since (2026-12-29).
-**The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Appointments` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
 the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served, as it is at `db3b082` but for the feature itself.
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line that the API writes. A refusal is shown in the API's words, nothing is saved, and the screen is read again: an appointment dragged is back where it was.
@@ -48,7 +50,8 @@ Routed, a save makes no direct write of these tables, signals nothing and writes
 | Laboratories with their turnaround times | `LabSaves.SaveLaboratory`, `Laboratories.Delete` | `getLaboratoryWhole`, `saveLaboratory`, `deleteLaboratory` | S |
 
 - **Someone else's change is never overwritten.** A drag, a drop, a break or a resize compares the appointment with what the schedule drew, then sends its ETag: the second of two people is told, and nothing is done. Edit Appointment sends only what the
-  user changed, and is refused when the appointment was moved, or one of those columns changed, since it was loaded. Hours, blockouts, views, lab cases and laboratories compare the whole record.
+  user changed, and is refused when the appointment was moved, or one of those columns changed, since it was loaded. Hours, blockouts, views, lab cases and laboratories compare the whole record, the products of a lab case and a laboratory's turnaround times
+  as in [LOST-CHANGES](LOST-CHANGES.md).
 - **A question the window asked itself is answered in the request**; one the API finds alone is shown in its words. No stops the save, except where No is a choice (prospective, provider fees, completed procedures' provider, reset confirmation).
 - **Writers without a routed save** throw when they are called while the area is on (`AppointmentCalls.CheckDirect`): `Appointments.Insert`, `Update`, `Sync` and `Delete` among them.
 - **A move waits as before**: one read and one save, and the module shows what is stored. Only the view a user opened is stored behind the module.
@@ -68,6 +71,12 @@ Each of these keeps writing the tables itself, inside `AppointmentCalls.KeepDire
 
 Also direct, without a marked block, and theirs to route: `Providers.Merge` (`mergeProviders`) and `InsPlans.ChangeReferences` (insurance setup). `glidewellacct` and `glidewellmsg` stay
 the program's: one holds a vendor's key, the other is written only after that vendor answered. The scheduling message of HL7 (SIU) is still written by the program, after each save. Requirements of a student and the tasks of an appointment belong to their areas.
+
+## A break without a broken procedure
+
+When the user was shown no broken procedure, a break says so (`IsProcedureCharted` false; `AppointmentSaves.Break`, `AppointmentEdits`). Left out, the API goes by the practice's setting (`BrokenApptProcedure`), which can
+have been changed on another computer and not be known here yet: it charted the procedure, with its fee, and nobody was asked. Where both kinds are charted the API then refuses the break (`broken_type_required`): the
+program reads the settings again and says what to do.
 
 ## Mixed saves
 

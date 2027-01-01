@@ -105,9 +105,13 @@ namespace OpenPmsDentalBusiness.Eclaims
 				actionShow(Lans.g("Eclaims","The claims were not sent.")+"\r\n"+Lans.g("Eclaims",BCBSGA_NOT_AVAILABLE_MESSAGE));
 				return false;
 			}
+			if(ClaimFormat4010.IsUsedBy(clearinghouseClin)) {
+				actionShow(Lans.g("Eclaims","The claims were not sent.")+"\r\n"+ClaimFormat4010.GetText(clearinghouseClin));
+				return false;
+			}
 			//X12-SENDER: an X12 batch is refused before its batch number is taken when the practice is the sender and its TIN, name or telephone
 			//is missing. Open Dental Inc is never the sender.
-			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
+			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
 				&& !IsSenderCheckedByApi(claimsSender) && !x837Controller.CanMakeSender(clearinghouseClin,queueItems,isAutomatic))
 			{
 				return false;
@@ -203,7 +207,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 		#region The parts of a send, whoever records it (LEGACY-SEND, slice LS-4)
 		///<summary>Whether batches of this format can be made. (ElectronicClaimFormat.None does not get sent, Canada's goes by itself, and RAMQ's cannot be uploaded.)</summary>
 		internal static bool HasFormat(Clearinghouse clearinghouseClin) {
-			return clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst,
+			return clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst,
 				ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch);
 		}
 
@@ -213,7 +217,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 		///<summary>Whether the connection takes an X12 batch from the file and none is made: Use Claim Export Path is off. EDS and the OpenPMS API get the claims themselves.</summary>
 		private static bool IsFileMissing(Clearinghouse clearinghouseClin) {
 			return !clearinghouseClin.IsClaimExportAllowed
-				&& clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
+				&& clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
 				&& !clearinghouseClin.CommBridge.In(EclaimsCommBridge.EDS,EclaimsCommBridge.EdsMedical,EclaimsCommBridge.OpenPmsApi);
 		}
 
@@ -482,6 +486,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 				}
 				return queueItem;
 			}
+			if(ClaimFormat4010.IsUsedBy(clearinghouseClin)) {
+				queueItem.MissingData=ClaimFormat4010.GetText(clearinghouseClin);
+				return queueItem;
+			}
 			#region Data Sanity Checking (for Replication)
 			//Example: We had one replication customer who was able to delete an insurance plan for which was attached to a claim.
 			//Imagine two replication servers, server A and server B.  An insplan is created which is not associated to any claims.
@@ -509,11 +517,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 				return queueItem;
 			}
 			try {
-				if(clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_4010) {
-					X837_4010.Validate(clearinghouseClin,queueItem);//,out warnings);
-					//return;
-				}
-				else if(clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
+				if(clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_5010_dental
 					|| clearinghouseClin.Eformat==ElectronicClaimFormat.x837_5010_med_inst) {
 					X837_5010.Validate(clearinghouseClin,queueItem,skipUB04);//,out warnings);
 					//return;

@@ -5377,9 +5377,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Charts missing procedures for given appt and apptType.
 		///Added procedures are reflected in listProcsForAppt, also returns subset procedures that will need to be associated to the given appt.
-		///Dynamically charted procs do not have their aptNum set.</summary>
+		///Dynamically charted procs do not have their aptNum set. funcAskAgain: AppointmentProcedures.Add.</summary>
 		public static List<Procedure> ApptTypeMissingProcHelper(Appointment appointment,AppointmentType appointmentType,List<Procedure> listProceduresForAppt,Patient patient=null,bool canUpdateApptPattern=true,
-			List<PatPlan> listPatPlans=null,List<InsSub> listInsSubs=null,List<InsPlan> listInsPlans=null,List<Benefit>listBenefits=null)
+			List<PatPlan> listPatPlans=null,List<InsSub> listInsSubs=null,List<InsPlan> listInsPlans=null,List<Benefit>listBenefits=null,Func<Api.ApiQuestion,string> funcAskAgain=null)
 		{
 			List<Procedure> listProcedures=new List<Procedure>();
 			if(appointment.AptStatus.In(ApptStatus.PtNote,ApptStatus.PtNoteCompleted)) {
@@ -5453,7 +5453,7 @@ namespace OpenPmsDentalBusiness{
 				}
 				if(isRouted) {
 					Api.AppointmentsArea.AppointmentProcedures.Add(appointment.PatNum,listProceduresNewlyAdded,isApptPlanned ? DateTime.MinValue : appointment.AptDateTime.Date,
-						isLeftToApi ? Api.Procs.ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null);
+						isLeftToApi ? Api.Procs.ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null,funcAskAgain);
 					listProcedures.AddRange(listProceduresNewlyAdded.Select(x => x.Copy()));
 				}
 				listProceduresForAppt.AddRange(listProceduresNewlyAdded);
@@ -5675,7 +5675,7 @@ namespace OpenPmsDentalBusiness{
 			Api.Procs.ProceduresArea.IsRouted();//throws when the API cannot be used
 			bool isNote=appointment.AptStatus==ApptStatus.PtNote;
 			List<string> listWarnings=Api.Procs.AppointmentCompletion.Complete(appointment,isChangingCompletedProviders:!removeCompletedProcs);
-			if(!isNote) {
+			if(!isNote && HL7Defs.IsExistingHL7Enabled()) {//else the family is read for nothing
 				SendSiuModified(appointment,Patients.GetFamily(appointment.PatNum));
 			}
 			return listWarnings;

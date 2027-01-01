@@ -87,7 +87,15 @@ namespace ODOPTSTests {
 				UserGroupNums=DataCore.GetTable("SELECT UserGroupNum FROM usergroupattach WHERE UserNum="+POut.Long(userNum)).Select().Select(x => PIn.Long(x[0].ToString()!)).ToList(),
 				ClinicIsRestricted=userod.ClinicIsRestricted,ClinicNums=UserClinics.GetForUser(userNum).Select(x => x.ClinicNum).ToList(),
 				AlertCategoryNums=listAlertSubs.Select(x => x.AlertCategoryNum).Distinct().ToList(),AlertClinicNums=listAlertSubs.Select(x => x.ClinicNum).Distinct().ToList(),
+				LogOffAfterMinutes=GetSettings(userNum,UserOdFkeyType.LogOffTimerOverride).Select(x => (int?)PIn.Int(x.valueString)).FirstOrDefault(),
+				ErxUserIds=GetSettings(userNum,UserOdFkeyType.Program).Select(x => new UserodErxId { ClinicNum=x.clinicNum==0 ? (long?)null : x.clinicNum,ValueString=x.valueString }).ToList(),
 				HasPassword=true,HasBadge=!string.IsNullOrEmpty(userod.BadgeId) };
+		}
+
+		///<summary>As stored: the list in memory can be without them.</summary>
+		private static List<(long clinicNum,string valueString)> GetSettings(long userNum,UserOdFkeyType userOdFkeyType) {
+			return DataCore.GetTable("SELECT ClinicNum,ValueString FROM userodpref WHERE UserNum="+POut.Long(userNum)+" AND FkeyType="+POut.Int((int)userOdFkeyType)+" ORDER BY ClinicNum").Select()
+				.Select(x => (PIn.Long(x[0].ToString()!),x[1].ToString()!)).ToList();
 		}
 
 		///<summary>What the area's tables have, as one text.</summary>
@@ -252,6 +260,105 @@ namespace ODOPTSTests {
 			});
 			CollectionAssert.AreEquivalent(new[] { "UserNum","BadgeId" },_listCalls.Last().body!.Select(x => x.Key).ToList());
 			Assert.AreEqual("4720",_listCalls.Last().body!["BadgeId"]!.GetValue<string>());
+		}
+
+		///<summary>The list in memory has the settings of the signed-in user alone. Another user's minutes until the log-off and DoseSpot IDs were shown as blank: a change of them was refused as somebody else's, none could
+		///be taken away, and an ID entered for one clinic took away those of the others. expected: what is sent beside the user's number, with clinic 1 and 2 for the two made here.</summary>
+		[TestMethod]
+		[DataRow("another part","{'UserName':'Changed'}")]
+		[DataRow("minutes","{'LogOffAfterMinutes':60}")]
+		[DataRow("no minutes","{'LogOffAfterMinutes':null}")]
+		[DataRow("ID","{'ErxUserIds':[{'ClinicNum':null,'ValueString':'D-9'},{'ClinicNum':1,'ValueString':'D-2'}]}")]
+		[DataRow("no ID","{'ErxUserIds':[{'ClinicNum':null,'ValueString':''},{'ClinicNum':1,'ValueString':'D-2'}]}")]
+		[DataRow("ID of another clinic","{'ErxUserIds':[{'ClinicNum':null,'ValueString':'D-1'},{'ClinicNum':1,'ValueString':'D-2'},{'ClinicNum':2,'ValueString':'D-3'}]}")]
+		public void EditUser_OfAnotherUser_ShowsTheirSettings_AndSavesOnlyWhatWasChanged(string change,string expected) {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			Clinic[] arrayClinics={ ClinicT.CreateClinic(AccessRig.NewName("Clinic ")),ClinicT.CreateClinic(AccessRig.NewName("Clinic ")) };
+			Clinics.RefreshCache();
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			long programNumErx=Programs.GetCur(ProgramName.eRx).ProgramNum;
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userod.UserNum,FkeyType=UserOdFkeyType.LogOffTimerOverride,ValueString="45" });
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userod.UserNum,FkeyType=UserOdFkeyType.Program,Fkey=programNumErx,ValueString="D-1" });
+			UserOdPrefs.Insert(new UserOdPref { UserNum=userod.UserNum,FkeyType=UserOdFkeyType.Program,Fkey=programNumErx,ClinicNum=arrayClinics[0].ClinicNum,ValueString="D-2" });
+			SwitchOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+			//The list in memory as the OpenPMS API fills it: nothing of anybody else
+			((IRowsCache)typeof(UserOdPrefs).GetField("_userOdPrefCache",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!).FillFromRows(new List<TableBase>());
+			try {
+				List<string> listMessages=AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(Userods.GetUserNoCache(userod.UserNum));
+					Control textMinutes=AccessRig.Get<Control>(formUserEdit,"textLogOffAfterMinutes");
+					Control textDoseSpotUserID=AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID");
+					Assert.AreEqual("45|D-1",textMinutes.Text+"|"+textDoseSpotUserID.Text);
+					switch(change) {
+						case "another part":
+							AccessRig.Get<Control>(formUserEdit,"textUserName").Text="Changed";
+							break;
+						case "minutes":
+							textMinutes.Text="60";
+							break;
+						case "no minutes":
+							textMinutes.Text="";
+							break;
+						case "ID":
+							textDoseSpotUserID.Text="D-9";
+							break;
+						case "no ID":
+							textDoseSpotUserID.Text="";
+							break;
+						default:
+							AccessRig.Call(formUserEdit,"butDoseSpotAdditional_Click");
+							break;
+					}
+					AccessRig.Call(formUserEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+				},actionWindow:form => AccessUserTests.TypeDoseSpotIdOfClinic(form,arrayClinics[1].Abbr,"D-3"));
+				Assert.IsFalse(listMessages.Exists(x => x.Contains("another computer")),string.Join(" | ",listMessages));
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				UserOdPrefs.RefreshCache();
+			}
+			JsonObject bodyExpected=JsonNode.Parse(expected.Replace((char)39,(char)34))!.AsObject();
+			foreach(JsonNode? jsonNode in bodyExpected["ErxUserIds"]?.AsArray()??new JsonArray()) {
+				if(jsonNode!["ClinicNum"]!=null) {
+					jsonNode["ClinicNum"]=arrayClinics[jsonNode["ClinicNum"]!.GetValue<int>()-1].ClinicNum;
+				}
+			}
+			bodyExpected["UserNum"]=userod.UserNum;
+			JsonObject body=_listCalls.Single(x => x.operationId=="saveUserod").body!;
+			string Sort(JsonObject jsonObject) => string.Join(",",jsonObject.OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Key+"="+(x.Value?.ToJsonString()??"null")));
+			Assert.AreEqual(Sort(bodyExpected),Sort(body));
+		}
+
+		///<summary>Two users never have the same DoseSpot ID without a word. The list in memory doesn't have the other one's, so the OpenPMS API asks, and No saves nothing.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void EditUser_ADoseSpotIdOfSomebodyElse_IsAskedByTheApi(bool isYes) {
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+			ApiException question=MakeRefusal("confirm_required","Another user has one of these eRx user IDs: Sample.");
+			typeof(ApiException).GetProperty(nameof(ApiException.ConfirmReason))!.SetValue(question,UserEdit.REASON_ERX_IDS);
+			_funcAnswer=x => {
+				if(x.Operation.OperationId=="saveUserod" && !(x.Body as JsonObject)!.ContainsKey("Confirm")) {
+					throw question;
+				}
+				return null;
+			};
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=OpenUserEdit(userod);
+				AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text="D-78";
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(isYes ? DialogResult.OK : DialogResult.None,formUserEdit.DialogResult);
+				Assert.AreEqual("D-78",AccessRig.Get<Control>(formUserEdit,"textDoseSpotUserID").Text);
+			},new[] { isYes ? DialogResult.Yes : DialogResult.No });
+			CollectionAssert.AreEqual(new[] { "Another user has one of these eRx user IDs: Sample." },listMessages);
+			List<JsonObject> listBodies=_listCalls.Where(x => x.operationId=="saveUserod").Select(x => x.body!).ToList();
+			Assert.AreEqual(isYes ? 2 : 1,listBodies.Count);
+			Assert.AreEqual(isYes ? "erx_ids_in_use" : null,listBodies.Last()["Confirm"]?.AsArray().Single()!.GetValue<string>());
 		}
 
 		[TestMethod]
@@ -441,6 +548,64 @@ namespace ODOPTSTests {
 			Save("Synthetic-7");
 			CollectionAssert.AreEqual(new[] { "ProgramUserName","ProgramPassword" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
 			Assert.IsFalse(_listCalls.Single().body!.ToJsonString().Contains("Synthetic-7"));
+			//One that was removed: the row stays, with an empty password, which is none.
+			UserOdPref userOdPref=UserOdPrefs.GetByUserFkeyAndFkeyType(_userodAdmin.UserNum,programNum,UserOdFkeyType.ProgramPassword).Single();
+			foreach(string stored in new[] { "synthetic","" }) {
+				userOdPref.ValueString=stored;
+				OpenPmsDentalBusiness.Crud.UserOdPrefCrud.Update(userOdPref);
+				UserOdPrefs.RefreshCache();
+				AccessRig.Run(() => {
+					using FormOryxUserSettings formOryxUserSettings=new FormOryxUserSettings();
+					AccessRig.Call(formOryxUserSettings,"FormUserSetting_Load");
+					System.Reflection.MethodInfo methodInfoGetState=typeof(Control).GetMethod("GetState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+					Assert.AreEqual(stored!="",(bool)methodInfoGetState.Invoke(AccessRig.Get<Control>(formOryxUserSettings,"labelPasswordStored"),new object[] { 2 })!,"Visible in a window that is not shown (STATE_VISIBLE)");
+				});
+			}
+		}
+
+		///<summary>As the OpenPMS API answers it: the row of the password, without its value. The window says that one is stored, and saving the user name alone leaves it.</summary>
+		[TestMethod]
+		public void OryxUserSettings_APasswordThatTheApiDoesNotTell_IsSaidToBeStored_AndIsKept() {
+			long programNum=Programs.GetCur(ProgramName.Oryx).ProgramNum;
+			UserOdPrefs.RefreshCache();
+			UserOdPref userOdPref=(UserOdPref)OpenPmsDentalBusiness.Api.Rows.ApiRowValues.FromRead(OpenPmsDentalBusiness.Api.Rows.ApiReferenceLists.Get("UserOdPrefs").Table,JsonNode.Parse(new JsonObject {
+				["UserOdPrefNum"]=987654,["UserNum"]=_userodAdmin.UserNum,["Fkey"]=programNum,["FkeyType"]="ProgramPassword",["ClinicNum"]=null }.ToJsonString())!.AsObject(),"getReferenceData");
+			Assert.IsFalse(userOdPref.IsValueTold());
+			UserOdPrefs.ChangeKept(x => x.Add(userOdPref));
+			SwitchOn();
+			AccessRig.Run(() => {
+				using FormOryxUserSettings formOryxUserSettings=new FormOryxUserSettings();
+				AccessRig.Call(formOryxUserSettings,"FormUserSetting_Load");
+				System.Reflection.MethodInfo methodInfoGetState=typeof(Control).GetMethod("GetState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+				Assert.IsTrue((bool)methodInfoGetState.Invoke(AccessRig.Get<Control>(formOryxUserSettings,"labelPasswordStored"),new object[] { 2 })!,"Visible in a window that is not shown (STATE_VISIBLE)");
+				Assert.AreEqual("",AccessRig.Get<Control>(formOryxUserSettings,"textPassword").Text);
+				AccessRig.Get<Control>(formOryxUserSettings,"textUsername").Text="jane.example";
+				AccessRig.Call(formOryxUserSettings,"butSave_Click");
+			});
+			CollectionAssert.AreEqual(new[] { "ProgramUserName" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
+		}
+
+		///<summary>Only the user name was typed: no empty password is stored, which the window would call a stored one the next time. With the OpenPMS API and without it.</summary>
+		[TestMethod]
+		public void OryxUserSettings_WithoutAPassword_StoresNone() {
+			long programNum=Programs.GetCur(ProgramName.Oryx).ProgramNum;
+			UserOdPrefs.RefreshCache();
+			void Save() {
+				AccessRig.Run(() => {
+					using FormOryxUserSettings formOryxUserSettings=new FormOryxUserSettings();
+					AccessRig.Call(formOryxUserSettings,"FormUserSetting_Load");
+					AccessRig.Get<Control>(formOryxUserSettings,"textUsername").Text="jane.example";
+					AccessRig.Call(formOryxUserSettings,"butSave_Click");
+				});
+			}
+			SwitchOn();
+			Save();
+			CollectionAssert.AreEqual(new[] { "ProgramUserName" },_listCalls.Single().body!["Items"]!.AsArray().Select(x => x!["FkeyType"]!.GetValue<string>()).ToList());
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			UserOdPrefs.RefreshCache();
+			Save();
+			Assert.AreEqual(((int)UserOdFkeyType.ProgramUserName).ToString(),string.Join(",",DataCore.GetTable("SELECT FkeyType FROM userodpref WHERE UserNum="+POut.Long(_userodAdmin.UserNum)+" AND Fkey="
+				+POut.Long(programNum)).Select().Select(x => x[0].ToString())));
 		}
 
 		///<summary>Nobody but this window knows the start passwords: they stay until the API has answered or refused.</summary>
@@ -517,6 +682,28 @@ namespace ODOPTSTests {
 				string text=body?.ToJsonString()??"";
 				Assert.IsFalse(text.Contains("PasswordHash") || text.Contains("IsStrong"),operationId);
 				Assert.IsFalse(operationId!="saveUserod" && text.Contains("IsPasswordResetRequired"),operationId);
+			}
+		}
+
+		///<summary>With Windows accounts only a saved user without a link has no way in, which the window says; not of a hidden one, and not where people have passwords.</summary>
+		[TestMethod]
+		public void EditUser_WithoutAWindowsAccount_SaysThatNobodyCanSignInWithIt() {
+			List<(bool isOnly,bool isTold,Userod userod)> listCases=new[] { (true,"",false,true),(true,"synthetic-domain\\pat",false,false),(true,"",true,false),(false,"",false,false) }
+				.Select(x => (x.Item1,x.Item4,AccessRig.NewUser("Synthetic-1",y => (y.DomainUser,y.IsHidden)=(x.Item2,x.Item3)))).ToList();
+			SwitchOn();
+			foreach((bool isOnly,bool isTold,Userod userod) in listCases) {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => isOnly;
+				try {
+					List<string> listMessages=AccessRig.Run(() => {
+						using FormUserEdit formUserEdit=OpenUserEdit(userod);
+						AccessRig.Call(formUserEdit,"butSave_Click");
+						Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+					});
+					Assert.AreEqual(isTold ? 1 : 0,listMessages.Count(x => x.Contains("has no Windows account yet and cannot sign in")),isOnly+" "+userod.DomainUser+" "+userod.IsHidden+": "+string.Join(" | ",listMessages));
+				}
+				finally {
+					DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+				}
 			}
 		}
 

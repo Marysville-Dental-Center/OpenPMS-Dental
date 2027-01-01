@@ -1232,8 +1232,10 @@ namespace OpenPmsDental {
 		private void LayOutHistory(double width,double height) {
 			double widthInner=width-Pad*2;
 			double y=0;
-			//CRM-2 (14.3): the Send a text band above the title History; its height is the same in every state.
-			double heightBand=ctrlTextBox.BandHeight;
+			//CRM-2 (14.3): the Send a text band above the title History; its height is the same in every state,
+			//and grows with the window. It shares the column with the entries: not the title, Add a note and the strip.
+			double heightBars=(labelCallBar.Visible ? Pitch : 0)+(labelTextsHidden.Text!="" ? Pitch : 0);
+			double heightBand=ctrlTextBox.GetBandHeight(height-4-Pitch-heightBars-40-Pad-Pad-ButtonHeight);
 			Place(ctrlTextBox,0,y,width,heightBand);
 			if(heightBand>0) {
 				y+=heightBand+4;

@@ -740,14 +740,6 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Something",SchedulingRuleLogic.GetFieldLabel("Something"));
 		}
 
-		///<summary>U8: Setup > Appointments > Online Scheduling is shown whenever this computer has an OpenPMS API address, whatever the API answers.
-		///</summary>
-		[TestMethod]
-		public void MenuEntry_OnlyWithAnApiAddress() {
-			Assert.IsTrue(SchedulingRuleLogic.IsMenuShown(hasAddress:true));
-			Assert.IsFalse(SchedulingRuleLogic.IsMenuShown(hasAddress:false));
-		}
-
 		///<summary>The window edits every field of the specification's update but Links (design 2.3); Releases since SREL-2.</summary>
 		[TestMethod]
 		public void FieldsEdited_EveryUpdateFieldButLinks() {

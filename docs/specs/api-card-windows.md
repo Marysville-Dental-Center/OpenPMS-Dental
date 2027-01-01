@@ -1,6 +1,8 @@
 # Card terminals and card pages through the OpenPMS API
 
-Status: built, switched off (2026-12-29): the program uses it only where the API lists the feature `CardWaitsByServer` on `/cardtransactions`. It goes on from piece P7 of [READS-PAYMENTS](../port-notes/READS-PAYMENTS.md), in which the server sends voids, refunds and sales on saved cards.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: built (2026-12-29), in version 1.0: the program uses it only where the API lists the feature `CardWaitsByServer` on `/cardtransactions`. It goes on from piece P7 of [READS-PAYMENTS](../port-notes/READS-PAYMENTS.md), in which the server sends voids, refunds and sales on saved cards.
 
 **Goal.** The server also runs what a window waits for: a charge at a terminal and one on the card company's own page. The program needs no key of the card company for them, and an approval that comes after the window was closed is on the account without anybody's doing.
 

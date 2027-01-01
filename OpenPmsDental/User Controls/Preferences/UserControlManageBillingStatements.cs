@@ -108,7 +108,9 @@ namespace OpenPmsDental {
 
 		public void FillSynced() {
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.BillingElectBatchMax);
-			textBillingElectBatchMax.Value=PIn.Int(prefValSync.PrefVal);
+			if(textBillingElectBatchMax.Text=="" || textBillingElectBatchMax.IsValid()) {//what is mistyped stays to be corrected, and Save refuses it
+				textBillingElectBatchMax.Value=PIn.Int(prefValSync.PrefVal);
+			}
 		}
 		#endregion Methods - Public
 	}

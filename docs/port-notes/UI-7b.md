@@ -92,9 +92,9 @@ before and after). `Pictures_ModuleIconsFilledInAccent` adds `icons/<name>/32px-
 **For the lead** (to rebuild the gallery, or the after set at a later commit):
 
 ```
-set OPMS_UI7B_ICON_PICTURES=D:\Dev\opendental\.git\od-tools\test-results\ui7b-icons\after
-powershell -NoProfile -ExecutionPolicy Bypass -File D:/Dev/opendental/.git/od-tools/run-tests.ps1 -Root <worktree> -Mode Targeted -Platform x64 -RequireBuildOutput -Include UiRefreshTests -Out D:/Dev/opendental/.git/od-tools/test-results/ui7b-after.txt
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-UiGallery.ps1 -Before D:\Dev\opendental\.git\od-tools\test-results\ui7b-icons\before -After D:\Dev\opendental\.git\od-tools\test-results\ui7b-icons\after -Name G-UI1 -Out D:\Dev\opendental\.git\od-tools\test-results\G-UI1-part3-ui7b
+set OPMS_UI7B_ICON_PICTURES=<results>\ui7b-icons\after
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1 -Mode Targeted -Platform x64 -RequireBuildOutput -Include UiRefreshTests -Out <results>/ui7b-after.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-UiGallery.ps1 -Before <results>\ui7b-icons\before -After <results>\ui7b-icons\after -Name G-UI1 -Out <results>\G-UI1-part3-ui7b
 ```
 
 The before set needs main's code before this package (the same test at `249e05539`, the package's first commit, whose IconLibrary is main's).

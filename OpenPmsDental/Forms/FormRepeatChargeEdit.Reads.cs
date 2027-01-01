@@ -1,5 +1,5 @@
 ﻿// READS-BILLING (docs/port-notes/READS-BILLING.md): the window of a repeating charge, opened from an Account that is read through the OpenPMS API: the patient and their other charges are in the Account's
-// answer, so nothing is asked. Off in this build, where the database answers.
+// answer, so nothing is asked. With the area off, the database answers.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

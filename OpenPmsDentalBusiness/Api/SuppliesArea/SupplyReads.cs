@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -159,6 +160,18 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			if(setting!=null) {
 				dictSettings[supplyShown.Number("SupplyNum")]=ToSetting(setting);
 			}
+		}
+
+		///<summary>The settings as the OpenPMS API has them now, for a save that compares them: the defaults for a supply without any, or that is gone.</summary>
+		internal static SupplySetting ReadSetting(long supplyNum) {
+			ApiAnswer? setting=ApiAnswer.SendOrNull(ApiOperations.GetSupplyStock,SetupListCalls.Path("SupplyNum",supplyNum),("Limit","0"))?.Part("Supply").PartOrNull("Settings");
+			return setting==null ? SupplySettings.CreateDefault(supplyNum) : ToSetting(setting);
+		}
+
+		///<summary>Of a save's answer; null: all have their defaults.</summary>
+		internal static SupplySetting ToSetting(JsonObject? jsonObject,long supplyNum) {
+			return jsonObject==null ? SupplySettings.CreateDefault(supplyNum) : new SupplySetting { SupplyNum=supplyNum,ReorderLevel=(double?)jsonObject["ReorderLevel"]??0,
+				IsLotTracked=(bool?)jsonObject["IsLotTracked"]??false,IsImplant=(bool?)jsonObject["IsImplant"]??false };
 		}
 
 		private static SupplySetting ToSetting(ApiAnswer apiAnswer) {

@@ -279,7 +279,7 @@ namespace OpenPmsApi.Tests {
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			List<string> listLog=new List<string>();
 			DateTime dateTimeNow=new DateTime(2026,12,11,10,0,0);
-			WorkflowAlertMonitor workflowAlertMonitor=new WorkflowAlertMonitor(() => true,() => workflowHarness.Session,workflowHarness.ETags,listLog.Add,
+			WorkflowAlertMonitor workflowAlertMonitor=new WorkflowAlertMonitor(() => workflowHarness.Session,workflowHarness.ETags,listLog.Add,
 				() => dateTimeNow,() => dateTimeNow,TimeSpan.FromMinutes(15));
 			List<WorkflowAlertStatus> listPolled=new List<WorkflowAlertStatus>();
 			AlertWorkflowRead alertWorkflowRead=AlertList.ReadWorkflow(workflowAlertMonitor,x => new ApiWorkflow(workflowHarness.Session,workflowHarness.ETags,x),
@@ -295,7 +295,7 @@ namespace OpenPmsApi.Tests {
 			//Not served: no rows and nothing to say.
 			using WorkflowHarness workflowHarnessNoWorkflow=new WorkflowHarness();
 			workflowHarnessNoWorkflow.Server.ListPartsExtra.Clear();
-			WorkflowAlertMonitor workflowAlertMonitorNoWorkflow=new WorkflowAlertMonitor(() => true,() => workflowHarnessNoWorkflow.Session,
+			WorkflowAlertMonitor workflowAlertMonitorNoWorkflow=new WorkflowAlertMonitor(() => workflowHarnessNoWorkflow.Session,
 				workflowHarnessNoWorkflow.ETags,listLog.Add,() => dateTimeNow,() => dateTimeNow,TimeSpan.FromMinutes(15));
 			alertWorkflowRead=AlertList.ReadWorkflow(workflowAlertMonitorNoWorkflow,x => new ApiWorkflow(workflowHarnessNoWorkflow.Session,
 				workflowHarnessNoWorkflow.ETags,x),x => true,x => { });

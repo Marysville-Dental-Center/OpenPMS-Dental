@@ -44,6 +44,8 @@ namespace OpenPmsDental{
 		private List<Clinic> _listClinicsToGive;
 		private bool _isFromCentralUserEdit;
 		private List<UserOdPref> _listUserOdPrefsDoseSpotOld;
+		///<summary>The settings of this user that the window shows, as the OpenPMS API gave them with the user (UserEdit.GetForWindow); null when they are not read that way.</summary>
+		private List<UserOdPref> _listUserOdPrefsRead;
 		private List<UserOdPref> _listUserOdPrefsDoseSpotNew;
 		private bool _isFillingList;
 		private UserOdPref _userOdPrefLogOffAfterMinutes;
@@ -90,7 +92,7 @@ namespace OpenPmsDental{
 			if(UserodCur.UserNum!=0 && SecurityCalls.IsOnForPasswords() && OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Security)) {//READS-SETUP
 				Userod userod=null;
 				bool hasBadge=false;
-				if(!SecurityAreaL.TrySave(() => userod=UserEdit.GetForWindow(UserodCur,out hasBadge))) {
+				if(!SecurityAreaL.TrySave(() => userod=UserEdit.GetForWindow(UserodCur,out hasBadge,out _listUserOdPrefsRead))) {
 					DialogResult=DialogResult.Cancel;
 					return;
 				}
@@ -99,7 +101,8 @@ namespace OpenPmsDental{
 				textBadgeId.PlaceholderText=hasBadge ? Lan.g(this,"(set)") : "";
 				_toolTipBadge.SetToolTip(textBadgeId,Lan.g(this,"The number of a badge is not shown. Blank keeps it as it is. To take a badge away: Setup, Users and Security, Security Badges."));
 			}
-			_userOdPrefLogOffAfterMinutes=UserOdPrefs.GetByUserAndFkeyType(UserodCur.UserNum,UserOdFkeyType.LogOffTimerOverride).FirstOrDefault();
+			_userOdPrefLogOffAfterMinutes=_listUserOdPrefsRead!=null ? _listUserOdPrefsRead.Find(x => x.FkeyType==UserOdFkeyType.LogOffTimerOverride)
+				: UserOdPrefs.GetByUserAndFkeyType(UserodCur.UserNum,UserOdFkeyType.LogOffTimerOverride).FirstOrDefault();
 			_logOffAfterMinutesInitialValue=_userOdPrefLogOffAfterMinutes?.ValueString??"";
 			textLogOffAfterMinutes.Text=_logOffAfterMinutesInitialValue;
 			checkIsHidden.Checked=UserodCur.IsHidden;
@@ -197,7 +200,7 @@ namespace OpenPmsDental{
 			_listAlertCategories=AlertCategories.GetDeepCopy();
 			List<long> listAlertCategoryNumsUser=_listAlertSubsUserTypesOld.Select(x => x.AlertCategoryNum).ToList();
 			for(int i=0;i<_listAlertCategories.Count;i++) {
-				listAlertSubMulti.Items.Add(Lan.g(this,_listAlertCategories[i].Description));
+				listAlertSubMulti.Items.Add(Lan.g(this,AlertCategories.GetDescriptionShown(_listAlertCategories[i])));
 				listAlertSubMulti.SetSelected(i,listAlertCategoryNumsUser.Contains(_listAlertCategories[i].AlertCategoryNum));
 			}
 			if(!PrefC.HasClinicsEnabled) {
@@ -258,16 +261,18 @@ namespace OpenPmsDental{
 			if(IsNew) {
 				butUnlock.Visible=false;
 			}
-			_listUserOdPrefsDoseSpotOld=UserOdPrefs.GetByUserAndFkeyAndFkeyType(UserodCur.UserNum,
-				Programs.GetCur(ProgramName.eRx).ProgramNum,UserOdFkeyType.Program,
-				Clinics.GetForUserod(Security.CurUser,true).Select(x => x.ClinicNum)
+			List<long> listClinicNumsDoseSpot=Clinics.GetForUserod(Security.CurUser,true).Select(x => x.ClinicNum)
 				.Union(new List<long>() { 0 })//Always include 0 clinic, this is the default, NOT a headquarters only value.
 				.Distinct()
-				.ToList());
+				.ToList();
+			long programNumErx=Programs.GetCur(ProgramName.eRx).ProgramNum;
+			_listUserOdPrefsDoseSpotOld=_listUserOdPrefsRead!=null ? _listUserOdPrefsRead.FindAll(x => x.FkeyType==UserOdFkeyType.Program && listClinicNumsDoseSpot.Contains(x.ClinicNum))
+				: UserOdPrefs.GetByUserAndFkeyAndFkeyType(UserodCur.UserNum,programNumErx,UserOdFkeyType.Program,listClinicNumsDoseSpot);
 			_listUserOdPrefsDoseSpotNew=_listUserOdPrefsDoseSpotOld.Select(x => x.Clone()).ToList();
 			_userOdPrefDoseSpotDefault=_listUserOdPrefsDoseSpotNew.Find(x => x.ClinicNum==0);
 			if(_userOdPrefDoseSpotDefault==null) {
-				_userOdPrefDoseSpotDefault=DoseSpot.GetDoseSpotUserIdFromPref(UserodCur.UserNum,0);
+				_userOdPrefDoseSpotDefault=_listUserOdPrefsRead!=null ? new UserOdPref { IsNew=true,UserNum=UserodCur.UserNum,FkeyType=UserOdFkeyType.Program,Fkey=programNumErx,ValueString="" }
+					: DoseSpot.GetDoseSpotUserIdFromPref(UserodCur.UserNum,0);
 				_listUserOdPrefsDoseSpotNew.Add(_userOdPrefDoseSpotDefault);
 			}
 			textDoseSpotUserID.Text=_userOdPrefDoseSpotDefault.ValueString;
@@ -500,7 +505,16 @@ namespace OpenPmsDental{
 			if(startPassword!=null) {
 				StartPasswordL.Show(UserodCur.UserName,startPassword);
 			}
+			TellWithoutWindowsAccount();
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>The user is stored and has no way in: where people sign in with Windows accounts only, one without a link has none, not with a badge either (UserLogOn.CheckBadge).</summary>
+		private void TellWithoutWindowsAccount() {
+			if(!DomainLogin.IsWindowsAccountsOnly || UserodCur.IsHidden || DomainLogin.IsLinked(UserodCur.DomainUser)) {
+				return;
+			}
+			MessageBox.Show(this,Lan.g(this,"This user is saved, but has no Windows account yet and cannot sign in to Open PMS, not with a badge either, until one is linked: click ... beside Domain User in this window."));
 		}
 
 		private static int? ToMinutes(string text) {
@@ -667,7 +681,10 @@ namespace OpenPmsDental{
 			//This list is filled on load with all of the prefs for the current user and contains any changes made in FormUserPrefAdditional. The IDs are stored without blanks around them.
 			_userOdPrefDoseSpotDefault.ValueString=textDoseSpotUserID.Text;
 			_listUserOdPrefsDoseSpotNew.ForEach(x => x.ValueString=DoseSpot.TrimUserId(x.ValueString));
-			List<UserOdPref> listUserOdPrefsSameID=DoseSpot.GetUserIdsOfOthers(UserodCur.UserNum,_listUserOdPrefsDoseSpotNew.Select(x => x.ValueString));
+			List<UserOdPref> listUserOdPrefsSameID=null;
+			if(!SecurityAreaL.TrySave(() => listUserOdPrefsSameID=DoseSpot.GetUserIdsOfOthers(UserodCur.UserNum,_listUserOdPrefsDoseSpotNew.Select(x => x.ValueString)))) {
+				return;//not known whether somebody else has one of them
+			}
 			string refusalNewUser=_isFromAddUser ? UserRules.GetRefusalOfNewUser(UserodCur.ProvNum,listUserOdPrefsSameID.Count>0,isStillRestricted,listClinicNumsPicked) : "";
 			if(refusalNewUser!="") {
 				MessageBox.Show(refusalNewUser);
@@ -827,6 +844,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 			if(startPassword!=null) {
 				StartPasswordL.Show(UserodCur.UserName,startPassword);
 			}
+			TellWithoutWindowsAccount();
 			DialogResult=DialogResult.OK;
 		}
 

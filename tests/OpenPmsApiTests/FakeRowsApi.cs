@@ -150,7 +150,7 @@ namespace OpenPmsApi.Tests {
 					if(method=="PUT" || method=="DELETE") {
 						Action? action=ActionBeforeWrite;
 						ActionBeforeWrite=null;
-						action?.Invoke();
+						FakeApiServer.RunInTheProgram(action);
 					}
 					if(method=="GET" && recordedRequest.PathAndQuery.EndsWith("?ForPrint=true",StringComparison.Ordinal)
 						&& DictForPrint.TryGetValue(long.Parse(path.Substring(path.LastIndexOf('/')+1),CultureInfo.InvariantCulture),out JsonObject? jsonObjectForPrint))

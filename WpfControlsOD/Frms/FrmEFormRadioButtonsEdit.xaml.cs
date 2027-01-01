@@ -635,7 +635,11 @@ Any or all items are allowed to have no label by leaving that value in the first
 					return;
 				}
 			}
-			if(!textVIntFontScale.IsValid()) {
+			if(!textVIntFontScale.IsValid()
+				|| !textVIntWidth.IsValid()
+				|| (textVIntMinWidth.Visible && !textVIntMinWidth.IsValid())
+				|| (radioLabelLeft.Checked==true && !textVIntWidthLabel.IsValid()))
+			{
 				MsgBox.Show("Please fix entry errors first.");
 				return;
 			}

@@ -6,16 +6,15 @@ they ask the API and show how its run goes.
 
 ## Before you start
 
-- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)), and the API runs the job. If it does
-  not, the window says so and runs nothing.
+- The API runs the job. If it does not, the window says so and runs nothing.
 - The API checks the user's permissions: Repeating Charge Tool, Payment Create for recurring charges, Security Admin for the Family
   Balancer.
-- For recurring charges, each card processor is set up in its setup window (Setup > Program Links). **Save** keeps the credentials in
-  Open PMS as before and sends the ones that changed to the API; **Test** (PayConnect, Global Payments) also shows the API's own test.
+- For recurring charges, each card processor is set up in its setup window (Setup > Program Links). **Save** gives the logins
+  that you changed to the server, which charges the cards. They are not shown again. The window's test (PayConnect, Global Payments, PaySimple) asks the server to try them.
 
 ## Repeating charges
 
-Open **Tools** > **Repeating Charges**, choose **Run Aging** or not, and click **OK**. The line above the buttons shows the API's
+Open **Tools** > **Repeating Charges**, choose whether to **Run aging on accounts after posting charges**, and click **OK**. The line above the buttons shows the API's
 progress; when it ends, a message says how many procedures and claims were added. You may close the window: the run goes on.
 
 ## Recurring charges
@@ -29,15 +28,17 @@ progress; when it ends, a message says how many procedures and claims were added
 3. Select the cards and click **Send**. For each card in doubt you are asked whether it was charged: check the processor's site, then
    **Yes** (type the processor's transaction number), **No** (it is charged now with the others) or **Cancel** (left in doubt).
 4. **Send** becomes **Stop** while the API charges the cards; the line beside it shows how far it is. When it ends, a message gives the
-   cards charged, failed and in doubt, and the failure e-mails sent.
+   cards charged, failed and in doubt, and the failure e-mails sent. **Leave the window open until then:** closing it stops the run after the card that is being charged.
+
+A charge in doubt is also in **Card Transactions**, under **To settle**, where you can [settle it](settle-a-card-transaction.md) without sending the others.
 
 ## Family Balancer
 
 ![The Family Balancer running a rigorous income transfer in the OpenPMS API](../screenshots/howto-family-balancer-openpms-api.png)
 
 Open **Tools** > **Database Maintenance**, the **Tools** tab, and run **Balance Families** (or **Balance Family** for the selected
-patient's family). Set the tool's options and click its **Start** button. The progress bar, the payments made and
-the output come from the API; the same button, now **Stop**, stops the run. Closing the window during a run asks whether to stop it.
+patient's family). Set the tool's options and click its **Start** button (**Start Rigorous**, for example). The progress bar, the payments made and
+the output come from the API; the same button, now **Stop Rigorous**, stops the run. Closing the window during a run asks whether to stop it.
 
 ## Finance, billing and late charges that are not finished
 
@@ -50,15 +51,15 @@ patients who were not charged and why.
 2. Click **Go On**. It makes the charges that are missing, with the settings the run was started with. No family is charged twice. Each amount is the one worked out when the run was started, also for a family that has paid a part since;
    one that owes nothing any more is not charged and is listed with that reason.
 
-To start over instead, click **Undo**: it deletes all these charges of that date. If an undo was stopped, click **Undo Again**; until then no new ones can be made with that date.
+To start over instead, click **Undo**: it deletes all these charges of that date, **also those that somebody entered by hand**. If an undo was stopped, click **Undo Again**; until then no new ones can be made with that date.
 
 ## Dynamic payment plans
 
 Opening a dynamic payment plan asks the API to add the charges due up to today, so the plan shows them. The API also adds them every
-day at the **Pay Plan run time** (Setup > Preferences > Account - General > Payments).
+day at the **Pay Plan run time (OpenPMS API)** (Setup > Preferences > Account - General > Payments).
 
 A saved plan's charges to come are the API's schedule, the dates and amounts its runs will charge. When the API cannot give them (it is not
-answering, for example), the plan lists the charges already made with a note below the Note box, Total Cost is blank, and Add Charge,
+answering, for example), the plan lists the charges already made with a note below the Note box, Total Cost of Loan is blank, and Add Charge,
 Print and Sign & Print wait until the plan is reopened with the API back. While you change a plan's terms, the rows show a preview of the
 new terms until you save them. If the plan is being charged at that moment, the window says so: reopen it shortly.
 

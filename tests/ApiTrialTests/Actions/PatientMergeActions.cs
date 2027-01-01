@@ -369,8 +369,8 @@ namespace ApiTrialTests.Actions {
 			fieldInfoMain.SetValue(null,RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental)));
 			try {
 				trialContext.Windows[nameof(FormPatientMerge)]=form => {
-					Set(form,"_patientTo",Patients.GetPat(patNumInto));
-					Set(form,"_patientFrom",Patients.GetPat(patNumFrom));
+					Set(form,"_patientTo",OpenPmsDentalBusiness.Api.PatientsArea.PatientForMerge.GetShown(patNumInto));
+					Set(form,"_patientFrom",OpenPmsDentalBusiness.Api.PatientsArea.PatientForMerge.GetShown(patNumFrom));
 					Press(form,"CheckUIState");
 					Press(form,"butMerge_Click");
 				};

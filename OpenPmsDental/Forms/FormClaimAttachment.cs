@@ -662,12 +662,13 @@ namespace OpenPmsDental {
 			if(_eclaimsCommBridge==EclaimsCommBridge.EDS) {
 				EDS.ImageAttachment imageAttachment=gridAttachedImages.SelectedTag<EDS.ImageAttachment>();
 				//If there is an attachment selected that is not of type narrative, and the user it trying to type a narrative, block them.
-				if((imageAttachment==null || imageAttachment.DocumentTypeCode!=EDS.EnumDocumentTypeCode.Narrative) 
-					&& !textNarrative.Text.IsNullOrEmpty()) 
-				{
-					MsgBox.Show("Please select an attachment of type Narrative to associate this narrative text to.");
-					textNarrative.Text="";//Clear out any narrative they are typing. They must select an attachment first.
-					return;
+				if(imageAttachment==null || imageAttachment.DocumentTypeCode!=EDS.EnumDocumentTypeCode.Narrative) {
+					if(!textNarrative.Text.IsNullOrEmpty()) {
+						MsgBox.Show("Please select an attachment of type Narrative to associate this narrative text to.");
+						textNarrative.Text="";//Clear out any narrative they are typing. They must select an attachment first. The box may tell this change or not.
+					}
+					labelCharCount.Text="0/2000";
+					return;//nothing was typed, and there is no attachment that it would belong to
 				}
 				//This image attachment already has a narrative saved so pre-fill with what already exists if what already exsits is is longer than 1 char. This handles the edge case where we're deleting a narrative and we just hit backspace on the last character in the text box. In that case, if we set textNarrative.Text to imageAttachment.Narrative, that character will never be deleted.
 				if(textNarrative.Text.IsNullOrEmpty() && textNarrative.Text.Length > 1 && !imageAttachment.Narrative.IsNullOrEmpty()) {
@@ -685,7 +686,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			EDS.ImageAttachment imageAttachment=gridAttachedImages.SelectedTag<EDS.ImageAttachment>();
-			textNarrative.Text=imageAttachment.Narrative;
+			textNarrative.Text=imageAttachment?.Narrative??"";
 		}
 
 		///<summary>Sends every attachment in the grid to the clearinghouse. Sets the claims attachmentID to the response from clearinghouse. Will also prompt the user to re-validate the claim.</summary>

@@ -30,11 +30,11 @@ namespace BTPTests {
 			StringAssert.Contains(source,"TreatPlans.CanAddProcsTo(treatPlan)");
 			StringAssert.Contains(source,"_listTreatPlans.Any(x => TreatPlans.CanAddProcsTo(x))");
 			StringAssert.Contains(source,"Security.IsAuthorized(EnumPermType.ChartModule)");
-			StringAssert.Contains(source,"ProcAddHelper.AddToActivePlan(PatientCur.PatNum,treatPlanTarget?.TreatPlanNum??0,");
+			StringAssert.Contains(source,"ProcAddHelper.AddToActivePlan(patient.PatNum,treatPlanNum,listProcAddEntries,");
 			StringAssert.Contains(source,"ProcAddHelper.GetRecommendedCodeNum(");
 			StringAssert.Contains(source,"new FrmAutoCodeLessIntrusive(");
 			StringAssert.Contains(source,"PrefC.GetBool(PrefName.ProcEditRequireAutoCodes)");
-			int idxAdd=source.IndexOf("ProcAddHelper.AddToActivePlan(");
+			int idxAdd=source.IndexOf("TryAddProcs(formTreatPlanAddProcs,");
 			int idxRefresh=source.IndexOf("RefreshAfterAddProcs(procAddResult);",idxAdd);
 			Assert.IsTrue(idxAdd>0 && idxRefresh>idxAdd,"The module refreshes after adding.");
 			StringAssert.Contains(source,"ModuleSelectedThen(() => {");

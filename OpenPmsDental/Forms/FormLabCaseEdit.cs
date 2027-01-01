@@ -61,7 +61,7 @@ namespace OpenPmsDental{
 			if(!ReadLabCase()) {
 				DialogResult=DialogResult.Cancel;
 				if(!Modal) {
-					BeginInvoke((System.Action)Close);
+					OpeningWindow.CloseLater(this);
 				}
 				return;
 			}
@@ -72,7 +72,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Lab case no longer exists.");
 				DialogResult=DialogResult.Abort;//Results in form closing logic
 				if(!Modal) {
-					BeginInvoke((System.Action)Close);//FB-2d: beside the program, still loading
+					OpeningWindow.CloseLater(this);//FB-2d: beside the program, still loading
 				}
 				return;
 			}
@@ -527,7 +527,7 @@ namespace OpenPmsDental{
 			bool isSaved=AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				_labCaseStored??=IsReadThroughApi ? new LabCaseStored() : null;//a new one, from this save on
-				listLabCaseProducts=LabSaves.SaveCase(LabCaseCur,_labCaseOld,_isGlidewellShown ? _listLabCaseProducts : null,_labCaseStored);
+				listLabCaseProducts=LabSaves.SaveCase(LabCaseCur,_labCaseOld,_isGlidewellShown ? _listLabCaseProducts : null,_labCaseOld==null ? null : _listLabCaseProductsOld,_labCaseStored);
 			});
 			if(!isSaved) {
 				return false;
@@ -535,6 +535,7 @@ namespace OpenPmsDental{
 			_labCaseOld=LabCaseCur.Copy();
 			if(_isGlidewellShown) {
 				_listLabCaseProducts=listLabCaseProducts;
+				_listLabCaseProductsOld=listLabCaseProducts.ConvertAll(x => x.Copy());
 				FillGwProducts();
 			}
 			return true;

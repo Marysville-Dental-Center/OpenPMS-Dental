@@ -380,7 +380,7 @@ namespace BAUDITTests {
 			HL7Msg hL7Msg=new HL7Msg { HL7Status=HL7MessageStatus.OutPending,MsgText="MSH|synthetic",Note="",DateTStamp=DateTime.Now };
 			HL7Msgs.Insert(hL7Msg);//the window opens on it
 			DataCore.NonQ("UPDATE hl7msg SET HL7Status="+POut.Int((int)HL7MessageStatus.OutSent)+" WHERE HL7MsgNum="+POut.Long(hL7Msg.HL7MsgNum));//the HL7 service
-			HL7Msgs.UpdateNote(hL7Msg.HL7MsgNum,"It's synthetic");
+			HL7Msgs.UpdateNote(hL7Msg,"It's synthetic");
 			HL7Msg hL7MsgDb=OpenPmsDentalBusiness.Crud.HL7MsgCrud.SelectOne(hL7Msg.HL7MsgNum);
 			Assert.AreEqual(HL7MessageStatus.OutSent,hL7MsgDb.HL7Status,"Pending again, the service would send it a second time.");
 			Assert.AreEqual("It's synthetic",hL7MsgDb.Note);

@@ -28,11 +28,22 @@ namespace OpenPmsDentalBusiness {
 		private readonly Dictionary<string,string> _dictShown;
 		private readonly Dictionary<string,HashSet<string>> _dictKnown;
 		private Dictionary<string,string>? _dictBeforeOwn;
+		///<summary>The columns that the last Merge took from the database.</summary>
+		private readonly List<string> _listKept=new List<string>();
 
 		///<summary>claimShown: the row as read, which the window is filled from.</summary>
 		public ClaimSeen(Claim claimShown) {
 			_dictShown=ToColumns(claimShown);
 			_dictKnown=_dictShown.ToDictionary(x => x.Key,x => new HashSet<string>(StringComparer.Ordinal) { x.Value },StringComparer.Ordinal);
+		}
+
+		///<summary>The payer's number as the window last read or saved it.</summary>
+		public string OrigRefNumShown => _dictShown[nameof(Claim.OrigRefNum)];
+
+		///<summary>The window shows this stored number now, so what is typed over it, or its clearing, is the window's own change.</summary>
+		public void ShowOrigRefNum(string origRefNum) {
+			_dictShown[nameof(Claim.OrigRefNum)]=origRefNum;
+			_dictKnown[nameof(Claim.OrigRefNum)].Add(origRefNum);
 		}
 
 		///<summary>Every column saveClaimEdit takes, as it is sent (a blank date and an empty text are the same: nothing).</summary>
@@ -48,6 +59,17 @@ namespace OpenPmsDentalBusiness {
 			dictColumns[nameof(Claim.AttachedImages)]=JsonSerializer.Serialize(claim.AttachedImages);
 			dictColumns[nameof(Claim.AttachedModels)]=JsonSerializer.Serialize(claim.AttachedModels);
 			return dictColumns;
+		}
+
+		///<summary>The words of the columns that are not stored as this was made of; one without words is named as the row names it. An end or a break of a line that the storing changed is no change.</summary>
+		public List<string> GetChanged(Claim claimNow) {
+			string Clean(string text) => text.Replace("\\r","").Replace("\\n","").Replace(" ","");
+			return ToColumns(claimNow).Where(x => Clean(x.Value)!=Clean(_dictShown[x.Key])).Select(x => _dictLabels.TryGetValue(x.Key,out string? label) ? Lans.g("FormClaimEdit",label) : x.Key).ToList();
+		}
+
+		///<summary>Whether the window has shown the claim with this status, or gave it itself: else a save of the window left it as it is without a word.</summary>
+		public bool IsStatusKnown(Claim claimNow) {
+			return _dictKnown[nameof(Claim.ClaimStatus)].Contains(ToColumns(claimNow)[nameof(Claim.ClaimStatus)]);
 		}
 
 		///<summary>Before a call of the window's own that writes the claim (a payment, a send): claimNow is the row as it is; null for a claim that is
@@ -95,6 +117,7 @@ namespace OpenPmsDentalBusiness {
 		///database's value in claim when the window left it as shown. Returns the words of the columns changed in both, for the refusal; then claim is
 		///as it was. Empty: the save may go.</summary>
 		public List<string> Merge(Claim claim,Claim claimNow) {
+			_listKept.Clear();
 			Dictionary<string,string> dictNew=ToColumns(claim);
 			Dictionary<string,string> dictNow=ToColumns(claimNow);
 			List<string> listKeep=new List<string>();
@@ -111,8 +134,28 @@ namespace OpenPmsDentalBusiness {
 			foreach(string column in listKeep) {
 				FieldInfo fieldInfo=typeof(Claim).GetField(column)!;
 				fieldInfo.SetValue(claim,fieldInfo.GetValue(claimNow));
+				_listKept.Add(column);
 			}
 			return listBoth;
+		}
+
+		///<summary>A save did not go: what Merge took over from the database is no longer in claim, which is as claimShown, the row before Merge. Else the next comparison would take somebody else's value for one that the
+		///window has changed, and refuse the save when it is another one by then.</summary>
+		public void TakeBack(Claim claim,Claim claimShown) {
+			foreach(string column in _listKept) {
+				FieldInfo fieldInfo=typeof(Claim).GetField(column)!;
+				fieldInfo.SetValue(claim,fieldInfo.GetValue(claimShown));
+			}
+			_listKept.Clear();
+		}
+
+		///<summary>A save got no answer and may have gone: what it sent can stand in the database now, and is then the window's own.</summary>
+		public void MaybeSaved(Claim claimSent) {
+			foreach(KeyValuePair<string,string> pair in ToColumns(claimSent)) {
+				if(!_listKept.Contains(pair.Key)) {//those are somebody else's
+					_dictKnown[pair.Key].Add(pair.Value);
+				}
+			}
 		}
 
 		///<summary>After the save of the row the window has now (listed before Merge by GetShown): what the window shows is that, and what it sent is known.</summary>

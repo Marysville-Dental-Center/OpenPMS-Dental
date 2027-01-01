@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					if(listPatFieldDefs[i].FieldType==PatFieldType.Checkbox) {
-						row.Cells.Add("X");
+						row.Cells.Add(PIn.Bool(patField.FieldValue??"") ? "X" : "");//as the box of Edit Patient Field shows it
 					}
 					else if(listPatFieldDefs[i].FieldType==PatFieldType.Currency) {
 						row.Cells.Add(PIn.Double(patField.FieldValue).ToStringNetFx("c"));

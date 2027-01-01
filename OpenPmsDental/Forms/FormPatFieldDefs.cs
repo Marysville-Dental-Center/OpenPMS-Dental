@@ -16,6 +16,8 @@ namespace OpenPmsDental{
 	public partial class FormPatFieldDefs:FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The lists were read and every box shows what is stored. Else nothing is saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 		public PatFieldDef PatFieldDefSelected;
 		///<summary>This is not for tracking the pref.</summary>
 		private bool _hasChanged;
@@ -31,6 +33,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormPatFieldDefs_Load(object sender, EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_listPatFieldDefs=PatFieldDefs.GetDeepCopy();
 			checkDisplayRenamed.Checked=PrefC.GetBool(PrefName.DisplayRenamedPatFields);
 			if(_isSelectionMode) {
@@ -156,11 +165,14 @@ namespace OpenPmsDental{
 		}
 
 		private void FormPatFieldDefs_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(Prefs.UpdateBool(PrefName.DisplayRenamedPatFields,checkDisplayRenamed.Checked)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

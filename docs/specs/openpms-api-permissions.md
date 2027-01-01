@@ -71,7 +71,7 @@ The program checks it itself (`EmailMessages.IsDeletePermissionNeeded`), and the
   child (as Sheet Delete is Sheet Edit's child): the communication permissions stay together, and the recording permission reads as a part
   of the contacts. A child in the tree is only where it is shown; each permission is granted on its own.
 - **Main Toolbar**, right after Email Send: **Email Delete**, beside it, since neither needs the other.
-- **Main Menu > eServices**, right after eServices Setup: **Workflow Setup**, the API's scheduled work that takes over from eServices' automated
+- **Main Menu > Workflow** (it was eServices, after eServices Setup, which is not shown any more): **Workflow Setup**, the API's scheduled work that takes over from eServices' automated
   messaging.
 - **Main Menu > Reports**, right after User Query Admin: **Analytics Drill Down**, beside the query permissions, which also show lists of
   patients.
@@ -148,8 +148,8 @@ Rules, the same as the existing grant steps (`MaintPermissionGrants`, `ImageAdju
 ## 7. What does not change
 
 - No Open Dental table, column, key or row changes beyond the added `grouppermission` rows; the schema verifier's match is untouched.
-- The stand-in permissions keep their rows and meaning in the program: Commlog Create and Commlog Edit still guard commlogs, eServices Setup
-  the eServices window, User Query the query window.
+- The stand-in permissions keep their rows and meaning in the program: Commlog Create and Commlog Edit still guard commlogs, User Query
+  the query window. `EServicesSetup` guards nothing any more, as its window is gone, and the Security window does not show it.
 - The API's specification moves from the stand-ins to the new permissions in its own repository.
 
 ## 8. Tests

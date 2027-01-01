@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-TP, treatment plans through the OpenPMS API, switched off
+# Port note: MA-ROUTE-TP, treatment plans through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-treatment-plans.md](../specs/api-treatment-plans.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md), the saves of
 procedures through [MA-ROUTE-PROC](MA-ROUTE-PROC.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, compared with the service at `db3b082`; what is to close by the API again at `842ec40dd` and at `527b3abb`.
-**The program is unchanged:** `ApiArea.TreatmentPlans` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and appointments.
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.TreatmentPlans` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on together with procedures and appointments.
 The one change with the area off: a computer that writes a decimal comma shows signatures made on the website or a tablet as valid (`TreatPlanSigning.FillSignature`).
 
 Routed, a save makes no direct write of these tables, signals nothing and writes no log line. A refusal is shown in the API's words, nothing is saved, and the window stays open.
@@ -75,12 +77,15 @@ The owner wants the routed area to do what the program does, unless that is a bu
 | 18 | Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
 | 20 | An amount of a saved plan's row with more than two decimals, stored by an earlier version, when something else of the row is changed | becomes the two decimals that the window shows, though nobody typed one | stays as it is stored | BUG 30, found by the [trial](API-TRIAL.md) |
 | 21 | Save in a saved plan or in one of its rows with nothing changed, Sign TP closed with Save when nobody signed, and a row deleted that is gone already | "Edit TP", "Edit proc", "Sign TP" or "Delete tp proc" in the Audit Trail all the same | no line: nothing was done | BUG |
+| 22 | Somebody else puts a procedure on an active or inactive plan, or takes one off, while its window is open | Save takes the first off, and puts the second on again | both stay as the other person left them, beside what was changed here (`TreatPlanProcedures`); the same text or the plan's status changed by both is refused as in row 3 | OWNER (the same as row 3): nothing that anybody did is lost |
 
 Everything else was compared and is the same: rows, order, amounts and rounding of Save TP ([field by field](../specs/api-treatment-plans.md#71-as-built-switched-off-ma-route-tp-2026-12-23)), headings, dates of signatures, permissions
 and their date limits, the refusals' words, the log lines of saved plans, their rows and signing, and the audit's result. Four things are done another way for that:
 
 - **A save that changes nothing** of a saved plan or a row, or Sign TP closed with Save and nothing done, sends nothing, and the Audit Trail has no line of it (row 21).
 - **A procedure completed or put on an appointment while Edit Treatment Plan is open** is taken off or put on before the plan is saved; the program left that to its next audit, and the API refuses such a list.
+- **A save of Edit Treatment Plan that got no answer** goes again as it was when Save is pressed again, before anything is read. Once something was changed in the window since, the plan is read, and what that save may have
+  changed is not taken for somebody else's.
 - **"Cannot find saved copy of signed PDF, ..."** is asked before the save, since the signature and its copy are one request; the program asks after the signature is stored. The answer has the same result.
 - **Texts longer than their column** are cut before they are sent, as the database cuts what the program writes.
 

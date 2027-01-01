@@ -39,9 +39,9 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>For a window that saves as it closes. True when it may close: the save is done, or the user closes without it.</summary>
-		public static bool TrySaveClosing(Action actionSave) {
-			return TrySave(actionSave) || Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?"));
+		///<summary>For a window that saves as it closes. True when it may close: the save is done, or the user closes without it. window: its title, for LogOffL.IsClosedUnsaved.</summary>
+		public static bool TrySaveClosing(Action actionSave,string window) {
+			return TrySave(actionSave) || LogOffL.IsClosedUnsaved(window,() => Ask(Lans.g("PrefsL","The settings of this window were not saved. Close it without saving them?")));
 		}
 
 		public static void ShowRefusal(ApiException apiException,string? textAgain=null) {
@@ -56,6 +56,9 @@ namespace OpenPmsDental {
 		}
 
 		private static void Show(string text) {
+			if(LogOffL.IsToldLater(text)) {
+				return;
+			}
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
 				return;

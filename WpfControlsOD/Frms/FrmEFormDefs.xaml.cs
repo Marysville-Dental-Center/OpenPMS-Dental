@@ -23,8 +23,7 @@ namespace OpenPmsDental {
 		private List<EFormDef> _listEFormDefs;
 		///<summary>So we know whether to tell other computers to refresh cache.</summary>
 		private bool _isChanged;
-		///<summary>API-SET-1 (docs/specs/api-practice-settings.md, section 4): the OpenPMS API's reads and saves; null without an API address, when the
-		///window is Open Dental's list of forms alone.</summary>
+		///<summary>API-SET-1 (docs/specs/api-practice-settings.md, section 4): the OpenPMS API's reads and saves; null only in tests: the list of forms alone.</summary>
 		private readonly ApiSettingsWindowData _apiSettingsWindowData;
 		///<summary>The gallery's fictional forms, shown without the database; null in the program.</summary>
 		private readonly List<EFormDef> _listEFormDefsPreloaded;
@@ -44,13 +43,11 @@ namespace OpenPmsDental {
 
 		///<summary>API-SET-2: the Due Rules tab's reads and records, for this window only (the other settings windows have no due rules).</summary>
 		private static ApiSettingsWindowData WithFormsRules(ApiSettingsWindowData apiSettingsWindowData) {
-			if(apiSettingsWindowData!=null) {
-				apiSettingsWindowData.FormsRules=FormsRulesWindowData.ForThisComputer(apiSettingsWindowData.Address);
-			}
+			apiSettingsWindowData.FormsRules=FormsRulesWindowData.ForThisComputer(apiSettingsWindowData.Address);
 			return apiSettingsWindowData;
 		}
 
-		///<summary>API-SET-1: apiSettingsWindowData null shows the list of forms only, as Open Dental's window; listEFormDefsPreloaded: the gallery's
+		///<summary>API-SET-1: apiSettingsWindowData null (tests) shows the list of forms only; listEFormDefsPreloaded: the gallery's
 		///forms, shown without the database.</summary>
 		public FrmEFormDefs(ApiSettingsWindowData apiSettingsWindowData,List<EFormDef> listEFormDefsPreloaded) {
 			_apiSettingsWindowData=apiSettingsWindowData;
@@ -80,7 +77,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>API-SET-1: with an OpenPMS API address, the list of forms becomes the Forms tab, beside Settings (part Forms) and Patient App (part
+		///<summary>API-SET-1: the list of forms becomes the Forms tab, beside Settings (part Forms) and Patient App (part
 		///PatientMe), each drawn from the API's settings catalog; the window grows to hold them. API-SET-2: and Due Rules, the forms due rules, whose
 		///summary of each form is the Forms tab's Due when column.</summary>
 		private async System.Threading.Tasks.Task ShowApiTabsAsync() {

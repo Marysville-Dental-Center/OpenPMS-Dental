@@ -1,5 +1,5 @@
 // READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, section 9): the ERAs that were posted automatically read through the OpenPMS API (getEraAutoProcessedReport), with their sums, and the
-// claims of the one that is chosen (getEraEdit with Sums). Off in this build, where the database is read. The grids are filled by the same code either way.
+// claims of the one that is chosen (getEraEdit with Sums). With the area off, the database is read. The grids are filled by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

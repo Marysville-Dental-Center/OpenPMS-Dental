@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 	public partial class FormClinics:FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The lists were read and every box shows what is stored. Else nothing is saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 
 		#region Private Variables
 		///<summary>Set to true to open the form in selection mode. This will cause the 'Show hidden' checkbox to be hidden.</summary>
@@ -51,6 +53,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormClinics_Load(object sender, System.EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			checkOrderAlphabetical.Checked=PrefC.GetBool(PrefName.ClinicListIsAlphabetical);
 			if(ListClinics==null) {
 				ListClinics=Clinics.GetAllForUserod(Security.CurUser);
@@ -474,16 +483,19 @@ namespace OpenPmsDental {
 			if(IsSelectionMode) {
 				return;
 			}
+			if(!_isRead) {
+				return;
+			}
 			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(Prefs.UpdateBool(PrefName.ClinicListIsAlphabetical,checkOrderAlphabetical.Checked)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}
 			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: each clinic was saved in its own window
-				if(!SecurityAreaL.TrySaveClosing(() => _clinicChanged|=ReorderRouted())) {
+				if(!SecurityAreaL.TrySaveClosing(() => _clinicChanged|=ReorderRouted(),Text)) {
 					e.Cancel=true;
 					return;
 				}

@@ -12,6 +12,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -40,6 +41,8 @@ namespace OpenPmsApi.Tests {
 			"text-noconsent","text-nottextable","text-stopped","text-testmode","text-limit","text-refused","text-sending","text-noanswer","text-sent",
 			"text-optout-box","text-api-down","text-noview","text-nosend","text-templates","texts-thread","texts-pending","text-picture-window",
 			"patient-comm-texts","patient-comm-nocontact-text","patient-comm-entry",
+			//The box grows with the window (crm.md 14.14): the same windows larger.
+			"text-typing-large","text-quiet-large","patient-comm-texts-large",
 			//GRID-RESIZE (grid-column-resize.md): columns staff resized; with every column fitted, the horizontal scroll bar.
 			"inbox-closed-resized","tab-all-resized" };
 
@@ -289,14 +292,20 @@ namespace OpenPmsApi.Tests {
 			if(state.EndsWith(SuffixResized,StringComparison.Ordinal)) {
 				return CreateResized(state);//GRID-RESIZE: CrmWindowGallery.Resize.cs
 			}
+			if(state.EndsWith(SuffixLarge,StringComparison.Ordinal)) {
+				return CreateLarge(state);//crm.md 14.14: CrmWindowGallery.TextBox.cs
+			}
 			if(IsTextState(state)) {
 				return CreateTextState(state);//CRM-2: CrmWindowGallery.Texts.cs
 			}
 			if(state.StartsWith("module-unavailable-",StringComparison.Ordinal)) {
-				//UI-ORG-1 (ui-organization.md #9, U8): the module is there from sign-in with an API address and says why until the CRM is there.
+				//NO-API-QUESTION (no-api-question.md, section 2): what the module shows until the CRM is there, as the other modules.
 				CtrlCrm ctrlCrmUnavailable=new CtrlCrm { Width=1100,Height=620 };
-				ctrlCrmUnavailable.ShowUnavailable(state=="module-unavailable-checking" ? CrmEntry.TextChecking
-					: state=="module-unavailable-not-served" ? CrmEntry.TextNotServed : CrmEntry.TextNotAnswering);
+				ctrlCrmUnavailable.ShowLoadState(ScreenLoadState.Failed,state=="module-unavailable-not-served" ? CrmEntry.TextNotServed
+					: CrmEntry.GetNoAnswerText(new ApiUnavailableException("getCapabilities","The OpenPMS API is not answering.")));
+				if(state=="module-unavailable-checking") {
+					ctrlCrmUnavailable.ShowLoadState(ScreenLoadState.Loading);//after a failure it says so at once
+				}
 				return ctrlCrmUnavailable;
 			}
 			CrmUi crmUi=CreateUi();
@@ -390,7 +399,7 @@ namespace OpenPmsApi.Tests {
 						new CommCall { CallNum=12,ContactNum=1,Phone="+15555550101",Direction="Inbound",State="Ended",Outcome="RingHangup",
 							DateTimeStart=_now.AddMinutes(-40),Duration="00:00:12",CallerName="ALEX SAMPLE" },
 						new CommCall { CallNum=11,ContactNum=4,PatNum=601,Phone="+15555550104",Direction="Inbound",State="Ended",
-							Outcome="AnsweredByStaff",DateTimeStart=_now.AddHours(-2),Duration="00:03:12",AnsweredByUserNum=7,HasRecording=true },
+							Outcome="AnsweredByStaff",DateTimeStart=_now.AddHours(-2),Duration="00:03:12",AnsweredByUserNum=7,HasRecording=true,CallerName="EXAMPLE FAMILY" },
 						new CommCall { CallNum=10,ContactNum=3,Phone="+15555550103",Direction="Outbound",State="Ended",Outcome="OutboundAnswered",
 							DateTimeStart=_now.AddHours(-3),Duration="00:01:45",AnsweredByUserNum=3 },
 					},isAppend:false);
@@ -647,6 +656,7 @@ namespace OpenPmsApi.Tests {
 					List<System.Windows.FrameworkElement> listElements=panel.Children.OfType<System.Windows.FrameworkElement>()
 						.Where(x => x.Visibility==System.Windows.Visibility.Visible && x.Name!="" && x.ActualWidth>0
 							&& ReferenceEquals(frameworkElement.FindName(x.Name),x)
+							&& x.Name!="borderNotice"//it stands over the list on purpose, as ScreenNoticePanel in the other modules
 							//A tab's header is placed by the tab control itself (the selected one 2 px larger, over its neighbours), not by the window.
 							&& !(x is System.Windows.Controls.TabItem))
 						.ToList();
@@ -768,16 +778,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static bool RendersWpf() {
-			System.Windows.Media.DrawingVisual drawingVisual=new System.Windows.Media.DrawingVisual();
-			using(System.Windows.Media.DrawingContext drawingContext=drawingVisual.RenderOpen()) {
-				drawingContext.DrawRectangle(System.Windows.Media.Brushes.Black,null,new System.Windows.Rect(2,2,12,12));
-			}
-			System.Windows.Media.Imaging.RenderTargetBitmap renderTargetBitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(16,16,96,96,
-				System.Windows.Media.PixelFormats.Pbgra32);
-			renderTargetBitmap.Render(drawingVisual);
-			byte[] arrayPixels=new byte[16*16*4];
-			renderTargetBitmap.CopyPixels(arrayPixels,16*4,0);
-			return arrayPixels[(8*16+8)*4+3]>=128;
+			return WpfGalleryKit.RendersWpf();//also on a computer whose desktop is disconnected
 		}
 
 		private static void Render(System.Windows.FrameworkElement frm,string path,float scale) {

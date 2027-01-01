@@ -1,5 +1,5 @@
-// No temporary file while a wiki page or an email is shown (owner answer of 2026-11-02 to LIB-WEB question 2): a wiki page with an image from
-// the wiki folder, and a received email after Show Images with its image in the page's own folder, show in the WebView2 wrapper from memory.
+// No temporary file while a page or an email is shown (owner answer of 2026-11-02 to LIB-WEB question 2): a page with an image from
+// a folder that it may load from, and a received email after Show Images with its image in the page's own folder, show in the WebView2 wrapper from memory.
 // The program's temp folder and the temp folder itself are compared before and after: no new file holds the pages' text or the email's image,
 // and no page file appears. The test's own WebView2 profile is searched as well, so the browser keeps no copy of either page on disk. Runs only
 // with the WebView2 Runtime (Inconclusive otherwise, as the other smoke tests); every address is local.
@@ -23,10 +23,10 @@ namespace LibWebTests {
 		///<summary>What the in-memory test's window saw.</summary>
 		private class InMemoryResults {
 			public string BrowserVersion="";
-			public bool IsWikiLoaded;
-			public string TextWiki;
-			public int WidthWikiImage;
-			public bool IsWikiInMemory;
+			public bool IsPageLoaded;
+			public string TextPage;
+			public int WidthPageImage;
+			public bool IsPageInMemory;
 			public bool IsEmailLoaded;
 			public string TextEmail;
 			public int WidthEmailImage;
@@ -161,7 +161,7 @@ namespace LibWebTests {
 			return ReadJsonString(await odWebView2.CoreWebView2.ExecuteScriptAsync("document.getElementById('"+id+"').textContent"));
 		}
 
-		private static async Task RunInMemory(Form form,OffScreenRun offScreenRun,string folder,string markerWiki,string markerEmail,byte[] byteArrayEmailImage,
+		private static async Task RunInMemory(Form form,OffScreenRun offScreenRun,string folder,string markerPage,string markerEmail,byte[] byteArrayEmailImage,
 			Func<List<string>> funcFindTempCopies,InMemoryResults results)
 		{
 			CoreWebView2Environment coreWebView2Environment=await CreateEnvironmentAsync(folder);
@@ -181,18 +181,17 @@ namespace LibWebTests {
 					e.Response=coreWebView2Environment.CreateWebResourceResponse(null,404,"Not found","");//Never the network.
 				}
 			};
-			//A wiki page: its image from the wiki folder of the A to Z folder, by the file: address MarkupEdit.TranslateToXhtml gives it, the
-			//folders and the web as FormWiki allows them.
-			string folderWiki=Path.Combine(folder,"AtoZ","Wiki");
-			Directory.CreateDirectory(folderWiki);
-			string pathWikiImage=Path.Combine(folderWiki,"wiki image.png");
-			File.WriteAllBytes(pathWikiImage,GetPngBytes());
-			string bodyWiki="<p id=\"text\">"+HtmlPage.Encode(markerWiki)+"</p><img id=\"img\" src=\"file:///"+pathWikiImage.Replace("\\","/")+"\">";
-			results.IsWikiLoaded=await NavigateAndWait(odWebView2,HtmlPage.Build(bodyWiki,"Wiki",""),null,isRemoteContentAllowed:true,
-				listFoldersAllowed:new List<string> { folderWiki,WebView2PageStore.GetSharedFolder() });
-			results.WidthWikiImage=(await ReadImageWidths(odWebView2,new[] { "img" }))["img"];
-			results.TextWiki=await ReadText(odWebView2,"text");
-			results.IsWikiInMemory=IsShownFromMemory(odWebView2);
+			//A page with an image from a folder of the A to Z folder, by its file: address, that folder and the web allowed.
+			string folderPage=Path.Combine(folder,"AtoZ","EmailImages");
+			Directory.CreateDirectory(folderPage);
+			string pathPageImage=Path.Combine(folderPage,"page image.png");
+			File.WriteAllBytes(pathPageImage,GetPngBytes());
+			string bodyPage="<p id=\"text\">"+HtmlPage.Encode(markerPage)+"</p><img id=\"img\" src=\"file:///"+pathPageImage.Replace("\\","/")+"\">";
+			results.IsPageLoaded=await NavigateAndWait(odWebView2,HtmlPage.Build(bodyPage,"Page",""),null,isRemoteContentAllowed:true,
+				listFoldersAllowed:new List<string> { folderPage });
+			results.WidthPageImage=(await ReadImageWidths(odWebView2,new[] { "img" }))["img"];
+			results.TextPage=await ReadText(odWebView2,"text");
+			results.IsPageInMemory=IsShownFromMemory(odWebView2);
 			results.ListTempCopiesWhileShown.AddRange(funcFindTempCopies());
 			//A received email after Show Images: its image in the page's own folder by the name that replaced its cid: address
 			//(EmailPreviewControl.ParseAttachedImages), the web allowed, no other folder.
@@ -241,15 +240,15 @@ namespace LibWebTests {
 		}
 
 		[TestMethod]
-		public void WikiPageAndEmail_AreShownFromMemory_AndWriteNoTemporaryFile() {
+		public void PageAndEmail_AreShownFromMemory_AndWriteNoTemporaryFile() {
 			SkipWithoutRuntime();
 			string folder=TestPaths.NewTempFolder("inmemory");
 			string folderProgramTemp=Path.Combine(Path.GetTempPath(),ProgramNames.TempFolderName);
-			string markerWiki="Wiki page text "+Guid.NewGuid().ToString("N");
+			string markerPage="Page text "+Guid.NewGuid().ToString("N");
 			string markerEmail="Patient email text "+Guid.NewGuid().ToString("N");
 			byte[] byteArrayEmailImage=GetEmailImageBytes();
-			List<byte[]> listNeedles=new List<byte[]> { Encoding.UTF8.GetBytes(markerWiki),Encoding.UTF8.GetBytes(markerEmail),
-				Encoding.Unicode.GetBytes(markerWiki),Encoding.Unicode.GetBytes(markerEmail),byteArrayEmailImage };
+			List<byte[]> listNeedles=new List<byte[]> { Encoding.UTF8.GetBytes(markerPage),Encoding.UTF8.GetBytes(markerEmail),
+				Encoding.Unicode.GetBytes(markerPage),Encoding.Unicode.GetBytes(markerEmail),byteArrayEmailImage };
 			Directory.CreateDirectory(folderProgramTemp);//The program makes it whenever it needs it; the watch needs it now.
 			Dictionary<string,string> dictProgramTempBefore=ListFiles(folderProgramTemp,isRecursive:true);
 			Dictionary<string,string> dictTempBefore=ListFiles(Path.GetTempPath(),isRecursive:false);
@@ -264,7 +263,7 @@ namespace LibWebTests {
 			List<string> listProfileHolding;
 			try {
 				using FolderWatch folderWatch=new FolderWatch(folderProgramTemp,isRecursive:true);
-				offScreenRun=RunOffScreen((form,run) => RunInMemory(form,run,folder,markerWiki,markerEmail,byteArrayEmailImage,funcFindTempCopies,results));
+				offScreenRun=RunOffScreen((form,run) => RunInMemory(form,run,folder,markerPage,markerEmail,byteArrayEmailImage,funcFindTempCopies,results));
 				listCreatedProgramTemp=folderWatch.GetCreated();
 				listNewProgramTemp=GetNewFiles(dictProgramTempBefore,ListFiles(folderProgramTemp,isRecursive:true));
 				listTempCopiesAfter=funcFindTempCopies();
@@ -279,10 +278,10 @@ namespace LibWebTests {
 				+"; created in the program's temp folder (other test runs may write there): "+string.Join(" | ",listCreatedProgramTemp);
 			Console.WriteLine(details);
 			//Both pages show, with their images.
-			Assert.IsTrue(results.IsWikiLoaded,details);
-			Assert.AreEqual(markerWiki,results.TextWiki,details);
-			Assert.AreEqual(8,results.WidthWikiImage,"The wiki image loads from the wiki folder. "+details);
-			Assert.IsTrue(results.IsWikiInMemory,"The wiki page is in memory, not on disk. "+details);
+			Assert.IsTrue(results.IsPageLoaded,details);
+			Assert.AreEqual(markerPage,results.TextPage,details);
+			Assert.AreEqual(8,results.WidthPageImage,"The image loads from the allowed folder. "+details);
+			Assert.IsTrue(results.IsPageInMemory,"The page is in memory, not on disk. "+details);
 			Assert.IsTrue(results.IsEmailLoaded,details);
 			Assert.AreEqual(markerEmail,results.TextEmail,details);
 			Assert.AreEqual(9,results.WidthEmailImage,"The email's image loads from memory. "+details);

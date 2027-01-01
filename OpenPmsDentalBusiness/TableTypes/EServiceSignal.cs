@@ -53,7 +53,7 @@ namespace OpenPmsDentalBusiness {
 		[Description("Patient Portal")]
 		PatientPortal,
 		///<summary>6 - EService WebApp. The "Recall" version of Web Sched.</summary>		
-		[Description("Web Sched Recalls")]
+		[Description("Online Scheduling, Recall")]
 		WebSched,
 		///<summary>7 - EService WebApp.</summary>		
 		[Description("Web Forms")]
@@ -70,12 +70,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>12 - RESTful API from HL7.</summary>		
 		FHIR,
 		///<summary>13 - EService WebApp. The "New Patient Appointment" version of Web Sched.</summary>
-		[Description("Web Sched New Patient")]
+		[Description("Online Scheduling, New Patient")]
 		WebSchedNewPatAppt,
 		///<summary>14 - HQ only WebApp. Allows HQ to remotely modify web services.</summary>
 		HQManager,
 		///<summary>15 - Entitles this practice/clinic to all eServices. Supercedes any other repeat charges for this practice/clinic.</summary>
-		[Description("E-Services Bundle")]
+		[Description("Online Services Bundle")]
 		Bundle,
 		///<summary>16 - IntegratedTexting is the actual enum value for texting access.  This value is for the usage portion.
 		///Not used in billing, mainly used to keep technicians from manually adding the "TextUse" procedure code as a repeating charge.</summary>
@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>19 - Used by WebServiceCustomerUpdate to ask WebServiceHQ if this RegKey is eligible for OD proper version updates.</summary>		
 		SoftwareUpdate,
 		///<summary>20 - EService Web App. The "ASAP" version of Web Sched.</summary>		
-		[Description("Web Sched ASAP")]
+		[Description("Online Scheduling, ASAP")]
 		WebSchedASAP,
 		///<summary>21 - Request made to store information about unhandled exceptions</summary>		
 		[Description("Bug Submission")]
@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>25 - Monitoring app used by OD HQ.</summary>
 		Headmaster,
 		///<summary>26 - EClipboard mobile application.</summary>
-		[Description("eClipboard")]
+		[Description("Check-in Device")]
 		EClipboard,
 		///<summary>27 - Displays Help information.</summary>
 		ODHelp,

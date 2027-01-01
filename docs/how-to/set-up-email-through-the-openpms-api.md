@@ -12,6 +12,7 @@ same way and the inboxes are checked even when no one has the program open. Sett
 3. Choose how the address signs in:
    - **Password**: type it and click **Save**. The password goes to the OpenPMS API and is never shown again; beside the box the window says
      whether one is stored, or that the mail server refused it. Type a new one only to change it: an empty box keeps the stored one.
+     The window can ask for the password again when you save.
    - **Gmail (OAuth)** or **Microsoft 365**: click **Authorize...** (Gmail) or **Sign in...** (Microsoft 365). Your web browser opens the provider's sign-in page; sign in as the mailbox
      and allow access. The window then says **Signed in as** the mailbox. If the OpenPMS API asks for a device code instead, the window
      shows the code and the address to type it at. **Sign Out** ends the sign-in at the API.
@@ -49,6 +50,8 @@ address); **Copy** puts the list on the clipboard. Close it, and the list asks w
 3. Click **Import**. The OpenPMS API keeps the certificate in the practice's key store for every computer; if it replaces one the practice
    already holds, the window asks first. The file and password are not kept.
 4. Under **Trust anchor of your Direct provider**, choose your provider's anchor (a public certificate file) and click **Import...**.
+
+A Direct message is encrypted or not sent at all. When one could not be sent and you click **Send** in its window, the program asks first, because ordinary e-mail is not encrypted.
 
 See also: [the design](../specs/od-service-jobs-api.md#6-e-mail-the-inbox-checked-on-a-schedule),
 [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md).

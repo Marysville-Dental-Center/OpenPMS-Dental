@@ -106,9 +106,9 @@ namespace OpenPmsApi.Tests {
 			public void Remove(long claimNum) => _dictFacts.Remove(claimNum);
 
 			///<summary>Does not wait for the claim.</summary>
-			public void Open(long claimNum,int zoom=0) {
+			public void Open(long claimNum,int zoom=0,bool isNew=false) {
 				Claim claim=IsApi ? new Claim { ClaimNum=claimNum,PatNum=_patient.PatNum } : Claims.GetClaim(claimNum);
-				Window=new FormClaimEdit(claim,_patient,_family);
+				Window=new FormClaimEdit(claim,_patient,_family) { IsNew=isNew };
 				Window.GetLayoutManager().ZoomTest=zoom;
 				ShowAway(Window);
 			}
@@ -785,6 +785,73 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>The claim has come, and the list of providers that its filling needs does not. The window closes, asks nothing and stores nothing. A new claim, which its Cancel would delete, is not closed by itself.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void TheFillingGetsNoAnswer_TheWindowCloses_ButNotThatOfANewClaim(bool isNew) {
+			List<Exception> listSaid=new List<Exception>();
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);//in place of the rig's: a thread has one
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				claimRig.Practice!.HoldReads=holdReads;
+				claimRig.Open(_claimEditDb.ClaimNumSent,isNew:isNew);
+				using ListsAway listsAway=new ListsAway(InvalidType.Providers,nameof(Providers));
+				holdReads.Set();
+				for(int i=0;i<200 && listSaid.Count==0;i++) {
+					claimRig.Pump(100);
+				}
+				claimRig.Pump(500);
+				Assert.AreEqual(!isNew,claimRig.Window.IsDisposed,"Closed.");
+				Assert.AreEqual(isNew,WindowRig.Get<bool>(claimRig.Window,"_isFilled"));
+				Assert.AreEqual("",string.Join(", ",claimRig.TakeCalls().Where(x => !x.StartsWith("GET",StringComparison.Ordinal))));
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages),"Nobody is asked.");
+			Assert.AreEqual(503,((ApiException)listSaid[0]).Status);
+		}
+
+		///<summary>Cancel of a new claim deletes it. With the server away it stays, and the message said only that the server is away. One with a payment couldn't be left at all: Cancel was refused because of the payment,
+		///and nobody can save or zero it out then.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ANewClaim_ClosedWhileTheServerIsAway_IsSaidToStay(bool hasPayment) {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Open(hasPayment ? _claimEditDb.ClaimNumSent : _claimEditDb.ClaimNumSecond,isNew:true);
+				claimRig.WaitShown();
+				claimRig.Practice!.IsDown=true;
+				claimRig.CloseWindow();
+				claimRig.Practice.IsDown=false;
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("This new claim was not deleted. It stays in the account.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
+		///<summary>The list of referrals is not given: without an answer, or refused to this user. The box stayed empty in silence, and Save stored that there is no ordering referral.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(0)]
+		[DataRow(503)]
+		[DataRow(403)]
+		public void TheOrderingReferral_ThatCannotBeRead_StaysAsItIs(int status) {
+			long referralNum=OpenPmsDentalBusiness.Crud.ReferralCrud.Insert(new Referral { LName="Sampleton",FName="Orders" });
+			Cache.ClearCaches(InvalidType.Referral);
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				Claim claim=claimRig.FactsOf(_claimEditDb.ClaimNumSent).Claim;
+				claim.ProvOrderOverride=0;
+				claim.OrderingReferralNum=referralNum;
+				using ListsAway? listsAway=status==0 ? null : new ListsAway(status,InvalidType.Referral,nameof(Referrals));
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				StringAssert.Contains(WindowRig.Get<Control>(claimRig.Window,"textOrderingProviderOverride").Text,status==0 ? "Sampleton" : "cannot be shown now");
+				Assert.AreEqual(referralNum,WindowRig.Get<Referral>(claimRig.Window,"_referralOrdering").ReferralNum);
+				Assert.IsTrue(WindowRig.Get<Control>(claimRig.Window,"butSave").Enabled);
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void TheClaimIsGone_IsSaid_AndTheWindowCloses() {
@@ -895,12 +962,14 @@ namespace OpenPmsApi.Tests {
 		public void SaveRightAfterThePaymentOfTheWindow_IsNotTakenForSomebodyElses() {
 			WindowRig.Run(() => {
 				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
 				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
-				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent }));
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => call.IfMatch==claimEditFacts.ETag
+					? FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent })
+					: FakeClaimsApi.Problem(412,"precondition_failed","The claim was changed",null,null,null));
 				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
 				try {
 					claimRig.Show(_claimEditDb.ClaimNumSent);
-					ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
 					claimEditFacts.ClaimProcs[0].InsPayAmt+=10;
 					claimEditFacts.ClaimProcs[0].SecDateTEdit=claimEditFacts.ClaimProcs[0].SecDateTEdit.AddMinutes(1);
 					claimEditFacts.ETag="\"after\"";
@@ -916,13 +985,544 @@ namespace OpenPmsApi.Tests {
 					}
 					Assert.IsTrue(isSaved,errorText);
 					Assert.AreEqual("\"after\"",claimRig.Kit.Server.Claims.Calls.Last(x => x.OperationId=="saveClaimEdit").IfMatch);
-					//Somebody else's change is still found.
+					//Somebody else's payment is still found: it changes the claim's version too, and the claim that the first save brought goes no more.
 					claimEditFacts.ClaimProcs[0].SecDateTEdit=claimEditFacts.ClaimProcs[0].SecDateTEdit.AddMinutes(1);
+					claimEditFacts.ETag="\"later\"";
 					using(claimRig.Screen.BeginSaves(isAsShown:true)) {
 						Assert.IsFalse(ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out _,out _,claimSeen:new ClaimSeen(claim),claimRowsKnown:claimRowsKnown));
 					}
+					Assert.IsTrue(claimRowsKnown.IsSaveRefused,"For its rows.");
 				}
 				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
+		///<summary>The API deletes a preauthorization's EOBs with the claim, once nothing refuses it. The program deleted them first: when the claim was refused then, for example since a payment came, they were gone.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void DeleteOfAPreauthorization_LeavesItsEobsToTheApi(bool isRefused) {
+			List<string> listMessages=new List<string>();
+			List<string> listDeletes=new List<string>();
+			long eobAttachNum=0;
+			long groupPermNum=0;
+			bool isWindowOpen=false;
+			//The questions of Delete.
+			bool PressOk(Form form) {
+				IEnumerable<Control> ListAll(Control control) => control.Controls.Cast<Control>().SelectMany(x => ListAll(x).Prepend(x));
+				System.Windows.Forms.Button? button=ListAll(form).OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text.Replace("&","")=="OK");
+				if(button==null) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => button.PerformClick()));
+				return true;
+			}
+			try {
+				listMessages=WindowRig.Run(() => {
+					using ClaimRig claimRig=new ClaimRig(isApi:true);
+					groupPermNum=OpenPmsDentalBusiness.Crud.GroupPermissionCrud.Insert(new GroupPermission { UserGroupNum=Security.CurUser.GetGroups()[0].UserGroupNum,PermType=EnumPermType.ImageDelete });
+					Cache.Refresh(InvalidType.Security);
+					eobAttachNum=OpenPmsDentalBusiness.Crud.EobAttachCrud.Insert(new EobAttach { ClaimNumPreAuth=_claimEditDb.ClaimNumPreAuth,FileName="Example_1.pdf",DateTCreated=DateTime.Today });
+					ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumPreAuth);
+					FakeClaimsApi fakeClaimsApi=claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+					fakeClaimsApi.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumPreAuth }));
+					fakeClaimsApi.Answer("getClaim",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumPreAuth },claimEditFacts.ETag));
+					fakeClaimsApi.Answer("deleteClaimWithProcedures",call => {
+						lock(listDeletes) {
+							listDeletes.Add("claim");
+						}
+						return isRefused ? FakeClaimsApi.Problem(409,"claim_delete_refused","The claim cannot be deleted",null,"You cannot delete this claim while any insurance checks are attached.")
+							: new FakeAnswer { Status=204,Body="" };
+					});
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=claimRig.Kit.Server.FuncRaw;
+					claimRig.Kit.Server.FuncRaw=x => {
+						if(x.PathAndQuery.StartsWith("/api/v1/claims/ToSend",StringComparison.Ordinal)) {//the window's save looks whether it waits to be sent
+							return new FakeRawAnswer { Status=200,DictHeaders={ ["Openpms-As-Of"]="s1."+claimRig.Practice!.Num.ToString(CultureInfo.InvariantCulture) },Body=System.Text.Encoding.UTF8.GetBytes("{\"Items\":[]}") };
+						}
+						if(!x.PathAndQuery.StartsWith("/api/v1/eobattaches/",StringComparison.Ordinal)) {
+							return funcRaw?.Invoke(x);
+						}
+						if(x.Method=="DELETE") {
+							lock(listDeletes) {
+								listDeletes.Add("EOB");
+							}
+							return new FakeRawAnswer { Status=204,Body=Array.Empty<byte>() };
+						}
+						return new FakeRawAnswer { Status=200,DictHeaders={ ["ETag"]="\"eob\"" },Body=System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["EobAttachNum"]=eobAttachNum,["ClaimNumPreAuth"]=_claimEditDb.ClaimNumPreAuth }.ToJsonString()) };
+					};
+					ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+					Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims || x==ApiArea.Images;
+					try {
+						Assert.IsTrue(ClaimL.TryDeletePreAuthEobs(claimEditFacts.Claim),"Send Claims' Delete goes on after the question, and leaves them too.");
+						claimRig.Show(_claimEditDb.ClaimNumPreAuth);
+						WindowRig.Call(claimRig.Window,"butDelete_Click");
+						isWindowOpen=claimRig.Window.Visible;
+						if(isWindowOpen) {
+							claimRig.CloseWindow();
+						}
+					}
+					finally {
+						ApiClaims.FuncGetSessionOverride=null;
+						ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					}
+				},PressOk);
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				DataCore.NonQ("DELETE FROM eobattach WHERE EobAttachNum="+eobAttachNum.ToString(CultureInfo.InvariantCulture));
+				DataCore.NonQ("DELETE FROM grouppermission WHERE GroupPermNum="+groupPermNum.ToString(CultureInfo.InvariantCulture));
+				Cache.Refresh(InvalidType.Security);
+			}
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,"EOBs attached to this preauthorization: 1");
+			Assert.AreEqual("claim",string.Join(", ",listDeletes),"The API's delete of the claim takes them. Said: "+messages);
+			Assert.AreEqual(isRefused,isWindowOpen,messages);
+			Assert.AreEqual(isRefused,messages.Contains("any insurance checks are attached",StringComparison.Ordinal),messages);
+		}
+
+		#region A payment and the claim in one go
+		///<summary>What Save sent for the claim, what was said, and what stands in the note's box afterwards. change: what somebody else does between the payment and the claim's own save, "" for nothing; "place": the
+		///claim's place of service was changed in the window, and the API refuses it; "lost": the payment gets no answer and is not sent again, and the claim is deleted before the next Save.</summary>
+		private static (List<string> listSaves,List<string> listMessages,int countPayments,string note) PayAndSave(string way,bool isClaimBroughtByPayment,string change) {
+			List<string> listSaves=new List<string>();
+			int countPayments=0;
+			string note="";
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+				claimEditFacts.Claim.ClaimStatus="S";
+				claimEditFacts.Claim.DateReceived=DateTime.MinValue;
+				claimEditFacts.Claim.ClaimNote="";
+				FakeClaimsApi fakeClaimsApi=claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.Answer("receiveClaimPayment",call => {
+					countPayments++;
+					if(change=="lost") {
+						return FakeClaimsApi.Problem(500,"internal_error","Something went wrong",null,null,null);
+					}
+					JsonArray jsonArray=call.BodyJson!["Procedures"]!.AsArray();
+					foreach(ClaimProc claimProc in claimEditFacts.ClaimProcs.FindAll(x => x.Status==ClaimProcStatus.NotReceived)) {
+						claimProc.Status=ClaimProcStatus.Received;
+						claimProc.InsPayAmt=(double)(jsonArray.FirstOrDefault(x => x!["ClaimProcNum"]!.GetValue<long>()==claimProc.ClaimProcNum)?["InsPayAmt"]?.GetValue<decimal>()??0);
+						claimProc.DateCP=DateTime.Today;
+						claimProc.SecDateTEdit=claimProc.SecDateTEdit.AddMinutes(1);
+					}
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.ClaimStatus="R";
+					claimEditFacts.Claim.DateReceived=DateTime.Today;
+					claimEditFacts.ETag="\"paid\"";
+					claimRig.Practice!.Change();
+					return FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent });
+				});
+				fakeClaimsApi.Answer("saveClaimEdit",call => {
+					if(!call.Path.Contains(_claimEditDb.ClaimNumSent.ToString(CultureInfo.InvariantCulture),StringComparison.Ordinal)) {
+						return FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim());//the next insurance's
+					}
+					listSaves.Add(call.IfMatch+" "+call.Body);
+					if(change=="deleted" || change=="lost") {
+						claimRig.Remove(_claimEditDb.ClaimNumSent);
+						claimRig.Practice!.Change();
+						return FakeClaimsApi.Problem(404,"not_found","Not found",null,null,null);
+					}
+					if(change!="" && listSaves.Count==1) {
+						if(change=="note") {
+							claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+							claimEditFacts.Claim.ClaimNote="Somebody else's";
+						}
+						else {
+							claimEditFacts.ClaimProcs[0].InsPayAmt+=10;
+							claimEditFacts.ClaimProcs[0].SecDateTEdit=claimEditFacts.ClaimProcs[0].SecDateTEdit.AddMinutes(1);
+						}
+						claimEditFacts.ETag="\"theirs\"";
+						claimRig.Practice!.Change();
+					}
+					return call.IfMatch==claimEditFacts.ETag ? FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent })
+						: FakeClaimsApi.Problem(412,"precondition_failed","The claim was changed",null,null,null);
+				});
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims || (change=="place" && x==ApiArea.Procedures);
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=claimRig.Kit.Server.FuncRaw;
+				if(change=="place") {
+					claimRig.Kit.Server.FuncRaw=x => countPayments>0 && x.PathAndQuery.Contains("/procedurelogs/",StringComparison.Ordinal)//the change, and the procedures that it looks at first
+						? new FakeRawAnswer { Status=403,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["status"]=403,["code"]="permission_denied",
+							["title"]="Not authorized",["detail"]="Not authorized for: Claim Sent Edit" }.ToJsonString()) }
+						: funcRaw?.Invoke(x);
+				}
+				Func<string,RecordedRequest,string,string?>? funcScreen=claimRig.Kit.Server.FuncScreen;
+				claimRig.Kit.Server.FuncScreen=(header,recordedRequest,answer) => isClaimBroughtByPayment ? funcScreen!(header,recordedRequest,answer) : null;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					Control textNote=WindowRig.Get<Control>(claimRig.Window,"textNote");
+					if(way=="typed") {
+						typeof(FormClaimEdit).GetMethod("PayInPlace_StageReceiving",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null);
+						typeof(FormClaimEdit).GetMethod("PayInPlace_RefreshRowTexts",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,new object[] { -1,-1 });
+					}
+					else {
+						WindowRig.Call(claimRig.Window,"butPayProc_Click");
+					}
+					textNote.Text="Typed before Save";
+					if(change=="place") {
+						OpenPmsDental.UI.ComboBox comboPlaceService=WindowRig.Get<OpenPmsDental.UI.ComboBox>(claimRig.Window,"comboPlaceService");
+						comboPlaceService.SelectedIndex=(int)(comboPlaceService.SelectedIndex==(int)OpenPmsDentalBusiness.PlaceOfService.PatientsHome ? OpenPmsDentalBusiness.PlaceOfService.Office : OpenPmsDentalBusiness.PlaceOfService.PatientsHome);
+					}
+					WindowRig.Call(claimRig.Window,"butSave_Click");//in one go: what the payment brought is not drawn yet
+					if(change=="lost") {
+						typeof(FormClaimEdit).GetMethod("PayInPlace_Discard",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null);
+						typeof(FormClaimEdit).GetField("_isOkSave",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(claimRig.Window,true);
+						typeof(FormClaimEdit).GetMethod("UpdateClaim",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null);//Save, without its questions
+					}
+					note=claimRig.Window.IsDisposed ? "" : textNote.Text;
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+				}
+			},form => {
+				if(!(form is FormClaimPayTotal)) {
+					return false;
+				}
+				WindowRig.Call(form,"butSave_Click");
+				return form.DialogResult==DialogResult.OK;
+			});
+			return (listSaves,listMessages,countPayments,note);
+		}
+
+		///<summary>The payment that Save stores first, or one entered just before, makes the claim Received with today's date. The claim's own save took that for somebody else's change ("the program changed this too: Claim
+		///Status, Date Received"), said that nothing was saved, and the note typed beside it was lost. With and without the claim in the payment's answer.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow("typed",true)]
+		[DataRow("typed",false)]
+		[DataRow("By Procedure",true)]
+		[DataRow("By Procedure",false)]
+		public void APaymentAndTheClaim_SavedInOneGo_AreBothSaved(string way,bool isClaimBroughtByPayment) {
+			(List<string> listSaves,List<string> listMessages,int countPayments,string note)=PayAndSave(way,isClaimBroughtByPayment,"");
+			string messages=string.Join(" | ",listMessages);
+			Assert.IsFalse(messages.Contains("the program changed this too",StringComparison.Ordinal) || messages.Contains("othing was saved",StringComparison.Ordinal),messages);
+			Assert.AreEqual(1,countPayments,messages);
+			Assert.AreEqual(1,listSaves.Count,messages);
+			StringAssert.StartsWith(listSaves[0],"\"paid\" ","With the version that the payment left.");
+			JsonNode jsonNodeClaim=JsonNode.Parse(listSaves[0].Substring(listSaves[0].IndexOf(' ',StringComparison.Ordinal)))!["Claim"]!;
+			Assert.AreEqual("Typed before Save",(string?)jsonNodeClaim["ClaimNote"]);
+			Assert.AreEqual("R",(string?)jsonNodeClaim["ClaimStatus"]);
+			StringAssert.StartsWith((string?)jsonNodeClaim["DateReceived"],DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+		}
+
+		///<summary>Somebody else writes the claim's note, or enters a payment, between the window's payment and its own save: nothing of theirs is written over, and it is said that the payment is saved and the rest is not.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow("note","The payment that you typed is saved. The rest of the claim is not: while this window was open, the program changed this too: Claim Note.")]
+		[DataRow("payment","The payment that you typed is saved. The rest of the claim is not: it was changed after this window read it, for example by another payment that arrived.")]
+		public void APaymentAndTheClaim_AndSomebodyElseBetween_IsRefused_AndThePaymentIsSaidToBeSaved(string change,string text) {
+			(List<string> listSaves,List<string> listMessages,int countPayments,string note)=PayAndSave("typed",isClaimBroughtByPayment:true,change);
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,text);
+			Assert.IsFalse(messages.Contains("othing was saved",StringComparison.Ordinal),messages);
+			Assert.AreEqual(1,countPayments,messages);
+			Assert.AreEqual(1,listSaves.Count,"Refused by its version, and not sent again: "+messages);
+			Assert.AreEqual("Typed before Save",note,"It stays to be copied.");
+		}
+
+		///<summary>The claim is deleted between the payment and the claim's own save: "Nothing was saved" sent staff to enter the payment once more. Entered with By Procedure just before, too.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow("typed")]
+		[DataRow("By Procedure")]
+		public void APayment_AndTheClaimDeletedAfterIt_IsSaidToHaveBeenSaved(string way) {
+			(List<string> _,List<string> listMessages,int countPayments,string _)=PayAndSave(way,isClaimBroughtByPayment:true,"deleted");
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual(1,countPayments,messages);
+			StringAssert.Contains(messages,"Somebody else deleted this claim while this window was open. A payment that you entered here had been saved before that");
+			Assert.IsFalse(messages.Contains("othing was saved",StringComparison.Ordinal),messages);
+		}
+
+		///<summary>Nobody knows whether the payment was saved: neither that it was, nor "Nothing was saved".</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APaymentWithoutAnAnswer_AndTheClaimDeletedAfterIt_IsSaidToBeUnknown() {
+			(List<string> _,List<string> listMessages,int countPayments,string _)=PayAndSave("typed",isClaimBroughtByPayment:true,"lost");
+			string messages=string.Join(" | ",listMessages);
+			Assert.IsTrue(countPayments>0,messages);
+			StringAssert.Contains(messages,"It isn't known whether the payment that you entered here was saved before that");
+			Assert.IsFalse(messages.Contains("Nothing was saved, and the window closes",StringComparison.Ordinal),messages);
+		}
+
+		///<summary>By Total whose total row was deleted in its own window receives the procedures and is no payment; an entry with a row is one.</summary>
+		[TestMethod]
+		public void OnlyAnEntryWithRows_CountsAsAPaymentOfTheWindow() {
+			Assert.AreEqual(0,ClaimsPaymentRouted.MakeByTotalWithoutTotalRow().Procedures?.Count??0);
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs").Replace("\r\n","\n");
+			StringAssert.Contains(source,"if(claimPaymentEntry.Procedures?.Count>0) {");
+			Assert.AreEqual(2,source.Split("_countPayStored").Length-1,"Counted there alone, and asked once.");
+		}
+
+		///<summary>The place of service goes before the claim. Refused, the claim is not saved, but the payment is, which nobody was told.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APayment_AndThePlaceOfServiceRefusedAfterIt_IsSaidToBeSaved() {
+			(List<string> listSaves,List<string> listMessages,int countPayments,string note)=PayAndSave("typed",isClaimBroughtByPayment:true,"place");
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual(1,countPayments,messages);
+			Assert.AreEqual(0,listSaves.Count,messages);
+			StringAssert.Contains(messages,"The payment that you typed is saved. This is about the rest of the claim:\r\nNot authorized");//for which right depends on what is asked first
+			Assert.AreEqual("Typed before Save",note,"The window stays open.");
+		}
+
+		///<summary>What is kept for a save can be older than the window's own last write. A refusal never rests on it: the claim is read first.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARefusal_NeverRestsOnTheClaimAsItWasKept() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+				claimEditFacts.Claim.ClaimStatus="S";
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent }));
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					Claim claimBefore=claimEditFacts.Claim;
+					ClaimSeen claimSeen=new ClaimSeen(claimBefore);
+					Claim claimPaid=claimBefore.Copy();
+					claimPaid.ClaimStatus="R";
+					claimSeen.BeforeOwnWrite(claimBefore);
+					claimSeen.AfterOwnWrite(claimPaid);
+					claimEditFacts.Claim=claimPaid;
+					claimEditFacts.ETag="\"paid\"";
+					claimRig.Practice!.Change();
+					bool isSaved;
+					string errorText;
+					using(claimRig.Screen.BeginSaves(isAsShown:true)) {
+						isSaved=ClaimsEditRouted.SaveClaim(claimPaid.Copy(),null,null,null,null,x => null,out errorText,out _,claimSeen:claimSeen);
+					}
+					Assert.IsTrue(isSaved,errorText);
+					Assert.AreEqual("\"paid\"",claimRig.Kit.Server.Claims.Calls.Last(x => x.OperationId=="saveClaimEdit").IfMatch);
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+		///<summary>Two imports, one after the other, while the claim is open: the first is on the screen, the second is found by the version. The number of the first counted as typed here, and the save was refused.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TwoImportsMeanwhile_TheSecondOneIsKept_AndTheSaveGoes() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+				claimEditFacts.Claim.OrigRefNum="";
+				List<string> listVersions=new List<string>();
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => {
+					listVersions.Add(call.IfMatch);
+					return call.IfMatch==claimEditFacts.ETag ? FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent })
+						: FakeClaimsApi.Problem(412,"precondition_failed","The claim was changed",null,null,null);
+				});
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				void Import(string origRefNum) {
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.OrigRefNum=origRefNum;
+					claimEditFacts.ETag="\""+origRefNum+"\"";
+					claimRig.Practice!.Change();
+				}
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					Claim claim=claimEditFacts.Claim.Copy();
+					ClaimSeen claimSeen=new ClaimSeen(claim);
+					Import("SYN-A");
+					claimRig.Screen.Ask(isAnew:true);
+					claimRig.WaitUntil(() => claimRig.Screen.Shown?.Claim.OrigRefNum=="SYN-A","the first import on the screen");
+					Import("SYN-B");//and nobody tells the window
+					bool isSaved;
+					string errorText;
+					using(claimRig.Screen.BeginSaves(isAsShown:true)) {
+						isSaved=ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out errorText,out _,claimSeen:claimSeen);
+					}
+					Assert.IsTrue(isSaved,errorText);
+					Assert.AreEqual("\"SYN-A\" \"SYN-B\"",string.Join(" ",listVersions));
+					Assert.AreEqual("SYN-B",claim.OrigRefNum);
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
+		///<summary>The same through the window's own save, which took the number over before the comparison. And after a Preview the window has read the number while the box is still empty: the empty box is nobody's
+		///change, and is never written over the number.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AnImportsNumber_IsKeptByTheWindowsSave_AndShownAfterIt(bool isReadAgainBefore) {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+				claimEditFacts.Claim.OrigRefNum="";
+				List<string> listSent=new List<string>();
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => {
+					listSent.Add(JsonNode.Parse(call.Body)!["OrigRefNum"]!.GetValue<string>());
+					return call.IfMatch==claimEditFacts.ETag ? FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent })
+						: FakeClaimsApi.Problem(412,"precondition_failed","The claim was changed",null,null,null);
+				});
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+				void Import(string origRefNum) {
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.OrigRefNum=origRefNum;
+					claimEditFacts.ETag="\""+origRefNum+"\"";
+					claimRig.Practice!.Change();
+				}
+				object? Invoke(string method) {
+					return typeof(FormClaimEdit).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null);
+				}
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					TextBox textBox=WindowRig.Get<TextBox>(claimRig.Window,"textOrigRefNum");
+					Import("SYN-A");
+					claimRig.Screen.Ask(isAnew:true);
+					claimRig.WaitUntil(() => claimRig.Screen.Shown?.Claim.OrigRefNum=="SYN-A","the first import on the screen");
+					if(isReadAgainBefore) {
+						Assert.IsTrue((bool)Invoke("RefreshClaimAndRows")!);
+					}
+					else {
+						Import("SYN-B");//and nobody tells the window
+					}
+					Assert.AreEqual("",textBox.Text);
+					typeof(FormClaimEdit).GetField("_isOkSave",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(claimRig.Window,true);
+					Assert.IsNotNull(Invoke("UpdateClaim"),"Not refused.");
+					string origRefNumLast=isReadAgainBefore ? "SYN-A" : "SYN-B";
+					Assert.AreEqual(origRefNumLast,listSent.Last());
+					Assert.AreEqual(origRefNumLast,textBox.Text);
+					//Cleared by a person who saw it: that is saved
+					textBox.Text="";
+					Assert.IsNotNull(Invoke("UpdateClaim"),"Not refused.");
+					Assert.AreEqual("",listSent.Last());
+				}
+				finally {
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
+		///<summary>The save went and its answer was lost; the person types on in the same box. What stands there now is their own.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASaveWithoutAnAnswer_ThatWent_IsNotTakenForSomebodyElses() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				bool isAnswerLost=true;
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => {
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.ClaimNote=JsonNode.Parse(call.Body)!["Claim"]!["ClaimNote"]!.GetValue<string>();
+					claimRig.Practice!.Change();
+					return isAnswerLost ? FakeClaimsApi.Problem(500,"internal_error","Something went wrong",null,null,null)
+						: FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent });
+				});
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					Claim claim=claimEditFacts.Claim.Copy();
+					ClaimSeen claimSeen=new ClaimSeen(claim);
+					claim.ClaimNote="first words";
+					Assert.IsFalse(ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out _,out _,claimSeen:claimSeen));
+					isAnswerLost=false;
+					claim.ClaimNote="first words, and more";
+					Assert.IsTrue(ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out string errorText,out _,claimSeen:claimSeen),errorText);
+					Assert.AreEqual("first words, and more",claimEditFacts.Claim.ClaimNote);
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+		#endregion A payment and the claim in one go
+
+		///<summary>Print and Send save the claim first, and what that save brought was taken for the claim as it is after the print or the send. The server can have received it meanwhile, as no payment: then the question
+		///about the next insurance's claim did not come, and the window behind the preview showed the old status. With nothing written since the save, the claim is not asked for again (CLICKS).</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow("print")]
+		[DataRow("send")]
+		[DataRow("print from the preview")]
+		[DataRow("")]
+		public void AfterAPrintOrASend_TheClaimIsTakenAsItIsThen(string way) {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+				claimEditFacts.Claim.ClaimStatus="W";
+				claimEditFacts.Claim.InsPayAmt=0;
+				claimEditFacts.ClaimProcs.ForEach(x => {
+					x.Status=ClaimProcStatus.NotReceived;
+					x.InsPayAmt=0;
+				});
+				FakeAnswer Receive(object answer) {
+					claimEditFacts.Claim=claimEditFacts.Claim.Copy();
+					claimEditFacts.Claim.ClaimStatus="R";
+					claimEditFacts.Claim.DateReceived=DateTime.Today;
+					claimEditFacts.ClaimProcs.ForEach(x => {
+						x.Status=ClaimProcStatus.Received;
+						x.DateCP=DateTime.Today;
+						x.SecDateTEdit=x.SecDateTEdit.AddMinutes(1);
+					});
+					claimEditFacts.ETag="\"received\"";
+					claimRig.Practice!.Change();
+					return FakeClaimsApi.Json(200,answer);
+				}
+				FakeClaimsApi fakeClaimsApi=claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("saveClaimEdit",new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent });
+				fakeClaimsApi.Answer("markClaimsPrinted",call => Receive(new { }));
+				fakeClaimsApi.Answer("sendClaims",call => Receive(new ClaimSendResult { BatchNumber=1,Claims=new List<OpenPmsDentalBusiness.Api.Claim> { new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent } } }));
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+				ClaimsSendRouted.FuncReadClaimWithProcsOverride=x => (claimEditFacts.Claim.Copy(),claimEditFacts.ClaimProcs.ToList());
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					object? Invoke(string method,params object?[] arrayArgs) {
+						return typeof(FormClaimEdit).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,arrayArgs);
+					}
+					Claim claim=claimEditFacts.Claim.Copy();
+					ClaimRowsKnown claimRowsKnown=WindowRig.Get<ClaimRowsKnown>(claimRig.Window,"_claimRowsKnown");
+					string errorText="";
+					Assert.IsTrue((bool)Invoke("OwnRowsWrite",(Func<bool>)(() => ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out errorText,out _,claimSeen:new ClaimSeen(claim),claimRowsKnown:claimRowsKnown)),
+						null)!,errorText);
+					if(way=="send") {
+						ApiClaims.SendClaims(new List<long> { _claimEditDb.ClaimNumSent },x => null);
+					}
+					else if(way!="") {
+						Assert.IsTrue(new ClaimPrintJob().Mark(_claimEditDb.ClaimNumSent,"W",claim.PatNum));
+					}
+					claimRig.TakeCalls();
+					if(way=="print from the preview") {
+						Assert.IsTrue((bool)Invoke("RefreshClaimAndRows")!);
+						Assert.AreEqual("R",WindowRig.Get<Claim>(claimRig.Window,"_claim").ClaimStatus);
+						return;
+					}
+					if(way!="") {
+						Assert.IsTrue((bool)Invoke("ReceiveAsNoPaymentIfNeeded")!,"What follows a received claim is asked.");
+						return;
+					}
+					Assert.AreEqual("W",((Claim)Invoke("GetClaimAfterSave")!).ClaimStatus);
+					Assert.AreEqual(0,claimRig.TakeCalls().Count,"Save is no slower.");
+				}
+				finally {
+					ClaimsSendRouted.FuncReadClaimWithProcsOverride=null;
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
 					ApiClaims.FuncGetSessionOverride=null;
 				}
 			});

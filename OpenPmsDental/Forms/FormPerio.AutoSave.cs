@@ -176,7 +176,8 @@ namespace OpenPmsDental {
 			catch(ApiException ex) {//MA-ROUTE-CHART
 				if(typedTextOwner.IsGone) {
 					if(IsNoteTyped()) {//else told already, as the window was closed under the question
-						typedTextOwner.Tell(Lan.g(this,"This note was not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf()+":\r\n\r\n"+perioExam.Note);
+						string heading=PatientNoteL.GetHeading(ex,Lan.g(this,"This note was not saved:"),Lan.g(this,"This note may have been saved, or not. Look there before you enter it again."));
+						typedTextOwner.Tell((heading+" "+SetupListsL.GetText(ex)).Trim()+"\r\n\r\n"+GetExamOf()+":\r\n\r\n"+perioExam.Note);
 						_noteFilled=perioExam.Note;
 					}
 					return true;
@@ -207,7 +208,9 @@ namespace OpenPmsDental {
 				contrPerio.AutoSaveCurExam(_perioExam,isNewExamAllowed:true);
 			}
 			catch(ApiException ex) {
-				PatientNoteL.Tell(Lan.g(this,"The last readings of this exam were not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf());
+				string heading=PatientNoteL.GetHeading(ex,Lan.g(this,"The last readings of this exam were not saved:"),
+					Lan.g(this,"The last readings of this exam may have been saved, or not. Look at the exam before you enter them again."));
+				PatientNoteL.Tell((heading+" "+SetupListsL.GetText(ex)).Trim()+"\r\n\r\n"+GetExamOf());
 			}
 		}
 

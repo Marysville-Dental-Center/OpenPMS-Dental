@@ -52,7 +52,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPatientRaceEthnicity_Load(object sender,EventArgs e) {
-			FillRaceData();
+			try {
+				FillRaceData();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {//without the codes there are no lists, and Save ended the program, with what was typed in Edit Patient Information
+				SetupListsL.Tell(Lang.g("ScreenLoad","This could not be read. Please try again."));
+				IsDialogOK=false;
+				return;
+			}
 			FillGrid(gridRace,_listCdcrecsRacePat);
 			FillGrid(gridEthnicity,_listCdcrecsEthnicityPat);
 			FillTree(treeRaces,_listCdcrecsRaceAll);

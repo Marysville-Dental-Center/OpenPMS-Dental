@@ -49,7 +49,7 @@ namespace SpeechReaderTests {
 			contrPerio.ListPerioMeasures=skipped.SelectMany(x => new[] { 1L,2L }.Select(y => new PerioMeasure { PerioExamNum=y,IntTooth=x,
 				SequenceType=PerioSequenceType.SkipTooth,ToothValue=1 })).ToList();
 			SelectExam(contrPerio,0);
-			return new ContrPerio.VoiceChart(contrPerio) { ActionSaveSkipped=(x,y) => { } };
+			return new ContrPerio.VoiceChart(contrPerio) { FuncSaveSkipped=(x,y,z) => y };
 		}
 
 		///<summary>As the window does when another exam is clicked, without saving.</summary>

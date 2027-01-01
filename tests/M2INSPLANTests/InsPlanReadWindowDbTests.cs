@@ -163,6 +163,7 @@ namespace M2INSPLANTests {
 				kit.Lists.CountAnswersToLose=10;//the transport's own tries too
 				PressSave(formInsPlan);
 				Assert.AreEqual((DialogResult.None,1,"200"),(formInsPlan.DialogResult,listShown.Count,GetGroupNumStored(kit)));
+				StringAssert.Contains(listShown[0],"Press Save again","Staff know what to do.");
 				string key=GetKeys(kit).Distinct().Single();
 				string body=kit.GetBody();
 				kit.Lists.CountAnswersToLose=0;
@@ -172,6 +173,41 @@ namespace M2INSPLANTests {
 				Assert.AreEqual((key,body,1),(GetKeys(kit).Single(),kit.GetBody(),listShown.Count));
 				kit.AssertRequests("POST /insplans/Save");
 			});
+		}
+
+		///<summary>A plan that is changed for everybody on it can take minutes. The window's thread was held for them, and gave up after 30 seconds. The progress window stands meanwhile, and a question of the API comes on
+		///the window's thread.</summary>
+		[TestMethod]
+		public void Save_ForAllSubscribers_WaitsBesideTheWindow() {
+			int threadIdAsked=0;
+			InsuranceL.FuncAskOverride=text => {
+				threadIdAsked=Environment.CurrentManagedThreadId;
+				return true;
+			};
+			try {
+				RunWindow(kit => kit.Lists.Serve(ApiOperations.SaveInsPlanEdit,call => {
+					Thread.Sleep(1500);
+					return new JsonObject { ["Edit"]=MakeEdit(_carrierNum),["Warnings"]=new JsonArray() };
+				},call => EDIT),(kit,formInsPlan,listShown) => {
+					bool isProgressShown=false;
+					using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=20 };
+					timer.Tick+=(sender,e) => isProgressShown|=Application.OpenForms.Cast<Form>().Any(x => x.Visible && x.Text=="Progress");
+					timer.Start();
+					Get<RadioButton>(formInsPlan,"radioChangeAll").Checked=true;
+					Get<Control>(formInsPlan,"textGroupNum").Text="200";
+					kit.Lists.RefusalNext=InsuranceKit.Question("blue_book_deleted","The rows of the Blue Book are deleted. Continue?");
+					PressSave(formInsPlan);
+					Assert.AreEqual(DialogResult.OK,formInsPlan.DialogResult,string.Join("/",listShown));
+					Assert.IsTrue(isProgressShown,"The window's thread goes on.");
+					Assert.AreEqual(Environment.CurrentManagedThreadId,threadIdAsked);
+					JsonObject body=JsonNode.Parse(kit.GetBody())!.AsObject();
+					Assert.IsTrue((bool)body["ForAll"]!);
+					Assert.AreEqual("Yes",(string?)body["Answers"]!["blue_book_deleted"]);
+				});
+			}
+			finally {
+				InsuranceL.FuncAskOverride=null;
+			}
 		}
 
 		///<summary>What was changed after the first Save is not in it: that one stands, and it is said.</summary>
@@ -320,8 +356,20 @@ namespace M2INSPLANTests {
 			RunWindow(kit => kit.Lists.Documents[EDIT]=MakeEdit(0),(kit,formInsPlan,listShown) => {
 				Assert.AreEqual("",GetText(formInsPlan,"textCarrier"));
 				kit.TakeRequests();
+				List<string> listMessages=new List<string>();
+				using System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=50 };
+				timer.Tick+=(sender,e) => {
+					foreach(Form form in Application.OpenForms.Cast<Form>().Where(x => x.Modal && x.Visible).ToList()) {
+						listMessages.Add(string.Join(" ",form.Controls.Cast<Control>().Select(x => x.Text)));
+						form.Close();
+					}
+				};
+				timer.Start();
 				typeof(FormInsPlan).GetMethod("butLabel_Click",INSTANCE)!.Invoke(formInsPlan,new object[] { formInsPlan,EventArgs.Empty });
-				Assert.AreEqual("There is no carrier to print a label for.",listShown.Single());
+				timer.Stop();
+				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"Please enter a carrier first.");
+				Assert.AreEqual("",string.Join(" | ",listShown));
 				kit.AssertRequests();
 			});
 		}

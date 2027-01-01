@@ -58,7 +58,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TextHieServed="The OpenPMS API writes the CCDs into this shared folder every 5 minutes for an hour from the time shown.";
 		public const string TextHieNotServed="This OpenPMS API does not export CCDs yet: nothing is exported until it does.";
 		public const string TextHieReading="Reading the OpenPMS API's HIE export...";
-		public const string TextNoAddress="This computer has no OpenPMS API address to show its last run.";
 		public const string TextNotReached="The OpenPMS API could not be reached to show its last run.";
 		public const string TextLastRunInSetup="Workflow Setup shows its last run.";
 		public const string TextJobPaused="The job is paused in Workflow Setup.";
@@ -73,9 +72,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		#region Preferences
-		///<summary>The Claim Snapshot group's line. isEnabled: ClaimSnapshotEnabled; hasAddress: this computer has an API address; dataJobsRead: what Read
+		///<summary>The Claim Snapshot group's line. isEnabled: ClaimSnapshotEnabled; dataJobsRead: what Read
 		///found (null: not read yet). The API is asked about only with the trigger Service, the one it serves.</summary>
-		public static string GetClaimSnapshotText(bool isEnabled,ClaimSnapshotTrigger claimSnapshotTrigger,bool hasAddress,DataJobsRead? dataJobsRead) {
+		public static string GetClaimSnapshotText(bool isEnabled,ClaimSnapshotTrigger claimSnapshotTrigger,DataJobsRead? dataJobsRead) {
 			if(!isEnabled) {
 				return TextSnapshotsOff;
 			}
@@ -84,9 +83,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return TextSnapshotsClaimCreate;
 				case ClaimSnapshotTrigger.InsPayment:
 					return TextSnapshotsInsPayment;
-			}
-			if(!hasAddress) {
-				return TextSnapshotsServed+" "+TextNoAddress;
 			}
 			if(dataJobsRead==null) {
 				return TextSnapshotsReading;
@@ -104,12 +100,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		#region HIE Setup
 		///<summary>HIE Setup's line for the setting shown. isEnabled: its Enabled box; hieClinicNum: the saved setting's key (0: not saved yet).</summary>
-		public static string GetHieText(bool isEnabled,long hieClinicNum,bool hasAddress,DataJobsRead? dataJobsRead) {
+		public static string GetHieText(bool isEnabled,long hieClinicNum,DataJobsRead? dataJobsRead) {
 			if(!isEnabled) {
 				return TextHieOff;
-			}
-			if(!hasAddress) {
-				return TextHieServed+" "+TextNoAddress;
 			}
 			if(dataJobsRead==null) {
 				return TextHieReading;
@@ -157,16 +150,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return "The OpenPMS API cannot use the folder.";
 		}
 
-		///<summary>Off the UI thread, at Save: asks the API (checkHieExportFolder) about each different folder of the enabled settings. hasAddress: this
-		///computer has an API address. With no address, or an API that does not export CCDs (no feature HieExport), nothing is checked and Save goes on
+		///<summary>Off the UI thread, at Save: asks the API (checkHieExportFolder) about each different folder of the enabled settings.
+		///With an API that does not export CCDs (no feature HieExport), nothing is checked and Save goes on
 		///(the window's line says why); an API that cannot be reached is said, and Save asks. A folder the API answers about with an error is a problem
 		///with the error's text. Never throws for the API.</summary>
-		public static HieFolderCheckResult CheckFolders(IEnumerable<HieFolderToCheck> enumerableFolders,bool hasAddress,Func<ApiSession> funcSession,
+		public static HieFolderCheckResult CheckFolders(IEnumerable<HieFolderToCheck> enumerableFolders,Func<ApiSession> funcSession,
 			Func<SystemCapabilities?> funcCapabilities)
 		{
 			HieFolderCheckResult hieFolderCheckResult=new HieFolderCheckResult();
 			List<HieFolderToCheck> listFolders=enumerableFolders.Where(x => !string.IsNullOrWhiteSpace(x.PathExportCCD)).Take(MaxFoldersChecked).ToList();
-			if(listFolders.Count==0 || !hasAddress) {
+			if(listFolders.Count==0) {
 				return hieFolderCheckResult;
 			}
 			ApiSession apiSession;

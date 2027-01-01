@@ -97,6 +97,44 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /alertcategories/5");
 		}
 
+		///<summary>Alert types that nothing raises any more are not listed; a category that has one keeps it when it is saved, and an alert of such a type that is still stored is listed in the
+		///Alerts window.</summary>
+		[TestMethod]
+		public void AnAlertTypeThatNothingRaises_IsNotListed_AndStaysInItsCategory() {
+			B.AlertCategory alertCategory=new B.AlertCategory { AlertCategoryNum=5,Description="Front desk",InternalName="" };
+			_kit.Api.Documents["/alertcategories/5"]=new JsonObject { ["AlertCategoryNum"]=5,["Description"]="Front desk",["InternalName"]="",["IsHQCategory"]=false };
+			_kit.Api.Serve(ApiOperations.SaveAlertCategory,call => _kit.Api.Documents["/alertcategories/5"].DeepClone(),call => "/alertcategories/5");
+			ListsStandIn listsStandIn=new ListsStandIn();
+			listsStandIn.Add(nameof(B.AlertCategoryLinks),false,"alertcategorylink.*");
+			listsStandIn.Set(nameof(B.AlertCategoryLinks),new B.AlertCategoryLink(5,B.AlertType.CallbackRequested) { AlertCategoryLinkNum=1 },
+				new B.AlertCategoryLink(5,B.AlertType.Generic) { AlertCategoryLinkNum=2 });
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.ReferenceData;
+			ApiLists.ListsOverride=new ListsInMemory(listsStandIn,() => null);
+			try {
+				ApiLists.ListsOverride.Use(nameof(B.AlertCategoryLinks),isAnew:true);
+				WindowRig.Run(() => {
+					FrmAlertCategoryEdit frmAlertCategoryEdit=new FrmAlertCategoryEdit(alertCategory);
+					WindowRig.Call(frmAlertCategoryEdit,"FrmAlertCategoryEdit_Load");
+					List<B.AlertType> listAlertTypesShown=WindowRig.Get<List<B.AlertType>>(frmAlertCategoryEdit,"_listAlertTypesShown");
+					WpfControls.UI.ListBox listBoxAlertTypes=WindowRig.Get<WpfControls.UI.ListBox>(frmAlertCategoryEdit,"listBoxAlertTypes");
+					Assert.AreEqual(listAlertTypesShown.Count,listBoxAlertTypes.Items.Count);
+					CollectionAssert.DoesNotContain(listAlertTypesShown,B.AlertType.CallbackRequested);
+					listBoxAlertTypes.SetSelected(listAlertTypesShown.IndexOf(B.AlertType.Generic),false);
+					listBoxAlertTypes.SetSelected(listAlertTypesShown.IndexOf(B.AlertType.Pearl),true);
+					_kit.TakeRequests();
+					WindowRig.Call(frmAlertCategoryEdit,"butSave_Click");
+				});
+				_kit.AssertBody("{'Description':'Front desk','AlertTypes':['Pearl','CallbackRequested'],'ShownAlertTypes':['CallbackRequested','Generic']}");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				ApiLists.ListsOverride=null;
+				OpenPmsDentalBusiness.AlertCategoryLinks.ClearCache();//the other tests have none
+			}
+			B.AlertItem alertItem=new B.AlertItem { AlertItemNum=7,Type=B.AlertType.CallbackRequested,Description="PatNum: 12" };
+			Assert.AreSame(alertItem,B.AlertLines.Make(new List<B.AlertItem> { alertItem },new List<long>(),8).Items.Single());
+		}
+
 		///<summary>Setup, Users and Security, Alert Categories: no answer came, and Copy is pressed again: the same key goes, so there is one copy. After an answer the next press is another copy.</summary>
 		[TestMethod]
 		public void CopyPressedAgainAfterALostAnswer_IsTheSameCopy() {

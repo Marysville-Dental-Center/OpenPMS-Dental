@@ -1,6 +1,8 @@
 # SIGNIN-1: what the Windows domain says of an account
 
-The first piece of signing in with Windows accounts ([api-reads.md, section 8](../specs/api-reads.md#8-signing-in)). It only adds: passwords of the program work as before, and nothing new appears in a window.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+The first piece of signing in with Windows accounts ([api-reads.md, section 8](../specs/api-reads.md#8-signing-in)). It only added: passwords of the program went on working until version 1.0, in which people sign in with Windows accounts only.
 
 ## What the program does now
 
@@ -49,10 +51,12 @@ Security's menu, [the design](../specs/windows-accounts-window.md). `WindowsAcco
 [The design](../specs/api-reads.md#84-badges) (owner, 2026-12-27). A swiped badge of somebody who is linked to a Windows account signs them in only while that account is active:
 
 - `UserLogOn.CheckBadge` finds the user in the database, as before. One who is linked to an account of the practice's domain (`DomainLogin.IsOfPracticeDomain`), with domain login on, needs no password, with eClinicalWorks neither.
-- **Anybody else's badge works as before,** until people sign in with Windows accounts only. `DomainLogin.IsWindowsAccountsOnly` is the one switch for that, off in this build: with it, a badge without a linked account ends at the same
+- **Anybody else's badge works as before,** until people sign in with Windows accounts only. `DomainLogin.IsWindowsAccountsOnly` is the one switch for that, on since version 1.0: with it, a badge without a linked account ends at the same
   moment as the passwords. `AccessBadgeTests` has both states.
 - `UserLogOn.CheckBadgeAsync` then asks the domain, at every swipe, whether the account is active. Off, expired, locked or gone: the badge does not work, with the reason. No answer, or none within ten seconds: nobody is signed in,
   and the text says to sign in another way. Where Change User offers "Use Windows (domain) login", it is ticked.
+- **With Windows accounts only** the window says "Windows password" and "Type my Windows account", and a refusal adds that the old Open PMS password is not meant (`FormLogOn.ShowWindowsAccountTexts`, `WindowsAccountCheck.GetText`).
+  It gets as much wider as the longer labels need. The other state keeps its words and places.
 - **The log-on window goes on** while both are asked (`ScreenLoader`): "Checking your badge..." stands where "or swipe your badge" was. OK gives the badge up. The card's numbers are taken out of the password box at once, and put
   back when no user has that badge.
 - None of it counts as a wrong attempt, and no message names the user.
@@ -64,7 +68,7 @@ Before that release every badge's user has to be linked ([Windows Accounts](../h
 
 ## No password in any window
 
-With Windows accounts only (`DomainLogin.IsWindowsAccountsOnly`, off in this build) nobody has a password of Open PMS, so no window asks for one or shows one ([api-reads.md, 8.6](../specs/api-reads.md#86-what-goes)):
+With Windows accounts only (`DomainLogin.IsWindowsAccountsOnly`, on since version 1.0) nobody has a password of Open PMS, so no window asks for one or shows one ([api-reads.md, 8.6](../specs/api-reads.md#86-what-goes)):
 
 | Window | Then |
 |---|---|

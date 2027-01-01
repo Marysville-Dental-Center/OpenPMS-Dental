@@ -203,7 +203,9 @@ namespace ODOPTSTests {
 			Userod userodSecond=AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\asample",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
 			_directory.ListAccounts.Add(new DirectoryAccount("asample","",DirectoryAccountState.Active));
 			Assert.IsFalse(RemoveLink(DialogResult.No).Contains(QUESTION),"There is another one.");
-			Assert.AreEqual("",EditUser(x => x.UserodCur.DomainUser="",DialogResult.Yes,DialogResult.OK));
+			string textSaved=EditUser(x => x.UserodCur.DomainUser="",DialogResult.Yes,DialogResult.OK);
+			StringAssert.StartsWith(textSaved,"This user is saved, but has no Windows account yet and cannot sign in","Told, and not asked.");
+			Assert.IsFalse(textSaved.Contains(QUESTION),"There is another one.");
 			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum));
 			userod=userodSecond;
 			Userods.RefreshCache();

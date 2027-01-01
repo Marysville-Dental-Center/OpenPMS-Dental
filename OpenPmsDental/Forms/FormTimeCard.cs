@@ -503,7 +503,7 @@ namespace OpenPmsDental{
 						row.Cells.Add("(Adjust)");
 					}
 					else { 
-						row.Cells.Add(Defs.GetDef(DefCat.TimeCardAdjTypes,timeAdjust.PtoDefNum).ItemName);
+						row.Cells.Add(Defs.GetDef(DefCat.TimeCardAdjTypes,timeAdjust.PtoDefNum)?.ItemName??Lan.g("FormTimeCard","(deleted type)"));
 					}
 					row.Cells[row.Cells.Count-1].ColorText=Color.Red;
 				//Column 5 - Total------------------------------------------------
@@ -975,7 +975,7 @@ namespace OpenPmsDental{
 				return true;
 			}
 			try {
-				return SetupListsL.TrySave(() => TimeAdjusts.SavePayPeriodNote(_timeAdjustNote,textNote.Text));
+				return SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,() => TimeAdjusts.SavePayPeriodNote(_timeAdjustNote,textNote.Text),entered:textNote.Text));
 			}
 			catch(ODException ex) {
 				MessageBox.Show(this,ex.Message);

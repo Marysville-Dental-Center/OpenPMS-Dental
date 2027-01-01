@@ -1732,9 +1732,14 @@ namespace OpenPmsDental {
 
 		private void butLabel_Click(object sender,System.EventArgs e) {
 			//TODO: Implement ODprintout pattern
+			bool isCarrierEditor=Security.IsAuthorized(EnumPermType.CarrierEdit,suppressMessage:true);
+			if(isCarrierEditor ? Carriers.IsNameBlank(textCarrier.Text) : _carrier.CarrierNum==0) {
+				MsgBox.Show(this,"Please enter a carrier first.");
+				return;
+			}
 			//If the user doesn't have CarrierEdit then they could not have modified the carrier info fields, just use the existing carrier;
 			//Users without CarrierEdit should not call GetIdentical() because it can cause split carrier entries.
-			if(!Security.IsAuthorized(EnumPermType.CarrierEdit,suppressMessage:true)) {
+			if(!isCarrierEditor) {
 				LabelSingle.PrintCarrier(_carrier.CarrierNum);//,pd.PrinterSettings.PrinterName);
 				return;
 			}
@@ -2098,7 +2103,7 @@ namespace OpenPmsDental {
 			try {
 				dciEligibilityValues=ReadEligibilityValues();
 			}
-			catch(ODException ex) {//a value that is not shown to the user
+			catch(ODException ex) {//a value that is missing, or not shown to the user
 				Cursor=Cursors.Default;
 				TaskSideWindows.Tell(this,ex.Message);
 				return;
@@ -2155,9 +2160,11 @@ namespace OpenPmsDental {
 			return DCIService.lookupEligibility(DCICredential,DCIRequest).content.ToString();
 		}
 
-		///<summary>Of the patient and of the subscriber that the window shows, whose ID the request has.</summary>
+		///<summary>Of the patient and of the subscriber that the window shows, whose ID the request has. Throws ODException when a birth date is missing or not shown to the user, and ApiException.</summary>
 		private DciEligibilityValues ReadEligibilityValues() {
-			return DciEligibilityValues.Read(_patPlan.PatNum,_insSub.Subscriber);
+			DciEligibilityValues dciEligibilityValues=DciEligibilityValues.Read(_patPlan.PatNum,_insSub.Subscriber);
+			dciEligibilityValues.CheckBirthdates(_patPlan.PatNum==_insSub.Subscriber);
+			return dciEligibilityValues;
 		}
 
 		private string PrepareEligibilityRequestDentalXchange(string loginID,string passWord,DciEligibilityValues dciEligibilityValues) {

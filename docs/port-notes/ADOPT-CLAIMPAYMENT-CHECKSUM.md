@@ -1,6 +1,6 @@
 # ADOPT-CLAIMPAYMENT-CHECKSUM: claimpayment's table checksum after the Note type change
 
-2026-11-25. Branch `adopt/claimpayment-checksum-1`. Found on the office's own adoption, at runbook step 6.1.
+2026-11-25. Branch `adopt/claimpayment-checksum-1`. Found at runbook step 6.1 of an adoption.
 
 ## The problem
 
@@ -20,4 +20,4 @@ treats as a stop. Adopt's row check had already shown that only NULL notes chang
 
 ## Checked
 
-The office's own reports (trial of 2026-11-25): with the rule, `compare` of the copy and the adopted copy gives `Unexpected differences: 0`.
+On a copy of a database: with the rule, `compare` of the copy and the adopted copy gives `Unexpected differences: 0`.

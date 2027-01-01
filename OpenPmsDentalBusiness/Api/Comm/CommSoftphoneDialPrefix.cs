@@ -13,20 +13,16 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 	using Task=System.Threading.Tasks.Task;
 
 	public sealed class ApiSoftphoneDialPrefixStore:ISoftphoneDialPrefixStore {
-		public const string ProblemNoApi="This computer does not use the OpenPMS API, which keeps the dial prefix: numbers are dialled as stored.";
 		public const string ProblemNoRecord="The OpenPMS API has no softphone record for this workstation: numbers are dialled as stored.";
 		public const string ProblemUnreachable="The OpenPMS API could not be reached: numbers are dialled as stored until it answers.";
 		public const string ProblemNotValid="The OpenPMS API's dial prefix for this workstation is not digits, * and #: numbers are dialled as stored.";
-		private readonly Func<bool> _funcHasAddress;
 		private readonly Func<ApiSession> _funcSession;
 		private readonly Func<long> _funcComputerNum;
 		private readonly Action<string> _actionLog;
 
-		///<param name="funcHasAddress">True when this computer uses the API (ApiConnection.GetAddress()!=null).</param>
 		///<param name="funcSession">The signed-in user's session (ApiConnection.GetSession); called off the UI thread.</param>
 		///<param name="funcComputerNum">This workstation (Computers.GetCur().ComputerNum); called on the caller's thread.</param>
-		public ApiSoftphoneDialPrefixStore(Func<bool> funcHasAddress,Func<ApiSession> funcSession,Func<long> funcComputerNum,Action<string>? actionLog=null) {
-			_funcHasAddress=funcHasAddress;
+		public ApiSoftphoneDialPrefixStore(Func<ApiSession> funcSession,Func<long> funcComputerNum,Action<string>? actionLog=null) {
 			_funcSession=funcSession;
 			_funcComputerNum=funcComputerNum;
 			_actionLog=actionLog??(x => { });
@@ -37,9 +33,6 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		}
 
 		public System.Threading.Tasks.Task<SoftphoneDialPrefix> ReadAsync(CancellationToken cancellationToken) {
-			if(!_funcHasAddress()) {
-				return System.Threading.Tasks.Task.FromResult(new SoftphoneDialPrefix(SoftphoneDialPrefixState.NoApi,problem:ProblemNoApi));
-			}
 			long computerNum=_funcComputerNum();
 			if(computerNum<=0) {
 				return System.Threading.Tasks.Task.FromResult(new SoftphoneDialPrefix(SoftphoneDialPrefixState.NoRecord,problem:ProblemNoRecord));
@@ -65,9 +58,6 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			prefix=(prefix??"").Trim();
 			if(!CallNumber.IsValidPrefix(prefix)) {
 				throw new ArgumentException("The dial prefix may have at most 8 characters, only digits, * and #.",nameof(prefix));
-			}
-			if(!_funcHasAddress()) {
-				throw new ApiConfigurationException(ProblemNoApi);
 			}
 			//No ETag: the read answered 404 (no record), and the API creates the record with the prefix (sent without If-Match).
 			bool isCreating=string.IsNullOrEmpty(eTag);

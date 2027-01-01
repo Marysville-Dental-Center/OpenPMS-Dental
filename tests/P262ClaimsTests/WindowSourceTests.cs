@@ -40,7 +40,8 @@ namespace P262ClaimsTests {
 			StringAssert.Contains(designer,"this.tabGeneral.Controls.Add(this.comboClaimForm);");
 			StringAssert.Contains(designer,"this.labelClaimForm.Text = \"Default Claim Form\";");
 			string source=ReadSource("OpenPmsDental/Forms/FormProvEdit.cs");
-			StringAssert.Contains(GetMethodBody(source,"private void FormProvEdit_Load("),"FillComboClaimForm();");
+			StringAssert.Contains(GetMethodBody(source,"private void FormProvEdit_Load("),"FillWindow");
+			StringAssert.Contains(GetMethodBody(source,"private void FillWindow("),"FillComboClaimForm();");
 			StringAssert.Contains(GetMethodBody(source,"private void FillComboClaimForm("),"SetSelectedKey<long>(ProviderCur.ClaimFormNum");
 			StringAssert.Contains(GetMethodBody(source,"private void butSave_Click("),"ProviderCur.ClaimFormNum=comboClaimForm.GetSelected<long>();");
 		}

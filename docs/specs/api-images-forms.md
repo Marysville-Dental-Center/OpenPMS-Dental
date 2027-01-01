@@ -1,7 +1,9 @@
 # Images, sheets and forms onto the OpenPMS API (API-MIGRATE, track M-H)
 
-Status (2026-12-24): sheets, eForms, their layouts, chart letters, EOBs, screenings and the maintenance checks are routed, switched off ([7.1](#71-as-built-the-forms-half-switched-off-ma-route-forms-2026-12-24);
-[port note](../port-notes/MA-ROUTE-FORMS.md)); documents, mounts and captures too, switched off ([7.2](#72-as-built-documents-mounts-and-captures-switched-off-ma-route-images-2026-12-24);
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. As of 2026-12-24: sheets, eForms, their layouts, chart letters, EOBs, screenings and the maintenance checks are routed ([7.1](#71-as-built-the-forms-half-switched-off-ma-route-forms-2026-12-24);
+[port note](../port-notes/MA-ROUTE-FORMS.md)); documents, mounts and captures too ([7.2](#72-as-built-documents-mounts-and-captures-switched-off-ma-route-images-2026-12-24);
 [port note](../port-notes/MA-ROUTE-IMAGES.md)). Section 9 lists the bugs found, section 10 the owner's questions and answers.
 
 Read against the program at `617fed054`, the specification at `8e375d1` and the service at `653ad02`. Paths: `B/` is `OpenPmsDentalBusiness/`, `DI/` is `B/Data Interface/`, `IS`
@@ -153,7 +155,7 @@ and made again when shown.
 drawings (not after Copy without drawings) and the scale; a mount also its row, items and guides (bug 1). `ImageCreate`.
 
 **Move to another patient** (`CI` `ToolBarMoveToPatient`, `ImageTransfer.Move`): `ImageDelete` for the date (mount: the mount's), `SignedImageEdit`; each pair partner the same; then
-the refusals of bug 2; "Move selected item to the other patient?"; the rows and files moved, in the same category, pairs together, as bug 1 says.
+the refusals of bug 2; "Move selected item to this patient?", with the name of the one who gets it; the rows and files moved, in the same category, pairs together, as bug 1 says.
 
 **Delete** (`CID` 393-475; `IS.DeleteDocuments`, 1311). Checks: Delete permission (`ImageDelete` for the date, `SignedImageEdit`); attached to a task: "This document is attached
 to <task>. Detach document from this task before deleting the document."; to a lab order: "This image is attached to a lab order for this patient on <date>. Detach image from
@@ -238,7 +240,8 @@ from <date>`; PDF: `... pdf was created`; a box signed by another user: `Sheet #
 **Checks:** `SheetEdit` for `DateTimeSheet` (a layout with `BypassGlobalLock` always passes the lock date); delete `SheetDelete`; required fields ("Signature required", "You must
 enter a value for <field> before continuing.", "You must check the required checkbox.", "You must select a value for radio button group '<g>'. "); the state's two letters;
 changed meanwhile (`DateTSheetEdited`): "There have been changes to this sheet since it was loaded.  If you continue those changes will be overwritten.  Continue anyway?". Print,
-PDF, E-mail and To Kiosk ask that too (bug 20), but do not check the required fields.
+PDF, E-mail and To Kiosk ask that too (bug 20), but do not check the required fields. After a yes the sheet's own columns (note, name, date, patient, place in the kiosk's queue)
+are sent only when this window changed them (bug 100).
 
 **The key of a sheet's signature** (`B/UI/SigBox.cs:28`): the `FieldValue` of every field that is not empty and not a signature box, joined without separator, **in the order of
 `SheetFieldNum`**, parameters included (first, as they are inserted first). AES key = MD5 of its UTF-8 bytes (all 16 bytes, not the ASCII form of treatment plans,
@@ -1000,6 +1003,7 @@ What the program does otherwise than the API, found by the API's trial (2026-12-
 98. `DI/Sheets.cs` `ClearFromTerminal`: Done in the kiosk sends no signal, so the Kiosk Manager of another computer goes on listing the patient's sheets.
 99. `ImagingCapture/Save` (X-ray, photo, unassigned capture): the slot is looked at when the session begins or before the save, not in the save, so an image that another computer put there meanwhile shares it with the new
     one; the mount shows one of the two.
+100. `FormSheetFillEdit` `TryToSaveData`: a save wrote the window's older note, name, date, patient and kiosk number over newer ones, so a colleague's note was lost and a form that was finished could come back into the kiosk's queue.
 
 **The owner's rules of 2026-12-22 for changing images.** The API asks the same (`placeMountImages`, `takeImageOutOfMount`, `splitMount`, `dropImageIntoMount`, `imagedraws`):
 

@@ -190,7 +190,8 @@ namespace ImagingDeviceManager.Capture {
 		///BitsPerPixel not 16 for a 14- or 16-bit sample, or packed samples): "14-bit layout not usable: ..." (or 16-bit), else null. Reason is
 		///TransferFailed; the image was not read and nothing of it was kept. The session asks for 8 bits for the rest of the session.</summary>
 		public string LayoutUnusableText { get; set; }
-		///<summary>Reason Error, Refused, EnableFailed, RedeliveryUnavailable: a sentence for the indicator area.</summary>
+		///<summary>Reason Error, Refused, EnableFailed, RedeliveryUnavailable, and TransferFailed for an image refused for its size (ImageSizeLimit): a
+		///sentence for the indicator area.</summary>
 		public string ErrorText { get; set; }
 		public DateTime EndedAt { get; set; }
 	}
@@ -224,6 +225,11 @@ namespace ImagingDeviceManager.Capture {
 		///TWDE_IMAGECAPTURED, TWDE_DEVICEOFFLINE or TWDE_DEVICEREMOVED. Null on every other status. State is then the worker's state as it
 		///was, unchanged.</summary>
 		public ushort? DeviceEvent { get; set; }
+		///<summary>False: the thread that talks to the source has not answered for TwainCaptureOptions.NotAnsweringAfter; the driver hangs in a call, and may
+		///still hold an exposure. Nothing is stopped or ended for it. True: it answers again. Null on every other status. False alone
+		///does not come from the worker, which could not raise it, and its State may be older than what the worker raised meanwhile: it says nothing
+		///about the state. True comes from the worker while it waits, with its state as it is.</summary>
+		public bool? IsAnswering { get; set; }
 	}
 
 	public enum TwainCaptureOpenError {

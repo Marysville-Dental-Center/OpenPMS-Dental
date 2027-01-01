@@ -143,10 +143,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(!(jsonObjectSchema["properties"] is JsonObject jsonObjectProperties) || !(jsonObjectProperties["Settings"] is JsonObject jsonObjectSettings)) {
 				return;
 			}
-			foreach(string key in new[] { "$ref","allOf","oneOf","anyOf","items","additionalProperties" }) {
+			foreach(string key in new[] { "$ref","allOf","oneOf","anyOf","items" }) {
 				if(jsonObjectSettings.ContainsKey(key)) {
 					return;
 				}
+			}
+			if(jsonObjectSettings.TryGetPropertyValue("additionalProperties",out JsonNode? jsonNodeOthers) && !(jsonNodeOthers is JsonValue jsonValueOthers && jsonValueOthers.TryGetValue(out bool isAllowed) && !isAllowed)) {
+				return;//others may be there; false says that there are none
 			}
 			if(jsonObjectSettings["properties"] is JsonObject jsonObjectSettingsProperties && jsonObjectSettingsProperties.Count>0) {
 				return;

@@ -72,7 +72,8 @@ problem was reproduced first in the running program on the synthetic dump (windo
   (`ActionShowPreviewFailure`, set in `ProgramEntry`, shown once after the module has loaded).
 - **No API failure ends the program** (`ProgramEntry.GetApiFailureText`): an unhandled `ApiException`, or `ClaimsAreaFailedException`
   wrapping one, writes the crash report and shows the API's words, its field errors and that the program keeps running; the program is
-  not closed. Every other unhandled exception ends it as before. All three paths that reach this handler (Application.ThreadException,
+  not closed. A request that ended without an answer, or that was stopped (`GetNoAnswerText`: a cancelled task, .NET's own failure of a request), does not
+  end it either (2026-12-31). Every other unhandled exception ends it as before. All three paths that reach this handler (Application.ThreadException,
   the WPF dispatcher, `ODThread`) can carry on.
 - **The error window** (`FrmFriendlyException`): the message box grows to fit its text, top-aligned, and the details and the window move
   down with it.

@@ -1,7 +1,7 @@
 # Port note: MA-ROUTE-2, setup lists part 2 through the OpenPMS API
 
 Design: [api-setup-lists-2.md](../specs/api-setup-lists-2.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own (no Open Dental code).
-Specification: OpenPMS-Dental-API `940405e`. **The program is unchanged while the area is off:** `ApiArea.SetupLists` is not in `ApiRouting.AreasInThisBuild`, and every writer then writes the practice database as before.
+Specification: OpenPMS-Dental-API `940405e`. **When this was built, for 1.0, the program stayed as it was:** `ApiArea.SetupLists` was not in `ApiRouting.AreasInThisBuild`, and every writer wrote the practice database as before.
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own cache again. A refusal is shown in the API's words and the window stays open.
 

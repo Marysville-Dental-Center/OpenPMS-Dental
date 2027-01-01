@@ -56,7 +56,8 @@ namespace OpenPmsDental {
 
 		#region Asking
 		///<summary>Shows this image or mount once its answer is here; until then nothing of it, with a word when it takes longer. For the one that is shown it costs no call unless something changed.</summary>
-		public void AskView(NodeTypeAndKey nodeTypeAndKey) {
+		///<param name="defNumCategory">The category that the module's list has it in: what is pasted before the answer is here goes there too. 0 when it is not in the list.</param>
+		public void AskView(NodeTypeAndKey nodeTypeAndKey,long defNumCategory) {
 			long docNum=nodeTypeAndKey.NodeType==EnumImageNodeType.Document ? nodeTypeAndKey.PriKey : 0;
 			long mountNum=nodeTypeAndKey.NodeType==EnumImageNodeType.Mount ? nodeTypeAndKey.PriKey : 0;
 			ImageViewQuestion imageViewQuestion=new ImageViewQuestion(docNum,mountNum,PatientCur.PatNum);
@@ -64,7 +65,7 @@ namespace OpenPmsDental {
 			if(!imageViewQuestion.Equals(apiScreen.Question) || apiScreen.IsOfAnotherSignIn) {
 				ForgetShown();
 			}
-			_nodeTypeKeyCatSelected=new NodeTypeKeyCat { ImageNodeType=nodeTypeAndKey.NodeType,PriKey=nodeTypeAndKey.PriKey };
+			_nodeTypeKeyCatSelected=new NodeTypeKeyCat { ImageNodeType=nodeTypeAndKey.NodeType,PriKey=nodeTypeAndKey.PriKey,DefNumCategory=defNumCategory };
 			apiScreen.Ask(imageViewQuestion,isAnew:!ImagesCalls.IsOn());//saved past the API, nothing says that something changed
 		}
 

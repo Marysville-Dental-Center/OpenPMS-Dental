@@ -159,6 +159,8 @@ namespace ImagingDeviceManager.Tests {
 		///<summary>Not contract behaviour (rows are unpadded there, section 6.1): extra bytes at the end of every memory transfer row, filled with
 		///0xEE so that a host that ignores BytesPerRow gets wrong pixels.</summary>
 		public int MemoryRowPadding;
+		///<summary>Not contract behaviour: the most rows one strip of a memory transfer holds. 0: as many as fit.</summary>
+		public int MemoryRowsPerStrip;
 		///<summary>Not contract behaviour (whole rows there): memory transfer strips are tiles this many columns wide, with XOffset.</summary>
 		public int MemoryColumnsPerStrip;
 		///<summary>Not contract 1.1 behaviour: the planned continuous mode of section 11.3 under CapContinuous. The sensor stays armed; each
@@ -1518,8 +1520,8 @@ namespace ImagingDeviceManager.Tests {
 			TW_IMAGEINFO imageInfo=new TW_IMAGEINFO();
 			imageInfo.XResolution=TW_FIX32.FromDouble(page.Dpi);
 			imageInfo.YResolution=TW_FIX32.FromDouble(page.Dpi);
-			imageInfo.ImageWidth=page.Width;
-			imageInfo.ImageLength=page.Height;
+			imageInfo.ImageWidth=page.WidthAnnounced!=0 ? page.WidthAnnounced : page.Width;
+			imageInfo.ImageLength=page.HeightAnnounced!=0 ? page.HeightAnnounced : page.Height;
 			imageInfo.SamplesPerPixel=1;
 			imageInfo.BitsPerSample=new short[8];
 			imageInfo.BitsPerSample[0]=(short)page.BitsPerPixel;
@@ -1543,9 +1545,9 @@ namespace ImagingDeviceManager.Tests {
 			if(page.FailCondition!=0) {
 				return Fail(page.FailCondition);//Generic-source behaviour (FakePage.FailCondition); the contract's read failure is FailReadAtImage.
 			}
-			IntPtr hDib=_dsm.SourceAllocate(page.NativeDib.Length);
+			IntPtr hDib=_dsm.SourceAllocate(page.NativeDib.Length-page.NativeBytesMissing);
 			IntPtr pDib=NativeMethods.GlobalLock(hDib);
-			Marshal.Copy(page.NativeDib,0,pDib,page.NativeDib.Length);
+			Marshal.Copy(page.NativeDib,0,pDib,page.NativeDib.Length-page.NativeBytesMissing);
 			NativeMethods.GlobalUnlock(hDib);
 			Marshal.WriteIntPtr(data,hDib);
 			State=7;
@@ -1565,7 +1567,11 @@ namespace ImagingDeviceManager.Tests {
 				return Fail(page.FailCondition);//Generic-source behaviour (FakePage.FailCondition); the contract's read failure is FailReadAtImage.
 			}
 			page=Delivered(page);
+			if(page.IsBrokenOff && _rowCursor>=page.RowsSent) {
+				return page.IsBrokenOffByCancel ? Tw.TWRC_CANCEL : Fail(page.BreakOffCondition);
+			}
 			TW_IMAGEMEMXFER xfer=(TW_IMAGEMEMXFER)Marshal.PtrToStructure(data,typeof(TW_IMAGEMEMXFER));
+			int heightSent=page.RowsSent<0 ? page.Height : page.RowsSent;
 			int bytesPerPixel=page.BitsPerPixel/8;
 			int columnsTile=MemoryColumnsPerStrip>0 ? Math.Min(MemoryColumnsPerStrip,page.Width) : page.Width;
 			int columns=Math.Min(columnsTile,page.Width-_colCursor);
@@ -1576,7 +1582,7 @@ namespace ImagingDeviceManager.Tests {
 				if(rowsFitBand<1) {
 					return Fail(Tw.TWCC_BADVALUE);
 				}
-				_bandRows=Math.Min(rowsFitBand,page.Height-_rowCursor);
+				_bandRows=Math.Min(Math.Min(rowsFitBand,MemoryRowsPerStrip>0 ? MemoryRowsPerStrip : int.MaxValue),heightSent-_rowCursor);
 			}
 			int rows=_bandRows;
 			if(xfer.Memory.Length<(uint)(rows*bytesPerRow)) {
@@ -1589,14 +1595,15 @@ namespace ImagingDeviceManager.Tests {
 					strip[r*bytesPerRow+b]=0xEE;
 				}
 			}
-			Marshal.Copy(strip,0,xfer.Memory.TheMem,strip.Length);
+			int sizeWritten=strip.Length-(_rowCursor+rows>=heightSent ? page.RowsNotWritten*bytesPerRow : 0);
+			Marshal.Copy(strip,0,xfer.Memory.TheMem,sizeWritten);
 			xfer.Compression=Tw.TWCP_NONE;
 			xfer.BytesPerRow=(uint)bytesPerRow;
 			xfer.Columns=(uint)columns;
 			xfer.Rows=(uint)rows;
 			xfer.XOffset=(uint)_colCursor;
 			xfer.YOffset=(uint)_rowCursor;
-			xfer.BytesWritten=(uint)strip.Length;
+			xfer.BytesWritten=(uint)sizeWritten;
 			Marshal.StructureToPtr(xfer,data,false);
 			_colCursor+=columns;
 			if(_colCursor>=page.Width) {
@@ -1604,7 +1611,7 @@ namespace ImagingDeviceManager.Tests {
 				_rowCursor+=rows;
 			}
 			State=7;
-			if(_rowCursor>=page.Height) {
+			if(_rowCursor>=heightSent && !page.IsBrokenOff) {
 				_isCurrentTransferred=true;
 				return Tw.TWRC_XFERDONE;
 			}

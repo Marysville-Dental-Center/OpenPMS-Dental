@@ -413,7 +413,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.SaveLabCase,call => ToStored(MakeLabCase(51),new B.LabCaseProduct { LabCaseProductNum=52,LabCaseNum=51,PatNum=5,Material="Zirconia",Shade="A2",
 				ToothRange="3",Notes="" }));
 			B.LabCase labCase=MakeLabCase(0);
-			List<B.LabCaseProduct> listLabCaseProducts=LabSaves.SaveCase(labCase,null,new List<B.LabCaseProduct> { labCaseProduct });
+			List<B.LabCaseProduct> listLabCaseProducts=LabSaves.SaveCase(labCase,null,new List<B.LabCaseProduct> { labCaseProduct },null);
 			Assert.AreEqual(51,labCase.LabCaseNum);
 			Assert.AreEqual(52,listLabCaseProducts[0].LabCaseProductNum);
 			JsonObject body=_kit.GetBody();
@@ -429,7 +429,7 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.SaveLabCase,call => ToStored(MakeLabCase(51)),call => "/labcases/51/Whole");
 			B.LabCase labCase=labCaseOld.Copy();
 			labCase.DateTimeSent=new DateTime(2026,12,23,9,0,0);
-			LabSaves.SaveCase(labCase,labCaseOld,null);
+			LabSaves.SaveCase(labCase,labCaseOld,null,null);
 			JsonObject body=_kit.GetBody();
 			AssertJson("[{'LabCaseProductNum':52}]",body["Products"]);
 			Assert.IsFalse(body.ContainsKey("PatNum"));
@@ -437,8 +437,103 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /labcases/51/Whole","POST /labcases/Save");
 			_kit.ChangeElsewhere("/labcases/51/Whole","Instructions","Shade B1");
 			labCase.InvoiceNum="1";
-			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => LabSaves.SaveCase(labCase,labCaseOld,null));
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => LabSaves.SaveCase(labCase,labCaseOld,null,null));
 			_kit.AssertRequests("GET /labcases/51/Whole");
+		}
+
+		private static B.LabCaseProduct MakeProduct(long labCaseProductNum,string material,string shade="") {
+			return new B.LabCaseProduct { LabCaseProductNum=labCaseProductNum,LabCaseNum=51,PatNum=5,Material=material,Shade=shade,ToothRange="",Notes="" };
+		}
+
+		///<summary>LOST-CHANGES: the products that somebody else changed since the window read them were replaced with the window's, after the refusal of its version and without a word.</summary>
+		[TestMethod]
+		public void LabCase_ProductsThatSomebodyElseChanged_AreNotLost() {
+			B.LabCase labCaseOld=MakeLabCase(51);
+			List<B.LabCaseProduct> listOld=new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia"),MakeProduct(53,"Gold") };
+			_kit.Api.Serve(ApiOperations.SaveLabCase,call => _kit.Api.Documents["/labcases/51/Whole"].DeepClone(),call => "/labcases/51/Whole");
+			LabCaseStored MakeOpened() {//the version that the window has, before somebody else's save
+				_kit.Api.Documents["/labcases/51/Whole"]=ToStored(labCaseOld,listOld.ToArray());
+				LabCaseStored labCaseStored=new LabCaseStored();
+				LabSaves.SaveCase(labCaseOld.Copy(),labCaseOld,null,null,labCaseStored);//a save before gives it, as the window's read does
+				return labCaseStored;
+			}
+			void Store(params B.LabCaseProduct[] arrayLabCaseProducts) {
+				_kit.Api.Documents["/labcases/51/Whole"]=ToStored(labCaseOld,arrayLabCaseProducts);
+			}
+			foreach(bool hasVersion in new[] { true,false }) {
+				B.LabCase labCase=labCaseOld.Copy();
+				labCase.InvoiceNum="1";
+				//Only the other changed them: theirs stay, and the window gets them.
+				LabCaseStored labCaseStored=MakeOpened();
+				Store(MakeProduct(52,"Zirconia","A3"));
+				List<B.LabCaseProduct> listSaved=LabSaves.SaveCase(labCase,labCaseOld,listOld.ConvertAll(x => x.Copy()),listOld,hasVersion ? labCaseStored : null);
+				AssertJson("[{'LabCaseProductNum':52}]",_kit.GetBody()["Products"]);
+				Assert.IsFalse(LabSaves.IsAsShown(listOld,listSaved));
+				//Both changed them.
+				List<B.LabCaseProduct> listMine=listOld.ConvertAll(x => x.Copy());
+				listMine[0].Shade="B1";
+				foreach(B.LabCaseProduct[] arrayTheirs in new[] { new[] { MakeProduct(52,"Zirconia","A3"),MakeProduct(53,"Gold") },new[] { MakeProduct(52,"Zirconia") },
+					new[] { MakeProduct(52,"Zirconia"),MakeProduct(53,"Gold"),MakeProduct(54,"Porcelain") } })
+				{
+					labCaseStored=MakeOpened();
+					Store(arrayTheirs);
+					string stored=_kit.Api.Documents["/labcases/51/Whole"].ToJsonString();
+					ApiPreconditionFailedException ex=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => LabSaves.SaveCase(labCase,labCaseOld,listMine,listOld,hasVersion ? labCaseStored : null));
+					StringAssert.StartsWith(ex.Message,"This lab case was changed on another computer.");
+					Assert.AreEqual(stored,_kit.Api.Documents["/labcases/51/Whole"].ToJsonString());
+				}
+				//Both to the same, and only this window.
+				foreach(B.LabCaseProduct[] arrayTheirs in new[] { listMine.ToArray(),listOld.ToArray() }) {
+					labCaseStored=MakeOpened();
+					Store(arrayTheirs);
+					LabSaves.SaveCase(labCase,labCaseOld,listMine,listOld,hasVersion ? labCaseStored : null);
+					CollectionAssert.AreEqual(new[] { "B1","" },_kit.GetBody()["Products"]!.AsArray().Select(x => (string?)x!["Shade"]).ToArray());
+				}
+			}
+		}
+
+		///<summary>A product was added and saved, no answer came, and one thing more was changed: the first save is this window's own, no change of somebody else's, and the product is there once.</summary>
+		[TestMethod]
+		public void LabCase_AfterALostAnswer_AndOneMoreChange_IsNotTakenForSomebodyElses() {
+			B.LabCase labCaseOld=MakeLabCase(51);
+			List<B.LabCaseProduct> listOld=new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia") };
+			foreach(bool hasVersion in new[] { true,false }) {
+				long labCaseProductNumLast=60;
+				_kit.Api.Documents["/labcases/51/Whole"]=ToStored(labCaseOld,listOld.ToArray());
+				_kit.Api.Serve(ApiOperations.SaveLabCase,call => {
+					JsonObject jsonObject=_kit.Api.Documents["/labcases/51/Whole"].DeepClone().AsObject();
+					jsonObject["InvoiceNum"]=call.Body["InvoiceNum"]?.DeepClone();
+					jsonObject["Products"]=new JsonArray(call.Body["Products"]!.AsArray().Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.LabCaseProduct>(),
+						MakeProduct((long?)x!["LabCaseProductNum"]??++labCaseProductNumLast,(string?)x["Material"]??"Zirconia",(string?)x["Shade"]??""))).ToArray());
+					_kit.Api.Documents["/labcases/51/Whole"]=jsonObject;
+					return jsonObject.DeepClone();
+				},call => "/labcases/51/Whole");
+				LabCaseStored? labCaseStored=hasVersion ? new LabCaseStored() : null;
+				B.LabCase labCase=labCaseOld.Copy();
+				LabSaves.SaveCase(labCase,labCaseOld,listOld.ConvertAll(x => x.Copy()),listOld,labCaseStored);
+				List<B.LabCaseProduct> listMine=listOld.ConvertAll(x => x.Copy());
+				listMine.Add(MakeProduct(0,"Gold"));
+				labCase.InvoiceNum="1";
+				_kit.Api.CountAnswersToLose=100;
+				ApiException ex=Assert.Throws<ApiException>(() => LabSaves.SaveCase(labCase,labCaseOld,listMine,listOld,labCaseStored));
+				Assert.IsFalse(ex is ApiPreconditionFailedException);
+				_kit.Api.CountAnswersToLose=0;
+				listMine[0].Shade="A3";
+				labCase.InvoiceNum="2";
+				LabSaves.SaveCase(labCase,labCaseOld,listMine,listOld,labCaseStored);
+				JsonObject stored=_kit.Api.Documents["/labcases/51/Whole"];
+				Assert.AreEqual("2 Zirconia A3, Gold ",stored["InvoiceNum"]+" "+string.Join(", ",stored["Products"]!.AsArray().Select(x => x!["Material"]+" "+x["Shade"])),hasVersion.ToString());
+			}
+		}
+
+		///<summary>Before a lab case is sent to its laboratory: a product added in the window has its number by now, and nothing else may differ.</summary>
+		[TestMethod]
+		public void LabCase_ProductsAsShown_WithTheNumbersOfNewOnes() {
+			List<B.LabCaseProduct> listShown=new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia"),MakeProduct(0,"Gold") };
+			Assert.IsTrue(LabSaves.IsAsShown(listShown,new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia"),MakeProduct(53,"Gold") }));
+			Assert.IsFalse(LabSaves.IsAsShown(listShown,new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia"),MakeProduct(53,"Porcelain") }));
+			Assert.IsFalse(LabSaves.IsAsShown(listShown,new List<B.LabCaseProduct> { MakeProduct(52,"Zirconia") }));
+			Assert.IsTrue(LabSaves.IsAsShown(new List<B.LabCaseProduct>(),new List<B.LabCaseProduct>()));
 		}
 
 		[TestMethod]
@@ -468,7 +563,7 @@ namespace OpenPmsApi.Tests {
 			B.Laboratory laboratory=laboratoryOld.Copy();
 			laboratory.Email="lab@example.com";
 			LabSaves.SaveLaboratory(laboratory,laboratoryOld,new List<B.LabTurnaround> { new B.LabTurnaround { LabTurnaroundNum=71,Description="Crown",DaysActual=7,DaysPublished=5 },
-				new B.LabTurnaround { Description="Denture",DaysActual=10 } });
+				new B.LabTurnaround { Description="Denture",DaysActual=10 } },new List<B.LabTurnaround>());
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("lab@example.com",(string?)body["Email"]);
 			CollectionAssert.AreEqual(new long?[] { 71,null },body["Turnarounds"]!.AsArray().Select(x => (long?)x!["LabTurnaroundNum"]).ToArray());
@@ -476,6 +571,39 @@ namespace OpenPmsApi.Tests {
 			Exception ex=Assert.ThrowsExactly<Exception>(() => B.Laboratories.Delete(6));
 			StringAssert.Contains(ex.Message,"Sample, Pat");
 			_kit.AssertNotLogged("Sample, Pat");
+		}
+
+		///<summary>LOST-CHANGES: only the laboratory's own row was compared, so the turnaround times that somebody else had entered meanwhile went with the next save.</summary>
+		[TestMethod]
+		public void Laboratory_TurnaroundTimesThatSomebodyElseChanged_AreNotLost() {
+			B.Laboratory laboratoryOld=new B.Laboratory { LaboratoryNum=6,Description="Example Lab",Phone="",Notes="",Address="",City="",State="",Zip="",Email="",WirelessPhone="" };
+			B.LabTurnaround MakeTime(long labTurnaroundNum,string description,int daysActual) {
+				return new B.LabTurnaround { LabTurnaroundNum=labTurnaroundNum,LaboratoryNum=6,Description=description,DaysActual=daysActual };
+			}
+			void Store(params B.LabTurnaround[] arrayLabTurnarounds) {
+				JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get(typeof(B.Laboratory)),laboratoryOld);
+				jsonObject["Turnarounds"]=new JsonArray(arrayLabTurnarounds.Select(x => (JsonNode?)ApiRowValues.ToJson(ApiRowTables.Get<B.LabTurnaround>(),x)).ToArray());
+				_kit.Api.Documents["/laboratories/6/Whole"]=jsonObject;
+			}
+			string GetSent() {
+				return string.Join(" ",_kit.GetBody()["Turnarounds"]!.AsArray().Select(x => x!["LabTurnaroundNum"]+":"+x["Description"]+":"+x["DaysActual"]));
+			}
+			_kit.Api.Serve(ApiOperations.SaveLaboratory,call => new JsonObject { ["LaboratoryNum"]=6 },call => "/laboratories/6/Whole");
+			B.Laboratory laboratory=laboratoryOld.Copy();
+			laboratory.Email="lab@example.com";
+			List<B.LabTurnaround> listOld=new List<B.LabTurnaround> { MakeTime(71,"Crown",7) };
+			List<B.LabTurnaround> listMine=new List<B.LabTurnaround> { MakeTime(71,"Crown",8) };
+			Store(MakeTime(71,"Crown",7),MakeTime(72,"Denture",12));
+			LabSaves.SaveLaboratory(laboratory,laboratoryOld,listOld.ConvertAll(x => x.Copy()),listOld);
+			Assert.AreEqual("71:Crown:7 72:Denture:12",GetSent(),"Changed by somebody else alone: they stay.");
+			Assert.AreEqual("lab@example.com",(string?)_kit.GetBody()["Email"]);
+			_kit.AssertRequests("GET /laboratories/6/Whole","POST /laboratories/Save");
+			ApiPreconditionFailedException ex=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => LabSaves.SaveLaboratory(laboratory,laboratoryOld,listMine,listOld));
+			StringAssert.StartsWith(ex.Message,"This laboratory was changed on another computer.");
+			_kit.AssertRequests("GET /laboratories/6/Whole");
+			Store(MakeTime(71,"Crown",7));
+			LabSaves.SaveLaboratory(laboratory,laboratoryOld,listMine,listOld);
+			Assert.AreEqual("71:Crown:8",GetSent(),"Changed here alone.");
 		}
 		#endregion Laboratories
 	}

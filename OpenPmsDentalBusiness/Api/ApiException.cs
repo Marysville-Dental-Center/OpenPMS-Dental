@@ -10,6 +10,21 @@ namespace OpenPmsDentalBusiness.Api {
 	///data) or a sentence of the program's own. Status is the HTTP status (0 when no answer came), Code the problem's stable code, RequestId its
 	///instance (the request's ID, for the API's log and support). Nothing in it is a token or a request body.</summary>
 	public class ApiException:Exception {
+		///<summary>The API's refusal, or its absence, behind ex: ex itself, or what an exception of the program was made of that says it in the program's words for staff (ApplicationException and its kinds,
+		///or Exception itself). Null for anything else: a fault of the program.</summary>
+		public static ApiException? FindIn(Exception? ex) {
+			while(ex!=null) {
+				if(ex is ApiException apiException) {
+					return apiException;
+				}
+				if(!(ex is ApplicationException) && ex.GetType()!=typeof(Exception)) {
+					return null;
+				}
+				ex=ex.InnerException;
+			}
+			return null;
+		}
+
 		public string OperationId { get; }
 		public int Status { get; }
 		public string Code { get; }
@@ -33,12 +48,18 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyList<string> Clients { get; internal set; }=Array.Empty<string>();
 		///<summary>With ConfirmReason different_company, the name of the QuickBooks Online company that was chosen; "" otherwise. For the question alone, never logged.</summary>
 		public string CompanyName { get; internal set; }="";
+		///<summary>With ConfirmReason users_type_again, how many users have a password stored that goes with the save; 0 otherwise.</summary>
+		public int CountUsers { get; internal set; }
+		///<summary>With 409 secret_needed_again, the passwords that the save needs again, as a server's address is changed (SecretsAgain); empty otherwise.</summary>
+		public IReadOnlyList<SecretNeeded> SecretsNeeded { get; internal set; }=Array.Empty<SecretNeeded>();
 		///<summary>With ConfirmReason sent_before, the accounts that were sent to Transworld before; empty otherwise. For the question alone, never logged.</summary>
 		public IReadOnlyList<ProblemAccountsItem> AccountsSentBefore { get; internal set; }=Array.Empty<ProblemAccountsItem>();
 		///<summary>savePatientEdit's future_appointments: the scheduled appointments of a patient who died; empty otherwise.</summary>
 		public IReadOnlyList<ProblemAppointmentsItem> FutureAppointments { get; internal set; }=Array.Empty<ProblemAppointmentsItem>();
 		///<summary>With chart_number_taken, the name of the patient who has the number; "" otherwise. For the message shown, never logged.</summary>
 		public string TakenBy { get; internal set; }="";
+		///<summary>With on_a_sheet, the image or mount that a sheet shows, by its name; "" when the API doesn't tell it. For the message shown, never logged.</summary>
+		public string NameOnASheet { get; internal set; }="";
 		///<summary>With patient_merged, the patient whose chart was kept, over every further merge; 0 when the API names nobody. Not from References, which has only what the message shown names.</summary>
 		public long PatNumKept { get; internal set; }
 		///<summary>That patient's name, null when it is not told. Shown only, never logged or stored.</summary>
@@ -114,7 +135,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>For a window with words of its own for an API that does not answer: those, but the plain reason when the user is locked.</summary>
 		public string GetNoAnswerText(string textNotAnswering) {
-			return this is ApiUserLockedException ? Message : textNotAnswering;
+			return ApiUserLockedException.Find(this)!=null ? Message : textNotAnswering;
 		}
 
 		///<summary>What staff read when no answer came, or only one that says that there is none now (502, 503, 504).</summary>
@@ -267,16 +288,26 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiUserLockedException:ApiUnavailableException {
 		public const string CODE_LOCKED_OUT="locked_out";
 
+		///<summary>Message's place at the start of the program and right after a log on, where nothing is open yet and somebody else can log on instead.</summary>
+		public string MessageAtStart { get; }
+
 		///<summary>dateTimeUntil: on this computer's clock.</summary>
 		public ApiUserLockedException(DateTimeOffset dateTimeUntil,Exception? inner=null)
-			:base(ApiOperations.CreateAuthSession.OperationId,GetText(dateTimeUntil),inner)
+			:base(ApiOperations.CreateAuthSession.OperationId,GetText(dateTimeUntil,
+				", because a wrong password was entered for it several times, perhaps on another computer. You are still signed in. Keep your window open and try again then."),inner)
 		{
+			MessageAtStart=GetText(dateTimeUntil,
+				", because a wrong password was entered for it several times, perhaps on another computer: click Retry then, or let somebody else log on.");
 		}
 
-		private static string GetText(DateTimeOffset dateTimeUntil) {
+		private static string GetText(DateTimeOffset dateTimeUntil,string textAfterTime) {
 			DateTime dateTimeShown=dateTimeUntil.DateTime.AddMinutes(1).AddTicks(-1);//"until 10:45" for 10:44:20 too
-			return Lans.g("ApiException","Your user is locked until about")+" "+dateTimeShown.ToShortTimeString()+Lans.g("ApiException",
-				", because a wrong password was entered for it several times, perhaps on another computer. You are still signed in. Keep your window open and try again then.");
+			return Lans.g("ApiException","Your user is locked until about")+" "+dateTimeShown.ToShortTimeString()+Lans.g("ApiException",textAfterTime);
+		}
+
+		///<summary>The exception itself, or the one for which an area cannot be used (ApiAreaUnavailableException); null when it is something else.</summary>
+		public static ApiUserLockedException? Find(Exception? ex) {
+			return ex as ApiUserLockedException??(ex as ApiAreaUnavailableException)?.InnerException as ApiUserLockedException;
 		}
 	}
 

@@ -77,6 +77,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	public static class AppointmentSaves {
 		///<summary>The most appointments one request takes.</summary>
 		private const int APPOINTMENTS_MAX=1000;
+		private const string CODE_BROKEN_TYPE_REQUIRED="broken_type_required";
+		///<summary>Tests only: instead of reading the settings again.</summary>
+		public static Action? ActionReadSettingsOverride { get; set; }
 		public const string TextMovedElsewhere="This appointment was moved or changed on another computer, so nothing was done. The schedule now shows where it is.";
 		private static readonly FieldInfo[] _arrayFields=ApiRowTable.GetDbFields(typeof(Appointment)).Where(x => x.Name!=nameof(Appointment.SecurityHash)).ToArray();
 		///<summary>Where an appointment is, and who sees the patient there: what a move, a resize or a break goes by.</summary>
@@ -105,8 +108,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		///<summary>The appointment's ETag. Throws ApiPreconditionFailedException when one of the columns is no longer what the program loaded, nor what it is to
-		///be: someone else changed it, and nothing is sent.</summary>
-		internal static string ReadETag(Appointment appointmentLoaded,IEnumerable<string> enumerableColumns,ApiOperation apiOperationSave,Appointment? appointmentWanted=null) {
+		///be: someone else changed it, and nothing is sent. procDescriptRead: the description of its procedures as the program last read it, when the save says which procedures it is to have; null: not looked
+		///at. Another one means that somebody changed them since.</summary>
+		internal static string ReadETag(Appointment appointmentLoaded,IEnumerable<string> enumerableColumns,ApiOperation apiOperationSave,Appointment? appointmentWanted=null,string? procDescriptRead=null) {
 			ApiResponse<JsonObject> apiResponse=AppointmentCalls.Read(ApiRowTables.Get<Appointment>().Get!,AppointmentCalls.Path("AptNum",appointmentLoaded.AptNum));
 			HashSet<string> hashSetColumns=new HashSet<string>(enumerableColumns,StringComparer.Ordinal);
 			List<string> listElsewhere=new List<string>();
@@ -118,6 +122,14 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 					continue;
 				}
 				listElsewhere.Add(_dictColumnWords.TryGetValue(apiRowField.Column.Name,out string? words) ? words : apiRowField.Column.Name.ToLowerInvariant());
+			}
+			if(procDescriptRead!=null) {
+				ApiRowField apiRowFieldProcs=ApiRowTables.Get<Appointment>().Fields.Single(x => x.Column.Name==nameof(Appointment.ProcDescript));
+				if(!ApiRowValues.AreEqual(apiRowFieldProcs,ApiRowValues.FromAnswer(apiRowFieldProcs,apiResponse.Value!,ApiRowTables.Get<Appointment>().Get!.OperationId),
+					ApiRowValues.FromField(apiRowFieldProcs,new Appointment { ProcDescript=procDescriptRead })))
+				{
+					listElsewhere.Add("procedures");
+				}
 			}
 			if(listElsewhere.Count==0) {
 				return apiResponse.ETag;
@@ -204,12 +216,15 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#endregion A place on the schedule
 
 		#region Off the schedule
-		///<summary>Breaks the appointment. then: "Stay", "Unscheduled" or "Pinboard".</summary>
+		///<summary>For a break without the window of the broken procedure: nothing is charted, and nobody is charged, that the user was not shown. Without it the API goes by the practice's setting, which can
+		///have been changed on another computer and not be known here yet.</summary>
+		internal static AppointmentBroken MakeUncharted() {
+			return new AppointmentBroken { IsProcedureCharted=false };
+		}
+
+		///<summary>Breaks the appointment. then: "Stay", "Unscheduled" or "Pinboard". appointmentBroken: null when the practice charts no broken appointments and the user was asked nothing more.</summary>
 		public static AppointmentPlacedResult Break(Appointment appointment,AppointmentBroken? appointmentBroken,string then,Func<ApiQuestion,string?>? funcAsk) {
-			JsonObject body=new JsonObject { ["Then"]=then };
-			if(appointmentBroken!=null) {
-				body["Broken"]=AppointmentCalls.ToBody(appointmentBroken);
-			}
+			JsonObject body=new JsonObject { ["Then"]=then,["Broken"]=AppointmentCalls.ToBody(appointmentBroken??MakeUncharted()) };
 			ApiOperation apiOperation=ApiOperations.BreakAppointment;
 			return SavePlaced(appointment,apiOperation,body,funcAsk,AppointmentCalls.Path("AptNum",appointment.AptNum),
 				() => ReadETag(appointment,ColumnsOfPlace,apiOperation),appointment,eTagShown:appointment.ETagShown);
@@ -308,10 +323,23 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			TakeStored(appointment,jsonObject,apiOperation.OperationId);
 		}
 
-		///<summary>One custom field; "" deletes it.</summary>
-		public static void SetField(long aptNum,string fieldName,string? fieldValue) {
-			AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.SetAppointmentField,new JsonObject { ["FieldName"]=fieldName,["FieldValue"]=fieldValue??"" },null,
-				AppointmentCalls.Path("AptNum",aptNum));
+		///<summary>What the appointment has in this custom field now, "" for nothing. By the read of Edit Appointment, which needs no other right than that window and leaves no clinic out; of what may be left out it
+		///asks for the least. Of two values of one field the first one, as the window shows it.</summary>
+		public static string ReadField(long aptNum,string fieldName) {
+			JsonObject jsonObject=AppointmentCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetAppointmentEdit) { PathValues=AppointmentCalls.Path("AptNum",aptNum),
+				Query=new[] { KeyValuePair.Create("Parts","Prepaid") } }).Value!;
+			JsonArray jsonArray=jsonObject[nameof(AppointmentEditWindow.ApptFields)] as JsonArray
+				??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetAppointmentEdit.OperationId,nameof(AppointmentEditWindow.ApptFields));
+			return (string?)jsonArray.FirstOrDefault(x => (string?)x![nameof(AppointmentEditWindowApptFieldsItem.FieldName)]==fieldName)?[nameof(AppointmentEditWindowApptFieldsItem.FieldValue)]??"";
+		}
+
+		///<summary>One custom field; "" deletes it. apptFieldOld: as the window showed it; ApiFieldsChangedException when it is stored as neither of the two by now (funcReadStored), and after "Yes" apptFieldOld has
+		///what is stored.</summary>
+		public static void SetField(ApptField apptField,ApptField apptFieldOld,Func<string?> funcReadStored) {
+			JsonObject ToBody(string? fieldValue) => new JsonObject { [nameof(SetAppointmentFieldRequest.FieldName)]=apptField.FieldName,[nameof(SetAppointmentFieldRequest.FieldValue)]=fieldValue??"" };
+			ChangedWhole.Save(ApiOperations.SetAppointmentField,"appointment field",ToBody(apptField.FieldValue),ToBody(apptFieldOld.FieldValue),() => ToBody(funcReadStored()),
+				x => AppointmentCalls.Save<ApiEmpty>(new object(),ApiOperations.SetAppointmentField,x,null,AppointmentCalls.Path("AptNum",apptField.AptNum)),
+				(name,value) => apptFieldOld.FieldValue=(string?)value??"");
 		}
 
 		public static void LockAllTimes() {
@@ -352,10 +380,16 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#region The answer
 		///<summary>A save answered with AppointmentPlaced; appointment, when given, gets the columns as stored.</summary>
 		internal static AppointmentPlacedResult SavePlaced(object saved,ApiOperation apiOperation,JsonObject body,Func<ApiQuestion,string?>? funcAsk,
-			IReadOnlyDictionary<string,long>? pathValues,Func<string>? funcReadETag,Appointment? appointment,bool isCreating=false,string eTagShown="")
+			IReadOnlyDictionary<string,long>? pathValues,Func<string>? funcReadETag,Appointment? appointment,bool isCreating=false,string eTagShown="",ApiKeptSave? apiKeptSaveAgain=null)
 		{
 			string operationId=apiOperation.OperationId;
-			JsonObject jsonObject=AppointmentCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,pathValues,funcReadETag,isCreating,eTagShown:eTagShown).Value!;
+			JsonObject jsonObject;
+			try {
+				jsonObject=AppointmentCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,pathValues,funcReadETag,isCreating,eTagShown:eTagShown,apiKeptSaveAgain:apiKeptSaveAgain).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_BROKEN_TYPE_REQUIRED && body["Broken"]?["BreakType"]==null) {
+				throw MakeBreakSettingChanged(ex);
+			}
 			AppointmentPlacedResult appointmentPlacedResult=new AppointmentPlacedResult {
 				Placement=jsonObject["Placement"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? placement) && !string.IsNullOrEmpty(placement) ? placement
 					: throw ApiRowValues.MakeInvalidAnswer(operationId,"Placement"),
@@ -373,6 +407,32 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			AfterCompleted(appointmentPlacedResult.ProcNumsCompleted);
 			return appointmentPlacedResult;
+		}
+
+		///<summary>The practice charts both missed and cancelled appointments, and this computer did not know it: nobody was asked which one it was. The API's words name a choice that the user did not see. The
+		///settings are read again, so that the same way asks now.</summary>
+		private static ApiException MakeBreakSettingChanged(ApiException apiException) {
+			ApiLog.Write("The setting of broken appointments was changed elsewhere: "+apiException.ToLogLine());
+			try {
+				ReadSettingsAgain();
+			}
+			catch(ApiException ex) {//the signals bring them later
+				ApiLog.Write("The settings could not be read again: "+ex.ToLogLine());
+			}
+			return new ApiException(apiException.OperationId,apiException.Status,apiException.Code,apiException.RequestId,
+				Lans.g("Appointments","The setting for broken appointments was changed on another computer, so nothing was saved.")+" "
+				+(apiException.OperationId==ApiOperations.SaveAppointmentEdit.OperationId ? Lans.g("Appointments","Choose the status Broken once more, then missed or cancelled, and save again.")
+					: Lans.g("Appointments","Break the appointment once more, and choose missed or cancelled.")),null,apiException);
+		}
+
+		private static void ReadSettingsAgain() {
+			if(ActionReadSettingsOverride!=null) {
+				ActionReadSettingsOverride();
+				return;
+			}
+			if(ApiLists.GetIfOn()!=null) {//with a database the signals bring them
+				Cache.Refresh(InvalidType.Prefs);
+			}
 		}
 
 		///<summary>What this computer does once procedures are complete: the cache of the multi-visit groups, the Materials used panel and the attachments prompt.</summary>

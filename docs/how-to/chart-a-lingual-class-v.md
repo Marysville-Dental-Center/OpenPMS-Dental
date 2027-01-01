@@ -22,8 +22,8 @@ In **Edit Procedure** the same **B5** and **L5** buttons are under **Surfaces**,
 - **Surfaces:** a facial Class V reads **B5** on a back tooth and **F5** on a front tooth; a lingual Class V reads **L5**. In Progress Notes,
   the treatment plan, the Account and appointments alike. In Canada a facial Class V still reads **5**; 5L is a lingual surface with a facial
   Class V.
-- **Tooth chart:** L5 paints a band at the lingual gum line. It shows in the view from above, on the tongue side of the tooth (here #19 and #9;
-  #30 and #8 have the facial band). The simple 2D chart shows neither Class V.
+- **Tooth chart:** L5 paints a band at the lingual gum line, on upper and lower teeth alike. It shows in the view from above, on the tongue side of the
+  tooth (here #19 and #9; #30 and #8 have the facial band). On back teeth L is an upright bar, and L5 a band across. The simple 2D chart shows neither Class V.
 
 ![The 3D tooth chart with facial Class V bands on #30 and #8 and lingual Class V bands on #19 and #9; a fictional patient](../screenshots/howto-lingual-class-v-tooth-chart.png)
 

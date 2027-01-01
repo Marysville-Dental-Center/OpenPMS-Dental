@@ -39,6 +39,7 @@ namespace OpenPmsDental
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.labelProcCodes = new System.Windows.Forms.Label();
 			this.textProcCodes = new System.Windows.Forms.TextBox();
+			this.butProcCodes = new OpenPmsDental.UI.Button();
 			this.labelProcCodesNote = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
@@ -71,8 +72,17 @@ namespace OpenPmsDental
 			// 
 			this.textProcCodes.Location = new System.Drawing.Point(107, 35);
 			this.textProcCodes.Name = "textProcCodes";
-			this.textProcCodes.Size = new System.Drawing.Size(356, 20);
+			this.textProcCodes.Size = new System.Drawing.Size(326, 20);
 			this.textProcCodes.TabIndex = 1;
+			// 
+			// butProcCodes
+			// 
+			this.butProcCodes.Location = new System.Drawing.Point(439, 35);
+			this.butProcCodes.Name = "butProcCodes";
+			this.butProcCodes.Size = new System.Drawing.Size(24, 23);
+			this.butProcCodes.TabIndex = 2;
+			this.butProcCodes.Text = "...";
+			this.butProcCodes.Click += new System.EventHandler(this.butProcCodes_Click);
 			// 
 			// labelProcCodesNote
 			// 
@@ -176,6 +186,7 @@ namespace OpenPmsDental
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butInsert);
 			this.Controls.Add(this.labelProcCodesNote);
+			this.Controls.Add(this.butProcCodes);
 			this.Controls.Add(this.textProcCodes);
 			this.Controls.Add(this.labelProcCodes);
 			this.Controls.Add(this.labelName);
@@ -202,6 +213,7 @@ namespace OpenPmsDental
 				private OpenPmsDental.UI.Button butAdd;
 				private System.Windows.Forms.Label labelProcCodes;
 				private System.Windows.Forms.TextBox textProcCodes;
+				private OpenPmsDental.UI.Button butProcCodes;
 				private System.Windows.Forms.Label labelProcCodesNote;
     }
 }

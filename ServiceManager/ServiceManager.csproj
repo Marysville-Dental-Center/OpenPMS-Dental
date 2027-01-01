@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <!--
-    ServiceManager.exe: installs, starts and stops the program's Windows services and edits their settings. The SDK's default globs compile
+    ServiceManager.exe: installs, starts and stops the program's Windows services. The SDK's default globs compile
     every .cs file and embed every .resx file under this folder (bin\ and obj\ excepted); only items with their own metadata are listed.
     AutoGenerateBindingRedirects is left to its default, on for an exe, as for the classic project: no reference conflicts today, so
     ServiceManager.exe.config is app.config as it is.
@@ -43,9 +43,6 @@
     <Compile Update="FormServiceManage.Designer.cs">
       <DependentUpon>FormServiceManage.cs</DependentUpon>
     </Compile>
-    <Compile Update="FormWebConfigSettings.Designer.cs">
-      <DependentUpon>FormWebConfigSettings.cs</DependentUpon>
-    </Compile>
     <Compile Update="Properties\Resources.Designer.cs">
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
@@ -63,9 +60,6 @@
     </EmbeddedResource>
     <EmbeddedResource Update="FormServiceManage.resx">
       <DependentUpon>FormServiceManage.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="FormWebConfigSettings.resx">
-      <DependentUpon>FormWebConfigSettings.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>

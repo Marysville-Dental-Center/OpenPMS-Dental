@@ -100,7 +100,8 @@ namespace OpenPmsDental {
 				return SaveRefundRouted(accountNum);
 			}
 			PaymentStored? paymentStored=null;
-			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Save(MakePaymentToSave(accountNum),LedgerL.Ask),ShowSame) || paymentStored==null) {
+			_apiExceptionNotSaved=null;
+			if(!LedgerL.TrySave(this,() => paymentStored=PaymentSaves.Save(MakePaymentToSave(accountNum),LedgerL.Ask),ShowSame,NoteNotSaved) || paymentStored==null) {
 				return false;
 			}
 			TakeStored(paymentStored);

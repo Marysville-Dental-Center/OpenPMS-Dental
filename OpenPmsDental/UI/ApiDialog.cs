@@ -25,6 +25,8 @@ namespace OpenPmsDental.UI {
 		///<summary>What the cover keeps from the keyboard; enabled again before the window is filled.</summary>
 		private readonly List<Control> _listControlsCovered;
 		private bool _isFilling;
+		///<summary>The filling stopped half-way. It is not tried again: some of it would be there twice.</summary>
+		private bool _isFillFailed;
 		///<summary>Handlers at work, and the filling; an answer that comes meanwhile is taken after the last of them.</summary>
 		private int _countHeld;
 		private TData? _dataWaiting;
@@ -97,7 +99,7 @@ namespace OpenPmsDental.UI {
 		}
 
 		private void StateChanged(ScreenLoadState screenLoadState,Exception? exception) {
-			if(IsFilled || _isFilling) {
+			if(IsFilled || _isFilling || _isFillFailed) {
 				return;//what it shows stays, and can be saved
 			}
 			if(screenLoadState==ScreenLoadState.Failed && (exception as ApiException)?.Status==404) {
@@ -129,20 +131,27 @@ namespace OpenPmsDental.UI {
 		}
 
 		private void Fill() {
-			if(IsFilled || _isFilling || _dataWaiting==null || _form.IsDisposed || _form.DialogResult!=DialogResult.None) {
+			if(IsFilled || _isFilling || _isFillFailed || _dataWaiting==null || _form.IsDisposed || _form.DialogResult!=DialogResult.None) {
 				return;
 			}
 			Data=_dataWaiting;
 			_dataWaiting=null;
 			_isFilling=true;
 			_countHeld++;
+			bool isDone=false;
 			try {
-				_listControlsCovered.ForEach(x => x.Enabled=true);
-				IsFilled=_funcFill();
+				OpeningWindow.Fill(_form,() => {
+					_listControlsCovered.ForEach(x => x.Enabled=true);
+					IsFilled=_funcFill();
+					isDone=true;
+				},SetNotFilled);
 			}
 			finally {
 				_isFilling=false;
 				_countHeld--;
+				if(!isDone) {//a refusal or a fault too: the window stays then, covered
+					SetNotFilled();
+				}
 			}
 			if(!IsFilled) {
 				return;
@@ -150,6 +159,16 @@ namespace OpenPmsDental.UI {
 			_screenLoadNotice.Tell(ScreenLoadState.Shown);
 			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.None,"");
 			TakeWaiting();
+		}
+
+		///<summary>Half of it is there, under the cover: no key may reach Save.</summary>
+		private void SetNotFilled() {
+			if(_isFillFailed || _form.IsDisposed) {
+				return;
+			}
+			_isFillFailed=true;
+			_listControlsCovered.ForEach(x => x.Enabled=false);
+			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Failed,_textNotNow+"\r\n\r\n"+Lans.g("ApiDialog","Close this window and open it again."));
 		}
 
 		private void TakeWaiting() {

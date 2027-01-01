@@ -211,11 +211,15 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>GetSendProblem with the OpenPMS API's reason (PREDET-4). Pure.</summary>
 		public static PredetCheck GetSendCheck(ElectronicClaimFormat electronicClaimFormat,EnumClaimMedType enumClaimMedType,ClaimSendQueueItem claimSendQueueItem) {
-			if(!electronicClaimFormat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {
+			if(electronicClaimFormat==ElectronicClaimFormat.x837D_4010) {
+				return new PredetCheck(PredetReasons.CLEARINGHOUSE_NOT_837,
+					"The clearinghouse is set to the format 4010, in which claims are no longer sent. Set its Format to 5010 in Setup, Family / Insurance, Clearinghouses. The predetermination is waiting in Send Claims.");
+			}
+			if(!electronicClaimFormat.In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {
 				return new PredetCheck(PredetReasons.CLEARINGHOUSE_NOT_837,
 					"The clearinghouse's format is not an 837, so the predetermination is waiting in Send Claims to be sent by hand.");
 			}
-			if(electronicClaimFormat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental) && enumClaimMedType!=EnumClaimMedType.Dental) {
+			if(electronicClaimFormat==ElectronicClaimFormat.x837D_5010_dental && enumClaimMedType!=EnumClaimMedType.Dental) {
 				return new PredetCheck(PredetReasons.CLAIM_TYPE_MISMATCH,"The claim's type does not match the clearinghouse's format.");
 			}
 			if(electronicClaimFormat==ElectronicClaimFormat.x837_5010_med_inst && enumClaimMedType==EnumClaimMedType.Dental) {
@@ -315,9 +319,6 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Why the program does not send this preauthorization by itself: it went through the OpenPMS API before and may be with the payer, or that could not be checked. "" when it
 		///may go.</summary>
 		private static string GetMayBeWithPayer(long claimNum) {
-			if(!Eclaims.OpenPmsApiClaimsToSend.IsShown()) {
-				return "";
-			}
 			List<(long claimNum,Eclaims.ClaimDeliveryState claimDeliveryState)> listWarned=Eclaims.OpenPmsApiClaimDelivery.ReadWarned(Eclaims.OpenPmsApiClaimsToSend.CreateClient(),
 				Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { claimNum }),Eclaims.OpenPmsApiClaimDelivery.GetCommBridgeFromCache,out string message);
 			if(listWarned.Count>0) {

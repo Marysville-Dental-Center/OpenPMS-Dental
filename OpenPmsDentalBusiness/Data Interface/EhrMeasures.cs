@@ -475,7 +475,26 @@ namespace OpenPmsDentalBusiness{
 			if(listVisitDays.Count>0) {
 				dateAge=listVisitDays[listVisitDays.Count-1];
 			}
+			if(!pat.IsBirthdateTold) {//not sure on that day: as if old enough, so that the window says what to enter
+				return (Api.PatientsArea.PatientAges.GetOnDay(pat,dateAge)?.oldest??years)>=years;
+			}
 			return pat.Birthdate<=dateAge.AddYears(-years);
+		}
+
+		///<summary>One that the user may not see is there.</summary>
+		private static bool IsBirthdateMissing(Patient pat) {
+			Meth.NoCheckMiddleTierRole();//Private static.
+			return pat.IsBirthdateTold && pat.Birthdate.Year<1880;
+		}
+
+		///<summary>For reminders (EHR4B-D06): from the sixth birthday until the 65th. False, so the reminder is asked for, when a user may not see the birth date and the day leaves it open.</summary>
+		private static bool IsAgeFrom6To64(Patient pat,DateTime day) {
+			Meth.NoCheckMiddleTierRole();//Private static.
+			if(!pat.IsBirthdateTold) {
+				(int youngest,int oldest)? ages=Api.PatientsArea.PatientAges.GetOnDay(pat,day);
+				return ages!=null && ages.Value.youngest>=6 && ages.Value.oldest<65;
+			}
+			return pat.Birthdate<=day.AddYears(-6) && pat.Birthdate>day.AddYears(-65);
 		}
 
 		///<summary>Timely online access in the window, as Measure Calc's ElectronicCopyAccess of the three stages (IsOnlineAccessTimely): the first
@@ -2396,7 +2415,7 @@ namespace OpenPmsDentalBusiness{
 					#region Demographics
 					case EhrMeasureType.Demographics:
 						explanation="";
-						if(pat.Birthdate.Year<1880) {
+						if(IsBirthdateMissing(pat)) {
 							explanation+="birthdate";//missing
 						}
 						if(pat.Language=="") {
@@ -2828,11 +2847,11 @@ namespace OpenPmsDentalBusiness{
 						}
 						//EHR-4d: the age at the start of the period, as Measure Calc (EHR4B-D06): 5 or younger (the sixth birthday not reached) or 65 or older.
 						//Before, today's age, and an age of 0 (a patient under 1) read as no birthdate.
-						else if(pat.Birthdate.Year<1880) {
+						else if(IsBirthdateMissing(pat)) {
 							mu.Met=MuMet.NA;
 							mu.Details="Age not entered.";
 						}
-						else if(pat.Birthdate<=dateStart.Date.AddYears(-6) && pat.Birthdate>dateStart.Date.AddYears(-65)) {
+						else if(IsAgeFrom6To64(pat,dateStart.Date)) {
 							mu.Met=MuMet.NA;
 							mu.Details="Patient age not 65+ or 5- at the start of the period.";
 						}
@@ -4660,7 +4679,7 @@ namespace OpenPmsDentalBusiness{
 					#region Demographics
 					case EhrMeasureType.Demographics:
 						explanation="";
-						if(pat.Birthdate.Year<1880) {
+						if(IsBirthdateMissing(pat)) {
 							explanation+="birthdate";//missing
 						}
 						if(pat.Language=="") {
@@ -5021,7 +5040,7 @@ namespace OpenPmsDentalBusiness{
 							mu.Met=MuMet.NA;
 							mu.Details="Status not patient.";
 						}
-						else if(pat.Birthdate.Year<1880) {
+						else if(IsBirthdateMissing(pat)) {
 							mu.Met=MuMet.NA;
 							mu.Details="Birthdate not entered.";
 						}
@@ -5419,7 +5438,7 @@ namespace OpenPmsDentalBusiness{
 					#region Demographics
 					case EhrMeasureType.Demographics:
 						explanation="";
-						if(pat.Birthdate.Year<1880) {
+						if(IsBirthdateMissing(pat)) {
 							explanation+="birthdate";//missing
 						}
 						if(pat.Language=="") {

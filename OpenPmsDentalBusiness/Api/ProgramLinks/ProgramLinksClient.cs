@@ -267,9 +267,9 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		///sent and the refusal asks (ProgramLinkRules.GetSentBefore); isSentBeforeConfirmed: the user said yes to that, and all are sent.</summary>
 		public SystemTransworldSendResult SendTransworldPlacements(IReadOnlyCollection<long> listPatNums,string serviceType,bool isSentBeforeConfirmed=false) {
 			CheckServed(PartTransworld);
-			return Send<SystemTransworldSendResult>(new ApiCall(ApiOperations.SendTransworldPlacements) {
+			return Rows.KeptCreates.Send<SystemTransworldSendResult>(_funcSession(),new object(),new ApiCall(ApiOperations.SendTransworldPlacements) {
 				Body=new SystemTransworldPlacementRequest { PatNums=listPatNums.ToList(),ServiceType=serviceType,
-					Confirm=isSentBeforeConfirmed ? new List<string> { ProgramLinkRules.ReasonSentBefore } : null } });
+					Confirm=isSentBeforeConfirmed ? new List<string> { ProgramLinkRules.ReasonSentBefore } : null } }).Value!;
 		}
 
 		///<summary>Suspends (SS) or cancels (CN) placed accounts. newBillingType: the families' billing type after (A/R Manager); source: ArManager or
@@ -278,8 +278,8 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			string source)
 		{
 			CheckServed(PartTransworld);
-			return Send<SystemTransworldSendResult>(new ApiCall(ApiOperations.UpdateTransworldAccountStatus) {
-				Body=new SystemTransworldStatusRequest { PatNums=listPatNums.ToList(),TransType=transType,NewBillingType=newBillingType,Source=source } });
+			return Rows.KeptCreates.Send<SystemTransworldSendResult>(_funcSession(),new object(),new ApiCall(ApiOperations.UpdateTransworldAccountStatus) {
+				Body=new SystemTransworldStatusRequest { PatNums=listPatNums.ToList(),TransType=transType,NewBillingType=newBillingType,Source=source } }).Value!;
 		}
 		#endregion Transworld
 	}

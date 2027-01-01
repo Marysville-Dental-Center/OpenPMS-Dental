@@ -140,6 +140,32 @@ namespace BPAYTests {
 			Assert.AreEqual(1,PayPlanCharges.GetForPayPlan(_payPlan.PayPlanNum).Count);
 		}
 
+		///<summary>ALT+S with the amount override still being typed: the plan was saved with the old one. What is no number is said, and nothing is saved by that press.</summary>
+		[TestMethod]
+		[DataRow("80.00")]
+		[DataRow("abc")]
+		public void DynamicPlan_TheOverrideTypedLast_IsTakenOver_WithAltS(string typed) {
+			List<string> listMessages=LedgerWindowRig.Run(() => {
+				FormPayPlanDynamic formPayPlanDynamic=new FormPayPlanDynamic(_payPlan);
+				LedgerWindowRig.WithOpen(formPayPlanDynamic,() => {
+					if(typed=="80.00") {
+						LedgerWindowRig.Get<Control>(formPayPlanDynamic,"textAPR").Text="x";//Save stops at it: how a plan is stored is not this test's
+					}
+					OpenPmsDental.UI.GridOD gridOD=LedgerWindowRig.Get<OpenPmsDental.UI.GridOD>(formPayPlanDynamic,"gridLinkedProduction");
+					LedgerWindowRig.Get<OpenPmsDental.UI.TabControl>(formPayPlanDynamic,"tabControl1").SelectedIndex=1;//the production's tab: a grid behind another one takes no focus
+					gridOD.SetSelected(new System.Drawing.Point(gridOD.Columns.Count-1,0));
+					Control control=LedgerWindowRig.Get<Control>(gridOD,"textEdit");
+					control.Focus();
+					control.Text=typed;
+					LedgerWindowRig.Press(control,'s');
+					Assert.IsFalse(formPayPlanDynamic.IsDisposed);
+					Assert.AreEqual(DialogResult.None,formPayPlanDynamic.DialogResult);
+					Assert.AreEqual(typed=="abc" ? 0 : 80,LedgerWindowRig.Get<DynamicPaymentPlanModuleData>(formPayPlanDynamic,"_dynamicPaymentPlanData").ListPayPlanProductionEntries.Single().AmountOverride);
+				});
+			});
+			Assert.AreEqual(typed=="abc" ? 1 : 0,listMessages.Count(x => x.Contains("The amount override is not a number, so it was not changed.")),string.Join(" | ",listMessages));
+		}
+
 		///<summary>Every place that logs a charge says which one. Read from the source, because the Account module can't run here.</summary>
 		[TestMethod]
 		public void NoWindow_WritesALineWithoutTheCharge() {

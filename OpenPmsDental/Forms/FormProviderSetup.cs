@@ -920,8 +920,16 @@ namespace OpenPmsDental{
 		}
 
 		private void FormProviderSelect_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
-			string duplicates=Providers.GetDuplicateAbbrs();
-			if(duplicates!="" && PrefC.GetBool(PrefName.EasyHideDentalSchools)) {
+			string duplicates="";
+			try {
+				if(PrefC.GetBool(PrefName.EasyHideDentalSchools)) {
+					duplicates=Providers.GetDuplicateAbbrs();
+				}
+			}
+			catch(ApiException ex) {//only the warning is missing: what was changed in this window is saved already
+				ApiLog.Write("Provider Setup: the abbreviations were not checked as it closed: "+ex.ToLogLine());
+			}
+			if(duplicates!="") {
 				if(MessageBox.Show(Lan.g(this,"Warning.  The following abbreviations are duplicates.  Continue anyway?\r\n")+duplicates,
 					"",MessageBoxButtons.OKCancel)!=DialogResult.OK)
 				{

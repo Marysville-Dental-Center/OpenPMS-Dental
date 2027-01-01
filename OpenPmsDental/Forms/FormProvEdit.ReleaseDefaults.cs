@@ -1,4 +1,4 @@
-﻿// SREL-2 (docs/specs/scheduling-releases.md, sections 2 and 5): on a computer with an OpenPMS API address the provider's window has an Online
+﻿// SREL-2 (docs/specs/scheduling-releases.md, sections 2 and 5): the provider's window has an Online
 // Scheduling tab, the group "Online scheduling releases" in it (UserControlReleaseDefaults): the provider's defaults for scheduling releases, one set
 // (SREL-3) written into every online booking rule set that covers the provider. They are saved with the window's Save, before the provider: a refusal
 // keeps the window open with nothing of the provider saved. Saving them needs Patient Services Setup, checked first, only when there is something to
@@ -16,9 +16,9 @@ namespace OpenPmsDental {
 		private UI.TabPage? _tabPageReleaseDefaults;
 		private UserControlReleaseDefaults? _userControlReleaseDefaults;
 
-		///<summary>In Load: the tab, with an API address and a provider not deleted; then the rule sets are read in the background.</summary>
+		///<summary>In Load: the tab, but for a deleted provider; then the rule sets are read in the background.</summary>
 		private void ReleaseDefaults_Load() {
-			if(!SchedulingReleaseRulesLogic.IsProviderTabShown(ApiConnection.GetAddress()!=null,ProviderCur.ProvStatus==ProviderStatus.Deleted)) {
+			if(ProviderCur.ProvStatus==ProviderStatus.Deleted) {
 				return;
 			}
 			ReleaseDefaults_MakeTab();

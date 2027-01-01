@@ -1,5 +1,7 @@
 # READS-INS: insurance plans, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 The windows that choose, show and change an insurance plan, for package RD-6 of [reading through the OpenPMS API](../specs/api-reads.md). How they save is in [MA-ROUTE-INS](MA-ROUTE-INS.md).
 
 **Switched off:** `ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)` answers no in this build, and everything below is then read from the database.
@@ -62,7 +64,7 @@ that the window asked the database before. `FormInsPlan.Read.cs` is the window's
 **Corrected on the way,** both ways: a plan picked from the list that was never verified kept showing the "last verified" date of the plan before it. The older DentalXChange request for benefits (below) named the family's guarantor as the subscriber, had the relationship 34, "other", for everybody, and had the first and last name of the provider who receives the answer in each other's place.
 
 The older DentalXChange request for benefits is still sent by the program on the practice's own connection. What it says of the patient, the subscriber and the providers comes from `DciEligibilityValues`, which has the same text from the database and from the rows. A value that is
-masked for the user is never sent: a request that needs it is refused with the reason.
+masked for the user is never sent: a request that needs it is refused with the reason. So is one for a patient or a subscriber without a birth date in the chart, and the message says whose is missing; it went out with 01/01/0001 before.
 
 **Compared** by the trial's reads ([READS-G10](READS-G10.md)): `tests/ApiTrialTests/Reads/InsPlanEditReads.cs` has each of these questions, for plans, subscriptions and coverages of every kind.
 

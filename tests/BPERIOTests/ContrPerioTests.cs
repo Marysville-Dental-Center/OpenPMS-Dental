@@ -216,7 +216,7 @@ namespace BPERIOTests {
 			}
 			contrPerio.FitToSize=true;
 			PerioChartFit perioChartFit=contrPerio.PerioChartFitCur;
-			Assert.IsTrue(perioChartFit.HeightFactor>1.3f,"Rows grow: "+perioChartFit.HeightFactor);
+			Assert.IsTrue(perioChartFit.HeightFactor>1.2f,"Rows grow, those of the probing by more, for their marks (PERIO-MARKS): "+perioChartFit.HeightFactor);
 			Assert.IsTrue(perioChartFit.WidthFactor>1.8f,"Squares grow: "+perioChartFit.WidthFactor);
 			Rectangle rectangleGrown=contrPerio.GetRectangleBoundsShowing();
 			Assert.IsTrue(rectangleGrown.Width<=1289 && rectangleGrown.Height<=947,"The grown chart fits its room: "+rectangleGrown.Size);
@@ -238,6 +238,85 @@ namespace BPERIOTests {
 			}
 			contrPerio.FitToSize=false;
 			Assert.AreEqual(rectangleToday,contrPerio.GetRectangleBoundsShowing(),"Printing and Save to Images draw today's chart.");
+			contrPerio.Dispose();
+		}
+
+		///<summary>PERIO-MARKS (docs/specs/perio-marks.md): larger marks, and every number as readable as before, also the two-digit ones under four marks: on the printed chart (no FitToSize) and full screen, at 100% and
+		///150%. The chart is drawn with and without the marks; no pixel of a number may change.</summary>
+		[TestMethod]
+		public void Marks_StandAboveTheNumbers_AndCoverNone() {
+			long perioExamNum=InsertExam(DateTime.Today);
+			int all=(int)(BleedingFlags.Blood|BleedingFlags.Suppuration|BleedingFlags.Plaque|BleedingFlags.Calculus);
+			for(int intTooth=2;intTooth<=31;intTooth++) {
+				if(intTooth==16 || intTooth==17) {
+					continue;
+				}
+				int depth=intTooth%2==0 ? 12 : 4;
+				InsertMeasure(perioExamNum,PerioSequenceType.Probing,intTooth,mb:depth,b:depth,db:depth,ml:depth,l:depth,dl:depth);
+				InsertMeasure(perioExamNum,PerioSequenceType.BleedSupPlaqCalc,intTooth,mb:all,b:(int)BleedingFlags.Blood,db:(int)BleedingFlags.Plaque,ml:(int)BleedingFlags.Calculus,
+					l:(int)BleedingFlags.Suppuration,dl:all);
+			}
+			foreach((float scale,bool isFit) in new[] { (1f,false),(1.5f,false),(1f,true),(1.5f,true) }) {
+				string name=(isFit ? "Full screen" : "Print size")+" at "+scale.ToString("P0");
+				Size sizeRoom=isFit ? new Size((int)(1289*scale),(int)(947*scale)) : new Size((int)(608*scale),(int)(685*scale));
+				using Bitmap bitmapMarks=DrawMarksChart(scale,isFit,sizeRoom,hasMarks:true);
+				using Bitmap bitmapPlain=DrawMarksChart(scale,isFit,sizeRoom,hasMarks:false);
+				int countMarks=0;
+				for(int y=0;y<sizeRoom.Height;y++) {
+					for(int x=0;x<sizeRoom.Width;x++) {
+						Color colorPlain=bitmapPlain.GetPixel(x,y);
+						Color colorMarks=bitmapMarks.GetPixel(x,y);
+						if(colorPlain==colorMarks) {
+							continue;
+						}
+						countMarks++;
+						bool isNumber=colorPlain.R+colorPlain.G+colorPlain.B<450 || colorPlain.R-Math.Min(colorPlain.G,colorPlain.B)>150;//black or red, not their soft edges
+						Assert.IsFalse(isNumber,name+": a mark lies over a number or the line in the middle at "+x+","+y+".");
+					}
+				}
+				//Before, a mark was 2.5 x 3.5 pixels. 28 teeth with 12 marks each.
+				Assert.IsTrue(countMarks>28*12*2.5*3.5*scale*scale*(isFit ? 2 : 1),name+": the marks are larger than before: "+countMarks);
+			}
+		}
+
+		private static Bitmap DrawMarksChart(float scale,bool isFit,Size sizeRoom,bool hasMarks) {
+			using ContrPerio contrPerio=new ContrPerio { PatNum=PAT_NUM };
+			contrPerio.LayoutManager.Is96dpi=scale==1f;
+			contrPerio.LayoutManager.ZoomTest=scale==1f ? 0 : (int)Math.Round(scale*100);
+			contrPerio.Font=new Font("Microsoft Sans Serif",8.25f*scale);
+			contrPerio.Size=sizeRoom;
+			contrPerio.ListPerioExams=PerioExams.Refresh(PAT_NUM);
+			contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(PAT_NUM).FindAll(x => hasMarks || x.SequenceType!=PerioSequenceType.BleedSupPlaqCalc);
+			contrPerio.IdxExamSelected=contrPerio.ListPerioExams.Count-1;
+			contrPerio.SetShowCurrentExamOnly(true);
+			contrPerio.LoadData(false);
+			contrPerio.FitToSize=isFit;
+			Bitmap bitmap=new Bitmap(sizeRoom.Width,sizeRoom.Height);
+			using Graphics g=Graphics.FromImage(bitmap);
+			g.Clear(Color.White);
+			contrPerio.DrawChart(g);
+			return bitmap;
+		}
+
+		///<summary>PERIO-MARKS: full screen, the probing rows grow more than the others, so what stands beside the chart (the F and L letters) asks the chart where its rows are.</summary>
+		[TestMethod]
+		public void GetYNow_FollowsTheRows() {
+			InsertExam(DateTime.Today);
+			ContrPerio contrPerio=LoadChart(sizeControl:new Size(1289,947));
+			MethodInfo methodGetBounds=typeof(ContrPerio).GetMethod("GetBounds",BindingFlags.NonPublic|BindingFlags.Instance);
+			List<(int row,float y)> listPlain=new List<(int row,float y)>();
+			for(int section=0;section<4;section++) {
+				foreach(PerioSequenceType perioSequenceType in new[] { PerioSequenceType.Probing,PerioSequenceType.Furcation }) {
+					int row=contrPerio.GetTableRowForSection(section,perioSequenceType);
+					listPlain.Add((row,((RectangleF)methodGetBounds.Invoke(contrPerio,new object[] { Col(3,PerioSurf.B),row })).Y));
+				}
+			}
+			Assert.IsTrue(listPlain.TrueForAll(x => Math.Abs(contrPerio.GetYNow(x.y)-x.y)<.01f),"Nothing moves without FitToSize.");
+			contrPerio.FitToSize=true;
+			foreach((int row,float y) in listPlain) {
+				float yNow=((RectangleF)methodGetBounds.Invoke(contrPerio,new object[] { Col(3,PerioSurf.B),row })).Y;
+				Assert.AreEqual(yNow,contrPerio.GetYNow(y),1.01f,"Row "+row);
+			}
 			contrPerio.Dispose();
 		}
 

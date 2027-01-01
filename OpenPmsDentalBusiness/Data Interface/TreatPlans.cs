@@ -325,11 +325,11 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Inserts the passed in Treatment plan. Inserts all ProcTP's passed in.</summary>
 		///<param name="treatPlanNumSource">The active or inactive plan that is saved, which the OpenPMS API must be told once treatment plans are routed.</param>
 		public static long CreateArchivedTreatPlan(TreatPlan treatPlan,Patient patient,List<ProcTP> listProcTPsSelected,List<TreatPlanAttach> listTreatPlanAttaches,
-			long treatPlanNumSource=0)
+			long treatPlanNumSource=0,Func<Api.ApiQuestion,string> funcAskAgain=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			if(TreatPlanCalls.IsRouted()) {//MA-ROUTE-TP: the rows as shown; the API takes the tooth, surface, code and priority as they are now, as below
-				return TreatPlanSaves.SaveCopy(treatPlan,treatPlanNumSource,listProcTPsSelected.FindAll(x => x!=null));//null: a subtotal row
+				return TreatPlanSaves.SaveCopy(treatPlan,treatPlanNumSource,listProcTPsSelected.FindAll(x => x!=null),funcAskAgain);//null: a subtotal row
 			}
 			long retVal=TreatPlans.Insert(treatPlan);
 			ProcTP procTP;

@@ -136,7 +136,7 @@ namespace OpenPmsDental {
 				if(Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,checkBox1.Checked)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

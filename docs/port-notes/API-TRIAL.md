@@ -3,6 +3,9 @@
 Design: [api-trial.md](../specs/api-trial.md), the last check of the [migration plan](../specs/api-migration.md#8-checks). A feature of the fork's own (no Open Dental code). The harness needs nothing of the program changed; the bugs it found in the program are put right (below).
 How to run it and add an action: [tests/ApiTrialTests](../../tests/ApiTrialTests/README.md).
 
+**The direct side is only for the comparison.** At a practice the program saves and reads through the OpenPMS API. The way straight into the database, which the trial calls the direct side, is what the API is measured against; no practice has a
+switch for it.
+
 ## What was built
 
 | Part | Where (`tests/ApiTrialTests/`) |

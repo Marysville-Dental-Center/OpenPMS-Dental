@@ -331,22 +331,25 @@ namespace OpenPmsApi.Tests {
 		public void Undo_AsksTheCountOnlyOfWhoMayUndo() {
 			using Rig rig=new Rig(isApi:true);
 			rig.Practice.DictLists[UNDO]=x => new JsonObject { ["Count"]=7 };
-			string Open() {
+			string Open(DateTime dateBoxBegins) {
 				rig.TakeAsked();
 				string shown="";
 				List<string> listMessages=InWindow(() => {
 					FormRecallListUndo formRecallListUndo=new FormRecallListUndo();
+					WindowRig.Get<OpenPmsDental.UI.ODDatePicker>(formRecallListUndo,"odDatePicker").DefaultDateTime=dateBoxBegins;
 					WindowRig.Call(WindowRig.Get<Control>(formRecallListUndo,"odDatePicker"),"ODDatePicker_Load");//as in a window that is shown: the picker is loaded first, and listens to its text from then on
 					return formRecallListUndo;
 				},"FormRecallListUndo_Load",form => shown=WindowRig.Get<Control>(form,"labelCount").Text);
 				return shown+"|"+rig.TakeAsked()+"|"+string.Join(";",listMessages);
 			}
 			Assert.IsTrue(Security.IsAuthorized(EnumPermType.SecurityAdmin,true),"The practice's first user is its administrator.");
-			Assert.AreEqual("7|/commlogs/RecallUndoCount?Date="+ToText(DateTime.Today)+"|",Open());
+			DateTime dateOther=DateTime.Today.AddDays(-40);
+			Assert.AreEqual("7|/commlogs/RecallUndoCount?Date="+ToText(DateTime.Today)+"|",Open(dateOther));
+			Assert.AreEqual("7|/commlogs/RecallUndoCount?Date="+ToText(DateTime.Today)+"|",Open(DateTime.Today),"On January 1 the box begins with today.");
 			Userod userodBefore=Security.CurUser;
 			try {
 				Security.CurUser=new Userod { UserNum=987654321,UserName="Frontdesk" };
-				Assert.AreEqual("||",Open());
+				Assert.AreEqual("||",Open(dateOther));
 			}
 			finally {
 				Security.CurUser=userodBefore;

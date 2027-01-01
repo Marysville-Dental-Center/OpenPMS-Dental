@@ -168,6 +168,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,rig.Fake.ListSends.Count);
 		}
 
+		///<summary>It said "This claim was already sent.", which it was not: nobody looked for what it waits for.</summary>
+		[TestMethod]
+		[DataRow(null)]
+		[DataRow("Mail")]
+		[DataRow("Fax")]
+		public void Send_OfAClaimThatWaitsForItsAttachments_SaysSo_AndForWhich(string? channel) {
+			using Rig rig=new Rig();
+			rig.Fake.ListDeliveries.Add(FakeClearinghouseApi.MakeDelivery(13,"Held"));
+			rig.Fake.HashSetDeliveryNumsIncomplete.Add(13);
+			Assert.IsFalse(OpenPmsApiClaimsToSend.Send(rig.Client,13,channel,out string message));
+			Assert.AreEqual(FakeClearinghouseApi.TITLE_INCOMPLETE+"\r\n"+FakeClearinghouseApi.DETAIL_INCOMPLETE,message);
+			Assert.AreEqual(0,rig.Fake.ListSends.Count);
+		}
+
 		[TestMethod]
 		public void Send_ChannelUnavailable_ShowsTheApisWords() {
 			using Rig rig=new Rig();

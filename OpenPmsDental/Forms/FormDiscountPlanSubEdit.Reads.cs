@@ -32,6 +32,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				DiscountPlanSubCur=discountPlanSubWhole.DiscountPlanSub;
+				_discountPlanSubRead=DiscountPlanSubCur.Copy();
 				DiscountPlanCur=discountPlanSubWhole.DiscountPlan;
 				PatientName=discountPlanSubWhole.PatientName;
 				PatNum=DiscountPlanSubCur.PatNum;

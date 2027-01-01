@@ -53,11 +53,22 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Returns a list of selected procedures from the QuickAdd list that are being added to the appointment.</summary>
 		public static List<Procedure> QuickAddProcs(Appointment appointment,Patient patient,List<string> listProcedureCodesAndToothNumstoAdd,long provNum,
-			long provHyg,List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans,List<Benefit> listBenefits) 
+			long provHyg,List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans,List<Benefit> listBenefits)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),appointment,patient,listProcedureCodesAndToothNumstoAdd,provNum,
 					provHyg,listInsSubs,listInsPlans,listPatPlans,listBenefits);
+			}
+			return QuickAddProcs(appointment,patient,listProcedureCodesAndToothNumstoAdd,provNum,provHyg,listInsSubs,listInsPlans,listPatPlans,listBenefits,null);
+		}
+
+		///<summary>From the window. funcAskAgain: AppointmentProcedures.Add.</summary>
+		public static List<Procedure> QuickAddProcs(Appointment appointment,Patient patient,List<string> listProcedureCodesAndToothNumstoAdd,long provNum,
+			long provHyg,List<InsSub> listInsSubs,List<InsPlan> listInsPlans,List<PatPlan> listPatPlans,List<Benefit> listBenefits,Func<Api.ApiQuestion,string> funcAskAgain)
+		{
+			Meth.NoCheckMiddleTierRole();
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return QuickAddProcs(appointment,patient,listProcedureCodesAndToothNumstoAdd,provNum,provHyg,listInsSubs,listInsPlans,listPatPlans,listBenefits);
 			}
 			bool isRouted=Api.AppointmentsArea.AppointmentCalls.IsRouted();//MA-ROUTE-APPT: stored in one request, below, which dates the first visit and computes the estimates
 			if(!isRouted) {
@@ -121,7 +132,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(isRouted) {
 				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded,appointment.AptDateTime.Date,
-					isLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null);
+					isLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null,funcAskAgain);
 			}
 			return new List<Procedure>(listProceduresAdded);
 		}

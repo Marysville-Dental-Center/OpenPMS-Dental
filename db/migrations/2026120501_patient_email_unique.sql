@@ -1,9 +1,9 @@
 -- Each patient has a different e-mail address: the patient portal column and its unique key (NonPatient, Archived and Deleted charts exempt)
 --
--- Fork migration step 2026120501 (package UNIQUE-EMAIL, docs/specs/unique-patient-email.md, section 2; owner, 2026-12-05). The one recorded
+-- Fork migration step 2026120501 (package UNIQUE-EMAIL, docs/specs/unique-patient-email.md, section 2; decided). The one recorded
 -- exception to "never change Open Dental's tables": patient._portal_active_email, a virtual column that is the patient's e-mail address
 -- when it is not empty and the chart is not NonPatient (1), Archived (3) or Deleted (4), and its unique key portal_active_email_uniq, so no
--- two other charts share an address (owner, 2026-12-05: "allow nonpatient, deleted and archived patient"; a merge archives the chart it
+-- two other charts share an address (decided; a merge archives the chart it
 -- merges from). The comparison is the column's collation: case and trailing spaces are ignored. A database that has the column with the earlier, active
 -- patients only expression gets the new one; one that already has it changes nothing. Safe to run again. Writes no row.
 --

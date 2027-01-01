@@ -66,6 +66,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmCommItem_Load(object sender,EventArgs e) {
+			//Asked first: half filled, Save would store the empty note over the one that is there.
+			string patientName="";
+			if(!SetupListsL.TrySave(() => patientName=Patients.GetLim(_commlog.PatNum).GetNameFL())) {
+				IsDialogOK=false;
+				Close();
+				return;
+			}
 			_isStartingUp=true;
 			labelSavedManually.Visible=false;
 			_listDefsCommlogTypes=Defs.GetDefsForCategory(DefCat.CommLogTypes,true);
@@ -114,7 +121,7 @@ namespace OpenPmsDental {
 			if(_commlogOld.IsNew && PrefC.GetBool(PrefName.CommLogAutoSave)) {
 				_dispatcherTimerAutoSave.Start();
 			}
-			textPatientName.Text=Patients.GetLim(_commlog.PatNum).GetNameFL();
+			textPatientName.Text=patientName;
 			textUser.Text=Userods.GetName(_commlog.UserNum);//might be blank.
 			if(_commlog.DateTEntry.Year>1880) {
 				textDateTimeCreated.Text=_commlog.DateTEntry.ToShortDateString()+"  "+_commlog.DateTEntry.ToShortTimeString(); ; //blank if 01-01-01
@@ -147,6 +154,7 @@ namespace OpenPmsDental {
 			butCommlogHist.Visible=false;
 			float scale=(float)VisualTreeHelper.GetDpi(this).DpiScaleX;
 			signatureBoxWrapper.SetScaleAndZoom(scale,GetZoom());
+			IsFilled=true;
 		}
 
 		private bool SyncCommlogWithUI(bool showMsg) {

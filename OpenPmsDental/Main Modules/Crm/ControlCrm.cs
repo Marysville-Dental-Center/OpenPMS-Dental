@@ -1,7 +1,7 @@
 // CRM-1: the CRM module's place in the main window (docs/specs/crm.md, 11.2): one ElementHost, docked to fill, around the WPF module CtrlCrm, as the
 // Imaging module hosts its WPF parts. Laid out by code; it has no other control.
 // PERF-FIX (docs/specs/performance-fixes.md, 3): the WPF module is built when the module is first shown, not with the main window. Until then this
-// control keeps what the CRM's host and the main window set (the sign-in's CRM, the inbox count, the banner, the empty state's text, Refresh's action)
+// control keeps what the CRM's host and the main window set (the sign-in's CRM, the inbox count, the banner, what is loading, Refresh's action)
 // and gives it to the module when it is built, so the module shows the same as if it had been there from the start.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -18,8 +18,11 @@ namespace OpenPmsDental {
 		private string _badgeText="";
 		private string _textBanner="";
 		private bool _isSyncProblem;
-		private string _textUnavailable="";
+		private ScreenLoadState _screenLoadState=ScreenLoadState.Loading;
+		private string _textFailed="";
 		private Action? _actionRecheck;
+		///<summary>The first list of the sign-in's CRM got no answer; set by its host.</summary>
+		public Action? ActionFirstListFailed { get; set; }
 
 		public ControlCrm() {
 			BackColor=UiTheme.Surface;
@@ -39,12 +42,13 @@ namespace OpenPmsDental {
 			}
 			CtrlCrm ctrlCrm=new CtrlCrm();
 			ctrlCrm.ActionRecheck=_actionRecheck;
+			ctrlCrm.ActionFirstListFailed=() => ActionFirstListFailed?.Invoke();
 			if(_crmUi!=null) {
 				ctrlCrm.Initialize(_crmUi);
 			}
 			ctrlCrm.SetInboxCount(_badgeText);
 			ctrlCrm.ShowBanner(_textBanner,_isSyncProblem);
-			ctrlCrm.ShowUnavailable(_textUnavailable);
+			ctrlCrm.ShowLoadState(_screenLoadState,_textFailed);
 			ctrlCrm.SetWriteEnabled();
 			_ctrlCrm=ctrlCrm;
 			_elementHost=new System.Windows.Forms.Integration.ElementHost();
@@ -62,7 +66,7 @@ namespace OpenPmsDental {
 			base.OnVisibleChanged(e);
 		}
 
-		///<summary>UI-ORG-1: looks again while the module shows why the CRM is not there; set by the main window.</summary>
+		///<summary>UI-ORG-1: asks again while the module shows why the CRM is not there; set by the main window.</summary>
 		public Action? ActionRecheck {
 			get {
 				return _actionRecheck;
@@ -102,13 +106,15 @@ namespace OpenPmsDental {
 			_ctrlCrm?.SetWriteEnabled();
 		}
 
-		public void ShowUnavailable(string text) {
-			_textUnavailable=text;
-			if(text!="") {
-				_textBanner="";//as CtrlCrm.ShowUnavailable clears the banner
+		///<summary>What the check after the sign-in says (CrmEntry): loading, why it cannot be shown, or the CRM is there.</summary>
+		public void ShowLoadState(ScreenLoadState screenLoadState,string textFailed="") {
+			_screenLoadState=screenLoadState;
+			_textFailed=textFailed;
+			if(screenLoadState!=ScreenLoadState.Shown) {
+				_textBanner="";//as CtrlCrm.ShowLoadState clears the banner
 				_isSyncProblem=false;
 			}
-			_ctrlCrm?.ShowUnavailable(text);
+			_ctrlCrm?.ShowLoadState(screenLoadState,textFailed);
 		}
 
 		///<summary>Whether the Inbox tab is on screen; never before the module is built.</summary>
@@ -119,8 +125,15 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Only once built: an inbox nobody has seen is read when it is first shown (RefreshShown).</summary>
-		public void RefreshInboxFromTimer() {
-			_ctrlCrm?.RefreshInboxFromTimer();
+		public void RefreshFromTimer() {
+			_ctrlCrm?.RefreshFromTimer();
+		}
+
+		///<summary>Whether no list of this sign-in's CRM is there yet.</summary>
+		public bool IsNothingRead {
+			get {
+				return _ctrlCrm==null || _ctrlCrm.IsNothingRead;
+			}
 		}
 
 		public void ShowInboxTab() {

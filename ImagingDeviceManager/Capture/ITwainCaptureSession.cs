@@ -12,7 +12,8 @@ namespace ImagingDeviceManager.Capture {
 	///- Open blocks the caller until the source is open (state 4) or the open failed; it must not be called from an event handler.
 	///- Enable, RequestRedelivery, Disable, Cancel and BeginClose only post a command to the worker and return at once; they may be called
 	///  from any thread, event handlers included. Commands run in the order posted.
-	///- Every event is raised on the worker thread. Handlers must return quickly (the source waits) and must not block on the caller's UI
+	///- Every event is raised on the worker thread, but for a status with IsAnswering false: it says that the worker is stuck in the driver, so it comes
+	///  from a thread of the thread pool. Handlers must return quickly (the source waits) and must not block on the caller's UI
 	///  thread; the session window marshals them itself. A handler that throws is logged and otherwise ignored.
 	///- The worker writes the journal copy of every image before it raises ImageAcquired. After BeginClose it raises no more ImageAcquired:
 	///  it stops the source in the safe order itself, and writes every later image straight to the quarantine (file and sidecar, with

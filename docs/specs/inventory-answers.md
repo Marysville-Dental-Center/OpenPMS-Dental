@@ -1,6 +1,6 @@
 # The inventories' answers, built (RULES-A, RULES-B)
 
-Status (2026-12-22): design; RULES-A built ([port note](../port-notes/RULES-A.md)), RULES-B being built. The owner answered the open questions of the API inventories on 2026-12-22 ("go with your suggestions for those choices";
+Status: built: RULES-A ([port note](../port-notes/RULES-A.md)) and RULES-B ([port note](../port-notes/RULES-B.md)). The owner answered the open questions of the API inventories on 2026-12-22 ("go with your suggestions for those choices";
 [decision](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22)). This says what the program does for each now, and what comes with the area's move to the OpenPMS API, so that
 nothing is built twice. The API builds every rule below from the start of its area. No window's layout changes. Port note of section 2: [RULES-B](../port-notes/RULES-B.md).
 

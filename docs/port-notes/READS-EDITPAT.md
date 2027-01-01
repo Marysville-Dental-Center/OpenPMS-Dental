@@ -1,5 +1,7 @@
 # READS-EDITPAT: Edit Patient and its referral windows, read through the OpenPMS API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Of package RD-3 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure). **Switched off,** as all reading through the API is: `ApiRouting.AreasReadInThisBuild` stays empty, and the windows read the database as before. The nearest example is [the Family module](READS-S3.md).
 
 ## What the windows read today

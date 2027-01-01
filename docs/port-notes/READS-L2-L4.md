@@ -1,5 +1,7 @@
 # READS-L2, READS-L4: the lists in memory come from the API and follow its events
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Two pieces of [reading through the OpenPMS API](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1), on [READS-G4](READS-G4.md) and [READS-G6](READS-G6-G8.md). **Switched off:** the area `ReferenceData` is not in `ApiRouting.AreasReadInThisBuild`. The lists are read from the database as before, and nothing is asked
 of the API. Its reader and the filling of the caches are the piece [L1](READS-L1.md).
 

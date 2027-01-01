@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
@@ -71,17 +72,18 @@ namespace OpenPmsDental {
 			request.HasInsHist=_didAddInsHistCP;
 			request.CanEditPlan=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
 			request.Answers=_dictAnswers;
-			if(!TrySaveRouted(request.Plan,() => InsPlanEditCalls.Save(request,InsuranceL.Ask))) {
+			if(!TrySaveRouted(request.Plan,x => InsPlanEditCalls.Save(request,x),InsPlanEditCalls.IsForMany(request) ? Lan.g(this,"Changing the plan for all its subscribers. This can take some minutes...") : "")) {
 				return false;
 			}
 			TellSavedRouted();
 			return true;
 		}
 
-		private bool TrySaveRouted(InsPlan insPlan,Func<InsPlanEditResult> funcSave) {
+		///<summary>funcSave gets what puts a question of the API to the user. textWaiting: for a save that can take minutes, the words of the window that is shown meanwhile; "" for any other.</summary>
+		private bool TrySaveRouted(InsPlan insPlan,Func<Func<ApiQuestion,bool>,InsPlanEditResult> funcSave,string textWaiting) {
 			Cursor=Cursors.WaitCursor;
 			try {
-				_insPlanEditResult=funcSave();
+				_insPlanEditResult=textWaiting=="" ? funcSave(InsuranceL.Ask) : SaveWaiting(funcSave,textWaiting);
 				_insPlanUnanswered=null;
 				return true;
 			}
@@ -93,12 +95,27 @@ namespace OpenPmsDental {
 					_unsavedEditWatchUnanswered.MarkUnchanged();
 				}
 				_insPlanUnanswered=isUnanswered ? insPlan : null;
-				InsuranceL.ShowRefusal(ex);
+				InsuranceL.ShowRefusal(ex,isUnanswered ? Lan.g(this,"It is not known whether your changes are saved. Press Save again: the same save is finished then, and nothing is done twice.") : "");
 				return false;
 			}
 			finally {
 				Cursor=Cursors.Default;
 			}
+		}
+
+		///<summary>Beside the window's thread, under the progress window when it takes longer than a moment. It can't be stopped: the API would go on. Throws as funcSave.</summary>
+		private InsPlanEditResult SaveWaiting(Func<Func<ApiQuestion,bool>,InsPlanEditResult> funcSave,string textWaiting) {
+			InsPlanEditResult? insPlanEditResult=null;
+			_=Handle;//Invoke needs it
+			ProgressWin progressWin=new ProgressWin {
+				ShowCancelButton=false,
+				ShowDelayMS=ApiListWindow.MS_WITHOUT_WINDOW,
+				StartingMessage=textWaiting,
+				StopNotAllowedMessage=Lan.g(this,"This can't be stopped: the plan is being changed. It ends by itself."),
+				ActionMain=() => insPlanEditResult=funcSave(x => (bool)Invoke(new Func<bool>(() => InsuranceL.Ask(x)))),
+			};
+			progressWin.ShowDialog();
+			return insPlanEditResult!;
 		}
 
 		///<summary>At the start of Save, before any check: a Save without an answer may be stored, so the checks would take the window's own work for somebody else's. That one is sent once more, as it was: nothing
@@ -108,7 +125,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			InsPlanEditRequest request=new InsPlanEditRequest { Plan=_insPlanUnanswered,Sub=_insSub,PatPlan=_patPlan };
-			if(!TrySaveRouted(request.Plan,() => InsPlanEditCalls.SaveAgain(request,InsuranceL.Ask))) {
+			if(!TrySaveRouted(request.Plan,x => InsPlanEditCalls.SaveAgain(request,x),Lan.g(this,"Finishing the last save of the plan. This can take some minutes..."))) {
 				return true;
 			}
 			TellSavedRouted();

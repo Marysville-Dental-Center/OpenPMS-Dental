@@ -1,6 +1,8 @@
 # READS-S1: Select Patient, compared field by field and built
 
-Screen S1 of [reading through the OpenPMS API](../specs/api-reads.md). A to D were written before any code; what is built, switched off, is in [E](#e-built). Compared: the operation `searchPatients` of the
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Screen S1 of [reading through the OpenPMS API](../specs/api-reads.md). A to D were written before any code; what is built is in [E](#e-built). Compared: the operation `searchPatients` of the
 [API's specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) with the window (`FrmPatientSelect`), `Patients.GetPtDataTable` and its other callers. By reading only.
 
 **It fits.** Eleven points were for the text or the service (A; all are in the specification since `a8527be`, 2026-12-27), five were decided (B), the program does the rest (C), and four faults of ours go with

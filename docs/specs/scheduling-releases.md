@@ -39,8 +39,8 @@ The release is an instruction about one planned appointment, so it is edited **i
 | A provider's defaults | **The provider's edit window** (Lists > Providers > Edit), an **Online scheduling releases** group (owner, 2026-12-07: "In the provider's window") | - |
 | The practice's settings and automatic rules | **Setup > Appointments > Online Scheduling**, the rule set window's **Releases** tab | - |
 
-Visibility (U8): every element is shown on a computer with an OpenPMS API address, and nowhere else; a planned appointment without one
-shows its window as today. When the API does not serve releases (`/capabilities` lacks `createSchedulingRelease`), the group says so and is
+Visibility (U8): every element is always there (until 2026-12-31 only on a computer with an OpenPMS API address;
+[no-api-question.md](no-api-question.md)). When the API does not serve releases (`/capabilities` lacks `createSchedulingRelease`), the group says so and is
 read-only. A save without `AppointmentCreate` says which permission is missing.
 
 ## 3. The appointment window's Scheduling group

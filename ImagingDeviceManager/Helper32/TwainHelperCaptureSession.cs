@@ -371,7 +371,9 @@ namespace ImagingDeviceManager.Helper32 {
 		private void Dispatch(TwainHelperEvent helperEvent) {
 			switch(helperEvent.Kind) {
 				case TwainHelperEventKind.Status:
-					_state=(int)helperEvent.Status.State;
+					if(helperEvent.Status.IsAnswering!=false) {//that one is not the worker's, and may come after the worker's next state
+						_state=(int)helperEvent.Status.State;
+					}
 					Raise(StatusChanged,helperEvent.Status,"StatusChanged");
 					return;
 				case TwainHelperEventKind.Ended:

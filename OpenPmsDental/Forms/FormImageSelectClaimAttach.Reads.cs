@@ -1,4 +1,4 @@
-// READS-RD6 (docs/port-notes/READS-RD6.md, section 19): Attach Images read through the OpenPMS API: the list, its small pictures, and each image when it is previewed or attached. Off in this build, where
+// READS-RD6 (docs/port-notes/READS-RD6.md, section 19): Attach Images read through the OpenPMS API: the list, its small pictures, and each image when it is previewed or attached. With the area off,
 // the patient's images folder is used.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

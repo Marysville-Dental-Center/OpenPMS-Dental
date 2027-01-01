@@ -34,7 +34,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("InsPlanEditData.GetAdjustments") { Covers=new[] { "InsPlanEditData.GetAdjustments" },Operations=new[] { ApiOperations.GetInsPlanEdit },Rights=_arrayRights,
 				Cases=x => GetCoverages(x).Select(y => new ReadCase(ToText(y),() => MakeAdjustments(InsPlanEditData.GetAdjustments(y))) { Rules=GetRules() }) };
 			yield return new ReadTrial("InsPlanEditData.GetDateLastBenefitRequest") { Covers=new[] { "InsPlanEditData.GetDateLastBenefitRequest" },Operations=new[] { ApiOperations.GetInsPlanEdit },Rights=_arrayRights,
-				Cases=x => GetCoverages(x).Select(y => new ReadCase(ToText(y),() => InsPlanEditData.GetDateLastBenefitRequest(y))) };
+				Cases=x => GetCoverages(x).Select(y => new ReadCase(ToText(y),() => InsPlanEditData.GetDateLastBenefitRequest(y).Date)) };//the window shows the day
 			yield return new ReadTrial("InsPlanEditData.CountOtherSubscriptions") { Covers=new[] { "InsPlanEditData.CountOtherSubscriptions" },Operations=new[] { ApiOperations.ListInsPlanSubscribers },Rights=_arrayRights,
 				Cases=x => GetShared(x).Select(y => new ReadCase(ToText(y),() => InsPlanEditData.CountOtherSubscriptions(y))) };
 			yield return new ReadTrial("InsPlanEditData.GetOtherSubscribers") { Covers=new[] { "InsPlanEditData.GetOtherSubscribers" },Operations=new[] { ApiOperations.ListInsPlanSubscribers },Rights=_arrayRights,
@@ -184,7 +184,7 @@ namespace ApiTrialTests.Reads {
 			AddFact("other subscriptions",insPlanEditData.OtherSubscriptionCount);
 			AddFact("other subscribers",string.Join("; ",insPlanEditData.OtherSubscribers));
 			AddFact("more subscribers than listed",insPlanEditData.HasMoreSubscribers);
-			AddFact("last benefits request",insPlanEditData.DateLastBenefitRequest);
+			AddFact("last benefits request",insPlanEditData.DateLastBenefitRequest.Date);
 			AddFact("benefits verified",insPlanEditData.DateBenefitsVerified);
 			AddFact("eligibility verified",insPlanEditData.DateEligibilityVerified);
 			dataSet.Tables.Add(tableFacts);

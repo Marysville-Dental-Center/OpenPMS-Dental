@@ -306,7 +306,7 @@ namespace OpenPmsDental {
 				Action<FormProcEdit> actionPrepare=PrepareProcEdit(_family.GetPatient(procedure.PatNum)??_patient,out Patient patient,out Family family);
 				if(PatientWindowsOpen!=null) {//FB-2d-3: beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
-					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown));
+					BesideProgramWindows.ShowProcEdit(PatientWindowsOpen,FindForm(),procedure,patient,family,actionPrepare,isSaved => RefreshIfShowing(patNumShown,isSaved));
 					return;
 				}
 				using FormProcEdit formProcEdit=new FormProcEdit(procedure,patient,family);
@@ -347,7 +347,7 @@ namespace OpenPmsDental {
 				if(PatientWindowsOpen!=null) {//FB-2d-1 part C: Edit Claim beside the program; the module refreshes when it closes
 					long patNumShown=_patient.PatNum;
 					BesideProgramWindows.ShowClaimEdit(PatientWindowsOpen,FindForm(),claim,GetPatientWhole(_family.GetPatient(claim.PatNum)??_patient),GetFamilyWhole(),
-						() => RefreshIfShowing(patNumShown));
+						isSaved => RefreshIfShowing(patNumShown,isSaved ? true : (bool?)null));
 					return;
 				}
 				using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,GetPatientWhole(_family.GetPatient(claim.PatNum)??_patient),GetFamilyWhole());

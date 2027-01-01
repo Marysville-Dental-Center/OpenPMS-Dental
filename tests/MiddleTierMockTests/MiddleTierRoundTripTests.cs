@@ -1199,6 +1199,12 @@ namespace MiddleTierMockTests {
 					continue;
 				}
 				#endregion
+				#region A function as parameter
+				else if(insertMethod.GetParameters().Any(x => typeof(Delegate).IsAssignableFrom(x.ParameterType))) {
+					//It asks somebody at this computer (Recalls.Insert with funcAsk), so it never crosses the Middle Tier; the Insert that it calls is one of the others here.
+					continue;
+				}
+				#endregion
 				#region Bulk Insert Skip
 				else if(insertMethod.DeclaringType.Name.In("Schedules","Signalods")) {//Bulk inserts. Does not return or set primary keys. Skip
 					continue;

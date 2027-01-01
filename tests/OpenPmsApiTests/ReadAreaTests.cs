@@ -119,6 +119,25 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(IsOn(ApiArea.Maintenance,true,Served,x => _arrayOperationsMade));
 		}
 
+		///<summary>A locked user gets no session, and that is the API's answer: staff read it, and until when, and not that the API does not answer. Nothing else on this computer fails for it.</summary>
+		[TestMethod]
+		public void ALockedUser_ReadsThat_AndTheApiCountsAsAnswering() {
+			ApiFailFast apiFailFast=new ApiFailFast(new ManualTimeProvider());
+			ApiUserLockedException apiUserLockedException=new ApiUserLockedException(new DateTimeOffset(2026,3,4,10,45,0,TimeSpan.Zero));
+			SystemCapabilities? Locked() => throw apiUserLockedException;
+			void AssertSaid(Action action) {
+				ApiAreaUnavailableException apiAreaUnavailableException=Assert.ThrowsExactly<ApiAreaUnavailableException>(action);
+				Assert.AreEqual(apiUserLockedException.Message,apiAreaUnavailableException.Message);
+				Assert.AreEqual(apiUserLockedException.Message,apiAreaUnavailableException.GetNoAnswerText("Not answering."));
+				Assert.AreEqual(ApiAreaUnavailableException.CODE_NOT_ANSWERING,apiAreaUnavailableException.Code,"What waits goes on waiting.");
+				Assert.IsFalse(apiFailFast.IsFailing());
+			}
+			AssertSaid(() => ApiRouting.IsReadRouted(ApiArea.Maintenance,new[] { ApiArea.Maintenance },true,Locked,apiFailFast,ADDRESS,x => _arrayOperationsMade));
+			AssertSaid(() => ApiClaims.CheckServedForProgramSends(true,Locked,apiFailFast,ADDRESS));
+			Assert.IsTrue(ApiRouting.IsReadRouted(ApiArea.Maintenance,new[] { ApiArea.Maintenance },true,() => CapabilitiesWith(_arrayOperationsMade),apiFailFast,ADDRESS,x => _arrayOperationsMade),
+				"At once when the time is over.");
+		}
+
 		///<summary>READS-L5: IsReadRouted opens the session and waits for the API when the area is on, so a reading method asks it, inside the function that its screen gives ScreenLoader. A window
 		///asks IsReadInThisBuild, which waits for nothing.</summary>
 		[TestMethod]

@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-LEDGER, the ledger through the OpenPMS API, switched off
+# Port note: MA-ROUTE-LEDGER, the ledger through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-ledger.md](../specs/api-ledger.md) (7.5 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own.
 Specification: OpenPMS-Dental-API `7e03c22`, for its second round `8bd0e09`. Adjustments, sales tax and installment plans are served since the service `527b3abb` and read there ([below](#adjustments-and-installment-plans-read-in-the-service)).
-**The program is unchanged:** `ApiArea.Ledger` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. Fixed with the area off too: bugs 72 to 74, 76, 77 and 79
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Ledger` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. Fixed with the area off too: bugs 72 to 74, 76, 77 and 79
 ([section 9](../specs/api-ledger.md#9-bugs-found)).
 
 Routed, a save makes no direct write of these tables, signals nothing, works out no aging and writes no log line; the API does all of it. A refusal is shown in the API's words, nothing is saved, and the window stays open.
@@ -280,7 +282,7 @@ The program does not call `listLedgerSaves` and `settleLedgerSave`: a save that 
 Bugs 76 and 77 of [section 9](../specs/api-ledger.md#9-bugs-found) have the rule. A note loses a card's token and every whole card number, with the security code beside it, wherever the program stores it, sends it or
 keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenPMS API does the same by the same rule.
 
-**What stays**, the same in the program, the step and the API, as whole numbers from 14 digits on:
+**What stays**, the same in the program and the API, as whole numbers from 14 digits on:
 
 - The numbers in the payment's rows: `payment.ExternalId`, `xwebresponse.TransactionID` and `OrderId`, `payconnectresponseweb.RefNumber`, `carecreditwebresponse.RefNumber`; for an insurance payment `claimpayment.CheckNum`,
   `etrans835.TransRefNum` of the 835 its claims are attached to, and `paysuitepayment.PaymentId`, `PaymentReference` and `AssociatedPaymentId`. The last three stay whole here only: the API doesn't read that table.
@@ -293,27 +295,8 @@ keeps it with a card's result (`CardNote`, `CardNumberMask.MaskText`); the OpenP
 
 When a note is saved, a label or a line counts only if the same stood in the stored note already, or the card run has just written it (`ProcessorNote` of a payment and of an insurance payment, not a column).
 
-**Fork step 2026122420** does it to the notes that are stored: payments (note and receipt), the copies of such notes in the answers of X-Web and PayConnect, insurance payments, saved cards, and the audit trail entries that quote a saved
-card's note. It can't be undone and can't tell who typed what stands behind a label, so every label and line counts there, and the rows of all the patient's card transactions. In an insurance payment's note, where claim, check and trace numbers are typed, a
-number in one group stays when nothing says that it is a card's (an expiration or a code behind it, an account label, or a word such as card or Visa in its line).
-
-It is plain SQL, without a stored function: one expression has the companies' first digits, lengths and groups, and named groups in it read the digits one by one and carry the check digit's sum. So a plain
-client runs it, and the log and the adoption check count what it changes. `CardNotesStepTests` and the program's tests are held to the same cases (`tests/Shared/CardNumberCases.cs`), and to thousands of random notes. With 200,000
-notes, every third with a transaction number of sixteen digits, each of the two statements for payments took a little over a minute, the last check two and a half. A code behind an
-expiration with a slash (05/30, 5/2030) was added to the step on 2026-12-25, before its release: with 200,000 notes the statements for payments take as long as before, the last check about a quarter longer. In an insurance payment's note a number in one group still needs a month of two digits
-(05/30) to be taken for a card's. A test database on which the step ran before does not run it again; such a code stays there behind a number that is masked.
-
-**Long texts and limits.** At a limit of its patterns (matches, recursion, stack) MariaDB gives a warning only: `REGEXP` says "no match", and `REGEXP_REPLACE` leaves the rest of the text as it is. So:
-
-- The step stores a text only when it has as many characters as before, less a token, and nothing beside a token's line was lost with it.
-- At its end it reads every such text once more, to its end (`REGEXP_INSTR` with "or the end of the text" behind the pattern). For each that still has a card number, or was not read to its end, it writes one audit trail
-  entry ("payment #12: its text could not be read when card numbers were taken out of the older notes. Look at it, and take out any card number."; "patient #5, saved card 7: ..."), with the patient, in the program's form of
-  a reference. The log says "Texts of notes that could not be read and may still hold a card number: look at the Audit Trail" with their number. A second run writes none again.
-- A text that would take minutes is left and named the same way: when the characters that could begin a card number, times the length of the text, are 250 million or more (a text of 50 KB with more than 300 card numbers), and one that
-  has the step's own marks in it (the characters 1 to 7).
-- Tried, with sql_mode empty and strict: a receipt of 59 KB with the card at its end and at its beginning, 60,000 digits in one number, 5,000 digits and a card, 20,000 times "1-", 50,000 spaces or X's, 12,000 groups of four digits,
-  5,000 lines NAME=value, 200 and 3,000 numbers that fail the check digit, 3,000 cards, 2,000 cards of nineteen digits, umlauts, 15,000 emoji, 4,000 labels in one line, a token of 59 KB. None came out empty or cut, and without an
-  artificial limit there was no warning. With a limit of 30, 1,000 and 30,000 matches put into the pattern, every text was whole and every one that was not read was named.
+**Notes already stored stay as they were written** ([decision](../decisions/owner-questions.md#old-entries-and-notes-stay-as-written-2026-12-30)). Fork step 2026122420 (`db/migrations/2026122420_card_data_in_notes.sql`) has a level and no statement. A stored note is masked when somebody changes and saves it.
+`tests/Shared/CardNumberCases.cs` has the cases that the program's tests are held to; `CardNotesStepTests` proves with them that the step leaves every stored text as it is.
 
 **The program's own searches** read a text once from its beginning to its end; 20,000 cards in one text take a moment. Each has a limit of five seconds all the same. At it the save is refused with "This text is too long to be checked
 for card numbers, so nothing was saved. Shorten the note and save again." (`CardNumberCheckException`), and the program and the window stay open. Only a card that was just charged is recorded in every case: the note is then the card
@@ -325,7 +308,7 @@ codes of four digits first, then those of three), and "4111 1111 1111 1111 123CI
 **Number 78** (which transaction a void takes out of the note): with the old way inside the new method (the last number wins, English labels only), three of the five tests of
 `CardTransactionToVoidTests` fail: `TwoDifferentNumbers_NoneIsTaken`, `AnAuthorization_GivesWayToTheChargeBehindIt_AndToNothingElse` and `LabelsInTheUsersLanguage_AreRead`.
 
-Not changed by the step, though people may type a card number there too: the notes of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
+People may type a card number into other notes too: those of payment plans, installment plans, adjustments, repeating charges and statements, account notes, commlogs and clinical notes.
 New notes of adjustments, payment plans and installment plans are masked when they are saved; so are commlogs, tasks, appointment notes and the family's financial note ([TYPED-NOTES](TYPED-NOTES.md)).
 
 **A deposit** through the API: a memo, batch or bank account that somebody typed is masked like a note. What stays whole, also when it looks like a card's:

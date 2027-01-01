@@ -143,7 +143,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(SignInFromApi.GetText(Assert.Throws<ApiException>(() => _source.GetAccountOfUser(12))),"Type your Windows account");
 		}
 
-		///<summary>Both switches are off in this build, and one alone changes nothing.</summary>
+		///<summary>A test begins with the way of before version 1.0 (tests/Shared/TestAreas.cs): both switches are off, and one alone changes nothing.</summary>
 		[TestMethod]
 		public void InThisBuild_TheDatabaseAnswers() {
 			Assert.IsInstanceOfType(SignInSource.Get(),typeof(SignInFromDatabase));

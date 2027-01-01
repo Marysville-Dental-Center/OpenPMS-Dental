@@ -57,8 +57,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///leaves everything as it was; the caller refreshes the caches after it. Else they are the writes they always were. Returns whether the API saved it: it then
 		///wrote the save's lines in the security log too, those of the link's own setup window, and none when nothing was changed and nothing had to be sent; false: the caller writes them.
 		///funcConfirm: asks a question of the API's (its ConfirmReason) and returns whether the user answered Yes; a No throws ApiConfirmDeclinedException, with nothing saved. Null: a
-		///question is a refusal.</summary>
-		public static bool Run(DbProgram program,Action actionWrites,Func<ApiException,bool>? funcConfirm=null) {
+		///question is a refusal. funcAskSecrets: asks for the passwords that a changed server needs again (SecretsAgain.Save).</summary>
+		public static bool Run(DbProgram program,Action actionWrites,Func<ApiException,bool>? funcConfirm=null,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets=null) {
 			if(!ApiRouting.IsRouted(ApiArea.SetupLists)) {
 				actionWrites();
 				return false;
@@ -75,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				_current=null;
 			}
 			try {
-				programLinkSave.Send(funcConfirm);
+				programLinkSave.Send(funcConfirm,funcAskSecrets);
 			}
 			catch(ApiException) {
 				foreach(ProgramProperty programProperty in programLinkSave._listRowsOfWindow) {
@@ -91,8 +91,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>The same for a writer that has the link's number alone.</summary>
-		public static bool Run(long programNum,Action actionWrites) {
-			return Run(Programs.GetFirstOrDefault(x => x.ProgramNum==programNum)??new DbProgram { ProgramNum=programNum },actionWrites);
+		public static bool Run(long programNum,Action actionWrites,Func<ApiException,bool>? funcConfirm=null,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets=null) {
+			return Run(Programs.GetFirstOrDefault(x => x.ProgramNum==programNum)??new DbProgram { ProgramNum=programNum },actionWrites,funcConfirm,funcAskSecrets);
 		}
 
 		///<summary>Several writes that belong together, made where no window's save is collected: routed, one request. Returns whether the API writes their lines
@@ -237,7 +237,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#region Sending
 		///<summary>Returns false when nothing of the link differs from what is stored: nothing is sent then, or its window's preferences alone, for which the API writes no line in the
 		///security log.</summary>
-		private void Send(Func<ApiException,bool>? funcConfirm) {
+		private void Send(Func<ApiException,bool>? funcConfirm,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets) {
 			ApiSession apiSession=SetupListsApi.GetSession();
 			ApiResponse<JsonObject>? apiResponseRead=_program.ProgramNum==0 ? null : SetupListsApi.Read(apiSession,_apiWhole,_program.ProgramNum);
 			JsonObject jsonObjectBody=MakeBody(apiResponseRead?.Value);
@@ -252,6 +252,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			ApiKeptSave apiKeptSave=(_program.ProgramNum==0 ? apiSession.KeptSaves.Get(_program) : null)??new ApiKeptSave("","",jsonObjectBody);
 			ApiResponse<JsonObject> apiResponse;
 			List<string> listConfirmed=new List<string>();
+			Dictionary<string,string> dictSecretsTyped=new Dictionary<string,string>(StringComparer.Ordinal);
 			while(true) {
 				ApiCall apiCall=new ApiCall(ApiOperations.SaveProgramLink) { Body=jsonObjectBody,IfMatch=apiResponseRead?.ETag,IsCreatingWithoutIfMatch=apiResponseRead==null };
 				try {
@@ -271,6 +272,14 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						listConfirmed.Select(x => (JsonNode?)x).ToArray());
 					apiKeptSave=new ApiKeptSave("","",jsonObjectBody);//refused, so nothing was done with its key: the answered request is another one
 				}
+				catch(ApiException ex) when(SecretsAgain.CanAsk(ex,dictSecretsTyped,funcAskSecrets)) {
+					SecretsAgain.Ask(ex,dictSecretsTyped,funcAskSecrets!);
+					jsonObjectBody=jsonObjectBody.DeepClone().AsObject();
+					foreach(SecretNeeded secretNeeded in ex.SecretsNeeded) {
+						SetSecret(jsonObjectBody,secretNeeded,dictSecretsTyped[secretNeeded.Field]);
+					}
+					apiKeptSave=new ApiKeptSave("","",jsonObjectBody);
+				}
 			}
 			long programNum=SetupListsApi.GetLong(apiResponse.Value![nameof(ProgramWhole.ProgramNum)]);
 			if(programNum<=0) {
@@ -278,6 +287,19 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			_program.ProgramNum=programNum;
 			apiSession.KeptSaves.Forget(_program);
+		}
+
+		///<summary>A password typed again, beside what else the save changes. The clinic's own is sent also where the clinic uses the practice's.</summary>
+		private static void SetSecret(JsonObject jsonObjectBody,SecretNeeded secretNeeded,string value) {
+			JsonArray jsonArraySecrets=jsonObjectBody[nameof(SaveProgramLinkRequest.Secrets)] as JsonArray??new JsonArray();
+			JsonNode? jsonNodeSecret=jsonArraySecrets.FirstOrDefault(x => (string?)x![nameof(ProgramSettingSave.PropertyDesc)]==secretNeeded.Name
+				&& SetupListsApi.GetLong(x[nameof(ProgramSettingSave.ClinicNum)])==secretNeeded.ClinicNum);
+			if(jsonNodeSecret==null) {
+				jsonNodeSecret=new JsonObject { [nameof(ProgramSettingSave.PropertyDesc)]=secretNeeded.Name,[nameof(ProgramSettingSave.ClinicNum)]=secretNeeded.ClinicNum };
+				jsonArraySecrets.Add(jsonNodeSecret);
+			}
+			jsonNodeSecret[nameof(ProgramSettingSave.Value)]=value;
+			jsonObjectBody[nameof(SaveProgramLinkRequest.Secrets)]=jsonArraySecrets;
 		}
 
 		///<summary>What differs from the caches and is not what the API has already. Throws ApiPreconditionFailedException when the API has another value
@@ -444,10 +466,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
-		///<summary>setProgramLinkHiddenClinics: of the clinics the user may use, those the link's button is hidden for.</summary>
-		public static void SaveHiddenClinics(long programNum,List<long> listClinicNumsHidden) {
-			SetupListsApi.GetSession().Send<ApiEmpty>(new ApiCall(ApiOperations.SetProgramLinkHiddenClinics) { PathValues=SetupListsApi.PathOf(_apiWhole,programNum),
-				Body=new SetProgramLinkHiddenClinicsRequest { ClinicNums=listClinicNumsHidden } });
+		///<summary>setProgramLinkHiddenClinics: of the clinics the user may use, those the link's button is hidden for.
+		///listClinicNumsShown: those that the window opened with. funcReadStored: those that are stored now; a clinic that somebody else hid or showed meanwhile stays so.</summary>
+		public static void SaveHiddenClinics(long programNum,List<long> listClinicNumsHidden,List<long> listClinicNumsShown,Func<IEnumerable<long>> funcReadStored) {
+			JsonObject ToBody(IEnumerable<long> enumerableClinicNums) => new JsonObject {
+				[nameof(SetProgramLinkHiddenClinicsRequest.ClinicNums)]=new JsonArray(enumerableClinicNums.Distinct().Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
+			ChangedWhole.Save(ApiOperations.SetProgramLinkHiddenClinics,"program link",ToBody(listClinicNumsHidden),ToBody(listClinicNumsShown),() => ToBody(funcReadStored()),
+				x => SetupListsApi.GetSession().Send<ApiEmpty>(new ApiCall(ApiOperations.SetProgramLinkHiddenClinics) { PathValues=SetupListsApi.PathOf(_apiWhole,programNum),Body=x }));
 		}
 
 		///<summary>copyProgramPropertiesToClinics: PayConnect's and X-Charge's settings, for the clinics that have none. Returns whether any was copied.

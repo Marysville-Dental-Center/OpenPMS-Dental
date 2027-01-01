@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 	//Be aware that all the controls on the form get automatically moved into base.PanelClient at runtime.  X,Y positions are still the same as in the original designer because controls have always used Form.ClientRectangle for 0,0 rather than the exterior of the form itself.  If you need the parent form from inside a control for some reason, you must use control.TopLevelControl instead of control.Parent.  Any unique problems (there are many) or questions should be worked out with Jordan.
 
 	///<summary>Most forms in OD inherit from this base form.  Handles custom border drawing, signal processing, and dpi awareness. See notes at top of this file.</summary>
-	public class FormODBase : Form {
+	public class FormODBase : Form,IWindowContent {
 		#region Fields - Public
 		///<summary>Set to true to use traditional MS borders for all forms.</summary>
 		public static bool AreBordersMS;
@@ -339,23 +339,27 @@ namespace OpenPmsDental {
 		}
 
 		#region Closing
-		//Every handler of the closing runs in DataValid.WhileClosing: a list that cannot be read again never keeps the window open.
+		//Every handler of the closing runs in ClosingWindow: with the OpenPMS API away the window can always be left.
 #pragma warning disable WFDEV004//OnClosing and OnClosed raise the events that many windows still use
 		protected override void OnClosing(System.ComponentModel.CancelEventArgs e) {
-			DataValid.WhileClosing(() => base.OnClosing(e));
+			ClosingWindow.Raise(this,e,() => base.OnClosing(e));
 		}
 
 		protected override void OnClosed(EventArgs e) {
-			DataValid.WhileClosing(() => base.OnClosed(e));
+			ClosingWindow.RaiseClosed(this,e,() => base.OnClosed(e));
 		}
 #pragma warning restore WFDEV004
 
 		protected override void OnFormClosing(FormClosingEventArgs e) {
-			DataValid.WhileClosing(() => base.OnFormClosing(e));
+			if(IsDisposed) {//The log-off took it away (FormODBase.DisposeWindow) after its handlers ran. ShowDialog asks once more: one that says no again, or fails as there is no handle, kept it waiting for a window that is gone.
+				e.Cancel=false;
+				return;
+			}
+			ClosingWindow.Raise(this,e,() => base.OnFormClosing(e));
 		}
 
 		protected override void OnFormClosed(FormClosedEventArgs e) {
-			DataValid.WhileClosing(() => base.OnFormClosed(e));
+			ClosingWindow.RaiseClosed(this,e,() => base.OnFormClosed(e));
 		}
 		#endregion Closing
 
@@ -371,13 +375,32 @@ namespace OpenPmsDental {
 			ApplyDwmFrame();
 		}
 
+		///<summary>Whether the window stays open when its Load gets no answer from the OpenPMS API. For one whose closing means more than its own end.</summary>
+		protected virtual bool IsKeptWithoutAnswer => false;
+
+		void IWindowContent.DisableContent() {
+			if(PanelClient!=null) {
+				PanelClient.Enabled=false;
+				return;
+			}
+			foreach(Control control in Controls) {
+				if(control!=PanelBorders) {//it draws the X
+					control.Enabled=false;
+				}
+			}
+		}
+
+		private void RaiseLoad(EventArgs e) {
+			OpeningWindow.Raise(this,IsKeptWithoutAnswer,() => base.OnLoad(e));
+		}
+
 		protected override void OnLoad(EventArgs e){
 			if(DesignMode){
 				return;
 			}
 			CrashReport.Note("Window opened: "+GetType().Name);//FB-1: the last actions before a crash
 			if(UsingUIManager && IsDpiSystem){
-				base.OnLoad(e);
+				RaiseLoad(e);
 				return;
 			}
 			bool isMaximized=false;
@@ -406,7 +429,7 @@ namespace OpenPmsDental {
 					throw new Exception("Programmer needs to add InitializeLayoutManager() in constructor for this form: "+this.Name+". Add it right after InitializeComponent().");
 				}
 				else{
-					base.OnLoad(e);
+					RaiseLoad(e);
 					return;
 				}
 			}
@@ -424,7 +447,6 @@ namespace OpenPmsDental {
 				//Forms that are Maximized AND non-modal (Show()) have an annoying behavior where they open on the primary screen instead of Owner screen.
 				//Not a problem for dialogs because those have a parent and can be set CenterParent.
 				//We can always override it by changing bounds from the owner.  That's completely outside the scope of FormODBase.
-				//Elegant example for how to do this can be found where FormWikiEdit gets launched.
 			}
 			if(!AreBordersMS && PanelBorders is null){
 				//this handles edge case for tablet, when maximized changes at a different spot. Need to retest.
@@ -463,7 +485,7 @@ namespace OpenPmsDental {
 				Bounds=boundsNew;
 			}
 			LayoutManager.LayoutFormBoundsAndFonts(this);//This is needed to lay out hidden tab controls
-			base.OnLoad(e);
+			RaiseLoad(e);
 		}
 
 		protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
@@ -590,6 +612,30 @@ namespace OpenPmsDental {
 					//Some controls do not support being disabled.  E.g. the WebBrowser control will throw an exception here.
 					ex.DoNothing();
 				}
+			}
+		}
+
+		///<summary>For a window that the log-off closed and that is still there: it goes, so that whoever opened it goes on. From any thread. One that has closed by itself meanwhile is gone already: that must
+		///not stop the log-off.</summary>
+		public static void DisposeWindow(Form form) {
+			try {
+				form.Invoke(form.Dispose);
+			}
+			catch(InvalidOperationException) when(form.IsDisposed || !form.IsHandleCreated) {//no handle any more, or none yet
+				Logger.WriteLine("A window was closed already when the log-off closed it: "+form.GetType().Name,"LogOff");
+			}
+		}
+
+		///<summary>For the log-off, which closes what is open: waits until the window was shown, which comes right after its Load, or is closed, and no longer than millisecondsMax. A window whose Load failed
+		///is never shown (HasShown): waiting for it without an end kept the user signed in. For a window without HasShown it doesn't wait.</summary>
+		public static void WaitUntilShown(Form form,int millisecondsMax=5000) {
+			System.Reflection.PropertyInfo propertyInfo=form.GetType().GetProperty("HasShown");
+			if(propertyInfo==null) {
+				return;
+			}
+			System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+			while(!(bool)propertyInfo.GetValue(form) && !IsDisposedOrClosed(form) && stopwatch.ElapsedMilliseconds<millisecondsMax) {
+				System.Threading.Thread.Sleep(100);
 			}
 		}
 

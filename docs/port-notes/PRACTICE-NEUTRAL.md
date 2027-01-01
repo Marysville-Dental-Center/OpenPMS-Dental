@@ -99,8 +99,8 @@ unless the file starts with a UTF-16 byte order mark) for the names, as `tests/I
 vendor names: the deny-list holds SHA-256 hashes of the names lowercased and stripped of everything but letters and digits, so the test
 names nothing. Each line is split into words, camelCase parts and letter or digit runs, and every run of up to five parts joined inside a
 word or by one space, tab, `-`, `_`, `.`, `/`, `\` or `:` is compared. The developer's folder name is not matched across a space, because its
-words are ordinary prose. One allowlist entry, also a hash, permits exactly this repository's GitHub address (`https://github.com/` with the
-owner and repository name, with or without `.git`); the same owner anywhere else is still a hit. A second test proves that the scanner
+words are ordinary prose. Three allowlist entries, also hashes, permit exactly the GitHub addresses (`https://github.com/` with the
+owner and repository name, with or without `.git`) of this repository and of the OpenPMS API's public specification and server; the same owner anywhere else is still a hit, also a repository whose name only begins like one of them. A second test proves that the scanner
 finds made-up names hyphenated, spaced, in camelCase, in Windows and Unix paths, in URLs, in host names and as an address, and that it
 allows the made-up repository address and nothing more. To add a name, the test's summary gives the PowerShell line that prints its hash
 and length.

@@ -212,7 +212,7 @@ namespace ImagingCapture.UI {
 		public bool CanStop => State==TestCaptureState.Enabled;
 		///<summary>A measured image and the settings hash exist, and the gated settings are verified: a record states that the test ran with
 		///them, which is not true while the safe values are in effect. The record needs the Setup permission too, which the window checks.</summary>
-		public bool CanWriteRecord => Analysis!=null && Analysis.IsValid && GatedSettingsHashValue!="" && ImageSettingsHashValue!=""
+		public bool CanWriteRecord => Analysis!=null && Analysis.IsValid && Analysis.IncompleteText=="" && GatedSettingsHashValue!="" && ImageSettingsHashValue!=""
 			&& SettingsCheck.IsVerified && State!=TestCaptureState.Closing;
 		///<summary>The byte-order confirmation applies to a 16-bit image only.</summary>
 		public bool IsByteOrderCheckable => Analysis!=null && Analysis.IsValid && Analysis.IsGray16;
@@ -279,7 +279,7 @@ namespace ImagingCapture.UI {
 			if(!string.IsNullOrWhiteSpace(status.Text)) {
 				StatusText=status.Text;
 			}
-			if(State!=TestCaptureState.Closing) {
+			if(State!=TestCaptureState.Closing && status.IsAnswering==null) {//whether the driver answers changes the text alone
 				switch(status.State) {
 					case TwainCaptureState.Closed:
 						State=TestCaptureState.Closed;
@@ -387,6 +387,10 @@ namespace ImagingCapture.UI {
 			}
 			if(Analysis==null || !Analysis.IsValid) {
 				error="Take a test image first.";
+				return null;
+			}
+			if(Analysis.IncompleteText!="") {
+				error="The test image is incomplete. Check the sensor and its cable, then take the test image again.";
 				return null;
 			}
 			if(!SettingsCheck.IsVerified) {

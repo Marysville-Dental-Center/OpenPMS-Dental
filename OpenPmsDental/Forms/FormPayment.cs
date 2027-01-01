@@ -2226,7 +2226,7 @@ namespace OpenPmsDental {
 				if(_listAccountEntriesCharges[i].Tag.GetType()==typeof(FauxAccountEntry)) {
 					if(!_dictPatients.TryGetValue(((FauxAccountEntry)_listAccountEntriesCharges[i]).Guarantor,out Patient guarantor)) {
 						guarantor=GetPatientLim(((FauxAccountEntry)_listAccountEntriesCharges[i]).Guarantor);
-						_dictPatients[patCur.PatNum]=guarantor;
+						_dictPatients[guarantor.PatNum]=guarantor;
 					}
 					patName+="\r\n"+Lan.g(this,"Guar")+": "+guarantor.GetNameLFnoPref();
 				}
@@ -3136,6 +3136,20 @@ namespace OpenPmsDental {
 		}
 
 		private bool SavePaymentToDb() {
+			bool isWithoutSplits=_listPaySplits.Count==0;
+			bool isSaved=false;
+			try {
+				isSaved=SavePaymentNow();
+				return isSaved;
+			}
+			finally {//also when a question in between threw
+				if(!isSaved && isWithoutSplits && _listPaySplits.Count>0 && DialogResult!=DialogResult.OK) {//added by the save, which was refused or got no answer: the same button is pressed again, and the total has to be theirs
+					Reads_ShowSplitsAdded();
+				}
+			}
+		}
+
+		private bool SavePaymentNow() {
 			using IDisposable held=_apiDialog?.Holds();
 			if(_textLimits.IsTooLong()) {
 				return false;
@@ -3150,6 +3164,11 @@ namespace OpenPmsDental {
 			_isOverpaymentOnPrincipal=null;
 			if(!textDate.IsValid() || !textAmount.IsValid()) {
 				MessageBox.Show(Lan.g(this,"Please fix data entry errors first."));
+				return false;
+			}
+			if(_payment.PaymentSource==CreditCardSource.None && LedgerL.IsNoNumber(textSurcharge.Text)) {//else it is saved as 0.00; a card's own is the card company's, and is not saved from the box
+				MsgBox.Show(this,"Please enter a valid amount for 'Surcharge Fee'.");
+				textSurcharge.Focus();
 				return false;
 			}
 			if(PIn.Date(textDate.Text).Date > DateTime.Today.Date
@@ -5174,7 +5193,21 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Successful CC payment
-			List<PrepaymentReturn> listReturns=GetReturnsOfWholePayment();
+			List<PrepaymentReturn> listReturns;
+			try {
+				listReturns=GetReturnsOfWholePayment();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the question about the void needs it: nothing is voided, which has to be said
+				LedgerL.ShowRefusal(this,ex);
+				_apiExceptionNotSaved=ex;
+				bool isClosed=IsClosedWithoutVoid();
+				if(!isClosed) {
+					_apiExceptionNotSaved=null;//the next try begins anew
+				}
+				DialogResult=isClosed ? DialogResult.OK : DialogResult.None;//OK: the payment is on the account
+				e.Cancel=!isClosed;
+				return;
+			}
 			_isReturnTold=listReturns.Exists(x => x.IsTakenOff);
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,AddReturnSentence(Lan.g(this,"This will void the transaction that has just been completed. Are you sure you want to continue?"),listReturns))) {
 				_isReturnTold=false;
@@ -5230,6 +5263,10 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 				if(!SaveBeforeVoidOnClose()) {
 					_isVoidingOnClose=false;
+					if(IsClosedWithoutVoid()) {
+						DialogResult=DialogResult.OK;//the payment is on the account
+						return;
+					}
 					DialogResult=DialogResult.None;
 					e.Cancel=true;
 					return;

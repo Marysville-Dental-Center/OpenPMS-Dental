@@ -1,5 +1,5 @@
 // READS-INSPAY (docs/port-notes/READS-INSPAY.md): Edit Deposit Slip read through the OpenPMS API: a deposit with its payments and its accounting transaction (getDepositWhole), or the payments that a new one is made
-// of (getNewDepositEdit). Off in this build, where the database is read. What is typed and marked is the user's: nothing that changes elsewhere fills it in again.
+// of (getNewDepositEdit). With the area off, the database is read. What is typed and marked is the user's: nothing that changes elsewhere fills it in again.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -78,9 +78,11 @@ namespace OpenPmsDental {
 			_depositAnswer=_apiScreenDeposit.Shown;
 			_depositCur=_apiScreenDeposit.Shown.Deposit.Copy();
 			_depositOld=_depositCur.Copy();
-			_readsNotice!.Release();
-			LoadDeposit();
-			_isFilled=true;
+			OpeningWindow.Fill(this,() => {
+				_readsNotice!.Release();
+				LoadDeposit();
+				_isFilled=true;
+			},_readsNotice!.Hold);
 		}
 
 		///<summary>What was changed elsewhere meanwhile shows in the lists of payments. The fields are the user's; Save finds out what else was changed.</summary>

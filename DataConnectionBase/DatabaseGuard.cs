@@ -41,6 +41,29 @@ namespace DataConnectionBase {
 			}
 		}
 
+		///<summary>The first method above the connection's own classes.</summary>
+		internal static string GetCaller() {
+			foreach(StackFrame stackFrame in new StackTrace(false).GetFrames()) {
+				MethodBase methodBase=stackFrame.GetMethod();
+				Type type=methodBase?.DeclaringType;
+				string name=type?.FullName??"";
+				if(type==null || type.Assembly==typeof(DatabaseGuard).Assembly || name.StartsWith("System.") || name.StartsWith("MySqlConnector.")
+					|| name.StartsWith("OpenPmsDentalBusiness.Db") || name.StartsWith("OpenPmsDentalBusiness.DataCore") || name.StartsWith("OpenPmsDentalBusiness.Crud."))
+				{
+					continue;
+				}
+				//A lambda or an async method is in a class that the compiler made: "<Load>b__0" is of Load.
+				string method=methodBase.Name;
+				while(type.Name.StartsWith("<") && type.DeclaringType!=null) {
+					method=type.Name.StartsWith("<>") ? method : type.Name;
+					type=type.DeclaringType;
+				}
+				int end=method.IndexOf('>');
+				return type.Name+"."+(method.StartsWith("<") && end>1 ? method.Substring(1,end-1) : method);
+			}
+			return "an unknown method";
+		}
+
 		///<summary>The guard while it is on, and what it refused.</summary>
 		public sealed class Scope:IDisposable {
 			private readonly HashSet<string> _hashSetTables;
@@ -87,29 +110,6 @@ namespace DataConnectionBase {
 					_listRefusals.Add(refusal);
 				}
 				return refusal;
-			}
-
-			///<summary>The first method above the connection's own classes.</summary>
-			private static string GetCaller() {
-				foreach(StackFrame stackFrame in new StackTrace(false).GetFrames()) {
-					MethodBase methodBase=stackFrame.GetMethod();
-					Type type=methodBase?.DeclaringType;
-					string name=type?.FullName??"";
-					if(type==null || type.Assembly==typeof(DatabaseGuard).Assembly || name.StartsWith("System.") || name.StartsWith("MySqlConnector.")
-						|| name.StartsWith("OpenPmsDentalBusiness.Db") || name.StartsWith("OpenPmsDentalBusiness.DataCore") || name.StartsWith("OpenPmsDentalBusiness.Crud."))
-					{
-						continue;
-					}
-					//A lambda or an async method is in a class that the compiler made: "<Load>b__0" is of Load.
-					string method=methodBase.Name;
-					while(type.Name.StartsWith("<") && type.DeclaringType!=null) {
-						method=type.Name.StartsWith("<>") ? method : type.Name;
-						type=type.DeclaringType;
-					}
-					int end=method.IndexOf('>');
-					return type.Name+"."+(method.StartsWith("<") && end>1 ? method.Substring(1,end-1) : method);
-				}
-				return "an unknown method";
 			}
 
 			public void Dispose() {

@@ -46,7 +46,6 @@ namespace UiRefreshTests.Toolbars {
 
 		private const string F="OpenPmsDental/Forms/";
 		private const string EDIT="Sync,Save,DeleteX,Cut,Copy,Paste,Undo,Link,LinkExternal,Heading1,Heading2,Heading3,Bold,Italic,TextColor,Table,Image,TextFont,SaveDraft,Settings";
-		private const string EDIT_LIST="Sync,Save,DeleteX,Cut,Copy,Paste,Undo,Link,LinkExternal,Heading1,Heading2,Heading3,Bold,Italic,TextColor,Table,Image,TextFont,SaveDraft";
 		private const string RDL="Print,ArrowLeft,ArrowRight,Export,Pdf,ZoomIn,ZoomOut";
 
 		///<summary>Each list's pictures by today's index (the designers' streams before UI-9b-4) as the icon of each picture's purpose.</summary>
@@ -60,8 +59,6 @@ namespace UiRefreshTests.Toolbars {
 			Spec(F+"FormJournal.cs","ArrayIconsImageList","imageListMain",22,new[] { "ToolBarMain" },"Add,Print,Export"),
 			Spec(F+"FormTPsign.cs","ArrayIconsImageList","imageListMain",22,new[] { "ToolBarMain" },"Print,ArrowLeft,ArrowRight"),
 			Spec(F+"FormEmailEdit.cs","ArrayIconsImageList","imageListMain",22,new[] { "toolBarTop","toolBarBottom" },EDIT),
-			Spec(F+"FormWikiEdit.cs","ArrayIconsImageList","imageListMain",22,new[] { "ToolBarMain","toolBar2" },EDIT_LIST+",LockOpen,LockClosed"),
-			Spec(F+"FormWiki.cs","ArrayIconsImageList","imageListMain",22,new[] { "ToolBarMain" },"ArrowLeft,ArrowRight,Settings,Home,Edit,Print,Rename,Archive,History,Import,Add,Copy,Search,ListBullets,NewDocument"),
 			Spec(F+"FormRecordAudio.cs","ArrayIconsImageList","imageListMain",22,new string[0],"Record,Stop"),
 			Spec(F+"FormEtrans835s.cs","ArrayIconsImageListCalendar","imageListCalendar",10,new string[0],"ChevronDown,ChevronUp"),
 			Spec("OpenPmsDental/Forms Reports/FormRpProcOverpaid.cs","ArrayIconsImageListCalendar","imageListCalendar",10,new string[0],"ChevronDown,ChevronUp"),
@@ -413,7 +410,7 @@ namespace UiRefreshTests.Toolbars {
 
 		///<summary>Sets the toolbar's width to its buttons (the UI-9b-4 fix, docs/port-notes/UI-9b.md, section 5.8): the buttons are laid out by a
 		///draw (ToolBarOD measures them when it paints), then the width is the last button's right edge and 10 px at the scale. The first gallery gave
-		///each strip 10 + 40 px per button at 96 DPI, which the two-digit labels outgrow: the wiki's last button was cut and the editors' last one
+		///each strip 10 + 40 px per button at 96 DPI, which the two-digit labels outgrow: a last button was cut and the editors' last one
 		///(20 and 21 buttons) left out of the picture.</summary>
 		public static void FitToButtons(ToolBarOD toolBarOD,float scale) {
 			using(Bitmap bitmap=ToolBarPictureTests.Draw(toolBarOD)) {
@@ -445,12 +442,9 @@ namespace UiRefreshTests.Toolbars {
 			Assert.Fail("The grid still scrolls at "+grid.Height+" px.");
 		}
 
-		///<summary>The gallery's strips hold every button (the UI-9b-4 fix: the first gallery cut the wiki's and the editors' last buttons), and the real
-		///wiki toolbar, with the buttons its LayoutToolBar adds (Lists included) and today's labels at the program font, fits the window's designer
-		///width (944 px at 96 DPI, docked) at 100, 150 and 200%: the cut was the picture's, not the window's. The optional Read-Only Copy text button
-		///is measured and written to the output only.</summary>
+		///<summary>The gallery's strips hold every button (the UI-9b-4 fix: the first gallery cut the editors' last buttons).</summary>
 		[TestMethod]
-		public void GalleryStrips_HoldEveryButton_AndTheWikiToolbarFitsItsWindow_At100_150_200() {
+		public void GalleryStrips_HoldEveryButton_At100_150_200() {
 			IconRendererTests.RunSta(() => {
 				NoDatabaseGuard.Install();
 				UiTheme.InitWinForms();
@@ -471,41 +465,6 @@ namespace UiRefreshTests.Toolbars {
 								Assert.IsTrue(buttonLast.Bounds.Right<=bitmap.Width,spec.File+" at "+GetScaleText(scale)+"%: the last button ends at "+buttonLast.Bounds.Right
 									+", the picture at "+bitmap.Width+".");
 							}
-						}
-					}
-					//The wiki's toolbar as FormWiki.LayoutToolBar makes it (Lists and Read-Only Copy are optional: both added here).
-					using(ToolBarOD toolBarOD=new ToolBarOD()) {
-						toolBarOD.LayoutManager.SetScaleMS(scale);
-						toolBarOD.Font=new Font(UiTheme.FONT_FAMILY,UiTheme.FONT_SIZE_BODY*scale);
-						toolBarOD.Size=new Size(UiTheme.ScaleI(944,scale),UiTheme.ScaleI(25,scale));
-						toolBarOD.SetImageListIcons(FormWiki.ArrayIconsImageList);
-						toolBarOD.Buttons.Add(new ODToolBarButton("Back",EnumIcons.ArrowLeft,"","Back"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Fwd",EnumIcons.ArrowRight,"","Forward"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Setup",EnumIcons.Settings,"","Setup"));
-						toolBarOD.Buttons.Add(new ODToolBarButton(ODToolBarButtonStyle.Separator));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Home",EnumIcons.Home,"","Home"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Edit",EnumIcons.Edit,"","Edit"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Print",EnumIcons.Print,"","Print"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Rename",EnumIcons.Rename,"","Rename"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Archive",EnumIcons.Archive,"","Archive"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Hist",EnumIcons.History,"","History"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Drafts",EnumIcons.NewDocument,"","Drafts"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("In-Links",EnumIcons.Import,"","Inc Links"));
-						toolBarOD.Buttons.Add(new ODToolBarButton(ODToolBarButtonStyle.Separator));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Add",EnumIcons.Add,"","Add"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Lists",EnumIcons.ListBullets,"","Lists"));
-						toolBarOD.Buttons.Add(new ODToolBarButton("Search",EnumIcons.Search,"","Search"));
-						using(Bitmap bitmap=ToolBarPictureTests.Draw(toolBarOD)) {
-							ODToolBarButton buttonLast=toolBarOD.Buttons[toolBarOD.Buttons.Count-1];
-							Assert.IsTrue(buttonLast.Bounds.Right<=toolBarOD.Width,"The wiki toolbar at "+GetScaleText(scale)+"% ends at "+buttonLast.Bounds.Right
-								+", its window at "+toolBarOD.Width+".");
-						}
-						//Read-Only Copy (a text button, only when the office keeps a read-only copy) goes past the designer width at the program font:
-						//reported for UI-12's fit work (docs/port-notes/UI-9b.md, section 5.8), not a picture of this package.
-						toolBarOD.Buttons.Add(new ODToolBarButton("Read-Only Copy",-1,"","ReadOnlyCopy"));
-						using(Bitmap bitmap=ToolBarPictureTests.Draw(toolBarOD)) {
-							Console.WriteLine("Wiki toolbar at "+GetScaleText(scale)+"% with Read-Only Copy: ends at "+toolBarOD.Buttons[toolBarOD.Buttons.Count-1].Bounds.Right
-								+" of "+toolBarOD.Width+" px.");
 						}
 					}
 				}
@@ -539,7 +498,7 @@ namespace UiRefreshTests.Toolbars {
 				UiTheme.InitWinForms();
 				foreach(float scale in ArrayScales) {
 					string scaleText=GetScaleText(scale);
-					//Toolbars: one picture for each distinct list (the lists the windows share, as the email and wiki editors, are drawn once).
+					//Toolbars: one picture for each distinct list (the lists the windows share, as two of the reports, are drawn once).
 					foreach(ListSpec spec in ArrayLists.Where(x => x.Toolbars.Length>0 && !x.File.StartsWith("UnitTests") && x.File!="OpenPmsDental/ReportingForRdl/FormReportForRdl.cs"
 						&& x.File!="OpenPmsDental/Forms/FormWebView.cs" && x.File!="OpenPmsDental/UI/FormPrintPreview.cs" && x.File!="OpenPmsDental/Forms/FormTPsign.cs"))
 					{

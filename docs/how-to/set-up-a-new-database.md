@@ -1,46 +1,60 @@
-# Set up a new database
+# Set up a new practice
 
-For a new office that does not move from Open Dental: an empty database with everything the program needs to start, and the program
-connected to it. An office that moves from Open Dental follows [Move from Open Dental](move-from-open-dental.md) instead.
+For a practice that begins with Open PMS - Dental: the server with an empty practice in it, the first administrator, and the computers. A practice that has Open Dental reads [Move from Open Dental](move-from-open-dental.md) first.
 
-![The connection settings tool with a server, database and database user filled in](../screenshots/howto-db-settings.png)
+![The connection settings tool, where a computer gets the address of the OpenPMS API and its certificates](../screenshots/howto-db-settings.png)
+
+## What you need
+
+| | |
+|---|---|
+| **A server with Linux** for the OpenPMS API | [OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service), with its own guide, `packaging/INSTALL.md`. It says which systems and what computer; a virtual computer on a Windows server will do. The server doesn't run on Windows |
+| **A Windows domain** (Active Directory) | everybody signs in with a Windows account of their own. Without a domain nobody can |
+| **Windows 11** on every computer, in the domain | the connection needs TLS 1.3 |
+| **The setup** of the version that the notes of the server's release name | `OpenPmsDental-<version>-Setup.exe`, from this project's releases |
+| **Somewhere else for backups** | the server makes them at night; take a copy out of the building |
+
+Not with this version: a practice in Canada, and messages with other programs by HL7.
 
 ## Steps
 
-1. **Install MariaDB 10.11** on the database server, with these lines in the `[mysqld]` section of its settings file (`my.ini` on Windows):
-
-   ```ini
-   [mysqld]
-   sql_mode=
-   default-storage-engine=MyISAM
-   max_allowed_packet=40M
-   ```
-
-2. **Create an empty database** in the `mariadb` client (or HeidiSQL's query tab):
-
-   ```sql
-   CREATE DATABASE opendental CHARACTER SET utf8mb3 COLLATE utf8mb3_general_ci;
-   ```
-
-3. **Load the new-database file** that comes with every release, `db\init\new-database.sql` (in the source and the release's source archive):
+1. **Set up the server by its guide,** as far as the recovery copy. It installs the database, loads the empty practice, makes the practice's certificates and opens its port. You make none of that yourself: no database, no account, no certificate.
+2. **Name the first administrator.** On any computer of the domain, make the small file with the facts about that person's Windows account. The script, `Read-WindowsAccount.ps1`, comes with the server, and is in `tools/WindowsAccount` of this project:
 
    ```powershell
-   mariadb -u root -p opendental < db\init\new-database.sql
+   powershell -ExecutionPolicy Bypass -File .\Read-WindowsAccount.ps1 <account>
    ```
 
-   It takes under a minute and creates every table at the current schema (Open Dental 26.2.0 and this program's own tables).
-4. **Create a database account for the program** (not `root`), with rights on that database only.
-5. **Install the program** on each workstation ([Installing in an office](../admin/installing.md#workstations)). Setup opens the
-   connection settings tool, `OpenPmsDentalDbSettings.exe` (above): enter the **Server**, **Database** and **User**, then the password, or
-   the office CA (blank when Group Policy gives it to the computers) and client certificate for a server over the network
-   ([securing the connection](../admin/db-connection-security.md)). Click
-   **Test connection**, then **Save**. The tool's **OpenPMS API** section stays empty unless the practice runs the OpenPMS API
-   ([Set up the OpenPMS API](set-up-the-openpms-api.md)).
-6. **Start the program.** It logs on as `Admin` and asks for a new password straight away.
-7. **Enter the practice's settings:** practice name, address and phone, providers (two placeholders, `DOC` and `HYG`, are there to rename),
-   operatories, fee schedules, the images folder (**Setup** > **Advanced Setup** > **Data Paths**) and your procedure code descriptions (the file names the codes only).
+   It writes `openpms-windows-account.json` in the present folder. Take it to the server within the hour and link the account there, as the server's guide says.
+3. **Have the server make the folder for the workstations** (the server's guide). Put the setup into it, after you have [checked the file](../admin/installing.md#workstations).
+   Whoever has this folder can speak to the server as Open PMS does: carry it on a USB stick, put it on no share, and delete every copy when you are done.
+4. **On each computer,** right-click `connect.cmd` in the folder and choose **Run as administrator**. It installs Open PMS and, where it is missing, Microsoft's Visual C++ runtime (for a computer without internet put [its file](https://aka.ms/vs/17/release/vc_redist.x64.exe) into the folder), connects the computer, and has to say **CONNECTED**.
+   It says something else? [When a computer doesn't connect](../admin/when-a-computer-does-not-connect.md).
+5. **The first administrator signs in to Windows** on the computer that is to hand out the updates later, and starts Open PMS. It opens without asking, as the user `Admin`. It asks whether to publish this release: click **OK**.
+6. **Name that computer** in **Setup** > **Preferences** > **Main Window - General** > **Miscellaneous**, **Update Server**, and [make the release key](update-the-program.md#sign-releases-with-the-office-release-key). Then the other computers install updates without an administrator.
+7. **Add the users** in **Setup** > **Users and Security** > **Security**, and [link each to a Windows account](link-users-to-windows-accounts.md). Link a second administrator on the same day: one alone can lock the practice out.
+8. **Enter the practice's settings:** its name, address and phone, the providers (two placeholders, `DOC` and `HYG`, are there to rename), operatories, schedules, fee schedules, and the texts of the procedure codes. The list has the codes only; the texts belong to the American Dental Association.
+   There is no images folder to set: images lie on the server, in the folder that you named there.
+
+## What is off until you turn it on
+
+| | Where |
+|---|---|
+| **Claims** | Without a clearinghouse in the server, claims go on paper or through a clearinghouse that the practice has a contract with: turn on **Legacy Open Dental claims** and make your clearinghouse the default ([how](send-claims-through-your-own-clearinghouse.md)) |
+| **E-mail** | add the practice's address ([how](set-up-email-through-the-openpms-api.md)) |
+| **Reminders, statements and the other work by the clock** | look at each job in **Setup** > **Manage** > **Workflow**, and use **Preview** before you turn one on ([how](use-the-workflow-window.md#turn-a-job-on-or-off-or-change-it)) |
+| **The recall sync** | on the first day an alert says that it has no time. Set one in **Setup** > **Advanced Setup** > **Scheduled Processes** |
+| **Texts and faxes** | the server's guide says which service it works with and where its settings are |
+| **Links to other programs and companies** | each in **Setup** > **Program Links**; all are off |
+| **Online scheduling, patient forms** | [online scheduling](set-up-online-scheduling.md), [patient forms](set-up-patient-forms-and-the-patient-app.md) |
+| **Dictation** | needs a transcription computer ([how](set-up-dictation.md)) |
+| **Sensors and cameras** | [the capture guide](../admin/intraoral-capture-setup.md), before the first patient |
+| **The supply inventory** | [track inventory](track-inventory.md) |
+
+Backups run from the first night. [See that they are made](see-that-backups-are-made.md), and try once to put one back.
 
 ## More
 
-- What the file holds and how it is regenerated: [db/README.md](../../db/README.md).
-- The server settings explained: [Installing in an office](../admin/installing.md#database-server).
+- [Installing in an office](../admin/installing.md): the setup, its switches, updates.
+- [Set up the OpenPMS API on a computer](set-up-the-openpms-api.md): one computer by hand, without the folder.
+- What the empty practice holds, and how to load it into a database of your own, for a test for example: [db/README.md](../../db/README.md).

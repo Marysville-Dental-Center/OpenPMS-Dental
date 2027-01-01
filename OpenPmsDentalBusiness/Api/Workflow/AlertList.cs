@@ -356,7 +356,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 	///<summary>What the Alerts window needs for the workflow alerts, from the main window: what the user may do, the practice's time, the users' names,
 	///the read (on a background thread) and the acknowledge or resolve (on the UI thread: it asks for the note and saves off the UI thread). Null
-	///when this computer has no OpenPMS API address or the API does not serve workflow alerts.</summary>
+	///when the API does not serve workflow alerts.</summary>
 	public sealed class AlertListWorkflow {
 		public WorkflowAccess Access { get; set; }=new WorkflowAccess(new HashSet<string>(),x => false);
 		public WorkflowTime Time { get; set; }=WorkflowTime.Utc;

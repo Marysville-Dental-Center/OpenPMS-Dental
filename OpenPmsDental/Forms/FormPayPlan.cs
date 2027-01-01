@@ -98,8 +98,8 @@ namespace OpenPmsDental{
 			comboCategory.Items.AddDefNone();
 			comboCategory.Items.AddDefs(Defs.GetDefsForCategory(DefCat.PayPlanCategories,true));
 			comboCategory.SetSelectedDefNum(_payPlan.PlanCategory); 
-			textPatient.Text=GetPatientLim(_payPlan.PatNum).GetNameLF();
-			textGuarantor.Text=GetPatientLim(_payPlan.Guarantor).GetNameLF();
+			textPatient.Text=GetPatientLim(_payPlan.PatNum)?.GetNameLF()??"";//the chart of an old plan's patient or guarantor can be gone
+			textGuarantor.Text=GetPatientLim(_payPlan.Guarantor)?.GetNameLF()??"";
 			if(_payPlan.NumberOfPayments!=0) {
 				textPaymentCount.Text=_payPlan.NumberOfPayments.ToString();
 			}
@@ -609,6 +609,9 @@ namespace OpenPmsDental{
 			}
 			using IDisposable saves=_apiDialog?.Saves();//a payment or a claim that is saved from here changes what was paid
 			if(gridCharges.ListGridRows[e.Row].Tag.GetType()==typeof(PayPlanCharge)) {
+				if(IsTotalAmountMistyped()) {//a changed adjustment is added to it
+					return;
+				}
 				PayPlanCharge payPlanCharge=(PayPlanCharge)gridCharges.ListGridRows[e.Row].Tag;
 				double payPlanChargeOldAmt=payPlanCharge.Principal;
 				PayPlanCharge payPlanChargeOld=payPlanCharge.Copy();
@@ -959,9 +962,22 @@ namespace OpenPmsDental{
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>True, with the message, when Total Amount is no number: it would count as 0. Not by IsValid, which refuses the 0.00 of a plan without charges too.</summary>
+		private bool IsTotalAmountMistyped() {
+			if(!LedgerL.IsNoNumber(textAmount.Text)) {
+				return false;
+			}
+			MsgBox.Show(this,"Please enter a valid amount for 'Total Amount'.");
+			textAmount.Focus();
+			return true;
+		}
+
 		private bool HasErrors(bool allowNoCharges=false,bool isClosingPlan=false) {
 			if(!textDate.IsValid() || !textCompletedAmt.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
+				return true;
+			}
+			if(IsTotalAmountMistyped()) {
 				return true;
 			}
 			if(gridCharges.ListGridRows.Count==0 && !allowNoCharges) {
@@ -1133,6 +1149,11 @@ namespace OpenPmsDental{
 			}
 			if(_payPlan.IsClosed) {
 				MsgBox.Show(this,"Cannot add adjustments to closed payment plans.");
+				return;
+			}
+			if(!textCompletedAmt.IsValid()) {//else it counts as 0, and the credit that goes with the adjustment is not made
+				MsgBox.Show(this,"Please enter a valid amount for 'Tx Completed Amt'.");
+				textCompletedAmt.Focus();
 				return;
 			}
 			if(PrefC.GetInt(PrefName.PayPlanAdjType)==0) {
@@ -1362,6 +1383,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender,System.EventArgs e) {
+			if(!textDate.IsValid()) {//else it counts as no date, which is before every lock date
+				MsgBox.Show(this,"Please enter a valid date for 'Date of Agreement'.");
+				textDate.Focus();
+				return;
+			}
 			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text)) || IsStoredDateLocked()) {
 				return;
 			}

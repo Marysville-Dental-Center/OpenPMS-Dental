@@ -209,7 +209,7 @@ namespace OpenPmsDentalBusiness{
 				+"AND FKey = "+POut.Long(appointmentTypeNum)+" ";
 			if(PIn.Int(Db.GetCount(command))>0) {
 				//This message will need to change in the future if more definition categories utilize appointment types with the deflink table.
-				return "Not allowed to delete appointment types that are in use by Web Sched New Pat Appt Types definitions.";
+				return "Not allowed to delete appointment types that are in use by definitions of the appointment types for online scheduling.";
 			}
 			return "";
 		}

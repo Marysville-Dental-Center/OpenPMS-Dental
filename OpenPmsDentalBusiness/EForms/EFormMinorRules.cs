@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness {
 		public const string SignerRelationship="SignerRelationship";
 		///<summary>The settings catalog's entry of the minor age (FormsSettings.MinorAge).</summary>
 		public const string MinorAgeKey="Forms.MinorAge";
-		///<summary>The specification's default minor age, used without an API address or when the catalog does not answer.</summary>
+		///<summary>The specification's default minor age, used when the catalog does not answer.</summary>
 		public const int MinorAgeDefault=18;
 		///<summary>The specification's limits of the minor age.</summary>
 		public const int MinorAgeMin=1;
@@ -189,17 +189,30 @@ namespace OpenPmsDentalBusiness {
 		///(the API's rule: only a patient known to be younger sees the field).</summary>
 		public static EnumEFormPatientMinor Resolve(DateTime dateBirth,DateTime dateFilled,int minorAge) {
 			int age=GetAge(dateBirth,dateFilled);
-			if(age<0) {
+			return Resolve((age,age),minorAge);
+		}
+
+		///<summary>The same from the ages that the patient can have on that day (PatientAges.GetOnDay), for a user who may not see the birth date. NotResolved, so the field shows and keeps its answer, when the age
+		///is not told, or when the patient may have been younger or not.</summary>
+		public static EnumEFormPatientMinor Resolve((int youngest,int oldest)? ages,int minorAge) {
+			if(ages==null) {
+				return EnumEFormPatientMinor.NotResolved;
+			}
+			if(ages.Value.oldest<0 || ages.Value.youngest>=minorAge) {
 				return EnumEFormPatientMinor.NotMinor;
 			}
-			return age<minorAge ? EnumEFormPatientMinor.Minor : EnumEFormPatientMinor.NotMinor;
+			return ages.Value.oldest<minorAge ? EnumEFormPatientMinor.Minor : EnumEFormPatientMinor.NotResolved;
 		}
 
 		///<summary>True when the answer depends on the minor age (the patient's age is within its limits), so the practice's MinorAge must be read; a
 		///patient younger than 1, 21 or older, or with no known birth date, is decided without it.</summary>
 		public static bool NeedsMinorAge(DateTime dateBirth,DateTime dateFilled) {
 			int age=GetAge(dateBirth,dateFilled);
-			return age>=MinorAgeMin && age<MinorAgeMax;
+			return NeedsMinorAge((age,age));
+		}
+
+		public static bool NeedsMinorAge((int youngest,int oldest)? ages) {
+			return ages!=null && ages.Value.oldest>=MinorAgeMin && ages.Value.youngest<MinorAgeMax;
 		}
 
 		///<summary>True when any field of the form has the built-in condition.</summary>
@@ -274,7 +287,7 @@ namespace OpenPmsDentalBusiness {
 			return MinorAgeDefault;
 		}
 
-		///<summary>Reads the forms part with funcRead (null without an API address) and returns its minor age; 18 when there is no API or it does not
+		///<summary>Reads the forms part with funcRead (null in tests) and returns its minor age; 18 when it does not
 		///answer, with the reason passed to actionLog.</summary>
 		public static int ReadMinorAge(Func<string,ApiSettingsSection>? funcRead,Action<string>? actionLog=null) {
 			if(funcRead==null) {

@@ -74,7 +74,8 @@ Jordan is the only one allowed to edit this file.
 		#endregion Events - Raise
 
 		#region Properties
-		
+		///<summary>Deletes an image as Delete of the Images module does, with its permissions and questions. False when it stays; why was said. Set by the module.</summary>
+		public Func<Document,bool> FuncDeleteDocument;
 		#endregion Properties
 
 		#region Methods public
@@ -161,20 +162,34 @@ Jordan is the only one allowed to edit this file.
 				}
 				SetSelectedIndex(0);
 			}
-			if(!OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.OKCancel,"Permanently delete the image selected below?")){
-				return;
+			UnmountedObj unmountedObj=_listUnmountedObjects[_selectedIndex];
+			bool isOfModule=unmountedObj.Document_!=null && FuncDeleteDocument!=null;//it looks at the permissions, and asks
+			if(!isOfModule){
+				if(unmountedObj.Document_!=null && !ImageSignaturePermissions.IsAuthorizedToDelete(unmountedObj.Document_)){
+					return;
+				}
+				if(!OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.OKCancel,"Permanently delete the image selected below?")){
+					return;
+				}
 			}
-			if(DeleteUnmounted(_listUnmountedObjects[_selectedIndex])){
+			if(DeleteUnmounted(unmountedObj,isOfModule)){
 				EventRefreshParent?.Invoke(this,new EventArgs());
 			}
 		}
 
 		///<summary>Bug 71: false when the image could not be deleted (its file is in use, a sheet shows it): why was shown, and it stays.</summary>
-		private bool DeleteUnmounted(UnmountedObj unmountedObj){
+		private bool DeleteUnmounted(UnmountedObj unmountedObj,bool isOfModule){
 			try{
 				if(unmountedObj.Document_!=null){
-					string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(unmountedObj.Document_.PatNum),ImageStore.GetPreferredAtoZpath());
-					ImageStore.DeleteDocuments(new List<Document>{ unmountedObj.Document_ },patFolder);
+					if(isOfModule){
+						if(!FuncDeleteDocument(unmountedObj.Document_)){
+							return false;
+						}
+					}
+					else{
+						string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(unmountedObj.Document_.PatNum),ImageStore.GetPreferredAtoZpath());
+						ImageStore.DeleteDocuments(new List<Document>{ unmountedObj.Document_ },patFolder);
+					}
 					if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){
 						return true;//MA-ROUTE-IMAGES: its place in the mount went with it
 					}

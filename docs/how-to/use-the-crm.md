@@ -2,14 +2,13 @@
 
 Keep track of everyone who calls or texts the practice: new callers and leads, their calls, texts, voicemail and notes, and what still needs
 someone. The CRM's places and words follow the practice's CRM website, so it works the way staff already know. Its data is kept by the
-practice's OpenPMS API, not in the program's database.
+practice's OpenPMS API.
 
 ![The CRM module's follow-up inbox](../screenshots/howto-crm-inbox.png)
 
 ## Before you start
 
-- The computer has the OpenPMS API set up ([set up the OpenPMS API](set-up-the-openpms-api.md)) and the server serves the communication
-  part. Without an OpenPMS API address the CRM is not shown at all; with one it is, and says why when it cannot work (below).
+- The server serves the communication part. If it does not, the CRM says so ([below](#when-the-crm-is-not-there)).
 - You have the **Communication Contacts, Notes and Inbox** permission. **Patient Edit** is needed to create a chart from a contact,
   **Patient Edit** to link or unlink one, **Listen to Call Recordings** to play a call's recording, and **Commlog Edit** to change another
   user's note. Voicemail needs no permission of its own.
@@ -46,6 +45,9 @@ practice's OpenPMS API, not in the program's database.
    list of the CRM, as in every list of the program ([Resize a list's columns](resize-list-columns.md)); the widths stay while the module
    is open.
 
+**Contact** (in **Calls**: **Caller**) is who it is: the contact, or the patient. **Caller ID** is the name the phone company sends with the call. The
+two can differ, for example when someone calls from a family member's phone.
+
 ## Work a contact
 
 ![A contact: its header, History on the left and Details on the right](../screenshots/howto-crm-contact.png)
@@ -68,7 +70,8 @@ practice's OpenPMS API, not in the program's database.
 You need **Text Message Send** to send and **Text Message View** to see texts. The OpenPMS API sends them through the practice's text
 service and checks STOP replies, the chart's Text OK and quiet hours before anything goes.
 
-1. In the contact, write in **Send a text** at the top of History (Enter starts a new line). The counter says whether it goes as one text
+1. In the contact, write in **Send a text** at the top of History (Enter starts a new line; in a larger window the
+   box is larger). The counter says whether it goes as one text
    or as a picture message. Pick a **Template** to fill one in (a template with a patient's details needs a contact linked to a chart);
    with several texting lines, choose **From**.
 2. **Picture...** adds a picture (JPEG, PNG, GIF or BMP); it is made smaller and its location data dropped before it goes. **Remove** takes
@@ -110,18 +113,18 @@ All of the CRM's setup is in **Setup** > **CRM** (Setup permission):
    refreshing (10 by default), so an unattended computer lets its OpenPMS API session end.
 2. Below, the **communication settings the OpenPMS API keeps** for every workstation and the practice's website: when an inbox row turns
    amber and red (15 and 60 minutes by default), the practice's list of how people heard of it, the users left out of the CRM, and the
-   practice's unsubscribe page, which recall and confirmation e-mails need ([Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md#recall-and-confirmation-e-mails-the-unsubscribe-page)). Select a setting and click **Edit...**; changed ones are in bold. When the API does not answer, the
+   practice's unsubscribe page, which recall and confirmation e-mails need ([Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md#recall-and-confirmation-e-mails-the-unsubscribe-page)). Select a setting and click **Edit...**; changed ones are in bold.
+   A color stands beside its code: type the code (`#1f4e79`) or click **Pick color...**. A setting in gray that says "Changing it needs the permission ..." can only be read. When the API does not answer, the
    window says so and **Reload** asks again.
-3. Click **Save**: each value goes to its owner (the refresh settings to this program's database, the communication settings to the
-   OpenPMS API, which checks its own permission).
-
-These were in Setup > OpenPMS API > Practice settings in 0.2.
+3. Click **Save**: each value goes to its owner (the refresh settings to the practice's settings, the communication settings to the
+   OpenPMS API's own, for which it checks a permission of its own).
 
 ## When the CRM is not there
 
-On a computer set up for the OpenPMS API the **CRM** module, the toolbar's **Inbox**, **Communication** and **Setup** > **CRM** are always
-there. If the API is not answering, or its server does not offer the CRM, the module says why and what to do; click **Refresh** under the
-message once it is fixed (the CRM also asks again at every refresh). Without the Communication Contacts permission, a click says the permission is needed.
+The **CRM** module, the toolbar's **Inbox**, **Communication** and **Setup** > **CRM** are always
+there. While its lists are on the way the module says **Loading...**, as the other modules do. If the API is not answering, the module says why
+and keeps trying: the CRM shows as soon as there is an answer (**Refresh**, at the top right, asks at once). If the server does not offer the CRM, the
+module says so. A practice that has only the basic modules (**Setup** > **Advanced Setup** > **Show Features** > **Basic Modules Only**) has no CRM. Without the Communication Contacts permission, a click says the permission is needed.
 
 If the banner says **"The connection to the OpenPMS API timed out; it reconnects when you use the program."**, the API session ran out
 (after 12 hours, or after the practice's log-off-after-inactivity while nobody used the computer). Just keep working: the program opens a

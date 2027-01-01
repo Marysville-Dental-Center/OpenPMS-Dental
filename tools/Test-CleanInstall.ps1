@@ -143,7 +143,7 @@ function Get-PlanSteps([string]$setupPath,[string]$stagingPath,[string]$workFold
 		"check that $stagingPath is exactly Build-Release's list (tools\Build-Release.ps1 -ListFiles)",
 		"make $workFolder with in\$InSandboxScriptName (a copy), the results folder $resultsFolder and cleaninstall.wsb",
 		"map $(Split-Path -Parent $setupPath) to $SandboxSetupFolder, $stagingPath to $SandboxStagingFolder and in\ to $SandboxInFolder read-only, $resultsFolder to $SandboxResultsFolder writable; networking on (the Visual C++ download)",
-		"start WindowsSandbox.exe $workFolder\cleaninstall.wsb; inside: no .NET recorded, the setup run silently (/VERYSILENT /SUPPRESSMSGBOXES /PREREQS=download /DBSERVER=localhost), the install folder checked against the staging folder, OpenPmsDentalDbSettings.exe /check and its window (coreclr.dll and hostfxr.dll from the install folder), the silent uninstall, results.txt, shutdown",
+		"start WindowsSandbox.exe $workFolder\cleaninstall.wsb; inside: no .NET recorded, the setup run silently (/VERYSILENT /SUPPRESSMSGBOXES /PREREQS=download), the install folder checked against the staging folder, OpenPmsDentalDbSettings.exe /check and its window (coreclr.dll and hostfxr.dll from the install folder), the silent uninstall, results.txt, shutdown",
 		"wait up to $TimeoutMinutes minutes for the DONE line of $resultsFolder\results.txt and read it",
 		"delete in\ and cleaninstall.wsb, keep $resultsFolder, print 'N checks passed, M failed. Logs: $resultsFolder'"
 	)

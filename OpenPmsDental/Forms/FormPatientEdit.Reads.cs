@@ -1,5 +1,5 @@
 // READS-EDITPAT (docs/port-notes/READS-EDITPAT.md; docs/specs/api-reads.md, section 15): Edit Patient read through the OpenPMS API, in one question, while the window stands and says that it is loading.
-// It does not follow what changes: the save says when somebody else changed the same. Off in this build, where the database is read before the window shows. The fields are filled by the same code
+// It does not follow what changes: the save says when somebody else changed the same. With the area off, the database is read before the window shows. The fields are filled by the same code
 // either way (FillWindow).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -47,10 +47,18 @@ namespace OpenPmsDental {
 		}
 
 		private void Reads_Show(PatientEditParts patientEditParts) {
-			PanelClient.Enabled=true;
-			FillWindow(patientEditParts);
-			if(_isWatchWanted) {
-				WatchUnsavedEdits();
+			void fill() {
+				PanelClient.Enabled=true;
+				FillWindow(patientEditParts);
+				if(_isWatchWanted) {
+					WatchUnsavedEdits();
+				}
+			}
+			if(IsNew) {//its Cancel deletes the patient: it is never closed by itself, and stays as it is
+				fill();
+			}
+			else {
+				OpeningWindow.Fill(this,fill,() => PanelClient.Enabled=false);
 			}
 		}
 

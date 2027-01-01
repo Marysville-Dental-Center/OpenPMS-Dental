@@ -1,5 +1,5 @@
 // READS-ORTHO, part 4 (docs/port-notes/READS-ORTHO.md): the orthodontic setup of a coverage read through the OpenPMS API: the patient's name when the window that opens it doesn't have it, and, only when a day for the
-// next claim is saved, whether a banding was completed. Off in this build, where the database answers.
+// next claim is saved, whether a banding was completed. With the area off, the database answers.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

@@ -160,7 +160,9 @@ namespace OpenPmsDentalBusiness {
 							+"Wait until Windows unlocks it, or ask whoever looks after the practice's Windows accounts.") };
 				default:
 					return new BadgeLogOnResult { Status=BadgeLogOnStatus.NoAnswer,
-						Message=Lans.g("FormLogOn","The Windows domain can't be reached, so no badge can be checked now. Log on with your user name and password.") };
+						Message=DomainLogin.IsWindowsAccountsOnly
+							? Lans.g("FormLogOn","The Windows domain can't be reached, so no badge can be checked now. Try your Windows account and its password.")
+							: Lans.g("FormLogOn","The Windows domain can't be reached, so no badge can be checked now. Log on with your user name and password.") };
 			}
 		}
 
@@ -187,12 +189,17 @@ namespace OpenPmsDentalBusiness {
 			if(signInBadge.Userod==null) {
 				if(signInBadge.Outcome==SignInBadgeOutcome.EndOnly) {
 					return new BadgeLogOnResult { Status=BadgeLogOnStatus.NumberNotWhole,
-						Message=Lans.g("FormLogOn","The whole number of this badge has not been entered yet. Log on with your password, and ask your security admin to enter it: "
-							+"in Edit User, click in the Badge ID box and swipe the card.") };
+						Message=DomainLogin.IsWindowsAccountsOnly
+							? Lans.g("FormLogOn","The whole number of this badge has not been entered yet. Sign in with your Windows password, and ask your security admin to enter it: "
+								+"in Edit User, click in the Badge ID box and swipe the card.")
+							: Lans.g("FormLogOn","The whole number of this badge has not been entered yet. Log on with your password, and ask your security admin to enter it: "
+								+"in Edit User, click in the Badge ID box and swipe the card.") };
 				}
 				if(signInBadge.Outcome==SignInBadgeOutcome.Several) {
 					return new BadgeLogOnResult { Status=BadgeLogOnStatus.SeveralUsers,
-						Message=Lans.g("FormLogOn","More than one user has this badge number. Log on with a password, and ask your security admin to give each user their own.") };
+						Message=DomainLogin.IsWindowsAccountsOnly
+							? Lans.g("FormLogOn","More than one user has this badge number. Sign in with your Windows password, and ask your security admin to give each user their own.")
+							: Lans.g("FormLogOn","More than one user has this badge number. Log on with a password, and ask your security admin to give each user their own.") };
 				}
 				return new BadgeLogOnResult { Status=BadgeLogOnStatus.NotFound };
 			}

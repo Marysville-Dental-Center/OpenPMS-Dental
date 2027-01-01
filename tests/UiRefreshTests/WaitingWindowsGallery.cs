@@ -61,6 +61,9 @@ namespace UiRefreshTests {
 						foreach(float scale in new[] { 1f,1.5f }) {
 							foreach(Shown shown in listShown) {
 								foreach(bool isWaiting in new[] { true,false }) {
+									if(!isWaiting && shown.Name=="edit-patient") {
+										continue;//says that there is no answer in a message, and closes
+									}
 									FB3Gallery.Save(folder,shown.Name+(isWaiting ? "-loading-" : "-no-answer-")+(int)Math.Round(scale*100),listSaved,listFailed,() => DrawFromApi(shown,scale,isWaiting));
 								}
 							}

@@ -73,6 +73,9 @@ namespace ImagingCapture.UI {
 					if(!string.IsNullOrWhiteSpace(ended.LayoutUnusableText)) {
 						listParts.Add(ended.LayoutUnusableText.Trim().TrimEnd('.')+".");
 					}
+					if(!string.IsNullOrWhiteSpace(ended.ErrorText)) {
+						listParts.Add(ended.ErrorText.Trim());
+					}
 					break;
 				case TwainCaptureEndReason.EnableFailed:
 					listParts.Add(GetErrorText(ended,"The sensor software could not be started"));

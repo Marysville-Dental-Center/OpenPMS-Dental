@@ -482,7 +482,7 @@ Selected Except HQ: Use the clinic selected in the Main Menu, unless it is Headq
     <PrefName />
     <Category>AccountPayments</Category>
     <ControlName>checkPayPlanSaveSignedPdf</ControlName>
-    <ControlText>In eClipboard, save signed Payment Plans as PDF</ControlText>
+    <ControlText>Save signed Payment Plans as PDF</ControlText>
     <Details />
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
@@ -2067,7 +2067,7 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <Category>MainWindowMisc</Category>
     <ControlName>label2</ControlName>
     <ControlText>Update Server: </ControlText>
-    <Details>This is the name of the Update Server machine.  Version updates can only be performed from this computer, and the eConnector can only be installed on this computer.  For Middle Tier, this identifies which computer is running the middle tier.  If the server name exceeds 15 characters, users may receive an error when attempting check for updates or install services. If the server name exceeds 15 characters, only type the first 15 characters.</Details>
+    <Details>This is the name of the Update Server machine.  Version updates can only be performed from this computer.  For Middle Tier, this identifies which computer is running the middle tier.  If the server name exceeds 15 characters, users may receive an error when attempting check for updates or install services. If the server name exceeds 15 characters, only type the first 15 characters.</Details>
     <WidthWindow>0</WidthWindow>
     <HeightWindow>0</HeightWindow>
   </PrefInf>

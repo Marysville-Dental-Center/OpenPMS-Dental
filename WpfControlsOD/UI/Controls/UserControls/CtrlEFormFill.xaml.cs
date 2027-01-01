@@ -259,6 +259,8 @@ namespace OpenPmsDental {
 		private int _pageShowingFiltered;
 		///<summary>In coords of this entire control.</summary>
 		private Point _pointMouseDown;
+		///<summary>The mouse and the keys of setup mode are listened to, once.</summary>
+		private bool _areSetupEventsAttached;
 		///<summary>This the index (not count) of the last stackPanel child that we have printed.</summary>
 		private int _printedStackPanelChildren;
 		///<summary>This is class level because when multiple random numbers are quickly generated, they are based on the system clock and will be identical unless Random is reused.</summary>
@@ -276,7 +278,7 @@ namespace OpenPmsDental {
 			_dispatcherTimer.Tick+=Timer_Tick;
 			//stackPanel.Background=Brushes.Green;
 			Loaded+=CtrlEFormFill_Loaded;
-			Unloaded+=CtrlEFormFill_Unloaded;
+			WpfControls.UI.UiUnload.CleanUpWhenGone(this,CleanUp);
 			_cursorDrag=new Cursor(new MemoryStream(WpfControls.Properties.Resources.CursorDrag));
 		}
 		#endregion Constructor
@@ -1670,9 +1672,10 @@ namespace OpenPmsDental {
 			//if(!DesignerProperties.GetIsInDesignMode(this)){
 			//	_marginBelowFields=PrefC.GetInt(PrefName.EformsSpaceBelowEachField);
 			//}
-			if(!IsSetupMode){
-				return;
+			if(!IsSetupMode || _areSetupEventsAttached){
+				return;//Loaded can come more than once
 			}
+			_areSetupEventsAttached=true;
 			Keyboard.Focus(stackPanel);
 			stackPanel.MouseLeave+=StackPanel_MouseLeave;
 			stackPanel.MouseLeftButtonDown+=StackPanel_MouseLeftButtonDown;
@@ -1684,7 +1687,7 @@ namespace OpenPmsDental {
 			gridMain.MouseMove+=GridMain_MouseMove;
 		}
 
-		private void CtrlEFormFill_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			if(scrollViewer!=null) {
 				ScrollBar scrollBarVertical=scrollViewer.Template.FindName("PART_VerticalScrollBar",scrollViewer) as ScrollBar;
 				if(scrollBarVertical!=null) {

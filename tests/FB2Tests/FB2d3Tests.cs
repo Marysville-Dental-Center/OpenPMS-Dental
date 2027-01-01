@@ -15,6 +15,7 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using UnitTestsCore;
 
 namespace FB2Tests {
@@ -73,6 +74,17 @@ namespace FB2Tests {
 			StringAssert.Contains(GetMethod(appt,"private void contrApptPanel_ApptDoubleClicked("),"BesideProgramWindows.ShowApptEdit(");
 			Assert.AreEqual(1,Count(appt,"BesideProgramWindows.ShowApptEdit("),"making an appointment still blocks");
 			StringAssert.Contains(Read("OpenPmsDental","Main Modules","FormOpenDentalPatientWindows.cs"),"controlAppt.PatientWindowsOpen=_patientWindows;");
+		}
+
+		///<summary>What a closed window has read again must not leave its FormClosed: the window would stay.</summary>
+		[TestMethod]
+		public void EveryWindow_ReadsWhatIsBehindIt_WithoutStaying() {
+			string source=Read("OpenPmsDental","Logic","BesideProgramWindows.cs");
+			Assert.AreEqual(9,Count(source,".FormClosed+="));
+			Assert.AreEqual(9,Count(source,".FormClosed+=(sender,e) => RunAtClosing(() => actionClosed("));
+			string payments=Read("OpenPmsDental","Forms","FormClaimPayList.cs");
+			Assert.AreEqual(2,Count(payments,".FormClosed+="));
+			Assert.AreEqual(2,Count(payments,".FormClosed+=(senderClosed,eClosed) => BesideProgramWindows.RunAtClosing("));
 		}
 
 		[TestMethod]
@@ -191,6 +203,126 @@ namespace FB2Tests {
 				CollectionAssert.AreEqual(new List<bool> { false },listClosedSaved);
 			});
 		}
+
+		#region Closed, and what is behind it gets no answer
+		private static Exception MakeNoAnswer() {
+			return new ApiUnavailableException("getPatient","The OpenPMS API does not answer.");
+		}
+
+		///<summary>What the program would say in its message for an unhandled exception (ProgramEntry), of this thread, which ends with the test.</summary>
+		private static List<Exception> ListenToSaid() {
+			List<Exception> listSaid=new List<Exception>();
+			Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);
+			return listSaid;
+		}
+
+		///<summary>The window stayed after its Save, and the X on it was a Cancel, which deletes a new lab case without a question.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewLabCase_Saved_ThenNoAnswer_IsGoneAndStaysStored() {
+			Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Lab"+Suffix());
+			Laboratory laboratory=LaboratoryT.CreateLaboratory(description:"Sample Lab"+Suffix());
+			RunWindow(patient,patientWindows => {
+				List<Exception> listSaid=ListenToSaid();
+				int countClosed=0;
+				LabCase labCase=LabCaseT.CreateLabCase(patient.PatNum,laboratory.LaboratoryNum,Providers.GetDeepCopy(true).First().ProvNum);
+				BesideProgramWindows.ShowLabCase(patientWindows,null,labCase,true,() => {
+					countClosed++;
+					throw MakeNoAnswer();
+				},patient:patient);
+				Settle();
+				IPatientWindow patientWindow=patientWindows.GetOpen().Single();
+				Form form=GetForm(patientWindow);
+				FindControl(form,"textInstructions").Text="Sample instructions.";
+				Assert.IsTrue(patientWindow.SaveAndClose());
+				Assert.IsTrue(form.IsDisposed,"at that very closing");
+				Assert.IsEmpty(listSaid,"not before the window is gone");
+				Settle();
+				Assert.AreEqual("Sample instructions.",LabCases.GetOne(labCase.LabCaseNum)?.Instructions,"Stored, and not deleted.");
+				Assert.IsInstanceOfType<ApiUnavailableException>(listSaid.Single());
+				Assert.AreEqual(1,countClosed);
+				Assert.IsEmpty(patientWindows.GetOpen());
+			});
+		}
+
+		///<summary>A payment's Save ends with DialogResult, and the window is closed at the next idle moment (PatientWindowOfForm). It stayed, with Save on again, and the X offered to void its card, or deleted it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANewPayment_Saved_ThenNoAnswer_IsGoneAndStaysStored() {
+			Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Paid"+Suffix());
+			Payment payment=PaymentT.MakePayment(patient.PatNum,25);
+			RunWindow(patient,patientWindows => {
+				List<Exception> listSaid=ListenToSaid();
+				List<bool> listClosedSaved=new List<bool>();
+				BesideProgramWindows.ShowPayment(patientWindows,null,patient,Patients.GetFamily(patient.PatNum),Payments.GetPayment(payment.PayNum),isNew:true,isSaved => {
+					listClosedSaved.Add(isSaved);
+					throw MakeNoAnswer();
+				});
+				Settle();
+				Form form=GetForm(patientWindows.GetOpen().Single());
+				form.DialogResult=DialogResult.OK;//as its Save ends, once the payment is stored
+				Settle();
+				Assert.IsTrue(form.IsDisposed);
+				Assert.IsNotNull(Payments.GetPayment(payment.PayNum),"Neither deleted nor voided.");
+				CollectionAssert.AreEqual(new List<bool> { true },listClosedSaved);
+				Assert.IsInstanceOfType<ApiUnavailableException>(listSaid.Single());
+			});
+		}
+
+		///<summary>The X without a save, with the server away. While the program logs off by itself nothing is said: a message would stop the log-off.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AProcedure_ClosedWithoutASave_ThenNoAnswer_IsGone(bool isLogOffForced) {
+			Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Shut"+Suffix());
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D0120",ProcStat.TP,"",62);
+			RunWindow(patient,patientWindows => {
+				List<Exception> listSaid=ListenToSaid();
+				List<bool> listClosedSaved=new List<bool>();
+				BesideProgramWindows.ShowProcEdit(patientWindows,null,Procedures.GetOneProc(procedure.ProcNum,true),patient,Patients.GetFamily(patient.PatNum),null,isSaved => {
+					listClosedSaved.Add(isSaved);
+					throw MakeNoAnswer();
+				});
+				Settle();
+				Form form=GetForm(patientWindows.GetOpen().Single());
+				PatientNoteL.IsLogOffForced=isLogOffForced;
+				try {
+					form.Close();
+					Assert.IsTrue(form.IsDisposed);
+					Settle();
+				}
+				finally {
+					PatientNoteL.IsLogOffForced=false;
+				}
+				CollectionAssert.AreEqual(new List<bool> { false },listClosedSaved);
+				Assert.HasCount(isLogOffForced ? 0 : 1,listSaid);
+				Assert.IsEmpty(patientWindows.GetOpen());
+			});
+		}
+
+		///<summary>The one WPF window among them.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommlog_ClosedThenNoAnswer_IsGone() {
+			Patient patient=PatientT.CreatePatient(lName:"Sampleton",fName:"Call"+Suffix());
+			RunWindow(patient,patientWindows => {
+				List<Exception> listSaid=ListenToSaid();
+				Commlog commlog=new Commlog { PatNum=patient.PatNum,CommDateTime=DateTime.Now,CommType=Commlogs.GetTypeAuto(CommItemTypeAuto.MISC),
+					Mode_=CommItemMode.Phone,SentOrReceived=CommSentOrReceived.Received,UserNum=Security.CurUser.UserNum,IsNew=true };
+				BesideProgramWindows.ShowCommlog(patientWindows,commlog,isSaved => throw MakeNoAnswer());
+				Settle();
+				IPatientWindow patientWindow=patientWindows.GetOpen().Single();
+				object frmCommItem=typeof(PatientWindowOfFrm).GetField("_frmODBase",FLAGS)!.GetValue(patientWindow)!;
+				Form formFrame=(Form)typeof(FrmODBase).GetField("_formFrame",FLAGS)!.GetValue(frmCommItem)!;
+				patientWindow.CloseWithoutSaving();
+				Settle();
+				Assert.IsTrue(patientWindow.IsClosed);
+				Assert.IsTrue(formFrame.IsDisposed || !formFrame.Visible);
+				Assert.IsInstanceOfType<ApiUnavailableException>(listSaid.Single());
+			});
+		}
+		#endregion Closed, and what is behind it gets no answer
 
 		#region Helpers
 		private static void RunWindow(Patient patient,Action<PatientWindows> action) {

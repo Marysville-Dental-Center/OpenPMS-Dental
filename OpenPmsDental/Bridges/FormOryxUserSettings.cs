@@ -34,7 +34,7 @@ namespace OpenPmsDental {
 				textUsername.Text=_userNamePref.ValueString;
 			}
 			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: the OpenPMS API stores the password and never answers it
-				labelPasswordStored.Visible=_passwordPref!=null;
+				labelPasswordStored.Visible=_passwordPref!=null && (!_passwordPref.IsValueTold() || !string.IsNullOrEmpty(_passwordPref.ValueString));//an empty one is none: it was removed when the server's address changed
 				return;
 			}
 			if(_passwordPref!=null) {
@@ -44,11 +44,11 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>MA-ROUTE-SECURITY: both in one request. An empty password box keeps the one that is stored, as the window says.</summary>
+		///<summary>MA-ROUTE-SECURITY: both in one request. An empty password box keeps the one that is stored, as the window says, and stores none where there is none.</summary>
 		private void SaveRouted() {
 			Dictionary<UserSettingKey,string> dictSettings=new Dictionary<UserSettingKey,string> {
 				[new UserSettingKey(UserOdFkeyType.ProgramUserName,_progOryx.ProgramNum,0)]=textUsername.Text };
-			if(textPassword.Text!="" || _passwordPref==null) {
+			if(textPassword.Text!="") {
 				Secrets.Encrypt(textPassword.Text,out string passwordEncrypted);
 				dictSettings[new UserSettingKey(UserOdFkeyType.ProgramPassword,_progOryx.ProgramNum,0)]=passwordEncrypted;
 			}
@@ -73,6 +73,7 @@ namespace OpenPmsDental {
 				FkeyType=UserOdFkeyType.ProgramUserName,
 				UserNum=Security.CurUser.UserNum,
 			};
+			bool isPasswordToStore=_passwordPref!=null || textPassword.Text!="";//an empty one that was stored would count as one
 			_passwordPref=_passwordPref??new UserOdPref {
 				Fkey=_progOryx.ProgramNum,
 				FkeyType=UserOdFkeyType.ProgramPassword,
@@ -81,7 +82,9 @@ namespace OpenPmsDental {
 			_userNamePref.ValueString=textUsername.Text;
 			Secrets.Encrypt(textPassword.Text,out _passwordPref.ValueString);
 			UserOdPrefs.Upsert(_userNamePref);
-			UserOdPrefs.Upsert(_passwordPref);
+			if(isPasswordToStore) {
+				UserOdPrefs.Upsert(_passwordPref);
+			}
 			DataValid.SetInvalid(InvalidType.UserOdPrefs);
 			DialogResult=DialogResult.OK;
 			Close();

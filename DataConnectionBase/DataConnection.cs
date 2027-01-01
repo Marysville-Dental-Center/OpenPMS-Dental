@@ -71,6 +71,8 @@ namespace DataConnectionBase {
 		private static int _commandTimeout=0;
 		///<summary>Will be set to true if a DataConnectionEvent signifying the connection has been restored is received.</summary>
 		private bool _isConnectionRestored;
+		///<summary>Neither a server nor a connection string was given: WithoutDatabase says what becomes of its questions.</summary>
+		private bool _isWithoutServer;
 		///<summary>The number of seconds to automatically retry connection to the database when the connection has been lost. Defaults
 		///to 0 seconds. This value will be used if _connectionRetrySecondsT is set to 0.</summary>
 		private static int _connectionRetryTimeoutSeconds=0;
@@ -497,6 +499,7 @@ namespace DataConnectionBase {
 				};
 			}
 			#endregion
+			bool isWithoutServer=string.IsNullOrEmpty(serverName) && (isLow || string.IsNullOrEmpty(connectStr));
 			if(isLow) {
 				//Forcefully use mysqlUserLow and mysqlPassLow regardless if a connectStr was passed in or not.
 				//There is no such thing as a "connectiong string low" so it needs to fail if the lower user credentials were not passed in correctly.
@@ -515,6 +518,7 @@ namespace DataConnectionBase {
 				UserCur=mysqlUser;
 			}
 			SetCon(DbConnectionSecurity.NewMySqlConnection(connectStr),connectStr);
+			_isWithoutServer=isWithoutServer;
 			_cmd=new MySqlCommand();
 			_cmd.Connection=_con;
 		}
@@ -644,11 +648,17 @@ namespace DataConnectionBase {
 		///driver got its own string for a server over the network, so that what it seeds goes through the rule again.</summary>
 		public static string GetCurrentConnectionString() {
 			DataConnection dcon=new DataConnection();
+			if(dcon._isWithoutServer) {
+				WithoutDatabase.Check();//for those who send their commands through the driver themselves
+			}
 			return DbConnectionSecurity.GetConnectionString(dcon._con);
 		}
 
 		///<summary>Returns a connection string constructed with the lower privileged MySQL user and password.</summary>
 		public static string GetLowConnectionString() {
+			if(string.IsNullOrEmpty(ServerName)) {
+				WithoutDatabase.Check();
+			}
 			return BuildContextConnectionString(DatabaseType.MySql,ServerName,Database,MysqlUserLow,MysqlPassLow,SslCa);
 		}
 
@@ -1134,6 +1144,9 @@ namespace DataConnectionBase {
 		///first, so it reconnects as it did with 2.3 (docs/port-notes/S2-2.md).</summary>
 		private void OpenCon() {
 			DatabaseGuard.Check(_cmd.CommandText);//before a connection is opened, so a test that has no database sees the guard and not a refused connection
+			if(_isWithoutServer) {
+				WithoutDatabase.Check();
+			}
 			if(_con.State==ConnectionState.Broken) {
 				_con.Close();
 			}
@@ -1165,6 +1178,7 @@ namespace DataConnectionBase {
 			_conOther?.Dispose();
 			_conOther=null;
 			_con=mySqlConnection;
+			_isWithoutServer=false;
 			_connectStrCon=connectStr;
 			_isConPlain=false;
 		}

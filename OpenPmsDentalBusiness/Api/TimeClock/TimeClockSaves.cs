@@ -56,14 +56,20 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				() => TimeClockCalls.Area.ReadETag(clockEvent,clockEventOld,"clock event"),what:"clock event");
 		}
 
-		///<summary>The note of the pay period on an employee's time card. timeAdjust: its row, or a new one at the period's first day.</summary>
+		///<summary>The note of the pay period on an employee's time card. timeAdjust: its row, or a new one at the period's first day, with the note as the window showed it. Throws ApiFieldsChangedException when
+		///somebody else wrote another one since.</summary>
 		public static void SavePayPeriodNote(TimeAdjust timeAdjust,string note) {
 			PayPeriod payPeriod=PayPeriods.GetFirstOrDefault(x => x.DateStart.Date==timeAdjust.TimeEntry.Date)
 				??throw new ODException(Lans.g("FormTimeCard","The pay period was deleted on another computer. The note was not saved."));
-			PayPeriodNote payPeriodNote=TimeClockCalls.Area.Save<PayPeriodNote>(timeAdjust,ApiOperations.SetPayPeriodNote,
-				new SetPayPeriodNoteRequest { EmployeeNum=timeAdjust.EmployeeNum,Note=note },SetupListCalls.Path("PayPeriodNum",payPeriod.PayPeriodNum)).Value!;
-			timeAdjust.Note=payPeriodNote.Note;
-			timeAdjust.TimeAdjustNum=payPeriodNote.TimeAdjustNum??0;
+			JsonObject ToBody(string? text) {
+				return new JsonObject { [nameof(SetPayPeriodNoteRequest.EmployeeNum)]=timeAdjust.EmployeeNum,[nameof(SetPayPeriodNoteRequest.Note)]=text??"" };
+			}
+			ChangedWhole.Save(ApiOperations.SetPayPeriodNote,"note",ToBody(note),ToBody(timeAdjust.Note),() => ToBody(TimeClockReads.GetPayPeriodNote(timeAdjust.EmployeeNum,payPeriod)),body => {
+				PayPeriodNote payPeriodNote=TimeClockCalls.Area.Save<PayPeriodNote>(timeAdjust,ApiOperations.SetPayPeriodNote,body,SetupListCalls.Path("PayPeriodNum",payPeriod.PayPeriodNum)).Value!;
+				note=payPeriodNote.Note;
+				timeAdjust.TimeAdjustNum=payPeriodNote.TimeAdjustNum??0;
+			},(name,value) => timeAdjust.Note=(string?)value??"");
+			timeAdjust.Note=note;
 		}
 		#endregion Corrections
 

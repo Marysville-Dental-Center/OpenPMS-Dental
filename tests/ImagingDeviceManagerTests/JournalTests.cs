@@ -46,6 +46,36 @@ namespace ImagingDeviceManager.Tests {
 			return path;
 		}
 
+		///<summary>Notes each Flush(true), with what the folder holds then.</summary>
+		private sealed class FlushNotingStream:FileStream {
+			private readonly List<string> _listNotes;
+
+			public FlushNotingStream(string path,List<string> listNotes):base(path,FileMode.Create,FileAccess.Write,FileShare.Read) {
+				_listNotes=listNotes;
+			}
+
+			public override void Flush(bool flushToDisk) {
+				base.Flush(flushToDisk);
+				if(flushToDisk) {
+					_listNotes.Add(Path.GetExtension(Name)+" of "+new FileInfo(Name).Length+" bytes, beside "
+						+string.Join(",",Directory.GetFiles(Path.GetDirectoryName(Name)).Where(x => x!=Name).Select(x => Path.GetExtension(x)).OrderBy(x => x)));
+				}
+			}
+		}
+
+		///<summary>The safety copy is on the disk before it has its name, and its sidecar before anybody hears of the image.</summary>
+		[TestMethod]
+		public void WritePair_IsOnTheDisk_BeforeItHasItsName() {
+			List<string> listNotes=new List<string>();
+			string error;
+			string path=CaptureFiles.WritePair(_folder,DateTime.Now,new byte[1000],baseName => "Kind=journal",out error,bytesDisplay:new byte[300],
+				funcCreate:x => new FlushNotingStream(x,listNotes));
+			Assert.AreEqual("",error);
+			Assert.IsTrue(File.Exists(path));
+			CollectionAssert.AreEqual(new List<string> { ".tmp of 1000 bytes, beside ",".tmp of 300 bytes, beside .bmp",".txt of 12 bytes, beside .bmp,.bmp" },listNotes,
+				string.Join("\r\n",listNotes));
+		}
+
 		[TestMethod]
 		public void Bmp_IsTheDibUnchanged_AndReadable() {
 			DibImage dib=Gray8(7,5);

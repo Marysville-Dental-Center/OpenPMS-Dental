@@ -70,24 +70,31 @@ namespace OpenPmsDental{
 			_listRxAlerts=_rxDefEdit.GetAlerts();
 			listAlerts.Items.Clear();
 			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listRxAlerts.ConvertAll(x => x.AllergyDefNum));
-			for(int i=0;i<_listRxAlerts.Count;i++) {
-				if(_listRxAlerts[i].DiseaseDefNum>0) {
-					listAlerts.Items.Add(DiseaseDefs.GetName(_listRxAlerts[i].DiseaseDefNum));
-				}
-				if(_listRxAlerts[i].AllergyDefNum>0) {
-					AllergyDef allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==_listRxAlerts[i].AllergyDefNum);
-					if(allergyDef!=null) {
-						listAlerts.Items.Add(allergyDef.Description);
-					}
-				}
-				if(_listRxAlerts[i].MedicationNum>0) {
-					Medications.RefreshCache();
-					Medication medication=Medications.GetMedication(_listRxAlerts[i].MedicationNum);
-					if(medication!=null) {
-						listAlerts.Items.Add(medication.MedName);
-					}
-				}
+			if(_listRxAlerts.Exists(x => x.MedicationNum>0)) {
+				Medications.RefreshCache();
 			}
+			for(int i=0;i<_listRxAlerts.Count;i++) {
+				listAlerts.Items.Add(GetAlertName(_listRxAlerts[i],listAllergyDefs));//one line for each, since the place in the list says which alert it is
+			}
+		}
+
+		///<summary>The problem, allergy or medication of an alert, or that it is gone. Never blank.</summary>
+		public static string GetAlertName(RxAlert rxAlert,List<AllergyDef> listAllergyDefs) {
+			string name="";
+			string textGone="(nothing chosen)";
+			if(rxAlert.DiseaseDefNum>0) {
+				name=DiseaseDefs.GetName(rxAlert.DiseaseDefNum);
+				textGone="(problem deleted)";
+			}
+			else if(rxAlert.AllergyDefNum>0) {
+				name=listAllergyDefs.Find(x => x.AllergyDefNum==rxAlert.AllergyDefNum)?.Description;
+				textGone="(allergy deleted)";
+			}
+			else if(rxAlert.MedicationNum>0) {
+				name=Medications.GetMedication(rxAlert.MedicationNum)?.MedName;
+				textGone="(medication deleted)";
+			}
+			return string.IsNullOrWhiteSpace(name) ? Lan.g("FormRxDefEdit",textGone) : name;
 		}
 
 		private void listAlerts_DoubleClick(object sender,EventArgs e) {

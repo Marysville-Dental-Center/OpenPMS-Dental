@@ -160,7 +160,8 @@ namespace OpenPmsDental {
 			if(!textXPos.IsValid()
 				|| !textYPos.IsValid()
 				|| !textWidth.IsValid()
-				|| !textHeight.IsValid())
+				|| !textHeight.IsValid()
+				|| !textTabOrder.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;

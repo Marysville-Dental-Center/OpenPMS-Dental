@@ -32,6 +32,19 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmChildEdit_Load(object sender,EventArgs e) {
+			butSave.IsEnabled=false;//half filled, Save would store no room, no badge and no notes
+			try {
+				FillWindow();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException) {
+				SetupListsL.Tell(Lang.g("ScreenLoad","This could not be read. Please try again."));
+				IsDialogOK=false;
+				return;
+			}
+			butSave.IsEnabled=true;
+		}
+
+		private void FillWindow() {
 			textFirstName.Text=ChildCur.FName;
 			textLastName.Text=ChildCur.LName;
 			textBirthdate.Value=ChildCur.BirthDate;
@@ -45,10 +58,10 @@ namespace OpenPmsDental {
 
 		private void FillListBox() {
 			List<ChildParentLink> listChildParentLinks=ChildParentLinks.GetChildParentLinksByChildNum(ChildCur.ChildNum);
+			List<string> listNames=listChildParentLinks.Select(x => ChildParents.GetName(x.ChildParentNum)).ToList();
 			listAuthorized.Items.Clear();
 			for(int i=0;i<listChildParentLinks.Count;i++) {
-				ChildParent childParent=ChildParents.GetOne(listChildParentLinks[i].ChildParentNum);
-				listAuthorized.Items.Add(childParent.FName+" "+childParent.LName,listChildParentLinks[i]);
+				listAuthorized.Items.Add(listNames[i],listChildParentLinks[i]);
 			}
 		}
 
@@ -99,6 +112,10 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender, System.EventArgs e) {
 			if(textFirstName.Text=="") {
 				MsgBox.Show("This child must have a first name.");
+				return;
+			}
+			if(!textBirthdate.IsValid()) {
+				MsgBox.Show("Please enter a valid date.");
 				return;
 			}
 			ChildCur.FName=textFirstName.Text;

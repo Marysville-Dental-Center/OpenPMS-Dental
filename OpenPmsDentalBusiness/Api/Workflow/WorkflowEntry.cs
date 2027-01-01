@@ -1,11 +1,10 @@
 // API-2b: where the Workflow window is reached and what it says when it cannot show workflow (docs/specs/openpms-api-mode.md, section 3.7.1;
-// owner, 2026-12-02), with no window, tested without one. Setup > Manage > Workflow is there whenever this computer has an OpenPMS API address,
+// owner, 2026-12-02), with no window, tested without one. Setup > Manage > Workflow is always there,
 // whatever the alert poll found; the window then opens on an empty state that says why it cannot show workflow and what to do (not offered, not
 // answering, the session ended, no permission) instead of the menu item hiding, and its Refresh looks again.
 // UI-ORG-1 (docs/specs/ui-organization.md, rules U3, U4, U8 and U9; owner, 2026-12-02, answers 1, 2 and 4): workflow splits into its daily part
 // (Alerts, Runs, History: the Manage module's Workflow button, the toolbar's Workflow alerts and the Family module's Workflow history) and its setup
-// part (Jobs, Templates, Settings: Setup > Manage > Workflow), one window class showing each part's tabs. Every entry is shown by the API address
-// alone; the toolbar's count also needs the alert check on (a local preference), and says when it has not been read or cannot be.
+// part (Jobs, Templates, Settings: Setup > Manage > Workflow), one window class showing each part's tabs. Every entry is always shown.
 // ALERTS-ONE (docs/specs/consistency-fixes.md, section 4; owner, 2026-12-11, "one alert list, in the Alerts menu"): the toolbar's Workflow alerts
 // (n) and the daily window's Alerts tab are gone; the API's alerts are counted in Alerts (n) and listed in the Alerts window (AlertList). The daily
 // part is Runs and History.
@@ -34,8 +33,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	///<summary>Why the Workflow window cannot show workflow: its empty state's heading and the reason in plain words with what to do.</summary>
 	public sealed class WorkflowUnavailable {
 		public const string Title="Workflow isn't available";
-		public const string TextNoAddress="This computer is not set up for the OpenPMS API, so there is no workflow to show. An administrator sets the "
-			+"OpenPMS API's address on this computer.";
 		public const string TextNotOffered="The OpenPMS API on this server doesn't serve workflow: its workflow part is off or not installed. Ask "
 			+"whoever runs the practice's OpenPMS API to turn it on, then click Refresh.";
 		public const string TextNotAnswering="Check that the OpenPMS API's computer is on and connected to the network, then click Refresh.";
@@ -59,12 +56,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	public static class WorkflowEntry {
 		private static readonly WorkflowTab[] _arrayTabsDaily={ WorkflowTab.Runs,WorkflowTab.History };
 		private static readonly WorkflowTab[] _arrayTabsSetup={ WorkflowTab.Jobs,WorkflowTab.Templates,WorkflowTab.Settings };
-
-		///<summary>Setup > Manage > Workflow, the Manage module's Workflow button and the Family module's Workflow history: whenever this computer has an
-		///OpenPMS API address, whatever the poll found (U8).</summary>
-		public static bool IsMenuShown(bool hasAddress) {
-			return hasAddress;
-		}
 
 		///<summary>The tabs of a part, in the order the window shows them.</summary>
 		public static IReadOnlyList<WorkflowTab> GetTabs(WorkflowPart workflowPart) {
@@ -99,23 +90,47 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return false;
 		}
 
-		///<summary>The alert poll runs for a signed-in user with an API address while the alert check is on (AlertCheckFrequencySeconds over 0).</summary>
-		public static bool IsPollStarted(bool hasAddress,bool isSignedIn,int alertCheckSeconds) {
-			return hasAddress && isSignedIn && alertCheckSeconds>0;
+		///<summary>Workflow Setup's line about the tabs that the user has no permission for, "" when none is missing. The daily window says nothing: most who open it are to see History alone.</summary>
+		public static string GetTabsMissingText(WorkflowAccess workflowAccess,WorkflowPart workflowPart) {
+			if(workflowPart!=WorkflowPart.Setup) {
+				return "";
+			}
+			List<string> listTabs=new List<string>();
+			List<string> listPermissions=new List<string>();
+			foreach(WorkflowTab workflowTab in GetTabs(workflowPart)) {
+				string permission=workflowAccess.GetPermissionMissing(workflowTab);
+				if(permission=="") {
+					continue;
+				}
+				listTabs.Add(workflowTab.ToString());
+				if(!listPermissions.Contains(permission)) {
+					listPermissions.Add(permission);
+				}
+			}
+			if(listTabs.Count==0) {
+				return "";
+			}
+			return (listTabs.Count==1 ? "The tab "+listTabs[0]+" is not shown: it needs" : "The tabs "+string.Join(" and ",listTabs)+" are not shown: they need")
+				+" the permission "+string.Join(" and ",listPermissions)+".";
+		}
+
+		///<summary>The alert poll runs for a signed-in user while the alert check is on (AlertCheckFrequencySeconds over 0).</summary>
+		public static bool IsPollStarted(bool isSignedIn,int alertCheckSeconds) {
+			return isSignedIn && alertCheckSeconds>0;
 		}
 
 		///<summary>Why the window cannot show workflow after the capabilities were read (or tried), or null when it can. workflowAccess: from the
 		///capabilities, null when they were not read. Both parts together (the old one window).</summary>
-		public static WorkflowUnavailable? GetUnavailable(bool hasAddress,WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess) {
-			return GetUnavailable(hasAddress,workflowAlertStatus,workflowAccess,null);
+		public static WorkflowUnavailable? GetUnavailable(WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess) {
+			return GetUnavailable(workflowAlertStatus,workflowAccess,null);
 		}
 
 		///<summary>Why the window of a part cannot show it, or null when it can (UI-ORG-1): as above, and a part none of whose tabs the user may see
 		///says so; workflowPart null checks every tab.</summary>
-		public static WorkflowUnavailable? GetUnavailable(bool hasAddress,WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess,
+		public static WorkflowUnavailable? GetUnavailable(WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess,
 			WorkflowPart? workflowPart)
 		{
-			WorkflowUnavailable? workflowUnavailable=GetUnavailableAny(hasAddress,workflowAlertStatus,workflowAccess);
+			WorkflowUnavailable? workflowUnavailable=GetUnavailableAny(workflowAlertStatus,workflowAccess);
 			if(workflowUnavailable!=null || workflowPart==null) {
 				return workflowUnavailable;
 			}
@@ -127,10 +142,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return new WorkflowUnavailable(workflowPart==WorkflowPart.Daily ? WorkflowUnavailable.TextNoTabDaily : WorkflowUnavailable.TextNoTabSetup);
 		}
 
-		private static WorkflowUnavailable? GetUnavailableAny(bool hasAddress,WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess) {
-			if(!hasAddress) {
-				return new WorkflowUnavailable(WorkflowUnavailable.TextNoAddress);
-			}
+		private static WorkflowUnavailable? GetUnavailableAny(WorkflowAlertStatus workflowAlertStatus,WorkflowAccess? workflowAccess) {
 			switch(workflowAlertStatus.State) {
 				case WorkflowAlertMonitorState.Ended:
 					return new WorkflowUnavailable(ApiSession.MessageEnded);

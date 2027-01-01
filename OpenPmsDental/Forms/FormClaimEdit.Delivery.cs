@@ -20,7 +20,7 @@ using OpenPmsDentalBusiness.Eclaims;
 namespace OpenPmsDental {
 	public partial class FormClaimEdit {
 		#region Fields - delivery
-		///<summary>What the Delivery row shows; null until the first read, or when this computer has no OpenPMS API address.</summary>
+		///<summary>What the Delivery row shows; null until the first read.</summary>
 		private ClaimDeliveryState? _claimDeliveryState;
 		///<summary>Send Later's or Send Now's delivery, logged when the claim is saved as Waiting to Send; 0 when neither was pressed.</summary>
 		private long _deliveryNumSendAgain;
@@ -32,9 +32,9 @@ namespace OpenPmsDental {
 		#endregion Fields - delivery
 
 		///<summary>At the end of Load: reads the claim's delivery off the UI thread, and again on the delivery and mailing events while the window is
-		///open. Nothing for a new claim or a computer without an OpenPMS API address.</summary>
+		///open. Nothing for a new claim.</summary>
 		private void Delivery_Init() {
-			if(IsNew || !OpenPmsApiClaimsToSend.IsShown()) {
+			if(IsNew) {
 				return;
 			}
 			if(IsReadThroughApi) {
@@ -176,9 +176,9 @@ namespace OpenPmsDental {
 
 		///<summary>Before the claim is sent or set to send again: reads its newest delivery now and, when it is held, waiting to be mailed, being sent,
 		///may be with the payer or could not be checked, asks first. True to go on; false when staff cancel, open Claims to Send instead, or the mailing could not be
-		///cancelled. True at once for a new claim or a computer without an OpenPMS API address.</summary>
+		///cancelled. True at once for a new claim.</summary>
 		private bool Delivery_CanResend() {
-			if(IsNew || !OpenPmsApiClaimsToSend.IsShown()) {
+			if(IsNew) {
 				return true;
 			}
 			ClearinghouseApiClient clearinghouseApiClient=Delivery_GetClient();

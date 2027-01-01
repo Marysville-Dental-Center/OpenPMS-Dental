@@ -16,7 +16,7 @@ an insurance payment is received, or once a day at a set time.
    does this, and the line under the time shows its last run.
 4. Click **Save**.
 
-The other two triggers are taken by Open PMS itself as the claim or payment is saved; the run time is then not used.
+The other two triggers take them as the claim or payment is saved; the run time is then not used.
 
 ## HIE export
 

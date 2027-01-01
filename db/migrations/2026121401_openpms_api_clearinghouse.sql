@@ -1,7 +1,7 @@
 -- The OpenPMS API clearinghouse, and it made the practice's default for dental claims and eligibility
 --
--- Fork migration step 2026121401 (a follow-up of package CH-API, docs/specs/clearinghouse-openpms-api.md, section 6; owner, 2026-12-14:
--- "just set it as defualt. no need to remind"). The update makes OpenPMS API the dental and eligibility clearinghouse. A database with no
+-- Fork migration step 2026121401 (a follow-up of package CH-API, docs/specs/clearinghouse-openpms-api.md, section 6; decided).
+-- The update makes OpenPMS API the dental and eligibility clearinghouse. A database with no
 -- clearinghouse of the OpenPMS API's connection (CommBridge 111) gets one: "OpenPMS API", the practice's own (ClinicNum 0), with the values
 -- choosing the connection sets in Edit Clearinghouse (OpenPmsApiClearinghouse.ApplySetup): receiver ZZ / OPENPMSAPI (ISA07, ISA08, GS03),
 -- ISA05 ZZ, ISA15 P, format x837D_5010_dental (5), the practice as the sender (no Sender TIN), ERAs downloaded and received (2) as Open

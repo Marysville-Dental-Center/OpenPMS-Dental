@@ -110,17 +110,11 @@ namespace OpenPmsDental {
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			PrefName prefName=gridMain.SelectedTag<PrefName>();
-			FrmRecallMessageEdit frmRecallMessageEdit = new FrmRecallMessageEdit(prefName);
-			frmRecallMessageEdit.MessageVal=PrefC.GetString(prefName);
-			frmRecallMessageEdit.ShowDialog();
-			if(!frmRecallMessageEdit.IsDialogOK) {
-				return;
-			}
-			PrefsL.TrySave(() => {
-				if(Prefs.UpdateString(prefName,frmRecallMessageEdit.MessageVal)) {
+			MessageTextL.Edit(prefName,PrefC.GetString(prefName),message => PrefsL.TrySave(() => {
+				if(Prefs.UpdateString(prefName,message)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			});
+			}));
 			FillGrid();
 		}
 

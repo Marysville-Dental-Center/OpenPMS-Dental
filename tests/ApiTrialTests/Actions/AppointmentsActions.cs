@@ -32,6 +32,17 @@ namespace ApiTrialTests.Actions {
 				ComboBox comboStatus=Get<ComboBox>(form,"comboStatus");
 				comboStatus.SetSelectedEnum(ApptStatus.Complete);
 			})) { Permission=EnumPermType.ProcComplCreate },
+			//Two people have the visit open. The crown was attached again by the first one's old ticks, and charged.
+			new TrialAction("Completed in Edit Appointment after a colleague took the crown off in a second window",ArrangeToday,x => CompleteAfterColleague(x,() => {
+				x.Windows[nameof(FormApptEdit)]=form => {
+					Press(form,"InvertCurProcSelected",Get<GridOD>(form,"gridProc").ListGridRows.FindIndex(y => ((Procedure)y.Tag).ProcNum==x.Keys["procedure"]));
+					Press(form,"butSave_Click");
+				};
+				using FormApptEdit formApptEdit=new FormApptEdit(x.Keys["appointment"]);
+				formApptEdit.ShowDialog();
+			})) { Permission=EnumPermType.ProcComplCreate },
+			new TrialAction("Completed in Edit Appointment after a colleague changed the crown's fee",ArrangeToday,x => CompleteAfterColleague(x,() => RoutedConnection.Arrange(() =>
+				DataCore.NonQ("UPDATE procedurelog SET ProcFee=1300 WHERE ProcNum="+POut.Long(x.Keys["procedure"]))))) { Permission=EnumPermType.ProcComplCreate },
 			#endregion Edit Appointment
 
 			#region The schedule
@@ -62,13 +73,19 @@ namespace ApiTrialTests.Actions {
 				Press(controlAppt,"ListConfirmed_MouseDown",listConfirmed,new MouseEventArgs(MouseButtons.Left,1,5,y,0));
 			})) { Permission=EnumPermType.ApptConfirmStatusEdit },
 			new TrialAction("Put on the ASAP List",ArrangeAppointment,x => InModule(x,controlAppt => Press(controlAppt,"ASAP_Click"))) { Permission=EnumPermType.AppointmentEdit },
-			new TrialAction("A custom field is filled",ArrangeFieldDef,x => ApptFields.Upsert(new ApptField { AptNum=x.Keys["appointment"],FieldName=FIELD,FieldValue="Needs a ride" })) { Permission=EnumPermType.AppointmentsModule },
+			new TrialAction("A custom field is filled",ArrangeFieldDef,x => ApptFields.Upsert(new ApptField { AptNum=x.Keys["appointment"],FieldName=FIELD,FieldValue="Needs a ride" },new ApptField())) { Permission=EnumPermType.AppointmentsModule },
 			new TrialAction("A custom field is changed",ArrangeField,x => {
 				ApptField apptField=ApptFields.GetForAppt(x.Keys["appointment"]).Single();
+				ApptField apptFieldOld=SetupListsL.Copy(apptField);
 				apptField.FieldValue="Comes with a friend";
-				ApptFields.Upsert(apptField);
+				ApptFields.Upsert(apptField,apptFieldOld);
 			}) { Permission=EnumPermType.AppointmentsModule },
-			new TrialAction("A custom field is emptied",ArrangeField,x => ApptFields.DeleteFieldForAppt(FIELD,x.Keys["appointment"])) { Permission=EnumPermType.AppointmentsModule },
+			new TrialAction("A custom field is emptied",ArrangeField,x => {
+				ApptField apptField=ApptFields.GetForAppt(x.Keys["appointment"]).Single();
+				ApptField apptFieldOld=SetupListsL.Copy(apptField);
+				apptField.FieldValue="";
+				ApptFields.Upsert(apptField,apptFieldOld);
+			}) { Permission=EnumPermType.AppointmentsModule },
 			new TrialAction("Confirmed in the Confirmation List",ArrangeAppointment,x => {
 				x.Windows[nameof(FormConfirmList)]=form => {
 					Get<ComboBoxClinicPicker>(form,"comboClinic").ClinicNumSelected=Rows.CLINIC;
@@ -162,7 +179,7 @@ namespace ApiTrialTests.Actions {
 				SheetParameter.SetParameter(sheet,"LabCaseNum",x.Keys["labcase"]);
 				Sheets.Insert(sheet);
 				Sheets.SaveParameters(sheet);
-			},x => EditLabCase(x,"butDelete_Click",isClosedAfter:true)) { Permission=EnumPermType.AppointmentsModule },
+			},x => EditLabCase(x,"butDelete_Click",isClosedAfter:true)) { Permission=EnumPermType.AppointmentsModule,ChangesNothing="the window refuses" },
 			//The second click opens the slip of the first one: a new one would be a row more
 			new TrialAction("The slip of a lab case is made and opened again",ArrangeLabCase,x => {
 				x.Windows[nameof(FormSheetFillEdit)]=form => {
@@ -177,7 +194,7 @@ namespace ApiTrialTests.Actions {
 				};
 				using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit { LabCaseCur=LabCases.GetOne(x.Keys["labcase"]) };
 				x.Say("Closed with",formLabCaseEdit.ShowDialog());
-			}) { Permission=EnumPermType.AppointmentsModule },
+			}) { Permission=EnumPermType.AppointmentsModule,OpenToAnybody=new[] { "saveSheet" } },//the program asks nothing for a new sheet; that a stored one is refused, the forms' actions try
 			new TrialAction("A double booking rule is added",x => { },x => {
 				x.SayKey("The rule","appointmentrule",AppointmentRules.Insert(MakeRule()));
 				AppointmentL.SetInvalid(InvalidType.Views);//as the list of rules when it is closed
@@ -263,7 +280,7 @@ namespace ApiTrialTests.Actions {
 
 		private static void ArrangeField(TrialContext trialContext) {
 			ArrangeFieldDef(trialContext);
-			ApptFields.Upsert(new ApptField { AptNum=trialContext.Keys["appointment"],FieldName=FIELD,FieldValue="Needs a ride" });
+			ApptFields.Upsert(new ApptField { AptNum=trialContext.Keys["appointment"],FieldName=FIELD,FieldValue="Needs a ride" },new ApptField());
 		}
 
 		///<summary>Without the blockouts of the action before, which stay when both sides did the same.</summary>
@@ -357,11 +374,39 @@ namespace ApiTrialTests.Actions {
 			trialContext.Say("Closed with",formApptEdit.ShowDialog());
 		}
 
+		///<summary>The visit is open here, and set to Complete; a colleague changes one of its procedures; Save. Through the API the window says so once, saves nothing, and saves with the next Save. The program on the
+		///database goes by its old ticks: there the colleague is first, so that both sides have to end alike.</summary>
+		private static void CompleteAfterColleague(TrialContext trialContext,Action colleague) {
+			bool isRouted=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Appointments);
+			if(!isRouted) {
+				colleague();
+			}
+			trialContext.Windows[nameof(FormApptEdit)]=form => {
+				Get<ComboBox>(form,"comboStatus").SetSelectedEnum(ApptStatus.Complete);
+				if(isRouted) {
+					colleague();
+				}
+				Press(form,"butSave_Click");
+				if(!isRouted) {
+					return;
+				}
+				int countTold=trialContext.Said.RemoveAll(x => x.Contains("were changed in another window or on another computer",StringComparison.Ordinal));//this side's alone
+				if(countTold!=1 || form.DialogResult!=DialogResult.None) {
+					trialContext.Say("NOT TOLD FIRST",countTold+" messages, closed with "+form.DialogResult);
+					return;
+				}
+				Press(form,"butSave_Click");
+			};
+			using FormApptEdit formApptEdit=new FormApptEdit(trialContext.Keys["appointment"]);
+			trialContext.Say("Closed with",formApptEdit.ShowDialog());
+		}
+
 		///<summary>The Appointments module on the appointment's day, with the appointment selected.</summary>
 		private static void InModule(TrialContext trialContext,Action<ControlAppt> action) {
 			using ControlAppt controlAppt=new ControlAppt();
 			controlAppt.InitializeOnStartup();
 			controlAppt.ModuleSelectedGoToAppt(trialContext.Keys["appointment"],Appointments.GetOneApt(trialContext.Keys["appointment"]).AptDateTime.Date);
+			WindowParts.WaitForReads();
 			action(controlAppt);
 		}
 		#endregion Clicks

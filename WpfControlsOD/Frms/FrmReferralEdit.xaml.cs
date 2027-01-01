@@ -474,7 +474,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			Cursor=Cursors.Wait;
-			if(checkEmailTrustDirect.Checked==true && !EmailMessages.TryAddTrustDirect(textEmail.Text)) {
+			//Not asked for again when neither the box nor the address was changed: it needs the right to send e-mail, which not everybody has who may edit a referral. A Direct message looks for the certificate itself.
+			bool isTrustedAlready=!IsNew && _referralOld.IsTrustedDirect && _referralOld.EMail==textEmail.Text;
+			bool isTrustFailed;
+			try {
+				isTrustFailed=checkEmailTrustDirect.Checked==true && !isTrustedAlready && !EmailMessages.TryAddTrustDirect(textEmail.Text);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				Cursor=Cursors.Arrow;
+				SetupListsL.ShowRefusal(ex);
+				return;
+			}
+			if(isTrustFailed) {
 				string trustEmailErrorMessage=Lang.g("Referral","You elected to trust this email address for Direct messaging.")
 					+"  "+Lang.g("Referral","Adding trust for the address failed, because we were unable to locate the public certificate for the address.")
 					+"  "+Lang.g("Referral","Check that the email address is correctly typed and is a valid Direct messaging address, then try again.")

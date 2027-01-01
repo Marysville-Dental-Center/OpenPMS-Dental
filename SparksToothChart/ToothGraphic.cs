@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Resources;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -97,9 +98,6 @@ namespace SparksToothChart {
 		}
 
 		///<summary>Called from ToothChartWrapper.ResetTeeth and the WPF chart's ToothMeshCache.  Constructor requires passing in the toothID.  Exception will be thrown if not one of the following: 1-32 or A-T.  Always loads graphics data from local resources even if in simplemode.</summary>
-		///<summary>LINGUAL-V: true when the lingual Class V band was carved from the L group (CarveLingualClassV), so painting L paints it too.</summary>
-		private bool _isLingualClassVInL;
-
 		public ToothGraphic(string tooth_id) {
 			if(tooth_id!="implant" && !IsValidToothID(tooth_id)) {
 				///<summary>This will only happen if bugs in program</summary>
@@ -108,79 +106,274 @@ namespace SparksToothChart {
 			toothID=tooth_id;
 			VertexNormals=new List<VertexNormal>();
 			ImportObj();
-			CarveLingualClassV();
+			CarveLingualClassV(1);
 			SetDefaultColors();
 		}
 
-		///<summary>Makes the lingual Class V group (LINGUAL-V), which the tooth models do not have: the enamel faces at the height of the tooth's V
-		///band (the centre of the face between the lowest and highest point of V) that face away from it (the face's normal, across the tooth, more
-		///than 60 degrees from V's own direction), so the band sits at the lingual gum line as V sits at the facial one. On a tooth whose L surface
-		///reaches the gum line (the lower first premolars), those faces are L's: the band is carved from L instead, and L paints it too
-		///(_isLingualClassVInL). Every tooth gets the group, empty when it has no V band. Appended after the model's groups, so their places do not
-		///change.</summary>
-		private void CarveLingualClassV() {
+		///<summary>VIEW-DRAG: before a tooth's ID, its model for the front row seen from the tongue side.</summary>
+		public const string PREFIX_TONGUE_SIDE="tongue ";
+		///<summary>VIEW-DRAG: the part of its height that the lingual Class V band has there. It is as high as it is to be seen past the crown's widest part from the usual side; seen from the tongue, where nothing hides it, it
+		///would cover most of an upper tooth, and look larger than L.</summary>
+		private const float TONGUE_SIDE_CLASS_V=0.5f;
+
+		///<summary>The model that a scene's item names (ToothSceneItem3D.ToothId): a tooth's, or a tooth's for the tongue side. Its groups are the same kinds, not at the same places (GetIndexOfSameGroup).</summary>
+		public static ToothGraphic CreateModel(string modelName) {
+			if(!modelName.StartsWith(PREFIX_TONGUE_SIDE,StringComparison.Ordinal)) {
+				return new ToothGraphic(modelName);
+			}
+			ToothGraphic toothGraphic=new ToothGraphic { toothID=modelName.Substring(PREFIX_TONGUE_SIDE.Length),VertexNormals=new List<VertexNormal>() };
+			toothGraphic.ImportObj();
+			toothGraphic.CarveLingualClassV(TONGUE_SIDE_CLASS_V);
+			toothGraphic.SetDefaultColors();
+			return toothGraphic;
+		}
+
+		///<summary>Where the group of another model of the same tooth is in this one: the same kind, and among several of it the same one. -1 when this model has none.</summary>
+		public int GetIndexOfSameGroup(ToothGraphic toothGraphicOther,int indexOther) {
+			int countBefore=0;
+			for(int g=0;g<indexOther;g++) {
+				countBefore+=toothGraphicOther.Groups[g].GroupType==toothGraphicOther.Groups[indexOther].GroupType ? 1 : 0;
+			}
+			for(int g=0;g<Groups.Count;g++) {
+				if(Groups[g].GroupType==toothGraphicOther.Groups[indexOther].GroupType && countBefore--==0) {
+					return g;
+				}
+			}
+			return -1;
+		}
+
+		///<summary>LINGUAL-V: how far the lingual Class V band reaches from the gum line toward the chewing surface, in mm, by the model (GetModelID). V, its mirror on the facial side, is about 1.7 mm high, but an
+		///upper back tooth is widest on the lingual side just there, and hid a band of that height from the occlusal view. So each band ends where up to 2 mm of it are seen from above (about 1 mm on small teeth).
+		///LingualClassVModelTests holds what is seen.</summary>
+		private static readonly Dictionary<string,float> _dictLingualClassVHeights=new Dictionary<string,float> {
+			{ "1",4.7f },{ "2",5.2f },{ "3",5.6f },{ "4",6.0f },{ "5",6.0f },{ "6",4.6f },{ "7",3.6f },{ "8",4.1f },
+			{ "25",3.8f },{ "27",4.5f },{ "28",4.2f },{ "29",5.0f },{ "30",4.6f },{ "31",4.4f },{ "32",4.2f },
+			{ "A",4.4f },{ "B",4.1f },{ "C",3.5f },{ "D",2.4f },{ "E",2.6f },{ "P",2.1f },{ "R",2.5f },{ "S",3.9f },{ "T",3.6f },
+		};
+		///<summary>LINGUAL-V: the band's width as part of the crown's.</summary>
+		private const double LINGUAL_CLASS_V_WIDTH=0.72;
+		///<summary>LINGUAL-V: how far behind the middle of the tooth it begins, in mm, so that nothing of it comes round a narrow neck into the facial view.</summary>
+		private const double LINGUAL_CLASS_V_DEPTH=0.4;
+
+		///<summary>L-BAR: how far L reaches on a lower premolar, in mm from the gum line, and its width as part of the crown's (ReshapeLowerPremolarL).</summary>
+		private const double LOWER_PREMOLAR_L_HEIGHT=7.6;
+		private const double LOWER_PREMOLAR_L_WIDTH=0.42;
+		///<summary>L-BAR: how far behind the middle of the tooth it begins, in mm: on the lingual cusp, not in the groove before it.</summary>
+		private const double LOWER_PREMOLAR_L_DEPTH=1.5;
+
+		///<summary>The number of VertexNormals of the model itself. Those after them lie on the edges of the lingual Class V band (CarveLingualClassV).</summary>
+		public int CountVertexNormalsModel { get; private set; }
+
+		///<summary>The tooth on the right side whose model this tooth has (ImportObj); 25 for the four lower incisors, P for the primary ones.</summary>
+		private static string GetModelID(string tooth_id) {
+			if(Tooth.IsPrimary(tooth_id)) {
+				char letter=tooth_id[0];
+				if(letter>='F' && letter<='J') {
+					letter=(char)('A'+('J'-letter));
+				}
+				else if(letter>='K' && letter<='O') {
+					letter=(char)('T'-(letter-'K'));
+				}
+				return letter=='Q' ? "P" : letter.ToString();
+			}
+			int number=IdToInt(tooth_id);
+			if(number>=9 && number<=16) {
+				number=17-number;
+			}
+			else if(number>=17 && number<=24) {
+				number=49-number;
+			}
+			return (number==26 ? 25 : number).ToString(CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Whether the tooth is its model mirrored in X: teeth 9 to 24 and the primary teeth over them.</summary>
+		private bool IsModelMirrored() {
+			return toothID!="implant" && IdToInt(toothID)>=9 && IdToInt(toothID)<=24;
+		}
+
+		///<summary>Makes the lingual Class V band (LINGUAL-V), which the tooth models do not have: what faces away from the tooth's V, from the gum line up to the height above, over the middle of the crown. The
+		///faces are cut at its edges. What is cut from the enamel is the group LV; what is cut from L, and on front teeth and the lower first premolars from M and D, goes into groups of their own (LLV, MLV, DLV), which L, M and D
+		///paint as before and L5 paints too. Every tooth gets LV, empty when it has no V band. Appended after the model's groups, so their places do not change.</summary>
+		private void CarveLingualClassV(float partOfHeight) {
 			ToothGroup groupLingualClassV=new ToothGroup();
 			groupLingualClassV.GroupType=ToothGroupType.LV;
-			float yMin=float.MaxValue;
-			float yMax=float.MinValue;
-			float xFacial=0;
-			float zFacial=0;
-			for(int g=0;g<Groups.Count;g++) {
-				if(Groups[g].GroupType!=ToothGroupType.V) {
-					continue;
+			int countGroupsModel=Groups.Count;
+			CountVertexNormalsModel=VertexNormals.Count;
+			Groups.Add(groupLingualClassV);
+			ToothGroup groupV=GetGroup(ToothGroupType.V);
+			float height;
+			if(groupV==null || toothID=="implant" || !_dictLingualClassVHeights.TryGetValue(GetModelID(toothID),out height)) {
+				return;
+			}
+			height*=partOfHeight;
+			double xFacial=0;
+			double zFacial=0;
+			foreach(Face face in groupV.Faces) {
+				foreach(int index in face.IndexList) {
+					xFacial+=VertexNormals[index].Normal.X;
+					zFacial+=VertexNormals[index].Normal.Z;
 				}
-				for(int f=0;f<Groups[g].Faces.Count;f++) {
-					for(int i=0;i<Groups[g].Faces[f].IndexList.Count;i++) {
-						VertexNormal vertexNormal=VertexNormals[Groups[g].Faces[f].IndexList[i]];
-						yMin=Math.Min(yMin,vertexNormal.Vertex.Y);
-						yMax=Math.Max(yMax,vertexNormal.Vertex.Y);
-						xFacial+=vertexNormal.Normal.X;
-						zFacial+=vertexNormal.Normal.Z;
+			}
+			double lengthFacial=Math.Sqrt(xFacial*xFacial+zFacial*zFacial);
+			if(lengthFacial==0) {
+				return;
+			}
+			xFacial/=lengthFacial;
+			zFacial/=lengthFacial;
+			//Across the crown, from one side to the other as seen from V, in the same order on a mirrored tooth, so that its faces stay those of its model.
+			double signAcross=IsModelMirrored() ? -1 : 1;
+			double GetAcross(Vertex3f vertex) {
+				return signAcross*(vertex.X*zFacial-vertex.Z*xFacial);
+			}
+			double acrossMin=double.MaxValue;
+			double acrossMax=double.MinValue;
+			foreach(ToothGroupType groupType in new[] { ToothGroupType.Enamel,ToothGroupType.L,ToothGroupType.M,ToothGroupType.D }) {
+				foreach(Face face in GetGroup(groupType)?.Faces??new List<Face>()) {
+					foreach(int index in face.IndexList) {
+						double across=GetAcross(VertexNormals[index].Vertex);
+						acrossMin=Math.Min(acrossMin,across);
+						acrossMax=Math.Max(acrossMax,across);
 					}
 				}
 			}
-			float lengthFacial=(float)Math.Sqrt(xFacial*xFacial+zFacial*zFacial);
-			if(yMin<=yMax && lengthFacial>0) {
-				xFacial/=lengthFacial;
-				zFacial/=lengthFacial;
-				CarveLingualClassVFrom(ToothGroupType.Enamel,groupLingualClassV,yMin,yMax,xFacial,zFacial);
-				if(groupLingualClassV.Faces.Count==0) {
-					CarveLingualClassVFrom(ToothGroupType.L,groupLingualClassV,yMin,yMax,xFacial,zFacial);
-					_isLingualClassVInL=groupLingualClassV.Faces.Count>0;
-				}
+			double acrossMiddle=(acrossMin+acrossMax)/2;
+			double acrossHalf=(acrossMax-acrossMin)/2*LINGUAL_CLASS_V_WIDTH;
+			int signUp=IsMaxillary(toothID) ? -1 : 1;//toward the chewing surface
+			string modelID=GetModelID(toothID);
+			if(modelID=="28" || modelID=="29") {
+				double acrossHalfL=(acrossMax-acrossMin)/2*LOWER_PREMOLAR_L_WIDTH;
+				ReshapeLowerPremolarL(new Func<Vertex3f,double>[] {
+					vertex => LOWER_PREMOLAR_L_HEIGHT-signUp*(double)vertex.Y,
+					vertex => acrossHalfL-(GetAcross(vertex)-acrossMiddle),
+					vertex => acrossHalfL+(GetAcross(vertex)-acrossMiddle),
+					vertex => -LOWER_PREMOLAR_L_DEPTH-(vertex.X*xFacial+vertex.Z*zFacial),
+				},xFacial,zFacial);
 			}
-			Groups.Add(groupLingualClassV);
-		}
-
-		///<summary>Moves the faces of the group type that lie at the height of V (yMin to yMax) and face away from it into the lingual Class V group.</summary>
-		private void CarveLingualClassVFrom(ToothGroupType groupType,ToothGroup groupLingualClassV,float yMin,float yMax,float xFacial,float zFacial) {
-			for(int g=0;g<Groups.Count;g++) {
-				if(Groups[g].GroupType!=groupType) {
+			Func<Vertex3f,double>[] arrayEdges={
+				vertex => height-signUp*(double)vertex.Y,
+				vertex => acrossHalf-(GetAcross(vertex)-acrossMiddle),
+				vertex => acrossHalf+(GetAcross(vertex)-acrossMiddle),
+				vertex => -LINGUAL_CLASS_V_DEPTH-(vertex.X*xFacial+vertex.Z*zFacial),
+			};
+			bool hasBandOnSides=IsAnterior(toothID) || modelID=="28";//where M and D come round to the lingual side
+			for(int g=0;g<countGroupsModel;g++) {
+				ToothGroup groupPart=null;
+				switch(Groups[g].GroupType) {
+					case ToothGroupType.Enamel:
+						groupPart=groupLingualClassV;
+						break;
+					case ToothGroupType.L:
+						groupPart=new ToothGroup { GroupType=ToothGroupType.LLV };
+						break;
+					case ToothGroupType.M:
+						groupPart=hasBandOnSides ? new ToothGroup { GroupType=ToothGroupType.MLV } : null;
+						break;
+					case ToothGroupType.D:
+						groupPart=hasBandOnSides ? new ToothGroup { GroupType=ToothGroupType.DLV } : null;
+						break;
+				}
+				if(groupPart==null) {
 					continue;
 				}
 				List<Face> listFacesKept=new List<Face>();
-				for(int f=0;f<Groups[g].Faces.Count;f++) {
-					Face face=Groups[g].Faces[f];
-					float ySum=0;
-					float xNormal=0;
-					float zNormal=0;
-					for(int i=0;i<face.IndexList.Count;i++) {
-						VertexNormal vertexNormal=VertexNormals[face.IndexList[i]];
-						ySum+=vertexNormal.Vertex.Y;
-						xNormal+=vertexNormal.Normal.X;
-						zNormal+=vertexNormal.Normal.Z;
+				foreach(Face face in Groups[g].Faces) {
+					if(IsFacingAway(face,xFacial,zFacial)) {
+						CutFace(face,arrayEdges,groupPart.Faces,listFacesKept);
 					}
-					float lengthNormal=(float)Math.Sqrt(xNormal*xNormal+zNormal*zNormal);
-					float yCentre=face.IndexList.Count==0 ? float.NaN : ySum/face.IndexList.Count;
-					bool isLingual=lengthNormal>0 && (xNormal*xFacial+zNormal*zFacial)/lengthNormal<-0.5f;
-					if(yCentre>=yMin && yCentre<=yMax && isLingual) {
-						groupLingualClassV.Faces.Add(face);
-						continue;
+					else {
+						listFacesKept.Add(face);
 					}
-					listFacesKept.Add(face);
 				}
 				Groups[g].Faces=listFacesKept;
+				if(groupPart!=groupLingualClassV && groupPart.Faces.Count>0) {
+					Groups.Add(groupPart);
+				}
 			}
+		}
+
+		///<summary>L-BAR (owner, 2026-12-31): on the lower premolars the models draw L as a band at the gum line, which is what the lingual Class V looks like. Here L is an upright bar up the lingual cusp, as on the
+		///other back teeth; what it leaves at its sides is enamel. On purpose not as Open Dental draws these four teeth.</summary>
+		private void ReshapeLowerPremolarL(Func<Vertex3f,double>[] arrayEdges,double xFacial,double zFacial) {
+			ToothGroup groupL=GetGroup(ToothGroupType.L);
+			ToothGroup groupEnamel=GetGroup(ToothGroupType.Enamel);
+			List<Face> listFacesL=new List<Face>();
+			List<Face> listFacesEnamel=new List<Face>();
+			foreach(Face face in groupEnamel.Faces.Concat(groupL.Faces)) {
+				if(IsFacingAway(face,xFacial,zFacial)) {
+					CutFace(face,arrayEdges,listFacesL,listFacesEnamel);
+				}
+				else {
+					listFacesEnamel.Add(face);
+				}
+			}
+			groupL.Faces=listFacesL;
+			groupEnamel.Faces=listFacesEnamel;
+		}
+
+		///<summary>Whether the face is on the lingual half of the tooth (not on the slope of a facial cusp) and its normal, across the tooth, points more than about 99 degrees from the facial side. On a front tooth
+		///also the walls of the grooves, which point sideways.</summary>
+		private bool IsFacingAway(Face face,double xFacial,double zFacial) {
+			double sum=0;
+			double length=0;
+			double depth=0;
+			foreach(int index in face.IndexList) {
+				Vertex3f normal=VertexNormals[index].Normal;
+				depth+=VertexNormals[index].Vertex.X*xFacial+VertexNormals[index].Vertex.Z*zFacial;
+				sum+=normal.X*xFacial+normal.Z*zFacial;
+				length+=Math.Sqrt(normal.X*(double)normal.X+normal.Z*(double)normal.Z);
+			}
+			return length>0 && depth<0 && sum/length<(IsAnterior(toothID) ? 0 : -0.15);
+		}
+
+		///<summary>Cuts the face along the edges, each positive on its inner side: what lies inside all of them goes into listFacesInside, the rest into listFacesOutside. A face that no edge crosses is not
+		///changed.</summary>
+		private void CutFace(Face face,Func<Vertex3f,double>[] arrayEdges,List<Face> listFacesInside,List<Face> listFacesOutside) {
+			if(Array.TrueForAll(arrayEdges,edge => face.IndexList.TrueForAll(x => edge(VertexNormals[x].Vertex)>=0))) {
+				listFacesInside.Add(face);
+				return;
+			}
+			if(Array.Exists(arrayEdges,edge => face.IndexList.TrueForAll(x => edge(VertexNormals[x].Vertex)<=0))) {
+				listFacesOutside.Add(face);
+				return;
+			}
+			List<int> listInside=face.IndexList;
+			foreach(Func<Vertex3f,double> edge in arrayEdges) {
+				List<int> listNext=new List<int>();
+				List<int> listOutside=new List<int>();
+				for(int i=0;i<listInside.Count;i++) {
+					int index=listInside[i];
+					int indexNext=listInside[(i+1)%listInside.Count];
+					double distance=edge(VertexNormals[index].Vertex);
+					double distanceNext=edge(VertexNormals[indexNext].Vertex);
+					if(distance>=0) {
+						listNext.Add(index);
+					}
+					if(distance<=0) {
+						listOutside.Add(index);
+					}
+					if((distance>0 && distanceNext<0) || (distance<0 && distanceNext>0)) {
+						float part=(float)(distance/(distance-distanceNext));
+						VertexNormal vertexNormal=new VertexNormal();
+						vertexNormal.Vertex=GetBetween(VertexNormals[index].Vertex,VertexNormals[indexNext].Vertex,part);
+						vertexNormal.Normal=GetBetween(VertexNormals[index].Normal,VertexNormals[indexNext].Normal,part);
+						VertexNormals.Add(vertexNormal);
+						listNext.Add(VertexNormals.Count-1);
+						listOutside.Add(VertexNormals.Count-1);
+					}
+				}
+				if(listOutside.Count>2) {
+					listFacesOutside.Add(new Face { IndexList=listOutside });
+				}
+				listInside=listNext;
+				if(listInside.Count<3) {
+					return;
+				}
+			}
+			listFacesInside.Add(new Face { IndexList=listInside });
+		}
+
+		private static Vertex3f GetBetween(Vertex3f vertexFrom,Vertex3f vertexTo,float part) {
+			return new Vertex3f(vertexFrom.X+(vertexTo.X-vertexFrom.X)*part,vertexFrom.Y+(vertexTo.Y-vertexFrom.Y)*part,vertexFrom.Z+(vertexTo.Z-vertexFrom.Z)*part);
 		}
 
 		public override string ToString() {
@@ -262,6 +455,7 @@ namespace SparksToothChart {
 			for(int i=0;i<surfaces.Length;i++){
 				if(surfaces[i]=='M'){
 					SetGroupColor(ToothGroupType.M,color);
+					SetGroupColor(ToothGroupType.MLV,color);
 					SetGroupColor(ToothGroupType.MF,color);
 				}
 				else if(surfaces[i]=='O') {
@@ -269,6 +463,7 @@ namespace SparksToothChart {
 				}
 				else if(surfaces[i]=='D') {
 					SetGroupColor(ToothGroupType.D,color);
+					SetGroupColor(ToothGroupType.DLV,color);
 					SetGroupColor(ToothGroupType.DF,color);
 				}
 				else if(surfaces[i]=='B') {
@@ -276,13 +471,14 @@ namespace SparksToothChart {
 				}
 				else if(surfaces[i]=='L' && i+1<surfaces.Length && surfaces[i+1]=='5') {//L5, the lingual Class V (LINGUAL-V; Tooth.SurfMarkLingualClassV)
 					SetGroupColor(ToothGroupType.LV,color);
+					SetGroupColor(ToothGroupType.LLV,color);
+					SetGroupColor(ToothGroupType.MLV,color);
+					SetGroupColor(ToothGroupType.DLV,color);
 					i++;
 				}
 				else if(surfaces[i]=='L') {
 					SetGroupColor(ToothGroupType.L,color);
-					if(_isLingualClassVInL) {//the band was carved from this tooth's L: the whole lingual surface includes it
-						SetGroupColor(ToothGroupType.LV,color);
-					}
+					SetGroupColor(ToothGroupType.LLV,color);
 				}
 				else if(surfaces[i]=='V') {
 					SetGroupColor(ToothGroupType.V,color);
@@ -597,10 +793,7 @@ namespace SparksToothChart {
 			else if(toothID=="implant"){
 				buffer=Properties.Resources.implant;
 			}
-			bool flipHorizontally=false;
-			if(toothID!="implant" && IdToInt(toothID)>=9 && IdToInt(toothID)<=24) {
-				flipHorizontally=true;
-			}
+			bool flipHorizontally=IsModelMirrored();
 			//There will not necessarily be the same number of vertices as normals.
 			//But as they get paired up later, we will create a 1:1 relationship.
 			List<Vertex3f> verts=new List<Vertex3f>();

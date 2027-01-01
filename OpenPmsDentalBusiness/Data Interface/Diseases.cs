@@ -169,7 +169,7 @@ namespace OpenPmsDentalBusiness {
 				return disease.DiseaseNum;
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				return ApiRows.Insert(disease);
+				return ApiRows.Insert(disease,isOfClick:true);
 			}
 			return Crud.DiseaseCrud.Insert(disease);
 		}

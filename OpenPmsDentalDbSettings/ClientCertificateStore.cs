@@ -66,6 +66,8 @@ namespace OpenPmsDentalDbSettings {
 		///<summary>The tests only: called instead of the CAPI delete (PersistKeyInCsp=false and Clear) of DeleteCapiKey; doing nothing there is a
 		///CRYPT_DELETEKEYSET that fails without a word, which the check after the delete must report. Null in the tool.</summary>
 		internal static Action<RSACryptoServiceProvider> ActionInsteadOfCapiKeyDeleteForTests;
+		///<summary>In the warning of an import whose key the users of this computer were not given read access to: the program may then not get through for them. Every other warning is about what the tool left behind.</summary>
+		internal const string USERS_MAY_NOT_USE_KEY="the users of this computer may not be able to use its private key";
 		///<summary>The tests only: called instead of GrantUsersReadToPrivateKey with each certificate whose private key the tool would give
 		///BUILTIN\Users read access to, also for the tests' store of the current user, where the tool grants nothing otherwise; so a test sees
 		///which keys the tool makes readable for the users in LocalMachine\My (never one it did not create). Throwing there is a grant that fails.
@@ -97,6 +99,24 @@ namespace OpenPmsDentalDbSettings {
 		public static X509Certificate2 LoadPfxForCheck(string pfxPath,string password) {
 			X509Certificate2Collection x509Certificate2Collection=ImportCollection(pfxPath,password,X509KeyStorageFlags.EphemeralKeySet);
 			return GetClientCertificate(x509Certificate2Collection,pfxPath);
+		}
+
+		///<summary>PUBLIC-INSTALL: the client certificate of the .pfx to ask a server with before anything is imported (ReplaceCheck). Windows makes no TLS connection with a key that was never stored, so the key is
+		///kept in the user's key set for as long as the certificate is open. Dispose it. Throws DbSettingsException (exit code 2).</summary>
+		public static X509Certificate2 LoadPfxForAsking(string pfxPath,string password) {
+			X509Certificate2Collection x509Certificate2Collection=ImportCollection(pfxPath,password,X509KeyStorageFlags.UserKeySet);
+			X509Certificate2 x509Certificate2=null;
+			try {
+				x509Certificate2=GetClientCertificate(x509Certificate2Collection,pfxPath);
+				return x509Certificate2;
+			}
+			finally {//also when the file is refused: only a closed certificate's key is gone again
+				foreach(X509Certificate2 x509Certificate2Other in x509Certificate2Collection) {
+					if(x509Certificate2Other!=x509Certificate2) {
+						x509Certificate2Other.Dispose();
+					}
+				}
+			}
 		}
 
 		///<summary>Imports the client certificate of the .pfx (GetClientCertificate) into LocalMachine\My (private key not exportable) and grants
@@ -342,8 +362,7 @@ namespace OpenPmsDentalDbSettings {
 					GrantUsersRead(x509Certificate2);//The key this import stored.
 				}
 				catch(Exception ex) {
-					warning=AppendSentence(warning,"The client certificate was imported, but the users of this computer may not be able to use "
-						+"its private key: "+EndSentence(ex.Message)+" In certlm.msc, Personal > Certificates, right-click it, All Tasks > Manage "
+					warning=AppendSentence(warning,"The client certificate was imported, but "+USERS_MAY_NOT_USE_KEY+": "+EndSentence(ex.Message)+" In certlm.msc, Personal > Certificates, right-click it, All Tasks > Manage "
 						+"Private Keys, and give Users Read.");
 				}
 			}
@@ -596,7 +615,7 @@ namespace OpenPmsDentalDbSettings {
 					GrantUsersRead(x509Certificate2InStore);//The tool's own key (IsEntryKeyTools).
 				}
 				catch(Exception ex) {
-					warning=AppendSentence(warning,start+"the users of this computer may not be able to use its private key: "+EndSentence(ex.Message)
+					warning=AppendSentence(warning,start+USERS_MAY_NOT_USE_KEY+": "+EndSentence(ex.Message)
 						+" In certlm.msc, Personal > Certificates, right-click it, All Tasks > Manage Private Keys, and give Users Read.");
 				}
 			}

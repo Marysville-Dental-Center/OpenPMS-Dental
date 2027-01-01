@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 
@@ -26,7 +27,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Each code's priority from its visit on the button (0: none), for the codes in the order the click adds them. All 0 for a quick
-		///button, a button without visits, or an entry status other than Treatment Plan.</summary>
+		///button, a button without visits, or an entry status other than Treatment Plan. Null when the list of priorities is too short and can't be made longer: the user has been told, and nothing is to be entered.
+		///</summary>
 		private long[] ButtonVisits_GetPriorities(ProcButton procButton,List<long> listCodeNums) {
 			long[] arrayPriorityNums=new long[listCodeNums.Count];
 			if(procButton==null || listCodeNums.Count==0 || _procStatNew!=ProcStat.TP) {
@@ -44,7 +46,21 @@ namespace OpenPmsDental {
 			int[] arrayPositions=ProcButtonVisits.GetPositions(lastVisit,arrayVisits);
 			int positionMaximum=arrayPositions.Max();
 			if(positionMaximum>listDefsPriority.Count) {
-				listDefsPriority=ProcButtonItemVisits.AddPrioritiesUpTo(positionMaximum);
+				//A new priority is a definition, and the OpenPMS API takes none from somebody who may not change definitions. Said here, before anything is entered.
+				if(!Security.IsAuthorized(EnumPermType.DefEdit,true)) {
+					MessageBox.Show(this,Lan.g(this,"Nothing was entered. This button puts its codes on later visits, and the practice has too few treatment plan priorities for them:")+" "
+						+listDefsPriority.Count+" "+Lan.g(this,"of")+" "+positionMaximum+".\r\n"
+						+Lan.g(this,"Adding them needs the permission")+" "+GroupPermissions.GetDesc(EnumPermType.DefEdit)+". "
+						+Lan.g(this,"Somebody who has it can click this button for the patient, or add the priorities in Setup, Definitions, Treat' Plan Priorities."));
+					return null;
+				}
+				try {
+					listDefsPriority=ProcButtonItemVisits.AddPrioritiesUpTo(positionMaximum);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					ProceduresQuestionL.ShowRefusal(this,ex);
+					return null;
+				}
 				DataValid.SetInvalid(InvalidType.Defs);
 				ButtonVisits_FillPriorityCombo(listDefsPriority);
 				Logger.WriteLine("FB-3e: priorities added up to "+positionMaximum+" for procedure button "+procButton.ProcButtonNum,"Chart");

@@ -52,9 +52,11 @@ namespace ApiTrialTests.Actions {
 
 		///<summary>Settings that the action stands on. They stay for the actions after it, so each action names its own.</summary>
 		public static void SetPrefs(params (PrefName,string)[] arrayPrefs) {
-			foreach((PrefName prefName,string value) in arrayPrefs) {
-				Prefs.UpdateRaw(prefName.ToString(),value);
-			}
+			RoutedConnection.Arrange(() => {//also in the middle of an action it isn't the action's: no save of a setting, which the audit trail would have
+				foreach((PrefName prefName,string value) in arrayPrefs) {
+					Prefs.UpdateRaw(prefName.ToString(),value);
+				}
+			});
 			Prefs.RefreshCache();
 		}
 		#endregion Rows
@@ -219,6 +221,7 @@ namespace ApiTrialTests.Actions {
 			_=controlAccount.Handle;
 			controlAccount.InitializeOnStartup();
 			controlAccount.ModuleSelected(patNum);
+			WindowParts.WaitForReads(() => Get<DataSet?>(controlAccount,"_dataSetMain")!=null);
 			WaitForAging(controlAccount);
 			action(controlAccount);
 			CheckSums(trialContext,patNum);

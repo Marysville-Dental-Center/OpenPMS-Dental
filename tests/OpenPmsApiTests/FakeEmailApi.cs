@@ -22,6 +22,13 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<long,int> DictMessageVersions { get; }=new Dictionary<long,int>();
 		///<summary>The names of a message's attachments, once they were set on their own.</summary>
 		public Dictionary<long,List<string>> DictAttachments { get; }=new Dictionary<long,List<string>>();
+		///<summary>The addresses, templates and autographs that a test stores, by their path ("emailaddresses/11"), and how often each was changed (the ETag). An update changes the fields sent.</summary>
+		public Dictionary<string,System.Text.Json.Nodes.JsonObject> DictSetup { get; }=new Dictionary<string,System.Text.Json.Nodes.JsonObject>();
+		private readonly Dictionary<string,int> _dictSetupVersions=new Dictionary<string,int>();
+		private static readonly Dictionary<string,string> _dictSetupKeys=new Dictionary<string,string> { ["emailaddresses"]="EmailAddressNum",["emailtemplates"]="EmailTemplateNum",["emailautographs"]="EmailAutographNum" };
+		///<summary>The files of templates that are recorded, by number, and the shown name of one that is refused.</summary>
+		public Dictionary<long,EmailAttach> DictAttaches { get; }=new Dictionary<long,EmailAttach>();
+		public string AttachRefused { get; set; }="";
 		///<summary>Every request: "METHOD path".</summary>
 		public List<string> ListRequests { get; }=new List<string>();
 		///<summary>Every body sent, by "METHOD path".</summary>
@@ -34,6 +41,8 @@ namespace OpenPmsApi.Tests {
 		public bool IsSendInDoubt { get; set; }
 		///<summary>With IsSendInDoubt: the program gets no answer either (503).</summary>
 		public bool IsSendAnswerLost { get; set; }
+		///<summary>A Direct message is asked for and nothing comes back (the connection is closed): nothing was sent or recorded.</summary>
+		public bool IsDirectUnanswered { get; set; }
 		///<summary>How often a message went to the mail service.</summary>
 		public int CountSends { get; set; }
 		///<summary>False: a service from before a message whose sending failed could be changed; it refuses that with 422 message_not_editable.</summary>
@@ -43,6 +52,12 @@ namespace OpenPmsApi.Tests {
 		///<summary>checkEmailRecipients is refused with this problem code (409), when set.</summary>
 		public string CheckRefuseCode { get; set; }="";
 		public int CountChecks { get; set; }
+		///<summary>updateEmailAddress needs the password again.</summary>
+		public bool IsPasswordNeededAgain { get; set; }
+		///<summary>trustEmailCorrespondent is refused so; nobody is trusted then. Null: the front desk's own address is trusted.</summary>
+		public (int status,string code)? TrustRefusal { get; set; }
+		///<summary>getEmailTrust is refused (403).</summary>
+		public bool IsTrustReadRefused { get; set; }
 		///<summary>What runEmailMaintenance answers as Count.</summary>
 		public long CountMaintenance { get; set; }
 		///<summary>The redirect address the browser sign-in was started with, and the state it expects back.</summary>
@@ -100,6 +115,20 @@ namespace OpenPmsApi.Tests {
 				if(arrayParts[0]=="patients" && arrayParts.Length==3 && arrayParts[2]=="CommOptOuts") {
 					return AnswerOptOuts(method,long.Parse(arrayParts[1],CultureInfo.InvariantCulture),recordedRequest.Body,ifMatch);
 				}
+				if(DictSetup.TryGetValue(string.Join("/",arrayParts),out System.Text.Json.Nodes.JsonObject? jsonObjectStored) && !(IsPasswordNeededAgain && method=="PUT"
+					&& !recordedRequest.Body.Contains("\"Password\":\"",StringComparison.Ordinal)))
+				{
+					return AnswerSetup(method,string.Join("/",arrayParts),jsonObjectStored,recordedRequest.Body,ifMatch);
+				}
+				if(method=="POST" && arrayParts.Length==1 && _dictSetupKeys.TryGetValue(arrayParts[0],out string? nameKey)) {
+					System.Text.Json.Nodes.JsonObject jsonObjectNew=System.Text.Json.Nodes.JsonNode.Parse(recordedRequest.Body)!.AsObject();
+					jsonObjectNew[nameKey]=++_numLast;
+					DictSetup[arrayParts[0]+"/"+_numLast.ToString(CultureInfo.InvariantCulture)]=jsonObjectNew;
+					return (201,jsonObjectNew.ToJsonString(),"\"s0\"","application/json",false,false);
+				}
+				if(arrayParts[0]=="emailattaches") {
+					return AnswerAttaches(method,arrayParts,recordedRequest.Body);
+				}
 				if(arrayParts[0]=="emailaddresses") {
 					return AnswerAddresses(method,arrayParts,recordedRequest.Body);
 				}
@@ -108,6 +137,40 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 			return FakeApiServer.Problem(404,"not_found","No such path.");
+		}
+
+		private (int,string,string,string,bool,bool) AnswerAttaches(string method,string[] arrayParts,string body) {
+			if(method=="POST" && arrayParts.Length==1) {
+				EmailAttach emailAttach=Read<EmailAttach>(body);
+				if(emailAttach.DisplayedFileName==AttachRefused) {
+					return FakeApiServer.Problem(422,"file_not_found","There is no such file.");
+				}
+				emailAttach.EmailAttachNum=++_numLast;
+				DictAttaches[_numLast]=emailAttach;
+				return FakeApiServer.Json(201,emailAttach);
+			}
+			if(arrayParts.Length!=2 || !DictAttaches.TryGetValue(long.Parse(arrayParts[1],CultureInfo.InvariantCulture),out EmailAttach? emailAttachStored)) {
+				return FakeApiServer.Problem(404,"not_found","No such file.");
+			}
+			if(method=="DELETE") {
+				DictAttaches.Remove(emailAttachStored.EmailAttachNum!.Value);
+				return (204,"","","",false,false);
+			}
+			return WithETag(FakeApiServer.Json(200,emailAttachStored),"\"f1\"");
+		}
+
+		private (int,string,string,string,bool,bool) AnswerSetup(string method,string path,System.Text.Json.Nodes.JsonObject jsonObjectStored,string body,string ifMatch) {
+			string GetETag() => "\"s"+_dictSetupVersions.GetValueOrDefault(path).ToString(CultureInfo.InvariantCulture)+"\"";
+			if(method=="PUT") {
+				if(ifMatch!=GetETag()) {
+					return FakeApiServer.Problem(412,"precondition_failed","Changed meanwhile.");
+				}
+				foreach(KeyValuePair<string,System.Text.Json.Nodes.JsonNode?> pair in System.Text.Json.Nodes.JsonNode.Parse(body)!.AsObject().Where(x => x.Key!="Password")) {
+					jsonObjectStored[pair.Key]=pair.Value?.DeepClone();
+				}
+				_dictSetupVersions[path]=_dictSetupVersions.GetValueOrDefault(path)+1;
+			}
+			return (200,jsonObjectStored.ToJsonString(),GetETag(),"application/json",false,false);
 		}
 
 		#region Messages
@@ -119,7 +182,8 @@ namespace OpenPmsApi.Tests {
 				}
 				EmailMessage emailMessage=new EmailMessage { EmailMessageNum=++_numLast,PatNum=emailMessageWithAttachments.PatNum,
 					Subject=emailMessageWithAttachments.Subject,SentOrReceived=emailMessageWithAttachments.SentOrReceived,
-					FromAddress=emailMessageWithAttachments.FromAddress,ToAddress=emailMessageWithAttachments.ToAddress,BodyText=emailMessageWithAttachments.BodyText };
+					FromAddress=emailMessageWithAttachments.FromAddress,ToAddress=emailMessageWithAttachments.ToAddress,BodyText=emailMessageWithAttachments.BodyText,
+					FailReason=emailMessageWithAttachments.FailReason };
 				DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
 				DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
 				return WithETag(FakeApiServer.Json(201,emailMessage),ETagMessage(1));
@@ -193,6 +257,9 @@ namespace OpenPmsApi.Tests {
 				if(jsonObjectSent.ContainsKey("HideIn")) {
 					emailMessageStored.HideIn=emailMessageUpdate.HideIn;
 				}
+				if(jsonObjectSent.ContainsKey("FailReason") && emailMessageStored.SentOrReceived=="Neither") {//of one that failed the service alone says why
+					emailMessageStored.FailReason=emailMessageUpdate.FailReason;
+				}
 				DictMessageVersions[num]=version+1;
 				return WithETag(FakeApiServer.Json(200,emailMessageStored),ETagMessage(version+1));
 			}
@@ -237,6 +304,12 @@ namespace OpenPmsApi.Tests {
 					return (409,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
 				}
 			}
+			if(emailMessageSend.Direct==true && IsDirectUnanswered) {
+				return (0,"","","",false,true);
+			}
+			if(emailMessageSend.Direct==true && TrustRefusal!=null) {
+				return FakeApiServer.Problem(422,"recipient_not_trusted","The recipient has no trusted certificate (synthetic).");
+			}
 			CountSends++;
 			EmailMessage emailMessage=new EmailMessage { EmailMessageNum=emailMessageSend.EmailMessageNum??++_numLast,PatNum=emailMessageSend.PatNum,
 				Subject=emailMessageSend.Subject,FromAddress=emailMessageSend.FromAddress,ToAddress=emailMessageSend.ToAddress,BodyText=emailMessageSend.BodyText,UserNum=7,
@@ -261,9 +334,18 @@ namespace OpenPmsApi.Tests {
 
 		#region Addresses
 		private (int,string,string,string,bool,bool) AnswerAddresses(string method,string[] arrayParts,string body) {
+			if(arrayParts.Length==2 && long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long emailAddressNumWhole)) {
+				if(method!="GET" && IsPasswordNeededAgain && !body.Contains("\"Password\":\"",StringComparison.Ordinal)) {
+					return (409,FakeSetupWholesApi.MakeSecretNeeded("Password").ToJsonString(),"","application/problem+json",false,false);
+				}
+				return WithETag(FakeApiServer.Json(200,new EmailAddress { EmailAddressNum=emailAddressNumWhole }),"\"a1\"");
+			}
+			if(arrayParts.Length==2 && arrayParts[1]=="Trust" && (method=="GET" ? IsTrustReadRefused : TrustRefusal!=null)) {
+				return FakeApiServer.Problem(method=="GET" ? 403 : TrustRefusal!.Value.status,method=="GET" ? "permission_denied" : TrustRefusal!.Value.code,"The trust was refused (synthetic).");
+			}
 			if(arrayParts.Length==2 && arrayParts[1]=="Trust" && method=="GET") {
 				EmailTrustList emailTrustList=new EmailTrustList();
-				emailTrustList.Items.Add(new EmailTrustListItemsItem { Address="frontdesk@example.com",Trusted=true,UntrustedCount=0 });
+				emailTrustList.Items.Add(new EmailTrustListItemsItem { Address="frontdesk@example.com",Trusted=TrustRefusal==null,UntrustedCount=0 });
 				return FakeApiServer.Json(200,emailTrustList);
 			}
 			if(arrayParts.Length!=3 || !long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long emailAddressNum)) {

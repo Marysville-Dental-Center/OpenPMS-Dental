@@ -107,6 +107,8 @@ namespace ODOPTSTests {
 			Assert.AreEqual(BadgeLogOnStatus.NoAnswer,badgeLogOnResult.Status);
 			Assert.IsNull(badgeLogOnResult.Userod);
 			StringAssert.Contains(badgeLogOnResult.Message,"Log on with your user name and password.");
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			StringAssert.Contains(Swipe(TimeSpan.FromMilliseconds(100)).Message,"Try your Windows account and its password.");
 		}
 
 		///<summary>Until people sign in with Windows accounts only, a badge without one goes on as before; from then on it ends with the passwords, by the same switch. The domain is never asked about somebody

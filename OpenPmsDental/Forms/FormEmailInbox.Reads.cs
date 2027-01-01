@@ -1,5 +1,5 @@
 // READS-TASKS, piece B7 (docs/port-notes/READS-RECALLS.md, section 6): the Email Inbox read through the OpenPMS API: one box at a time, the newest messages first, which then follow the events; every search is
-// the API's, and new mail is fetched after the box is shown. Off in this build, where RefreshInboxEmailList and RefreshSentEmailList read. The rows are drawn by the same code either way.
+// the API's, and new mail is fetched after the box is shown. With the area off, RefreshInboxEmailList and RefreshSentEmailList read. The rows are drawn by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

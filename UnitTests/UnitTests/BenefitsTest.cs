@@ -1349,17 +1349,17 @@ namespace UnitTests.Benefits_Test {
 			Benefit benefitFluoride=BenefitT.CreateAgeLimitation(insPlan.PlanNum,EbenefitCategory.RoutinePreventive,19,BenefitCoverageLevel.Individual);
 			List<Benefit> listBenefits=new List<Benefit>{ benefitIndividualMax,benefitFluoride,benefitFamilyMax };
 			//Create 1 procedure that will only be partially covered
-			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Now);
+			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Today);
 			//Create 1 procedure that will be over family max
-			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Now);
+			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Today);
 			string note="";
 			LimitationTypeMet limitationTypeMet;
-			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,-1,out limitationTypeMet);
+			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,-1,out limitationTypeMet);
 			//Only $50 of the $100 procedure will be covered since $50 is our family max
 			Assert.AreEqual(50,coveredAmt);
 			//Create a dummy claimproc for the procCodePartCovered procedure we already processed
 			ClaimProcHist claimProcHist=new ClaimProcHist();
-			claimProcHist.ProcDate=DateTime.Now;
+			claimProcHist.ProcDate=DateTime.Today;
 			claimProcHist.Status=ClaimProcStatus.Estimate;
 			claimProcHist.PatNum=patient.PatNum;
 			claimProcHist.ProcNum=procedurePartCovered.ProcNum;
@@ -1367,7 +1367,7 @@ namespace UnitTests.Benefits_Test {
 			claimProcHist.InsSubNum=insSub.InsSubNum;
 			claimProcHist.PlanNum=insPlan.PlanNum;
 			claimProcHist.StrProcCode=procCodePartCovered;
-			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,-1,out limitationTypeMet);
+			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,-1,out limitationTypeMet);
 			//$0 will be covered since we have already exceeded our annual max.
 			Assert.AreEqual(0,coveredAmt);
 		}
@@ -1397,17 +1397,17 @@ namespace UnitTests.Benefits_Test {
 			Benefit benefitFluoride=BenefitT.CreateAgeLimitation(insPlan.PlanNum,EbenefitCategory.RoutinePreventive,19,BenefitCoverageLevel.Individual);
 			List<Benefit> listBenefits=new List<Benefit>{ benefitIndividualMax,benefitFluoride,benefitFamilyMax };
 			//Create 1 procedure that will only be partially covered
-			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Now);
+			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Today);
 			//Create 1 procedure that will be over family max
-			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Now);
+			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Today);
 			string note="";
 			LimitationTypeMet limitationTypeMet;
-			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,insEstOverride,out limitationTypeMet);
+			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,insEstOverride,out limitationTypeMet);
 			//Only $50 of the $100 procedure will be covered since $50 is our family max
 			Assert.AreEqual(50,coveredAmt);
 			//Create a dummy claimproc for the procCodePartCovered procedure we already processed
 			ClaimProcHist claimProcHist=new ClaimProcHist();
-			claimProcHist.ProcDate=DateTime.Now;
+			claimProcHist.ProcDate=DateTime.Today;
 			claimProcHist.Status=ClaimProcStatus.Estimate;
 			claimProcHist.PatNum=patient.PatNum;
 			claimProcHist.ProcNum=procedurePartCovered.ProcNum;
@@ -1415,7 +1415,7 @@ namespace UnitTests.Benefits_Test {
 			claimProcHist.InsSubNum=insSub.InsSubNum;
 			claimProcHist.PlanNum=insPlan.PlanNum;
 			claimProcHist.StrProcCode=procCodePartCovered;
-			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,insEstOverride2,out limitationTypeMet);
+			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,insEstOverride2,out limitationTypeMet);
 			//$0 will be covered since we have already exceeded our annual max.
 			Assert.AreEqual(0,coveredAmt);
 		}
@@ -1445,17 +1445,17 @@ namespace UnitTests.Benefits_Test {
 			Benefit benefitFluoride=BenefitT.CreateAgeLimitation(insPlan.PlanNum,EbenefitCategory.RoutinePreventive,19,BenefitCoverageLevel.Individual);
 			List<Benefit> listBenefits=new List<Benefit>{ benefitIndividualMax,benefitFluoride,benefitFamilyMax };
 			//Create 1 procedure that will only be partially covered
-			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Now);
+			Procedure procedurePartCovered=ProcedureT.CreateProcedure(patient,procCodePartCovered,ProcStat.TP,"",100,DateTime.Today);
 			//Create 1 procedure that will be over family max
-			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Now);
+			Procedure procedureNotCovered=ProcedureT.CreateProcedure(patient,procCodeNotCovered,ProcStat.TP,"",50,DateTime.Today);
 			string note="";
 			LimitationTypeMet limitationTypeMet;
-			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,insEstOverride,out limitationTypeMet);
+			double coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodePartCovered,new List<ClaimProcHist>(),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal,patientAge,insSub.InsSubNum,insEstOverride,out limitationTypeMet);
 			//Only $50 of the $100 procedure will be covered since $50 is our family max
 			Assert.AreEqual(50,coveredAmt);
 			//Create a dummy claimproc for the procCodePartCovered procedure we already processed
 			ClaimProcHist claimProcHist=new ClaimProcHist();
-			claimProcHist.ProcDate=DateTime.Now;
+			claimProcHist.ProcDate=DateTime.Today;
 			claimProcHist.Status=ClaimProcStatus.Estimate;
 			claimProcHist.PatNum=patient.PatNum;
 			claimProcHist.ProcNum=procedurePartCovered.ProcNum;
@@ -1463,7 +1463,7 @@ namespace UnitTests.Benefits_Test {
 			claimProcHist.InsSubNum=insSub.InsSubNum;
 			claimProcHist.PlanNum=insPlan.PlanNum;
 			claimProcHist.StrProcCode=procCodePartCovered;
-			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Now,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,insEstOverride2,out limitationTypeMet);
+			coveredAmt=Benefits.GetLimitationByCode(listBenefits,insPlan.PlanNum,patPlan.PatPlanNum,DateTime.Today,procCodeNotCovered,ListTools.FromSingle(claimProcHist),new List<ClaimProcHist>(),insPlan,patient.PatNum,out note,insEstTotal2,patientAge,insSub.InsSubNum,insEstOverride2,out limitationTypeMet);
 			//$0 will be covered since we have already exceeded our annual max.
 			Assert.AreEqual(0,coveredAmt);
 		}

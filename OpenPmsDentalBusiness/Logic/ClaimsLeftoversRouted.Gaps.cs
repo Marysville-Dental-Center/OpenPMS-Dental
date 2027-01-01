@@ -27,6 +27,7 @@ namespace OpenPmsDentalBusiness {
 			errorText="";
 			CreateClaimProcEstimateRequestProcedure requestProcedure=new CreateClaimProcEstimateRequestProcedure();
 			ClaimEstimatesRouted.CopyByName(procedureWindow,requestProcedure);
+			requestProcedure.IsLingualClassV=null;//no column: the API told it beside the row, no estimate depends on it, and it is refused among an estimate's values
 			requestProcedure.ProcFee=(decimal)Math.Round(procFeeTyped,2);
 			CreateClaimProcEstimateResponse response;
 			try {

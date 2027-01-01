@@ -46,14 +46,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.DunningCrud.Insert(dunning);
 		}
 
-		///<summary></summary>
-		public static void Update(Dunning dunning){
+		///<summary>dunningOld: the message as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(Dunning dunning,Dunning dunningOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),dunning);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),dunning,dunningOld);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Statements)) {
-				Api.ApiStatements.UpdateDunning(dunning);//SP-STMT: updateDunning.
+				Api.ApiStatements.UpdateDunning(dunning,dunningOld);//SP-STMT: updateDunning.
 				return;
 			}
 			Crud.DunningCrud.Update(dunning);

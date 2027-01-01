@@ -32,8 +32,9 @@ namespace OpenPmsDental {
 
 		private void FormCardTransactionSettle_Load(object sender,EventArgs e) {
 			List<Payment> listPayments=new List<Payment>();
-			if(_cardSettle!=null && _cardSettle.HasPayments) {
-				LedgerL.TrySave(this,() => listPayments=_cardSettle.GetPayments());
+			if(_cardSettle!=null && _cardSettle.HasPayments && !LedgerL.TrySave(this,() => listPayments=_cardSettle.GetPayments())) {
+				DialogResult=DialogResult.Cancel;//an empty list would say that the payment is not on the account, and the other answer puts it there
+				return;
 			}
 			Fill(listPayments,x => x.PayType==0 ? Lan.g(this,"Income Transfer") : Defs.GetName(DefCat.PaymentTypes,x.PayType),x => Userods.GetName(x.SecUserNumEntry));
 		}

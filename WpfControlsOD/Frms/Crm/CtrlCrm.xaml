@@ -123,12 +123,10 @@
 				</Grid>
 			</ui:TabPage>
 		</ui:TabControl>
+		<!--NO-API-QUESTION (docs/specs/no-api-question.md): that the CRM is loading, or why it cannot be shown, over everything but Refresh, as ScreenNoticePanel does it in the other modules.-->
+		<Border x:Name="borderNotice" Background="Transparent" Visibility="Collapsed">
+			<TextBlock x:Name="textNotice" Margin="24" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Top" />
+		</Border>
 		<ui:Button x:Name="butRefresh" Width="75" Height="20" Margin="0,9,12,0" HorizontalAlignment="Right" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
-		<!--The empty state (UI-ORG-1): why the CRM is not there, and Refresh under it to look again.-->
-		<Grid x:Name="gridUnavailable" Width="560" Height="132" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,8,8,8" Visibility="Collapsed">
-			<ui:Label x:Name="labelUnavailableTitle" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="23" Margin="0,0,0,0" Text="" HAlign="Center" VAlign="Center" />
-			<ui:Label x:Name="labelUnavailable" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="69" Margin="0,31,0,0" Text="" HAlign="Center" />
-			<ui:Button x:Name="butUnavailableRefresh" Width="75" Height="24" Margin="0,108,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Text="_Refresh" Click="butRefresh_Click" />
-		</Grid>
 	</Grid>
 </UserControl>

@@ -1,5 +1,7 @@
 # READS-AUDIT: the Audit Trail and the audit buttons, and who else reads the log
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 The first screen without events for [reading through the OpenPMS API](../specs/api-reads.md#35-the-audit-trail), which has the rules. Switched off, as every reading through the API.
 
 ## What is built

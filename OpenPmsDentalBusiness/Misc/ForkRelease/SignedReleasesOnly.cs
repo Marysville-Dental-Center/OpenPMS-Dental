@@ -23,9 +23,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
 
-		///<summary>Off in this build: the release that changes over turns it on (UPDATE-API, section 6).</summary>
+		///<summary>On in this build (UPDATE-API, section 6).</summary>
 		public static bool IsOn {
-			get { return FuncIsOnOverride?.Invoke()??false; }
+			get { return FuncIsOnOverride?.Invoke()??true; }
 		}
 
 		#region The release that was refused

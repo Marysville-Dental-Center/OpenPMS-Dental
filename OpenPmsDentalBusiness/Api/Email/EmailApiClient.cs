@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 
 namespace OpenPmsDentalBusiness.Api.Email {
 	///<summary>The e-mail area's operations through one session (funcSession: ApiConnection.GetSession in the program, a test's session in the tests).
@@ -29,6 +30,8 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		///<summary>The Reason of a 409 confirm_required of sendEmailMessage, and the word that confirms it.</summary>
 		public const string ReasonSendInDoubt="send_in_doubt";
 		public const string CodeWrongMailbox="wrong_mailbox";
+		///<summary>422 of trustEmailCorrespondent: no public certificate is published for the address.</summary>
+		public const string CodeNoCertificateFound="no_certificate_found";
 		///<summary>409: bulk e-mail (Recall, Confirmation, Reminder, General) is held until the practice sets its unsubscribe page
 		///(Comm.Email.UnsubscribePageUrl, OS-OPTOUT).</summary>
 		public const string CodeUnsubscribePageNotSet="unsubscribe_page_not_set";
@@ -74,6 +77,11 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return _funcSession().Send<T>(apiCall);
 		}
 
+		///<summary>Something new. saved, actionChanged: KeptCreates.Send.</summary>
+		private T SendNew<T>(object saved,ApiCall apiCall,Func<T,object?> funcReadStored,Action<T>? actionChanged=null) where T:class {
+			return Rows.KeptCreates.Send<T>(_funcSession(),saved,apiCall,actionChanged,funcIsThere:x => funcReadStored(x)!=null).Value!;
+		}
+
 		private static Dictionary<string,long> Path(string name,long value) {
 			return new Dictionary<string,long> { { name,value } };
 		}
@@ -87,18 +95,14 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return Send<EmailAddress>(new ApiCall(ApiOperations.GetEmailAddress) { PathValues=Path("EmailAddressNum",emailAddressNum) });
 		}
 
-		public EmailAddress CreateAddress(EmailAddressCreate emailAddressCreate) {
-			return Send<EmailAddress>(new ApiCall(ApiOperations.CreateEmailAddress) { Body=emailAddressCreate }).Value!;
+		///<summary>saved: the window's row, so that the same one pressed again after a lost answer is there once; also of the other creates. actionChanged: the row was changed since then (KeptCreates.Send).</summary>
+		public EmailAddress CreateAddress(object saved,EmailAddressCreate emailAddressCreate,Action<EmailAddress>? actionChanged=null) {
+			return SendNew<EmailAddress>(saved,new ApiCall(ApiOperations.CreateEmailAddress) { Body=emailAddressCreate },x => GetAddress(x.EmailAddressNum??0).Value,actionChanged);
 		}
 
-		///<summary>listNullFields: fields sent as null (UserNum 0 is no user).</summary>
-		public EmailAddress UpdateAddress(long emailAddressNum,string eTag,EmailAddressUpdate emailAddressUpdate,IReadOnlyCollection<string>? listNullFields=null) {
-			return Send<EmailAddress>(new ApiCall(ApiOperations.UpdateEmailAddress) {
-				PathValues=Path("EmailAddressNum",emailAddressNum),
-				IfMatch=eTag,
-				Body=emailAddressUpdate,
-				NullFields=listNullFields!=null && listNullFields.Count>0 ? listNullFields : null,
-			}).Value!;
+		///<summary>body: the fields of EmailAddressUpdate that change (UserNum null: no user).</summary>
+		public EmailAddress UpdateAddress(long emailAddressNum,string eTag,JsonObject body) {
+			return Send<EmailAddress>(new ApiCall(ApiOperations.UpdateEmailAddress) { PathValues=Path("EmailAddressNum",emailAddressNum),IfMatch=eTag,Body=body }).Value!;
 		}
 
 		public void DeleteAddress(long emailAddressNum,string eTag) {
@@ -210,8 +214,8 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return Send<EmailAttach>(new ApiCall(ApiOperations.GetEmailAttach) { PathValues=Path("EmailAttachNum",emailAttachNum) });
 		}
 
-		public EmailAttach CreateAttach(EmailAttachCreate emailAttachCreate) {
-			return Send<EmailAttach>(new ApiCall(ApiOperations.CreateEmailAttach) { Body=emailAttachCreate }).Value!;
+		public EmailAttach CreateAttach(object saved,EmailAttachCreate emailAttachCreate) {
+			return SendNew<EmailAttach>(saved,new ApiCall(ApiOperations.CreateEmailAttach) { Body=emailAttachCreate },x => GetAttach(x.EmailAttachNum??0).Value);
 		}
 
 		public void DeleteAttach(long emailAttachNum,string eTag) {
@@ -222,13 +226,14 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return Send<EmailAutograph>(new ApiCall(ApiOperations.GetEmailAutograph) { PathValues=Path("EmailAutographNum",emailAutographNum) });
 		}
 
-		public EmailAutograph CreateAutograph(EmailAutographCreate emailAutographCreate) {
-			return Send<EmailAutograph>(new ApiCall(ApiOperations.CreateEmailAutograph) { Body=emailAutographCreate }).Value!;
+		public EmailAutograph CreateAutograph(object saved,EmailAutographCreate emailAutographCreate,Action<EmailAutograph>? actionChanged=null) {
+			return SendNew<EmailAutograph>(saved,new ApiCall(ApiOperations.CreateEmailAutograph) { Body=emailAutographCreate },x => GetAutograph(x.EmailAutographNum??0).Value,actionChanged);
 		}
 
-		public EmailAutograph UpdateAutograph(long emailAutographNum,string eTag,EmailAutographUpdate emailAutographUpdate) {
+		///<summary>body: the fields of EmailAutographUpdate that change.</summary>
+		public EmailAutograph UpdateAutograph(long emailAutographNum,string eTag,JsonObject body) {
 			return Send<EmailAutograph>(new ApiCall(ApiOperations.UpdateEmailAutograph) {
-				PathValues=Path("EmailAutographNum",emailAutographNum),IfMatch=eTag,Body=emailAutographUpdate }).Value!;
+				PathValues=Path("EmailAutographNum",emailAutographNum),IfMatch=eTag,Body=body }).Value!;
 		}
 
 		public void DeleteAutograph(long emailAutographNum,string eTag) {
@@ -239,13 +244,14 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return Send<EmailTemplate>(new ApiCall(ApiOperations.GetEmailTemplate) { PathValues=Path("EmailTemplateNum",emailTemplateNum) });
 		}
 
-		public EmailTemplate CreateTemplate(EmailTemplateCreate emailTemplateCreate) {
-			return Send<EmailTemplate>(new ApiCall(ApiOperations.CreateEmailTemplate) { Body=emailTemplateCreate }).Value!;
+		public EmailTemplate CreateTemplate(object saved,EmailTemplateCreate emailTemplateCreate,Action<EmailTemplate>? actionChanged=null) {
+			return SendNew<EmailTemplate>(saved,new ApiCall(ApiOperations.CreateEmailTemplate) { Body=emailTemplateCreate },x => GetTemplate(x.EmailTemplateNum??0).Value,actionChanged);
 		}
 
-		public EmailTemplate UpdateTemplate(long emailTemplateNum,string eTag,EmailTemplateUpdate emailTemplateUpdate) {
+		///<summary>body: the fields of EmailTemplateUpdate that change.</summary>
+		public EmailTemplate UpdateTemplate(long emailTemplateNum,string eTag,JsonObject body) {
 			return Send<EmailTemplate>(new ApiCall(ApiOperations.UpdateEmailTemplate) {
-				PathValues=Path("EmailTemplateNum",emailTemplateNum),IfMatch=eTag,Body=emailTemplateUpdate }).Value!;
+				PathValues=Path("EmailTemplateNum",emailTemplateNum),IfMatch=eTag,Body=body }).Value!;
 		}
 
 		public void DeleteTemplate(long emailTemplateNum,string eTag) {
@@ -259,8 +265,8 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		}
 
 		///<summary>Records a message without sending it (a draft, a web mail record).</summary>
-		public EmailMessage CreateMessage(EmailMessageWithAttachments emailMessageWithAttachments) {
-			return Send<EmailMessage>(new ApiCall(ApiOperations.CreateEmailMessage) { Body=emailMessageWithAttachments }).Value!;
+		public EmailMessage CreateMessage(object saved,EmailMessageWithAttachments emailMessageWithAttachments,Action<EmailMessage>? actionChanged=null) {
+			return SendNew<EmailMessage>(saved,new ApiCall(ApiOperations.CreateEmailMessage) { Body=emailMessageWithAttachments },x => GetMessage(x.EmailMessageNum??0).Value,actionChanged);
 		}
 
 		public ApiResponse<EmailMessage> UpdateMessage(long emailMessageNum,string eTag,EmailMessageUpdate emailMessageUpdate,IReadOnlyCollection<string>? listNullFields=null) {

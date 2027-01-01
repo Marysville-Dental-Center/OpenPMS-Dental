@@ -26,6 +26,8 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		///<summary>Add an event to this if something needs to be done when the user exits the control.
 		///For example, if database calls need to be made when the user clicks "Next".</summary>
 		public EventHandler OnControlDone;
+		///<summary>Set to true by OnControlDone when its save was refused, which was said: the wizard then stays on this control, so that nothing typed is lost unnoticed.</summary>
+		public bool IsSaveRefused;
 
 	}
 }

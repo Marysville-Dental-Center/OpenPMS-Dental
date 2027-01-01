@@ -420,9 +420,8 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.IsPayersForbidden=false;
 			rig.Fake.IsPayersDropped=true;
 			Assert.IsFalse(OpenPmsApiCarrierPayer.Find(rig.Client,52).IsRead,"Not answering.");
-			Assert.IsTrue(OpenPmsApiCarrierPayer.IsLineShown(EclaimsCommBridge.OpenPmsApi,true));
-			Assert.IsFalse(OpenPmsApiCarrierPayer.IsLineShown(EclaimsCommBridge.ClaimConnect,true),"Another clearinghouse: no line.");
-			Assert.IsFalse(OpenPmsApiCarrierPayer.IsLineShown(EclaimsCommBridge.OpenPmsApi,false),"No API address: no line.");
+			Assert.IsTrue(OpenPmsApiCarrierPayer.IsLineShown(EclaimsCommBridge.OpenPmsApi));
+			Assert.IsFalse(OpenPmsApiCarrierPayer.IsLineShown(EclaimsCommBridge.ClaimConnect),"Another clearinghouse: no line.");
 		}
 	}
 }

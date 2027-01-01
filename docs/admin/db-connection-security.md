@@ -1,6 +1,12 @@
-# Encrypted database connections: the server side
+# Certificates, and encrypted database connections: the server side
 
-From the version after 0.0, Open PMS - Dental connects to a database server over the network only encrypted, and only when the server's
+> **With the server's own package you need none of this page for a new practice.** `openpms-api-setup` makes the practice's authority, the server's certificate and the workstations' one, registers them, and says how many days each has left and how it is renewed ([its guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service), `packaging/INSTALL.md`).
+> Two things here still help there: [the exit codes of the setup and the tool](#6-the-workstations), and the office CA [by Group Policy](#1-the-office-ca).
+
+> **From the version that works only through the OpenPMS API, a computer has no connection to the database.** Of this guide it needs sections 1 to 3 (the office CA and the certificates, with the name of the API's server in place of `<db-server>`), 6 and 7. Sections 0, 4 and 5 are for computers with a version before, and for
+> the way back to one; how the setup of such a version is run is in the guide that came with it. When the last computer has the new version, the [account of section 5 is locked](move-to-the-openpms-api.md#the-first-days).
+
+From the version after 0.0 up to that one, Open PMS - Dental connects to a database server over the network only encrypted, and only when the server's
 certificate comes from the office's own certificate authority (CA) and names the server
 ([docs/specs/db-connection-security.md](../specs/db-connection-security.md)). This is for the program's own database account, the
 connection in `FreeDentalConfig.xml`, and no longer `root` (section 5). A connection to the same computer (`localhost`, `127.0.0.1`,
@@ -29,7 +35,8 @@ an encrypted USB drive: whoever has it can issue certificates the workstations t
    with the database account's rights (section 5 lists them), and needs no Windows administrator for that
    ([specs/update-check.md](../specs/update-check.md) section 2.2). **Do not publish the new version yet.** At this start, and at every start until it is
    published, the program offers to publish it ([docs/develop/release-process.md](../develop/release-process.md), `PrefL.CheckProgramVersion`): answer
-   **Cancel**. Do not start it with `IsSilentUpdate=true` either: a silent start publishes by itself when nothing is published yet. A
+   **Cancel**. Do not start a version before 1.0 with `IsSilentUpdate=true` either: a silent start publishes by itself when nothing is
+   published yet (later versions work without a connection to the database and refuse it). A
    workstation that still runs version 0.0 pulls any newer published build at its next start and installs it over itself, and that keeps
    the `FreeDentalConfig.xml` to which 0.0's setup gave every user of the computer modify rights: a user who is not an administrator could
    then point the program at another CA and another server, to which it would send the stored password or present the client
@@ -190,8 +197,7 @@ on the server computer, give it `<db-server>` in its connection settings, not `l
 
 The program no longer uses `root` (owner decision of 2026-11-02). The office gives it an account of its own, `opmsd` in this guide (the
 installer's default user), with only the rights it needs to run, to update the database and to make the backup that comes before every
-update. `<database>` is the office database (`opendental` by default). **Tested on a local MariaDB 10.11 server on 2026-11-02, not yet on
-an office server**, with a temporary account that had exactly the grants below, on an office database whose name is outside `test%`
+update. `<database>` is the office database (`opendental` by default). **Tested on a local MariaDB 10.11 server on 2026-11-02**, with a temporary account that had exactly the grants below, on an office database whose name is outside `test%`
 ([specs/db-connection-security.md](../specs/db-connection-security.md), section 9.5). With them the program did everything it does:
 start-up with its fork migration steps, the modules' reads and writes, work tables, user queries and cancelling them, the large-table
 helper, every database maintenance method in Check and Fix and the maintenance tools, every backup, the release channel, and the Open
@@ -313,69 +319,22 @@ carried over. This holds only while the new release is not published: publish it
 steps 2 and 3). A workstation that pulled the new build anyway is uninstalled through Apps like any 0.0 workstation (the entry is still
 0.0's) before the setup runs.
 
-**A new install** (the program folder has no `FreeDentalConfig.xml`). Interactive: run the setup as an administrator and give the server,
-database, user (`opmsd` by default, section 5), `office-ca.pem` and `client.pfx` on the connection pages; the connection settings tool
-opens filled with them and asks for the `.pfx` password (or, without a `.pfx`, for the database password). Silent:
-
-```bat
-OpenPmsDental-<version>-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /LOG=C:\Temp\setup.log /DBSERVER=<db-server> /DBNAME=opendental ^
-  /DBUSER=opmsd /DBCA=\\<file-share>\office-ca.pem /DBPFX=\\<file-share>\client.pfx /DBSECRETSFILE=C:\Temp\dbsecrets.txt
-del C:\Temp\dbsecrets.txt
-```
-
-`dbsecrets.txt` holds the line `PfxPassword=...` (or `DbPassword=...` for the password fallback); delete it right after setup. The tool's
-result line is in the setup log. On a workstation that gets the office CA by Group Policy (section 1), leave out `/DBCA=`.
-
-**The OpenPMS API** (needed for routine maintenance, and for the CRM, the workflow, the front desk devices and a clearinghouse set to
-the API) uses the same client certificate and office CA. Its address is set per
-workstation like the database connection: on the connection page or with `/APIADDRESS=<host[:port]>` (setup passes it to the connection
-settings tool; an upgrade keeps the computer's address), in the tool's **OpenPMS API** section, which shows the certificate's SHA-256
-fingerprint that the API registers and tests the connection (**Test API**), or with `OpenPmsDentalDbSettings.exe /silent
-/apiaddress=<host[:port]>` ([how-to](../how-to/set-up-the-openpms-api.md)).
+**A new install, an upgrade, and later changes:** [Set up the OpenPMS API on a computer](../how-to/set-up-the-openpms-api.md), with the window and with the silent switches. Setup asks for the address of the OpenPMS API, the office CA and the client certificate, and for nothing of a database.
 
 **Setup's exit code** (`echo %ERRORLEVEL%` after `start "" /wait OpenPmsDental-<version>-Setup.exe ...`, or the exit code your deployment
 tool reports): 0 done; 1 to 8 are Inno Setup's own (setup did not finish, for example 2 or 5 cancelled); **10** means a silent setup
-installed the files but its connection settings step did not finish: the connection settings tool failed or could not start, or on an
-existing install without security switches the kept settings fail the connection rule. The program does not connect on that workstation
-until an administrator runs the tool (below). The setup log (`/LOG=`) has the tool's result line and its own exit code (section 4.2 of the
-spec). An interactive setup shows such a failure on screen and ends with 0.
+installed the files but its connection settings step did not finish: the connection settings tool failed or could not start, or something is missing. The program does not work on that workstation
+until an administrator runs the tool. The setup log (`/LOG=`) has the tool's result line and its own exit code. An interactive setup shows such a failure on screen and ends with 0.
 
-**An existing install of a later version** (setup keeps its `FreeDentalConfig.xml`). Setup run with any of `/DBCA=`, `/DBPFX=`,
-`/DBTHUMBPRINT=`, `/DBSECRETSFILE=` runs the tool with only the switches given (silent: `/silent`; interactive: the tool's window), so the
-silent command above sets up an upgraded workstation as well; `/DBSERVER=`, `/DBNAME=` and `/DBUSER=` change the server, database and user
-only when they are given. Without those switches setup only checks the settings against the rule (and, interactive, offers the tool's
-window when they fail). To change the settings of an installed workstation, run the tool itself from an elevated command prompt:
+**The tool's exit codes:** 0 done, 1 bad switches, 2 a value that is not valid, 3 writing failed, 4 the test failed, 5 something is missing, 6 cancelled.
 
-```bat
-start "" /wait "C:\Program Files\Open PMS - Dental\OpenPmsDentalDbSettings.exe" /silent /ca=\\<file-share>\office-ca.pem ^
-  /pfx=\\<file-share>\client.pfx /secretsfile=C:\Temp\dbsecrets.txt /log=C:\Temp\dbsettings.log /test
-echo %ERRORLEVEL%
-del C:\Temp\dbsecrets.txt
-```
+**The old connection.** Every save in the tool, and an upgrade by setup, takes server, database, user and password of a version before out of `FreeDentalConfig.xml`. `OpenPmsDentalDbSettings.exe /removedatabase /silent` does only that. A computer that got the new version by the program's own update keeps the old connection in the file
+until then; the program doesn't read it. Its password stays valid until the account is locked on the server.
 
-Exit code 0 means done; the others are in the spec (section 4.2), and the log line says what failed. `/test` connects once after saving.
-Without `/silent` the tool's window opens instead. `/ca=grouppolicy` (in the window: **Use Group Policy**) stops using a CA file and
-takes the office CA from Group Policy instead.
+**Going back to a version before.** Its setup finds no server in the settings and opens its own tool: type server, database and user again, and the password where one was used. The certificates are still there. The database has to be [the backup of the evening](move-to-the-openpms-api.md#going-back).
 
-**The server computer or a single-computer office** (the program connects to `localhost`): an interactive setup opens the tool's window in
-password mode, to store the database password of that user with DPAPI (Cancel for a user without a password). Silent: `/DBSECRETSFILE=`
-with a `DbPassword=...` line. Once `require_secure_transport` is ON (section 4.1), such a computer connects with `<db-server>` instead.
-
-**The updater service** (UPDATE-SVC, [specs/update-service.md](../specs/update-service.md)) runs as LocalSystem and reads the
-database the program folder's `FreeDentalConfig.xml` names with the same code and the same credential: the password stored for the
-computer or the computer's client certificate, both readable by LocalSystem. It only reads the release rows and two preferences; it
-needs no other right of the database account.
-
-Later changes: `OpenPmsDentalDbSettings.exe` in the program folder, as an administrator. The tool keeps its copy of the office CA in the
-program folder (`ConnectionSettings\office-ca.pem`), which only administrators may change. The line under the CA field says where the
-office CA comes from: the file, Group Policy (with the certificate's name and thumbprint), or none.
-
-**Shortcuts and scripts that start the program with a connection** (owner decision of 2026-11-02, kept as built). `ServerName=`,
-`DatabaseName=` and `MySqlUser=` still choose the database, and the connection always takes this computer's office CA and client
-certificate. A database password on the launch command (`MySqlPassword=`, `MySqlPassHash=`, `MySqlPassObfuscated=`) is refused for a
-server over the network: the program uses the password or the certificate the tool stored on this computer, for the user configured
-there. For a server on the same computer it is accepted as before. The program's own log-in on the launch command (`UserName=`,
-`OdPassword=`, `OdPassObfuscated=`) stays as it was.
+**Where the certificates are.** The client certificate is in the computer's own store, and its private key can't be exported. The tool keeps its copy of the office CA in the program folder (`ConnectionSettings\office-ca.pem`), which only administrators may change. The line under the CA field says where the
+office CA comes from: the file, Group Policy (with the certificate's name and thumbprint), or none. `/ca=grouppolicy` (in the window: **Use Group Policy**) stops using a CA file and takes the office CA from Group Policy instead.
 
 ## 7. Renewing
 

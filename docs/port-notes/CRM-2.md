@@ -29,9 +29,9 @@ contact](../how-to/use-the-crm.md#text-a-contact).
   limit), and the words of 14.4 to 14.6 in `CommFormat`. `CrmPermissions` gains one property per text control; Recently closed's
   `CrmClosedWords` words an item a text closed from the text (`getCommText`).
 - **The band** (`CtrlCrmTextBox`, WPF): at the top of the contact window's History and above the Communication window's timeline: the
-  title row (To and From, the From combo with several texting lines, the **Template** list), the box (Ctrl+Enter sends), Picture..., the
-  preview, its size and Remove, the counter, **Send text** (or **Send anyway** in quiet hours), and the last row (the hint, or the band's
-  message, or the quiet-hours line; **Asked not to be texted?** at its end, its box in place under the band). A reason takes the place of
+  title row (To and From, the From combo with several texting lines, the **Template** list), the box (Ctrl+Enter sends; since 1.0.1 six
+  lines high or more, it grows with the window), beside it **Send text** (or **Send anyway** in quiet hours) and Picture..., the picture's
+  row (the preview, its size and Remove), and the last row (the hint, or the band's message, or the quiet-hours line; the counter; **Asked not to be texted?** at its end, its box in place under the band). A reason takes the place of
   the box, the words kept read only under it; **Open chart** beside the Text OK reason.
 - **The contact window**: History draws the timeline's entries with the contact's texts as conversations (head row "3 texts, 1 not sent";
   each text with who, the words, its state, Picture message and its pictures), reads the texts changed since its last read at each

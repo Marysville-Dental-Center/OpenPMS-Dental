@@ -21,5 +21,23 @@ namespace WpfControls {
 			}
 			return referral;
 		}
+
+		///<summary>For a box whose referral is stored again with Save. Null for one that is not in the list. False when the list cannot be read now: the referral has its number then and nothing else, so that Save
+		///leaves what is stored.</summary>
+		public static bool TryGetToKeep(long referralNum,out Referral referral) {
+			try {
+				referral=Referrals.GetReferral(referralNum);
+				return true;
+			}
+			catch(ApplicationException) {
+				referral=null;
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("The referral "+referralNum+" could not be looked up: "+ex.ToLogLine());
+				referral=new Referral { ReferralNum=referralNum,LName="",FName="",MName="",Title="",NationalProvID="" };
+				return false;
+			}
+		}
 	}
 }

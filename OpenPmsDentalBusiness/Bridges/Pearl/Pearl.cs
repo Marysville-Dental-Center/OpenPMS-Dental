@@ -138,7 +138,14 @@ Examples:
 			pearl.Document_=document;
 			pearl._documentSent=document.Copy();
 			pearl._sizeImageSent=bitmap.Size;
-			PearlRequest pearlRequest=PearlRequests.GetOneByDocNum(pearl.Document_.DocNum);
+			PearlRequest pearlRequest=null;
+			try {
+				pearlRequest=PearlRequests.GetOneByDocNum(pearl.Document_.DocNum);
+			}
+			catch(Api.ApiException ex) {
+				//The image is stored, and others may have to follow it. The thread (SendOnThreadWorker) asks the same again before it sends anything, and an alert tells the user when it can't.
+				Api.ApiLog.Write("Pearl: an image's request could not be read before the upload: "+ex.ToLogLine());
+			}
 			if(!PearlRequests.CanSendToPearl(pearlRequest)) {//V-PEARL1: sent again only after a failed upload, a timeout or a processing failure.
 				return null;
 			}

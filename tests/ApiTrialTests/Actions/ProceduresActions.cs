@@ -78,6 +78,10 @@ namespace ApiTrialTests.Actions {
 					{ 7000401,"a deleted procedure shows only in audit mode, where nothing opens" },
 					{ 7001916,"a group note opens in a window of its own" },
 				}),
+			//Surfaces that a crown has not are left from another program or another code. On a claim nobody may change them, and to tidy them would be a change.
+			new TrialAction("A crown on a claim has surfaces, and its claim note is changed",x => ArrangeOddSurface(x,"MO"),x => Edit(x,form => Type(form,"textClaimNote","A copy was sent."))) { User=TrialUser.Administrator },
+			new TrialAction("A crown on a claim has surfaces in an odd order, and its claim note is changed",x => ArrangeOddSurface(x,"OMX"),x => Edit(x,form => Type(form,"textClaimNote","A copy was sent.")))
+				{ User=TrialUser.Administrator },
 			#endregion Edit Procedure
 		};
 
@@ -119,6 +123,12 @@ namespace ApiTrialTests.Actions {
 			Arrange(trialContext);
 			trialContext.Keys["procedurelog"]=AddProcedure(trialContext,CROWN,"3",ProcStat.TP,1200);
 			TreatPlanT.CreateTreatPlan(trialContext.Keys["patient"],listProcedures:new List<Procedure> { Procedures.GetOneProc(trialContext.Keys["procedurelog"],false) });
+		}
+
+		private static void ArrangeOddSurface(TrialContext trialContext,string surf) {
+			ClaimsWindows.ArrangeSent(trialContext);
+			trialContext.Keys["procedurelog"]=trialContext.Keys["crown"];
+			DataCore.NonQ("UPDATE procedurelog SET Surf='"+POut.String(surf)+"' WHERE ProcNum="+POut.Long(trialContext.Keys["crown"]));
 		}
 
 		private static void ArrangeCompleted(TrialContext trialContext) {

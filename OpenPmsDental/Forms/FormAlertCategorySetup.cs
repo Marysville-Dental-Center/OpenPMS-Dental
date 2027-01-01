@@ -51,7 +51,7 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listAlertCategoriesInternal.Count;i++){
 				row=new GridRow();
-				row.Cells.Add(_listAlertCategoriesInternal[i].Description);
+				row.Cells.Add(AlertCategories.GetDescriptionShown(_listAlertCategoriesInternal[i]));
 				row.Tag=_listAlertCategoriesInternal[i].AlertCategoryNum;
 				gridInternal.ListGridRows.Add(row);
 				int index=gridInternal.ListGridRows.Count-1;

@@ -39,7 +39,10 @@ namespace OpenPmsDental{
         checkHidden.Checked=AutoCodeCur.IsHidden;
 				checkLessIntrusive.Checked=AutoCodeCur.LessIntrusive;
       }
-			_autoCodeEdit=new AutoCodeEdit(AutoCodeCur);
+			if(!TaskSideWindows.TryRead(this,() => _autoCodeEdit=new AutoCodeEdit(AutoCodeCur))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillGrid();
 		}
 
@@ -126,8 +129,8 @@ namespace OpenPmsDental{
 		}
 
 		private void FormAutoCodeEdit_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_autoCodeEdit.IsInMemory) {
-				return;//Saved whole and checked, or nothing changed.
+			if(_autoCodeEdit==null || _autoCodeEdit.IsInMemory) {
+				return;//Saved whole and checked, or nothing changed, or its items could not be read.
 			}
 			if(DialogResult!=DialogResult.OK) {
 				if(IsNew) {

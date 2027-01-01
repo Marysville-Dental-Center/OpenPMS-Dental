@@ -448,8 +448,9 @@ How to:
 			_formFrame.CloseXClicked+=_formFrame_CloseXClicked;
 			_formFrame.Disposed+=FormFrame_Disposed;
 			_formFrame.InitializeFormMaker(this);
-			_formFrame.ShowDialog();
-			_formFrame.Dispose();
+			FormFrame formFrame=_formFrame;//its own: when the log-off takes the window away (FormODBase.DisposeWindow), Unloaded has cleared the field by now
+			formFrame.ShowDialog();
+			formFrame.Dispose();
 			_formFrame=null;
 			//formFrame won't have a meaningful dialogResult.
 			//The programmer has already set IsDialogOK from inside the derived frm.

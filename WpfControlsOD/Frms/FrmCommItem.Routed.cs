@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		private bool _isClosedHere;
 		///<summary>The entry shows what was kept on this computer, which is not saved.</summary>
 		private bool _isKeptShown;
+		///<summary>Its Load came to the end. False for a window that closed by itself as it opened, because something could not be read or the user may not: nobody saw what it was given to show.</summary>
+		public bool IsFilled { get; private set; }
 
 		private bool Routed_Save(bool showMsg,TimeSpan? timeout) {
 			Commlog commlog=_commlog.Copy();

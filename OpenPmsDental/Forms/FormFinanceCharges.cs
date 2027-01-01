@@ -269,12 +269,20 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
+			if(textDate.Text=="") {//else the charges would be dated 01/01/0001
+				MsgBox.Show(this,"Please enter the 'Date of new charges'.");
+				return;
+			}
 			DateTime date=PIn.Date(textDate.Text);
 			if(date.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
 				MsgBox.Show(this,"Adjustments cannot be made for future dates");
 				return;
 			}
 			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentCreate,date)) {
+				return;
+			}
+			if(radioBillingCharge.Checked && textBillingCharge.Text.Trim()=="") {//else every account gets a charge of 0.00
+				MsgBox.Show(this,"Please enter the amount of the billing charge.");
 				return;
 			}
 			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here

@@ -67,6 +67,97 @@ namespace OpenPmsApi.Tests {
 				BodyText="See you soon.",SentOrReceived=B.EmailSentOrReceived.Neither,MsgType=B.EmailMessageSource.Manual };
 		}
 
+		///<summary>A password that is typed again goes with the same save, and is left out of every other. Without somebody to ask, the refusal stands.</summary>
+		[TestMethod]
+		public void UpdateAddress_AnotherServer_SendsThePasswordAgain() {
+			List<string> takeBodies() => _server.Email!.ListBodies.Where(x => !x.request.StartsWith("GET ",StringComparison.Ordinal)).Select(x => x.body).ToList();
+			ApiEmail.UpdateAddress(NewAddress(),null,x => throw new AssertFailedException("Asked without need."));
+			Assert.IsFalse(takeBodies().Single().Contains("Password"));
+			_server.Email!.IsPasswordNeededAgain=true;
+			Assert.AreEqual("secret_needed_again",Assert.ThrowsExactly<ApiException>(() => ApiEmail.UpdateAddress(NewAddress(),null)).Code);
+			_server.Email!.ListBodies.Clear();
+			B.EmailAddresses.Update(NewAddress(),new B.EmailAddress { EmailAddressNum=11 },x => x.Select(y => y.Field+"-again").ToList());
+			Assert.AreEqual(2,takeBodies().Count);
+			StringAssert.Contains(takeBodies()[1],"\"Password\":\"Password-again\"");
+		}
+
+		///<summary>LOST-CHANGES: every field went with each save, so the window put back what somebody else had changed meanwhile.</summary>
+		[TestMethod]
+		public void AddressTemplateAndAutograph_SaveWhatChanged_AndSayWhatSomebodyElseChanged() {
+			List<string> takeBodies() {
+				List<string> listBodies=Fake.ListBodies.Where(x => x.request.StartsWith("PUT ",StringComparison.Ordinal)).Select(x => x.body).ToList();
+				Fake.ListBodies.Clear();
+				return listBodies;
+			}
+			void assertConflict(Action action,string name,string value) {
+				OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException ex=Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException>(action);
+				Assert.AreEqual(name+"="+value,string.Join(",",ex.Stored.Select(x => x.Key+"="+x.Value)));
+				Assert.AreEqual(0,takeBodies().Count,"Nothing is sent before the user has seen it.");
+				ex.Accept();
+				action();
+				Assert.AreEqual(1,takeBodies().Count,"The user has seen it.");
+			}
+			//An address
+			System.Text.Json.Nodes.JsonObject stored=new System.Text.Json.Nodes.JsonObject { ["EmailAddressNum"]=11,["EmailUsername"]="frontdesk@example.com",["SMTPserver"]="smtp.example.com",["ServerPort"]=587,
+				["UseSSL"]=false,["SenderAddress"]="",["Pop3ServerIncoming"]="",["ServerPortIncoming"]=0,["UserNum"]=null,["DownloadInbox"]=false,["QueryString"]="",["AuthenticationType"]="None" };
+			Fake.DictSetup["emailaddresses/11"]=stored;
+			B.EmailAddress emailAddressOld=NewAddress();
+			B.EmailAddress emailAddress=NewAddress();
+			B.EmailAddresses.Update(emailAddress,emailAddressOld,x => null!);
+			Assert.AreEqual(0,Fake.ListRequests.Count,"Nothing was changed.");
+			stored["SenderAddress"]="Example Dental Office <front@example.com>";
+			emailAddress.ServerPort=465;
+			B.EmailAddresses.Update(emailAddress,emailAddressOld,x => null!);
+			Assert.AreEqual("{\"ServerPort\":465}",takeBodies().Single());
+			Assert.AreEqual("Example Dental Office <front@example.com>",(string?)stored["SenderAddress"],"Theirs stays.");
+			emailAddress.UseSSL=true;
+			B.EmailAddresses.Update(emailAddress,emailAddressOld,x => null!);
+			Assert.AreEqual("{\"UseSSL\":true}",takeBodies().Single(),"The window's own save before is no change of somebody else's.");
+			stored["ServerPort"]=25;
+			emailAddress.ServerPort=2525;
+			assertConflict(() => B.EmailAddresses.Update(emailAddress,emailAddressOld,x => null!),"ServerPort","25");
+			Assert.AreEqual(2525,(int)stored["ServerPort"]!);
+			//A template
+			stored=new System.Text.Json.Nodes.JsonObject { ["EmailTemplateNum"]=12,["Description"]="Before a visit",["Subject"]="Your visit",["BodyText"]="Dear [NameF]\nSee you soon",["TemplateType"]="Regular" };
+			Fake.DictSetup["emailtemplates/12"]=stored;
+			B.EmailTemplate emailTemplateOld=new B.EmailTemplate { EmailTemplateNum=12,Description="Before a visit",Subject="Your visit",BodyText="Dear [NameF]\nSee you soon",TemplateType=B.EmailType.Regular };
+			B.EmailTemplate emailTemplate=emailTemplateOld.Copy();
+			emailTemplate.BodyText="Dear [NameF]\r\nSee you soon";//as a text box writes it back
+			stored["Subject"]="Your appointment";
+			emailTemplate.Description="Reminder";
+			B.EmailTemplates.Update(emailTemplate,emailTemplateOld);
+			Assert.AreEqual("{\"Description\":\"Reminder\"}",takeBodies().Single());
+			emailTemplate.Subject="Tomorrow";
+			assertConflict(() => B.EmailTemplates.Update(emailTemplate,emailTemplateOld),"Subject","Your appointment");
+			//An autograph
+			stored=new System.Text.Json.Nodes.JsonObject { ["EmailAutographNum"]=13,["Description"]="Front desk",["EmailAddress"]="",["AutographText"]="Example Dental Office" };
+			Fake.DictSetup["emailautographs/13"]=stored;
+			B.EmailAutograph emailAutographOld=new B.EmailAutograph { EmailAutographNum=13,Description="Front desk",EmailAddress="",AutographText="Example Dental Office" };
+			B.EmailAutograph emailAutograph=emailAutographOld.Copy();
+			stored["EmailAddress"]="office@example.com";
+			emailAutograph.AutographText="Another text";
+			B.EmailAutographs.Update(emailAutograph,emailAutographOld);
+			Assert.AreEqual("{\"AutographText\":\"Another text\"}",takeBodies().Single());
+			Assert.AreEqual("office@example.com",(string?)stored["EmailAddress"]);
+			stored["AutographText"]="Theirs";
+			emailAutograph.AutographText="Ours";
+			assertConflict(() => B.EmailAutographs.Update(emailAutograph,emailAutographOld),"AutographText","Theirs");
+		}
+
+		///<summary>A template's file that was stored before another was refused can be taken away again in the same window.</summary>
+		[TestMethod]
+		public void TemplateFiles_OneStoredBeforeARefusal_CanBeTakenAway() {
+			List<B.EmailAttach> listOld=new List<B.EmailAttach>();
+			List<B.EmailAttach> listNew=new[] { "first.pdf","second.pdf" }.Select(x => new B.EmailAttach { DisplayedFileName=x,ActualFileName="Out/"+x }).ToList();
+			Fake.AttachRefused="second.pdf";
+			Assert.AreEqual("file_not_found",Assert.ThrowsExactly<ApiException>(() => B.EmailAttaches.SyncOfTemplate(12,listNew,listOld)).Code);
+			Assert.AreEqual("first.pdf",Fake.DictAttaches.Values.Single().DisplayedFileName);
+			Fake.AttachRefused="";
+			listNew.RemoveAt(0);
+			B.EmailAttaches.SyncOfTemplate(12,listNew,listOld);
+			Assert.AreEqual("second.pdf",Fake.DictAttaches.Values.Single().DisplayedFileName);
+		}
+
 		#region Areas and operations
 		[TestMethod]
 		public void Operations_AreTheSpecificationsAndListed() {

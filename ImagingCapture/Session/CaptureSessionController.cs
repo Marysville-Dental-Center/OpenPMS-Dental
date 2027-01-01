@@ -1168,6 +1168,18 @@ namespace ImagingCapture.Session {
 					+"expose again and to end the series.");
 				PlaySound(CaptureSound.NotReceived);
 			}
+			if(status.IsAnswering==false) {
+				//The driver hangs. Nothing is stopped: a stop could not reach it, and ending it would lose an exposure it may hold.
+				Log("The sensor software does not answer ("+status.State+").");
+				WriteCaptureEvent(CaptureAuditText.GetNotAnsweringWhat(),GetRecordTargetLabel(record));
+				SetIndicator(CaptureIndicatorState.Error,TwainCaptureSession.NotAnsweringText);
+				PlaySound(CaptureSound.Error);
+				NotifyChanged();
+				return;
+			}
+			if(status.IsAnswering==true) {
+				Log("The sensor software answers again ("+status.State+").");//the state below replaces the error
+			}
 			if(status.DeviceEvent!=null) {
 				ShowDeviceEvent(record,status.DeviceEvent.Value);
 				NotifyChanged();//the window repaints from Changed only
@@ -1301,6 +1313,7 @@ namespace ImagingCapture.Session {
 		///<summary>Where an image goes (design 7.3 step 4, 7.11, 7.12): the quarantine after the end, after a patient change, for an extra image
 		///and when its slot is taken; otherwise it is saved into the target of its enable.</summary>
 		private void ReceiveImage(ITwainCaptureSession session,AcquiredImage image,CaptureEnableRecord record) {
+			WriteIncompleteEvent(image,record);
 			if(Phase==CaptureSessionPhase.Finished) {
 				QuarantineImage(session,image,record,"The image arrived after the capture session ended.",image.IsRedelivery || record?.IsRedelivery==true);
 				return;
@@ -1481,12 +1494,15 @@ namespace ImagingCapture.Session {
 					Log("Saved with a warning: "+warning);
 				}
 			}
+			if(image.IsIncomplete) {
+				SetIndicator(CaptureIndicatorState.Saved,_indicatorText+CaptureSessionText.SavedIncomplete);
+			}
 			if(result.MergedText!="") {
 				NoticeText=(result.MergedText+" "+string.Join(" ",result.ListWarnings)).Trim();
 				Log("The patient was merged into another: the image is in the chart of patient "+result.Document.PatNum+".");//no name in the log
 			}
 			Log("Saved DocNum "+result.Document.DocNum+" ("+result.Plan?.Format+") to "+target.GetLabel()+".");
-			PlaySound(CaptureSound.Saved);
+			PlaySound(image.IsIncomplete ? CaptureSound.NotReceived : CaptureSound.Saved);
 			OnImageSavedExt(image,record,result);
 			return true;
 		}

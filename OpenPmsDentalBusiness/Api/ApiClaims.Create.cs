@@ -111,7 +111,7 @@ namespace OpenPmsDentalBusiness.Api {
 		#region Making claims
 		///<summary>createClaimsFromProcedures: the claims made, in the order the program makes them, and what the program would have shown afterwards.
 		///Null when staff cancelled one of its questions. Throws ApiException (422 claim_not_made with the program's words in UserDetail). idempotencyKey: only for a
-		///request that is asked nothing back, so that it can be sent again after a lost answer.</summary>
+		///request that is asked nothing back, so that it can be sent again after a lost answer. Null: the same pressed again as the next save after no answer came answers the claims that were made then.</summary>
 		public static ClaimCreateResult? CreateClaimsFromProcedures(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,
 			Func<ApiQuestion,string?> funcAsk,string? idempotencyKey=null)
 		{
@@ -119,9 +119,9 @@ namespace OpenPmsDentalBusiness.Api {
 			bool isWithoutBanding=createClaimsFromProceduresRequest.Source==SourceOrthoAuto && createClaimsFromProceduresRequest.OrthoDateBanding==null;
 			return SendAnswering(dictAnswers => {
 				createClaimsFromProceduresRequest.Answers=dictAnswers;
-				return Send<ClaimCreateResult>(new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest,IdempotencyKey=idempotencyKey,
-					NullFields=isWithoutBanding ? new[] { nameof(CreateClaimsFromProceduresRequest.OrthoDateBanding) } : null }).Value
-					?? new ClaimCreateResult();
+				ApiCall apiCall=new ApiCall(ApiOperations.CreateClaimsFromProcedures) { Body=createClaimsFromProceduresRequest,IdempotencyKey=idempotencyKey,
+					NullFields=isWithoutBanding ? new[] { nameof(CreateClaimsFromProceduresRequest.OrthoDateBanding) } : null };
+				return (idempotencyKey==null ? SendNew<ClaimCreateResult>(apiCall,x => x.Claims.Count==0 || x.Claims.Any(y => IsClaimStored(y.ClaimNum??0))) : Send<ClaimCreateResult>(apiCall)).Value ?? new ClaimCreateResult();
 			},funcAsk);
 		}
 
@@ -179,6 +179,15 @@ namespace OpenPmsDentalBusiness.Api {
 			createClaimsFromProceduresRequest.HasSecClaim=hasSecondaryClaim ? true : (bool?)null;
 			createClaimsFromProceduresRequest.HasTertiaryClaim=hasTertiaryClaim ? true : (bool?)null;
 			return createClaimsFromProceduresRequest;
+		}
+
+		private static bool IsClaimStored(long claimNum) {
+			try {
+				return Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=PathClaim(claimNum) }).Value!=null;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return false;
+			}
 		}
 
 		///<summary>cancelNewClaim with the claim's ETag read now (getClaim): Edit Claim's Cancel of a claim it made. Throws ApiException (409

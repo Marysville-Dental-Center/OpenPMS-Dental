@@ -17,7 +17,7 @@ namespace OpenPmsDentalBusiness {
 			LoadData data=new LoadData();
 			data.ListPatPlans=PatPlans.Refresh(pat.PatNum);
 			if(!PatPlans.IsPatPlanListValid(data.ListPatPlans)) {//PatPlans had invalid references and need to be refreshed.
-				data.ListPatPlans=PatPlans.Refresh(pat.PatNum);
+				data.ListPatPlans=PatPlans.RefreshRepaired(pat.PatNum);
 			}
 			data.ListInsSubs=InsSubs.RefreshForFam(fam);
 			data.ListInsPlans=InsPlans.RefreshForSubList(data.ListInsSubs);

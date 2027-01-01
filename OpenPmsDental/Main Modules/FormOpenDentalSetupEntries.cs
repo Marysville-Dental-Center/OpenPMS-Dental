@@ -45,9 +45,7 @@ namespace OpenPmsDental {
 			controlCameraSession.Dock=DockStyle.Fill;
 			controlCameraSession.StartSetup();
 			controlCameraSession.EventEnded+=(senderSession,eEnded) => {
-				if(!form.IsDisposed) {
-					form.BeginInvoke((Action)form.Close);//Esc or End: the window closes with the session
-				}
+				OpeningWindow.CloseLater(form);//Esc or End: the window closes with the session
 			};
 			form.FormClosed+=(senderForm,eClosed) => {
 				controlCameraSession.End();//releases the camera; nothing to save

@@ -1,5 +1,5 @@
 // READS-INSPAY (docs/port-notes/READS-INSPAY.md): what Edit Insurance Payment knows beside the payment that it is given: its deposit, and what its claims come to. Read through the OpenPMS API it is the answer that
-// the window before shows already, or getClaimPaymentEdit. Off in this build, where the database is read.
+// the window before shows already, or getClaimPaymentEdit. With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Linq;

@@ -356,7 +356,7 @@ namespace OpenPmsApi.Tests {
 		public void ServerCertificate_FromAnotherCa_Expired_OrForAnotherHost_IsRefused() {
 			foreach((System.Security.Cryptography.X509Certificates.X509Certificate2 x509Certificate2,string reason) in new[] {
 				(ApiTestKit.Pki.ServerOtherCa,"is not issued by the office CA"),
-				(ApiTestKit.Pki.ServerExpired,"has expired or is not valid yet"),
+				(ApiTestKit.Pki.ServerExpired,"has expired or is not valid yet. This computer's clock says"),
 				(ApiTestKit.Pki.ServerOtherHost,"does not name 127.0.0.1") })
 			{
 				using FakeApiServer fakeApiServer=ApiTestKit.StartServer(x509Certificate2);

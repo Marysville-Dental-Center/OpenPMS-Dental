@@ -38,6 +38,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormReqAppt_Load(object sender,EventArgs e) {
+			//Stopped half-way, there was no list of what is attached, and Save ended the program.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_listSchoolClasses=SchoolClasses.GetDeepCopy();
 			_listSchoolCourses=SchoolCourses.GetDeepCopy();
 			for(int i=0;i<_listSchoolClasses.Count;i++) {

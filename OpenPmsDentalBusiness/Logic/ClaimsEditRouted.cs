@@ -214,11 +214,11 @@ namespace OpenPmsDentalBusiness {
 		///insurance's claims first (next_insurance_claims, primary_claims): what a Print or Send answer names, the program prints or sends once the claim is saved (ClaimsNextInsurance), after
 		///actionSaved, what the window still writes itself. claimToSendOfSave: for a claim that waits to be sent, whose row and check the save brings; claimSeen.AfterOwnWrite is then the caller's.
 		///claimRowsKnown: the claim's rows as the window read them; when the stored ones are others, nothing is saved (ClaimRowsKnown.IsSaveRefused). Each row goes with the time that the window read, for the API
-		///to compare once more before it writes.</summary>
+		///to compare once more before it writes. isPaymentSaved: the same press of Save has stored a payment already, and a refusal says so.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
 			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=null,
-			ClaimRowsKnown? claimRowsKnown=null)
+			ClaimRowsKnown? claimRowsKnown=null,bool isPaymentSaved=false)
 		{
 			string errorTextSave="";
 			string eTag="";
@@ -226,7 +226,9 @@ namespace OpenPmsDentalBusiness {
 				claimRowsKnown.IsSaveRefused=false;
 			}
 			Claim? claimSaved=ClaimsNextInsurance.SendAsking(funcAskUsed => {
-				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown)) {
+				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown,
+					isPaymentSaved))
+				{
 					return null;
 				}
 				actionSaved?.Invoke();
@@ -239,7 +241,8 @@ namespace OpenPmsDentalBusiness {
 
 		private static bool SaveClaimAsking(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew,
-			bool isRecalculate,string? context,ClaimSeen? claimSeen,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave,ClaimRowsKnown? claimRowsKnown,bool isReadAgain=false)
+			bool isRecalculate,string? context,ClaimSeen? claimSeen,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave,ClaimRowsKnown? claimRowsKnown,bool isPaymentSaved,
+			bool isReadAgain=false)
 		{
 			errorText="";
 			eTagSaved="";
@@ -249,7 +252,8 @@ namespace OpenPmsDentalBusiness {
 			string RefuseChanged() {
 				ApiLog.Write("CLAIM-SEEN: claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not saved: it is not as the window read it.");
 				claimRowsKnown!.IsSaveRefused=true;
-				return Lans.g("FormClaimEdit","This claim was changed after this window read it, for example by a payment that arrived, so nothing was saved.")+"\r\n\r\n"
+				return (isPaymentSaved ? Lans.g("FormClaimEdit","The payment that you typed is saved. The rest of the claim is not: it was changed after this window read it, for example by another payment that arrived.")
+					: Lans.g("FormClaimEdit","This claim was changed after this window read it, for example by a payment that arrived, so nothing was saved."))+"\r\n\r\n"
 					+Lans.g("FormClaimEdit","The window shows its procedures and payments as they are now, and what you typed is still there. Look at them, then press the button again.");
 			}
 			try {
@@ -275,16 +279,22 @@ namespace OpenPmsDentalBusiness {
 							if(isKept && !isReadAgain) {//what the screen shows can be older than the rows: it is drawn anew only after the window's own save has returned to it
 								Api.ClaimsArea.ClaimReads.ForgetKept();
 								return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,
-									claimRowsKnown,isReadAgain:true);
+									claimRowsKnown,isPaymentSaved,isReadAgain:true);
 							}
 							errorText=RefuseChanged();
 							return false;
 						}
 						List<string> listBoth=claimSeen.Merge(claim,claimNow);
+						if(listBoth.Count>0 && isKept && !isReadAgain) {//a refusal never rests on what was kept: that can be older than the window's own last save
+							Api.ClaimsArea.ClaimReads.ForgetKept();
+							return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,
+								claimRowsKnown,isPaymentSaved,isReadAgain:true);
+						}
 						if(listBoth.Count>0) {
 							ApiLog.Write("CLAIM-SEEN: claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not saved: changed meanwhile and in the window: "
 								+string.Join(", ",listBoth));
-							errorText=Lans.g("FormClaimEdit","Nothing was saved. While this window was open, the program changed this too:")+" "
+							errorText=(isPaymentSaved ? Lans.g("FormClaimEdit","The payment that you typed is saved. The rest of the claim is not: while this window was open, the program changed this too:")
+								: Lans.g("FormClaimEdit","Nothing was saved. While this window was open, the program changed this too:"))+" "
 								+string.Join(", ",listBoth)+".\r\n"+Lans.g("FormClaimEdit","Close the window without saving and open the claim again to see the change.");
 							return false;
 						}
@@ -301,18 +311,26 @@ namespace OpenPmsDentalBusiness {
 				claimToSendOfSave?.Take(apiResponse?.Screen,claim.ClaimNum);
 			}
 			catch(ApiPreconditionFailedException) when(isKept && !isReadAgain) {//CLICKS: it is not as shown any more. Nothing was saved, and now it is read: what is somebody else's is kept, or the save is refused
-				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown,isReadAgain:true);
+				claimSeen?.TakeBack(claim,claimShown);
+				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown,isPaymentSaved,
+					isReadAgain:true);
 			}
 			catch(ApiException ex) when(claimRowsKnown!=null && (ex is ApiPreconditionFailedException || ex.Code==CodeRowChanged)) {//changed between the reading and the save
+				claimSeen?.TakeBack(claim,claimShown);
 				errorText=RefuseChanged();
 				return false;
 			}
 			catch(ApiException ex) {
+				if(ex.IsMaybeDone) {
+					claimSeen?.MaybeSaved(claim);
+				}
+				claimSeen?.TakeBack(claim,claimShown);
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=GetTextOfRest(ClaimsAreaRouted.GetUserText(ex),isPaymentSaved);
 				return false;
 			}
 			if(claimApi==null) {
+				claimSeen?.TakeBack(claim,claimShown);
 				return false;//A question cancelled: nothing saved.
 			}
 			if(claimSeen!=null) {
@@ -325,6 +343,11 @@ namespace OpenPmsDentalBusiness {
 				claimAttach.ClaimNum=claim.ClaimNum;
 			}
 			return true;
+		}
+
+		///<summary>Why the claim was not saved. isPaymentSaved: the same press of Save has stored a payment already, which would else be entered again.</summary>
+		public static string GetTextOfRest(string text,bool isPaymentSaved) {
+			return (isPaymentSaved ? Lans.g("FormClaimEdit","The payment that you typed is saved. This is about the rest of the claim:")+"\r\n" : "")+text;
 		}
 
 		///<summary>READS-RD6: the save is done and stays reported as done, whatever becomes of this reading. Null: not known.</summary>
@@ -713,7 +736,23 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>ClaimPayments.Delete: its claim procedures detached, an automatic deposit removed, the security log, all the API's.</summary>
+		///<summary>The claims on it as they are stored now. Null: the payment is gone. Throws ApiException.</summary>
+		public static List<ClaimPaySplit>? ReadClaimsOf(long claimPaymentNum) {
+			return Api.ClaimsArea.InsurancePaymentReads.IsOn() ? Api.ClaimsArea.InsurancePaymentReads.Read(claimPaymentNum)?.ListClaims.ToList() : Claims.GetAttachedToPayment(claimPaymentNum);
+		}
+
+		///<summary>Delete of a payment that the user looked at: refused, with nothing done, when somebody else changed it or its claims since. claimPaymentShown, listClaimsShown: as they were shown when the user
+		///pressed Delete, before the question. One that is gone already is quiet, as in Delete.</summary>
+		public static void DeleteShown(ClaimPayment claimPaymentShown,IReadOnlyCollection<ClaimPaySplit> listClaimsShown,Func<long,List<ClaimPaySplit>?>? funcReadClaims=null) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				ClaimPayments.Delete(claimPaymentShown);
+				return;
+			}
+			DeleteServed(claimPaymentShown,isWithEobs:false,x => StoredRowCheck.ThrowIfPaymentToDeleteChanged(ApiOperations.DeleteClaimPayment.OperationId,x,claimPaymentShown,listClaimsShown,
+				(funcReadClaims??ReadClaimsOf)(claimPaymentShown.ClaimPaymentNum)));
+		}
+
+		///<summary>ClaimPayments.Delete: its claim procedures detached, an automatic deposit removed, the security log, all the API's. For a payment that this user has just made; else DeleteShown.</summary>
 		public static void Delete(ClaimPayment claimPayment) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Delete(claimPayment);
@@ -733,12 +772,31 @@ namespace OpenPmsDentalBusiness {
 			Delete(claimPayment);
 		}
 
-		private static void DeleteServed(ClaimPayment claimPayment,bool isWithEobs) {
+		///<summary>In the detail of a delete that is refused because the payment has EOBs (ClaimPayments.Delete's words, which are the API's too).</summary>
+		private const string TextEobsAttached="EOBs are attached";
+
+		///<summary>A new payment that can no longer be deleted together with its EOBs. hours: for how long it can after it was entered; null when not known.</summary>
+		public static string GetTextDeleteTimeOver(int? hours) {
+			string howLong=hours==null ? "That is possible only for some time after it was entered."
+				: hours.Value==0 ? "That is possible only as long as the user who entered it stays signed in."
+				: "That is possible for "+(hours.Value==1 ? "1 hour" : hours.Value.ToString(CultureInfo.CurrentCulture)+" hours")+" after it was entered, or as long as the user who entered it stays signed in.";
+			return "The time in which this payment could be deleted together with its EOBs has passed. "+howLong+"\r\nNothing was deleted. Delete its EOBs first, then the payment.";
+		}
+
+		private static void DeleteServed(ClaimPayment claimPayment,bool isWithEobs,Action<Api.ClaimPayment>? actionRead=null) {
+			bool isPartialNow=false;
 			try {
-				ApiClaims.DeleteClaimPayment(claimPayment.ClaimPaymentNum,isWithEobs);
+				ApiClaims.DeleteClaimPayment(claimPayment.ClaimPaymentNum,isWithEobs,x => {
+					isPartialNow=x.IsPartial==true;
+					actionRead?.Invoke(x);
+				});
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				//Gone already: the program's Delete returns quietly when the row is missing.
+			}
+			catch(ApiException ex) when(isWithEobs && isPartialNow && ex.Code==ApiClaims.CodeClaimPaymentDeleteRefused && ex.UserDetail.Contains(TextEobsAttached,StringComparison.Ordinal)) {
+				//The EOBs were to go with it, and the payment is still a new one: what is over is the time for that, which the refusal does not say.
+				throw Refused("deleteClaimPayment",claimPayment.ClaimPaymentNum,ex,GetTextDeleteTimeOver(ApiClaims.ReadClaimPaymentCancelHours()));
 			}
 			catch(ApiException ex) {
 				throw Refused("deleteClaimPayment",claimPayment.ClaimPaymentNum,ex);
@@ -776,10 +834,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		private static ApplicationException Refused(string operationId,long claimPaymentNum,ApiException apiException) {
+		///<summary>text: in place of the API's own words.</summary>
+		private static ApplicationException Refused(string operationId,long claimPaymentNum,ApiException apiException,string? text=null) {
 			ApiLog.Write("CLAIMS-MOVE: "+operationId+" for insurance payment "+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" refused: "
 				+apiException.ToLogLine());
-			return new ApplicationException(ClaimsAreaRouted.GetPlainText(apiException),apiException);//NAMES-API: an exception's message is logged: numbers only
+			return new ApplicationException(text??ClaimsAreaRouted.GetPlainText(apiException),apiException);//NAMES-API: an exception's message is logged: numbers only
 		}
 	}
 }

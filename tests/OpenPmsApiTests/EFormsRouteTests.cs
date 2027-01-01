@@ -122,6 +122,27 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.IsEFormSignatureValid(51));
 		}
 
+		///<summary>As a sheet: a window that was locked writes back neither the old answers nor takes the new signature off.</summary>
+		[TestMethod]
+		public void SignedAgainElsewhereSince_ALockedWindowsSave_KeepsTheirAnswersAndTheirSignature() {
+			B.EForm eForm=StoredEForm(isSigned:true);
+			B.EForm eFormTheirs=_kit.StoredEForm(51);
+			eFormTheirs.DateTEdited=eForm.DateTEdited.AddMinutes(5);
+			eFormTheirs.ListEFormFields[1].ValueString="Penicillin";
+			eFormTheirs.ListEFormFields[3].ValueString=FormsKit.SealInTheProgram(B.EForms.GetSignatureKeyData(eFormTheirs.ListEFormFields));
+			_kit.StoreEForm(eFormTheirs);
+			eForm.Description="Renamed here";
+			EFormWindowSave eFormWindowSave=new EFormWindowSave(eForm);
+			Assert.IsTrue(eFormWindowSave.IsChangedElsewhere(eForm));
+			eFormWindowSave.Overwrite();
+			eFormWindowSave.Save(eForm,new List<FormBoxSave>(),new EFormSaveOptions { IsLocked=true });
+			Assert.IsFalse(_kit.GetBody().ContainsKey("ClearSignatures"));
+			Assert.AreEqual("Renamed here",_kit.StoredEForm(51).Description);
+			Assert.AreEqual("Penicillin",_kit.StoredEForm(51).ListEFormFields[1].ValueString);
+			Assert.IsTrue(_kit.IsEFormSignatureValid(51));
+			Assert.AreEqual("Penicillin",eForm.ListEFormFields[1].ValueString,"The window shows what is stored.");
+		}
+
 		[TestMethod]
 		public void FilledElsewhereSince_IsAsked_AndWrittenOverOnlyAfterYes() {
 			B.EForm eForm=StoredEForm();

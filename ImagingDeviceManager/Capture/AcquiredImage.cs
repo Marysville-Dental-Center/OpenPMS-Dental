@@ -62,6 +62,13 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>Any other image: the packed DIB (BITMAPINFOHEADER, color table, bottom-up rows) as the transfer gave it, or as built from
 		///the strips of a memory transfer. Null for a 16-bit image.</summary>
 		public byte[] Dib { get; set; }
+		///<summary>Rows of the image that did not arrive whole, because the source said too early that it was done or broke it off; 0 for a whole image, -1
+		///when nobody knows how many (it was broken off, and the source had not said its height). The image is stored all the same, because the patient has been exposed; what is missing is striped (MissingRowsPattern).</summary>
+		public int CountRowsMissing { get; set; }
+		///<summary>What is missing, in a sentence for staff ("This image is incomplete: 40% of it is missing, at the bottom ..."), or null for a whole
+		///image. The sidecars record it as Incomplete, and the saver, the session window and Unassigned captures show it.</summary>
+		public string IncompleteText { get; set; }
+		public bool IsIncomplete => !string.IsNullOrEmpty(IncompleteText);
 		///<summary>The raw TWEI_TWAINDIRECTMETADATA text of the image (UTF-8 JSON, without the NUL), read in state 7 when the source lists the
 		///item in ICAP_SUPPORTEDEXTIMAGEINFO. Null when there is none. Not parsed here.</summary>
 		public string MetadataJson { get; set; }

@@ -121,6 +121,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly CancellationTokenSource _cancellationTokenSource=new CancellationTokenSource();
 		private readonly CancellationToken _cancellationToken;
 		private readonly ITimer _timer;
+		///<summary>Runs from a save of this computer that the screen does not have yet.</summary>
+		private readonly ITimer _timerOwnSave;
 		private ApiScreenScope _apiScreenScope;
 		private ApiScreenWhy _apiScreenWhy=ApiScreenWhy.Opened;
 		///<summary>The practice's day, and when, at the last question.</summary>
@@ -135,6 +137,10 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isChangedTold;
 		///<summary>READS-ASOF: the stream was told that there has been no answer for a while.</summary>
 		private bool _isUnansweredTold;
+		///<summary>The same of a save of this computer that is not shown.</summary>
+		private bool _isOwnSaveTold;
+		///<summary>Somebody asked and was given one of the two, so the line can say it although it was not told from here: when the stream comes back, or another module is shown, the line is drawn anew too.</summary>
+		private bool _isNoticeGiven;
 		private bool _isDisposed;
 
 		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
@@ -163,6 +169,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_dateAsked=GetToday();
 			_timestampAsked=timeProvider.GetTimestamp();
 			_timer=timeProvider.CreateTimer(x => Check(),null,Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
+			_timerOwnSave=timeProvider.CreateTimer(x => TellAsOf(isAnswered:false),null,Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 		}
 
 		///<summary>The saves of this screen tell it by themselves (ApiSaveScope). Whoever tells it something else calls Check after it.</summary>
@@ -173,7 +180,15 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiAsOf? MustHave => Freshness.MustHave;
 
 		///<summary>Until when what is shown is known to be right; null before the first answer.</summary>
-		public ApiShownAsOf? ShownAsOf => Freshness.ShownAsOf;
+		public ApiShownAsOf? ShownAsOf {
+			get {
+				lock(_lock) {//no answer is told between the two
+					ApiShownAsOf? apiShownAsOf=Freshness.ShownAsOf;
+					_isNoticeGiven|=apiShownAsOf?.IsUnanswered==true || apiShownAsOf?.IsOwnSaveMissing==true;
+					return apiShownAsOf;
+				}
+			}
+		}
 
 		///<summary>Nobody sees the screen now (its module is hidden): it hears everything and asks nothing. Afterwards it asks at once if something was missed.</summary>
 		public bool IsPaused {
@@ -188,6 +203,13 @@ namespace OpenPmsDentalBusiness.Api {
 						return;
 					}
 					_isPaused=value;
+					if(!value) {
+						_isOwnSaveTold=false;
+					}
+				}
+				if(!value) {
+					Freshness.NoteSeenAgain();
+					WatchOwnSave();
 				}
 				Check();
 			}
@@ -402,13 +424,18 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>READS-ASOF: the line across the main window says until when a screen is right. It is told only when that is another text: the first answer after a while without one, that there is none for a while,
 		///and each answer while the stream is not open.</summary>
 		private void TellAsOf(bool isAnswered) {
-			bool isUnanswered=Freshness.ShownAsOf?.IsUnanswered==true;
+			ApiShownAsOf? apiShownAsOf=Freshness.ShownAsOf;
+			bool isUnanswered=apiShownAsOf?.IsUnanswered==true;
+			bool isOwnSaveMissing=apiShownAsOf?.IsOwnSaveMissing==true;
 			bool isInLine=isAnswered && !_apiEventStream.IsConnected;
 			lock(_lock) {
-				if(isUnanswered==_isUnansweredTold && !isInLine) {
+				bool isGone=_isNoticeGiven && !isUnanswered && !isOwnSaveMissing;
+				if(_isDisposed || (isUnanswered==_isUnansweredTold && isOwnSaveMissing==_isOwnSaveTold && !isInLine && !isGone)) {
 					return;
 				}
 				_isUnansweredTold=isUnanswered;
+				_isOwnSaveTold=isOwnSaveMissing;
+				_isNoticeGiven&=!isGone;
 			}
 			_apiEventStream.TellScreenAsOf();
 		}
@@ -474,11 +501,13 @@ namespace OpenPmsDentalBusiness.Api {
 
 		void IApiSavedScreen.SaveDone(ApiFreshnessCall call,ApiAsOf? asOf) {
 			Freshness.SaveDone(call,asOf,isScreenHere:false);
+			WatchOwnSave();
 			Check();
 		}
 
 		void IApiSavedScreen.SaveFailed(ApiFreshnessCall call,bool isOutcomeUnknown) {
 			Freshness.SaveFailed(call,isOutcomeUnknown);
+			WatchOwnSave();//an earlier save of the same OK can be missing
 			Check();
 		}
 
@@ -491,6 +520,7 @@ namespace OpenPmsDentalBusiness.Api {
 				else {
 					Freshness.SaveAnswered(call,asOf);
 				}
+				WatchOwnSave();
 				Check();
 				return;
 			}
@@ -502,6 +532,15 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
 				_actionLog("Events: "+_apiScreenDescription.Name+" was closed before it showed what a save brought.");
 				Dispose();
+			}
+		}
+
+		///<summary>The save is not on the screen yet. When that lasts, the line across the main window says so.</summary>
+		private void WatchOwnSave() {
+			lock(_lock) {
+				if(!_isDisposed) {
+					_timerOwnSave.Change(ApiStreamWatch.TellOwnSaveAfter+TimeSpan.FromMilliseconds(50),Timeout.InfiniteTimeSpan);//a timer can come a little early, and nobody looks again
+				}
 			}
 		}
 
@@ -529,6 +568,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			Judge();//as after any other answer
 			TellAsOf(isAnswered:true);
+			WatchOwnSave();//it can have been too old, or not drawn
 			Check();
 			_actionAnswered?.Invoke();
 		}
@@ -631,10 +671,11 @@ namespace OpenPmsDentalBusiness.Api {
 					return;
 				}
 				_isDisposed=true;
-				isInLine|=_isUnansweredTold;
+				isInLine|=_isUnansweredTold || _isOwnSaveTold || _isNoticeGiven;
 			}
 			_apiEventStream.Unfollow(this);
 			_timer.Dispose();
+			_timerOwnSave.Dispose();
 			_cancellationTokenSource.Cancel();
 			_cancellationTokenSource.Dispose();
 			Freshness.Close();

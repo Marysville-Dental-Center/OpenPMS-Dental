@@ -60,6 +60,12 @@ namespace OpenPmsDental {
 		///<summary>Set to true when IsSelectionMode is true and the user should be able to select multiple procedure codes instead of just one.
 		///ListSelectedProcCodes will contain all of the procedure codes that the user selected.</summary>
 		public bool CanAllowMultipleSelections;
+		///<summary>CODES-SEVERAL: null while one code is taken, or none.</summary>
+		private ProcCodesChosen _procCodesChosen;
+		///<summary>Under the list, while several codes can be chosen: how, and which are.</summary>
+		private Label _labelChosen;
+		private UI.Button _butClearChosen;
+		private ToolTip _toolTipChosen;
 		///<summary>The "Fees as of" date: the fee columns show the fees in effect on this date. Today unless the user picks another date. When it is
 		///not today, typing a fee creates or updates the row that starts on this date (fee.DateEffective).</summary>
 		private DateTime _dateFeesAsOf=DateTime.Today;
@@ -97,6 +103,7 @@ namespace OpenPmsDental {
 			else if(CanAllowMultipleSelections) {
 				//Allow the user to select multiple rows by changing the grid selection mode.
 				gridMain.SelectionMode=GridSelectionMode.MultiExtended;
+				InitializeChosen();
 			}
 			if(_canShowHidden) {
 				checkShowHidden.Checked=PrefC.GetBool(PrefName.ProcCodeListShowHidden);
@@ -153,7 +160,7 @@ namespace OpenPmsDental {
 			comboSort.SelectedIndex=(int)_procCodeListSorts;
 			FillGrid();
 			//Preselect corresponding procedure codes once on load.  Do not do it within FillGrid().
-			if(ListProcedureCodesSelected.Count==0) {
+			if(ListProcedureCodesSelected.Count==0 || _procCodesChosen!=null) {//with several, FillGrid shows what is chosen
 				return;
 			}
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
@@ -570,6 +577,7 @@ namespace OpenPmsDental {
 
 		///<summary>FillGrid does not go to the db for fees.  That's done separately when new feescheds are selected.</summary>
 		private void FillGrid() {
+			TakeChosenShown();
 			if(_listFeeScheds.Count==0) {
 				gridMain.BeginUpdate();
 				gridMain.ListGridRows.Clear();
@@ -744,7 +752,82 @@ namespace OpenPmsDental {
 			}
 			gridMain.EndUpdate();
 			gridMain.ScrollValue=scroll;
+			ShowChosen();
 		}
+
+		#region CODES-SEVERAL
+		///<summary>The line under the list, in the place of its last rows.</summary>
+		private void InitializeChosen() {
+			_procCodesChosen=new ProcCodesChosen(ListProcedureCodesSelected);
+			gridMain.EditableInMultiSelect=Security.IsAuthorized(EnumPermType.FeeSchedEdit,true);//a fee can be typed here as when one code is taken; others only select
+			int height=LayoutManager.Scale(36);
+			int gap=LayoutManager.Scale(4);
+			Size sizeButton=new Size(LayoutManager.Scale(75),LayoutManager.Scale(24));
+			LayoutManager.MoveHeight(gridMain,gridMain.Height-height-gap);
+			_butClearChosen=new UI.Button();
+			_butClearChosen.Name="butClearChosen";
+			_butClearChosen.Text=Lan.g(this,"Clear");
+			_butClearChosen.Font=Font;//scaled by the zoom, as LayoutManager.Add expects it
+			_butClearChosen.Anchor=AnchorStyles.Bottom|AnchorStyles.Right;
+			_butClearChosen.Bounds=new Rectangle(new Point(gridMain.Right-sizeButton.Width,gridMain.Bottom+gap),sizeButton);
+			_butClearChosen.Click+=butClearChosen_Click;
+			LayoutManager.Add(_butClearChosen,this);
+			_labelChosen=new Label();
+			_labelChosen.Name="labelChosen";
+			_labelChosen.Font=Font;
+			_labelChosen.AutoEllipsis=true;
+			_labelChosen.UseMnemonic=false;
+			_labelChosen.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+			_labelChosen.Bounds=new Rectangle(gridMain.Left,gridMain.Bottom+gap,gridMain.Width-sizeButton.Width-gap,height);
+			LayoutManager.Add(_labelChosen,this);
+			_toolTipChosen=new ToolTip();
+			FormClosed+=(sender,e) => _toolTipChosen.Dispose();
+			gridMain.CellClick+=(sender,e) => {
+				if(!IsKeyForSeveral() && (e.Button==MouseButtons.Left || !_procCodesChosen.IsChosen(((ProcedureCode)gridMain.ListGridRows[e.Row].Tag).CodeNum))) {//a right click on a chosen one opens the menu alone
+					_procCodesChosen.Clear();//a click alone takes that row alone, as in every list: also what the list does not show is given up
+				}
+			};
+			gridMain.MouseUp+=(sender,e) => {//after a click, and after rows were dragged over
+				TakeChosenShown();
+				ShowChosenText();
+			};
+		}
+
+		private static bool IsKeyForSeveral() {
+			return (ModifierKeys & (Keys.Control|Keys.Shift))!=Keys.None;
+		}
+
+		///<summary>What is selected now of the rows that the list shows.</summary>
+		private void TakeChosenShown() {
+			_procCodesChosen?.Take(gridMain.GetTags<ProcedureCode>(),gridMain.SelectedTags<ProcedureCode>());
+		}
+
+		///<summary>The list was filled again: the rows of the chosen codes are selected.</summary>
+		private void ShowChosen() {
+			if(_procCodesChosen==null) {
+				return;
+			}
+			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+				if(_procCodesChosen.IsChosen(((ProcedureCode)gridMain.ListGridRows[i].Tag).CodeNum)) {
+					gridMain.SetSelected(i,true);
+				}
+			}
+			ShowChosenText();
+		}
+
+		private void ShowChosenText() {
+			string text=_procCodesChosen.GetText();
+			_labelChosen.Text=Lan.g(this,"Hold Ctrl or Shift to choose several, also after another search.")+"\r\n"+text;
+			_toolTipChosen.SetToolTip(_labelChosen,text);
+			_butClearChosen.Enabled=text!="";
+		}
+
+		private void butClearChosen_Click(object sender,EventArgs e) {
+			_procCodesChosen.Clear();
+			gridMain.SetAll(false);
+			ShowChosenText();
+		}
+		#endregion CODES-SEVERAL
 
 		private Color GetColorForFee(Fee fee) {
 			if(fee.ClinicNum!=0 && fee.ProvNum!=0) {
@@ -772,6 +855,14 @@ namespace OpenPmsDental {
 				}
 			}
 			if(IsSelectionMode) {
+				if(_procCodesChosen!=null) {//as a click on it and OK
+					if(!IsKeyForSeveral()) {
+						_procCodesChosen.Clear();
+					}
+					_procCodesChosen.Add((ProcedureCode)gridMain.ListGridRows[e.Row].Tag);//with the key held, to what is chosen; the second click of the two had taken it out again
+					TakeSeveral();
+					return;
+				}
 				CodeNumSelected=((ProcedureCode)gridMain.ListGridRows[e.Row].Tag).CodeNum;
 				ListProcedureCodesSelected.Clear();
 				ListProcedureCodesSelected.Add(((ProcedureCode)gridMain.ListGridRows[e.Row].Tag).Copy());
@@ -1781,11 +1872,23 @@ namespace OpenPmsDental {
 		#endregion Fees as of, fee schedule notes
 
 		private void butOK_Click(object sender,System.EventArgs e) {
-			if(gridMain.SelectedIndices.Length==0) {
+			TakeChosenShown();
+			if(_procCodesChosen==null ? gridMain.SelectedIndices.Length==0 : _procCodesChosen.Chosen.Count==0) {
 				MsgBox.Show(this,"Please select a procedure code first.");
 				return;
 			}
+			if(_procCodesChosen!=null) {
+				TakeSeveral();
+				return;
+			}
 			ListProcedureCodesSelected=gridMain.SelectedTags<ProcedureCode>().Select(x => x.Copy()).ToList();
+			CodeNumSelected=ListProcedureCodesSelected.First().CodeNum;
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>CODES-SEVERAL: the chosen codes in the order they were chosen.</summary>
+		private void TakeSeveral() {
+			ListProcedureCodesSelected=_procCodesChosen.Chosen.Select(x => x.Copy()).ToList();
 			CodeNumSelected=ListProcedureCodesSelected.First().CodeNum;
 			DialogResult=DialogResult.OK;
 		}

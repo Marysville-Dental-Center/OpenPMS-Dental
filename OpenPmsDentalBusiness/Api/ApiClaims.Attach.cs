@@ -9,7 +9,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///displayedFileName. With isMedicalEob (CLAIMS-MOVE-11, G26: a medical EOB the user picked) the API attaches it as
 		///ClaimAttaches.AttachFileToClaim does: EoB first in the claim's AttachedFlags, the claim saved, the ClaimEdit log. Throws ApiException.</summary>
 		public static ClaimAttach CreateClaimAttach(long claimNum,string actualFileName,string displayedFileName,bool isMedicalEob=false) {
-			return Send<ClaimAttach>(new ApiCall(ApiOperations.CreateClaimAttach) {
+			return SendNew<ClaimAttach>(new ApiCall(ApiOperations.CreateClaimAttach) {
 				Body=new ClaimAttachCreateRequest { ClaimNum=claimNum,ActualFileName=actualFileName,DisplayedFileName=displayedFileName,
 					MedicalEob=isMedicalEob ? true : (bool?)null } }).Value
 				?? new ClaimAttach();

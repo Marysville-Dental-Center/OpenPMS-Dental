@@ -137,6 +137,26 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("/patients/ForMailing?PatStatuses=Patient&AgeFrom=1&AgeTo=110\n/patients/ForMailing?PatStatuses=Patient&AgeFrom=1&AgeTo=110&Offset=2",asked);
 		}
 
+		///<summary>A mistyped age counted as 0: with it as the youngest, children too got the postcards.</summary>
+		[TestMethod]
+		public void ReceiversOfPostcards_WithAMistypedAge_AreNotListed() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[MAILING]=MakeMailing;
+			List<string> listMessages=InWindow(() => new FormAdvertisingPatientList(AdvertisingType.Postcards),"FillFilters",form => {
+				rig.TakeAsked();
+				foreach(string name in new[] { "textPatientAgeFrom","textPatientAgeTo" }) {
+					WindowRig.Get<System.Windows.Forms.Control>(form,"textPatientAgeFrom").Text="18";
+					WindowRig.Get<System.Windows.Forms.Control>(form,"textPatientAgeTo").Text="65";
+					WindowRig.Get<System.Windows.Forms.Control>(form,name).Text="6o";
+					WindowRig.Call(form,"butRefreshPatientFilters_Click");
+					Assert.AreEqual(0,WindowRig.Get<GridOD>(form,"gridMain").ListGridRows.Count,name);
+				}
+				Assert.AreEqual("",rig.TakeAsked());
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join("\n",listMessages));
+			Assert.IsTrue(listMessages.All(x => x.Contains("Please fix data entry errors first.")),string.Join("\n",listMessages));
+		}
+
 		///<summary>Half a list would leave patients out without a word.</summary>
 		[TestMethod]
 		public void WhenAPageDoesNotCome_ThereIsNoList_AndTheReasonIsSaid() {

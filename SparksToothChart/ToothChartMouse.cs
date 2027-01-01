@@ -43,6 +43,8 @@ namespace SparksToothChart {
 		///<summary>Called after the pen added a point to the stroke in progress (TcData.PointList), or the stroke ended, so the control draws the stroke
 		///again over its image.</summary>
 		public Action ActionPenStrokeChanged;
+		///<summary>VIEW-DRAG: the tooth that the chart on the screen shows under the mouse, "" when none is there; null while the chart is seen as usual, where the nearest tooth's place is enough.</summary>
+		public Func<string> FuncGetToothSeen;
 		///<summary>On mouse up that ends a drawing segment, and when the eraser or the colour changer touches one (the drawing's old string).</summary>
 		public event ToothChartDrawEventHandler SegmentDrawn=null;
 		///<summary>On mouse up that commits a changed tooth selection.</summary>
@@ -69,7 +71,7 @@ namespace SparksToothChart {
 			}
 			if(tcData.CursorTool==CursorTool.Pointer) {
 				_listSelectedTeethOld=tcData.SelectedTeeth.FindAll(x => x!=null);//Make a copy of the list.  No elements should ever be null (copy all).
-				string toothClicked=tcData.GetToothAtPoint(location);
+				string toothClicked=GetToothAt(tcData,location);
 				tcData.SetSelected(toothClicked,!tcData.SelectedTeeth.Contains(toothClicked));
 				ActionChartChanged?.Invoke();
 			}
@@ -94,6 +96,15 @@ namespace SparksToothChart {
 				PickUpFreeText(tcData,location);
 			}
 			//Eraser: nothing until the mouse moves.
+		}
+
+		///<summary>The tooth seen under the mouse, or the nearest. A tooth whose number is not shown cannot be chosen (GetToothAtPoint), however it is seen.</summary>
+		private string GetToothAt(ToothChartData tcData,Point location) {
+			string toothSeen=FuncGetToothSeen?.Invoke();
+			if(string.IsNullOrEmpty(toothSeen) || !tcData.IsNumberShown(toothSeen)) {
+				return tcData.GetToothAtPoint(location);
+			}
+			return toothSeen;
 		}
 
 		///<summary>MoveText (TC-5): the label under the mouse (the top-most, the last drawn) is picked up, from where it is seen: the first move puts it
@@ -147,7 +158,7 @@ namespace SparksToothChart {
 				return;//can happen during forced close of perio chart.
 			}
 			if(tcData.CursorTool==CursorTool.Pointer) {
-				_hotTooth=tcData.GetToothAtPoint(location);
+				_hotTooth=GetToothAt(tcData,location);
 				if(_hotTooth==_hotToothOld) {//mouse has not moved to another tooth
 					return;
 				}

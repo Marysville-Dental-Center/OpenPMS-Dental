@@ -18,7 +18,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FormRecallListUndo_Load(object sender,EventArgs e) {
+			bool isTodayAlready=odDatePicker.GetDateTime()==DateTime.Today;//on January 1, which is the date that the box begins with: then its text does not change, and nobody would ask for the count
 			odDatePicker.SetDateTime(DateTime.Today);
+			if(isTodayAlready) {
+				odDatePicker_DateTextChanged(this,EventArgs.Empty);
+			}
 		}
 
 		private void odDatePicker_DateTextChanged(object sender,EventArgs e) {

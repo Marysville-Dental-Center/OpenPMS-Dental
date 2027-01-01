@@ -1,7 +1,9 @@
 # PLAIN-READS: the plain readers of the data layer through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 A window that needs one patient, one procedure or a family's subscriptions asks a method of the data layer (`Patients.GetPat`, `Procedures.GetOneProc`, `InsSubs.RefreshForFam`). This note is the design of those methods through the OpenPMS API, and says which are done.
-Everything here is switched off: a reader asks the API where its area is read through it (`ApiRouting.IsReadRouted`), which no area is in this build. What it rests on: [api-reads.md](../specs/api-reads.md) and [api-rows.md](../specs/api-rows.md).
+A reader asks the API where its area is read through it (`ApiRouting.IsReadRouted`), as every area is since 1.0. What it rests on: [api-reads.md](../specs/api-reads.md) and [api-rows.md](../specs/api-rows.md).
 
 ## The rules
 
@@ -34,19 +36,28 @@ The API leaves a patient's birth date out for a user without `PatientDOBView`, a
 
 ### Needed all the same
 
-The program does more with the two values than show them, for every user: what is printed is printed in full, and a claim or a message has them whole. Paper has its answer: `getPatient` with `ForPrint=true`, which the service enters in the Audit Trail. For the other purposes the program reads that patient from the database until an operation carries them. Both only when the user lacks one of the two rights:
+The program does more with the two values than show them, for every user: what is printed is printed in full, and a claim or a message has them whole. Paper has its answer: `getPatient` with `ForPrint=true`, which the service enters in the Audit Trail. An age needs neither: see below the table. For the purposes that are left the program would read that patient from the database, which no computer of a practice has. Both only when the user lacks one of the two rights:
 
 | `HiddenValuesFor` | Where | Ends with |
 |---|---|---|
 | `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, the banner over an image capture, the fields of a sheet that the program fills itself, Canada's printed forms | done: `getPatient` with `ForPrint`; an answer that has them masked all the same is refused |
 | `Claim` | the paper form, a batch and its check, where the program writes them itself; Canada's claims, questions about coverage; the attachments and checks of ClaimConnect and EDS | the server's files and forms |
-| `Message` | the practice's own HL7 messages (a practice that uses them stays on the version before), the Infobutton's request | the server's messages; `AgeYears` and `AgeMonths` for the Infobutton |
+| `Message` | the practice's own HL7 messages (a practice that uses them stays on the version before) | the server's messages |
 | `SummaryOfCare`, `Immunizations`, `Visits`, `LabOrder` | the health records and messages that the program makes: both values, for `LabOrder` the birth date, also in a lab case sent to Glidewell | done: `getPatientForProgramLink` with `HealthRecord` in place of the link |
 | `Prescription` | the patient's data for electronic prescriptions that this computer sends | `getPatientForProgramLink` with the link of the prescriptions |
-| `AgeOnADay` | vital signs on the day of the exam, the growth chart, the minors of an eForm on the form's day, child recalls, the age limit of a planned procedure | an age, or the decision, with the row that has the day |
-| `Screening` | a school screening, which keeps the birth date | the server's save taking it from the patient |
+| `AgeOnADay` | child recalls and the age limit of a planned procedure, where the program itself works them out | done: with the areas read through the API the server does |
 | `Collections` | the placement of an account that the program sends itself | |
 | `Masking` | to find the value in a message's text and hide it there | |
+
+**An age on a day** (`PatientAges.GetOnDay`) comes from `AgeYears`, which the API tells everybody. It is exact for today; for another day a birthday may lie between, so it is the youngest and the oldest that the patient can have been, and where that decides something, nothing is decided:
+
+| Window | For a user who may not see the birth date |
+|---|---|
+| Fill eForm, "Patient is a minor" | as for everybody on the form's own day; for an older form whose patient may have been a minor or not, the field shows and keeps its answer |
+| Edit Vital Sign | child or adult as for everybody. The BMI percentile, which goes by the month, is shown as it is stored; the API works it out at the save |
+| Growth Chart | does not open, and says why: each point stands at the age on its day |
+| Infobutton | the age and its group, in the first year of life the age alone |
+| a new screening | the age; the birth date stays empty |
 
 `PatientRows.WithHiddenValues(patient, purpose)` completes one patient that is handed over. `PatientRows.KeepWhole(purpose)` is for work that reads its patients itself: inside it `Patients.GetPat` asks for paper, and for the other purposes the plain readers of patients keep the database. Neither is for a window. A program link asks `getPatientForProgramLink`, and so does the analysis of a picture by Pearl.
 

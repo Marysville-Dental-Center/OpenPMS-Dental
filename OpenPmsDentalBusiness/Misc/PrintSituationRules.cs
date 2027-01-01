@@ -81,9 +81,13 @@ namespace OpenPmsDentalBusiness {
 			return printerChoice;
 		}
 
-		///<summary>The rules for this computer's rows (cache) and installed printers.</summary>
+		///<summary>The rules for this computer's rows (cache) and installed printers. While nobody is signed in and there is no database (the copy of the schedule, from the start or the log-on window), nobody can say what is set
+		///up: Windows' default printer.</summary>
 		public static PrinterChoice ResolveForThisComputer(PrintSituation printSituation) {
 			Meth.NoCheckMiddleTierRole();
+			if(!Db.HasPractice()) {
+				return Resolve(printSituation,null,null,Printers.PrinterIsInstalled);
+			}
 			Printer printerDefault=Printers.GetForSit(PrintSituation.Default);
 			Printer printerSit=(printSituation==PrintSituation.Default) ? null : Printers.GetForSit(printSituation);
 			return Resolve(printSituation,printerDefault,printerSit,Printers.PrinterIsInstalled);

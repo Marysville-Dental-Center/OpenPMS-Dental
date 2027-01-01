@@ -22,7 +22,7 @@ namespace OpenPmsApi.Tests {
 
 		#region Whether dictation is there
 		private static SpeechSetup Read(DictationRig rig,bool hasPermission=true,SpeechSetup? speechSetupKnown=null) {
-			return SpeechSetup.Read(true,x => hasPermission && x==EnumPermType.SpeechDictate,() => rig.Session,new ApiETags(),speechSetupKnown,rig.ListLog.Add);
+			return SpeechSetup.Read(x => hasPermission && x==EnumPermType.SpeechDictate,() => rig.Session,new ApiETags(),speechSetupKnown,rig.ListLog.Add);
 		}
 
 		private static void Set(DictationRig rig,JsonNode? enabled,JsonNode? folder) {
@@ -71,15 +71,14 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(SpeechState.NoPermission,speechSetup.State);
 			Assert.IsFalse(SpeechEntry.IsShown(speechSetup));
 			Assert.AreEqual(0,rig.Server.GetRequests().Count);
-			Assert.AreEqual(SpeechState.Off,SpeechSetup.Read(false,x => true,() => throw new InvalidOperationException(),new ApiETags()).State);
 			SpeechSetup speechSetupRead=Read(rig);
 			Func<ApiSession> funcDown=() => throw new ApiUnavailableException("getCapabilities","The OpenPMS API did not answer.");
-			speechSetup=SpeechSetup.Read(true,x => true,funcDown,new ApiETags(),speechSetupRead,rig.ListLog.Add);
+			speechSetup=SpeechSetup.Read(x => true,funcDown,new ApiETags(),speechSetupRead,rig.ListLog.Add);
 			Assert.AreEqual(SpeechState.Available,speechSetup.State);
 			Assert.IsTrue(SpeechEntry.IsShown(speechSetup),"Never taken away while staff work.");
 			Assert.AreEqual(SpeechEntry.TextNotAnswering,SpeechEntry.GetUnavailableText(speechSetup));
 			Assert.IsTrue(speechSetupRead.IsAnswering,"The one read before is not changed.");
-			Assert.AreEqual(SpeechState.Unavailable,SpeechSetup.Read(true,x => true,funcDown,new ApiETags(),null,rig.ListLog.Add).State);
+			Assert.AreEqual(SpeechState.Unavailable,SpeechSetup.Read(x => true,funcDown,new ApiETags(),null,rig.ListLog.Add).State);
 			Assert.IsFalse(SpeechEntry.IsShown(null));
 		}
 		#endregion Whether dictation is there

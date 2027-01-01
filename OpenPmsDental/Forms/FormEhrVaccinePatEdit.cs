@@ -35,12 +35,19 @@ namespace OpenPmsDental {
 		}
 
 		private void FormVaccinePatEdit_Load(object sender,EventArgs e) {
+			//Stopped half-way, the boxes after the vaccine were empty, and Save would store them so.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
+			Patient pat=Patients.GetLim(VaccinePatCur.PatNum);//first: with the server away the window closes with one message
 			List<VaccineObs> listVaccineObses=null;
 			if(ClinicalCalls.IsOn() && !IsNew && !ClinicalL.TrySave(() => VaccinePatCur=EhrSaves.GetVaccine(VaccinePatCur.VaccinePatNum,out listVaccineObses,out _eTag))) {
 				butSave.Enabled=false;//MA-ROUTE-CHART: refused, or the API is away: to look at only
 				butDelete.Enabled=false;
 			}
-			Patient pat=Patients.GetLim(VaccinePatCur.PatNum);
 			if(pat!=null && pat.Age!=0 && pat.Age<3) {
 				labelDocument.Text="Document reason not given below.  Reason can include a contraindication due to a specific allergy, adverse effect, intollerance, or specific disease.";//less leeway with reasons for kids.
 			}

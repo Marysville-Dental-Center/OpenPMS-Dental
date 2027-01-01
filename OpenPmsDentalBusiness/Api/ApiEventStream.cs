@@ -685,6 +685,7 @@ namespace OpenPmsDentalBusiness.Api {
 					ApiEvent? apiEvent=apiEventParser.ReadLine(line,out bool isReset,out ApiEventPosition? apiEventPosition);
 					if(isReset) {
 						_actionLog("Events: reset (events were lost); every subscriber reads again.");
+						Rows.ApiClickMemory.NoteEvent();
 						lock(_lock) {
 							//The numbers may begin again below the last one.
 							_eventNumLast=0;
@@ -763,6 +764,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_apiServerClock.Note(apiEventPosition.ServerDateTime);
 			if(isSeriesNew) {
 				_actionLog("Events: the API's numbers begin again; every subscriber reads again.");
+				Rows.ApiClickMemory.NoteEvent();
 				foreach(ApiEventSubscription apiEventSubscription in GetSubscriptions()) {
 					apiEventSubscription.Reread();
 				}
@@ -790,12 +792,14 @@ namespace OpenPmsDentalBusiness.Api {
 				if(!History.Add(apiEvent,out bool isGapNew)) {
 					return;//sent once more, after a cut
 				}
+				Rows.ApiClickMemory.NoteEvent();//before anybody hears of it and reads
 				Tell(new ApiEventNews(ApiEventNewsKind.Event,apiEvent,History.Series));
 				if(isGapNew) {
 					Tell(new ApiEventNews(ApiEventNewsKind.Gap,series:History.Series));
 				}
 			}
 			else {
+				Rows.ApiClickMemory.NoteEvent();
 				Tell(new ApiEventNews(ApiEventNewsKind.Event,apiEvent));
 			}
 			lock(_lock) {

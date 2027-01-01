@@ -168,6 +168,28 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
+		///<summary>First of a save of something stored: an earlier try of the same object that got no answer, and was changed since, is sent again word for word. Its answer is what is stored, for the comparison to
+		///come: else the window's own first try looks like somebody else's change. Null: there is none, or it was refused and did nothing. The same save again is Save's own.</summary>
+		public static ApiResponse<TWhole>? FinishKept<TWhole>(object saved,string signature,ApiOperation apiOperation) where TWhole:class {
+			ApiSession apiSession=GetSession();
+			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			if(apiKeptSave==null || apiKeptSave.Signature==signature) {
+				return null;
+			}
+			try {
+				return SendAsking<TWhole>(apiSession,saved,apiKeptSave,() => new ApiCall(apiOperation),null);
+			}
+			catch(ApiException ex) when(IsRefused(ex)) {
+				ApiLog.Write("LOST-CHANGES: a save without an answer was refused when it was sent again: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
+		///<summary>The API surely did nothing.</summary>
+		internal static bool IsRefused(ApiException ex) {
+			return ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=408 && ex.Status!=429 && ex.Code!="idempotency_in_progress" && !ex.IsSaveInDoubt && !ex.IsRecordBusy;
+		}
+
 		///<summary>What is stored is read, compared with what the window loaded, and the save made from it. Null: it is stored as it is to be.</summary>
 		private static ApiKeptSave? ReadForSave<TWhole>(ApiSession apiSession,SetupListSave<TWhole> setupListSave) where TWhole:class {
 			ApiResponse<TWhole> apiResponseRead=apiSession.Send<TWhole>(new ApiCall(setupListSave.OperationRead!) { PathValues=setupListSave.PathValues,
@@ -240,6 +262,17 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Someone else changed what the window loaded: refused as the API's own 412 is, with nothing sent.</summary>
 		public static ApiPreconditionFailedException MakeChangedElsewhere(ApiOperation apiOperation,string what) {
 			ApiPreconditionFailedException apiPreconditionFailedException=new ApiPreconditionFailedException(apiOperation.OperationId,"changed_elsewhere","",what);
+			ApiLog.Write(apiPreconditionFailedException.ToLogLine());
+			return apiPreconditionFailedException;
+		}
+
+		///<summary>The same with what was changed, a line each, in words for staff; shown only. None: the message alone.</summary>
+		public static ApiPreconditionFailedException MakeChangedElsewhere(ApiOperation apiOperation,string what,IReadOnlyCollection<string> listChanged) {
+			if(listChanged.Count==0) {
+				return MakeChangedElsewhere(apiOperation,what);
+			}
+			ApiPreconditionFailedException apiPreconditionFailedException=ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,"changed_elsewhere","",
+				ApiPreconditionFailedException.GetUserMessage(what)+string.Concat(listChanged.Select(x => "\r\n- "+x)));
 			ApiLog.Write(apiPreconditionFailedException.ToLogLine());
 			return apiPreconditionFailedException;
 		}

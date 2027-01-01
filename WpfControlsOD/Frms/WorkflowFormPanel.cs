@@ -3,6 +3,7 @@
 // OpenPmsDentalBusiness.Api.Workflow; this only draws and reads.
 // SEAT-DATE-3: a ReferenceList setting of the settings catalog is the records' names with Edit..., which opens Edit Setting (as the other Setup windows
 // edit such a setting) through the catalog (WorkflowSettingsCatalog.EditReferenceList).
+// A colour of the settings catalog (docs/specs/api-practice-settings.md, section 3.1) is the same field as in Edit Setting (SettingColorBox).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -51,6 +52,8 @@ namespace OpenPmsDental {
 		public bool IsLoadAutomatic { get; set; }=true;
 		///<summary>How often the Alerts and Runs tabs refresh while open (the program's alert interval); zero: never by themselves.</summary>
 		public TimeSpan RefreshInterval { get; set; }
+		///<summary>How often Workflow Setup asks for a run that Run now started, until it has ended.</summary>
+		public TimeSpan RunFollowInterval { get; set; }=TimeSpan.FromSeconds(2);
 		///<summary>Whether the user has been inactive too long for a timed refresh (it would keep the API session alive, 3.7.1).</summary>
 		public Func<bool> FuncIsInactive { get; set; }=() => false;
 		///<summary>API-2b (3.7.1; owner, 2026-12-02): why the API cannot serve workflow and what to do (WorkflowEntry), "" when it can. The window then
@@ -118,6 +121,8 @@ namespace OpenPmsDental {
 		private readonly bool _isReadOnly;
 		private readonly WorkflowSettingsCatalog? _workflowSettingsCatalog;
 
+		///<summary>The user typed or picked something, in a field or in the window of a field's Edit....</summary>
+		public event EventHandler? Changed;
 		public WorkflowForm Form { get { return _workflowForm; } }
 		///<summary>The height the fields take (the panel scrolls beyond it).</summary>
 		public double HeightContent { get; private set; }
@@ -196,6 +201,7 @@ namespace OpenPmsDental {
 				panel.Items.Add(frameworkElement);
 				_dictControls[workflowField]=frameworkElement;
 				_dictInitial[workflowField]=GetState(workflowField);
+				RaiseChangedOf(frameworkElement);//from here on: what is filled in above is no change
 				y+=heightRow+UiGrid.ROW_GAP;
 			}
 			if(_workflowForm.IsTruncated) {
@@ -204,6 +210,31 @@ namespace OpenPmsDental {
 				y+=UiGrid.PITCH;
 			}
 			HeightContent=y+UiGrid.PAD-UiGrid.ROW_GAP;
+		}
+
+		///<summary>Changed for what the user does in the field. A field with Edit... raises it as its window closes with OK.</summary>
+		private void RaiseChangedOf(FrameworkElement frameworkElement) {
+			switch(frameworkElement) {
+				case CheckBox checkBox:
+					checkBox.Click+=(sender,e) => RaiseChanged();
+					break;
+				case ListBox listBox:
+					listBox.SelectionChangeCommitted+=(sender,e) => RaiseChanged();
+					break;
+				case ComboBox comboBox:
+					comboBox.SelectionTrulyChanged+=(sender,e) => RaiseChanged();
+					break;
+				case TextBox textBox:
+					textBox.TextChanged+=(sender,e) => RaiseChanged();
+					break;
+				case SettingColorBox settingColorBox:
+					settingColorBox.TextChanged+=(sender,e) => RaiseChanged();
+					break;
+			}
+		}
+
+		private void RaiseChanged() {
+			Changed?.Invoke(this,EventArgs.Empty);
 		}
 
 		private static double GetHeight(WorkflowField workflowField) {
@@ -258,6 +289,13 @@ namespace OpenPmsDental {
 						checkBox.ToolTip=workflowField.Description;
 					}
 					return checkBox;
+				}
+				case WorkflowFieldKind.Color: {
+					SettingColorBox settingColorBox=new SettingColorBox();
+					settingColorBox.TextDefault=_workflowSettingsCatalog?.GetDefaultText(workflowField)??"";
+					settingColorBox.Text=workflowField.Text;
+					settingColorBox.ReadOnly=!isEditable;
+					return settingColorBox;
 				}
 				case WorkflowFieldKind.Choices: {
 					ListBox listBox=new ListBox();
@@ -425,6 +463,7 @@ namespace OpenPmsDental {
 			workflowField.IsChanged=true;
 			Label labelSummary=_dictRowsLabels[workflowField];
 			labelSummary.Text=GetRowsSummary(workflowField,labelSummary.Width);
+			RaiseChanged();
 		}
 
 		///<summary>SEAT-DATE-3: a ReferenceList field's records by their names, as many as fit the label ("A, B and 3 more"), all of them in its tool
@@ -450,6 +489,7 @@ namespace OpenPmsDental {
 			});
 			if(isChanged) {
 				SetRecordsSummary(workflowField,_dictRowsLabels[workflowField]);
+				RaiseChanged();
 			}
 		}
 
@@ -465,6 +505,7 @@ namespace OpenPmsDental {
 			workflowField.ListRows=frmWorkflowRows.ListRows;
 			workflowField.IsChanged=true;
 			_dictRowsLabels[workflowField].Text=GetRowsSummary(workflowField,_dictRowsLabels[workflowField].Width);
+			RaiseChanged();
 		}
 
 		private void ShowHint(WorkflowField workflowField,bool isFocused) {
@@ -495,6 +536,8 @@ namespace OpenPmsDental {
 					return comboBox.SelectedIndex<0 ? "" : comboBox.Items.GetObjectAt(comboBox.SelectedIndex) as string??"";
 				case TextBox textBox:
 					return textBox.Text;
+				case SettingColorBox settingColorBox:
+					return settingColorBox.Text;
 			}
 			return "";
 		}

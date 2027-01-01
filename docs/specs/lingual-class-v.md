@@ -28,9 +28,9 @@ note reads `#19 L`, so nobody can tell a lingual Class V from a lingual filling.
   **5**, as today.
 - **Typing** in the surface box: B5, F5 and L5 are read as the surfaces they label; V still works. Canada: 5 is a facial Class V, as today, and
   L5 is now the lingual Class V (before, typed L5 meant L plus a facial Class V; that pair is shown, and can be typed, as 5L).
-- **The tooth chart** paints a lingual Class V as a band at the lingual gum line, at the height of V's facial band, on the 3D teeth. It shows in
-  the view from above (occlusal), on the tongue side; the front (facial) view cannot show a lingual surface. The simple 2D chart, which draws no
-  Class V today, draws none for L5 either.
+- **The tooth chart** paints a lingual Class V as a band at the lingual gum line, on the 3D teeth. It shows in the view from above (occlusal), on
+  the tongue side, on every tooth, upper and lower (section 5); the front (facial) view cannot show a lingual surface. The simple 2D chart, which
+  draws no Class V today, draws none for L5 either.
 
 ## 2. What is saved
 
@@ -66,18 +66,51 @@ Open Dental's tables are not changed (CLAUDE.md, "Fork schema changes compose wi
 - **The mark**: `ProcLingualClassVs` (`OpenPmsDentalBusiness/Data Interface/`) reads the marked procedures of a patient or of a list of
   procedures (one query each, joined to `procedurelog`), and sets or clears one procedure's row. Each list that shows a patient's procedures
   reads the patient's marks once and passes them to `SurfMarkLingualClassV`.
-- **The tooth chart**: `ToothGroupType.LV` is added at the end of the enumeration. `ToothGraphic` carves it when the tooth is made: the enamel
-  faces whose centre lies within the height of the tooth's V band and whose normal points away from it (the lingual side). On the lower first
-  premolars (#21, #28) the L surface itself reaches the gum line and those faces are L's: there the band is carved from L, and painting L
-  paints the band too, so L still paints the whole lingual surface. `SetSurfaceColors` paints LV for L5, and every place that paints the enamel
-  (crowns, pontics, bridges, dentures) paints LV with it, so a crown has no unpainted band. `ToothChartPaintProc` carries the marked surfaces from the progress-notes rows and from procedures.
+- **The tooth chart**: `ToothGroupType.LV` is added at the end of the enumeration. `ToothGraphic` cuts the band when the tooth is made: what faces
+  away from the tooth's V, from the gum line up to the height of section 5, over the middle 72% of the crown's width, and only on the lingual half
+  of the tooth. The model's faces are cut at the band's edges, so the edges are straight. What the band takes from the enamel is LV. What it takes
+  from L, and on front teeth and the lower first premolars from M and D, goes into groups of their own (LLV, MLV, DLV): L, M and D paint them as before, and L5 paints them
+  too, so neither leaves a hole in the other. Every place that paints the enamel (crowns, pontics, bridges, dentures) paints LV with it, so a crown
+  has no unpainted band. `ToothChartPaintProc` carries the marked surfaces from the progress-notes rows and from procedures.
 
 ## 4. Checks
 
 - `Tooth` display and parsing: V as B5, F5 and (Canada) 5; L5 both ways; mixed surfaces (`MOL5`, `VL`, `B5L5`); typed V still read.
 - The mark: saved, cleared, read for a patient and a list, ignored without L, not carried by a copy.
-- The tooth graphic: every permanent and primary tooth gets an LV group with faces on the lingual side; L5 paints LV and not L; a crown paints LV;
-  on #21 and #28 L paints LV too. The recorded import counts of `ModelTests` gain the group (one group more, the same faces).
+- The tooth graphic: every permanent and primary tooth gets the band on the lingual side, and it is seen from above (drawn as the chart turns the
+  tooth, with what lies in front hiding what lies behind); L5 paints the band and not L; what it shares with L, M or D is painted by both; a crown
+  paints all of it; the cut faces cover what the whole ones did. The recorded import counts of `ModelTests` have the cuts.
 - The fork step: creates the table, safe to run twice, matches `ProcLingualClassVTables`; `new-database.sql` regenerated; the schema verifier
   allows the table.
 - Gallery G-LINGUAL-V: Enter Treatment, Edit Procedure and the tooth chart, before and after, at 100% and 150%.
+
+## 5. Seen on upper teeth too (L5-SEEN, 2026-12-31)
+
+Staff: "L5 artwork on the toothchart, on upper teeth is not visible from the normal angle. Make the L5 artwork more obvious for both upper and
+lower teeth."
+
+**Why it was not seen.** The band was as high as V's, about 1.7 mm. An upper back tooth is widest on its lingual side 1.4 to 1.7 mm above the gum
+line, and the chart looks at it from above, tilted 20 degrees: the whole band lay under the bulge. Lower teeth are widest at the gum line, so a thin line of it
+showed there.
+
+**Now** the band ends at a height of its own for each tooth (`_dictLingualClassVHeights`), where up to 2 mm of it are seen from above, about 1 mm on small
+primary teeth. In mm from the gum line toward the chewing surface (a left tooth as the right one):
+
+| Tooth | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 25, 26 | 27 | 28 | 29 | 30 | 31 | 32 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Height | 4.7 | 5.2 | 5.6 | 6.0 | 6.0 | 4.6 | 3.6 | 4.1 | 3.8 | 4.5 | 4.2 | 5.0 | 4.6 | 4.4 | 4.2 |
+
+| Tooth | A | B | C | D | E | P, Q | R | S | T |
+|---|---|---|---|---|---|---|---|---|---|
+| Height | 4.4 | 4.1 | 3.5 | 2.4 | 2.6 | 2.1 | 2.5 | 3.9 | 3.6 |
+
+**L on the lower premolars** (#20, 21, 28, 29; L-BAR). The models draw their L as a band at the gum line, which is what L5 looks like. `ToothGraphic.ReshapeLowerPremolarL` draws it
+as an upright bar on the lingual cusp, as L is on the other back teeth: 42% of the crown's width, up to the cusp; what was L at its sides is enamel. So L is a bar and L5 a band on every back
+tooth. Open Dental draws these four teeth otherwise; the program differs on purpose
+([owner, 2026-12-31](../decisions/owner-questions.md#l5-seen-on-every-tooth-and-l-on-the-lower-premolars-2026-12-31)). Two other ways were drawn and not taken: an L5 lower than L (only the height
+told them apart), and an L5 narrower than L (it looked like L on the molars).
+
+**Not chosen:** a dashed mark in the facial view (it reads as another treatment, and lies over B5), and an arc with a white rim at the crown's edge (it covers the edge
+and looks like a label).
+
+A program that draws its chart by these rules takes the heights, the width and the shared groups of section 3 from here.

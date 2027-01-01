@@ -7,6 +7,9 @@ using System.Collections.Generic;
 
 namespace OpenPmsDental {
 	public partial class FormChooseDatabase : FormODBase {
+		///<summary>Closing it ends the program.</summary>
+		protected override bool IsKeptWithoutAnswer => true;
+
 		///<summary></summary>
 		public ChooseDatabaseInfo ChooseDatabaseInfo_;
 

@@ -12,11 +12,14 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using System.Diagnostics;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.PreferencesArea;
 
 namespace OpenPmsDental {
 	public partial class UserControlFamilyInsurance:UserControl,IPrefsPage {
 
 		#region Fields - Private
+		///<summary>The user wants the COB rule in every plan too, once the preferences are saved.</summary>
+		private bool _isCobRuleForAll;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -95,9 +98,7 @@ namespace OpenPmsDental {
 		}
 
 		private void comboCobRule_SelectionChangeCommitted(object sender,EventArgs e) {
-			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to change the COB rule for all existing insurance plans?")) {
-				InsuranceL.TrySave(() => InsPlans.UpdateCobRuleForAll((EnumCobRule)comboCobRule.SelectedIndex));
-			}
+			_isCobRuleForAll=MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to change the COB rule for all existing insurance plans? They are changed when you click Save.");
 		}
 		#endregion Methods - Event Handlers
 
@@ -149,6 +150,23 @@ namespace OpenPmsDental {
 			}
 			WritePrefs();
 			return true;
+		}
+
+		///<summary>What the user wanted for the existing plans. Called when every page is saved and it is known whose value stays where another computer changed one too.</summary>
+		public void ChangeExisting() {
+			if(!_isCobRuleForAll) {
+				return;
+			}
+			EnumCobRule enumCobRule=(EnumCobRule)comboCobRule.SelectedIndex;
+			PreferenceSave.AfterSaved(() => {//the OpenPMS API can still refuse the Save
+				if(PrefC.GetInt(PrefName.InsDefaultCobRule)!=(int)enumCobRule) {
+					MsgBox.Show(this,"The setting of another computer stays, so the COB rule of the existing insurance plans was not changed.");
+					return;
+				}
+				if(!InsuranceL.TrySave(() => InsPlans.UpdateCobRuleForAll(enumCobRule))) {
+					MsgBox.Show(this,"The preferences are saved. The COB rule of the existing insurance plans was not changed.");
+				}
+			});
 		}
 
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>

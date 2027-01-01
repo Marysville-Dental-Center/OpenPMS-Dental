@@ -11,6 +11,9 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public class FormModuleWindow:FormODBase {
+		///<summary>It holds a module, which goes back into the main window.</summary>
+		protected override bool IsKeptWithoutAnswer => true;
+
 		///<summary>The module this window holds.</summary>
 		public EnumModuleType ModuleType { get; }
 		///<summary>The user closed the window (its X, Alt+F4): the main window puts the module back and then closes the window itself.</summary>

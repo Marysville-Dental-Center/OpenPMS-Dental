@@ -1,5 +1,5 @@
 // READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 9): the treatment credits of an older payment plan read through the OpenPMS API: what is left on the patient's procedures, in one answer for both
-// settings of "Show implicitly paid off procedures". Off in this build, where the database is read.
+// settings of "Show implicitly paid off procedures". With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

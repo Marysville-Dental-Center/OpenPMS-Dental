@@ -22,6 +22,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>FK to Clinic.ClinicNum.</summary>
 		public long ClinicNum;
 
+		///<summary>False for a user's own password for a program link, which the OpenPMS API stores and never answers: ValueString is empty then, and whether a password is entered is not known here.</summary>
+		public bool IsValueTold() {
+			return !Api.Rows.ApiLeftOut.IsNotKnown(this,nameof(ValueString));
+		}
+
 		///<summary></summary>
 		public UserOdPref Clone() {
 			return (UserOdPref)this.MemberwiseClone();

@@ -504,11 +504,6 @@ userod	UserNumCEMT	OpenPmsDentalBusiness/Data Interface/Userods.cs Insert	userNu
 webforms_log	DateTStamp	insert	database
 webschedrecall	DateTimeEntry	insert	now
 webschedrecall	MessageType	class	-1
-wikipage	DateTimeSaved	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	MiscData.GetNowDateTime()
-wikipage	DateTimeSaved	insert	now
-wikipage	IsDraft	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	false
-wikipage	IsDraft	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAsDraft	true
-wikipage	PageContentPlainText	OpenPmsDentalBusiness/Data Interface/WikiPages.cs InsertAndArchive	MarkupEdit.ConvertToPlainText(wikiPage.PageContent)
 xwebresponse	CCSource	class	2
 xwebresponse	DateTEntry	insert	now
 xwebresponse	XWebResponseCode	class	Approval

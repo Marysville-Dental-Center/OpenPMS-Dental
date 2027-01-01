@@ -72,8 +72,8 @@ namespace OpenPmsDentalBusiness.FileIO {
 
 		///<summary>Creates the specified directory.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might create the folder '\\server\OpenDentImages\wiki\'.
-		///folder can also be set to a relative path like 'wiki\lists\images' which creates '\\server\OpenDentImages\wiki\lists\images'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might create the folder '\\server\OpenDentImages\EmailImages\'.
+		///folder can also be set to a relative path like 'EmailImages\lists\images' which creates '\\server\OpenDentImages\EmailImages\lists\images'.</summary>
 		public static void CreateDirectoryRelative(string folder) {
 			if(CloudStorage.IsCloudStorage) {
 				return;//There is no need to create directories in cloud mode.  Folders automatically get created when creating files.
@@ -125,8 +125,8 @@ namespace OpenPmsDentalBusiness.FileIO {
 
 		///<summary>Writes or uploads the text to the specified file name.  Sychronous for cloud storage.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might create a file within the folder '\\server\OpenDentImages\wiki\[fileName]'.
-		///folder can be set to a relative path like 'wiki\lists\images' which creates '\\server\OpenDentImages\wiki\lists\images\[fileName]'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might create a file within the folder '\\server\OpenDentImages\EmailImages\[fileName]'.
+		///folder can be set to a relative path like 'EmailImages\lists\images' which creates '\\server\OpenDentImages\EmailImages\lists\images\[fileName]'.</summary>
 		public static void WriteAllTextRelative(string folder,string fileName,string contents) {
 			WriteAllText(CombinePaths(GetPreferredAtoZpath(),folder,fileName),contents);
 		}
@@ -153,8 +153,8 @@ namespace OpenPmsDentalBusiness.FileIO {
 
 		///<summary>Gets a list of the files in the specified directory.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might return files within the folder '\\server\OpenDentImages\wiki\'.
-		///folder can also be set to a relative path like 'wiki\lists\images' which searches '\\server\OpenDentImages\wiki\lists\images'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might return files within the folder '\\server\OpenDentImages\EmailImages\'.
+		///folder can also be set to a relative path like 'EmailImages\lists\images' which searches '\\server\OpenDentImages\EmailImages\lists\images'.</summary>
 		public static List<string> GetFilesInDirectoryRelative(string folder) {
 			return GetFilesInDirectory(CombinePaths(GetPreferredAtoZpath(),folder));
 		}
@@ -180,8 +180,8 @@ namespace OpenPmsDentalBusiness.FileIO {
 
 		///<summary>Returns true if the file exists.  Sychronous for cloud storage. Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might create the folder '\\server\OpenDentImages\wiki\'.
-		///folder can also be set to a relative path like 'wiki\lists\images' which creates '\\server\OpenDentImages\wiki\lists\images'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might create the folder '\\server\OpenDentImages\EmailImages\'.
+		///folder can also be set to a relative path like 'EmailImages\lists\images' which creates '\\server\OpenDentImages\EmailImages\lists\images'.</summary>
 		public static bool ExistsRelative(string folder,string fileName) {
 			return Exists(CombinePaths(GetPreferredAtoZpath(),folder,fileName));
 		}
@@ -258,8 +258,8 @@ namespace OpenPmsDentalBusiness.FileIO {
 
 		///<summary>Returns true if the directory exists.  Sychronous for cloud storage.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might search for the folder '\\server\OpenDentImages\wiki\'.
-		///folder can also be set to a relative path like 'wiki\lists\images' which searches for '\\server\OpenDentImages\wiki\lists\images'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might search for the folder '\\server\OpenDentImages\EmailImages\'.
+		///folder can also be set to a relative path like 'EmailImages\lists\images' which searches for '\\server\OpenDentImages\EmailImages\lists\images'.</summary>
 		public static bool DirectoryExistsRelative(string folder) {
 			return DirectoryExists(CombinePaths(GetPreferredAtoZpath(),folder));
 		}

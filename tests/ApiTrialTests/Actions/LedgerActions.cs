@@ -190,6 +190,26 @@ namespace ApiTrialTests.Actions {
 				SelectLines(control,"PayNum",x.Keys["payment"]);
 				ClickMenu(control,"menuItemAddRefund");
 			})) { Permission=EnumPermType.PaymentCreate },
+			new TrialAction("A payment is refunded whose splits have the dates of their procedures",x => {
+				ArrangePaid(x);
+				DataCore.NonQ("UPDATE paysplit SET ProcDate=CURDATE()-INTERVAL 10 DAY WHERE PayNum="+POut.Long(x.Keys["payment"]));
+			},x => InAccount(x,x.Keys["patient"],control => {
+				x.Windows[nameof(FormPayment)]=form => Press(form,"butSave_Click");
+				SelectLines(control,"PayNum",x.Keys["payment"]);
+				ClickMenu(control,"menuItemAddRefund");
+			})) { Permission=EnumPermType.PaymentCreate },
+			//No card company is asked: what the program notes of its answer is made up, as the terminal's program would give it
+			new TrialAction("A card payment is voided whose splits have the dates of their procedures",x => {
+				ArrangePaid(x);
+				DataCore.NonQ("UPDATE paysplit SET ProcDate=CURDATE()-INTERVAL 10 DAY WHERE PayNum="+POut.Long(x.Keys["payment"]));
+				DataCore.NonQ("UPDATE payment SET PaymentSource="+POut.Enum(CreditCardSource.XServer)+",PayNote='XCTRANSACTIONID=15042616' WHERE PayNum="+POut.Long(x.Keys["payment"]));
+			},x => EditPayment(x,x.Keys["payment"],form => {
+				Payment payment=Get<Payment>(form,"_payment").Clone();
+				double amount=payment.PayAmt=Payments.GetPayment(payment.PayNum).PayAmt;//while the window is open its own has none
+				Press(form,"StartCard",OpenPmsDentalBusiness.Api.Ledger.CardKinds.Void,CreditCardSource.XServer,(decimal)amount,"",null,"15042616",null,null,false,false);
+				Press(form,"InsertVoidPayment",payment,Get<List<PaySplit>>(form,"_listPaySplits"),"","RESULT=SUCCESS\r\nTYPE=Void\r\nXCTRANSACTIONID=15042616\r\nAPPROVEDAMOUNT="
+					+amount.ToStringNetFx("F2"),CreditCardSource.XServer,0d);
+			},"")) { Permission=EnumPermType.PaymentCreate },
 			new TrialAction("A refund is given up",ArrangePaid,x => InAccount(x,x.Keys["patient"],control => {
 				x.Windows[nameof(FormPayment)]=form => { };
 				SelectLines(control,"PayNum",x.Keys["payment"]);
@@ -383,7 +403,7 @@ namespace ApiTrialTests.Actions {
 
 		#region Clicks
 		///<summary>The Account module's Adjustment button, with no procedure marked or with one.</summary>
-		private static void AddAdjustment(TrialContext trialContext,long procNum,Action<Form> action) {
+		public static void AddAdjustment(TrialContext trialContext,long procNum,Action<Form> action,string close="butSave_Click") {
 			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
 			if(procNum!=0 && !Security.IsAuthorized(EnumPermType.ProcCompleteAddAdj,Procedures.GetDateForPermCheck(Procedures.GetOneProc(procNum,false)))) {//as the account does for the procedure that is selected
 				return;
@@ -391,12 +411,12 @@ namespace ApiTrialTests.Actions {
 			Adjustment adjustment=new Adjustment { DateEntry=DateTime.Today,AdjDate=DateTime.Today,ProcDate=DateTime.Today,ProvNum=patient.PriProv,PatNum=patient.PatNum,ClinicNum=patient.ClinicNum,
 				ProcNum=procNum };
 			using FormAdjust formAdjust=new FormAdjust(patient,adjustment) { IsNew=true };
-			Show(trialContext,formAdjust,action);
+			Show(trialContext,formAdjust,action,close);
 			trialContext.SayKey("The new adjustment","adjustment",adjustment.AdjNum);
 			CheckSums(trialContext,patient.PatNum);
 		}
 
-		private static void EditAdjustment(TrialContext trialContext,Action<Form> action,string close="butSave_Click") {
+		public static void EditAdjustment(TrialContext trialContext,Action<Form> action,string close="butSave_Click") {
 			Adjustment adjustment=Adjustments.GetOne(trialContext.Keys["adjustment"]);
 			using FormAdjust formAdjust=new FormAdjust(Patients.GetPat(adjustment.PatNum),adjustment);
 			Show(trialContext,formAdjust,action,close);

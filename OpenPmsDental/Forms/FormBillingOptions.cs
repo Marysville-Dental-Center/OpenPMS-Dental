@@ -56,6 +56,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormBillingOptions_Load(object sender, System.EventArgs e) {
+			//Stopped half-way, no filter was set, and Create would make the statements of everybody.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textLastStatement.Text=DateTime.Today.AddMonths(-1).ToShortDateString();
 			checkUseClinicDefaults.Visible=false;
 			if(PrefC.HasClinicsEnabled) {
@@ -300,7 +307,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butSaveDefault_Click(object sender,System.EventArgs e) {
-			if(!textExcludeLessThan.IsValid() || !textLastStatement.IsValid()) {
+			if(!textExcludeLessThan.IsValid() || !textLastStatement.IsValid() || !textDaysInsPendingExclude.IsValid()) {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
@@ -617,6 +624,7 @@ namespace OpenPmsDental{
 			}
 			if(!textExcludeLessThan.IsValid()
 				|| !textLastStatement.IsValid()
+				|| !textDaysInsPendingExclude.IsValid()
 				|| !textDateStart.IsValid()
 				|| !textDateEnd.IsValid())
 			{

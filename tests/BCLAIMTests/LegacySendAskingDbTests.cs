@@ -170,7 +170,6 @@ namespace BCLAIMTests {
 
 		public static IEnumerable<object[]> GetConnections() {
 			yield return new object[] { EclaimsCommBridge.None,ElectronicClaimFormat.x837D_5010_dental,"FileWritten" };
-			yield return new object[] { EclaimsCommBridge.None,ElectronicClaimFormat.x837D_4010,"FileWritten" };
 			yield return new object[] { EclaimsCommBridge.PostnTrack,ElectronicClaimFormat.x837D_5010_dental,"FileWritten" };
 			yield return new object[] { EclaimsCommBridge.NHS,ElectronicClaimFormat.x837D_5010_dental,"FileWritten" };
 			yield return new object[] { EclaimsCommBridge.Renaissance,ElectronicClaimFormat.Renaissance,"FileWritten" };
@@ -251,7 +250,7 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void AFeeThatDiffers_IsNotWritten_WithTheSettingOff() {
 			ApiClaims.FuncIsSendingTheApisOverride=() => true;
-			foreach(ElectronicClaimFormat electronicClaimFormat in new[] { ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837D_4010 }) {
+			foreach(ElectronicClaimFormat electronicClaimFormat in new[] { ElectronicClaimFormat.x837D_5010_dental }) {
 				Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect,electronicClaimFormat);
 				Claim claim=InsertClaim(feeOff:12.5);
 				string fee=(claim.ClaimFee-12.5).ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
@@ -266,6 +265,24 @@ namespace BCLAIMTests {
 		#endregion Every connection, the same bytes
 
 		#region What does not go
+		///<summary>A connection that is still set to 4010: refused by its name before a number is taken or the API is asked, whoever keeps the claims; Insurance Claims says it before anybody selects one.</summary>
+		[TestMethod]
+		public void AConnectionOf4010_IsRefusedByItsName_AndNothingIsWritten() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.None,ElectronicClaimFormat.x837D_4010);
+			Claim claim=InsertClaim();
+			WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouse,null,claim)));
+			Assert.AreEqual(0,_api.ListSends.Count);
+			Assert.IsFalse(Send(clearinghouse,null,claim));
+			Assert.AreEqual(2,_listShown.Count(x => x.Contains(ClaimFormat4010.GetText(clearinghouse))),string.Join("|",_listShown));
+			StringAssert.Contains(ClaimFormat4010.GetText(clearinghouse),clearinghouse.Description.Trim());
+			Assert.AreEqual("W",Claims.GetClaim(claim.ClaimNum).ClaimStatus);
+			Assert.AreEqual(0,Etranss.GetAllForOneClaim(claim.ClaimNum).Count);
+			Assert.AreEqual(0,Directory.GetFiles(_kit.ExportPath).Length);
+			Assert.AreEqual(ClaimFormat4010.GetText(clearinghouse),ClaimFormat4010.GetMissingInfo(clearinghouse,"(validated when selected)"));
+			clearinghouse.Eformat=ElectronicClaimFormat.x837D_5010_dental;
+			Assert.AreEqual("(validated when selected)",ClaimFormat4010.GetMissingInfo(clearinghouse,"(validated when selected)"));
+		}
+
 		[TestMethod]
 		public void ARefusal_ALostAnswer_AndAnUnreachableVendor_AreTold_AndWriteNothing() {
 			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect);
@@ -706,13 +723,14 @@ namespace BCLAIMTests {
 		#endregion Requests
 
 		#region The two rows
-		///<summary>Nothing changes at any practice until the second row is there: with the setting on the API is not even looked for. With it, nothing is written directly any more.</summary>
+		///<summary>Without the second row, a database of an earlier version: with the setting on the API is not even looked for. With it, nothing is written directly any more.</summary>
 		[TestMethod]
 		public void TheRows_DecideWhoseTheAreaIs_AndWhoSends() {
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncIsSendingTheApisOverride=null;
 			string? legacyOld=ForkSettings.GetCachedOrDefault(ClaimsLegacySetting.KEY_LEGACY,null);
-			Assert.IsNull(ForkSettings.GetCachedOrDefault(ClaimsLegacySetting.KEY_SENDING_ONLY,null),"No schema step of this release adds it (slice LS-8).");
+			string? sendingOnlyOld=ForkSettings.GetCachedOrDefault(ClaimsLegacySetting.KEY_SENDING_ONLY,null);
+			Assert.AreEqual("1",sendingOnlyOld,"Fork step 2026123001 writes it (slice LS-8).");
 			try {
 				foreach(string? sendingOnly in new string?[] { null,"0","","x" }) {
 					foreach(string? legacy in new string?[] { null,"1","" }) {
@@ -745,7 +763,7 @@ namespace BCLAIMTests {
 				Assert.AreEqual("",ClaimsLegacySetting.GetCanadaRefusal(ClaimsLegacySetting.GetOwner(),"en-CA"));
 			}
 			finally {
-				SetRow(ClaimsLegacySetting.KEY_SENDING_ONLY,null);
+				SetRow(ClaimsLegacySetting.KEY_SENDING_ONLY,sendingOnlyOld);
 				SetRow(ClaimsLegacySetting.KEY_LEGACY,legacyOld);
 			}
 		}

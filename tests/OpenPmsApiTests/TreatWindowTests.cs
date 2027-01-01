@@ -178,6 +178,117 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		private static void SetOnPlan(JsonObject jsonObject,long treatPlanNum,long procNum,bool isOnPlan) {
+			JsonObject jsonObjectProcedure=jsonObject["Procedures"]!.AsArray().Select(x => x!.AsObject()).Single(x => (long)x["ProcNum"]! ==procNum);
+			List<long> listTreatPlanNums=jsonObjectProcedure["TreatPlanNums"]!.AsArray().Select(x => (long)x!).Where(x => x!=treatPlanNum).ToList();
+			if(isOnPlan) {
+				listTreatPlanNums.Add(treatPlanNum);
+			}
+			jsonObjectProcedure["TreatPlanNums"]=new JsonArray(listTreatPlanNums.Select(x => (JsonNode)JsonValue.Create(x)).ToArray());
+		}
+
+		private static List<long> GetProcNums(FormTreatPlanCurEdit form,string grid) {
+			return WindowRig.Get<GridOD>(form,grid).GetTags<Procedure>().Select(x => x.ProcNum).ToList();
+		}
+
+		///<summary>As staff move it with the arrow between the lists.</summary>
+		private static void Move(FormTreatPlanCurEdit form,string grid,string button,long procNum) {
+			GridOD gridOD=WindowRig.Get<GridOD>(form,grid);
+			gridOD.SetAll(false);
+			gridOD.SetSelected(GetProcNums(form,grid).IndexOf(procNum),true);
+			WindowRig.Call(form,button);
+		}
+
+		private static string GetSent(JsonObject body) {
+			return string.Join(",",body["ProcNums"]!.AsArray().Select(x => (long)x!).OrderBy(x => x));
+		}
+
+		///<summary>While the plan is open here a colleague puts a procedure on it and takes one off; the user puts another one on. All three are so afterwards. The colleague's came off, and the other one on again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACurrentPlan_KeepsWhatAColleaguePutOnIt_AndLeavesOffWhatTheyTookOff() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				long treatPlanNum=_treatDb.TreatPlanNumInactive;
+				JsonObject jsonObject=GetEditAnswer(_treatDb.Tina.PatNum,treatPlanNum);
+				moduleRig.Practice!.FuncGetEdit=(_,__) => jsonObject;
+				moduleRig.SwitchSavesOn();
+				moduleRig.Kit!.Lists.Serve(ApiOperations.SaveTreatPlanEdit,call => jsonObject["TreatPlan"]!.DeepClone(),_ => null!);
+				using FormTreatPlanCurEdit form=OpenCurrent(TreatPlans.GetOne(treatPlanNum));
+				WaitCurrent(moduleRig,form);
+				List<long> listOnPlan=GetProcNums(form,"gridTP");
+				List<long> listOthers=GetProcNums(form,"gridAll");
+				Assert.AreEqual(2,listOnPlan.Count);
+				SetOnPlan(jsonObject,treatPlanNum,listOthers[0],isOnPlan:true);
+				SetOnPlan(jsonObject,treatPlanNum,listOnPlan[0],isOnPlan:false);
+				Move(form,"gridAll","butLeft_Click",listOthers[1]);
+				moduleRig.TakeCalls();
+				WindowRig.Call(form,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,form.DialogResult);
+				Assert.AreEqual(string.Join(",",new[] { listOnPlan[1],listOthers[0],listOthers[1] }.OrderBy(x => x)),GetSent(moduleRig.Kit.GetBody()));
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>No answer came, though the plan was saved: pressed again, the same request goes with the same key, and nothing is read before. Changed since, what this window had changed itself is not taken for a
+		///colleague's.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACurrentPlan_AfterASaveWithoutAnAnswer_SendsTheSameAgain_AndKnowsItsOwnChanges() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				long treatPlanNum=_treatDb.TreatPlanNumInactive;
+				JsonObject jsonObject=GetEditAnswer(_treatDb.Tina.PatNum,treatPlanNum);
+				moduleRig.Practice!.FuncGetEdit=(_,__) => jsonObject;
+				moduleRig.SwitchSavesOn();
+				moduleRig.Kit!.Lists.Serve(ApiOperations.SaveTreatPlanEdit,call => {
+					List<long> listProcNums=call.Body["ProcNums"]!.AsArray().Select(x => (long)x!).ToList();
+					foreach(long procNum in jsonObject["Procedures"]!.AsArray().Select(x => (long)x!["ProcNum"]!).ToList()) {
+						SetOnPlan(jsonObject,treatPlanNum,procNum,listProcNums.Contains(procNum));
+					}
+					if(call.Body["Note"]!=null) {
+						jsonObject["TreatPlan"]!["Note"]=call.Body["Note"]!.DeepClone();
+					}
+					return jsonObject["TreatPlan"]!.DeepClone();
+				},_ => null!);
+				foreach(bool isChangedSince in new[] { false,true }) {
+					using FormTreatPlanCurEdit form=OpenCurrent(TreatPlans.GetOne(treatPlanNum));
+					WaitCurrent(moduleRig,form);
+					List<long> listOnPlan=GetProcNums(form,"gridTP");
+					long procNumAdded=GetProcNums(form,"gridAll")[0];
+					Move(form,"gridTP","butRight_Click",listOnPlan[0]);
+					Move(form,"gridAll","butLeft_Click",procNumAdded);
+					WindowRig.Get<Control>(form,"textNote").Text="Typed "+isChangedSince;
+					moduleRig.TakeCalls();
+					moduleRig.Kit.Lists.CountAnswersToLose=10;//also those of the transport's own retries
+					WindowRig.Call(form,"butSave_Click");
+					moduleRig.Kit.Lists.CountAnswersToLose=0;
+					Assert.AreEqual(DialogResult.None,form.DialogResult);
+					string sent=GetSent(moduleRig.Kit.GetBody());
+					string key=moduleRig.Kit.Server.GetRequests().Last().GetHeader("Idempotency-Key");
+					moduleRig.TakeCalls();
+					if(isChangedSince) {//both back as they were
+						Move(form,"gridAll","butLeft_Click",listOnPlan[0]);
+						Move(form,"gridTP","butRight_Click",procNumAdded);
+						WindowRig.Get<Control>(form,"textNote").Text="And more";
+					}
+					WindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult);
+					List<RecordedRequest> listRequests=moduleRig.Kit.Server.GetRequests().ToList();
+					if(isChangedSince) {
+						Assert.AreEqual("GET, POST",string.Join(", ",listRequests.Select(x => x.Method)));
+						Assert.AreEqual(string.Join(",",listOnPlan.OrderBy(x => x)),GetSent(moduleRig.Kit.GetBody()));
+						Assert.AreEqual("And more",(string?)moduleRig.Kit.GetBody()["Note"],"The note stored is this window's own, not a colleague's.");
+						continue;
+					}
+					Assert.AreEqual("POST",string.Join(", ",listRequests.Select(x => x.Method)));
+					Assert.AreEqual(sent,GetSent(moduleRig.Kit.GetBody()));
+					Assert.AreEqual(key,listRequests[0].GetHeader("Idempotency-Key"));
+				}
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>A colleague changed the note since: nothing is saved, and the window stays with what was typed.</summary>
 		[TestMethod]
 		[Timeout(180000)]

@@ -13,6 +13,7 @@ using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -89,6 +90,66 @@ namespace OpenPmsApi.Tests {
 				module.IsHoldingCommands=false;
 				form.Controls.Remove(module);
 				Assert.IsFalse(HeldCommands.IsHeld(module.Grid));
+			});
+		}
+
+		///<summary>The main window's choice of a patient fails: with the number of the one and the title of the other, the next note or payment would go into the wrong chart.</summary>
+		[TestMethod]
+		[DataRow(0)]//no answer
+		[DataRow(403)]
+		[DataRow(404)]
+		public void APatientWhoCannotBeShown_LeavesNobodyChosen_AndSaysSo(int status) {
+			(long patNumCur,long patNumTitle)=(7,5);
+			int countNobody=0;
+			void Nobody() {
+				countNobody++;
+				(patNumCur,patNumTitle)=(0,0);
+			}
+			void Show(Action action) => PatientChoice.Show(action,() => patNumCur!=patNumTitle,Nobody);
+			ApiException apiExceptionThrown=status==0 ? new ApiUnavailableException("getPatient","Not there.") : new ApiException("getPatient",status,"refused","r1","Not there.");
+			//One in the other, as the module's refresh in the choice.
+			Exception exception=Assert.Throws<ApiException>(() => Show(() => Show(() => throw apiExceptionThrown)));
+			Assert.AreEqual((0L,0L,1),(patNumCur,patNumTitle,countNobody));
+			Assert.AreEqual("The patient could not be opened, so no patient is selected now.\r\nNot there.",exception.Message);
+			Assert.AreEqual((status,apiExceptionThrown.GetType()),(((ApiException)exception).Status,exception.GetType()),"What asks for the kind of the failure finds the same.");
+			//A fault of the program is no other case.
+			(patNumCur,patNumTitle)=(7,5);
+			Assert.ThrowsExactly<InvalidOperationException>(() => Show(() => throw new InvalidOperationException()));
+			Assert.AreEqual((0L,0L,2),(patNumCur,patNumTitle,countNobody));
+			//The patient who is shown is read again: they stay.
+			(patNumCur,patNumTitle)=(5,5);
+			Assert.AreSame(apiExceptionThrown,Assert.Throws<ApiException>(() => Show(() => throw apiExceptionThrown)));
+			Assert.AreEqual((5L,5L,2),(patNumCur,patNumTitle,countNobody));
+		}
+
+		///<summary>The keys that a user who types on presses while the next patient is on the way: Tab reaches no button of the patient before, and a letter presses none.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatIsTypedMeanwhile_ReachesNoButton() {
+			WindowRig.Run(() => {
+				using Form form=new Form { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,ClientSize=new Size(400,300) };
+				using Module module=new Module { Dock=DockStyle.Fill };
+				System.Windows.Forms.Button button=new System.Windows.Forms.Button { Text="&Down",Bounds=new Rectangle(0,275,100,20) };
+				button.Click+=(sender,e) => module.ListRaised.Add("button Down");
+				module.Controls.Add(button);
+				form.Controls.Add(module);
+				form.Show();
+				module.ActiveControl=module.Box;
+				bool Send(string method,object arg) => (bool)typeof(ScreenNoticePanel).GetMethod(method,FLAGS|BindingFlags.DeclaredOnly)!.Invoke(module.Notice,new[] { arg })!;
+				//Another question about the same patient: the keyboard is not taken.
+				module.Notice.SetNotice(ScreenLoadNoticeKind.Waiting,"");
+				Send("ProcessDialogChar",'d');
+				Assert.AreEqual("button Down",string.Join(", ",module.ListRaised),"As in any window.");
+				module.ListRaised.Clear();
+				module.Notice.SetNotice(ScreenLoadNoticeKind.None,"");
+				module.IsHoldingCommands=true;
+				module.Notice.SetNotice(ScreenLoadNoticeKind.Waiting,"");
+				Control? controlActive=module.ActiveControl;
+				Assert.IsTrue(Send("ProcessDialogChar",'d'));
+				Assert.IsTrue(Send("ProcessDialogKey",Keys.Tab));
+				Assert.IsTrue(Send("ProcessDialogKey",Keys.Tab|Keys.Shift));
+				Assert.AreSame(controlActive,module.ActiveControl);
+				Assert.AreEqual("",string.Join(", ",module.ListRaised));
 			});
 		}
 

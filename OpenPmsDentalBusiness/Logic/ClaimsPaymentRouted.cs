@@ -421,9 +421,11 @@ namespace OpenPmsDentalBusiness {
 				InsPayPlanNum=eraClaimPayRouted.InsPayPlanNum>0 ? eraClaimPayRouted.InsPayPlanNum : (long?)null,
 				IncludeWriteOffPercCoPay=isIncludeWriteOffPercCoPay,
 			};
-			//Those that are paid with it: a procedure that the ERA leaves open stays as it is, and the rows of a supplemental transfer are taken away after the payment.
+			//Those that are paid with it: a procedure that the ERA leaves open stays as it is, and the rows of a supplemental transfer are taken away after the payment. A row that the API has shown (MakeClaimProcShown) doesn't
+			//say that it is a transfer's, so none is looked for that was a supplemental payment before.
+			bool IsPaidBefore(ClaimProc claimProc) => claimProc.IsTransfer || (claimProc.ClaimProcNum>0 && claimProc.Status==ClaimProcStatus.Supplemental);
 			ClaimPaymentEntry claimPaymentEntryPaid=new ClaimPaymentEntry { Mode=receiveEraClaimRequest.Payment.Mode,
-				Procedures=receiveEraClaimRequest.Payment.Procedures!.Where((x,i) => listClaimProcs[i].Status!=ClaimProcStatus.NotReceived && !listClaimProcs[i].IsTransfer).ToList() };
+				Procedures=receiveEraClaimRequest.Payment.Procedures!.Where((x,i) => listClaimProcs[i].Status!=ClaimProcStatus.NotReceived && !IsPaidBefore(listClaimProcs[i])).ToList() };
 			try {
 				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(() =>
 					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved,
@@ -440,7 +442,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>For IsEntryThere: the rows of the claim before the first try. Only for an ERA that makes new rows (a supplemental payment, a total row), and read now when the window was opened on what the OpenPMS
-		///API answered, which has not all of them.</summary>
+		///API answered, which has not all of them. Throws when they can't be read now: without them an older payment of the same amount would be taken for this one after a lost answer.</summary>
 		private static IReadOnlyCollection<long>? GetNumsBefore(EraClaimPayRouted eraClaimPayRouted,ClaimPaymentEntry claimPaymentEntry) {
 			if(eraClaimPayRouted.ClaimProcNumsBefore!=null || claimPaymentEntry.Procedures!.All(x => x.ClaimProcNum>0) || !Api.ClaimsArea.InsurancePaymentReads.IsOn()) {
 				return eraClaimPayRouted.ClaimProcNumsBefore;
@@ -448,7 +450,10 @@ namespace OpenPmsDentalBusiness {
 			try {
 				return ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum).ConvertAll(x => x.ClaimProcNum);
 			}
-			catch(ApiException ex) {
+			catch(ApiException ex) when(Api.Ledger.MoneySaves.IsNotReadNow(ex)) {
+				throw Api.Ledger.MoneySaves.MakeNotReadBefore(ex);
+			}
+			catch(ApiException ex) {//it may not be read at all: then neither can it be looked up afterwards (CheckStillThere)
 				ApiLog.Write("CLAIMS-MOVE: the rows of claim "+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not read before an ERA's payment: "+ex.ToLogLine());
 				return null;
 			}

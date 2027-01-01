@@ -52,7 +52,7 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>No answer, or the sign-in has ended. A refusal, or an answer that cannot be used, is said as ever.</summary>
-		private static bool IsApiAway(OpenPmsDentalBusiness.Api.ApiException apiException) {
+		internal static bool IsApiAway(OpenPmsDentalBusiness.Api.ApiException apiException) {
 			return apiException.Status==0 || apiException.Status>=500 || apiException.Status==401;
 		}
 
@@ -81,6 +81,16 @@ namespace OpenPmsDental{
 			ValidEventArgs e=new ValidEventArgs(DateTime.MinValue,new[] { InvalidType.AllLocal },true,0);
 			Raise(e);
 			//FormOpenDental.S_DataValid_BecomeInvalid();
+		}
+
+		///<summary>As SetInvalid, after a save that was refused part-way: what it had stored before is told. The refusal is said already, so a list that cannot be read again now goes to the log alone.</summary>
+		public static void SetInvalidAfterRefusal(params InvalidType[] arrayITypes) {
+			try {
+				SetInvalid(arrayITypes);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Lists were not read again after a refused save ("+string.Join(", ",arrayITypes)+"): "+ex.ToLogLine());
+			}
 		}
 
 		///<summary>MA-ROUTE-2: refreshes these types on this computer alone: what changed was saved through the OpenPMS API, which signals the others.

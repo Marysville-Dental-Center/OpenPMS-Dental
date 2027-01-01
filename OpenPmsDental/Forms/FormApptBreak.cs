@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 	public partial class FormApptBreak:FormODBase {
 		public ApptBreakSelection ApptBreakSelection_;
 		public ProcedureCode ProcedureCodeSelected;
+		///<summary>Missed or cancelled, also when the practice does not have the procedure's code.</summary>
+		public bool IsMissed;
 		private readonly Appointment _appointment;
 		///<summary>From whoever shows the appointment and knows it already (READS-APPT). Null: it is read.</summary>
 		public Func<bool> FuncIsRecallAppointment { get; set; }
@@ -75,6 +77,7 @@ namespace OpenPmsDental {
 			if(DialogResult!=DialogResult.OK) {
 				return;
 			}
+			IsMissed=radioMissed.Checked;
 			ProcedureCodeSelected=ProcedureCodes.GetProcCode("D9987");
 			if(radioMissed.Checked) {
 				ProcedureCodeSelected=ProcedureCodes.GetProcCode("D9986");

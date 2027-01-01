@@ -316,26 +316,19 @@ namespace OpenPmsDental{
 			return LanguagePats.GetPrefTranslation(prefName,_languageSelected,defaultToBlank:true);
 		}
 		
-		///<summary>Updates the preference value directly if practice's language is selected. If an alternate language is selected, a translation in LanguagePat is either updated if it exists or created if it doesn't yet exist. Updates cache</summary>
-		private void UpsertPrefTranslation(PrefName prefName,string message) {
+		///<summary>Updates the preference value directly if practice's language is selected. If an alternate language is selected, a translation in LanguagePat is either updated if it exists or created if it doesn't yet exist. Updates cache. False when it was refused, which was shown.</summary>
+		private bool UpsertPrefTranslation(PrefName prefName,string message) {
 			if(!SetupSaveL.TrySave(() => LanguagePats.UpsertPrefTranslation(prefName,_languageSelected,message))) {//in the practice's language, a preference
-				return;
+				return false;
 			}
 			Signalods.SetInvalid(InvalidType.Languages);
 			LanguagePats.RefreshCache();
+			return true;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			PrefName prefName=(PrefName)Enum.Parse(typeof(PrefName),gridMain.ListGridRows[e.Row].Tag.ToString());
-			string newPrefValue;
-			FrmRecallMessageEdit frmRecallMessageEdit=new FrmRecallMessageEdit(prefName);
-			frmRecallMessageEdit.MessageVal=GetPrefTranslation(prefName);
-			frmRecallMessageEdit.ShowDialog();
-			if(!frmRecallMessageEdit.IsDialogOK) {
-				return;
-			}
-			newPrefValue=frmRecallMessageEdit.MessageVal;
-			UpsertPrefTranslation(prefName,newPrefValue);
+			MessageTextL.Edit(prefName,GetPrefTranslation(prefName),message => UpsertPrefTranslation(prefName,message));
 			FillGrid();
 		}
 
@@ -356,7 +349,8 @@ namespace OpenPmsDental{
 				|| !textDaysFuture.IsValid()
 				|| !textDaysFirstReminder.IsValid()
 				|| !textDaysSecondReminder.IsValid()
-				|| !textMaxReminders.IsValid()) 
+				|| !textMaxReminders.IsValid()
+				|| !textMaxAutoReminders.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
@@ -380,14 +374,6 @@ namespace OpenPmsDental{
 			{
 				MsgBox.Show(this,"All status options on the left must be set.");
 				return;
-			}
-			for(int i = 0;i<gridMain.ListGridRows.Count;i++) {
-				int index =gridMain.Columns.GetIndex(Lan.g("TableRecallMsgs","Message"));
-				string errorText=PrefC.GetFirstShortURL(gridMain.ListGridRows[i].Cells[index].Text);
-				if(!string.IsNullOrWhiteSpace(errorText)) {
-					MsgBox.Show(this,Lan.g(this,"Message cannot contain the URL")+" "+errorText+" "+Lan.g(this,"as this is only allowed for eServices."));
-					return;
-				}
 			}
 			//End of Validation
 			if(!PrefsL.TrySave(_prefsShown,() => {//MA-ROUTE-PREFS: one request

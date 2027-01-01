@@ -4649,7 +4649,7 @@ namespace OpenPmsDentalBusiness {
 			switch(dbmMode) {
 				case DbmMode.Check:
 					if(listSheetNums.Count>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Invalid eClipboard sheets found")+": "+listSheetNums.Count+"\r\n";
+						log+=Lans.g("FormDatabaseMaintenance","Invalid rules for patient forms found")+": "+listSheetNums.Count+"\r\n";
 					}
 					break;
 				case DbmMode.Fix:
@@ -4661,7 +4661,7 @@ namespace OpenPmsDentalBusiness {
 						Db.NonQ(command);
 					}
 					if(listSheetNums.Count>0 || verbose) {
-						log+=Lans.g("FormDatabaseMaintenance","Invalid eClipbaord sheets removed")+": "+listSheetNums.Count+"\r\n";
+						log+=Lans.g("FormDatabaseMaintenance","Invalid rules for patient forms removed")+": "+listSheetNums.Count+"\r\n";
 					}
 					break;
 			}

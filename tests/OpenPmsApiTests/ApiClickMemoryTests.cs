@@ -119,6 +119,46 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Email TP asked its 24 questions 175 times when each answer took a tenth of a second: together they took longer than MS_MAX, and everything was asked again, and again.</summary>
+		[TestMethod]
+		public void AClickWithSlowAnswers_AsksOnceToo_HoweverLongTheyTake() {
+			List<long> listZipCodeNums=Enumerable.Range(0,4).Select(x => AddZip()).ToList();
+			_server.AnswerDelayMs=ApiClickMemory.MS_MAX/3;
+			OnWindowsThread(() => {
+				for(int i=0;i<3;i++) {//as the pages of a paper
+					foreach(long zipCodeNum in listZipCodeNums) {
+						Assert.AreEqual("Exampleville",ApiRows.Get<B.ZipCode>(zipCodeNum)!.City);
+					}
+				}
+				Assert.AreEqual(listZipCodeNums.Count,CountRequests());
+				Thread.Sleep(ApiClickMemory.MS_MAX+100);//something else than an answer: that counts, as before
+				ApiRows.Get<B.ZipCode>(listZipCodeNums[0]);
+				Assert.AreEqual(listZipCodeNums.Count+1,CountRequests());
+			});
+		}
+
+		[TestMethod]
+		public void AfterAnEventOfTheApi_ItIsAskedAgain_InTheSameClick() {
+			long zipCodeNum=AddZip();
+			FakeEventsApi fakeEventsApi=new FakeEventsApi();
+			_server.Events=fakeEventsApi;
+			using ApiEventStream apiEventStream=new ApiEventStream(_apiSession.OpenEventStreamAsync,TimeProvider.System,x => { },new ApiEventStreamOptions());
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+			using ApiEventSubscription apiEventSubscription=apiEventStream.Subscribe("patient.*",x => manualResetEventSlim.Set());
+			apiEventStream.Start(() => true);
+			Assert.IsTrue(fakeEventsApi.WaitForConnection(1,TimeSpan.FromSeconds(10)));
+			int CountZips() => _server.GetRequests().Count(x => x.PathAndQuery.Contains("zipcodes",StringComparison.OrdinalIgnoreCase));
+			OnWindowsThread(() => {
+				ApiRows.Get<B.ZipCode>(zipCodeNum);
+				ApiRows.Get<B.ZipCode>(zipCodeNum);
+				Assert.AreEqual(1,CountZips());
+				fakeEventsApi.Send(41,"patient.updated","/patients/9",9);//another computer
+				Assert.IsTrue(manualResetEventSlim.Wait(TimeSpan.FromSeconds(10)));
+				ApiRows.Get<B.ZipCode>(zipCodeNum);
+				Assert.AreEqual(2,CountZips());
+			});
+		}
+
 		[TestMethod]
 		public void AFailure_IsNotRemembered_AndAThreadWithoutAWindowAsksEachTime() {
 			long zipCodeNum=AddZip();

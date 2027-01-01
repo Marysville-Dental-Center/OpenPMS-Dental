@@ -1,7 +1,9 @@
 # Port note: API-ROWS, one adapter for every plain table
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Design: [api-rows.md](../specs/api-rows.md), F0-3 of the [migration plan](../specs/api-migration.md). A feature of the fork's own (no Open Dental code). Specification: OpenPMS-Dental-API `ccb6131`.
-**The program is unchanged:** the setup lists are known to the routing and switched off.
+**When this was built, for 1.0, the program stayed as it was:** the setup lists were known to the routing and switched off.
 
 ## What was built
 
@@ -12,6 +14,7 @@ Design: [api-rows.md](../specs/api-rows.md), F0-3 of the [migration plan](../spe
 | A row as JSON and back | `Api/Rows/ApiRowValues.cs` |
 | Insert, Update, Delete, Sync | `Api/Rows/ApiRows.cs` |
 | A save sent again after a lost answer | `Api/Rows/ApiKeptSaves.cs`, kept by the session (`ApiSession.KeptSaves`) |
+| A new record that an area's own client sends, saved again after a lost answer | `Api/Rows/KeptCreates.cs` |
 | 409 `in_use` | `ApiInUseException`, `ApiInUseReference` (`ApiException.cs`), read by `ApiTransport` |
 | The area, switched off | `ApiArea.SetupLists`, `Api/Rows/ApiSetupLists.cs` |
 | Zip codes, the first table routed | `Data Interface/ZipCodes.cs`; `FrmZipCodeEdit` keeps the row it loaded; it and the two lists show a refusal and stay open |
@@ -41,6 +44,14 @@ The class's public instance fields are the columns, but those marked `IsNotDbCol
   not served and is not empty; one the API writes itself (a total, the user who entered it) is left to it.
 - **A row that already is as wanted is saved.** Otherwise an update whose answer was lost would be refused, at the second try, as someone else's change.
 - **A key is kept with the object the window saves,** in the session, and forgotten with it. The key stays when the row was changed after a lost answer: a new one could add the row twice.
+- **Every create goes with a kept key,** also one that an area's own client sends (`KeptCreates.Send`): saved again after a lost answer, it is there once. When the row was changed in its window in between, what was sent first is
+  sent once more, word for word, so that its answer is known, and the change is saved as an update of it. An answered create is over, and the same again is another one.
+- **An answer with a record that is gone is never a save.** The API answers a kept key as the first time, so what it names is looked up. When it was deleted since, a click without a row of its own makes it anew; a window says so, and
+  its next Save makes it. After a delete from this program, the same content is meant anew too.
+- **Where the same press again means one step more** (a referral moved up on the patient's list), no key is kept.
+- **A click that makes its row anew each time** has nothing in common with the click before but its content. For a procedure and a recall staff are asked whether it is the same one, as Payment asks
+  ([unfinished-ledger-saves.md](../specs/unfinished-ledger-saves.md#entered-again-after-no-answer-came)). So for Save TP, whatever its heading, the account's sales tax procedure and a group note. For what is no money, and what nobody means twice, the same content sent as the next save within ten minutes is taken for the same, without
+  a question: a text or a drawing on the tooth chart, a problem and an intervention (`ApiRows.Insert` with isOfClick), and a new appointment that is stored as its window opens.
 - **A row of a list whose key the old list does not have is new,** as in `Crud.Sync`. Unlike it, `Sync` leaves the list's own order alone.
 - **Rows go in the order of their `ItemOrder`,** not of the list object: that is what the program stores.
 - **An answer is input:** a missing or wrong column refuses it (`invalid_answer`) by the column's name. An answer of a list save that does not match what was sent says that the list was saved and must be opened again.
@@ -56,6 +67,7 @@ The class's public instance fields are the columns, but those marked `IsNotDbCol
 
 ## Tests
 
+- `KeptCreatesTests`, `ProceduresEnteredAgainTests`, `ClickedAgainTests`: a new record whose answer was lost, saved again as it was and changed, and the question about the same click again.
 - `ApiRowTableTests` (4): the class and the specification agree for every table, every column kind is among them, and a full and an empty row come back equal.
 - `ApiRowsTests` (24), against `FakeRowsApi`, which serves any described table by the contract: every table added, changed column by column, and deleted; values; money; an answer that is wrong; a change made elsewhere before and between; a row gone; a column that
   would be lost; in use; lists; lost answers and a save stopped part-way; zip codes with no database; the area switched off.

@@ -246,7 +246,15 @@ namespace ApiTrialTests {
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
 			WaitBetween(exchange);
-			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
+			HttpResponseMessage? httpResponseMessageUncut=SaveBreaker.CutWhenArmed(FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath),x => base.Send(httpRequestMessage,x),cancellationToken);
+			try {
+				HttpResponseMessage httpResponseMessage=Keep(exchange,httpResponseMessageUncut??GetKept(exchange)??SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
+				SaveBreaker.NoteEnd(null);
+				return httpResponseMessage;
+			}
+			catch(Exception ex) when(SaveBreaker.NoteEnd(ex)) {
+				throw;
+			}
 		}
 
 		private int _countSent;
@@ -280,7 +288,15 @@ namespace ApiTrialTests {
 			SendSignedAgain(exchange);
 			WaitForTheOther(exchange);
 			WaitBetween(exchange);
-			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
+			HttpResponseMessage? httpResponseMessageUncut=SaveBreaker.CutWhenArmed(FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath),x => base.SendAsync(httpRequestMessage,x).GetAwaiter().GetResult(),cancellationToken);
+			try {
+				HttpResponseMessage httpResponseMessage=Keep(exchange,httpResponseMessageUncut??GetKept(exchange)??SendTogether(exchange)??await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
+				SaveBreaker.NoteEnd(null);
+				return httpResponseMessage;
+			}
+			catch(Exception ex) when(SaveBreaker.NoteEnd(ex)) {
+				throw;
+			}
 		}
 
 		///<summary>Two people at once (TrialRun.Rounds): the first save of each goes out in the same moment. name: the same for both; "" for as it comes. isFirst: which of the two this one is.</summary>
@@ -786,7 +802,8 @@ namespace ApiTrialTests {
 				if(exchangeAgain.Status!=exchange.Status || GetAnswerToCompare(exchangeAgain)!=GetAnswerToCompare(exchange)
 					|| (exchange.IsSuccess && _dictReadAgain.ContainsKey(exchange.OperationId) && !_arrayReadAgainUnmarked.Contains(exchange.OperationId) && !exchangeAgain.IsReplayed))
 				{
-					listProblems.Add(Describe(exchange)+" sent again with the same key gave another answer: "+Describe(exchangeAgain));
+					listProblems.Add(Describe(exchange)+" sent again with the same key gave another answer: "+Describe(exchangeAgain)
+						+(exchange.Uri.AbsolutePath.Contains("/auth/",StringComparison.Ordinal) ? "" : DescribeDifference(GetAnswerToCompare(exchange),GetAnswerToCompare(exchangeAgain))));//a session's answer has its token
 				}
 			}
 			return listProblems;
@@ -811,10 +828,24 @@ namespace ApiTrialTests {
 			return key!=null && GetSaves().Any(x => x.OperationId==operationDelete && x.IsSuccess && x.Uri.AbsolutePath.EndsWith("/"+key,StringComparison.Ordinal));
 		}
 
+		///<summary>The first place where the two differ, with a little before it: the rows are made up.</summary>
+		private static string DescribeDifference(string answer,string answerAgain) {
+			int index=answer.Zip(answerAgain,(x,y) => x==y).TakeWhile(x => x).Count();
+			if(index==answer.Length && index==answerAgain.Length) {
+				return "";
+			}
+			string Get(string text) => text.Substring(Math.Max(0,Math.Min(index-60,text.Length)),Math.Min(140,text.Length-Math.Max(0,Math.Min(index-60,text.Length))));
+			return " | "+Get(answer)+" | "+Get(answerAgain);
+		}
+
 		private static string GetAnswerToCompare(Exchange exchange) {
 			if(exchange.IsSuccess && _dictReadAgain.TryGetValue(exchange.OperationId,out string[]? arrayKeys)) {
 				JsonNode? jsonNode=JsonNode.Parse(exchange.Answer);
 				return string.Join(", ",arrayKeys.Select(x => x+" "+x.Split('.').Aggregate(jsonNode,(node,name) => (node as JsonObject)?[name])?.ToJsonString()));
+			}
+			if(exchange.IsSuccess && exchange.Answer.StartsWith('{') && exchange.Answer.Contains("\"Screen\":{",StringComparison.Ordinal) && JsonNode.Parse(exchange.Answer) is JsonObject jsonObjectWithScreen) {
+				jsonObjectWithScreen.Remove("Screen");//the window that the save's answer brings beside it is read anew each time
+				return jsonObjectWithScreen.ToJsonString();
 			}
 			if(!exchange.IsSuccess || !_dictFieldsOfNow.TryGetValue(exchange.OperationId,out string? field) || !(JsonNode.Parse(exchange.Answer) is JsonObject jsonObject)) {
 				return exchange.Answer;
@@ -823,11 +854,14 @@ namespace ApiTrialTests {
 			return jsonObject.ToJsonString();
 		}
 
+		///<summary>These name the record they belong to by its ETag and leave its row as it is, so the ETag is still the right one afterwards: the small picture of a document or a mount.</summary>
+		private static readonly HashSet<string> _hashSetBesideRow=new HashSet<string>(StringComparer.Ordinal) { "saveDocumentThumbnail","saveMountThumbnail" };
+
 		///<summary>Every save again as a new one, but with the ETag from before the action. The row has changed since, so it must be refused: 412, or 409 where the save compares field by field, or
 		///404 when the action deleted the row. An account's own content sent once more is no change (IsAccountAsStored), and a file's save with its own FileKey may be answered as the first time. A delete of a row that is gone may also be refused for its right (403), which who made the row did not need while it was there. A delete without a key is the same request once more, which may be answered as the first one was; that it changes no row, the trial sees.</summary>
 		public List<string> SendStale() {
 			List<string> listProblems=new List<string>();
-			foreach(Exchange exchange in GetSaves().Where(x => x.Has(HEADER_IF_MATCH) && !IsUnchanged(x))) {
+			foreach(Exchange exchange in GetSaves().Where(x => x.Has(HEADER_IF_MATCH) && !IsUnchanged(x) && !_hashSetBesideRow.Contains(x.OperationId))) {
 				bool isAccountAsStored=IsAccountAsStored(exchange);
 				Exchange exchangeAgain=SendAgain(exchange,Guid.NewGuid().ToString("N"));
 				if(exchangeAgain.Status!=HttpStatusCode.PreconditionFailed && exchangeAgain.Status!=HttpStatusCode.Conflict && exchangeAgain.Status!=HttpStatusCode.NotFound

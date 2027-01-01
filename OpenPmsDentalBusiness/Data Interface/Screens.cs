@@ -55,13 +55,13 @@ namespace OpenPmsDentalBusiness{
 			return sheetNext;
 		}
 
-		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing.</summary>
+		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing. A birth date that this user may not see is left empty; the age is
+		///told all the same.</summary>
 		public static void SetFromPatient(Screen screen,Patient patient) {
 			Meth.NoCheckMiddleTierRole();
-			patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Screening);
-			screen.Birthdate=patient.Birthdate;
+			screen.Birthdate=patient.IsBirthdateTold ? patient.Birthdate : DateTime.MinValue;
 			screen.Age=0;
-			if(patient.Birthdate.Year>1880) {
+			if(screen.Birthdate.Year>1880 || patient.AgeTold!=null) {
 				screen.Age=(byte)patient.Age;
 			}
 			screen.Gender=patient.Gender;//Default value in pat edit is male. No way of knowing if it's intentional or not, just use it.

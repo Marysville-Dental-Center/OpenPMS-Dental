@@ -57,7 +57,14 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		private bool IsProvNumValid() {
+			return textProvNum.Text=="" || long.TryParse(textProvNum.Text,out _);
+		}
+
 		private void FillGrid() {
+			if(!textDateStart.IsValid() || !textDateEnd.IsValid() || textDateStart.Text=="" || textDateEnd.Text=="" || !IsProvNumValid()) {//Refresh says so
+				return;
+			}
 			long schoolCourseNum=0;
 			if(comboCourse.SelectedIndex!=0) {
 				schoolCourseNum=_listSchoolCourses[comboCourse.SelectedIndex-1].SchoolCourseNum;
@@ -123,6 +130,10 @@ namespace OpenPmsDental {
 			}
 			if(textDateStart.Text=="" || textDateEnd.Text=="") {
 				MsgBox.Show(this,"Please enter a date.");
+				return;
+			}
+			if(!IsProvNumValid()) {
+				MsgBox.Show(this,"Please enter a valid provider number.");
 				return;
 			}
 			FillGrid();

@@ -73,17 +73,18 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EmailTemplateCrud.Insert(emailTemplate);
 		}
 
-		///<summary></summary>
-		public static void Update(EmailTemplate emailTemplate){
+		///<summary>emailTemplateOld: the template as the window read it. Only what differs from it is saved, and through the OpenPMS API ApiFieldsChangedException says that somebody else changed the same since.
+		///</summary>
+		public static void Update(EmailTemplate emailTemplate,EmailTemplate emailTemplateOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailTemplate);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailTemplate,emailTemplateOld);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.UpdateTemplate(emailTemplate);//OS-EMAIL
+				Api.Email.ApiEmail.UpdateTemplate(emailTemplate,emailTemplateOld);//OS-EMAIL
 				return;
 			}
-			Crud.EmailTemplateCrud.Update(emailTemplate);
+			Crud.EmailTemplateCrud.Update(emailTemplate,emailTemplateOld);
 		}
 
 		///<summary></summary>

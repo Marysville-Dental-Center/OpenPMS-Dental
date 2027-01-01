@@ -86,7 +86,7 @@ namespace OpenPmsApi.Tests {
 			ApiArea[] arrayAreas=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
 			//CLAIMS-MOVE: the claims area is an area of the enum but not of AreasInThisBuild: the one area with a setting (Legacy Open Dental claims,
 			//owner, 2026-12-16), decided by ApiClaims.IsClaimsAreaServed.
-			//API-ROWS, MA-ROUTE-3: the setup lists, procedures, patients, appointments and insurance setup are known to the routing and switched off until the service serves them.
+			//API-ROWS, MA-ROUTE-3: the setup lists, procedures, patients, appointments and insurance setup are known to the routing, and switched off in the tests, which begin with the areas as they were before version 1.0.
 			CollectionAssert.AreEqual(arrayAreas.Append(ApiArea.Claims).Append(ApiArea.SetupLists).Append(ApiArea.Procedures)
 				.Append(ApiArea.Patients)
 				.Append(ApiArea.Appointments).Append(ApiArea.InsuranceSetup).Append(ApiArea.TreatmentPlans).Append(ApiArea.Clinical)

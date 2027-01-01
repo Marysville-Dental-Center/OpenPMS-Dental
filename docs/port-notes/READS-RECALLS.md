@@ -1,5 +1,7 @@
 # READS-RECALLS: recall and reactivation lists, statements, e-mail, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before the windows of piece RD-2 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) are built: what the Recall List with its three tabs, the billing windows and the e-mail windows read today, what one answer has to bring in its place, and what is missing in the specification.
 The windows were built later: [what they do](#the-windows). They are off (`ApiRouting.AreasReadInThisBuild`), so the database answers in this build.
 
@@ -72,7 +74,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | M4 | `listEmailContacts` (by POST): the addresses of the last 365 days, those in most messages first; with `Text` of all days | |
 | M3 | `getEmailMessage` with `WithRaw=false` leaves the raw text out; without the parameter it is there | always sends `WithRaw=false`, and asks for the raw text when a picture inside the message or "show raw" needs it. The `ETag` is the same for both, so the one is never kept for the other |
 
-**What the message's window needs beside it** (`Parts=Window` of section 7 is not needed): in the inbox the row has the attachments' names, the patient's name and the trust in the signer, so a message is one call. Opened from the Chart or the Account it is two, with `listEmailAttaches`. The next appointment is asked for when a template that names it is chosen.
+**What the message's window needs beside it** (`Parts=Window` of section 7 is not needed): in the inbox the row has the attachments' names, the patient's name and the trust in the signer, so a message is one call. It is two, with `listEmailAttaches`, for one with attachments, for one that can still be changed (its save sets all its files, and the row can be older than a file that somebody else attached), and for one opened from the Chart or the Account. The next appointment is asked for when a template that names it is chosen.
 
 **Web mail has no inbox of its own,** in the answer as in the window: `EmailAddress.WebmailProvNum`, which would choose it, is set by nothing in the program. Web mail that was sent is in the Sent box of its address.
 

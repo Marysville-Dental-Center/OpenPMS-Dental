@@ -1553,9 +1553,9 @@ namespace OpenPmsDentalBusiness {
 					return 0;
 				}
 			}
-			DateTime dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(discountPlanSub.DateEffective);
+			DateTime dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(discountPlanSub.DateEffective,procedure.ProcDate);
 			DateTime dateTerm=DiscountPlanSubs.GetAnnualMaxDateTerm(discountPlanSub.DateTerm);
-			if(procedure.ProcDate<dateEffective || procedure.ProcDate>dateTerm){
+			if(procedure.ProcDate.Date<dateEffective || procedure.ProcDate.Date>dateTerm){//a new procedure can still have the time
 				return 0;
 			}
 			DateTime dateEffectiveFinal=DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(procedure.ProcDate,dateEffective,dateTerm);
@@ -1593,9 +1593,9 @@ namespace OpenPmsDentalBusiness {
 			if(discountPlan==null) {
 				return 0;
 			}
-			dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(dateEffective);
+			dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(dateEffective,procedure.ProcDate);
 			dateTerm=DiscountPlanSubs.GetAnnualMaxDateTerm(dateTerm);
-			if(procedure.ProcDate<dateEffective || procedure.ProcDate>dateTerm) {
+			if(procedure.ProcDate.Date<dateEffective || procedure.ProcDate.Date>dateTerm) {
 				return 0;
 			}
 			DateTime dateEffectiveFinal=DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(procedure.ProcDate,dateEffective,dateTerm);
@@ -3656,7 +3656,7 @@ namespace OpenPmsDentalBusiness {
 			List<PatPlan> listPatPlans=PatPlans.GetPatPlansForPat(patNum);
 			if(!PatPlans.IsPatPlanListValid(listPatPlans)) {
 				//need to validate due to call to GetHistList below
-				listPatPlans=PatPlans.Refresh(patNum);
+				listPatPlans=PatPlans.RefreshRepaired(patNum);
 			}
 			if(listPatPlans.Count<1) {
 				return "";
@@ -4020,7 +4020,7 @@ namespace OpenPmsDentalBusiness {
 			if(patPlans.Count>1){
 				subCur=InsSubs.GetSub(patPlans[0].InsSubNum,subList);
 				planCur=InsPlans.GetPlan(subCur.PlanNum,planList);
-				if(planCur.PlanType=="p") {
+				if(planCur?.PlanType=="p") {//null: the subscription of the first coverage is gone
 					//claimProcs=ClaimProcs.Refresh(patNum);
 					//ClaimProc priClaimProc=null;
 					int priClaimProcIdx=-1;
@@ -5138,8 +5138,9 @@ namespace OpenPmsDentalBusiness {
 			string textSurfaces,string textTooth,bool hasSextantSelection,bool isArchSelected,
 			Procedure procedure,Procedure procedureOld,ref ProcedureCode procedureCode,string translationSource,Userod user,
 			Action<string> actionOnFailure,Func<string,bool> funcYesNoPrompt,Action actionOnProcedureCodeFailure,
-			ref List<ClaimProc> listClaimProcsForProc)
+			ref List<ClaimProc> listClaimProcsForProc,bool isToothKept=false,bool isStoredKept=false)
 		{
+			//isToothKept: the tooth, the surfaces and the code are as they are stored, and stay so. isStoredKept: the quantity and the medical code too, while they are as stored. Neither has to be right then: the boxes are off, so nobody could correct them.
 			Meth.NoCheckMiddleTierRole();
 			#region Note
 			bool hasAutoNotePrompt=Regex.IsMatch(textNotes,AutoNotePromptRegex);
@@ -5164,34 +5165,34 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#region textUnitQty validation
-			if(!IsQuantityValid(unityQty,actionOnFailure)) {
+			if(!(isStoredKept && unityQty==procedureOld.UnitQty) && !IsQuantityValid(unityQty,actionOnFailure)) {
 				return false;
 			}
 			#endregion
 			#region Provider UI
-			if(provNumSelected==0){
+			if(provNumSelected==0 && !(isStoredKept && procedureOld.ProvNum==0)){
 				actionOnFailure.Invoke(Lans.g(translationSource,"You must select a provider first."));
 				return false;
 			}
 			#endregion
-			if(procedureCode.TreatArea==TreatmentArea.Surf && (textSurfaces=="" || !ValidateToothValue(textTooth,ref textSurfaces))) {
+			if(!isToothKept && procedureCode.TreatArea==TreatmentArea.Surf && (textSurfaces=="" || !ValidateToothValue(textTooth,ref textSurfaces))) {
 				actionOnFailure.Invoke(Lans.g(translationSource,"Please fix tooth number or surfaces first."));
 				return false;
 			}
-			if(procedureCode.TreatArea==TreatmentArea.Sextant && !ValidateSextant(hasSextantSelection)) {
+			if(!isToothKept && procedureCode.TreatArea==TreatmentArea.Sextant && !ValidateSextant(hasSextantSelection)) {
 				actionOnFailure.Invoke(Lans.g(translationSource,"Please fix sextant first."));
 				return false;
 			}
-			if(procedureCode.TreatArea==TreatmentArea.Arch && !ValidateArch(isArchSelected)) {
+			if(!isToothKept && procedureCode.TreatArea==TreatmentArea.Arch && !ValidateArch(isArchSelected)) {
 				actionOnFailure.Invoke(Lans.g(translationSource, "Please fix arch first."));
 				return false;
 			}
-			if(procedureCode.TreatArea==TreatmentArea.Tooth && !Tooth.IsValidEntry(textTooth)) {
+			if(!isToothKept && procedureCode.TreatArea==TreatmentArea.Tooth && !Tooth.IsValidEntry(textTooth)) {
 				actionOnFailure.Invoke(Lans.g(translationSource, "Please fix tooth number first."));
 				return false;
 			}
 			#region Medical Code
-			if(textMedicalCode!="" && !ProcedureCodes.GetContainsKey(textMedicalCode)){
+			if(textMedicalCode!="" && !(isStoredKept && textMedicalCode==procedureOld.MedicalCode) && !ProcedureCodes.GetContainsKey(textMedicalCode)){
 				actionOnFailure.Invoke(Lans.g(translationSource,"Invalid medical code.  It must refer to an existing procedure code."));
 				return false;
 			}
@@ -5282,7 +5283,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#region Quadrant
-			if(procedureCode.TreatArea==TreatmentArea.Quad) {
+			if(!isToothKept && procedureCode.TreatArea==TreatmentArea.Quad) {
 				if(!isQuadrantSelected) {
 					actionOnFailure.Invoke(Lans.g(translationSource,"Please select a quadrant."));
 					return false;

@@ -1346,7 +1346,8 @@ namespace OpenPmsDental {
 			}
 			bool isNotRecorded=false;
 			if(!ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,
-				() => isNotRecorded=HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented)))) {
+				() => isNotRecorded=HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented),
+				(name,value) => name==nameof(Patient.SmokingSnoMed) ? SmokingStatusBox.GetText(comboSmokeStatus,(string)value) : null))) {
 				return false;
 			}
 			SetPatientTyped(_patient);//for the window that opened this one

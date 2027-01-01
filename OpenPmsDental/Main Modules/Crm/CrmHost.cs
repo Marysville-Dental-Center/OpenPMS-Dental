@@ -1,12 +1,11 @@
 // CRM-1: the CRM in the main window for one sign-in at a time (docs/specs/crm.md, 11.1 and 11.5). At sign-in it decides, on a background thread,
-// whether the CRM is there (an address, Communication Contacts, the server serving it) and tells the main window (the module button, the toolbar's
-// Inbox, the Family and Chart modules' Communication button). While it is there it refreshes the inbox count and the status banner at the CRM's
+// whether the CRM is there (Communication Contacts, the server serving it) and tells the main window. While it is there it refreshes the inbox count and the status banner at the CRM's
 // interval, only while the user is active (an idle computer lets its session end), on a background thread, never overlapping. A sign-in generation
 // keeps sign-ins apart: a result of an earlier sign-in is dropped. At log off it stops before the API session ends. One per main window; no static.
 // CRM-1c (crm.md 12.16; owner, 2026-12-02): the count is also read again right after every action that changed a contact (the CRM's ContactChanged),
 // coalesced, never overwritten by an older read (CrmCountRefresh).
-// UI-ORG-1 (docs/specs/ui-organization.md #9, U8): the check no longer decides whether the CRM's entries are shown (the main window shows them from
-// sign-in by the API address); it decides whether the module shows its tabs or says why (GetUnavailableText), and the module's Refresh asks again.
+// UI-ORG-1 (docs/specs/ui-organization.md #9, U8) and NO-API-QUESTION (docs/specs/no-api-question.md, section 2): the check does not decide whether the CRM's entries are shown (they are); it decides
+// whether the module shows its tabs, that it is loading, or why it cannot be shown (GetLoadState), as the other modules do. Without an answer it is asked again by itself, and by the module's Refresh.
 // API-RECONNECT (openpms-api-mode.md 3.13; owner, 2026-12-13): a session that timed out no longer needs a restart: while the user is active each
 // refresh asks again, and once the program has opened a new session the CRM is Available again with its module and windows kept. NotServed is asked
 // again at each refresh too. Only an early end (revoked) stays Ended for the sign-in.
@@ -92,7 +91,7 @@ namespace OpenPmsDental {
 		///<summary>The windows' services for the sign-in, or null while the CRM is not there.</summary>
 		public CrmUi? Ui { get; private set; }
 
-		///<summary>actionSetAvailable shows or hides the CRM's buttons; actionSetBadge sets the toolbar Inbox's count and tool tip.</summary>
+		///<summary>actionSetAvailable is told that what the module shows has changed; actionSetBadge sets the toolbar Inbox's count and tool tip.</summary>
 		public CrmHost(Control controlInvoke,ControlCrm controlCrm,Action<bool> actionSetAvailable,Action<string,string> actionSetBadge,
 			Action<long> actionOpenPatient,Func<long> funcSelectPatient,ICrmRefreshTrigger? crmRefreshTrigger=null)
 		{
@@ -104,6 +103,7 @@ namespace OpenPmsDental {
 			_funcSelectPatient=funcSelectPatient;
 			_crmRefreshTrigger=crmRefreshTrigger??new PollingRefreshTrigger();
 			_crmRefreshTrigger.Fired+=Timer_Tick;
+			_controlCrm.ActionFirstListFailed=AskAgainSoon;
 		}
 
 		public bool IsAvailable {
@@ -115,16 +115,40 @@ namespace OpenPmsDental {
 		///<summary>UI-ORG-1: whether the sign-in's check is on its way (the module says so meanwhile).</summary>
 		public bool IsChecking { get; private set; }
 
-		///<summary>UI-ORG-1 (ui-organization.md #9, U8): why the CRM cannot be used now, "" when it can (CrmEntry): the module's empty state and the
-		///Communication button's message.</summary>
-		public string GetUnavailableText() {
-			bool hasAddress=false;
-			CodeBase.ODException.SwallowAnyException(() => hasAddress=ApiConnection.GetAddress()!=null);
-			bool hasPermission=Security.CurUser!=null && Security.IsAuthorized(EnumPermType.CommContacts,true);
-			if(IsAvailable) {
-				return "";
+		private static bool HasPermission() {
+			return Security.CurUser!=null && Security.IsAuthorized(EnumPermType.CommContacts,true);
+		}
+
+		///<summary>What the module shows now, and for Failed why (CrmEntry).</summary>
+		public CodeBase.ScreenLoadState GetLoadState(out string textFailed) {
+			bool hasPermission=HasPermission();
+			textFailed=CrmEntry.GetFailedText(hasPermission,IsChecking,Session?.State,Session?.ExceptionLast);
+			return CrmEntry.GetLoadState(hasPermission,IsChecking,Session?.State);
+		}
+
+		///<summary>For a click on Communication: why the CRM cannot be used now, "" when it can.</summary>
+		public string GetMessage() {
+			return CrmEntry.GetMessage(HasPermission(),IsChecking,Session?.State,Session?.ExceptionLast);
+		}
+
+		///<summary>Somebody opened the module: what had no answer before is asked for again now, not at the next refresh; and what was never asked, for a user who was given the right since.</summary>
+		public void ModuleOpened() {
+			if(Session==null || Session.State==CrmState.Unavailable) {
+				Recheck();
+				return;
 			}
-			return CrmEntry.GetUnavailableText(hasAddress,hasPermission,IsChecking,Session?.State);
+			AskAgainSoon();
+		}
+
+		///<summary>The time until the next refresh begins anew, as short as what the module shows now wants it.</summary>
+		private void AskAgainSoon() {
+			if(Session?.State==CrmState.Available && _controlCrm.IsNothingRead) {
+				_crmRefreshTrigger.SetInterval(GetTimeSpanAgain());
+			}
+		}
+
+		private TimeSpan GetTimeSpanAgain() {
+			return TimeSpan.FromSeconds(CrmEntry.GetSecondsAgain(Session?.State,_controlCrm.IsNothingRead,_controlCrm.Visible,_crmRefreshValues.Seconds));
 		}
 
 		///<summary>UI-ORG-1: the module's Refresh while it says why the CRM is not there: asks again now (a new check), unless one is on its way.</summary>
@@ -135,20 +159,19 @@ namespace OpenPmsDental {
 			Start();
 		}
 
-		///<summary>After a sign-in (start-up, log on again, user switch). Sends nothing without an address, and opens no session for a user without
-		///Communication Contacts; otherwise checks on a background thread and never makes sign-in wait.</summary>
+		///<summary>After a sign-in (start-up, log on again, user switch). Opens no session for a user without Communication Contacts; otherwise checks on a background thread and never makes sign-in wait.</summary>
 		public void Start() {
 			Stop();
 			int generation=++_generation;
 			Userod? userod=Security.CurUser;
-			if(userod==null || ApiConnection.GetAddress()==null || !Security.IsAuthorized(EnumPermType.CommContacts,true)) {
+			if(userod==null || !Security.IsAuthorized(EnumPermType.CommContacts,true)) {
 				return;
 			}
 			IsChecking=true;
 			_actionSetAvailable(false);//UI-ORG-1: the module says it is asking
 			long userNum=userod.UserNum;
 			System.Threading.Tasks.Task.Run(() => {
-				CrmSession crmSession=CrmSession.Check(true,userNum,IsAuthorizedQuietly,ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
+				CrmSession crmSession=CrmSession.Check(userNum,IsAuthorizedQuietly,ApiConnection.GetSession,ApiConnection.ETags,ApiLog.Write,
 					CurrentUserNum);
 				ApplyOnUiThread(generation,() => ApplyCheck(crmSession));
 			});
@@ -201,7 +224,7 @@ namespace OpenPmsDental {
 			}
 			//API-RECONNECT: NotServed is asked again at each refresh too, like Unavailable.
 			if(crmSession.State==CrmState.Available || crmSession.State==CrmState.Unavailable || crmSession.State==CrmState.NotServed) {
-				_crmRefreshTrigger.Start(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));
+				_crmRefreshTrigger.Start(GetTimeSpanAgain());
 				ActionSessionChanged?.Invoke(crmSession);
 			}
 			if(crmSession.State==CrmState.Available) {
@@ -303,7 +326,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			ReadRefreshValues();
-			_crmRefreshTrigger.SetInterval(TimeSpan.FromSeconds(_crmRefreshValues.Seconds));//a changed setting takes effect at the next refresh
+			_crmRefreshTrigger.SetInterval(GetTimeSpanAgain());//a changed setting takes effect at the next refresh
 			if(!IsUserActive()) {
 				_actionSetBadge(_crmRefreshState.GetBadgeText(),TipIdle);
 				return;
@@ -317,11 +340,14 @@ namespace OpenPmsDental {
 			long ticket=isRecheck ? 0 : _crmCountRefresh?.BeginRead()??0;
 			System.Threading.Tasks.Task.Run(() => {
 				if(isRecheck) {
-					bool isChanged=crmSession.Recheck(true,IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
+					bool isChanged=crmSession.Recheck(IsAuthorizedQuietly,ApiConnection.GetSession,ApiLog.Write);
 					ApplyOnUiThread(generation,() => {
 						_isPolling=false;
 						if(isChanged) {
 							ApplyRechecked(crmSession);
+						}
+						else if(crmSession.State==CrmState.Unavailable) {
+							_actionSetAvailable(false);//the reason can be another one now
 						}
 					});
 					return;
@@ -399,15 +425,15 @@ namespace OpenPmsDental {
 			}
 			//11.5: the Inbox tab on screen reads its first page again at every interval (the count alone misses some items); it waits while a box is
 			//open, at most two minutes (12.3).
-			if(isAnswering && _controlCrm.Visible && _controlCrm.IsInboxShown) {
-				_controlCrm.RefreshInboxFromTimer();
+			if(isAnswering && _controlCrm.Visible) {
+				_controlCrm.RefreshFromTimer();
 			}
 			if(isAnswering) {
 				ActionRefreshed?.Invoke();
 			}
 		}
 
-		///<summary>Log off, user switch, exit: before the API session ends. Stops the refresh, closes the CRM's windows, hides its buttons; a result
+		///<summary>Log off, user switch, exit: before the API session ends. Stops the refresh, closes the CRM's windows; a result
 		///still on its way is dropped (the generation moves on).</summary>
 		public void Stop() {
 			_generation++;

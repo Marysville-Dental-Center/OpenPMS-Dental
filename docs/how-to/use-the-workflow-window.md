@@ -1,8 +1,7 @@
 # See and set up the practice's workflow
 
 See which automated jobs the practice's OpenPMS API runs (appointment reminders, recalls, follow-ups, staff lists), what they did and what
-failed, and set them up: turn them on or off, change their settings, preview what they would send. Workflow has two windows, there on every
-computer set up for the OpenPMS API ([set up the OpenPMS API](set-up-the-openpms-api.md)):
+failed, and set them up: turn them on or off, change their settings, preview what they would send. Workflow has two windows:
 
 - **Every day:** the **Workflow** button in the **Manage** module's **Daily** group: **Runs** and a patient's **History**.
 - **Alerts:** the API's alerts are in the main menu's **Alerts** window, with the program's own (below).
@@ -16,7 +15,7 @@ ended), the window says "Workflow isn't available", why, and what to do; once th
 ## Before you start
 
 - Everyone sees the workflow alerts and the **Settings** tab. Jobs, templates and runs need the **Workflow Setup** permission; a patient's
-  history needs Workflow Setup or **Family Module**. Changing a job's acting user needs **Security Admin**.
+  history needs Workflow Setup or **Family Module**. Without the permission a line at the bottom of Workflow Setup names it. Changing a job's acting user needs **Security Admin**.
 - **Alerts (n)** in the main menu counts your unread program alerts plus the API's open workflow alerts (the same for everyone), read as
   often as the program checks for alerts (Setup > Preferences > Main Window - General > Miscellaneous, "Check alert interval in
   seconds"). It shows **(2?)** when the API's alerts cannot be read; the Alerts window says why.
@@ -104,7 +103,9 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
    zone, or events) and its **Settings**, drawn from what the API says that kind of job takes. A setting this version does not know is
    shown greyed and kept as it is. Lists of steps (a follow-up sequence, the quiet hours) have **Edit...**.
 4. Click **Preview** to see what the job would send now, to whom, with which template, or why it would skip someone. Nothing is sent.
-5. Click **Turn on** (or **Turn off**). **Run now** starts a run at once, under the same rules as a scheduled one.
+   Not every kind of job has a preview; where it has none, the button is grey.
+5. Click **Turn on** (or **Turn off**). **Run now** starts a run at once, under the same rules as a scheduled one. **Last run** shows by
+   itself how it goes; what it did is in the Manage module's **Workflow**, on **Runs**.
 
 ![A job's form](../screenshots/howto-workflow-job-form.png)
 

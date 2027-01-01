@@ -1,5 +1,5 @@
 // READS-EHR, part 6 (docs/port-notes/READS-EHR.md): the list of Medical Labs from listMedLabOrders, one question in place of one for the list, one for the names and one for each row that is not preliminary by its own
-// status. Off in this build (ApiRouting.AreasReadInThisBuild).
+// status. By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

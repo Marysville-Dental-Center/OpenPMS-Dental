@@ -81,7 +81,7 @@ private void MenuItem_Click(object sender,EventArgs e) {
 		public Menu(){
 			InitializeComponent();
 			Height=24;//user won't set vertical to stretch
-			Unloaded+=Menu_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 		}
 		#endregion Constructor
 
@@ -158,7 +158,7 @@ private void MenuItem_Click(object sender,EventArgs e) {
 			return listMenuItems;
 		}
 
-		private void Menu_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			this.Content=null;
 			for(int i=0;i<menu.Items.Count;i++) {
 				if(menu.Items[i] is MenuItem menuItem) {

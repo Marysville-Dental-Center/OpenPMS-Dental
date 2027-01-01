@@ -346,6 +346,40 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The API did it, but its answer never came: whoever adds the same referral again sends the first one again, with its key. A new one made a second attachment.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AReferralAddedAgain_AfterALostAnswer_IsThereOnce() {
+			WindowRig.Run(() => {
+				using ReferralRig referralRig=new ReferralRig(true);
+				FrmReferralsPatient frmReferralsPatient=referralRig.Open(new FrmReferralsPatient { PatNum=_familyDb.Anna.PatNum });
+				List<JsonObject> listBodies=new List<JsonObject>();
+				referralRig.Kit!.Lists.Serve(ApiOperations.CreateRefAttach,call => {
+					listBodies.Add(call.Body);
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<RefAttach>(),MakeAttach());
+					jsonObject["RefAttachNum"]=900+listBodies.Count;
+					return jsonObject;
+				});
+				RefAttach MakeAttach(ReferralType referralType=ReferralType.RefFrom) {
+					return new RefAttach { PatNum=_familyDb.Anna.PatNum,ReferralNum=_referralDoctor.ReferralNum,RefType=referralType,RefDate=new DateTime(2026,3,9),ItemOrder=7,Note="" };
+				}
+				RefAttach? Save(RefAttach refAttach) {
+					return (RefAttach?)typeof(FrmReferralsPatient).GetMethod("SaveNew",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmReferralsPatient,new object[] { refAttach });
+				}
+				referralRig.Kit.Lists.CountAnswersToLose=10;//the transport's own tries too
+				Assert.IsNull(Save(MakeAttach()));
+				Assert.AreEqual(1,referralRig.ListTold.Count);
+				referralRig.Kit.Lists.CountAnswersToLose=0;
+				Assert.AreEqual(901,Save(MakeAttach())!.RefAttachNum);
+				Assert.AreEqual(1,listBodies.Count,"One attachment.");
+				Assert.AreEqual(902,Save(MakeAttach())!.RefAttachNum,"Added once more after it was saved: a second one, as it was meant.");
+				referralRig.Kit.Lists.CountAnswersToLose=10;
+				Assert.IsNull(Save(MakeAttach()));
+				referralRig.Kit.Lists.CountAnswersToLose=0;
+				Assert.AreEqual(904,Save(MakeAttach(ReferralType.RefTo))!.RefAttachNum,"Another one is one of its own.");
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void AReferralWindow_WithoutAnAnswer_ClosesAndSaysWhy() {

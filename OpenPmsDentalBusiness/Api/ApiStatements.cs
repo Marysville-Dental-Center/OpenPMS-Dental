@@ -89,6 +89,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return GetSession().Send<T>(apiCall);
 		}
 
+		///<summary>Something new. saved, actionChanged: KeptCreates.Send.</summary>
+		private static ApiResponse<T> SendNew<T>(object saved,ApiCall apiCall,Action<T>? actionChanged=null,bool isOfClick=false,Func<T,bool>? funcIsThere=null) where T:class {
+			return Rows.KeptCreates.Send<T>(GetSession(),saved,apiCall,actionChanged,isOfClick:isOfClick,funcIsThere:funcIsThere);
+		}
+
+		///<summary>The statement as it is stored now; a 404 when it was deleted.</summary>
+		private static Statement ReadStored(Statement statement) {
+			return Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statement.StatementNum??0) }).Value!;
+		}
+
 		private static Dictionary<string,long> PathStatement(long statementNum) {
 			return new Dictionary<string,long> { { "StatementNum",statementNum } };
 		}
@@ -153,7 +163,7 @@ namespace OpenPmsDentalBusiness.Api {
 				statementNew.IsSinceBalZero=true;
 				statementNew.DateRangeFrom=null;
 			}
-			Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.CreateStatement) { Body=statementNew }).Value!;
+			Statement statementApi=SendNew<Statement>(statement,new ApiCall(ApiOperations.CreateStatement) { Body=statementNew },isOfClick:true,funcIsThere:x => ReadStored(x)!=null).Value!;
 			CopyComputed(statementApi,statement,isSinceBalZero);
 			statement.StatementNum=statementApi.StatementNum??0;
 			return statement.StatementNum;
@@ -345,7 +355,7 @@ namespace OpenPmsDentalBusiness.Api {
 				PayPlanChargeNums=listPayPlanChargeNums,
 				IsServiceDateView=isServiceDateView,
 			};
-			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateStatementInvoice) { Body=createStatementInvoiceRequest }).Value!);
+			return ToDb(SendNew<Statement>(new object(),new ApiCall(ApiOperations.CreateStatementInvoice) { Body=createStatementInvoiceRequest },funcIsThere:x => ReadStored(x)!=null).Value!);
 		}
 
 		///<summary>createLimitedStatement: a limited statement of the chosen patients and items, with its links.</summary>
@@ -362,14 +372,14 @@ namespace OpenPmsDentalBusiness.Api {
 				SuperFamily=superFamily==0 ? (long?)null : superFamily,
 				LimitedCustomFamily=limitedCustomFamily.ToString(),
 			};
-			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateLimitedStatement) { Body=createLimitedStatementRequest }).Value!);
+			return ToDb(SendNew<Statement>(new object(),new ApiCall(ApiOperations.CreateLimitedStatement) { Body=createLimitedStatementRequest },funcIsThere:x => ReadStored(x)!=null).Value!);
 		}
 
 		///<summary>createStatementDocument: the statement drawn from the practice's layout, filed in the patient's documents (Statement category),
 		///attached to it with its statement products. Returns the statement with its DocNum and DateSent.</summary>
 		public static DbStatement CreateDocument(long statementNum,bool isIncludePatientLastName,bool isExcludeTransfers) {
-			return ToDb(Send<Statement>(new ApiCall(ApiOperations.CreateStatementDocument) { PathValues=PathStatement(statementNum),
-				Body=new CreateStatementDocumentRequest { IncludePatientLastName=isIncludePatientLastName,ExcludeTransfers=isExcludeTransfers } }).Value!);
+			return ToDb(SendNew<Statement>(new object(),new ApiCall(ApiOperations.CreateStatementDocument) { PathValues=PathStatement(statementNum),
+				Body=new CreateStatementDocumentRequest { IncludePatientLastName=isIncludePatientLastName,ExcludeTransfers=isExcludeTransfers } },funcIsThere:x => ReadStored(x).DocNum==x.DocNum).Value!);
 		}
 
 		///<summary>What createStatementDocument answered into the statement that a window holds: its document and date, and the balances, which the API brought up to date before it drew the
@@ -444,26 +454,54 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		public static long CreateEbill(DbEbill ebill) {
-			Ebill ebillApi=Send<Ebill>(new ApiCall(ApiOperations.CreateEbill) { Body=new EbillCreate { ClinicNum=ebill.ClinicNum,
-				ClientAcctNumber=ebill.ClientAcctNumber??"",PracticeAddress=ebill.PracticeAddress.ToString(),RemitAddress=ebill.RemitAddress.ToString() } }).Value!;
+			return CreateEbill(ebill,out _);
+		}
+
+		///<summary>ebillStored: what is there now. Other than ebill when that was changed in its window after a try that got no answer: the caller then saves the change.</summary>
+		public static long CreateEbill(DbEbill ebill,out DbEbill ebillStored) {
+			DbEbill? ebillFirst=null;
+			Ebill ebillApi=SendNew<Ebill>(ebill,new ApiCall(ApiOperations.CreateEbill) { Body=new EbillCreate { ClinicNum=ebill.ClinicNum,
+				ClientAcctNumber=ebill.ClientAcctNumber??"",PracticeAddress=ebill.PracticeAddress.ToString(),RemitAddress=ebill.RemitAddress.ToString() } },x => ebillFirst=ToDbEbill(x),
+				funcIsThere:x => Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=new Dictionary<string,long> { { "EbillNum",x.EbillNum??0 } } }).Value!=null).Value!;
 			ebill.EbillNum=ebillApi.EbillNum??0;
+			ebillStored=ebillFirst??ebill.Copy();
 			return ebill.EbillNum;
 		}
 
-		///<summary>updateEbill, read first for its ETag.</summary>
-		public static void UpdateEbill(DbEbill ebill) {
+		///<summary>updateEbill with what was changed since ebillOld, the window's last reading (ChangedFields.Save). False when nothing was. Throws ApiFieldsChangedException, which for a clinic's names
+		///the clinic first: the window saves the accounts of several.</summary>
+		public static bool UpdateEbill(DbEbill ebill,DbEbill ebillOld) {
 			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "EbillNum",ebill.EbillNum } };
-			ApiResponse<Ebill> apiResponseRead=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
-			Send<Ebill>(new ApiCall(ApiOperations.UpdateEbill) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=new EbillUpdate {
-				ClinicNum=ebill.ClinicNum,ClientAcctNumber=ebill.ClientAcctNumber??"",PracticeAddress=ebill.PracticeAddress.ToString(),
-				RemitAddress=ebill.RemitAddress.ToString() } });
+			try {
+				return Rows.ChangedFields.Save(ebill,ebillOld,"account",ApiOperations.UpdateEbill,x => new JsonObject { [nameof(EbillUpdate.ClinicNum)]=x.ClinicNum,
+					[nameof(EbillUpdate.ClientAcctNumber)]=x.ClientAcctNumber??"",[nameof(EbillUpdate.PracticeAddress)]=x.PracticeAddress.ToString(),
+					[nameof(EbillUpdate.RemitAddress)]=x.RemitAddress.ToString() },() => {
+						ApiResponse<Ebill> apiResponse=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
+						return (ToDbEbill(apiResponse.Value!),apiResponse.ETag);
+					},(body,eTag) => ToDbEbill(Send<Ebill>(new ApiCall(ApiOperations.UpdateEbill) { PathValues=dictPath,Body=body,IfMatch=eTag }).Value!))!=null;
+			}
+			catch(Rows.ApiFieldsChangedException ex) when(ebill.ClinicNum!=0 && ex.Stored.All(x => x.Key!=nameof(EbillUpdate.ClinicNum))) {
+				throw new Rows.ApiFieldsChangedException(ApiOperations.UpdateEbill,"account",
+					ex.Stored.Prepend(KeyValuePair.Create(nameof(EbillUpdate.ClinicNum),(JsonNode?)ebill.ClinicNum)).ToList(),ex.Accept);
+			}
 		}
 
 		///<summary>deleteEbill, read first for its ETag.</summary>
 		public static void DeleteEbill(long ebillNum) {
 			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "EbillNum",ebillNum } };
-			ApiResponse<Ebill> apiResponseRead=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteEbill) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+			try {
+				ApiResponse<Ebill> apiResponseRead=Send<Ebill>(new ApiCall(ApiOperations.GetEbill) { PathValues=dictPath });
+				Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteEbill) { PathValues=dictPath,IfMatch=apiResponseRead.ETag });
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				//Deleted meanwhile, by somebody else or by a try whose answer was lost.
+			}
+		}
+
+		private static DbEbill ToDbEbill(Ebill ebillApi) {
+			return new DbEbill { EbillNum=ebillApi.EbillNum??0,ClinicNum=ebillApi.ClinicNum??0,ClientAcctNumber=ebillApi.ClientAcctNumber??"",
+				PracticeAddress=Email.ApiEmail.ParseEnum(ebillApi.PracticeAddress,EbillAddress.PracticePhysical),
+				RemitAddress=Email.ApiEmail.ParseEnum(ebillApi.RemitAddress,EbillAddress.PracticePhysical) };
 		}
 
 		///<summary>setEbillCredentials: the sign-in of the electronic statement service, kept in the API's key store; blank user name and password clear
@@ -478,7 +516,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		#region Dunning messages
 		public static long CreateDunning(DbDunning dunning) {
-			Dunning dunningApi=Send<Dunning>(new ApiCall(ApiOperations.CreateDunning) { Body=new DunningCreate { DunMessage=dunning.DunMessage??"",
+			Dunning dunningApi=SendNew<Dunning>(dunning,new ApiCall(ApiOperations.CreateDunning) { Body=new DunningCreate { DunMessage=dunning.DunMessage??"",
 				BillingType=dunning.BillingType,AgeAccount=dunning.AgeAccount,InsIsPending=dunning.InsIsPending.ToString(),MessageBold=dunning.MessageBold??"",
 				EmailSubject=dunning.EmailSubject??"",EmailBody=dunning.EmailBody??"",DaysInAdvance=dunning.DaysInAdvance,ClinicNum=dunning.ClinicNum,
 				IsSuperFamily=dunning.IsSuperFamily,EmailType=dunning.EmailType.ToString() } }).Value!;
@@ -486,14 +524,24 @@ namespace OpenPmsDentalBusiness.Api {
 			return dunning.DunningNum;
 		}
 
-		///<summary>updateDunning, read first for its ETag.</summary>
-		public static void UpdateDunning(DbDunning dunning) {
+		///<summary>updateDunning: what was changed since dunningOld, the window's last reading (ChangedFields.Save). False when nothing was.</summary>
+		public static bool UpdateDunning(DbDunning dunning,DbDunning dunningOld) {
 			Dictionary<string,long> dictPath=new Dictionary<string,long> { { "DunningNum",dunning.DunningNum } };
-			ApiResponse<Dunning> apiResponseRead=Send<Dunning>(new ApiCall(ApiOperations.GetDunning) { PathValues=dictPath });
-			Send<Dunning>(new ApiCall(ApiOperations.UpdateDunning) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=new DunningUpdate {
-				DunMessage=dunning.DunMessage??"",BillingType=dunning.BillingType,AgeAccount=dunning.AgeAccount,InsIsPending=dunning.InsIsPending.ToString(),
-				MessageBold=dunning.MessageBold??"",EmailSubject=dunning.EmailSubject??"",EmailBody=dunning.EmailBody??"",DaysInAdvance=dunning.DaysInAdvance,
-				ClinicNum=dunning.ClinicNum,IsSuperFamily=dunning.IsSuperFamily,EmailType=dunning.EmailType.ToString() } });
+			return Rows.ChangedFields.Save(dunning,dunningOld,"dunning message",ApiOperations.UpdateDunning,x => new JsonObject { [nameof(DunningUpdate.DunMessage)]=x.DunMessage??"",
+				[nameof(DunningUpdate.BillingType)]=x.BillingType,[nameof(DunningUpdate.AgeAccount)]=(int)x.AgeAccount,[nameof(DunningUpdate.InsIsPending)]=x.InsIsPending.ToString(),
+				[nameof(DunningUpdate.MessageBold)]=x.MessageBold??"",[nameof(DunningUpdate.EmailSubject)]=x.EmailSubject??"",[nameof(DunningUpdate.EmailBody)]=x.EmailBody??"",
+				[nameof(DunningUpdate.DaysInAdvance)]=x.DaysInAdvance,[nameof(DunningUpdate.ClinicNum)]=x.ClinicNum,[nameof(DunningUpdate.IsSuperFamily)]=x.IsSuperFamily,
+				[nameof(DunningUpdate.EmailType)]=x.EmailType.ToString() },() => {
+					ApiResponse<Dunning> apiResponse=Send<Dunning>(new ApiCall(ApiOperations.GetDunning) { PathValues=dictPath });
+					return (ToDbDunning(apiResponse.Value!),apiResponse.ETag);
+				},(body,eTag) => ToDbDunning(Send<Dunning>(new ApiCall(ApiOperations.UpdateDunning) { PathValues=dictPath,Body=body,IfMatch=eTag }).Value!))!=null;
+		}
+
+		private static DbDunning ToDbDunning(Dunning dunning) {
+			return new DbDunning { DunningNum=dunning.DunningNum??0,DunMessage=dunning.DunMessage??"",BillingType=dunning.BillingType??0,AgeAccount=(byte)(dunning.AgeAccount??0),
+				InsIsPending=Email.ApiEmail.ParseEnum(dunning.InsIsPending,YN.Unknown),MessageBold=dunning.MessageBold??"",EmailSubject=dunning.EmailSubject??"",EmailBody=dunning.EmailBody??"",
+				DaysInAdvance=dunning.DaysInAdvance??0,ClinicNum=dunning.ClinicNum??0,IsSuperFamily=dunning.IsSuperFamily??false,
+				EmailType=Email.ApiEmail.ParseEnum(dunning.EmailType,OpenPmsDentalBusiness.EmailType.Regular) };
 		}
 
 		///<summary>deleteDunning, read first for its ETag.</summary>
@@ -592,7 +640,7 @@ namespace OpenPmsDentalBusiness.Api {
 		#region Statement runs
 		///<summary>createBillingStatements (Billing Options, Create List): a run that makes the statements of these options. Answers at once.</summary>
 		public static WorkflowStatementRun CreateBillingStatements(WorkflowStatementBillingOptions workflowStatementBillingOptions) {
-			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.CreateBillingStatements) { Body=workflowStatementBillingOptions }).Value!;
+			return SendNew<WorkflowStatementRun>(new object(),new ApiCall(ApiOperations.CreateBillingStatements) { Body=workflowStatementBillingOptions }).Value!;
 		}
 
 		///<summary>Whether sendStatements itself writes to the Audit Trail that these go electronically for all dates: it does for one without a first date.</summary>
@@ -605,7 +653,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(listStatementNums.Count==0 || listStatementNums.Count>MaxStatementsPerSend) {
 				throw new ArgumentException("Between 1 and "+MaxStatementsPerSend+" statements are sent at once.",nameof(listStatementNums));
 			}
-			return Send<WorkflowStatementRun>(new ApiCall(ApiOperations.SendStatements) {
+			return SendNew<WorkflowStatementRun>(new object(),new ApiCall(ApiOperations.SendStatements) {
 				Body=new SendStatementsRequest { StatementNums=listStatementNums.ToList() } }).Value!;
 		}
 

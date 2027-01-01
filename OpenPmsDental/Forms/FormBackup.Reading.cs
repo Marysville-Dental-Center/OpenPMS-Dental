@@ -65,11 +65,11 @@ namespace OpenPmsDental {
 				+"are good.");
 			_labelRestore.Bounds=Reading_Scale(8,240,760,36);
 			LayoutManager.Add(_labelRestore,tabPageBackup);
-			//Remove Old Data: the wiki is being replaced, and the server looks after its database itself.
-			foreach(Control control in new Control[] { checkWikiListHist,checkWikiPageHist,checkArchiveDoBackupFirst,checkOptimize,groupBoxBackupConnection }) {
+			//Remove Old Data: the server looks after its database itself.
+			foreach(Control control in new Control[] { checkArchiveDoBackupFirst,checkOptimize,groupBoxBackupConnection }) {
 				control.Visible=false;
 			}
-			foreach(OpenPmsDental.UI.CheckBox checkBox in new[] { checkWikiListHist,checkWikiPageHist,checkArchiveDoBackupFirst,checkOptimize }) {
+			foreach(OpenPmsDental.UI.CheckBox checkBox in new[] { checkArchiveDoBackupFirst,checkOptimize }) {
 				checkBox.Checked=false;
 			}
 			label7.Text=Lan.g(this,"This removes old entries up to and with the day that you choose. Open PMS looks for a backup first: what is removed can't be brought back from here. The Audit Trail's entries of the last 12 months "
@@ -80,8 +80,8 @@ namespace OpenPmsDental {
 			checkTaskHist.Text=Lan.g(this,"History of tasks");
 			label2.Text=Lan.g(this,"Up to and with this day:");
 			LayoutManager.MoveWidth(checkTaskHist,checkSecurityLog.Width);
-			LayoutManager.MoveLocation(checkTaskHist,checkWikiListHist.Location);
-			LayoutManager.MoveLocation(label2,new Point(label2.Left,checkWikiPageHist.Top));
+			LayoutManager.MoveLocation(checkTaskHist,new Point(LayoutManager.Scale(131),LayoutManager.Scale(125)));
+			LayoutManager.MoveLocation(label2,new Point(label2.Left,LayoutManager.Scale(149)));
 			LayoutManager.MoveLocation(dateTimeArchive,new Point(dateTimeArchive.Left,label2.Bottom+LayoutManager.Scale(2)));
 			LayoutManager.MoveLocation(butSaveArchiveData,new Point(dateTimeArchive.Left,dateTimeArchive.Bottom+LayoutManager.Scale(8)));
 			LayoutManager.MoveLocation(butArchive,new Point(butSaveArchiveData.Right+LayoutManager.Scale(6),butSaveArchiveData.Top));

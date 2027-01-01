@@ -128,6 +128,24 @@ namespace S0FTests {
 			StringAssert.EndsWith(listNotes.Last(),"step "+(CrashReport.BreadcrumbCount+9));
 		}
 
+		///<summary>What Windows did just before a crash that comes from what it changed in the open windows.</summary>
+		[TestMethod]
+		public void WindowsMessages_AreNoted_ByTheirKind() {
+			CrashReport.Note("step");
+			CrashReport.NoteWindowsMessage(0x000F,IntPtr.Zero);//WM_PAINT
+			StringAssert.EndsWith(CrashReport.GetBreadcrumbs().Last(),"] step");
+			CrashReport.NoteWindowsMessage(0x031A,IntPtr.Zero);
+			CrashReport.NoteWindowsMessage(0x007E,(IntPtr)32);
+			CrashReport.NoteWindowsMessage(0x02E0,(IntPtr)(144<<16|144));
+			List<string> listNotes=CrashReport.GetBreadcrumbs();
+			StringAssert.EndsWith(listNotes[listNotes.Count-3],"] Windows: theme changed");
+			StringAssert.EndsWith(listNotes[listNotes.Count-2],"] Windows: display changed");
+			StringAssert.EndsWith(listNotes[listNotes.Count-1],"] Windows: scale changed to 144 dpi");
+			string mainWindow=File.ReadAllText(S0FDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","FormOpenDental.cs")));
+			StringAssert.Contains(mainWindow,"CrashReport.NoteWindowsMessage(m.Msg,m.WParam);");
+			StringAssert.Contains(mainWindow,"CrashReport.Note(\"Windows: \"+e.Reason);","The lock, the unlock and a session that is connected again.");
+		}
+
 		[TestMethod]
 		public void ProgramEntry_ReportsEveryUnhandledPath() {
 			string entry=File.ReadAllText(S0FDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","ProgramEntry.cs")));

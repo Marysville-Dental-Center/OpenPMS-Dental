@@ -1,6 +1,8 @@
 # The preferences the program writes, for one operation of the OpenPMS API (API-MIGRATE)
 
-Status (2026-12-24): inventory and requirements; the operation is specified (`savePreferences`, OpenPMS-Dental-API `1c86bf4`) and served since the service `527b3abb`; the program saves through it, switched off (5.5; [port note MA-ROUTE-PREFS](../port-notes/MA-ROUTE-PREFS.md)). The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key, from which the API's registry and log lines are generated: [api-preferences.tsv](api-preferences.tsv).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. Inventory and requirements (2026-12-24); the operation is specified (`savePreferences`, OpenPMS-Dental-API `1c86bf4`) and served since the service `527b3abb`; the program saves through it (5.5; [port note MA-ROUTE-PREFS](../port-notes/MA-ROUTE-PREFS.md)). The bugs of the program found on the way are fixed in it, or their rule for the API is written (section 6; [port note](../port-notes/BUGS-PREFERENCES.md)). It gives the API the exact list for an operation that saves a set of named preferences at once, for Setup, Preferences first. The same list as data, one row per key, from which the API's registry and log lines are generated: [api-preferences.tsv](api-preferences.tsv).
 
 The columns of the list:
 

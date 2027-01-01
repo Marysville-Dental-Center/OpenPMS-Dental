@@ -182,8 +182,11 @@ namespace ApiTrialTests {
 			_trialDatabaseAddress=trialDatabaseAddress;
 			TrialCulture.Set();
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
-			//The direct side is the program without the API in every area; ApiRouting.AreasInThisBuild stays as it is.
+			//The direct side is the program without the API in every area, for saving and for reading; ApiRouting.AreasInThisBuild stays as it is. The routed side switches its areas' saves on
+			//(RoutedConnection) and reads the database, whatever the release reads through the API: what is compared is the saves. The reads have a trial of their own (ReadsHost); one run with both on is
+			//for whoever asks for it (RoutedConnection.VARIABLE_READS_ON).
 			ApiRouting.FuncIsRoutedOverride=x => false;
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
 			new DataConnection().SetDb(trialDatabaseAddress.Host+":"+trialDatabaseAddress.Port.ToString(CultureInfo.InvariantCulture),trialDatabaseAddress.Name,trialDatabaseAddress.User,
 				trialDatabaseAddress.Password,"","",DatabaseType.MySql,true,trialDatabaseAddress.Port==DevDbTls.PORT ? DevDbTls.GetSslCa(trialDatabaseAddress.Host) : "");
 			Security.CurComputerName=COMPUTER;
@@ -192,8 +195,15 @@ namespace ApiTrialTests {
 			DataValid.EventInvalid+=(sender,validEventArgs) => TellOthers(validEventArgs);
 			if(areasRouted!="") {
 				_arrayAreasRouted=areasRouted.Split(',').Select(x => (ApiArea)Enum.Parse(typeof(ApiArea),x)).ToArray();
+				if(RoutedConnection.IsReadsOn) {//as the release: with the reads of every area its saves too, whatever the list of actions names. Without e-mail, as in the lists (ActionLists).
+					_arrayAreasRouted=_arrayAreasRouted.Union(ApiRouting.AreasOfRelease.Where(x => x!=ApiArea.Email)).ToArray();
+				}
 				_trialSettings=(pathSettings=="" ? TrialSettings.ReadFromVariable() : TrialSettings.ReadFile(pathSettings))??throw new TrialRefusedException(TrialSettings.VARIABLE_FILE+" is not set.");
 				_requestRecorder=RoutedConnection.Connect(_trialSettings,_arrayAreasRouted);
+				if(RoutedConnection.IsReadsOn) {
+					RequestRecorder requestRecorder=_requestRecorder;
+					WindowParts.FuncGetRequests=() => (requestRecorder.CountSent,requestRecorder.IsWaiting);
+				}
 			}
 		}
 
@@ -230,16 +240,28 @@ namespace ApiTrialTests {
 		}
 
 		private static void SignIn(string userName) {
+			long securityLogNumBefore=0;
 			if(_requestRecorder!=null) {
 				_requestRecorder.IsRecording=false;
+				RoutedConnection.Arrange(() => securityLogNumBefore=PIn.Long(DataCore.GetScalar("SELECT IFNULL(MAX(SecurityLogNum),0) FROM securitylog")));
 				ApiConnection.EndSession();
 			}
-			Security.CurUser=Userods.GetUserByName(userName,false)??throw new InvalidOperationException("The start has no user "+userName+".");
+			Userod? userod=null;
+			if(_requestRecorder==null) {
+				userod=Userods.GetUserByName(userName,false);
+			}
+			else {
+				RoutedConnection.Arrange(() => userod=Userods.GetUserByName(userName,false));//of the database, also with the reads on: nobody is signed in yet
+			}
+			Security.CurUser=userod??throw new InvalidOperationException("The start has no user "+userName+".");
 			Clinics.SetClinicNum(Security.CurUser.ClinicNum);
 			if(_requestRecorder!=null) {
 				ApiConnection.NoteSignIn(Security.CurUser,ApiAuthMethod.Password);
 				ApiConnection.GetSession();//now, so that its requests are not the action's
 				_requestRecorder.ThrowIfRefused();
+				if(RoutedConnection.IsReadsOn) {//the service then writes who logs on and off, as such a program has no database: the other side has none, and it isn't the action's
+					RoutedConnection.Arrange(() => DataCore.NonQ("DELETE FROM securitylog WHERE SecurityLogNum>"+POut.Long(securityLogNumBefore)+" AND PermType="+POut.Enum(EnumPermType.UserLogOnOff)));
+				}
 			}
 		}
 

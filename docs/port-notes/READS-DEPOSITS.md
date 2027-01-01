@@ -1,5 +1,7 @@
 # READS-DEPOSITS: deposits and ERAs, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before the windows for deposits and for electronic remittance advice (ERA, X12 835) read through [the OpenPMS API](../specs/api-reads.md#154-the-measure): what they read today, what one answer has to bring in its place, and what is missing in the specification.
 Nothing is switched on. The windows for deposits are built ([READS-INSPAY](READS-INSPAY.md)), and those for ERAs ([section 10](#10-the-era-windows-as-built)).
 

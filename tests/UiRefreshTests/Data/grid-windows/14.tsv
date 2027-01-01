@@ -12,7 +12,6 @@ OpenPmsDental.FormReportForRdl	14	tool	UI-12-14 the main program's and the separ
 OpenPmsDental.FormSheetFieldCheckBox	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormTasks	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormUpdate	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
-OpenPmsDental.FormWikiEdit	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.MsgBoxCopyPaste	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.Reporting.Allocators.MyAllocator1.FormInstallAllocator_Provider	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.UI.SplitContainer	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
@@ -22,7 +21,6 @@ OpenPmsDentalDbSettings.FormDbSettings	14	tool	UI-12-14 the main program's and t
 OpenPmsDentalDbSettings.FormSecretPrompt	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 ServiceManager.FormMain	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 ServiceManager.FormServiceManage	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
-ServiceManager.FormWebConfigSettings	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 UpdateFileCopier.FormMain	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormCameraSettings	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code
 OpenPmsDental.FormImageEnhance	14	tool	UI-12-14 the main program's and the separate programs' windows laid out by code

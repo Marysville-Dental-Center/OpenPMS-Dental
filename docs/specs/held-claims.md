@@ -55,7 +55,8 @@ An ordinary standalone window (U10). At the top, **Show**: **Held** (default) or
   Held only once, so a retry after a dropped connection replays the first answer and any later send gets `409 not_held`). Send on the
   delivery's own channel goes as the body `{}`, which the API takes as no body. Send by Mail releases the held parts to the day's mailings
   (the API's mailings to print, a later package).
-- Answers: `200` refreshes the row (now `Pending`); `409 not_held` says "This claim was already sent." and refreshes; `422
+- Answers: `200` refreshes the row (now `Pending`); `409 not_held` says "This claim was already sent." and refreshes; `409
+  attachments_incomplete` says that the claim waits for its providers' attachments and for which procedures; `422
   channel_unavailable` says the payer cannot take it that way, in the API's words. Other failures show the API's message, as elsewhere.
 - **Failed** is shown, never resent from here: a part that stopped part way may have reached the payer's site, so the row's reason (the API's
   words) and the window say to look on the payer's site before sending the claim another way (a printed claim from Insurance Claims). The

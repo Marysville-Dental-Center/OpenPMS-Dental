@@ -73,6 +73,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,_standIn.CountCalls);
 		}
 
+		///<summary>A locked user at the start reads the start's own words, however the exception comes: from the call, or as the reason why the lists cannot be read.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ALockedUser_IsToldInTheStartsWords(bool isOfArea) {
+			ApiUserLockedException apiUserLockedException=new ApiUserLockedException(new DateTimeOffset(2026,3,4,10,45,0,TimeSpan.Zero));
+			Exception exception=isOfArea ? ApiAreaUnavailableException.MakeNotAnswering(ApiArea.ReferenceData,"api.example.com:8443",apiUserLockedException) : (Exception)apiUserLockedException;
+			_standIn.FuncAnswer=x => throw exception;
+			ApiLists.LoadForUserSoon();
+			Assert.AreEqual(apiUserLockedException.MessageAtStart,ApiLists.GetErrorOfUser(isWait:true));
+		}
+
 		[TestMethod]
 		public void TheNextUser_AsksAgain_WithTheVersionsHeld() {
 			ApiLists.LoadForUserSoon();

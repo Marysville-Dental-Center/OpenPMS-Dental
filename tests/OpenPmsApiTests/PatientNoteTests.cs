@@ -166,6 +166,25 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The server took the save and its answer was lost: the note may be there, and "not saved" had it entered twice. What never went out was not saved.</summary>
+		[TestMethod]
+		[Timeout(120000)]
+		public void AForcedLogOff_SaysWhetherANoteMayHaveBeenSaved() {
+			_kit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { IsAnswerLost=true };
+			WithBox(control => {
+				PatientNoteL.IsLogOffForced=true;
+				PatientNoteL.Save(control,EnumNoteSave.BoxLeft,NOTE,
+					() => OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride!().Send<ApiEmpty>(new ApiCall(ApiOperations.LogPrinting) { Body=new JsonObject() }),() => true,NOTE_OF);
+				SignIn(77);
+				StringAssert.Contains(_listShown[0],"This note may have been saved, or not.");
+				Assert.IsFalse(_listShown[0].Contains("not saved"),_listShown[0]);
+				PatientNoteL.IsLogOffForced=true;
+				PatientNoteL.Save(control,EnumNoteSave.BoxLeft,NOTE,() => throw new ApiUnavailableException("updatePatientNote",ApiException.GetNotAvailableText()),() => true,NOTE_OF);
+				SignIn(77);
+				StringAssert.Contains(_listShown[1],"This note was not saved:");
+			});
+		}
+
 		///<summary>A payment window whose last save got no answer, when the program logs off by itself: its question kept the user signed in, or was closed and nobody heard of it.</summary>
 		[TestMethod]
 		public void ALedgerWindowWithoutAnAnswer_AtAForcedLogOff_AsksNothing_AndItsUserIsTold() {

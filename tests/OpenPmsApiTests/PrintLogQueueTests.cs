@@ -30,6 +30,7 @@ namespace OpenPmsApi.Tests {
 		private readonly List<(long num,string key,long generation)> _listSent=new List<(long,string,long)>();
 		private readonly List<string> _listLog=new List<string>();
 		private long _generation=1;
+		private long _userNum=7;
 
 		private PrintLogQueue Make(Func<int,ApiException?> funcRefusal) {
 			return new PrintLogQueue((body,key,generation) => {
@@ -46,7 +47,7 @@ namespace OpenPmsApi.Tests {
 				lock(_listLog) {
 					_listLog.Add(x);
 				}
-			});
+			},funcGetUserNum:() => _userNum);
 		}
 
 		private static JsonObject MakeBody(long statementNum) {
@@ -86,7 +87,7 @@ namespace OpenPmsApi.Tests {
 			PrintLogQueue printLogQueue=Make(x => MakeRefusal(503,"audit_unavailable"));
 			printLogQueue.Enqueue(MakeBody(1));
 			WaitUntilEmpty(printLogQueue);
-			Assert.IsTrue(_listSent.Count>600,"Once a minute for 12 hours: "+_listSent.Count);
+			Assert.IsTrue(_listSent.Count>1200,"Once a minute for 23 hours, so that a line of the evening is still there in the morning: "+_listSent.Count);
 			Assert.AreEqual(1,_listLog.Count);
 		}
 
@@ -110,6 +111,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,_listLog.Count,"Both are told.");
 			_generation=2;
 			Assert.AreEqual(0,printLogQueue.CountQueued());
+		}
+
+		///<summary>Printed as a user logged off, after their session had ended: the number of the sign-in is already the next one's. The API would enter it as whoever signs in next.</summary>
+		[TestMethod]
+		public void ALineOfSomebodyWhoLeft_IsNeverSentAsTheNextUsers() {
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+			PrintLogQueue printLogQueue=Make(x => {
+				_userNum=8;//while the first try is under way
+				manualResetEventSlim.Set();
+				return x==1 ? MakeRefusal(503,"audit_unavailable") : null;
+			});
+			printLogQueue.Enqueue(MakeBody(1));
+			Assert.IsTrue(manualResetEventSlim.Wait(TimeSpan.FromSeconds(30)));
+			WaitUntilEmpty(printLogQueue);
+			Assert.AreEqual(1,_listSent.Count);
+			StringAssert.Contains(_listLog.Single(),"the sign-in ended");
+			printLogQueue.Enqueue(MakeBody(2));
+			WaitUntilEmpty(printLogQueue);
+			Assert.AreEqual(2,_listSent.Count,"The next user's own goes out.");
 		}
 
 		private static ApiException MakeRefusal(int status,string code) {

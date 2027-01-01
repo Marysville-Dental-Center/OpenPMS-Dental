@@ -471,6 +471,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("This was saved before, but the OpenPMS API's answer did not arrive, and it was changed since. Close the window and open it again to see "
 				+"what was saved.",ex.Message);
 			Assert.AreEqual(1,Fake.GetAll(_tableZip).Count);
+			Assert.AreEqual("idempotency_mismatch",Assert.ThrowsExactly<ApiException>(() => ApiRows.Insert(zipCode)).Code,"Save pressed once more in the same window.");
+			Assert.AreEqual(1,Fake.GetAll(_tableZip).Count);
 		}
 
 		[TestMethod]
@@ -552,7 +554,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.DoesNotContain(ApiRouting.AreasInThisBuild.ToList(),ApiArea.SetupLists);
 			Assert.IsFalse(ApiRouting.IsRouted(ApiArea.SetupLists),"The program writes the setup lists itself, with or without an API.");
 			Assert.AreEqual("setup lists",ApiRouting.GetAreaText(ApiArea.SetupLists));
-			Assert.AreEqual("",ApiRouting.GetStepLevel(ApiArea.SetupLists),"Its schema step comes with the release that switches it on.");
+			Assert.AreEqual("2026123001",ApiRouting.GetStepLevel(ApiArea.SetupLists),"The schema step of the release that switches it on.");
 			Assert.AreEqual(("/definitions","SetupListsArea"),ApiRouting.GetFeature(ApiArea.SetupLists));
 			CollectionAssert.IsSubsetOf(new[] { "getZipCode","createZipCode","updateZipCode","deleteZipCode" },ApiRouting.GetOperationIds(ApiArea.SetupLists).ToList());
 		}

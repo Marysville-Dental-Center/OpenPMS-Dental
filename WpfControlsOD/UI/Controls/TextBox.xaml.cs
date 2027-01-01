@@ -90,7 +90,7 @@ Validating/Validated events are not supported.
 			LostFocus+=This_LostFocus;
 			LostKeyboardFocus+=This_LostKeyboardFocus;
 			PreviewMouseLeftButtonDown+=This_PreviewMouseLeftButtonDown;
-			Unloaded+=TextBox_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 			border1.Visibility=Visibility.Collapsed;
 			border2.Visibility=Visibility.Collapsed;
 			_brushUnderlineToday=border2.BorderBrush;
@@ -350,7 +350,7 @@ Validating/Validated events are not supported.
 			TextChanged?.Invoke(this,new EventArgs());
 		}
 
-		private void TextBox_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			ScrollViewer scrollViewer=textBox.Template.FindName("PART_ContentHost",textBox) as ScrollViewer;
 			if(scrollViewer!=null) {
 				ScrollBar scrollBarVertical=scrollViewer.Template.FindName("PART_VerticalScrollBar",scrollViewer) as ScrollBar;

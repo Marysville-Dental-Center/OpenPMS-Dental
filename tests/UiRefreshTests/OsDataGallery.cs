@@ -54,7 +54,7 @@ namespace UiRefreshTests {
 				return;
 			}
 			object dataJobsRead=MakeRead(state=="older" ? null : "ClaimSnapshot",MakeJob("ClaimSnapshot","Claim Snapshots",_dateTimeSnapshotRun,null));
-			labelApi.Text=(string)GetDataJobs().GetMethod("GetClaimSnapshotText")!.Invoke(null,new object?[] { true,claimSnapshotTrigger,true,dataJobsRead })!;
+			labelApi.Text=(string)GetDataJobs().GetMethod("GetClaimSnapshotText")!.Invoke(null,new object?[] { true,claimSnapshotTrigger,dataJobsRead })!;
 		}
 
 		private static void PrepareHie(Control root,string state) {
@@ -67,7 +67,7 @@ namespace UiRefreshTests {
 				return;
 			}
 			object dataJobsRead=MakeRead(state=="older" ? null : "HieExport",MakeJob("HieExport","HIE Export",_dateTimeHieRun,1));
-			labelApi.Text=(string)GetDataJobs().GetMethod("GetHieText")!.Invoke(null,new object?[] { true,1L,true,dataJobsRead })!;
+			labelApi.Text=(string)GetDataJobs().GetMethod("GetHieText")!.Invoke(null,new object?[] { true,1L,dataJobsRead })!;
 		}
 
 		private static Type GetDataJobs() {

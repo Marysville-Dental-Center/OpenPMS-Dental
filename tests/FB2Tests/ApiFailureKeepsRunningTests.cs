@@ -10,6 +10,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Reflection;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -42,6 +43,16 @@ namespace FB2Tests {
 			Assert.IsNotNull(GetText(new ClaimsAreaFailedException("The OpenPMS API did not answer.",apiException),""));
 		}
 
+		///<summary>What the program made of a refusal, in its own words, ended the program; a fault of the program still does, whatever is behind it.</summary>
+		[TestMethod]
+		public void ARefusalInTheProgramsWords_KeepsRunning_AndAFaultDoesNot() {
+			ApiException apiException=new ApiException("deleteSite",409,"in_use","req-1","The site is used");
+			StringAssert.Contains(GetText(new CodeBase.ODException("Site is already in use by patient(s).",apiException),""),"Site is already in use by patient(s).");
+			Assert.IsNotNull(GetText(new Exception("Course is in use.",apiException),""));
+			Assert.IsNull(GetText(new InvalidOperationException("A fault.",apiException),""));
+			Assert.IsNull(GetText(new ApplicationException("Nothing of the API."),""));
+		}
+
 		///<summary>A note that could not be checked for card numbers was not saved: staff are told, and the program keeps running.</summary>
 		[TestMethod]
 		public void ANoteThatCouldNotBeChecked_IsShown_AndTheProgramKeepsRunning() {
@@ -49,6 +60,51 @@ namespace FB2Tests {
 			MethodInfo methodInfo=type.GetMethod("GetNoteFailureText",BindingFlags.Static|BindingFlags.NonPublic)!;
 			StringAssert.Contains((string?)methodInfo.Invoke(null,new object[] { new OpenPmsDentalBusiness.VendorDirect.CardNumberCheckException() }),"nothing was saved");
 			Assert.IsNull(methodInfo.Invoke(null,new object[] { new ApplicationException("Another") }));
+		}
+
+		///<summary>The server's computer was switched off: .NET tells a connection that is not made in time as a cancelled task, and the program says that the API is not available.</summary>
+		[TestMethod]
+		public void ARequestWithoutAnAnswer_IsShown_AndTheProgramKeepsRunning() {
+			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.ProgramEntry",throwOnError:true)!;
+			MethodInfo methodInfo=type.GetMethod("GetNoAnswerText",BindingFlags.Static|BindingFlags.NonPublic)!;
+			string? Ask(Exception exception) => (string?)methodInfo.Invoke(null,new object[] { exception,"crash-20261231.txt" });
+			TaskCanceledException taskCanceledException=new TaskCanceledException("The operation was canceled.",new TimeoutException("A connection could not be established within the configured ConnectTimeout."));
+			foreach(Exception exception in new Exception[] { taskCanceledException,new AggregateException(taskCanceledException),new OperationCanceledException(),new System.Net.Http.HttpRequestException("No such host is known.") }) {
+				string? text=Ask(exception);
+				Assert.IsNotNull(text,exception.GetType().Name);
+				StringAssert.Contains(text,"keeps running");
+				StringAssert.Contains(text,"look whether it was saved");
+				StringAssert.Contains(text,"crash-20261231.txt");
+				Assert.IsFalse(text!.Contains("canceled",StringComparison.Ordinal) || text.Contains("host",StringComparison.Ordinal),text);
+			}
+			//A fault of the program still ends it, whatever is behind it.
+			Assert.IsNull(Ask(new InvalidOperationException("A fault.",taskCanceledException)));
+			Assert.IsNull(Ask(new NullReferenceException()));
+			Assert.IsNull(Ask(new AggregateException(taskCanceledException,new NullReferenceException())));
+		}
+
+		///<summary>A step that still asks the database on a computer without one: nothing was sent. A server that does not answer ends the program as before.</summary>
+		[TestMethod]
+		public void AQuestionForADatabaseThatIsNotThere_IsShown_AndTheProgramKeepsRunning() {
+			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.ProgramEntry",throwOnError:true)!;
+			MethodInfo methodInfo=type.GetMethod("GetNoDatabaseText",BindingFlags.Static|BindingFlags.NonPublic)!;
+			string? text=(string?)methodInfo.Invoke(null,new object[] { new DataConnectionBase.NoDatabaseException("TaskLists.GetAll") });
+			StringAssert.Contains(text,"noted for support");
+			Assert.IsFalse(text!.Contains("atabase") || text.Contains("TaskLists"),text);
+			StringAssert.Contains(text,"keeps running");
+			Assert.IsNull(methodInfo.Invoke(null,new object[] { new InvalidOperationException("Another") }));
+		}
+
+		///<summary>A value that the API does not tell this user, which a window forgot: the EHR window of the Chart ended the program for whoever may not see birth dates.</summary>
+		[TestMethod]
+		public void AValueThatThisUserMayNotSee_IsSaid_AndTheProgramKeepsRunning() {
+			Type type=typeof(OpenPmsDental.FormOpenDental).Assembly.GetType("OpenPmsDental.ProgramEntry",throwOnError:true)!;
+			MethodInfo methodInfo=type.GetMethod("GetNotToldText",BindingFlags.Static|BindingFlags.NonPublic)!;
+			string? text=(string?)methodInfo.Invoke(null,new object[] { new ColumnNotKnownException("Patient","Birthdate","") });
+			StringAssert.Contains(text,"you may not see");
+			Assert.IsFalse(text!.Contains("Patient.Birthdate") || text.Contains("API"),text);
+			StringAssert.Contains(text,"keeps running");
+			Assert.IsNull(methodInfo.Invoke(null,new object[] { new InvalidOperationException("Another") }));
 		}
 
 		private static string? GetPrintText(Exception exception) {

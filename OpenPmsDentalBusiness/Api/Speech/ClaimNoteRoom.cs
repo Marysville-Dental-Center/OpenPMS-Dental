@@ -1,6 +1,6 @@
 // SCRIBE-7 (docs/specs/scribe-orders-documents-visits.md, section 2, the claim narrative; docs/port-notes/SCRIBE-7.md): how much of a claim's note the
 // payer gets, for each electronic format the program writes and for each printed claim form. The program keeps 400 characters. A 5010 dental claim
-// takes 400 (5 notes of 80), a 5010 medical one 80 and an institutional one more than the program keeps (X837_5010), a 4010 claim 80 (X837_4010), RAMQ
+// takes 400 (5 notes of 80), a 5010 medical one 80 and an institutional one more than the program keeps (X837_5010), RAMQ
 // 200 (Ramq); Renaissance takes any text. A printed form shows what its Remarks box holds. Where the attachment's ID is sent in front of the note
 // (NEA's number), it takes its part. ToNote makes a text of one paragraph with the characters claims carry.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>What the format carries of a claim's note.</summary>
 		public static int GetMax(ElectronicClaimFormat electronicClaimFormat,EnumClaimMedType claimMedType) {
 			switch(electronicClaimFormat) {
-				case ElectronicClaimFormat.x837D_4010:
+				case ElectronicClaimFormat.x837D_4010://no longer sent (ClaimFormat4010); what fitted stays written so
 					return 80;
 				case ElectronicClaimFormat.x837D_5010_dental:
 				case ElectronicClaimFormat.x837_5010_med_inst:

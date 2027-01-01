@@ -36,7 +36,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmPopupEdit_Load(object sender,EventArgs e) {
-			_patient=FamilyPopupList.GetPatient(PopupCur.PatNum)??new Patient { PatNum=PopupCur.PatNum };
+			//Half filled, it has no level, and what follows was not done.
+			if(!SetupListsL.TrySave(() => _patient=FamilyPopupList.GetPatient(PopupCur.PatNum)??new Patient { PatNum=PopupCur.PatNum })) {
+				Close();
+				return;
+			}
 			textPatient.Text=_patient.GetNameLF();
 			if(PopupCur.IsNew) {//If popup is new User is the logged-in user and create date is now.
 				butAudit.Visible=false;

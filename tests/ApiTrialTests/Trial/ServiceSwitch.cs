@@ -14,7 +14,7 @@ namespace ApiTrialTests {
 
 		///<summary>Only the routed side has a service.</summary>
 		public static void Turn(string what) {
-			if(!ApiRouting.IsRouted(ApiArea.Email)) {
+			if(!ApiRouting.IsRouted(ApiArea.Email) && !ApiRouting.IsRouted(ApiArea.Claims)) {
 				return;
 			}
 			using Process process=Process.Start(new ProcessStartInfo(Environment.GetEnvironmentVariable(VARIABLE)!,what) { UseShellExecute=false,CreateNoWindow=true })!;

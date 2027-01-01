@@ -58,6 +58,10 @@ namespace SparksToothChart.Wpf3D {
 		[Browsable(false)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Action ActionChartChanged;
+		///<summary>VIEW-DRAG: the right button went down, at this point; null where the view cannot be changed: then every button chooses teeth.</summary>
+		internal Action<System.Drawing.Point> ActionViewPressed;
+		///<summary>VIEW-DRAG: the wheel turned by so much at this point; null where the view cannot be changed.</summary>
+		internal Action<System.Drawing.Point,int> ActionViewWheel;
 		private readonly ToothChartMouse _toothChartMouse=new ToothChartMouse();
 		private readonly LiveRoot _gridRoot;
 		private readonly Viewport3D _viewport3D;
@@ -137,6 +141,7 @@ namespace SparksToothChart.Wpf3D {
 			_gridRoot.MouseMove+=GridRoot_MouseMove;
 			_gridRoot.MouseUp+=GridRoot_MouseUp;
 			_gridRoot.MouseLeave+=GridRoot_MouseLeave;
+			_gridRoot.MouseWheel+=GridRoot_MouseWheel;
 			Child=_gridRoot;
 			//ElementHost's Child setter sets the content's alignment to Stretch, which centres the content in a host larger than it (a resize before its
 			//rebuild): at a fractional device offset, where the 3D layer's cached image is resampled. Top-left keeps it on whole pixels from 0,0.
@@ -496,6 +501,12 @@ namespace SparksToothChart.Wpf3D {
 		///MouseDown.</summary>
 		private void GridRoot_MouseDown(object sender,MouseButtonEventArgs e) {
 			System.Drawing.Point location=GetLocation(e);
+			if(ActionViewPressed!=null && e.ChangedButton!=MouseButton.Left) {
+				if(e.ChangedButton==MouseButton.Right && !_toothChartMouse.IsMouseDown) {
+					ActionViewPressed(location);
+				}
+				return;
+			}
 			_pointDeviceLast=GetPointDevice(e);
 			ChangeCapture(true);
 			_toothChartMouse.MouseDown(TcData,location,Size);
@@ -521,6 +532,13 @@ namespace SparksToothChart.Wpf3D {
 			_toothChartMouse.MouseMove(TcData,GetLocation(e),Size);
 		}
 
+		private void GridRoot_MouseWheel(object sender,MouseWheelEventArgs e) {
+			if(ActionViewWheel!=null) {
+				e.Handled=true;
+				ActionViewWheel(GetLocation(e),e.Delta);
+			}
+		}
+
 		///<summary>The mouse left the content (without the capture: the captured content keeps the mouse over it): a later move back to the same pixel is a
 		///move of the mouse, for which Windows sends DirectX a WM_MOUSEMOVE, so it is handed on.</summary>
 		private void GridRoot_MouseLeave(object sender,System.Windows.Input.MouseEventArgs e) {
@@ -531,6 +549,9 @@ namespace SparksToothChart.Wpf3D {
 		///OnMouseUp (Control.WmMouseUp, in a finally): the handlers of SegmentDrawn and ToothSelectionsChanged (ControlChart saves the drawing and refills
 		///the chart) run with WPF's capture, as DirectX's ran under the Win32 capture. The MouseMove WPF raises on the release is not handed on.</summary>
 		private void GridRoot_MouseUp(object sender,MouseButtonEventArgs e) {
+			if(ActionViewPressed!=null && e.ChangedButton!=MouseButton.Left) {
+				return;
+			}
 			System.Drawing.Point location=GetLocation(e);
 			_pointDeviceLast=GetPointDevice(e);
 			try {

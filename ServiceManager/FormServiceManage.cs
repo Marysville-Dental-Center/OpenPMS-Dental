@@ -99,17 +99,6 @@ namespace ServiceManager {
 			//	MessageBox.Show("Error.  Either a service with this name is already installed or there is another service installed from this directory.");
 			//	return;
 			//}
-			if(_serviceFileInfo.Name=="OpenDentalEConnector.exe"
-				|| _serviceFileInfo.Name=="OpenDentalService.exe" 
-				|| _serviceFileInfo.Name=="OpenDentalReplicationService.exe"
-				|| _serviceFileInfo.Name=="OpenDentalAPIService.exe")
-			{
-				using FormWebConfigSettings FormWCS=new FormWebConfigSettings(_serviceFileInfo);
-				FormWCS.ShowDialog();
-				if(FormWCS.DialogResult!=DialogResult.OK) {
-					return;
-				}
-			}
 			try {
 				string standardOutput;
 				int exitCode;

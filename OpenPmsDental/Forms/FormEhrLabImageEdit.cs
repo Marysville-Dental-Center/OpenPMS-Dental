@@ -17,6 +17,9 @@ namespace OpenPmsDental {
 		private long _patNum;
 		///<summary>List of EHR Lab Images attached to this EhrLabNum. This list will be retrieved from the database on init and then modified while dialog is up. Final list will be inserted into database if user clicks OK.</summary>
 		private List<EhrLabImage> _listAttached=new List<EhrLabImage>();
+		///<summary>As the window read them, for its save.</summary>
+		private bool _isWaitingShown;
+		private List<long> _listDocNumsShown=new List<long>();
 		///<summary>List of Documents (images) attached to this patient. This list is not modified by this form.</summary>
 		private List<Document> _listPatientDocuments=new List<Document>();
 		///<summary>Directory which hold's the Patient's documents.</summary>
@@ -31,6 +34,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrLabeImageEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			Height=System.Windows.Forms.Screen.GetWorkingArea(this).Height;
 			this.SetDesktopLocation(DesktopLocation.X,0);			
 			_patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_patNum),ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.			
@@ -46,6 +55,8 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;//OK would take the images from the order
 				return;
 			}
+			_isWaitingShown=checkWaitingForImages.Checked;
+			_listDocNumsShown=_listAttached.Select(x => x.DocNum).Distinct().ToList();
 			FillGrid();
 		}
 
@@ -64,12 +75,17 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//Test if this is a valid image.
-				Bitmap bmp=ImageStore.OpenPicture(_listPatientDocuments[i],_patFolder);
-				if(bmp==null) {
-					continue;
+				try {
+					Bitmap bmp=ImageStore.OpenPicture(_listPatientDocuments[i],_patFolder);
+					if(bmp==null) {
+						continue;
+					}
+					bmp.Dispose();
 				}
-				bmp.Dispose();
-				bmp=null;
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Code==OpenPmsDentalBusiness.Api.ApiTransport.CodeStoreUnavailable || ex.Code=="file_damaged") {
+					//One file that cannot be read now, or for good: it stays in the list, without a preview, or the window could not be opened because of it.
+					OpenPmsDentalBusiness.Api.ApiLog.Write("Edit EHR Lab Image: document "+_listPatientDocuments[i].DocNum+" was not read: "+ex.ToLogLine());
+				}
 				bool isAttached=EhrLabImages.GetDocNumExistsInList(_ehrLabNum,_listPatientDocuments[i].DocNum,_listAttached);
 				row=new GridRow();
 				row.Cells.Add(isAttached?"X":"");
@@ -178,7 +194,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"'Waiting for Images' is only allowed if there are no images currently attached. Detach all images or uncheck 'Waiting for Images'.");
 				return;
 			}
-			if(!ClinicalL.TrySave(() => EhrLabImages.InsertAllForLabNum(_ehrLabNum,checkWaitingForImages.Checked,docNums))) {
+			if(!ClinicalL.TrySave(() => EhrLabImages.InsertAllForLabNum(_ehrLabNum,checkWaitingForImages.Checked,docNums,_isWaitingShown,_listDocNumsShown))) {
 				return;
 			}
 			DialogResult=DialogResult.OK;

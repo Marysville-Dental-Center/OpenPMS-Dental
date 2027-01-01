@@ -41,6 +41,8 @@ namespace OpenPmsDental {
 		///<summary>CloseLeftToServer.</summary>
 		private bool _isLeftToServer;
 		private bool _isVoidingOnClose;
+		///<summary>Why the last save of the payment did not go through (NoteNotSaved). Null too when the user stopped at a question.</summary>
+		private ApiException? _apiExceptionNotSaved;
 
 		///<summary>An insurer's card has no payment here: the insurance payment's window saves it.</summary>
 		private bool IsInsurersCard() {
@@ -127,7 +129,7 @@ namespace OpenPmsDental {
 			}
 			_isLeftToServer=true;
 			if(IsHandleCreated && Visible) {//an insurer's card is run by a window that is never shown
-				BeginInvoke((Action)Close);
+				OpeningWindow.CloseLater(this);
 			}
 		}
 
@@ -545,6 +547,32 @@ namespace OpenPmsDental {
 			_isVoidingOnClose=true;
 			_listAnswered.Clear();
 			return _paymentStored==null || SaveRouted(-1);
+		}
+
+		///<summary>For LedgerL.TrySave, which shows its own text after the "".</summary>
+		private string NoteNotSaved(ApiException apiException) {
+			_apiExceptionNotSaved=apiException;
+			return "";
+		}
+
+		///<summary>The save before the void did not go through, and why was said. Nothing was sent to the card company: the charge and its payment stay as they are. True when the user closes the window with that;
+		///before, nobody could leave it while the server was away, or when a colleague had changed or deleted the payment.</summary>
+		private bool IsClosedWithoutVoid() {
+			if(_apiExceptionNotSaved==null) {
+				return false;
+			}
+			string text;
+			if(_paymentStored==null) {//an authorization
+				text=Lan.g(this,"The card was not voided. What was run in this window stays at the card company: void it there.");
+			}
+			else if(_apiExceptionNotSaved.Status==404) {
+				text=Lan.g(this,"The card was not voided. It stays charged, and its payment is no longer on the account. Void the card at the card company, or enter the payment again.");
+			}
+			else {
+				text=string.Format(Lan.g(this,"The card was not voided. It stays charged, and the payment of {0} stays on the account. Your last changes in this window may not be saved. To void the card later, open the "
+					+"payment in the Account module."),_paymentStored.PayAmt.ToStringNetFx("c"));
+			}
+			return MessageBox.Show(this,text+"\r\n\r\n"+Lan.g(this,"Close the window with the card charged?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 		#endregion Closing the window
 

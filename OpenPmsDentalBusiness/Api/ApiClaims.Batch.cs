@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>updateClaimsCustomTracking: the custom tracking window for new entries (each claim's StatusHistory entry and its CustomTracking).
 		///</summary>
 		public static void UpdateClaimsCustomTracking(List<long> listClaimNums,string note,long trackingDefNum,long trackingErrorDefNum) {
-			Send<ApiEmpty>(new ApiCall(ApiOperations.UpdateClaimsCustomTracking) { Body=new UpdateClaimsCustomTrackingRequest {
+			SendNew<ApiEmpty>(new ApiCall(ApiOperations.UpdateClaimsCustomTracking) { Body=new UpdateClaimsCustomTrackingRequest {
 				ClaimNums=Distinct(listClaimNums),Note=note,TrackingDefNum=trackingDefNum,TrackingErrorDefNum=trackingErrorDefNum } });
 		}
 

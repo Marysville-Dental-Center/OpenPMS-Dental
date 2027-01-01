@@ -1,7 +1,9 @@
 # READS-IMAGES: the Images module, capture, forms, letters and labels, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What the Images module, its list, one picture, a mount, the capture windows, Patient Forms, sheets, eForms, questionnaires, letters and labels read today, and what one answer of the service must carry for each of them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure).
-The module and what chooses or shows its images is built, switched off ([part 4](#part-4-the-images-module-built)); forms, letters and capture are not yet.
+The module and what chooses or shows its images is built ([part 4](#part-4-the-images-module-built)), and what stands below it came after it.
 
 **Compared:** the program at `8bdf08627` (`ControlImages` with its parts, `ControlImageDisplay`, `ImageSelector`, the pickers, `ImagingCapture`, `FormPatientForms`, `FormSheetFillEdit`, `FrmEFormFillEdit`, `FormFormPatEdit`, `FormLetterMerges`, `LabelSingle` and the data methods they call) with the specification of OpenPMS-Dental-API as it stood on 2026-12-27.
 By reading only: nothing was run, the service's code was not read, and the sizes are estimates unless a measurement is named. How the saves of this area go through the API is in [api-images-forms.md](../specs/api-images-forms.md); this note is about reading.
@@ -488,7 +490,7 @@ for "no pictures" (Family, Attach Images, Attachments for the Claim) and the mer
 | The device's `Setup` lines in the security log: which settings were saved on which computer, and the last test capture | `getImagingDeviceSettings` with `Checks`. `CaptureChecksRouted` makes the lines of it that say the same, so the program compares as before. A save and a test capture go to `saveCaptureChecks`, which writes the line too; both switch together |
 | The device's shared settings | the same operation; its rows give the signature that the save compares |
 | Which images kept on this computer are filed already: the patient's documents and their lines in the security log | `findCaptures`, up to 500 at once. Without an answer nothing is offered |
-| An analysis by its image | `getDocumentView` (`PearlRequests.GetOneByDocNum`) |
+| An analysis by its image | `getImageAnalysis` (`PearlRequests.GetOneByDocNum`): it has the `RequestId`, which `getDocumentView` leaves out |
 | The practice's own presets of the filters | `listImageAdjustPresets` |
 | Attachments for the Claim: the patient's pictures, their teeth, small pictures and previews | the list of Attach Images (`getImagesToChoose` for a claim); for the pictures of a procedure `For` is `Procedure`, which the Chart's right is enough for, where the server lists `ProcedureImages` |
 

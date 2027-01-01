@@ -25,6 +25,12 @@ namespace OpenPmsDental {
 		private int _countFamilyDraws;
 		///<summary>Chosen in this module and not yet in the main window: a row of the super family or of the clones is no whole patient, so the patient is loaded first.</summary>
 		private long _patNumToSelect;
+		///<summary>Of a click on another family member, whose second click falls on the notice while they are on the way.</summary>
+		private readonly SecondClick _secondClickFamily=new SecondClick();
+		///<summary>The family member who was clicked last, until somebody else is asked for; 0 for none.</summary>
+		private long _patNumFamilyClicked;
+		///<summary>Edit Patient was asked for with a double click before they were here: it opens once they are shown. 0 for none.</summary>
+		private long _patNumToEdit;
 		///<summary>The answer is that of a deleted chart: nothing of it is drawn.</summary>
 		private bool _isShownDeleted;
 		///<summary>What was tried once for the patient shown is not tried again at each refresh.</summary>
@@ -53,6 +59,12 @@ namespace OpenPmsDental {
 			ApiScreen<FamilyModuleQuestion,FamilyModuleData> apiScreen=GetFamilyScreen();
 			if(_patNumToSelect!=patNum) {
 				_patNumToSelect=0;
+			}
+			if(_patNumFamilyClicked!=patNum) {
+				_patNumFamilyClicked=0;
+			}
+			if(_patNumToEdit!=patNum) {
+				_patNumToEdit=0;
 			}
 			if(patNum==0) {
 				FamilyClear();
@@ -88,6 +100,12 @@ namespace OpenPmsDental {
 				_=Handle;//BeginInvoke needs it
 				_screenNoticePanel=new ScreenNoticePanel(LayoutManager,GetNoticeBounds);
 				LayoutManager.Add(_screenNoticePanel,this);
+				gridFamily.MouseDown+=(sender,e) => _secondClickFamily.NoteFirst(gridFamily,e);
+				_screenNoticePanel.MouseDown+=(sender,e) => {
+					if(_secondClickFamily.IsSecond(_screenNoticePanel,e) && IsHoldingCommands && _screenNoticePanel.Kind!=ScreenLoadNoticeKind.Failed && _patNumFamilyClicked==_apiScreenFamily!.Question!.PatNum) {
+						_patNumToEdit=_patNumFamilyClicked;
+					}
+				};
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,FamilyInvoke,FamilyNoticeShow,Lan.g(this,"Loading..."));
 				_apiScreenFamily=new ApiScreen<FamilyModuleQuestion,FamilyModuleData>(new ApiScreenSurroundings { ActionInvoke=FamilyInvoke },"The Family module",(x,y) => new FamilyModuleData(x,y),
 					FamilyDraw,FamilyStateChanged);
@@ -107,6 +125,8 @@ namespace OpenPmsDental {
 		private void FamilyClear() {
 			_apiScreenFamily?.Leave();
 			_isAfterAsked=false;
+			_patNumFamilyClicked=0;
+			_patNumToEdit=0;
 			_screenLoadNotice?.Tell(ScreenLoadState.Shown);
 			RefreshModuleData(0);
 			RefreshModuleScreen();
@@ -175,6 +195,18 @@ namespace OpenPmsDental {
 			}
 			ModuleSelectedEnd(patNum);
 			MendInsurance();
+			if(_patNumToEdit==patNum) {
+				FamilyInvoke(FamilyEditAsked);//once the screen has done with this answer: it can be a window that waits
+			}
+		}
+
+		///<summary>The double click of before, on whoever is shown now. The right to edit a patient is asked for here, as at any double click.</summary>
+		private void FamilyEditAsked() {
+			long patNum=_patNumToEdit;
+			_patNumToEdit=0;
+			if(patNum!=0 && !IsDisposed && Visible && _patient?.PatNum==patNum && FindForm()?.CanFocus==true) {//else a message or another window that waits is open over the program meanwhile
+				gridFamily_CellDoubleClick(gridFamily,new ODGridClickEventArgs(0,gridFamily.GetSelectedIndex(),MouseButtons.Left));
+			}
 		}
 
 		private void PatientIsGone(long patNum) {
@@ -207,6 +239,7 @@ namespace OpenPmsDental {
 		private void FamilyStateChanged(ScreenLoadState screenLoadState,Exception? exception) {
 			string text="";
 			if(screenLoadState==ScreenLoadState.Failed) {
+				_patNumToEdit=0;//the answer can come minutes later, when nobody expects a window any more
 				ApiException? apiException=exception as ApiException;
 				long patNum=_apiScreenFamily!.Question!.PatNum;
 				if(apiException?.Status==404 || apiException?.Code=="patient_archived") {//for this user there is no such patient

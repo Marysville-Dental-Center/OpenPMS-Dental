@@ -210,8 +210,9 @@ namespace OpenPmsApi.Tests {
 			B.RecallType recallType=new B.RecallType { Description="Fluoride varnish",DefaultInterval=new B.Interval(0,0,3,0),TimePattern="/X/",Procedures="" };
 			long recallTypeNum=B.RecallTypes.Insert(recallType);
 			Assert.AreEqual(recallTypeNum,recallType.RecallTypeNum);
+			B.RecallType recallTypeOld=recallType.Copy();
 			recallType.Description="Fluoride";
-			B.RecallTypes.Update(recallType);
+			B.RecallTypes.Update(recallType,recallTypeOld);
 			Assert.AreEqual("Fluoride",Fake.DictTypes[recallTypeNum].Description);
 			B.RecallTriggers.SetForType(recallTypeNum,new List<B.RecallTrigger> { new B.RecallTrigger { CodeNum=88 },new B.RecallTrigger { CodeNum=88 },
 				new B.RecallTrigger { CodeNum=89 } });

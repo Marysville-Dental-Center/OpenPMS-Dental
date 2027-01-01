@@ -512,7 +512,8 @@ namespace UnitTests.DiscountPlanSubsTests {
 			List<Procedure> procHistPartiallyExceedsLimit=new List<Procedure> {  };
 			List<Procedure> procHistExceedsLimit=new List<Procedure> { proc3,proc4 };
 			Assert.AreEqual(procHist.Count, procHist.Count(x=>x.DiscountPlanAmt==0));
-			DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(pat.PatNum,discountPlan.DiscountPlanNum);
+			//With a start: without one the plan's years are the calendar years, and the work of a year ago has a plan too.
+			DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(pat.PatNum,discountPlan.DiscountPlanNum,dateEffective:new DateTime(DateTime.Now.Year,1,1));
 			DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub>{ discountPlanSub });
 			procHist=Procedures.GetManyProc(procHist.Select(x=>x.ProcNum).ToList(),false);
 			Assert.AreEqual(procHist.Count-procHistExceedsLimit.Count-procHistPartiallyExceedsLimit.Count, procHist.Count(x=>x.DiscountPlanAmt==5));

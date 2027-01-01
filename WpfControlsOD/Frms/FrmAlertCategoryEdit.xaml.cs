@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 		
 		private void FrmAlertCategoryEdit_Load(object sender,EventArgs e) {
 			Lang.F(this);
-			textDesc.Text=_alertCategory.Description;
+			textDesc.Text=AlertCategories.GetDescriptionShown(_alertCategory);
 			_listAlertTypesShown=Enum.GetValues(typeof(AlertType)).OfType<AlertType>().ToList();
 			_listAlertTypesShown.RemoveAll(x => GenericTools.IsODHQ(x));
 			if(_alertCategory.IsHQCategory) {
@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<AlertCategoryLink> listAlertCategoryLinksNew=_listAlertCategoryLinksOld.Select(x => x.Copy()).ToList();
-			listAlertCategoryLinksNew.RemoveAll(x => !listAlertTypesSelected.Contains(x.AlertType));//Remove unselected AlertTypes
+			listAlertCategoryLinksNew.RemoveAll(x => _listAlertTypesShown.Contains(x.AlertType) && !listAlertTypesSelected.Contains(x.AlertType));//Remove unselected AlertTypes; one the window does not show stays
 			for(int i=0;i<listAlertTypesSelected.Count;i++) {
 				if(!_listAlertCategoryLinksOld.Exists(x => x.AlertType==listAlertTypesSelected[i])) {//Add newly selected AlertTypes.
 					listAlertCategoryLinksNew.Add(new AlertCategoryLink(_alertCategory.AlertCategoryNum,listAlertTypesSelected[i]));

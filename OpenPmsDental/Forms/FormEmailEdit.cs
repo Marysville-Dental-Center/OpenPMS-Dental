@@ -355,7 +355,7 @@ namespace OpenPmsDental {
 			}
 			bool isLastCharacter=match.Index+match.Length==textContentEmail.Text.Length;
 			textContentEmail.SelectionLength=0;//otherwise we get an annoying highlight
-			//==Travis 11/20/15:  If we want to fix wiki tables in the future so duplicate tables dont both get changed from a double click, we'll need to
+			//==Travis 11/20/15:  If we want to fix tables in the future so duplicate tables dont both get changed from a double click, we'll need to
 			//   use a regular expression to find which match of strTableLoad the user clicked on, and only replace that match below.
 			using FormMarkupTableEdit formMarkupTableEdit=new FormMarkupTableEdit();
 			formMarkupTableEdit.Markup=match.Value;
@@ -422,7 +422,7 @@ namespace OpenPmsDental {
 			}
 			RefreshHTML();
 			bool canEnableButtons=!checkIsRaw.Checked;//some buttons should be disabled when RAW is set. 
-			SetWikiToolBarItems(canEnableButtons);
+			SetMarkupToolBarItems(canEnableButtons);
 		}
 
 		private void RefreshHTML() {
@@ -432,12 +432,12 @@ namespace OpenPmsDental {
 					text=textContentEmail.Text;
 				}
 				else {
-					text=MarkupEdit.TranslateToXhtml(textContentEmail.Text,isPreviewOnly:true,hasWikiPageTitles:false,isEmail:true);
+					text=MarkupEdit.TranslateToXhtml(textContentEmail.Text);
 					AreImagesDownloaded=true;
 				}
 				_htmlPreview=text;
 				//The office's own email: its images come from the email images folder or the web, as they will for the recipient.
-				webViewEmail.NavigateToHtml(text,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders(isEmail:true));
+				webViewEmail.NavigateToHtml(text,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders());
 				_isInvalidPreview=false;
 			}
 			catch(Exception ex) {
@@ -446,13 +446,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		/// <summary>Some toolbar items use wiki markup instead of HTML markup. Quickly set wiki markup buttons to enabled/disabled from boolean.</summary>
-		private void SetWikiToolBarItems(bool isWikiMarkupEnabled) {
-			toolBarTop.Buttons["Table"].Enabled=isWikiMarkupEnabled;
+		/// <summary>Some toolbar items use our markup instead of HTML markup. Quickly set these buttons to enabled/disabled from boolean.</summary>
+		private void SetMarkupToolBarItems(bool isMarkupEnabled) {
+			toolBarTop.Buttons["Table"].Enabled=isMarkupEnabled;
 			//Allow them to add images for mass email raw-html templates.
-			toolBarTop.Buttons["Image"].Enabled=isWikiMarkupEnabled && !IsEmailSignature;
-			toolBarBottom.Buttons["Color"].Enabled=isWikiMarkupEnabled;
-			toolBarBottom.Buttons["Font"].Enabled=isWikiMarkupEnabled;
+			toolBarTop.Buttons["Image"].Enabled=isMarkupEnabled && !IsEmailSignature;
+			toolBarBottom.Buttons["Color"].Enabled=isMarkupEnabled;
+			toolBarBottom.Buttons["Font"].Enabled=isMarkupEnabled;
 			toolBarTop.Refresh();
 			toolBarBottom.Refresh();
 		}
@@ -460,7 +460,7 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			IsRaw=checkIsRaw.Checked;
 			if(!IsRaw) {//do not validate for Raw emails. User is responsible for all validation themselves. 
-				if(!MarkupL.ValidateMarkup(textContentEmail,isForSaving:true,showMsgBox:true,isEmail:true)) {
+				if(!MarkupL.ValidateMarkup(textContentEmail,isForSaving:true,showMsgBox:true)) {
 					_isInvalidPreview=true;
 					return;
 				}
@@ -471,11 +471,6 @@ namespace OpenPmsDental {
 			}
 			if(DoCheckForDisclaimer && PrefC.GetBool(PrefName.EmailDisclaimerIsOn) && !textContentEmail.Text.ToLower().Contains("[emaildisclaimer]")) {
 				MsgBox.Show(this,"Email must contain the \"[EmailDisclaimer]\" tag.");
-				return;
-			}
-			string errorText=PrefC.GetFirstShortURL(textContentEmail.Text);
-			if(!string.IsNullOrWhiteSpace(errorText)) {
-				MsgBox.Show(this,Lan.g(this,"Message cannot contain the URL")+" "+errorText+" "+Lan.g(this,"as this is only allowed for eServices."));
 				return;
 			}
 			HtmlText=_htmlPreview;

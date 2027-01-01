@@ -397,9 +397,11 @@ namespace OpenPmsDental{
 				SetOrderingProvider(Providers.GetProv(_claim.ProvOrderOverride));
 			}
 			else if(_claim.OrderingReferralNum!=0) {
-				Referral referral;
-				Referrals.TryGetReferral(_claim.OrderingReferralNum,out referral);
+				bool isReferralRead=WpfControls.ReferralL.TryGetToKeep(_claim.OrderingReferralNum,out Referral referral);
 				SetOrderingReferral(referral);
+				if(!isReferralRead) {
+					textOrderingProviderOverride.Text=Lan.g(this,"(cannot be shown now; Save leaves it as it is)");
+				}
 			}
 			FillCombosProv();
 			if(_claim.ProvBill==0){
@@ -479,6 +481,7 @@ namespace OpenPmsDental{
 			Delivery_Init();//CH-DELIVERY: the Delivery row of a claim sent through the OpenPMS API, read off the UI thread
 			LegacySend_Init();//LEGACY-SEND: the same row for a claim that the program is sending, or that may have gone
 			Seat_Init();//SEAT-DATE-2: the strip of a claim waiting for its seat, read off the UI thread
+			_typedEditWatch??=TypedEditWatch.Attach(this);//what the window is filled with is no edit
 		}
 
 		private void SetBounds(){
@@ -567,6 +570,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			SetOrderingProvider(Providers.GetProv(frmProviderPick.ProvNumSelected));
+			_typedEditWatch?.MarkChanged();
 		}
 
 		private void butPickOrderProvReferral_Click(object sender,EventArgs e) {
@@ -581,9 +585,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			SetOrderingReferral(frmReferralSelect.ReferralSelected);
+			_typedEditWatch?.MarkChanged();
 		}
 
 		private void butNoneOrderProv_Click(object sender,EventArgs e) {
+			_typedEditWatch?.MarkChanged();
 			SetOrderingProvider(null);//Clears both the internal ordering and referral ordering providers.
 		}
 
@@ -618,6 +624,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			comboProvBill.SetSelectedProvNum(frmProviderPick.ProvNumSelected);
+			_typedEditWatch?.MarkChanged();
 		}
 
 		private void butPickProvTreat_Click(object sender,EventArgs e) {
@@ -628,6 +635,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			comboProvTreat.SetSelectedProvNum(frmProviderPick.ProvNumSelected);
+			_typedEditWatch?.MarkChanged();
 		}
 
 		///<summary>Fills combo provider based on which clinic is selected and attempts to preserve provider selection if any.</summary>
@@ -958,6 +966,7 @@ namespace OpenPmsDental{
 			if(Prosth_IsOffered()) {
 				Prosth_Fill(Prosth_GetValue());//Open PMS (CLAIM-PROSTH): after FillGrids, which reads the claim's procedures
 			}
+			_typedEditWatch?.MarkUnchanged();
 		}
 
 		///<summary>If valCodeIdx>listClaimValCodes.Count then nothing will happen, otherwise it will fill the text boxes with appropriate values
@@ -1749,6 +1758,7 @@ namespace OpenPmsDental{
 			_claim.PlanNum2=formInsPlanSelect.InsPlanChoiceSelected.PlanNum;
 			_claim.InsSubNum2=formInsPlanSelect.InsPlanChoiceSelected.InsSubNum;
 			_insPlanChoiceOther=formInsPlanSelect.InsPlanChoiceSelected;
+			_typedEditWatch?.MarkChanged();
 			textPlan2.Text=GetPlanText(_claim.PlanNum2,_claim.InsSubNum2);
 			if(textPlan2.Text==""){
 				comboPatRelat2.Visible=false;
@@ -1764,6 +1774,7 @@ namespace OpenPmsDental{
 			_claim.PlanNum2=0;
 			_claim.InsSubNum2=0;
 			_claim.PatRelat2=Relat.Self;
+			_typedEditWatch?.MarkChanged();
 			textPlan2.Text="";
 			comboPatRelat2.Visible=false;
 			label10.Visible=false;
@@ -2812,6 +2823,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butReferralNone_Click(object sender,EventArgs e) {
+			_typedEditWatch?.MarkChanged();
 			textRefProv.Text="";
 			_claim.ReferringProv=0;
 			butReferralEdit.Enabled=false;
@@ -2825,6 +2837,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_claim.ReferringProv=frmReferralSelect.ReferralSelected.ReferralNum;
+			_typedEditWatch?.MarkChanged();
 			textRefProv.Text=Referrals.GetNameLF(frmReferralSelect.ReferralSelected.ReferralNum);
 			butReferralEdit.Enabled=true;
 		}
@@ -2974,6 +2987,7 @@ namespace OpenPmsDental{
 			claimAttach.DisplayedFileName=Lan.g(this,"PerioChart.jpg");
 			claimAttach.ActualFileName=newName;
 			_claim.Attachments.Add(claimAttach);
+			_typedEditWatch?.MarkChanged();
 			FillAttachments();
 		}
 
@@ -3085,6 +3099,7 @@ namespace OpenPmsDental{
 					}
 				}
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				_typedEditWatch?.MarkChanged();
 				Reads_KeepAttachFile(attachedPicture.ClaimAttach,attachedPicture.FileBytes);
 				if(attachedPicture.IsPrimaryEob) {
 					//PRIMARY-EOB: the EoB box is ticked; an EOB is no radiograph, and the API takes it by its name, so no image type is recorded.
@@ -3125,6 +3140,7 @@ namespace OpenPmsDental{
 			}
 			foreach(FormImageSelectClaimAttach.AttachedPicture attachedPicture in formImageSelectClaimAttach.ListAttached) {//FB-4c: one or several
 				_claim.Attachments.Add(attachedPicture.ClaimAttach);
+				_typedEditWatch?.MarkChanged();
 				Reads_KeepAttachFile(attachedPicture.ClaimAttach,attachedPicture.FileBytes);
 			}
 			FillAttachments();
@@ -3192,6 +3208,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_claim.Attachments[selectedIndex].DisplayedFileName=inputBox.StringResult;
+			_typedEditWatch?.MarkChanged();
 			FillAttachments();
 		}
 
@@ -3202,6 +3219,7 @@ namespace OpenPmsDental{
 			else {
 				_claim.Attachments.RemoveAt(listAttachments.SelectedIndex);
 			}
+			_typedEditWatch?.MarkChanged();
 			FillAttachments();
 		}
 
@@ -3752,11 +3770,7 @@ namespace OpenPmsDental{
 			}
 			using FormEtransEdit formEtransEdit=new FormEtransEdit();
 			formEtransEdit.EtransCur=listETrans[0];
-			formEtransEdit.ShowDialog();
-			if(!RefreshClaimAndRows()) {
-				_claim=null;//FillForm says that the claim was deleted, and closes
-			}
-			FillForm();
+			formEtransEdit.ShowDialog();//it changes the transaction's note, nothing of the claim: filling the window again took away what was typed in it
 		}
 
 		///<summary>Canada only.</summary>
@@ -4249,9 +4263,14 @@ namespace OpenPmsDental{
 			_claim.OrigRefNum=textOrigRefNum.Text;
 			if(_claim.OrigRefNum=="" && _origRefNumShown=="" && _claim.ClaimNum!=0) {
 				//Open PMS (CH-PAYERNUM): keep the payer's number a 277 or ERA import saved while the window was open (the save writes the whole row).
-				_claim.OrigRefNum=PayerClaimNumbers.GetForEditClaimSave(_claim.OrigRefNum,_origRefNumShown,GetOrigRefNumStored());
-				_origRefNumShown=_claim.OrigRefNum;
-				textOrigRefNum.Text=_claim.OrigRefNum;
+				if(IsClaimsAreaServedNow()) {//as the window read it, which can be more than the box shows: the save then keeps the stored number (ClaimSeen.Merge), and ShowOrigRefNumOfSave shows it
+					_claim.OrigRefNum=_claimSeen.OrigRefNumShown;
+				}
+				else {
+					_claim.OrigRefNum=PayerClaimNumbers.GetForEditClaimSave(_claim.OrigRefNum,_origRefNumShown,Claims.GetClaim(_claim.ClaimNum)?.OrigRefNum??"");
+					_origRefNumShown=_claim.OrigRefNum;
+					textOrigRefNum.Text=_claim.OrigRefNum;
+				}
 			}
 			_claim.ShareOfCost=PIn.Double(textShareOfCost.Text);
 			//attachments
@@ -4452,6 +4471,7 @@ namespace OpenPmsDental{
 			if(_claim.ClinicNum>=0 && _listClaimProcsForClaim.Any(x => x.ClinicNum!=_claim.ClinicNum)) {//an old claim's number below 0 goes to no other row
 				ClaimProcs.UpdateClinicNumForClaim(_claim.ClaimNum,_claim.ClinicNum);
 			}
+			_typedEditWatch?.MarkUnchanged();
 			return updateData;
 		}
 
@@ -4482,6 +4502,15 @@ namespace OpenPmsDental{
 			UpdateClaim();
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown)
 				return;
+			}
+			bool isServed=IsClaimsAreaServedNow();
+			ClaimSeen claimSeenToDelete=null;
+			if(isServed) {
+				FillGridsWhenOlder();
+				claimSeenToDelete=MakeClaimSeenToDelete();
+				if(claimSeenToDelete==null) {
+					return;
+				}
 			}
 			bool isPaymentAttached=false;
 			bool isClaimInsPayAttached=false;
@@ -4571,7 +4600,11 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(listEobAttachesPreAuth.Count>0) {
+			string eTagRead="";
+			if(isServed && !CheckBeforeDelete(claimSeenToDelete,out eTagRead)) {//somebody else changed it while the questions stood
+				return;
+			}
+			if(listEobAttachesPreAuth.Count>0 && !ClaimsLeftoversRouted.AreEobsDeletedWithClaim(isServed)) {
 				try {
 					ImageStore.DeleteEobAttachesForPreAuth(_claim.ClaimNum);//Logs ImageDelete with "Preauth EOB" for each.
 				}
@@ -4580,8 +4613,7 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
-			bool isServed=IsClaimsAreaServedNow();
-			if(isServed && !DeleteClaimRouted()) {//CLAIMS-MOVE-10 (E1): deleteClaimWithProcedures, which writes the security log; a refusal is shown
+			if(isServed && !DeleteClaimRouted(eTagRead)) {//CLAIMS-MOVE-10 (E1): deleteClaimWithProcedures, which writes the security log; a refusal is shown
 				return;
 			}
 			if(!isServed) {
@@ -4768,6 +4800,7 @@ namespace OpenPmsDental{
 			}
 			finally {
 				_isOkSave=false;
+				_isPaymentSavedByOk=false;
 			}
 			if(_isClaimSaveRefused) {//CLAIMS-MOVE-7: the save was refused (shown); the window stays open
 				return;
@@ -4997,22 +5030,22 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			if(_claim.InsPayAmt>0) {
-				MsgBox.Show(this,"Not allowed to cancel because an insurance payment was entered.  Either click OK, or zero out the insurance payments.");
-				e.Cancel=true;
-				return;
-			}
 			//Check to see if the claim has already been deleted by another instance of Open Dental.
 			Claim claimFromDb;
 			try {
 				claimFromDb=Claims.GetClaim(_claim.ClaimNum);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//READS-RD6: the claim stays as it is
-				MessageBox.Show(this,ex.Message);
+				MessageBox.Show(this,ex.Message+"\r\n\r\n"+Lan.g(this,"This new claim was not deleted. It stays in the account."));
 				return;
 			}
 			if(claimFromDb==null) {
 				MsgBox.Show(Lan.g(this,"This claim has been deleted by another instance of the program."));
+				return;
+			}
+			if(_claim.InsPayAmt>0) {//after the read: with the server away nobody can save it or zero out a payment, so nothing else would let the window go
+				MsgBox.Show(this,"Not allowed to cancel because an insurance payment was entered.  Either click OK, or zero out the insurance payments.");
+				e.Cancel=true;
 				return;
 			}
 			//Compare the current claim status to the one from the database to make sure it has not changed before deleting it if new.

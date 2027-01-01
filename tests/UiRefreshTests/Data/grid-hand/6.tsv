@@ -455,24 +455,6 @@ OpenPmsDental/Forms/FormClaimAttachSnipDXC.designer.cs	OpenPmsDental.FormClaimAt
 OpenPmsDental/Forms/FormClaimAttachSnipDXC.designer.cs	OpenPmsDental.FormClaimAttachSnipDXC	pictureBoxImagePreview	Location	323,43	399,43	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormClaimAttachSnipDXC.designer.cs	OpenPmsDental.FormClaimAttachSnipDXC	butSend	Location	490,442	514,447	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormClaimAttachSnipDXC.designer.cs	OpenPmsDental.FormClaimAttachSnipDXC	butSendAndAgain	Location	436,414	458,419	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	gridMain	Location	12,35	8,35	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	gridMain	Size	248,639	252,643	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	butAdd	Location	925,588	929,588	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	butBrackets	Location	925,616	929,616	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	webViewWiki	Size	653,639	655,646	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	textSearch	Location	12,8	8,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	textSearch	Size	248,20	252,23	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkLimit	Location	12,36	8,36	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	textLimit	Location	121,35	117,35	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkIgnoreContent	Location	414,10	357,10	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkArchivedOnly	Location	525,10	468,10	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkBoxMatchWholeWord	Location	630,10	573,10	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkBoxShowMainPages	Location	724,10	667,10	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	checkReportServer	Location	849,10	792,10	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	butRestore	Location	1097,8	1101,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	webViewWiki	Size	825,588	910,588	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	gridMain	Location	12,62	8,62	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	gridMain	Size	248,588	252,592	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	butImport	Location	18,8	8,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	butImport	Size	81,24	85,24	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	OpenPmsDental.FormXChargeReconcile	label5	Location	105,10	99,10	by hand (layout script): on the grid
@@ -910,7 +892,4 @@ OpenPmsDental/Forms/FormTreatPlanCurEdit.designer.cs	OpenPmsDental.FormTreatPlan
 OpenPmsDental/Forms/FormTreatPlanCurEdit.designer.cs	OpenPmsDental.FormTreatPlanCurEdit	gridTP	Size	428,476	428,472	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	butSave	Location	203,161	203,165	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	OpenPmsDental.FormUnschedListSetup	.	ClientSize	286,193	286,197	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	webViewWiki	Size	655,646	655,642	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	OpenPmsDental.FormWikiAllPages	gridMain	Size	252,643	252,639	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	OpenPmsDental.FormWikiSearch	gridMain	Size	252,592	252,588	by hand (UI-12F): the bottom bar a section gap (12 px) under the content above it (UI-12.md section 1)
 OpenPmsDental/Forms/FormImageCatMerge.designer.cs	OpenPmsDental.FormImageCatMerge	groupBoxFrom	Location	8,92	8,112	by hand (layout script): on the grid

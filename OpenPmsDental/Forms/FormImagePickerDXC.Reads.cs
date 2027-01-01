@@ -1,5 +1,5 @@
 // READS-RD6 (docs/port-notes/READS-RD6.md, section 19): the image picker for DentalXChange read through the OpenPMS API: the patient's images and mounts for this claim, and each picture when it is chosen
-// (ImagePickerReads) and when it is sent. Off in this build, where the database and the patient's images folder are used.
+// (ImagePickerReads) and when it is sent. With the area off, the database and the patient's images folder are used.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

@@ -21,7 +21,7 @@ namespace OpenPmsApi.Tests {
 		private readonly FakeEmailApi _emailApi=new FakeEmailApi();
 
 		///<summary>Edit Email with a new message, far off the screen, through the stand-in's e-mail area. Returns what the message boxes said, which are closed as their X does.</summary>
-		private List<string> InEditEmail(int percent,Action<FormEmailMessageEdit,EmailPreviewControl> action,bool isStored=false) {
+		private List<string> InEditEmail(int percent,Action<FormEmailMessageEdit,EmailPreviewControl> action,bool isStored=false,Func<Form,bool>? funcActOn=null,string bodyText="See you soon.") {
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			_kit.Server.FuncRaw=null;
 			_kit.Server.Email=_emailApi;
@@ -36,7 +36,7 @@ namespace OpenPmsApi.Tests {
 			try {
 				B.ComputerPrefs.LocalComputer.Zoom=percent==100 ? 0 : percent;
 				return WindowRig.Run(() => {
-					B.EmailMessage emailMessage=new B.EmailMessage { PatNum=_patient.PatNum,FromAddress=MAILBOX,ToAddress="pat.example@example.com",Subject="Your visit",BodyText="See you soon.",
+					B.EmailMessage emailMessage=new B.EmailMessage { PatNum=_patient.PatNum,FromAddress=MAILBOX,ToAddress="pat.example@example.com",Subject="Your visit",BodyText=bodyText,
 						SentOrReceived=B.EmailSentOrReceived.Neither,HtmlType=B.EmailType.Regular,MsgType=B.EmailMessageSource.Manual };
 					if(isStored) {
 						B.EmailMessages.Insert(emailMessage);
@@ -49,7 +49,7 @@ namespace OpenPmsApi.Tests {
 					formEmailMessageEdit.ShowInTaskbar=false;
 					formEmailMessageEdit.Show();
 					action(formEmailMessageEdit,WindowRig.Get<EmailPreviewControl>(formEmailMessageEdit,"emailPreview"));
-				});
+				},funcActOn??(form => false));
 			}
 			finally {
 				B.ComputerPrefs.LocalComputer.Zoom=zoomOld;
@@ -205,6 +205,31 @@ namespace OpenPmsApi.Tests {
 				PatientNoteL.ActionShowOverride=null;
 			}
 			Assert.AreEqual("See you on Monday.",_emailApi.DictMessages.Values.Single().BodyText);
+		}
+
+		///<summary>TYPED-TEXT: the program logs off by itself, the server takes the draft and its answer is lost: it may be stored, and the user is told so.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ADraftWhoseAnswerIsLost_AtAForcedLogOff_IsNotCalledNotSaved() {
+			List<string> listShown=new List<string>();
+			PatientNoteL.ActionShowOverride=listShown.Add;
+			try {
+				InEditEmail(100,(form,emailPreview) => {
+					emailPreview.BodyText="See you on Monday.";
+					_kit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { IsAnswerLost=true };
+					PatientNoteL.IsLogOffForced=true;
+					CodeBase.ODEvent.Fire(CodeBase.ODEventType.EmailSave,true);
+					PatientNoteL.TellWaiting();//the same user is back
+					StringAssert.Contains(listShown.Single(),"See you on Monday.");
+					StringAssert.Contains(listShown[0],"This e-mail may have been saved, or not.");
+					_kit.Server.FuncRaw=null;
+					form.Close();
+				},isStored:true);
+			}
+			finally {
+				PatientNoteL.IsLogOffForced=false;
+				PatientNoteL.ActionShowOverride=null;
+			}
 		}
 
 		///<summary>The name that signs is told to whoever may send, or set addresses up. For anybody else, and when the API refuses, the window opens without it and without a word.</summary>

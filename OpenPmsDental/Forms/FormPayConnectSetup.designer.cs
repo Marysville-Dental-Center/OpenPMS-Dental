@@ -168,7 +168,7 @@ namespace OpenPmsDental {
 			this.groupBox1.Name = "groupBox1";
 			this.groupBox1.Size = new System.Drawing.Size(391, 51);
 			this.groupBox1.TabIndex = 9;
-			this.groupBox1.Text = "Payment Portal Payments";
+			this.groupBox1.Text = "Online Payments";
 			// 
 			// checkPatientPortalPayEnabled
 			// 

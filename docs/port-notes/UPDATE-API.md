@@ -1,11 +1,13 @@
 # UPDATE-API: the updater over the OpenPMS API
 
-Design: [update-through-api.md](../specs/update-through-api.md). Built in parts. Four switches are off, and nothing changes how a computer updates today but the way back after a cut-off update.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Design: [update-through-api.md](../specs/update-through-api.md). Built in parts, behind four switches, all of them on since version 1.0. The way back after a cut-off update holds without them.
 
 ## Built (2026-12-29)
 
-- **The service as a source, switched off** (`OpenPmsDentalUpdater/ApiReleaseSource.cs`). `UpdaterReleaseSources.Open` gives the updater one source for a whole update: the OpenPMS API when it has a release to tell of, else the database, where the settings name one.
-  `IsApiAsked` is false in this build; the release that changes over turns it on. The runner's checks are the same for both: the trusted key, the signature, known newer, the paths, every file.
+- **The service as a source** (`OpenPmsDentalUpdater/ApiReleaseSource.cs`). `UpdaterReleaseSources.Open` gives the updater one source for a whole update: the OpenPMS API when it has a release to tell of, else the database, where the settings name one.
+  `IsApiAsked` is the switch, on since version 1.0. The runner's checks are the same for both: the trusted key, the signature, known newer, the paths, every file.
   - `getPublishedRelease` is asked once, and its texts are used as of that one answer. `getProgramStatus` says whether a publish is running. The archives come in parts of 8 MiB and go on where they broke off, five tries for a part.
   - A service that is older, has no place for releases, does not know this computer or cannot be reached is no source: the database is, if there is one. After the service has answered, the database is not asked any more.
   - `release_not_ready` and `busy`: the updater waits as told and a little longer by chance, five minutes in all at most. Then the answer is `busy`.
@@ -17,7 +19,7 @@ Design: [update-through-api.md](../specs/update-through-api.md). Built in parts.
 
 The copier with an administrator works in that person's own temporary folder, so it writes no marker: nothing there may be copied later with the system's rights. A computer that goes off during its work is put right by the setup, as before.
 
-- **Only signed releases, switched off** (`SignedReleasesOnly`, one file that the program and the copier share). `IsOn` is false in this build, as it changes what an administrator may do today; the release that changes over turns it on. Then, on a computer that trusts a release key:
+- **Only signed releases** (`SignedReleasesOnly`, one file that the program and the copier share). `IsOn` is the switch, on since version 1.0, as it changes what an administrator may do. Then, on a computer that trusts a release key:
   - A release that is not signed with it, or wrongly, or with another key that nobody has confirmed, is installed by nobody. The program says what happened and who can help, enters it in the audit trail, and **goes on in its own release**: at the start, and when somebody comes back to a computer that was idle, where a new
     release closes the program otherwise. It does not ask about the same release again while it runs. A practice without a key goes on as today.
   - **The elevated copier checks the signature itself,** with the key from the registry, on a copy in a folder that only administrators can write to (`PrivateFolder`), right before that copy goes into the program folder. The program puts the published signature beside the download for it.

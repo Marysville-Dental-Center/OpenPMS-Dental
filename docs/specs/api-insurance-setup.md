@@ -1,6 +1,8 @@
 # Insurance setup and fees onto the OpenPMS API (API-MIGRATE, track M-F)
 
-Status (2026-12-23): the program's side is built and switched off: `ApiArea.InsuranceSetup` is routed in every save of section 4 and is not in `AreasInThisBuild` ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: the API closed its fifteen, service `842ec40dd`, and none is left). It is switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. As of 2026-12-23: `ApiArea.InsuranceSetup` is routed in every save of section 4 ([port note MA-ROUTE-INS](../port-notes/MA-ROUTE-INS.md), with every difference from the program and its verdict: the API closed its fifteen, and none is left). It was switched on together with [patients](api-patients.md). The bugs of section 9 are fixed in the program or in the API, as each entry says; the questions of section 10 are answered.
 
 Inventory and design, 2026-12-22, read from the program's source; section 7 says what was built. Part of [the plan](api-migration.md). Short names: **BIZ**
 `OpenPmsDentalBusiness/Data Interface`, **FRM** `OpenPmsDental/Forms`, **FRW** `WpfControlsOD/Frms`, **MOD** `OpenPmsDental/Main Modules`. `plan #81` in a log text is the
@@ -640,6 +642,9 @@ theirs. Then the group's row (today by the list window, after the copy). The cop
 inserted; DiscountPlanAddDrop on the patient `The discount plan changed to D.` or `The discount plan D was added.`; `UpdateAssociatedDiscountPlanAmts` (DiscountPlanSubs.cs:108:
 `procedurelog.DiscountPlanAmt` of the patient's treatment planned procedures, M-B); the plan's note when changed (InsPlanEdit), DiscountPlanEdit
 `Discount plan: D plan note changed from "a" to "b"`. Then `UpdateTreatmentPlanType` (M-E). No permission for the rest.
+The operation takes no version, so the program reads the stored one just before the save and compares it with what the window read: the plan, its two dates and the patient's note each by itself. What only
+somebody else changed goes as it is stored now; what both changed is refused with a message, and so is the plan's own note when somebody else changed it. A new one is refused when
+the patient has a discount plan by then: the operation would change that one. A save without an answer is sent again as it was first.
 
 ### S20. Drop a discount plan → `dropDiscountPlanSub`
 

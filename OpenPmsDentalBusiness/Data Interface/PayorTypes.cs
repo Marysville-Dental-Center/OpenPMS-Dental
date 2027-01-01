@@ -69,14 +69,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PayorTypeCrud.Insert(payorType);
 		}
 
-		///<summary></summary>
-		public static void Update(PayorType payorType){
+		///<summary>payorTypeOld: as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(PayorType payorType,PayorType payorTypeOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),payorType);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),payorType,payorTypeOld);
 				return;
 			}
 			if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT
-				Api.PatientsArea.PatientCalls.Rows<PayorType>().Update(payorType);
+				Api.Rows.ChangedFields.SaveRow(payorType,payorTypeOld,"payor type");
 				return;
 			}
 			Crud.PayorTypeCrud.Update(payorType);

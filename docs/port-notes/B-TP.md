@@ -27,6 +27,9 @@ Backlog package B-TP (M1 Tier B, wave B1, built in the single-wave run). Branch 
 
   As in Chart entry, the patient's first-visit date is set unless every code is a broken-appointment code. Each procedure gets a ProcEdit audit entry, like the other "treatment planned via ..." entries: `<code>, tooth 30, MOD, $0.00, treatment planned from the Treatment Plan module.`
 - **Auto codes:** after creation, the module checks each procedure the way Chart entry does. If the auto codes recommend another code, the usual auto-code prompt appears. If `ProcEditRequireAutoCodes` is on and the user declines, the procedure opens in Procedure Edit, and cancelling there deletes it (Chart behaviour).
+- **Through the OpenPMS API** the procedures are sent while the window is open. Refused, or without an answer, it stays open with everything that was picked; after no
+  answer the next Add to Plan goes as the same save, so that nothing is added twice. The API asks about a recommended code before it adds anything: if the practice
+  requires it and the user declines, nothing is added, and the message names the code.
 - **Refresh:** the module refreshes, which audits the plans and recomputes the grid estimates. Then it selects the Active plan and the new rows.
 
 ### Rows to procedures (per treatment area)

@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 	///<summary>Display fields specifically for the ortho chart.</summary>
@@ -20,6 +22,8 @@ namespace OpenPmsDental{
 		private List<OrthoChartTab> _listOrthoChartTabs;
 		///<summary>Local copy of cached OrthoChartTabLinks. Ensures that any cached changes cause by others will not effect what we see.</summary>
 		private List<OrthoChartTabLink> _listOrthoChartTabLinks;
+		///<summary>The tabs and their columns as the window read them, for the save through the OpenPMS API.</summary>
+		private JsonObject _bodyShown;
 
 		public FormDisplayFieldsOrthoChart() {
 			InitializeComponent();
@@ -29,8 +33,6 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDisplayFields_Load(object sender,EventArgs e) {
-			_listOrthoChartTabs=OrthoChartTabs.GetDeepCopy(true);
-			_listOrthoChartTabLinks=OrthoChartTabLinks.GetDeepCopy();
 			LoadDisplayFields();
 			FillComboOrthoChartTabs();
 			FillGrids();
@@ -40,15 +42,18 @@ namespace OpenPmsDental{
 			OrthoChartTabs.RefreshCache();
 			OrthoChartTabLinks.RefreshCache();
 			DisplayFields.RefreshCache();
+			//After the refresh, as the fields are: a column that somebody else has just added was on none of the tabs here, and Save took it off its tab.
+			_listOrthoChartTabs=OrthoChartTabs.GetDeepCopy(true);
+			_listOrthoChartTabLinks=OrthoChartTabLinks.GetDeepCopy();
 			_listDisplayFieldsAll=DisplayFields.GetAllAvailableList(DisplayFieldCategory.OrthoChart);
+			_bodyShown=OrthoSaves.MakeColumns(_listOrthoChartTabs,_listOrthoChartTabLinks,_listDisplayFieldsAll);
 			_listOrthoChartTabDisplayFields=new List<OrthoChartTabFields>();
 			//Add all fields that are actively associated to a tab to our class wide list of tabs and fields.
 			for(int i=0;i<_listOrthoChartTabs.Count;i++) {
 				OrthoChartTabFields orthoChartTabFields=new OrthoChartTabFields();
 				orthoChartTabFields.OrthoChartTab=_listOrthoChartTabs[i];
 				orthoChartTabFields.ListDisplayFields=new List<DisplayField>();
-				List<OrthoChartTabLink> listOrthoChartTabLinks=_listOrthoChartTabLinks.FindAll(x => x.OrthoChartTabNum==_listOrthoChartTabs[i].OrthoChartTabNum);
-				listOrthoChartTabLinks.OrderBy(x => x.ItemOrder);
+				List<OrthoChartTabLink> listOrthoChartTabLinks=_listOrthoChartTabLinks.FindAll(x => x.OrthoChartTabNum==_listOrthoChartTabs[i].OrthoChartTabNum).OrderBy(x => x.ItemOrder).ToList();
 				for(int j=0;j<listOrthoChartTabLinks.Count;j++) {
 					orthoChartTabFields.ListDisplayFields.AddRange(_listDisplayFieldsAll.FindAll(x => x.DisplayFieldNum==listOrthoChartTabLinks[j].DisplayFieldNum));
 				}
@@ -176,7 +181,8 @@ namespace OpenPmsDental{
 				if(orthoChartTabFieldsOld==null) {//Either a new tab was added or a hidden tab was un-hidden.
 					orthoChartTabFields.ListDisplayFields=new List<DisplayField>();
 					//Hidden OrthoChartTabLinks were already included on loading this form.
-					List<OrthoChartTabLink> listOrthoChartTabLinks=_listOrthoChartTabLinks.FindAll(x => x.OrthoChartTabNum==_listOrthoChartTabs[i].OrthoChartTabNum);
+					List<OrthoChartTabLink> listOrthoChartTabLinks=_listOrthoChartTabLinks.FindAll(x => x.OrthoChartTabNum==_listOrthoChartTabs[i].OrthoChartTabNum).OrderBy(x => x.ItemOrder).ToList();
+					OrthoSaves.AddTabs(_bodyShown,OrthoSaves.MakeColumns(new List<OrthoChartTab> { _listOrthoChartTabs[i] },_listOrthoChartTabLinks,_listDisplayFieldsAll));
 					for(int j=0;j<listOrthoChartTabLinks.Count;j++) {
 						orthoChartTabFields.ListDisplayFields.AddRange(_listDisplayFieldsAll.FindAll(x => x.DisplayFieldNum==listOrthoChartTabLinks[j].DisplayFieldNum));
 					}
@@ -454,6 +460,16 @@ namespace OpenPmsDental{
 			return orthoChartTabLink==null ? 0 : orthoChartTabLink.ColumnWidthOverride;
 		}
 
+		///<summary>What somebody else has stored: the columns of a tab, or all, by their names.</summary>
+		private string GetTextOfStored(string name,JsonNode value) {
+			if(!(value is JsonArray jsonArray)) {
+				return null;
+			}
+			string columns=string.Join(", ",jsonArray.Select(x => (string)x["Description"]??_listDisplayFieldsAll.Find(y => y.DisplayFieldNum.ToString()==(string)x["Key"])?.Description).Where(x => x!=null));
+			OrthoChartTab orthoChartTab=_listOrthoChartTabs.Find(x => name.EndsWith("#"+x.OrthoChartTabNum));
+			return orthoChartTab==null ? columns : orthoChartTab.TabName+": "+columns;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			OrthoChartTabFields orthoChartTabFieldsOrphaned=_listOrthoChartTabDisplayFields.Find(x => x.OrthoChartTab==null);
 			//No need to do anything if nothing changed and there are no 'orphaned' display fields to delete.
@@ -469,12 +485,11 @@ namespace OpenPmsDental{
 					+string.Join(", ",listDisplayFieldsAll.FindAll(x => x.InternalName=="Signature").Select(x => x.Description)));
 				return;
 			}
-			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the columns and the tabs' links are one save
-				if(!ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.OrthoSaves.SaveColumns(this,listDisplayFieldsAll,
-					orthoChartTabFieldsOrphaned==null ? new List<long>() : orthoChartTabFieldsOrphaned.ListDisplayFields.FindAll(x => x.DisplayFieldNum!=0).ConvertAll(x => x.DisplayFieldNum),
-					_listOrthoChartTabDisplayFields.FindAll(x => x.OrthoChartTab!=null).ConvertAll(x => (x.OrthoChartTab.OrthoChartTabNum,
-						x.ListDisplayFields.ConvertAll(y => (y.Description,GetWidthOnTab(x.OrthoChartTab.OrthoChartTabNum,y))))))))
-				{
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the columns and the tabs' links are one save
+				JsonObject body=OrthoSaves.MakeColumns(_listOrthoChartTabDisplayFields.FindAll(x => x.OrthoChartTab!=null).ConvertAll(x => (x.OrthoChartTab.OrthoChartTabNum,
+						x.ListDisplayFields.ConvertAll(y => (y,GetWidthOnTab(x.OrthoChartTab.OrthoChartTabNum,y))))),
+					orthoChartTabFieldsOrphaned==null ? new List<long>() : orthoChartTabFieldsOrphaned.ListDisplayFields.FindAll(x => x.DisplayFieldNum!=0).ConvertAll(x => x.DisplayFieldNum));
+				if(!ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,() => OrthoSaves.SaveColumns(this,body,_bodyShown,OrthoSaves.ReadColumns),GetTextOfStored))) {
 					return;
 				}
 				ClinicalL.SetInvalid(InvalidType.OrthoChartTabs,InvalidType.DisplayFields);

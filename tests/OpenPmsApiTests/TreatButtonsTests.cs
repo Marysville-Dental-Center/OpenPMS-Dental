@@ -131,6 +131,91 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages[1],"The treatment plan no longer exists.");
 		}
 
+		///<summary>Clicks Add Procs, picks a crown on 3 and 5 and presses Add to Plan countPresses times, or until the window closes. What the window was after each press: closed or open, and its rows.
+		///actionServe: gets which press it is, from 1.</summary>
+		private static List<string> AddCrowns(int countPresses,Action<ModuleRig,Func<int>> actionServe,out List<string> listMessages) {
+			const System.Reflection.BindingFlags FLAGS=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+			List<string> listStates=new List<string>();
+			listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.SwitchSavesOn();
+				moduleRig.Show(_treatDb.Tina);
+				moduleRig.ClickPlan(_treatDb.TreatPlanNumActive);
+				actionServe(moduleRig,() => listStates.Count+1);
+				moduleRig.Kit!.Server.ClearRequests();
+				moduleRig.Call("ToolBarMainAddProcs_Click");
+				moduleRig.WaitShown();
+			},form => {
+				if(!(form is OpenPmsDental.FormTreatPlanAddProcs formTreatPlanAddProcs)) {
+					return false;
+				}
+				formTreatPlanAddProcs.BeginInvoke(new Action(() => {
+					Type type=typeof(OpenPmsDental.FormTreatPlanAddProcs);
+					System.Reflection.FieldInfo fieldInfo=type.GetField("_listProcAddEntries",FLAGS)!;
+					fieldInfo.SetValue(formTreatPlanAddProcs,new List<ProcAddEntry> { new ProcAddEntry { CodeNum=ProcedureCodes.GetCodeNum(TreatDb.CROWN),ToothEntry="3,5" } });
+					type.GetMethod("FillGrid",FLAGS)!.Invoke(formTreatPlanAddProcs,null);
+					for(int i=0;i<countPresses && formTreatPlanAddProcs.DialogResult==System.Windows.Forms.DialogResult.None;i++) {
+						type.GetMethod("butOK_Click",FLAGS)!.Invoke(formTreatPlanAddProcs,new object?[] { null,EventArgs.Empty });
+						listStates.Add(formTreatPlanAddProcs.DialogResult+" "+string.Join(";",((List<ProcAddEntry>)fieldInfo.GetValue(formTreatPlanAddProcs)!).Select(x => x.ToothEntry)));
+					}
+					if(formTreatPlanAddProcs.DialogResult==System.Windows.Forms.DialogResult.None) {
+						formTreatPlanAddProcs.DialogResult=System.Windows.Forms.DialogResult.Cancel;
+					}
+				}));
+				return true;
+			});
+			return listStates;
+		}
+
+		///<summary>Refused, and then without an answer: the window stays open with what was picked, and says why. The try after the one without an answer goes with its key, so that nothing is added twice. Before, the
+		///window had closed already, and everything that was picked was gone.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AddProcedures_RefusedOrWithoutAnAnswer_KeepsWhatWasPicked() {
+			List<string> listKeys=new List<string>();
+			List<string> listStates=AddCrowns(3,(moduleRig,funcPress) => moduleRig.Kit!.Lists.Serve(ApiOperations.CreateProcedures,call => {
+				listKeys.Add(moduleRig.Kit.Server.GetRequests().Last(x => x.Method=="POST").GetHeader("Idempotency-Key"));
+				if(funcPress()==1) {
+					throw new FakeSetupListsApi.Refusal(409,"not_on_active_plan","The plan is not the active one any more");
+				}
+				if(funcPress()==2) {
+					throw new FakeSetupListsApi.Refusal(503,"unavailable","The database cannot be reached");
+				}
+				return new JsonObject { ["Warnings"]=new JsonArray(),["Items"]=ScreenPractice.ToArray(call.Body["Entries"]!.AsArray().Select((x,i) => {
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),new Procedure { ProcNum=9200+i,PatNum=(long)call.Body["PatNum"]!,CodeNum=(long)x!["CodeNum"]!,ToothNum="",Surf="",ToothRange="",
+						MedicalCode="",DiagnosticCode="",BillingNote="",ClaimNote="",RevCode="" });
+					jsonObject["ToothNum"]=x["ToothNum"]!.DeepClone();
+					return jsonObject;
+				})) };
+			}),out List<string> listMessages);
+			CollectionAssert.AreEqual(new[] { "None 3,5","None 3,5","OK 3,5" },listStates,string.Join(" | ",listMessages));
+			Assert.AreEqual(2,listKeys.Distinct().Count(),"The refused one is over; the one without an answer goes again as the same.");
+			Assert.AreEqual(listKeys[^2],listKeys[^1]);
+			Assert.IsTrue(listMessages.Count>=3,"The window, and a message for each of the two: "+string.Join(" | ",listMessages));
+		}
+
+		///<summary>A practice that requires the recommended code: whoever doesn't take it reads that nothing was added, and can remove the row. Before, nothing was said.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AddProcedures_WithARequiredCodeNotTaken_SaysThatNothingWasAdded() {
+			List<string> listMessages;
+			List<string> listStates;
+			ScratchDb.Connect(_dbName);
+			Prefs.UpdateBool(PrefName.ProcEditRequireAutoCodes,true);
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				listStates=AddCrowns(1,(moduleRig,_) => moduleRig.Kit!.Lists.Serve(ApiOperations.CreateProcedures,call =>
+					throw ProceduresApiKit.Question("auto_code","Another code is the recommended one.",("CodeNum",ProcedureCodes.GetCodeNum(TreatDb.CROWN)),("Entry",1))),out listMessages);
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				Prefs.UpdateBool(PrefName.ProcEditRequireAutoCodes,false);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+			CollectionAssert.AreEqual(new[] { "None 3,5" },listStates,string.Join(" | ",listMessages));
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Nothing was added. The practice requires the recommended code in place of "+TreatDb.CROWN+".",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
 		///<summary>Dictation: the provider who speaks goes with what was said, and no fee is read.</summary>
 		[TestMethod]
 		[Timeout(180000)]

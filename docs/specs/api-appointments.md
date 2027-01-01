@@ -1,6 +1,8 @@
 # M-D: appointments and schedule through the OpenPMS API (inventory and design)
 
-Status (2026-12-23): inventory and design from the code. The program side of the API's first round is built and switched off ([MA-ROUTE-APPT](../port-notes/MA-ROUTE-APPT.md)): 7.1 says how, and is right where the sections before it differ. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are answered (owner, 2026-12-22): as recommended. Line numbers are those of the reading, before the fixes.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. Inventory and design from the code (2026-12-23). The program side of the API's first round is built ([MA-ROUTE-APPT](../port-notes/MA-ROUTE-APPT.md)): 7.1 says how, and is right where the sections before it differ. Each bug of section 9 is fixed once (owner, 2026-12-22: "avoid fixing bugs twice, but they do need to be fixed in the end"): in the program ([port note BUGS-APPTS](../port-notes/BUGS-APPTS.md)) or in the API, as its entry says. The API builds the fixed behaviour of all of them. The questions of section 10 are answered (owner, 2026-12-22): as recommended. Line numbers are those of the reading, before the fixes.
 
 Read on 2026-12-22 from the program's source on `main`, the specification `fdd89c4` and the service `f506c03`. Track of
 [api-migration.md](api-migration.md). Everything below was read in the code; what was not is marked "not verified".

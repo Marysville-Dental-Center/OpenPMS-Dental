@@ -23,6 +23,10 @@ namespace OpenPmsDental {
 
 		private void InitializeComponent(){
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormPath));
+			this.labelCrashFolderNote = new System.Windows.Forms.Label();
+			this.butBrowseCrashFolder = new OpenPmsDental.UI.Button();
+			this.textCrashFolder = new System.Windows.Forms.TextBox();
+			this.labelCrashFolder = new System.Windows.Forms.Label();
 			this.butBrowseAutoImportFolder = new OpenPmsDental.UI.Button();
 			this.textAutoImportFolder = new System.Windows.Forms.TextBox();
 			this.labelAutoImportFolder = new System.Windows.Forms.Label();
@@ -84,7 +88,7 @@ namespace OpenPmsDental {
 			// butOK
 			// 
 			this.butOK.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butOK.Location = new System.Drawing.Point(592, 656);
+			this.butOK.Location = new System.Drawing.Point(592, 721);
 			this.butOK.Name = "butOK";
 			this.butOK.Size = new System.Drawing.Size(75, 24);
 			this.butOK.TabIndex = 2;
@@ -533,10 +537,47 @@ namespace OpenPmsDental {
 			this.butBrowseAutoImportFolder.Text = "Browse";
 			this.butBrowseAutoImportFolder.Click += new System.EventHandler(this.butBrowseAutoImportFolder_Click);
 			// 
+			// labelCrashFolder
+			// 
+			this.labelCrashFolder.Location = new System.Drawing.Point(8, 648);
+			this.labelCrashFolder.Name = "labelCrashFolder";
+			this.labelCrashFolder.Size = new System.Drawing.Size(208, 23);
+			this.labelCrashFolder.TabIndex = 117;
+			this.labelCrashFolder.Text = "Folder for crash reports";
+			this.labelCrashFolder.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// textCrashFolder
+			// 
+			this.textCrashFolder.Location = new System.Drawing.Point(222, 648);
+			this.textCrashFolder.Name = "textCrashFolder";
+			this.textCrashFolder.Size = new System.Drawing.Size(363, 23);
+			this.textCrashFolder.TabIndex = 118;
+			// 
+			// butBrowseCrashFolder
+			// 
+			this.butBrowseCrashFolder.Location = new System.Drawing.Point(591, 648);
+			this.butBrowseCrashFolder.Name = "butBrowseCrashFolder";
+			this.butBrowseCrashFolder.Size = new System.Drawing.Size(76, 23);
+			this.butBrowseCrashFolder.TabIndex = 119;
+			this.butBrowseCrashFolder.Text = "Browse";
+			this.butBrowseCrashFolder.Click += new System.EventHandler(this.butBrowseCrashFolder_Click);
+			// 
+			// labelCrashFolderNote
+			// 
+			this.labelCrashFolderNote.Location = new System.Drawing.Point(8, 675);
+			this.labelCrashFolderNote.Name = "labelCrashFolderNote";
+			this.labelCrashFolderNote.Size = new System.Drawing.Size(659, 34);
+			this.labelCrashFolderNote.TabIndex = 120;
+			this.labelCrashFolderNote.Text = "Every computer also puts a copy of its crash reports here; blank for none. A copy has numbers and names of program parts, no patient names. Everybody who may open the folder can read it.";
+			// 
 			// FormPath
 			// 
 			this.AcceptButton = this.butOK;
-			this.ClientSize = new System.Drawing.Size(675, 688);
+			this.ClientSize = new System.Drawing.Size(675, 753);
+			this.Controls.Add(this.labelCrashFolderNote);
+			this.Controls.Add(this.butBrowseCrashFolder);
+			this.Controls.Add(this.textCrashFolder);
+			this.Controls.Add(this.labelCrashFolder);
 			this.Controls.Add(this.butBrowseAutoImportFolder);
 			this.Controls.Add(this.textAutoImportFolder);
 			this.Controls.Add(this.labelAutoImportFolder);
@@ -625,5 +666,9 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelAutoImportFolder;
 		private System.Windows.Forms.TextBox textAutoImportFolder;
 		private UI.Button butBrowseAutoImportFolder;
+		private System.Windows.Forms.Label labelCrashFolder;
+		private System.Windows.Forms.TextBox textCrashFolder;
+		private UI.Button butBrowseCrashFolder;
+		private System.Windows.Forms.Label labelCrashFolderNote;
 	}
 }

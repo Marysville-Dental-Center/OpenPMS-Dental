@@ -119,13 +119,6 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void NoAddress_GivesTheNote() {
-			PayPlanProjection payPlanProjection=PayPlanProjections.MakeNoAddress();
-			Assert.AreEqual(PayPlanProjectionState.NoAddress,payPlanProjection.State);
-			StringAssert.Contains(payPlanProjection.Note,"no OpenPMS API address");
-		}
-
-		[TestMethod]
 		public void Read_PagedAnswer_IsRefusedWhole() {
 			using Rig rig=new Rig(x => { x.ProjectedCharges[PayPlanNum]=SecondTuesdays(); x.ProjectedNext="/api/v1/payplancharges/Projected?PayPlanNum=41&Cursor=c2"; });
 			PayPlanProjection payPlanProjection=PayPlanProjections.Read(rig.Client,MakePlan());

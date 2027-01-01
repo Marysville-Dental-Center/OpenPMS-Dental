@@ -219,9 +219,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
 			List<Procedure> listProceduresHist=new List<Procedure>();
-			List<double> listAnnualTots=Adjustments.GetAnnualTotalsForPatByDiscountPlan(discountPlanSub.PatNum,discountPlanSub.DateEffective,discountPlanSub.DateTerm,discountPlan,listProcedures.Max(x=>x.ProcDate),listAdjustments:listAdjustments);
+			DateTime dateStart=DiscountPlanSubs.GetAnnualMaxDateEffective(discountPlanSub.DateEffective,listProcedures);
+			List<double> listAnnualTots=Adjustments.GetAnnualTotalsForPatByDiscountPlan(discountPlanSub.PatNum,dateStart,discountPlanSub.DateTerm,discountPlan,listProcedures.Max(x=>x.ProcDate),listAdjustments:listAdjustments);
 			for(int i=0;i<listProcedures.Count;i++) {
-				int annualBucketIndex=Adjustments.GetAnnualMaxSegmentIndex(discountPlanSub.DateEffective,discountPlanSub.DateTerm,listProcedures[i].ProcDate);
+				int annualBucketIndex=Adjustments.GetAnnualMaxSegmentIndex(dateStart,discountPlanSub.DateTerm,listProcedures[i].ProcDate);
 				double discountPlanAmt=0;
 				if(annualBucketIndex!=-1 && listAnnualTots.Count > annualBucketIndex) {
 					discountPlanAmt=Procedures.GetDiscountAmountForDiscountPlanAndValidate(listProcedures[i],discountPlanSub:discountPlanSub,discountPlan:discountPlan,runningTotal:listAnnualTots[annualBucketIndex],listAddHistProcs:listProceduresHist);
@@ -249,9 +250,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<DiscountPlanProc> listDiscountPlanProcs=new List<DiscountPlanProc>();
 			List<Procedure> listProceduresHist=new List<Procedure>();
-			List<double> listAnnualTots=Adjustments.GetAnnualTotalsForPatByDiscountPlan(patNum,dateEffective,dateTerm,discountPlan,listProcedures.Max(x=>x.ProcDate),listAdjustments:listAdjustments);
+			DateTime dateStart=DiscountPlanSubs.GetAnnualMaxDateEffective(dateEffective,listProcedures);
+			List<double> listAnnualTots=Adjustments.GetAnnualTotalsForPatByDiscountPlan(patNum,dateStart,dateTerm,discountPlan,listProcedures.Max(x=>x.ProcDate),listAdjustments:listAdjustments);
 			for(int i=0;i<listProcedures.Count;i++) {
-				int annualBucketIndex=Adjustments.GetAnnualMaxSegmentIndex(dateEffective,dateTerm,listProcedures[i].ProcDate);
+				int annualBucketIndex=Adjustments.GetAnnualMaxSegmentIndex(dateStart,dateTerm,listProcedures[i].ProcDate);
 				double discountPlanAmt=0;
 				if(annualBucketIndex!=-1 && listAnnualTots.Count > annualBucketIndex) {
 					discountPlanAmt=Procedures.GetDiscountAmountForDiscountPlanEstimate(listProcedures[i],patNum,dateEffective,dateTerm,discountPlan:discountPlan,runningTotal:listAnnualTots[annualBucketIndex],listAddHistProcs:listProceduresHist);
@@ -354,6 +356,7 @@ namespace OpenPmsDentalBusiness{
 		public static string CheckDiscountFrequency(List<Procedure> listProcedures,long patNum,DateTime aptDateTime,DateTime dateEffective,DateTime dateTerm,DiscountPlan discountPlan,
 			List<Procedure> listProceduresAddHist=null)
 		{
+			aptDateTime=aptDateTime.Date;//the plan's dates are days: a visit at 9 AM of the last day is still in it
 			//if aptDateTime out of Discount plan range, bounce outta this bad boyo with no conflict/
 			if((aptDateTime<dateEffective) || (dateTerm.Year>=1880 && aptDateTime>dateTerm)) {
 				return "";
@@ -434,14 +437,14 @@ namespace OpenPmsDentalBusiness{
 			if(frequencyLimit==-1 || !listCodesForCategory.Any(x=>x.CodeNum==procedure.CodeNum)) {
 				return false;
 			}
-			dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(dateEffective);
+			dateEffective=DiscountPlanSubs.GetAnnualMaxDateEffective(dateEffective,procedure.ProcDate);
 			dateTerm=DiscountPlanSubs.GetAnnualMaxDateTerm(dateTerm);
-			if(procedure.ProcDate<dateEffective || procedure.ProcDate>dateTerm) {
+			if(procedure.ProcDate.Date<dateEffective || procedure.ProcDate.Date>dateTerm) {
 				return false;
 			}
 			DateTime dateEffectiveFinal=DiscountPlanSubs.GetDateEffectiveForAnnualDateRangeSegment(procedure.ProcDate,dateEffective,dateTerm);
 			DateTime dateTermFinal=DiscountPlanSubs.GetDateTermForAnnualDateRangeSegment(procedure.ProcDate,dateEffective,dateTerm);
-			int count=listProceduresHist.Count(x=> listCodesForCategory.Select(y => y.CodeNum).Contains(x.CodeNum) && x.ProcDate >= dateEffectiveFinal && x.ProcDate <= dateTermFinal);
+			int count=listProceduresHist.Count(x=> listCodesForCategory.Select(y => y.CodeNum).Contains(x.CodeNum) && x.ProcDate.Date >= dateEffectiveFinal && x.ProcDate.Date <= dateTermFinal);
 			return (count>=frequencyLimit);
 		}
 		#endregion

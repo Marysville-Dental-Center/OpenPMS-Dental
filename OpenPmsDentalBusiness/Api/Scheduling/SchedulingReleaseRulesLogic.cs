@@ -451,12 +451,6 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		#endregion The Releases tab
 
 		#region A provider's defaults
-		///<summary>The provider's window's Online Scheduling tab: shown whenever this computer has an OpenPMS API address (U8); the group says why when the
-		///API does not serve the rule sets. A deleted provider's window shows no tab.</summary>
-		public static bool IsProviderTabShown(bool hasAddress,bool isDeleted) {
-			return hasAddress && !isDeleted;
-		}
-
 		///<summary>Whether a rule set covers a provider: every rule set without clinics; with clinics, a rule set for all clinics, or for one of the
 		///provider's (listClinicNumsProv: the provider's clinic links; empty for all clinics, -1 alone for none).</summary>
 		public static bool CoversProvider(SchedulingRule schedulingRule,bool hasClinics,IReadOnlyCollection<long> listClinicNumsProv) {

@@ -53,14 +53,15 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces the default materials of one code with the list (in its order). Rows of other codes are not touched. The new rows are
-		///written before the old ones are deleted, so a failure part-way leaves extra rows, never a code without its materials.</summary>
-		public static void SyncForCode(long codeNum,List<SupplyProcCode> listSupplyProcCodes) {
+		///written before the old ones are deleted, so a failure part-way leaves extra rows, never a code without its materials.
+		///listShown: the code's materials as the window showed them. Through the OpenPMS API what somebody else changed beside them meanwhile stays.</summary>
+		public static void SyncForCode(long codeNum,List<SupplyProcCode> listSupplyProcCodes,List<SupplyProcCode> listShown) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),codeNum,listSupplyProcCodes);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),codeNum,listSupplyProcCodes,listShown);
 				return;
 			}
 			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
-				SupplySaves.ReplaceMaterials(codeNum,listSupplyProcCodes);
+				SupplySaves.ReplaceMaterials(codeNum,listSupplyProcCodes,listShown,() => GetForCodes(new List<long> { codeNum }));
 				return;
 			}
 			List<long> listSupplyProcCodeNumsOld=GetForCodes(new List<long> { codeNum }).Select(x => x.SupplyProcCodeNum).ToList();

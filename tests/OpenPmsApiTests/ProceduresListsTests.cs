@@ -54,6 +54,18 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 		}
 
+		///<summary>The Chart says "not saved" after a refusal, and "may have been saved" after a save whose answer was lost.</summary>
+		[TestMethod]
+		[Timeout(120000)]
+		public void NoteInTheRow_TellsARefusalFromALostAnswer() {
+			_kit.Api.Serve(ApiOperations.SaveProcedureNote,call => throw new FakeSetupListsApi.Refusal(403,"permission_denied","You may not do this."));
+			B.ProcNoteSaveResult result=B.ProcNoteEditing.Save(41,null,"New words.",7,isAuditMode:false);
+			Assert.AreEqual((B.ProcNoteSaveStatus.Refused,false),(result.Status,result.IsMaybeSaved));
+			_kit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { IsAnswerLost=true };
+			result=B.ProcNoteEditing.Save(41,null,"New words.",7,isAuditMode:false);
+			Assert.AreEqual((B.ProcNoteSaveStatus.Refused,true),(result.Status,result.IsMaybeSaved));
+		}
+
 		[TestMethod]
 		public void NoteInTheRow_ANewerNote_OpensTheMergeWindow_AndTheChoiceIsSent() {
 			ProcedureNotesApi.FuncReadNewestOverride=x => new B.ProcNote { ProcNoteNum=72,ProcNum=x,Note="Theirs." };

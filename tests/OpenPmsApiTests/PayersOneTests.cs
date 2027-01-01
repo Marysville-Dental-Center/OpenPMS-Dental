@@ -62,11 +62,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void PayerIdsMenu_OpensClearinghousePayers_OnlyWithTheApiAsDentalDefaultAndAnAddress() {
-			Assert.IsTrue(OpenPmsApiPayerList.IsApiDentalClearinghouse(EclaimsCommBridge.OpenPmsApi,hasApiAddress:true));
-			Assert.IsFalse(OpenPmsApiPayerList.IsApiDentalClearinghouse(EclaimsCommBridge.OpenPmsApi,hasApiAddress:false),"No API address on this computer.");
-			Assert.IsFalse(OpenPmsApiPayerList.IsApiDentalClearinghouse(EclaimsCommBridge.ClaimConnect,true),"Another dental default.");
-			Assert.IsFalse(OpenPmsApiPayerList.IsApiDentalClearinghouse(null,true),"No dental default.");
+		public void PayerIdsMenu_OpensClearinghousePayers_OnlyWithTheApiAsDentalDefault() {
+			Assert.IsTrue(OpenPmsApiPayerList.IsApiDentalClearinghouse(EclaimsCommBridge.OpenPmsApi));
+			Assert.IsFalse(OpenPmsApiPayerList.IsApiDentalClearinghouse(EclaimsCommBridge.ClaimConnect),"Another dental default.");
+			Assert.IsFalse(OpenPmsApiPayerList.IsApiDentalClearinghouse(null),"No dental default.");
 			Assert.AreEqual(PayerListWindow.ClearinghousePayers,OpenPmsApiPayerList.GetPayerListWindow(true));
 			Assert.AreEqual(PayerListWindow.PayerIds,OpenPmsApiPayerList.GetPayerListWindow(false));
 		}

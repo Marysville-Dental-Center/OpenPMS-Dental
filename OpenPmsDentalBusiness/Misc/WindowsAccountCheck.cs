@@ -92,6 +92,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Whether the account is active, without a password. NoAnswer when the directory is away or does not let the Windows user who runs the program see it. Never throws for that.</summary>
 		public static DirectoryAccountState GetState(IDomainDirectory domainDirectory,string ldapPath,string accountName) {
+			return GetState(domainDirectory,ldapPath,accountName,out string _);
+		}
+
+		///<summary>The same. problem: with NoAnswer the kind of exception that was in the way (GetKind), else "".</summary>
+		public static DirectoryAccountState GetState(IDomainDirectory domainDirectory,string ldapPath,string accountName,out string problem) {
+			problem="";
 			if(string.IsNullOrWhiteSpace(accountName)) {
 				return DirectoryAccountState.Missing;
 			}
@@ -100,8 +106,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				Logger.LogToPath("Domain Login: no answer about the account: "+ex.GetType().Name,LogPath.Startup,LogPhase.Unspecified);
+				problem=GetKind(ex);
 				return DirectoryAccountState.NoAnswer;
 			}
+		}
+
+		///<summary>An exception for the log: its type, with Windows' number for it, and those inside it. Not its message, which can hold a name.</summary>
+		public static string GetKind(Exception exception) {
+			if(exception is Api.ApiException apiException) {
+				return apiException.ToLogLine();
+			}
+			return exception.GetType().Name+" 0x"+exception.HResult.ToString("X8",CultureInfo.InvariantCulture)+(exception.InnerException==null ? "" : ", in it "+GetKind(exception.InnerException));
 		}
 
 		///<summary>What the person is told; "" for Right. Wrong has one text for a wrong name, a wrong password and an account that is linked to nobody, so that it does not say which.</summary>
@@ -110,7 +125,8 @@ namespace OpenPmsDentalBusiness {
 				case DirectoryAnswer.Right:
 					return "";
 				case DirectoryAnswer.Wrong:
-					return Lans.g("DomainLogin","The name or the password is wrong, or the Windows account is linked to no user of Open PMS - Dental.");
+					return Lans.g("DomainLogin","The name or the password is wrong, or the Windows account is linked to no user of Open PMS - Dental.")
+						+(DomainLogin.IsWindowsAccountsOnly ? "\r\n"+Lans.g("DomainLogin","Type the password that you use to sign in to Windows, not your old Open PMS password.") : "");
 				case DirectoryAnswer.AccountOff:
 					return Lans.g("DomainLogin","This Windows account is switched off, has expired, or may not sign in here or at this time. Whoever looks after the practice's Windows accounts can help.");
 				case DirectoryAnswer.PasswordExpired:
@@ -253,8 +269,9 @@ namespace OpenPmsDentalBusiness {
 			return "LDAP://"+name+"/"+distinguishedName;
 		}
 
-		///<summary>A large number of the directory comes as an object of two halves.</summary>
-		private static long ToLong(object? value) {
+		///<summary>A large number of the directory comes as an object of two halves (IADsLargeInteger), each a signed number of 32 bits. The lower half's highest bit is a part of the number and no sign: it is set
+		///in "never" (0x7FFFFFFFFFFFFFFF) and in half of all times. This project checks casts for overflow, so the lower half is taken unchecked.</summary>
+		public static long ToLong(object? value) {
 			if(value==null) {
 				return 0;
 			}
@@ -263,7 +280,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			int high=(int)value.GetType().InvokeMember("HighPart",System.Reflection.BindingFlags.GetProperty,null,value,null,CultureInfo.InvariantCulture)!;
 			int low=(int)value.GetType().InvokeMember("LowPart",System.Reflection.BindingFlags.GetProperty,null,value,null,CultureInfo.InvariantCulture)!;
-			return ((long)high<<32) | (uint)low;
+			return ((long)high<<32) | unchecked((uint)low);
 		}
 
 		public string GetDomainObjectGuid(string ldapPath) {

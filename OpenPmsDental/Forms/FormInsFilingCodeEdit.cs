@@ -73,18 +73,7 @@ namespace OpenPmsDental {
 		private void gridInsFilingCodeSubtypes_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			FrmInsFilingCodeSubtypeEdit frmInsFilingCodeSubtypeEdit=new FrmInsFilingCodeSubtypeEdit();
 			frmInsFilingCodeSubtypeEdit.InsFilingCodeSubtypeCur=_listInsFilingCodeSubtypes[e.Row].Clone();
-			frmInsFilingCodeSubtypeEdit.ShowDialog();
-			if(!frmInsFilingCodeSubtypeEdit.IsDialogOK){
-				FillGrid();
-				return;
-			}
-			try{
-				frmInsFilingCodeSubtypeEdit.UpdateSubtype();
-			} 
-			catch(Exception ex){
-				MessageBox.Show(InsuranceCalls.GetUserText(ex));
-				return;
-			}
+			frmInsFilingCodeSubtypeEdit.ShowDialog();//it stores what was changed
 			FillGrid();
 		}
 

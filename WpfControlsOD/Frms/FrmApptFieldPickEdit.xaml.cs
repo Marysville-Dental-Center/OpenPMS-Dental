@@ -13,10 +13,13 @@ using WpfControls.UI;
 namespace OpenPmsDental {
 	public partial class FrmApptFieldPickEdit:FrmODBase {
 		private ApptField _field;
+		///<summary>As the window showed it, for its save.</summary>
+		private ApptField _fieldOld;
 
 		public FrmApptFieldPickEdit(ApptField field) {
 			InitializeComponent();
 			_field=field;
+			_fieldOld=SetupListsL.Copy(field);
 			Load+=FrmApptFieldPickEdit_Load;
 			PreviewKeyDown+=FrmApptFieldPickEdit_PreviewKeyDown;
 		}
@@ -46,19 +49,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			_field.FieldValue=listBoxPick.SelectedItem.ToString();
-			if(_field.FieldValue=="") {//If blank, then delete
-				if(_field.IsNew) {
-					IsDialogOK=false;
-					return;
-				}
-				if(!SetupListsL.TrySave(() => ApptFields.DeleteFieldForAppt(_field.FieldName,_field.AptNum))) {
-					return;
-				}
+			if(_field.FieldValue=="" && _field.IsNew) {//blank deletes it, and there is nothing yet
+				IsDialogOK=false;
+				return;
 			}
-			else {
-				if(!SetupListsL.TrySave(() => ApptFields.Upsert(_field))) {
-					return;
-				}
+			if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(null,() => ApptFields.Upsert(_field,_fieldOld)))) {
+				return;
 			}
 			IsDialogOK=true;
 		}

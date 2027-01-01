@@ -26,6 +26,7 @@ namespace OpenPmsDental{
 			this.labelErrMsg = new System.Windows.Forms.Label();
 			this.butRetry = new OpenPmsDental.UI.Button();
 			this.butExit = new OpenPmsDental.UI.Button();
+			this.butOther = new OpenPmsDental.UI.Button();
 			this.panel1 = new System.Windows.Forms.Panel();
 			this.SuspendLayout();
 			// 
@@ -57,6 +58,17 @@ namespace OpenPmsDental{
 			this.butExit.Text = "Exit Program";
 			this.butExit.Click += new System.EventHandler(this.butExit_Click);
 			// 
+			// butOther
+			// 
+			this.butOther.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butOther.Location = new System.Drawing.Point(8, 168);
+			this.butOther.Name = "butOther";
+			this.butOther.Size = new System.Drawing.Size(180, 24);
+			this.butOther.TabIndex = 6;
+			this.butOther.Text = "Somebody Else";
+			this.butOther.Visible = false;
+			this.butOther.Click += new System.EventHandler(this.butOther_Click);
+			// 
 			// panel1
 			// 
 			this.panel1.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
@@ -74,6 +86,7 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.labelErrMsg);
 			this.Controls.Add(this.butRetry);
 			this.Controls.Add(this.butExit);
+			this.Controls.Add(this.butOther);
 			this.Controls.Add(this.panel1);
 			this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
 			this.MaximizeBox = false;
@@ -91,6 +104,7 @@ namespace OpenPmsDental{
 
 		private OpenPmsDental.UI.Button butRetry;
 		private OpenPmsDental.UI.Button butExit;
+		private OpenPmsDental.UI.Button butOther;
 		private System.Windows.Forms.Label labelErrMsg;
 		private System.Windows.Forms.Panel panel1;
 	}

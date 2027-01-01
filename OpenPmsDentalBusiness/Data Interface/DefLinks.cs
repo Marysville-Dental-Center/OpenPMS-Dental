@@ -151,8 +151,8 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary>The record's links of the type become exactly these definitions, by the difference; listDefLinksOld are its links now. The record is saved before
-		///(MA-ROUTE-1: through the OpenPMS API this is one call). True when anything changed.</summary>
+		///<summary>The record's links of the type become exactly these definitions, by the difference; listDefLinksOld are its links as the window showed them. The record is saved before
+		///(MA-ROUTE-1: through the OpenPMS API this is one call, and a link that somebody else added or took out meanwhile stays so). True when anything changed.</summary>
 		public static bool SetLinks(DefLinkType defLinkType,long fKey,List<long> listDefNums,List<DefLink> listDefLinksOld) {
 			Meth.NoCheckMiddleTierRole();
 			List<DefLink> listDefLinksRemoved=listDefLinksOld.FindAll(x => !listDefNums.Contains(x.DefNum));
@@ -161,8 +161,11 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				Api.SetupLists.ApiDefinitions.SetLinks(defLinkType,fKey,listDefNums);
+				Api.SetupLists.ApiDefinitions.SetLinks(defLinkType,fKey,listDefNums,listDefLinksOld.ConvertAll(x => x.DefNum),() => GetListByFKey(fKey,defLinkType).Select(x => x.DefNum));
 				return true;
+			}
+			if(listDefLinksRemoved.Any(x => x.DefLinkNum==0)) {//a window that knows only the definitions
+				listDefLinksRemoved=GetListByFKey(fKey,defLinkType).FindAll(x => listDefLinksRemoved.Exists(y => y.DefNum==x.DefNum));
 			}
 			DeleteDefLinks(listDefLinksRemoved.Select(x => x.DefLinkNum).ToList());
 			InsertDefLinksForDefs(listDefNumsAdded,fKey,defLinkType);

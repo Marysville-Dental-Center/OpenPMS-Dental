@@ -12,7 +12,7 @@ namespace OpenPmsDentalBusiness.WebTypes.WebApps {
 				case eServiceCode.PaymentPortalUI:
 					return BuildPaymentPortalUrl(clinicNum);
 				default:
-					throw new Exception("Cannot build URL for the specified eService code.");
+					throw new Exception("Cannot build URL for the specified service code.");
 			}
 		}
 

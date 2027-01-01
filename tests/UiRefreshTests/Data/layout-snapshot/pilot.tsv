@@ -147,8 +147,6 @@ OpenPmsDental/Forms/FormBackup.designer.cs	groupBox2	8,66	760,209
 OpenPmsDental/Forms/FormBackup.designer.cs	tabPageArchive	2,21	776,556	
 OpenPmsDental/Forms/FormBackup.designer.cs	checkOptimize	131,267	224,20	
 OpenPmsDental/Forms/FormBackup.designer.cs	checkTaskHist	131,173	68,20	
-OpenPmsDental/Forms/FormBackup.designer.cs	checkWikiPageHist	131,149	94,20	
-OpenPmsDental/Forms/FormBackup.designer.cs	checkWikiListHist	131,125	86,20	
 OpenPmsDental/Forms/FormBackup.designer.cs	labelSelectTables	131,57	341,18	
 OpenPmsDental/Forms/FormBackup.designer.cs	checkEmailMessage	131,101	100,20	
 OpenPmsDental/Forms/FormBackup.designer.cs	checkSecurityLog	131,77	182,20	
@@ -1931,6 +1929,7 @@ OpenPmsDental/Main Modules/ControlChart.designer.cs	tabMovements	2,21	520,236
 OpenPmsDental/Main Modules/ControlChart.designer.cs	groupBox9	20,140	129,81	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butClearSelectedMovements	24,20	85,23	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butClearAllMovements	24,49	85,23	
+OpenPmsDental/Main Modules/ControlChart.designer.cs	labelMovementsOrView	252,125	265,36	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	label16	233,198	229,18	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	groupBox4	255,12	207,109	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	butTipBplus	159,76	31,24	

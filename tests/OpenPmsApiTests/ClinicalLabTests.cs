@@ -249,9 +249,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ImagesOfAnOrder_AreSetTogether() {
 			_kit.Api.Serve(ApiOperations.SetEhrLabImages,call => new JsonObject { ["EhrLabNum"]=5,["IsWaiting"]=false,["DocNums"]=new JsonArray(8L,9L) });
-			B.EhrLabImages.InsertAllForLabNum(5,false,new List<long> { 8,9 });
+			LabSaves.SetImages(5,false,new List<long> { 8,9 },false,new List<long> { 7 },() => (false,new long[] { 7 }));
 			ClinicalKit.AssertJson("{\"DocNums\":[8,9],\"IsWaiting\":false}",_kit.GetBody());
 			CollectionAssert.AreEqual(new[] { "POST /ehrlabs/5/Images" },_kit.TakeRequests());
+			//somebody else attached one meanwhile: it stays, and the order waits for none
+			LabSaves.SetImages(5,true,new List<long>(),false,new List<long>(),() => (false,new long[] { 12 }));
+			ClinicalKit.AssertJson("{\"DocNums\":[12],\"IsWaiting\":false}",_kit.GetBody());
 		}
 
 		[TestMethod]

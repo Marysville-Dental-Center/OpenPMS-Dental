@@ -1,5 +1,5 @@
 // READS-EHR, part 6 (docs/port-notes/READS-EHR.md): one medical lab as Medical Lab Edit shows it, from one answer (getMedLabReport): all reports of the specimen with their results, the laboratories, the patient, and whose
-// the laboratory's message is. The history of a result comes from the same answer. Off in this build (ApiRouting.AreasReadInThisBuild).
+// the laboratory's message is. The history of a result comes from the same answer. By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

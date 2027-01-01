@@ -37,7 +37,7 @@ namespace OpenPmsDental {
 				(x,y) => new PerioChartData(x,y),Reads_Fill,Reads_Take);
 			contrPerio.FuncSaveScope=Reads_Saves;
 			contrPerio.ActionSaved=Reads_Saved;
-			contrPerio.ActionSaveSkipped=Reads_SaveSkipped;
+			contrPerio.FuncSaveSkipped=Reads_SaveSkipped;
 			FormClosed+=(sender,e) => EndPerioOpening();
 			Disposed+=(sender,e) => EndPerioOpening();//a window the program closes by force
 			_windowReads.Ask(new PerioChartQuestion(_patient.PatNum));
@@ -145,12 +145,13 @@ namespace OpenPmsDental {
 			contrPerio.ListPerioMeasures=contrPerio.ListPerioMeasures.FindAll(x => x.PerioExamNum!=perioExamNum);
 		}
 
-		private void Reads_SaveSkipped(long perioExamNum,List<int> listSkippedTeeth) {
+		private List<int> Reads_SaveSkipped(long perioExamNum,List<int> listSkippedTeeth,List<int> listSkippedTeethShown) {
 			using IDisposable? scope=Reads_Saves();
-			PerioMeasures.SetSkipped(perioExamNum,listSkippedTeeth);
+			List<int> listSkippedTeethNow=PerioMeasures.ChangeSkipped(perioExamNum,_patient.PatNum,listSkippedTeeth,listSkippedTeethShown);
 			Reads_Saved();
 			contrPerio.ListPerioMeasures=contrPerio.ListPerioMeasures.Where(x => x.PerioExamNum!=perioExamNum || x.SequenceType!=PerioSequenceType.SkipTooth)
-				.Concat(PerioChartData.ToSkipped(perioExamNum,listSkippedTeeth)).ToList();
+				.Concat(PerioChartData.ToSkipped(perioExamNum,listSkippedTeethNow)).ToList();
+			return listSkippedTeethNow;
 		}
 
 		private List<int> GetSkippedOfLastExam() {

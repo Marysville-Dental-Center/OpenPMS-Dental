@@ -1146,37 +1146,6 @@ OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	textDaysPast	210,23	52,23
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	label14	32,23	172,23	
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	label15	92,50	112,23	
 OpenPmsDental/Forms/FormUnschedListSetup.designer.cs	.			286,197
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	butOK	929,686	75,24	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	webViewWiki	266,32	655,642	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	gridMain	8,35	252,639	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	textSearch	160,8	100,20	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	label1	106,8	48,23	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	butBrackets	929,616	75,24	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	butAdd	929,588	75,24	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	checkIncludeArchived	266,8	149,20	
-OpenPmsDental/Forms/FormWikiAllPages.designer.cs	.			1012,718
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	textContentRight	585,43	567,606	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	textContentLeft	12,43	567,606	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	label1	26,24	553,17	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	labelTitleNew	600,24	552,17	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	label3	26,6	235,18	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	labelHelpNew	600,6	233,18	
-OpenPmsDental/Forms/FormWikiCompare.Designer.cs	.			1164,661
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	gridMain	8,62	252,588	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	textSearch	8,8	252,23	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkIgnoreContent	357,10	105,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkArchivedOnly	468,10	99,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	webViewWiki	266,36	910,588	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	butOK	1101,662	75,24	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	butRestore	1101,8	75,24	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkBoxMatchWholeWord	573,10	88,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkBoxShowMainPages	667,10	119,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	butSearch	266,8	75,24	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkReportServer	792,10	135,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	checkLimit	8,36	103,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	textLimit	117,35	44,23	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	labelLimitInfo	266,628	300,20	
-OpenPmsDental/Forms/FormWikiSearch.designer.cs	.			1184,694
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	label5	99,10	244,20	
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	date2	243,40	227,162	
 OpenPmsDental/Forms/FormXChargeReconcile.designer.cs	date1	8,40	227,162	

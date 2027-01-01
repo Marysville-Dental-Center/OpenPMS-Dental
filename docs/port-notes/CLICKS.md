@@ -1,10 +1,12 @@
 # CLICKS: what one click asks the OpenPMS API for
 
-With every area read through the API a click is as fast as its questions: how many there are, which of them wait for another, and which of them the window waits for. This note says what is done about it. Everything here is switched off with the areas themselves ([api-reads.md](../specs/api-reads.md)).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+With every area read through the API a click is as fast as its questions: how many there are, which of them wait for another, and which of them the window waits for. This note says what is done about it. Everything here came with the areas themselves, in 1.0 ([api-reads.md](../specs/api-reads.md)).
 
 ## The rules
 
-- **The same question once in a click.** Many methods on the way of a click read the same patient (the title bar, the schedule, a pop-up, the window that opens). `ApiClickMemory` keeps the plain answers that a window's thread got, and forgets them as soon as that thread takes its next message, when anything is changed by this program (`ProgramWrites`), and after two seconds at the latest. So nothing outlives the click, and what others change shows with the next one. Every caller gets rows of its own.
+- **The same question once in a click.** Many methods on the way of a click read the same patient (the title bar, the schedule, a pop-up, the window that opens). `ApiClickMemory` keeps the plain answers that a window's thread got, and forgets them as soon as that thread takes its next message, when anything is changed by this program (`ProgramWrites`), when the API tells of any event, and when the thread has done something else than wait for the API's answers for two seconds (a handler that waits for another program must not get what it read before). The wait for the answers does not count: it did in 1.0, so that a click with many questions and slow answers forgot in the middle and asked everything again. So nothing outlives the click, and what others change shows with the next one. Every caller gets rows of its own.
 - **Side by side, not one behind the other,** where one question does not need the other's answer.
 - **Not on the window's thread,** where what comes is no part of what the user waits for.
 - **A window that reads its record itself gets only its number.** Whoever opens it does not read the record first.
@@ -44,6 +46,9 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | Select Patient: a pause in the typing | 1 | 1 | 1 | 0 | 0 | measured; letters typed without a pause ask nothing |
 | The next day in the schedule | 2 | 2 | 2 | 0 | 0 | measured; then the marks of the payer's limits in the background |
 | An appointment dragged to another time | 2 (before 4) | 4 | 2 | 3 | 1 | measured; the window waits for the move alone, when its patient is on the screen, and the marks of the payer's limits follow in the background. The schedule comes with the move's answer, and the patient is read again only after a break, or a Yes to the question whether their status follows the operatory |
+| Set Complete in the schedule | 3 (before 7) | 7 | 3 | 7 | 2 | by code and by test; the procedures, which others can have changed, and the save; then the patient in the background. The appointment goes with the version that is drawn, and the answer has it as it is stored; the family is read only for an HL7 message |
+| An appointment dropped from the pinboard | 1 (before 3, and 4 for one that was not scheduled) | 4 | 1 | 4 | 1 | by code and by test; the move. The patient was read as the appointment was chosen on the pinboard, and is read again only after a Yes to the question whether their status follows the operatory; the procedures only for an automation of scheduled ones |
+| An appointment made longer or shorter in the schedule | 1 (before 2) | 2 | 1 | 2 | 1 | by code and by test; the new length |
 | A double click on a free place in the schedule, for the patient shown: until Edit Appointment is there | 2 (before 3) | 3 | 2 | 2 | 1 | by code; the patient's appointments, then the window. The provider's hours are those on the screen |
 | Edit Appointment opened | 3 | 2 | 2 | 0 | 0 | measured; the appointment, then its predeterminations and the check of the payer's limits in the background |
 | Edit Appointment saved | 3 | 3 | 3 | 2 | 1 | measured; the save, then the patient and the marks of the payer's limits, both in the background |

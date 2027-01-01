@@ -224,6 +224,18 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_listMessages.Single().Contains("Credit Card Manage"),"No card was to be saved.");
 		}
 
+		///<summary>What is told of a kept answer is told once: also when the server went away in between and the patient's name can't be read.</summary>
+		[TestMethod]
+		public void AKeptAnswer_IsTold_WithoutTheName_WhenItCannotBeRead() {
+			CardRunL.FuncGetNameOverride=x => throw new ApiUnavailableException("getPatient","The OpenPMS API is not answering.");
+			//with a part that became a prepayment: an answer without anything to tell is recorded in silence
+			_kit.ServeCards(x => x["UnallocatedSplits"]=new JsonArray(new JsonObject { ["PatNum"]=5,["SplitAmt"]=40,["ProcNum"]=41 }));
+			CardRun cardRun=CardTransactionCalls.Start(MakeStart(),_kit.Yes);
+			CardResultsKept.Keep(cardRun,MakeApproved());
+			CardRunL.SendKept(null);
+			StringAssert.Contains(_listMessages.Single(),"for patient number 5 was approved earlier");
+		}
+
 		///<summary>The API asks about the same amount twice in a day, in the program's words; a No runs no card.</summary>
 		[TestMethod]
 		public void TheSameAmountToday_IsAskedByTheApi_AndANoRunsNoCard() {
@@ -875,8 +887,9 @@ namespace OpenPmsApi.Tests {
 			B.PayTerminal payTerminal=new B.PayTerminal { Name="Front desk",ClinicNum=3,TerminalID="T-1" };
 			B.PayTerminals.Insert(payTerminal);
 			Assert.AreEqual("T-1",(string?)_kit.GetStored("payterminals",payTerminal.PayTerminalNum)["TerminalID"]);
+			B.PayTerminal payTerminalOld=OpenPmsDental.SetupListsL.Copy(payTerminal);
 			payTerminal.Name="Back office";
-			B.PayTerminals.Update(payTerminal);
+			B.PayTerminals.Update(payTerminal,payTerminalOld);
 			Assert.AreEqual("Back office",(string?)_kit.GetStored("payterminals",payTerminal.PayTerminalNum)["Name"]);
 			B.PayTerminals.Delete(payTerminal.PayTerminalNum);
 			Assert.IsFalse(_kit.IsStored("payterminals",payTerminal.PayTerminalNum));

@@ -106,6 +106,16 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 			return ClockEvents.Refresh(employeeNum,dateStart,dateStop,false).Concat(ClockEvents.Refresh(employeeNum,dateStart,dateStop,true)).ToList();
 		}
 
+		///<summary>The pay period's note as it is stored now, "" for none.</summary>
+		public static string GetPayPeriodNote(long employeeNum,PayPeriod payPeriod) {
+			Meth.NoCheckMiddleTierRole();
+			if(!ApiRouting.IsReadRouted(ApiArea.TimeClock)) {
+				return TimeAdjusts.GetPayPeriodNote(employeeNum,payPeriod.DateStart.Date)?.Note??"";
+			}
+			ApiAnswer apiAnswer=AskTimeCard(employeeNum,payPeriod.DateStart,payPeriod.DateStop);
+			return apiAnswer.IsNull("PayPeriodNote") ? "" : apiAnswer.Text("PayPeriodNote");
+		}
+
 		private static ApiAnswer AskTimeCard(long employeeNum,DateTime dateStart,DateTime dateStop) {
 			return ApiAnswer.Send(ApiOperations.GetClockEventTimecard,null,("EmployeeNum",ApiAnswer.ToText(employeeNum)),("DateStart",ApiAnswer.ToTextOfDay(dateStart)),("DateEnd",ApiAnswer.ToTextOfDay(dateStop)));
 		}

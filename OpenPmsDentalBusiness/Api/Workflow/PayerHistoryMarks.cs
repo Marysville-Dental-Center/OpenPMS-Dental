@@ -72,9 +72,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			if(PayerHistoryClient.FuncIsServedOverride!=null) {
 				return PayerHistoryClient.FuncIsServedOverride();
 			}
-			if(ApiConnection.GetAddress()==null) {
-				return false;
-			}
 			return IsServed(ApiConnection.GetCapabilities());
 		}
 

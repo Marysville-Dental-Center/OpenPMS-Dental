@@ -19,60 +19,62 @@ namespace ToothChartImageTests {
 		///<summary>Today's import (ToothGraphic.ImportObj) of every tooth ID: VertexNormals, groups, faces, triangles, the group types in file order
 		///and the first 16 hex digits of the SHA-256 of the model (GetModelHash). Recorded on 2026-11-08 from the build of TC-0 commit (5); recorded
 		///again on 2026-12-22 for LINGUAL-V (owner, 2026-12-22: "Build it"), which carves the lingual Class V group LV after the import: one group
-		///more, faces moved from the enamel (from L on teeth 21 and 28), the same VertexNormals, faces and triangles.</summary>
+		///more, faces moved from the enamel (from L on teeth 21 and 28), the same VertexNormals, faces and triangles; and on 2026-12-31 for L5-SEEN
+		///(staff: L5 was not seen on upper teeth), which cuts the faces at the band's edges: VertexNormals, faces and triangles more, and the groups
+		///LLV, MLV and DLV. The model's own VertexNormals come first, as before (CountVertexNormalsModel).</summary>
 		private static readonly string[] _arrayModels={
-			"1\t572\t11\t486\t824\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\td57025c56e3686ab",
-			"2\t565\t11\t479\t822\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t33e3004d1d8685a7",
-			"3\t602\t11\t492\t852\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\te97242788d32d516",
-			"4\t329\t13\t248\t484\tB,Buildup,Canals,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\tc551ef3a5baefe4f",
-			"5\t363\t12\t289\t512\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\td1af29fe0f51a11f",
-			"6\t272\t15\t214\t394\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t4cb3e5ab0f0cf2d6",
-			"7\t250\t15\t210\t388\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\tf607b5b7009c385d",
-			"8\t265\t15\t196\t360\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t63580b6d549640f3",
-			"9\t265\t15\t196\t360\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\tc8a91bd8e66fa9ba",
-			"10\t250\t15\t210\t388\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t87a927afa661a55d",
-			"11\t272\t15\t214\t394\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t69f0aec8fb19ef8d",
-			"12\t363\t12\t289\t512\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\t767abe6d2e8ff337",
-			"13\t329\t13\t248\t484\tB,Buildup,Canals,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\t7bdf82cb8c0c08c8",
-			"14\t602\t11\t492\t852\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t1ab73aecd641c412",
-			"15\t565\t11\t479\t822\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t98da87297429b41b",
-			"16\t572\t11\t486\t824\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t8f1025d8ae5a302a",
-			"17\t557\t11\t427\t742\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t8edac2999a2e409e",
-			"18\t564\t11\t432\t748\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\taa89226a4ac7f5c6",
-			"19\t581\t11\t448\t762\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t8e52445361e2bf47",
-			"20\t347\t11\t255\t468\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,LV\te3b97bf3f818d313",
-			"21\t315\t12\t222\t414\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\t7e82e0bddebf3166",
-			"22\t273\t14\t221\t396\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,LV\td7bd14a9c2e8b7e6",
-			"23\t233\t15\t170\t312\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\tf49ddc9f56c5b5f4",
-			"24\t233\t15\t170\t312\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\tf49ddc9f56c5b5f4",
-			"25\t233\t15\t170\t312\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t4421edb17b6831c1",
-			"26\t233\t15\t170\t312\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV\t4421edb17b6831c1",
-			"27\t273\t14\t221\t396\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,LV\t77efe298ab8980a4",
-			"28\t315\t12\t222\t414\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV\t6ad8c49b1cf41029",
-			"29\t347\t11\t255\t468\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,LV\t940346e18d5ed3f8",
-			"30\t581\t11\t448\t762\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t84be723a6e1ed465",
-			"31\t564\t11\t432\t748\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\tf15e0f36b4ecf3b1",
-			"32\t557\t11\t427\t742\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\tdb2e6545110b4a35",
-			"A\t582\t11\t482\t832\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t152f5c98a02577e5",
-			"B\t537\t11\t468\t810\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\ta8c5d1fb30edab0d",
-			"C\t273\t11\t214\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t9b1a5e57f16d03c5",
-			"D\t251\t11\t210\t390\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\tdff105842b11c138",
-			"E\t265\t11\t196\t360\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t3490ea22bcc47c1b",
-			"F\t265\t11\t196\t360\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\te66e334e34f62fd7",
-			"G\t251\t11\t210\t390\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t7162b257c49ea66f",
-			"H\t273\t11\t214\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t2d29504e6009ab2a",
-			"I\t537\t11\t468\t810\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t744fddbcb1360ebb",
-			"J\t582\t11\t482\t832\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t473b126ecafb4e10",
-			"K\t560\t10\t432\t734\tB,Buildup,Cementum,D,Enamel,L,M,O,V,LV\t44853de7d4530ecb",
-			"L\t493\t11\t399\t684\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t3a46fc13bd77fc7e",
-			"M\t273\t11\t221\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t566692af528a29c8",
-			"N\t234\t11\t170\t314\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t8d450abf74c14b54",
-			"O\t234\t11\t170\t314\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t8d450abf74c14b54",
-			"P\t234\t11\t170\t314\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t9fa73f6c11bc82b3",
-			"Q\t234\t11\t170\t314\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t9fa73f6c11bc82b3",
-			"R\t273\t11\t221\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV\t0bfd404dcaceb2e6",
-			"S\t493\t11\t399\t684\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV\t347ba661915aa159",
-			"T\t560\t10\t432\t734\tB,Buildup,Cementum,D,Enamel,L,M,O,V,LV\taf46204278fc95ee",
+			"1\t608\t12\t504\t860\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t767389b9f32f02a8",
+			"2\t605\t12\t499\t862\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\td4e3ecbeca6c6671",
+			"3\t650\t12\t516\t900\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t6d4f97467f9d95bf",
+			"4\t369\t14\t268\t524\tB,Buildup,Canals,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,LLV\tda8eea1f794c13a4",
+			"5\t399\t13\t307\t548\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,LLV\t9db1517c78237483",
+			"6\t316\t18\t236\t438\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\t3fffaf07b7249be4",
+			"7\t284\t18\t227\t422\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\tdcdceb0977966224",
+			"8\t301\t18\t214\t396\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\tb8543577f4867b98",
+			"9\t301\t18\t214\t396\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\ta1ba4d5617ed5da1",
+			"10\t284\t18\t227\t422\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\te80834bc4c5d2806",
+			"11\t316\t18\t236\t438\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\tebe18a0b2b2e635c",
+			"12\t399\t13\t307\t548\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,LLV\t0a4af79042df4cf4",
+			"13\t369\t14\t268\t524\tB,Buildup,Canals,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,LLV\t9e9a1b0c18ed36f4",
+			"14\t650\t12\t516\t900\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\tc0fadd4ecf373ba3",
+			"15\t605\t12\t499\t862\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t7b02269c171d1500",
+			"16\t608\t12\t504\t860\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\te608a9415b9be5e9",
+			"17\t591\t12\t444\t776\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t85872f8ea461e5ca",
+			"18\t598\t12\t449\t782\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\tcd803398c379d568",
+			"19\t613\t12\t464\t794\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t684ccd937b04a9a4",
+			"20\t417\t12\t290\t538\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,LV,LLV\t952ab16f9bb16e66",
+			"21\t379\t15\t254\t478\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,DLV,LLV,MLV\t62ea5d30b26acd65",
+			"22\t313\t17\t241\t436\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,LV,DLV,LLV,MLV\tab3854f37694e6aa",
+			"23\t267\t18\t187\t346\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\t0121248e6ec47162",
+			"24\t267\t18\t187\t346\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\t0121248e6ec47162",
+			"25\t267\t18\t187\t346\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\tef78ec13df9584be",
+			"26\t267\t18\t187\t346\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,None,LV,DLV,LLV,MLV\tef78ec13df9584be",
+			"27\t313\t17\t241\t436\tBuildup,Cementum,D,DF,Enamel,EnamelF,F,I,IF,L,M,MF,V,LV,DLV,LLV,MLV\t582e350e459c4e59",
+			"28\t379\t15\t254\t478\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,None,LV,DLV,LLV,MLV\t8da8e9308d4d12d0",
+			"29\t417\t12\t290\t538\tB,Buildup,Cementum,D,Enamel,EnamelF,L,M,O,V,LV,LLV\tff4eaef980d30acd",
+			"30\t613\t12\t464\t794\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\tf81d8ab17895bfd8",
+			"31\t598\t12\t449\t782\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\tbc2ca814915634e6",
+			"32\t591\t12\t444\t776\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t685e11c9f5a4651c",
+			"A\t616\t12\t499\t866\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t06e3e2045d5299e7",
+			"B\t575\t12\t487\t848\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\tf4178ba8185e3fff",
+			"C\t315\t14\t235\t438\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t4b9d689b95b11ef1",
+			"D\t291\t14\t230\t430\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t095a19ee570e8e1a",
+			"E\t301\t14\t214\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t9518385e6293fe72",
+			"F\t301\t14\t214\t396\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\tdf6cdf4417a9592c",
+			"G\t291\t14\t230\t430\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\te38bef6e38a10fdc",
+			"H\t315\t14\t235\t438\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t27f286a67a96c8dc",
+			"I\t575\t12\t487\t848\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\ta1e4181d5088f7cd",
+			"J\t616\t12\t499\t866\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\td2cc9831badb7e52",
+			"K\t592\t11\t448\t766\tB,Buildup,Cementum,D,Enamel,L,M,O,V,LV,LLV\t49c0fccc60ab0516",
+			"L\t521\t12\t413\t712\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\t514101db7084fcfb",
+			"M\t319\t14\t244\t442\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t64742925dd331c0d",
+			"N\t270\t14\t188\t350\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\tf77d167144612be6",
+			"O\t270\t14\t188\t350\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\tf77d167144612be6",
+			"P\t270\t14\t188\t350\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t3b73480e14942609",
+			"Q\t270\t14\t188\t350\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t3b73480e14942609",
+			"R\t319\t14\t244\t442\tBuildup,Cementum,D,Enamel,F,I,L,M,V,None,LV,DLV,LLV,MLV\t92aa8c660215c9af",
+			"S\t521\t12\t413\t712\tB,Buildup,Cementum,D,Enamel,L,M,O,V,None,LV,LLV\te67245d912d179f7",
+			"T\t592\t11\t448\t766\tB,Buildup,Cementum,D,Enamel,L,M,O,V,LV,LLV\t0c67f3eaff4a7ce9",
 			"implant\t1874\t2\t496\t960\tImplant,LV\t5f2418df673dc4dd",
 		};
 
@@ -219,10 +221,11 @@ namespace ToothChartImageTests {
 				}
 				foreach(string toothID in pair.Value) {
 					ToothGraphic toothGraphic=GetModel(toothID);
-					//LINGUAL-V (owner, 2026-12-22): the lingual Class V group is carved after the import, from faces of the file's groups.
-					Assert.AreEqual(countGroups,toothGraphic.Groups.Count(x => x.GroupType!=ToothGroupType.LV),toothID+" groups");
-					Assert.AreEqual(countFaces,toothGraphic.Groups.Sum(x => x.Faces.Count),toothID+" faces");
-					Assert.AreEqual(hashSetPairs.Count,toothGraphic.VertexNormals.Count,toothID+" vertex/normal pairs");
+					//LINGUAL-V (owner, 2026-12-22): the lingual Class V band is cut after the import, from faces of the file's groups, which then are more
+					//(LingualClassVModelTests compares their areas).
+					Assert.AreEqual(countGroups,toothGraphic.Groups.FindIndex(x => x.GroupType==ToothGroupType.LV),toothID+" groups");
+					Assert.IsTrue(toothGraphic.Groups.Sum(x => x.Faces.Count)>=countFaces,toothID+" faces");
+					Assert.AreEqual(hashSetPairs.Count,toothGraphic.CountVertexNormalsModel,toothID+" vertex/normal pairs");
 				}
 			}
 		}
@@ -450,21 +453,13 @@ namespace ToothChartImageTests {
 			AddMeasure(toothChartData,3,PerioSequenceType.BleedSupPlaqCalc,(int)BleedingFlags.Blood,(int)BleedingFlags.Suppuration,
 				(int)(BleedingFlags.Blood|BleedingFlags.Suppuration|BleedingFlags.Plaque),0,-1,(int)BleedingFlags.Calculus);
 			AddMeasure(toothChartData,30,PerioSequenceType.BleedSupPlaqCalc,(int)BleedingFlags.Blood,0,0,0,0,0);
-			AssertPoint(3.5f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.MB,true),"bleeding: 0.3 mm left of the site");
+			AssertPoint(3.8f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.MB,true),"bleeding alone: in the middle of the site");
 			AssertPoint(0,0,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.MB,false),"no suppuration: 0,0");
-			AssertPoint(0.3f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.B,false),"suppuration: 0.3 mm right of the site");
-			AssertPoint(-4.1f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.DB,true),"3 DB both");
-			AssertPoint(-3.5f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.DB,false),"3 DB both");
+			AssertPoint(0,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.B,false),"suppuration alone: in the middle of the site");
+			AssertPoint(-3.8f-1.2f*.52f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.DB,true),"3 DB both: bleeding on the left");
+			AssertPoint(-3.8f+1.2f*.52f,-1.5f,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.DB,false),"3 DB both: suppuration on the right");
 			AssertPoint(0,0,toothChartData.GetBleedingOrSuppuration(3,PerioSurf.DL,true),"calculus alone draws nothing");
-			AssertPoint(3.77f,1.5f,toothChartData.GetBleedingOrSuppuration(30,PerioSurf.MB,true),"mandibular droplets sit 1.5 mm up");
-			Vertex3f[] arrayDroplet=toothChartData.GetDropletVertices();
-			Assert.AreEqual(5,arrayDroplet.Length,"A pentagon; with 0,0 it makes five triangles.");
-			float[][] arrayExpected={ new[] { 0f,.89f },new[] { .34f,.049f },new[] { .21f,-.35f },new[] { -.21f,-.35f },new[] { -.34f,.049f } };
-			for(int i=0;i<5;i++) {
-				Assert.AreEqual(arrayExpected[i][0],arrayDroplet[i].X);
-				Assert.AreEqual(arrayExpected[i][1],arrayDroplet[i].Y);
-				Assert.AreEqual(0f,arrayDroplet[i].Z);
-			}
+			AssertPoint(4.07f,1.5f,toothChartData.GetBleedingOrSuppuration(30,PerioSurf.MB,true),"mandibular marks sit 1.5 mm up");
 		}
 
 		[TestMethod]

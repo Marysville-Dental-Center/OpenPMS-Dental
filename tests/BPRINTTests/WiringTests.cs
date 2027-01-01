@@ -24,6 +24,17 @@ namespace BPRINTTests {
 			return Regex.Matches(text,Regex.Escape(value)).Count;
 		}
 
+		///<summary>Print TP opens the stored PDF of a signed plan in another program, which prints it: that is entered in the audit trail, once the file is open.</summary>
+		[TestMethod]
+		public void PrintTP_OfASignedPlansPdf_IsInTheAuditTrail() {
+			string source=Read(@"OpenPmsDental\Main Modules\ControlTreat.cs");
+			int idxPrint=source.IndexOf("private void ToolBarMainPrint_Click()");
+			int idxOpen=source.IndexOf("Documents.OpenDoc(treatPlanSigned.DocNum);",idxPrint);
+			int idxLine=source.IndexOf("PrintLog.Write(PrintedItem.OfRecord(PrintedKind.SignedTreatPlan,treatPlanSigned.TreatPlanNum,treatPlanSigned.PatNum,treatPlanSigned.DateTP,isPreviewed:true));",idxPrint);
+			int idxEnd=source.IndexOf("private void ToolBarMainEmail_Click()",idxPrint);
+			Assert.IsTrue(idxPrint>0 && idxOpen>idxPrint && idxLine>idxOpen && idxEnd>idxLine);
+		}
+
 		#region v24_4-manage-accounting-export and v25_3-misc-export-csv-txt
 		[TestMethod]
 		public void TransactionHistory_HasExportTxtAndExportCsv() {

@@ -84,6 +84,9 @@ namespace ImagingDeviceManager.Capture {
 		public string ConfigPath { get; set; }
 		///<summary>The library's bound for the wait after a refused disable (the contract asks for at least 20 s). Not in capture.ini.</summary>
 		internal TimeSpan RefusedDisableWait { get; set; }=TwainCaptureSettings.RefusedDisableWaitDefault;
+		///<summary>How long the thread that talks to the source may be silent before the window is told (DriverThreadWatch). More than a disable takes that
+		///waits for an exposure still being read out (25 s). Not in capture.ini.</summary>
+		internal TimeSpan NotAnsweringAfter { get; set; }=TimeSpan.FromSeconds(30);
 		///<summary>How often the worker's message loop wakes up. Not in capture.ini; tests shorten it.</summary>
 		internal int TickMilliseconds { get; set; }=200;
 		///<summary>Open finds the source only by its exact ProductName (TwainSession.IsSourceNameExact). Not in capture.ini: the capture router of

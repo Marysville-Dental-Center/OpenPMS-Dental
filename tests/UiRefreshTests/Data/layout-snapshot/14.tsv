@@ -128,17 +128,6 @@ OpenPmsDental/Forms/FormUpdate.designer.cs	butShowUpdateHistory	599,215	132,23
 OpenPmsDental/Forms/FormUpdate.designer.cs	butClose	737,215	75,23	
 OpenPmsDental/Forms/FormUpdate.designer.cs	menuMain	0,0	820,24	
 OpenPmsDental/Forms/FormUpdate.designer.cs	.			820,246
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	contextMenuMain		104,98	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCut		103,22	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemCopy		103,22	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemPaste		103,22	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	toolStripMenuItem2		100,6	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	menuItemUndo		103,22	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	toolBar2	0,25	944,25	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	webViewWiki	476,58	460,507	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	ToolBarMain	0,0	944,25	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	textContent	8,58	460,507	
-OpenPmsDental/Forms/FormWikiEdit.designer.cs	.			944,573
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridSuperFam	0,0	329,285	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridRecall	104,133	480,100	
 OpenPmsDental/Main Modules/ControlFamily.designer.cs	gridFamily	104,29	480,100	
@@ -218,40 +207,6 @@ ServiceManager/FormServiceManage.Designer.cs	label3	62,35	88,23
 ServiceManager/FormServiceManage.Designer.cs	textPathToExe	156,35	472,23	
 ServiceManager/FormServiceManage.Designer.cs	butBrowse	634,35	75,23	
 ServiceManager/FormServiceManage.Designer.cs	.			719,166
-ServiceManager/FormWebConfigSettings.Designer.cs	butCancel	296,497	75,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	butOk	211,497	75,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	groupBox1	8,8	363,243	
-ServiceManager/FormWebConfigSettings.Designer.cs	label8	54,185	88,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	comboDatabaseType	148,185	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label7	78,212	64,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label6	58,158	84,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label5	86,131	56,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label4	78,104	64,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label3	106,77	36,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label2	82,50	60,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	label1	98,23	44,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	comboLogLevel	148,212	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textPasswordLow	148,158	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textUserLow	148,131	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textPassword	148,104	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textUser	148,77	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textDatabase	148,50	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textServer	148,23	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	groupReplicationMaster	8,312	363,162	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelReplicationMasterDbType	54,131	88,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	comboReplicationMasterDbType	148,131	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelReplicationMasterPass	78,104	64,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelReplicationMasterUser	106,77	36,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelReplicationMasterDatabase	82,50	60,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelReplicationMasterServer	98,23	44,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textReplicationMasterPass	148,104	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textReplicationMasterUser	148,77	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textReplicationMasterDatabase	148,50	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	textReplicationMasterServer	148,23	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	checkIsOneWayReplication	156,286	145,18	
-ServiceManager/FormWebConfigSettings.Designer.cs	textPEM	156,259	188,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	labelpem	66,259	84,23	
-ServiceManager/FormWebConfigSettings.Designer.cs	.			379,528
 UpdateFileCopier/FormMain.Designer.cs	labelFile	8,8	368,90	
 UpdateFileCopier/FormMain.Designer.cs	butRetry	154,110	75,23	
 UpdateFileCopier/FormMain.Designer.cs	.			384,141

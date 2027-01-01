@@ -1212,6 +1212,8 @@ namespace ImagingDeviceManager.TwainProtocol {
 		///pending, otherwise 5. On failure the error is set.</summary>
 		private TransferOutcome TransferOne(out DibImage dib) {
 			dib=null;
+			SizeProblemText=null;
+			_isBrokenOff=false;
 			TW_IMAGEINFO imageInfo;
 			bool hasImageInfo=TryGetImageInfo(out imageInfo);
 			TransferOutcome outcome;
@@ -1303,18 +1305,62 @@ namespace ImagingDeviceManager.TwainProtocol {
 				throw new ImagingDeviceException("The scanner's image memory could not be read.",EZTwainErrorCode.EZTEC_BAD_DIB);
 			}
 			try {
-				long available=_memory.GetSize(hDib);//0 when unknown: the header alone gives the length.
-				return DibImage.FromUnmanaged(pDib,available);
+				long sizeBlock=_memory.GetSize(hDib);
+				//The DSM's memory does not tell its size: no further than what can be read.
+				if((sizeBlock>0 ? sizeBlock : NativeMethods.GetReadableBytes(pDib,DibImage.BitmapInfoHeaderSize))<DibImage.BitmapInfoHeaderSize) {
+					throw new ImagingDeviceException("The scanner returned a truncated image.",EZTwainErrorCode.EZTEC_BAD_DIB);
+				}
+				SizeProblemText=DibImage.GetSizeProblem(pDib);
+				if(SizeProblemText!=null) {
+					LogSizeProblem();
+					throw new ImagingDeviceException(SizeProblemText,EZTwainErrorCode.EZTEC_BAD_DIB);
+				}
+				long available=sizeBlock>0 ? sizeBlock : NativeMethods.GetReadableBytes(pDib,DibImage.GetPackedLength(pDib));
+				if(!IsOpenedByName) {
+					return DibImage.FromUnmanaged(pDib,available);//a scanned page: refused, and scanned again
+				}
+				DibImage dib=DibImage.FromUnmanagedIncomplete(pDib,available);
+				LogMissingRows(dib.MissingRows);
+				return dib;
 			}
 			finally {
 				_memory.Unlock(hDib);
 			}
 		}
 
+		///<summary>Rows are missing, because the source said that the image was done or broke it off: the image is kept, and never counts as whole.</summary>
+		private void LogMissingRows(ImageMissingRows missingRows) {
+			if(missingRows!=null) {
+				Log("\""+SourceName+"\" "+(_isBrokenOff ? "broke the image off: " : "said that the image was done, but ")+missingRows.GetLogText()
+					+". It is kept as incomplete.");
+			}
+		}
+
+		///<summary>Why the image of the last transfer was refused for its size (ImageSizeLimit), for staff, or null.</summary>
+		internal string SizeProblemText { get; private set; }
+
+		private void LogSizeProblem() {
+			Log("Image from \""+SourceName+"\" refused: "+SizeProblemText);
+		}
+
+		///<summary>Sets the error and true when the image is larger than any image is: nothing of it is read, and no memory is taken for it.</summary>
+		private bool IsRefusedForSize(string sizeProblem) {
+			if(sizeProblem==null) {
+				return false;
+			}
+			SizeProblemText=sizeProblem;
+			LogSizeProblem();
+			SetError(EZTwainErrorCode.EZTEC_BAD_MEMXFER,sizeProblem);
+			return true;
+		}
+
 		private TransferOutcome TransferMemory(bool hasImageInfo,TW_IMAGEINFO imageInfo,out DibImage dib) {
 			dib=null;
 			if(!hasImageInfo) {
 				SetError(EZTwainErrorCode.EZTEC_BAD_MEMXFER,"The scanner did not describe the image.");
+				return TransferOutcome.Failed;
+			}
+			if(IsRefusedForSize(ImageSizeLimit.GetProblem(imageInfo.ImageWidth,imageInfo.ImageLength,imageInfo.BitsPerPixel))) {
 				return TransferOutcome.Failed;
 			}
 			if(imageInfo.Compression!=Tw.TWCP_NONE || (imageInfo.Planar!=0 && imageInfo.SamplesPerPixel>1)
@@ -1331,11 +1377,17 @@ namespace ImagingDeviceManager.TwainProtocol {
 			DibBuilder dibBuilder=new DibBuilder(imageInfo.ImageWidth,imageInfo.ImageLength,imageInfo.BitsPerPixel,imageInfo.PixelType,
 				palette,_isVanilla,imageInfo.XResolution.ToDouble(),imageInfo.YResolution.ToDouble());
 			TransferOutcome outcome=TransferMemoryStrips(dibBuilder.AddStrip);
-			if(outcome!=TransferOutcome.Done) {
+			if(outcome!=TransferOutcome.Done && !KeepBrokenOff(outcome,dibBuilder.IsAnythingReceived)) {
 				return outcome;
 			}
+			dibBuilder.IsBrokenOff=_isBrokenOff;
+			if(IsRefusedForSize(dibBuilder.SizeProblem)) {
+				return TransferOutcome.Failed;
+			}
 			try {
-				dib=dibBuilder.Build();
+				dib=dibBuilder.Build(IsOpenedByName);
+				dib.MissingRows=dibBuilder.MissingRows;
+				LogMissingRows(dib.MissingRows);
 			}
 			catch(ImagingDeviceException ex) {
 				SetError(ex.ErrorCode,ex.Message);
@@ -1344,14 +1396,35 @@ namespace ImagingDeviceManager.TwainProtocol {
 			return TransferOutcome.Done;
 		}
 
+		///<summary>The source ended the last memory transfer with an error or a cancel after a part of the image had come, and that part is kept.</summary>
+		private bool _isBrokenOff;
+
+		///<summary>After a memory transfer that did not end well: true when what came of an image of a device is kept, because the patient has been exposed.
+		///It is then an incomplete image like one whose source said "done" too early, the error is cleared, and the source may still hold the whole one.
+		///A cancel counts like an error: TWRC_CANCEL does not say who cancelled, and a Cancel of this program never reaches a transfer that runs. Not for
+		///a scanned page, which is scanned again. A native transfer hands over its image at the end, so nothing of a failed one is here.</summary>
+		private bool KeepBrokenOff(TransferOutcome outcome,bool isAnythingReceived) {
+			if(!isAnythingReceived || !IsOpenedByName) {
+				return false;
+			}
+			Log("\""+SourceName+"\" broke the image off ("+(outcome==TransferOutcome.Cancelled ? "TWRC_CANCEL" : ErrorText.TrimEnd('.'))
+				+"). What came of it is kept. The source may still hold the whole image.");
+			_isBrokenOff=true;
+			ClearError();
+			NoteMayStillHoldImages(TwainStopReason.None);
+			return true;
+		}
+
 		///<summary>The DAT_IMAGEMEMXFER calls of one image, from state 6: one buffer of the size the source prefers (GetMemoryBufferSize), each
 		///strip handed to addStrip with the buffer and its size, until TWRC_XFERDONE (state 7). On failure the error is set.</summary>
 		private TransferOutcome TransferMemoryStrips(Action<IntPtr,int,TW_IMAGEMEMXFER> addStrip) {
 			int bufferSize=GetMemoryBufferSize();
 			IntPtr pBuffer=Marshal.AllocHGlobal(bufferSize);
 			IntPtr pXfer=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(TW_IMAGEMEMXFER)));
+			byte[] arrayZero=new byte[bufferSize];
 			try {
 				while(true) {
+					Marshal.Copy(arrayZero,0,pBuffer,bufferSize);//so that rows the source announces and does not write never repeat those of the strip before
 					TW_IMAGEMEMXFER xfer=new TW_IMAGEMEMXFER();
 					xfer.Compression=Tw.TWON_DONTCARE16;
 					xfer.BytesPerRow=Tw.TWON_DONTCARE32;

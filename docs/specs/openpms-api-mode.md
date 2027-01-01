@@ -6,7 +6,8 @@ plan today will replace the prior The Middle Tier plan"; the server component th
 [proposal](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/proposal.md), section 8, and its decisions log). This
 document designs the program's side: how the client moves onto the API, area by area, without a rewrite and without changing a screen.
 
-> **Status (2026-12-11): designed; the owner answered its five questions on 2026-11-29 (section 9).** Built: API-0, the plumbing (3.11,
+> **Status: carried out. Since version 1.0 the program works only through the OpenPMS API: every area is saved and read through it ([api-migration.md](api-migration.md), [api-reads.md](api-reads.md)), and it has no
+> other mode at a practice.** This is the design; the owner answered its five questions on 2026-11-29 (section 9). Built by 2026-12-11: API-0, the plumbing (3.11,
 > [port note](../port-notes/API-0.md)); API-0b, the address configured like the database connection (3.9, [port note](../port-notes/API-0b.md));
 > API-1, Front Desk Devices (3.8, [port note](../port-notes/API-1.md)); API-2, the Workflow window (3.7, [port note](../port-notes/API-2.md));
 > API-PIN2 (3.12, [port note](../port-notes/API-PIN2.md)); API-SET-1 to API-SET-3, the practice settings kept by the API (3.10,
@@ -164,7 +165,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   `SystemHealth`) lets the caller accept that status as an answer. At most 16 MB (decompression is off, so that is what arrives); anything
   else is refused as a whole, with the reason in the log.
 - **One `HttpClient` per process** with a `SocketsHttpHandler`: TLS 1.3, the workstation's certificate (3.4), connection reuse, a timeout
-  per call (30 seconds; longer only where an area needs it), 10 seconds to connect. HTTP/1.1 exactly (the synchronous `HttpClient.Send`
+  per call (30 seconds; longer only where an area needs it), 10 seconds to connect (a connection that is not made in time is the API not available, like any other request that ends without an answer; only the caller's own cancel stays a cancel). HTTP/1.1 exactly (the synchronous `HttpClient.Send`
   supports no other version). No proxy (the API is on the practice network), no automatic redirects, no cookies, no decompression. TLS 1.3
   only, as the task of API-0 says: on Windows that is Windows 11 or Windows Server 2022 and later, so the API mode needs them (the database
   connection still allows TLS 1.2); the Test button says so when the handshake fails. Setup's **Test** has its own short-lived client for
@@ -388,7 +389,7 @@ and alerts open ones first, as the API returns them. Problem details become the 
 (`Settings.Steps[1].TemplateNum`) names each field by its title in the form. Nothing of the API's answers is written to the database or the
 security log: the API logs its own changes (3.6).
 
-**Served, shown, allowed.** With no API address the program shows nothing of this. With one, **Setup > Manage > Workflow**, the Manage
+**Served, shown, allowed.** **Setup > Manage > Workflow**, the Manage
 module's **Workflow** and the Family module's **Workflow history** are always there, and the API's alerts are counted in **Alerts (n)** while
 the alert check is on (API-2b, UI-ORG-1 and ALERTS-ONE, below); whether the window can show workflow follows the capabilities (read on the alert check, below), which must
 list `listWorkflowAlerts` in an enabled part (`ApiRouting.IsServed`);
@@ -486,7 +487,7 @@ Maintenance; on Runs), from an alert's **Open** in the Alerts window (on Runs, t
 **Workflow alerts (n)**, on Alerts) and from the Family module's **Workflow history** (on History for the patient); its **setup
 part** (Jobs, Templates, Settings) from **Setup > Manage > Workflow**. One window class, `FrmWorkflow`, shows each part's tabs only
 (`WorkflowEntry.GetTabs`), titled Workflow and Workflow Setup, one window per part; a part none of whose tabs the user may see says so in the
-empty state. Every entry is shown from sign-in whenever this computer has an API address. (Until ALERTS-ONE a toolbar count, **Workflow
+empty state, and Workflow Setup without Jobs or Templates names the missing permission in its status line (`GetTabsMissingText`). Every entry is always there. (Until ALERTS-ONE a toolbar count, **Workflow
 alerts (n)**, sat with the CRM's **Inbox (n)** after the program links' buttons; it is gone, below.) Tested in `WorkflowEntryTests` and the entry-point list (`UiEntryPointTests`).
 
 **One alert list, in the Alerts menu (ALERTS-ONE, owner, 2026-12-11: "one alert list, in the Alerts menu";
@@ -512,10 +513,12 @@ per program (opening it again brings it to the front), not modal. Tabs, each a g
 
 - **Jobs:** name, type, on or off, state, last run (time and outcome), next run, clinic; **Add** (pick a job type: title, category,
   availability; a type that does not allow several jobs and has one already is shown but cannot be picked; a new job is always saved off,
-  and is turned on after a preview), **Edit** (the job form), **Turn on**/**Turn off** (`updateWorkflowJob` with `Enabled` only; a type
+  and is turned on after a preview, where its kind has one), **Edit** (the job form), **Turn on**/**Turn off** (`updateWorkflowJob` with `Enabled` only; a type
   `WaitingForBillingEngine` or `Unconfigured` cannot be turned on, and `409 job_type_unavailable` says why), **Delete** (confirmed;
-  `409 run_in_progress` says to pause it first), **Preview**, **Run now** (confirmed, with an optional note; `409 job_disabled`,
-  `run_in_progress` and `job_type_unavailable` as messages). The form of a saved job has **Preview** too, of its unsaved settings (the
+  `409 run_in_progress` says to pause it first), **Preview** (for the kinds of `JobPreviews`; for any other kind, also one that the program does not know, the button is grey and the
+  status line says so; a refusal of the API is shown in its words), **Run now** (confirmed, with an optional note; `409 job_disabled`,
+  `run_in_progress` and `job_type_unavailable` as messages; the job's row then follows the run by itself, `getWorkflowRun` every two
+  seconds, until it has ended, the window is closed or the user is inactive). The form of a saved job has **Preview** too, of its unsaved settings (the
   preview needs a job number, so a new job is saved first). Moving `StartAt` earlier asks first: the job then acts on what is dated since.
 - **Preview** (a window): as of now, with or without the texts; the counts and one row per item: patient, step, channel, recipient,
   template, outcome, reason, when; the rendered text of the selected row. The API records every patient in it as viewed.
@@ -525,7 +528,8 @@ per program (opening it again brings it to the front), not modal. Tabs, each a g
 - **Settings:** three forms on one tab: workflow settings (the alert task: delay, task list, priority, acting user), the quiet hours
   (per day, start and end, the channels they cover, extra quiet dates; practice-wide, or per clinic when clinics are on, with "Use the
   practice's") and sending (the global switch, live or test only, the test recipients, whether it stops messages staff send by hand, the
-  reason). Each saved on its own with its `ETag`. Turning sending off asks first and asks for the reason.
+  reason). Each saved on its own with its `ETag`. Turning sending off asks first and asks for the reason. "Saved." stays in the status line until
+  something is changed, a save is refused or another section is chosen.
 - **Runs:** job, trigger, state, queued, started, ended, the counts; **Items** (a window: patient, step, channel, recipient, outcome, reason,
   detail, when), **Cancel** (a run queued or running; confirmed).
 - **History:** a patient (the selected patient, or **Select Patient**): every item for that patient, newest first, with its job. Reached also
@@ -633,7 +637,7 @@ keep the answer for an idempotent replay. The window's other operations: `listFr
   down 3.3's "The OpenPMS API at <address> is not answering; Front Desk Devices cannot be used until it is back." Every call runs on a
   background thread; the windows await it.
 - **When it shows.** Setup > **Front Desk Devices** and File > **Get a new PIN for the shared devices** (after User Settings, the program's
-  user items) are shown to every signed-in user on a computer that has an API address; Front Desk Devices needs Security Admin, and a click
+  user items) are shown to every signed-in user; Front Desk Devices needs Security Admin, and a click
   without it says so (`Security.IsAuthorized`'s message; UI-ORG-1, [ui-organization.md](ui-organization.md) #4 and U8, owner 2026-12-02:
   a missing permission no longer hides it). Neither reads the network to decide (sign-in never waits for the API, 3.5): `FormOpenDental`
   sets both items' `Available` both ways at every sign-in and user switch (the end of `ShowLogOn`, and at start-up), from the address file,
@@ -1027,6 +1031,8 @@ use it) finds the sign-in's session ended and:
 - **A user who is locked** (`423 locked_out` with `Retry-After`: somebody entered wrong passwords for them, perhaps on another computer) is not signed out. Every window says until about when, and that they
   are still signed in; what they typed stays. Nothing is asked of the API before that time is over (between 30 seconds and 5 minutes, whatever `Retry-After` says); the next call after it opens the session. The
   exception is an `ApiUserLockedException`, which is an `ApiUnavailableException`, so a save treats it as one that got no answer and was surely not done. The same holds for the sign-in's first session.
+  At the start and right after a log on, where nothing is open yet, the text ends with "click Retry then, or let somebody else log on" instead (`MessageAtStart`). For the areas' fail-fast it is an answer: a locked
+  user is never told that the API does not answer, and nothing else on the computer waits for it.
 - **A reopen that gets no answer** (the API down) is tried again at a later call, never sooner than 5 seconds after the last attempt (a
   technical bound, so a constant), and never more than once per call: no loop.
 - **One reopen at a time:** the first thread that finds the session reopenable opens the new one outside the lock (network I/O; log off takes

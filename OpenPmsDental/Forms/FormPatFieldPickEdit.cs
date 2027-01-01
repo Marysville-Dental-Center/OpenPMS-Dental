@@ -31,6 +31,11 @@ namespace OpenPmsDental {
 				.OrderBy(x=>x.ItemOrder).ToList();
 			_patFieldPickItem=_listPatFieldPickItems.Find(x=>x.Name==_patField.FieldValue); //This will be null if fieldValue & name weren't properly synched after a change of the fieldVal or a rename of the pickItem
 			listBoxPick.Items.AddList(_listPatFieldPickItems.FindAll(x=>!x.IsHidden),x=>x.Name);
+			if(!_patField.IsNew && _patFieldPickItem==null && !string.IsNullOrEmpty(_patField.FieldValue)) {
+				//The stored value is not in the setup's list any more. It shows as it is, so that Save keeps it and Clear removes it.
+				_patFieldPickItem=new PatFieldPickItem { Name=_patField.FieldValue };
+				listBoxPick.Items.Add(_patFieldPickItem.Name,_patFieldPickItem);
+			}
 			if(!_patField.IsNew && _patFieldPickItem?.IsHidden==true) {
 				//this adds hidden item to list if patient already had it assigned.
 				listBoxPick.Items.Add(_patFieldPickItem.Name,_patFieldPickItem);

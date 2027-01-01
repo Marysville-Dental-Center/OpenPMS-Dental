@@ -51,13 +51,13 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 					}
 					break;
 				case "TreatPlanMain":
-					retVal=GetTable_TreatPlanMain(sheet);
+					retVal=GetOnce(sheet,gridType,x => GetTable_TreatPlanMain(x));
 					break;
 				case "TreatPlanBenefitsFamily":
-					retVal=GetTable_TreatPlanBenefitsFamily(sheet);
+					retVal=GetOnce(sheet,gridType,x => GetTable_TreatPlanBenefitsFamily(x));
 					break;
 				case "TreatPlanBenefitsIndividual":
-					retVal=GetTable_TreatPlanBenefitsIndividual(sheet);
+					retVal=GetOnce(sheet,gridType,x => GetTable_TreatPlanBenefitsIndividual(x));
 					break;
 				case "EraClaimsPaid":
 					retVal=GetTable_EraClaimsPaid(sheet);
@@ -679,6 +679,16 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			return dataTablePayPlan;
 		}
 
+		///<summary>Of a treatment plan's sheet (Sheet.DictTreatPlanTables): one paper is measured several times, drawn, and stored.</summary>
+		private static DataTable GetOnce(Sheet sheet,string gridType,Func<Sheet,DataTable> funcGetTable) {
+			sheet.DictTreatPlanTables??=new Dictionary<string,DataTable>();
+			if(!sheet.DictTreatPlanTables.TryGetValue(gridType,out DataTable table)) {
+				table=funcGetTable(sheet);
+				sheet.DictTreatPlanTables[gridType]=table;
+			}
+			return table;
+		}
+
 		private static DataTable GetTable_TreatPlanMain(Sheet sheet) {
 			TreatPlan treatPlan=(TreatPlan)SheetParameter.GetParamByName(sheet.Parameters,"TreatPlan").ParamValue;
 			bool checkShowSubtotals=(bool)SheetParameter.GetParamByName(sheet.Parameters,"checkShowSubTotals").ParamValue;
@@ -720,9 +730,9 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			//Fill data table if neccessary ===============================================================================
 			List<PatPlan> patPlanList=PatPlans.Refresh(patCur.PatNum);
 			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
-				patPlanList=PatPlans.Refresh(patCur.PatNum);
+				patPlanList=PatPlans.RefreshRepaired(patCur.PatNum);
 			}
-			List<PatPlan> listPatPlans=PatPlans.Refresh(patCur.PatNum);
+			List<PatPlan> listPatPlans=patPlanList;
 			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
 			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
 			List<SubstitutionLink> listSubLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);
@@ -911,7 +921,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			//Fill data table if neccessary ===============================================================================
 			List<PatPlan> patPlanList=PatPlans.Refresh(patCur.PatNum);
 			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
-				patPlanList=PatPlans.Refresh(patCur.PatNum);
+				patPlanList=PatPlans.RefreshRepaired(patCur.PatNum);
 			}
 			Family famCur=Patients.GetFamily(patCur.PatNum);
 			List<InsSub> subList=InsSubs.RefreshForFam(famCur);
@@ -959,7 +969,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			//Fill data table if neccessary ===============================================================================
 			List<PatPlan> patPlanList=PatPlans.Refresh(patCur.PatNum);
 			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
-				patPlanList=PatPlans.Refresh(patCur.PatNum);
+				patPlanList=PatPlans.RefreshRepaired(patCur.PatNum);
 			}
 			Family famCur=Patients.GetFamily(patCur.PatNum);
 			List<InsSub> subList=InsSubs.RefreshForFam(famCur);

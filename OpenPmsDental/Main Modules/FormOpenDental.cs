@@ -65,6 +65,9 @@ using ReleaseCombinations=OpenPmsDentalBusiness.Api.ReleaseCombinations;
 namespace OpenPmsDental{
 	///<summary></summary>
 	public partial class FormOpenDental:FormODBase {
+		///<summary>Its Load is the program's start.</summary>
+		protected override bool IsKeptWithoutAnswer => true;
+
 		#region Fields - Public
 		///<summary>This is used to determine how Open Dental closed.  If this is set to anything but 0 then some kind of error occurred and Open Dental was forced to close.  Currently only used when updating Open Dental silently.</summary>
 		public static int ExitCode=0;
@@ -105,6 +108,8 @@ namespace OpenPmsDental{
 		private FormCertifications _formCertifications;
 		private FormCreditRecurringCharges _formCreditRecurringCharges;
 		private long _patNumPrevious;
+		///<summary>Whom the title shows; 0 for nobody.</summary>
+		private long _patNumTitle;
 		private DateTime _datePopupDelay;
 		///<summary>A secondary cache only used to determine if preferences related to the redrawing of the Chart module have been changed (the relay's
 		///snapshot of the chart settings).</summary>
@@ -201,7 +206,6 @@ namespace OpenPmsDental{
 			moduleBar.Size=new Size(51,626);
 			moduleBar.Dock=DockStyle.Left;
 			moduleBar.ButtonClicked+=new ButtonClickedEventHandler(moduleBar_ButtonClicked);
-			moduleBar.SlotsChanged+=moduleBar_SlotsChanged;
 			LayoutManager.Add(moduleBar,this);
 			InitializeNoticeLine();//READS-L5: under the menu bar, over the module bar and the toolbar (FormOpenDentalEvents.cs)
 			menuMain.SendToBack();//so it has top dock priority
@@ -243,7 +247,7 @@ namespace OpenPmsDental{
 			controlManage=new ControlManage() { Visible=false };
 			controlManage.Dock=DockStyle.Fill;
 			LayoutManager.Add(controlManage,splitContainer.Panel1);
-			InitializeCrm();//CRM-1: the CRM module, hidden until a sign-in's check says it is there (FormOpenDentalCrm.cs)
+			InitializeCrm();//CRM-1: the CRM module (FormOpenDentalCrm.cs)
 			InitializeDictation();//SCRIBE-1c: dictation into notes, off until a sign-in's check says it is there (FormOpenDentalDictation.cs)
 			userControlDashboard=new UserControlDashboard();
 			//userControlDashboard.Anchor=AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
@@ -393,6 +397,9 @@ namespace OpenPmsDental{
 			string odUser=CommandLineArgs_.UserName??"";
 			string odPassHash=CommandLineArgs_.PassHash??"";
 			bool isSilentUpdate=(CommandLineArgs_.IsSilentUpdate??"").Contains("true");
+			if(isSilentUpdate && RefuseSilentUpdate()) {//before the names and passwords of a database are asked for
+				return;
+			}
 			string odPassword=CommandLineArgs_.OdPassword??"";
 			string odPassObfuscated=CommandLineArgs_.OdPassObfuscated??"";
 			if(odPassword=="" && odPassObfuscated!="") {
@@ -632,7 +639,10 @@ namespace OpenPmsDental{
 			}
 			//Spawn a thread so that attempting to start services on this computer does not hinder the loading time of Open Dental.
 			//This is placed before login on pupose so it will run even when the user does not login properly.
-			BeginODServiceStarterThread();
+			//Not without a database: of the program's own services the HL7 service does not run in this version, and the updater starts with Windows (its setup keeps it from starting while its files are replaced).
+			if(!isWithoutDatabase) {
+				BeginODServiceStarterThread();
+			}
 			formSplash.Close();
 			//We are about to start signal processing high priority signals for the first time so set the initial refresh timestamp.
 			//Low priority signal processing doesn't start until a user logs in.
@@ -826,8 +836,8 @@ namespace OpenPmsDental{
 				frmPatientSelect.CanAddPatients=true;
 				frmPatientSelect.ShowDialog();
 				if(frmPatientSelect.IsDialogOK) {
-					PatNumCur=frmPatientSelect.PatNumSelected;
-					patient=Patients.GetPat(PatNumCur);
+					patient=Patients.GetPat(frmPatientSelect.PatNumSelected);
+					PatNumCur=patient?.PatNum??0;
 					if(controlChart.Visible) {
 						controlChart.ModuleSelectedErx(PatNumCur);
 					}
@@ -895,6 +905,11 @@ namespace OpenPmsDental{
 			if(Plugins.PluginsAreLoaded) {
 				Plugins.HookAddCode(this,"FormOpenDental.FormOpenDental_Resize_end");
 			}
+		}
+
+		protected override void WndProc(ref Message m) {
+			CrashReport.NoteWindowsMessage(m.Msg,m.WParam);
+			base.WndProc(ref m);
 		}
 
 		protected override void OnResizeEnd(EventArgs e){
@@ -1023,14 +1038,16 @@ namespace OpenPmsDental{
 				return true;
 			}
 			// if we found a valid patnum/patient, set all the variables up and load it as normal
-			PatNumCur=patNum;
-			if(controlChart.Visible) {
-				userControlTasks1.RefreshPatTicketsIfNeeded();//This is a special case. Normally it's called in RefreshCurrentModule
-				controlChart.ModuleSelectedErx(patNum);
-			}
-			else {
-				RefreshCurrentModule();
-			}
+			PatientChoice.Show(() => {
+				PatNumCur=patNum;
+				if(controlChart.Visible) {
+					userControlTasks1.RefreshPatTicketsIfNeeded();//This is a special case. Normally it's called in RefreshCurrentModule
+					controlChart.ModuleSelectedErx(patNum);
+				}
+				else {
+					RefreshCurrentModule();
+				}
+			},IsTitleOther,SelectNobody);
 			FillPatientButton(patient); // this doesn't care if it gets passed null
 			Plugins.HookAddCode(this,"FormOpenDental.OnPatient_Click_end"); //historical name
 			return true;
@@ -1704,6 +1721,7 @@ namespace OpenPmsDental{
 			#region InvalidType.Prefs
 			if(arrayITypes.Contains(InvalidType.Prefs) || isAll) {
 				SetTitleAnew();
+				CrashFolder.Learn();
 				if(PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 					_menuItemSites.Available=false;
 					_menuItemCounties.Available=false;
@@ -1832,8 +1850,10 @@ namespace OpenPmsDental{
 					moduleBar.SetVisible(EnumModuleType.TreatPlan,false);
 					moduleBar.SetVisible(EnumModuleType.Imaging,false);
 					moduleBar.SetVisible(EnumModuleType.Manage,false);
+					CrmShowEntries(false);
 				}
 				else {
+					CrmShowEntries(true);
 					moduleBar.SetVisible(EnumModuleType.TreatPlan,true);
 					moduleBar.SetVisible(EnumModuleType.Imaging,true);
 					moduleBar.SetVisible(EnumModuleType.Manage,true);
@@ -2024,7 +2044,7 @@ namespace OpenPmsDental{
 			ToolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Popups"),-1,Lan.g(this,"Edit popups for this patient"),"Popups"));
 			ProgramL.LoadToolBar(ToolBarMain,EnumToolBar.MainToolbar);
 			//UI-ORG-1 (docs/specs/ui-organization.md, U4; owner, 2026-12-02, answer 2): the program's counts together, after Open Dental's buttons and the
-			//program links' buttons, three at most; each shown from sign-in whenever this computer has an OpenPMS API address.
+			//program links' buttons, three at most.
 			AddCrmInboxButton();//CRM-1: the follow-up inbox's count (FormOpenDentalCrm.cs)
 			AddDictationsButton();//SCRIBE-1c: the dictations waiting to be reviewed (FormOpenDentalDictation.cs)
 			//ALERTS-ONE (consistency-fixes.md, section 4): the open workflow alerts are counted in Alerts (n), no longer here.
@@ -2152,19 +2172,6 @@ namespace OpenPmsDental{
 			TaskDockSavePos();
 			LayoutControls();
 			LayoutManager.LayoutFormBoundsAndFonts(this);
-		}
-
-		///<summary>A module button took or gave up its slot (the CRM's, when the CRM becomes available or goes): the signal lights move with the buttons'
-		///height (owner, 2026-12-02: "the left side bar has an issue: CRM is sometimes covered by Op1, Op2 etc"). On the UI thread.</summary>
-		private void moduleBar_SlotsChanged(object sender,EventArgs e) {
-			if(InvokeRequired) {
-				BeginInvoke(new Action(() => moduleBar_SlotsChanged(sender,e)));
-				return;
-			}
-			LayoutControls();
-			if(_arraySigButDefs!=null) {
-				FillSignalButtons(null);//the lights' height within the window from their new top (no database call)
-			}
 		}
 
 		///<summary>This used to be called much more frequently when it was an actual layout event.</summary>
@@ -2325,13 +2332,18 @@ namespace OpenPmsDental{
 		///<Summary>Serves four functions.  1. Sends the new patient to the dropdown menu for select patient.  2. Changes which toolbar buttons are enabled.  3. Sets main form text.  4. Displays any popup.</Summary>
 		private void FillPatientButton(Patient patient){
 			if(patient==null) {
+				PatNumCur=0;//with an empty title nothing is entered for anybody
 				patient=new Patient();
 			}
 			if(patient.PatStatus==PatientStatus.Archived && !Security.IsAuthorized(EnumPermType.ArchivedPatientSelect)) {
 				PatNumCur=0;
 				patient=new Patient();
 			}
+			if(patient.PatNum!=PatNumCur) {//somebody else was chosen while this one was shown: that title stays
+				return;
+			}
 			Text=PatientL.GetMainTitle(patient, Clinics.ClinicNum);
+			_patNumTitle=patient.PatNum;
 			bool patChanged=PatientL.AddPatsToMenu(menuPatient,new EventHandler(menuPatient_Click),patient);
 			if(patChanged){
 				if(AutomationL.Trigger(EnumAutomationTrigger.PatientOpen,null,patient.PatNum)) {//if a trigger happened
@@ -2425,11 +2437,13 @@ namespace OpenPmsDental{
 
 		///<summary>Happens when any of the modules changes the current patient or when this main form changes the patient.  The calling module should refresh itself.  The current patNum is stored here in the parent form so that when switching modules, the parent form knows which patient to call up for that module.</summary>
 		private void Contr_PatientSelected(PatientSelectedEventArgs e){
-			PatNumCur=e.Patient_.PatNum;
-			if(e.IsRefreshCurModule) {
-				RefreshCurrentModule(e.HasForcedRefresh,e.IsApptRefreshDataPat);
-			}
-			userControlTasks1.RefreshPatTicketsIfNeeded();
+			PatientChoice.Show(() => {
+				PatNumCur=e.Patient_.PatNum;
+				if(e.IsRefreshCurModule) {
+					RefreshCurrentModule(e.HasForcedRefresh,e.IsApptRefreshDataPat);
+				}
+				userControlTasks1.RefreshPatTicketsIfNeeded();
+			},IsTitleOther,SelectNobody);
 			FillPatientButton(e.Patient_);
 		}
 
@@ -2460,9 +2474,9 @@ namespace OpenPmsDental{
 				SetPatientOfList(patNumNew);
 				return;
 			}
-			PatNumCur=patNumNew;
+			Patient patient=Patients.GetPat(patNumNew);//first: without an answer the one before stays, number and title
+			ChoosePatNum(patNumNew);
 			//new family now
-			Patient patient=Patients.GetPat(PatNumCur);
 			RefreshCurrentModule();
 			FillPatientButton(patient);
 		}
@@ -2858,6 +2872,9 @@ namespace OpenPmsDental{
 				for(int i=0;i<listPatPlans.Count;i++) {
 					insSub=InsSubs.GetSub(listPatPlans[i].InsSubNum,listInsSubs);
 					insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
+					if(insPlan==null) {
+						continue;//its subscription or plan is gone
+					}
 					carrier=Carriers.GetCarrier(insPlan.CarrierNum);
 					menuItem=new ToolStripMenuItem(carrier.CarrierName,null,menuLabel_Click);
 					menuItem.Tag=carrier;
@@ -3526,7 +3543,7 @@ namespace OpenPmsDental{
 				if(listTasksRefreshed.Exists(x => TaskReads.GetInfo(x)==null)
 					&& (_dictionaryAllTaskLists==null || listTasksRefreshed.Exists(x => !_dictionaryAllTaskLists.ContainsKey(x.TaskListNum))))//Refresh dict if needed.
 				{
-					_dictionaryAllTaskLists=TaskLists.GetAll().ToDictionary(x => x.TaskListNum);
+					_dictionaryAllTaskLists=TaskClickReads.GetAllLists().ToDictionary(x => x.TaskListNum);
 				}
 				for(int i=0;i<listTasksRefreshed.Count;i++) {//Construct the initial task meta data for the current user's tasks.
 					MyTaskInfo myTaskInfo=TaskReads.GetInfo(listTasksRefreshed[i]);
@@ -3775,6 +3792,7 @@ namespace OpenPmsDental{
 			if(listSignalods.Exists(x => x.IType==InvalidType.Prefs)) {
 				PrefC.InvalidateVerboseLogging();
 				SetTitleAnew();
+				CrashFolder.Learn();
 			}
 			if(listSignalods.Exists(x => x.IType==InvalidType.Appointment)) {
 				_dictationHost?.AppointmentChanged();//SCRIBE-8b: set complete on another computer, the visit's recording ends
@@ -4077,7 +4095,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				if(e.PatNum!=PatNumCur) { //Currently selected patient changed.
-					PatNumCur=e.PatNum;
+					ChoosePatNum(e.PatNum);
 				}
 				FillPatientButton(patient);
 			}
@@ -4351,17 +4369,17 @@ namespace OpenPmsDental{
 					controlManage.ModuleSelected(PatNumCur);
 					break;
 				case EnumModuleType.Crm:
-					//CRM-1, UI-ORG-1: there whenever this computer has an API address (FormOpenDentalCrm.cs); otherwise the first module the user may open.
-					//While the CRM is not there for the user, the module says why (its empty state).
+					//Left out with Basic Modules Only (FormOpenDentalCrm.cs): then the first module the user may open.
 					if(_crmHost==null || !_isCrmShown) {
 						moduleBar.SelectedIndex=Security.GetModule(-1);
 						SetModuleSelected(menuBarClicked);
 						return;
 					}
-					CrmShowState();
 					controlCrm.Visible=true;
 					this.ActiveControl=this.controlCrm;
-					if(menuBarClicked && _crmHost.IsAvailable) {
+					_crmHost.ModuleOpened();
+					CrmShowState();
+					if(_crmHost.IsAvailable && (menuBarClicked || controlCrm.IsNothingRead)) {
 						controlCrm.RefreshShown();
 					}
 					break;
@@ -4412,8 +4430,33 @@ namespace OpenPmsDental{
 
 		///<Summary>This also passes CurPatNum down to the currently selected module (except the Manage module).  If calling from ContrAppt and RefreshModuleDataPatient was called before calling this method, set isApptRefreshDataPat=false so the get pat query isn't run twice.</Summary>
 		private void RefreshCurrentModule(bool hasForceRefresh=false,bool isApptRefreshDataPat=true,bool isClinicRefresh=true,long docNum=0){
-			using(_moduleRefreshGuard.EnterMain()) {//FB-2c (5.6): the main window refreshes every live module itself
-				RefreshCurrentModuleCore(hasForceRefresh,isApptRefreshDataPat,isClinicRefresh,docNum);
+			PatientChoice.Show(() => {
+				using(_moduleRefreshGuard.EnterMain()) {//FB-2c (5.6): the main window refreshes every live module itself
+					RefreshCurrentModuleCore(hasForceRefresh,isApptRefreshDataPat,isClinicRefresh,docNum);
+				}
+			},IsTitleOther,SelectNobody);
+		}
+
+		///<summary>The number alone, when the title or the module comes right after it: who hears of it (a Commlog window that stays open) can ask about the patient too, and get no answer.</summary>
+		private void ChoosePatNum(long patNum) {
+			PatientChoice.Show(() => PatNumCur=patNum,IsTitleOther,SelectNobody);
+		}
+
+		///<summary>Somebody was chosen, and the title is still that of the patient before.</summary>
+		private bool IsTitleOther() {
+			return PatNumCur!=_patNumTitle;
+		}
+
+		///<summary>For PatientChoice: the number, the title, the toolbar and the modules on the screen.</summary>
+		private void SelectNobody() {
+			FillPatientButton(null);
+			try {
+				using(_moduleRefreshGuard.EnterMain()) {
+					RefreshCurrentModuleCore(false,true,false,0);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//what brought us here is said
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Main window: no patient is selected, and a module could not be emptied: "+ex.GetType().Name);
 			}
 		}
 
@@ -4634,7 +4677,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"The patient no longer exists.");
 					return;
 				}
-				PatNumCur=keyNum;
+				ChoosePatNum(keyNum);
 				RefreshCurrentModule();
 				FillPatientButton(patient);
 			}
@@ -4663,8 +4706,13 @@ namespace OpenPmsDental{
 				else {
 					dateSelected=appointment.AptDateTime;
 				}
-				PatNumCur=appointment.PatNum;//OnPatientSelected(apt.PatNum);
-				FillPatientButton(Patients.GetPat(PatNumCur));
+				Patient patient=Patients.GetPat(appointment.PatNum);//first: without an answer the one before stays, number and title
+				if(patient==null) {
+					MsgBox.Show(this,"The patient no longer exists.");
+					return;
+				}
+				ChoosePatNum(appointment.PatNum);//OnPatientSelected(apt.PatNum);
+				FillPatientButton(patient);
 				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, dateSelected:dateSelected,selectedAptNum:appointment.AptNum);
 			}
 		}
@@ -4839,12 +4887,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
 				return;
 			}
-			OpenPmsDentalBusiness.Api.ApiAddress apiAddress=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress();
-			if(apiAddress==null) {
-				RefreshMenuFrontDesk();
-				return;
-			}
-			SchedulingRulesWindowData schedulingRulesWindowData=SchedulingRulesWindowData.ForThisComputer(apiAddress.ToString(),PickOnlineSchedulingFeeCode);
+			SchedulingRulesWindowData schedulingRulesWindowData=SchedulingRulesWindowData.ForThisComputer(OpenPmsDentalBusiness.Api.ApiConnection.GetAddressText(),PickOnlineSchedulingFeeCode);
 			FrmSchedulingRules frmSchedulingRules=new FrmSchedulingRules(schedulingRulesWindowData,x => Security.IsAuthorized(x,true));
 			frmSchedulingRules.ShowDialog();
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Online Scheduling");
@@ -4854,10 +4897,6 @@ namespace OpenPmsDental{
 		///program's settings need Setup; the follow-up settings the OpenPMS API keeps need Workflow Setup, which the API checks.</summary>
 		private void menuItemPredeterminations_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.Setup)) {
-				return;
-			}
-			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-				RefreshMenuFrontDesk();
 				return;
 			}
 			using FormPredeterminationSetup formPredeterminationSetup=new FormPredeterminationSetup();
@@ -5275,30 +5314,16 @@ namespace OpenPmsDental{
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Insurance Blue Book");
 		}
 
-		///<summary>API-1: the OpenPMS API's menu items, set both ways at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8): each needs an
-		///OpenPMS API address on this computer. UI-ORG-1 (docs/specs/ui-organization.md #3 and #4, U8; owner, 2026-12-02, answer 4): a missing permission
-		///no longer hides Front Desk Devices; the click says which permission is needed. API-SET-1 removed Setup > OpenPMS API (its Practice settings
-		///went to the windows of each part). Reads no network: sign-in never waits for the API.</summary>
+		///<summary>API-1: the front desk's menu items, of somebody who is signed in, set at every sign-in and user switch (docs/specs/openpms-api-mode.md, 3.8). A missing permission does not hide
+		///Front Desk Devices; the click says which permission is needed (docs/specs/ui-organization.md #4, U8).</summary>
 		private void RefreshMenuFrontDesk() {
-			bool hasApi=false;
-			ODException.SwallowAnyException(() => hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null);
 			bool isSignedIn=Security.CurUser!=null;
-			_menuItemFrontDeskPin.Available=hasApi && isSignedIn;
-			_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;
-			//SCRIBE-1d: Setup > Chart > Dictation, by the address alone (U8).
-			_menuItemDictation.Available=hasApi;
-			//API-SET-3: Setup > Appointments > Online Scheduling, by the address alone (U8); the click needs Setup.
-			_menuItemOnlineScheduling.Available=OpenPmsDentalBusiness.Api.Scheduling.SchedulingRuleLogic.IsMenuShown(hasApi);
-			//PREDET-2: Setup > Family / Insurance > Predeterminations, by the address alone; the click needs Setup.
-			_menuItemPredeterminations.Available=hasApi;
+			_menuItemFrontDeskPin.Available=isSignedIn;
+			_menuItemFrontDeskDevices.Available=isSignedIn;
 		}
 
 		///<summary>API-1: File > Get a new PIN for the shared devices (3.8), for the signed-in user; the API makes the PIN and the window shows it once.</summary>
 		private void menuItemFrontDeskPin_Click(object sender,EventArgs e) {
-			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-				RefreshMenuFrontDesk();
-				return;
-			}
 			FrmFrontDeskPin frmFrontDeskPin=new FrmFrontDeskPin(FrontDeskPinWindowData.ForSignedInUser());
 			frmFrontDeskPin.ShowDialog();
 		}
@@ -5306,10 +5331,6 @@ namespace OpenPmsDental{
 		///<summary>API-1: Setup > Users and Security > Front Desk Devices (3.8). Security Admin: without it the click says so (Security.IsAuthorized's message; UI-ORG-1, U8).
 		///</summary>
 		private void menuItemFrontDeskDevices_Click(object sender,EventArgs e) {
-			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-				RefreshMenuFrontDesk();
-				return;
-			}
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin)) {
 				return;
 			}
@@ -5321,10 +5342,6 @@ namespace OpenPmsDental{
 		///microphone and whether they press or hold Dictate. What the practice shares needs Security Admin, which the window says and the API checks.
 		///</summary>
 		private void menuItemDictation_Click(object sender,EventArgs e) {
-			if(OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()==null) {
-				RefreshMenuFrontDesk();
-				return;
-			}
 			ShowDictationSetup();//FormOpenDentalDictation.cs
 		}
 
@@ -7352,23 +7369,11 @@ namespace OpenPmsDental{
 						continue;//if some criteria are met in the hook, don't close a certain form
 					}
 				}
-				if(listFormsOpen[i].Name=="FormWikiEdit") {
-					if(!isForceClose) {
-						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"You are currently editing a wiki page and it will be saved as a draft.  Continue?")) {
-							return false;//This form needs to stay open and the close operation should be aborted.
-						}
-					}
-				}
 			}
 			ODEvent.Fire(ODEventType.Shutdown,isForceClose);//just for CC recurring charges
 			if(listFormsOpen.Exists(x => x.Name=="FormCommItem")) {//the name a WPF window's frame gets from FrmCommItem
 				//Once: every open commlog hears it and saves itself when it should (FrmCommItem.IsSavedOnClose).
 				ODEvent.Fire(ODEventType.CommItemSave,isForceClose ? "ShutdownAllWorkstations" : null);
-			}
-			for(int i=0;i<listFormsOpen.Count;i++) {
-				if(listFormsOpen[i].Name=="FormWikiEdit") {
-					ODEvent.Fire(ODEventType.WikiSave);
-				}
 			}
 			if(listFormsOpen.Exists(x => x is FormEmailMessageEdit)) {
 				ODEvent.Fire(ODEventType.EmailSave,isForceClose);//once: every open e-mail hears it
@@ -7382,10 +7387,13 @@ namespace OpenPmsDental{
 		///<summary>Do not call this function inside of an invoke, or else the form closing events will not return from ShowDialog() calls in time.
 		///Closes all open forms except FormOpenDental.  Set isForceClose to true if you want to close all forms asynchronously.  Set 
 		///forceCloseTimeoutMS when isForceClose is set to true to specify a timeout value for forms that take too long to close, e.g. a form hanging in 
-		///a FormClosing event on a MessageBox.  If the timeout value is reached, the program will exit.  E.g. FormWikiEdit will ask users on closing if 
+		///a FormClosing event on a MessageBox.  If the timeout value is reached, the program will exit.  E.g. FormClaimEdit will ask users on closing if 
 		///they are sure they want to discard unsaved work.  Returns false if there is an open form that requests attention, thus needs to stop the 
 		///closing of the forms.</summary>
 		public bool CloseOpenForms(bool isForceClose,int forceCloseTimeoutMS=15000,bool isSnip=false) {
+			if(isForceClose && !isSnip && !LogOffL.IsClosingWindows) {//every window goes, so none asks whether to close
+				return LogOffL.CloseWindows(true,() => CloseOpenForms(isForceClose,forceCloseTimeoutMS));
+			}
 			if(!SaveWork(isForceClose)) {
 				return false;
 			}
@@ -7412,31 +7420,7 @@ namespace OpenPmsDental{
 						continue;
 					}
 				}
-				bool hasShown=false;
-				while(!hasShown) {
-					hasShown=true;//In case not inherited ODForm.
-					if(formToClose is FormODBase) {
-						hasShown=((FormODBase)formToClose).HasShown;
-					}
-					else if(formToClose.GetType().GetProperty("HasShown")!=null) {
-						//Is a Form and has property HasShown => Assume is an ODForm.  Ex FormHelpBrowser is not an ODForm.
-						hasShown=(bool)formToClose.GetType().GetProperty("HasShown").GetValue(formToClose);
-					}
-					//Window handle has not been created yet.  Calling formToClose.Invoke() will throw an InvalidOperationException.
-					//GetOpenForms() will return a subset of forms which are in the Application.OpenForms array.
-					//A form can only be placed into the Application.OpenForms array if Show() or ShowDialog() is called on it.
-					//The fact that Show() or ShowDialog() was called on the form, means that the form constructor ran completely before showing,
-					//therefore nothing in the constructor could cause the loop to lock up here.					
-					//When Show() or ShowDialog() is called, the form will fire the Load() event followed by the Shown() event.
-					//Therefore, a form returned by GetOpenForms() will fire the Load() event of the form, then the Shown() event.
-					//If the form gets stuck in the Load() event due to an infinite or very long waiting period (ex Lan.F() lost connection to database),
-					//then the main thread will lock up and CloseOpenForms() thread will not fire and we will never get here anyway,
-					//unless CloseOpenForms() is called from a thread, in which case sleeping will not affect the main loop.
-					//Finally, since we are here and the form will eventually fire the Shown() event, we can count on HasShown quickly becoming true.
-					if(!hasShown) {
-						Thread.Sleep(100);//Check 10 times per second.
-					}
-				}
+				FormODBase.WaitUntilShown(formToClose);//one that is still opening gets its Shown first
 				if(isForceClose) {
 					ODThread threadCloseForm=new ODThread((o) => {
 						if(!IsDisposedOrClosed(formToClose)) {
@@ -7471,7 +7455,7 @@ namespace OpenPmsDental{
 						threadCloseForm.Join(1000);
 					}
 					if(hasError || !IsDisposedOrClosed(formToClose)) {
-						formToClose.Invoke(formToClose.Dispose);//If failed to close, kill window so that the ShowDialog() call can continue in parent context.
+						FormODBase.DisposeWindow(formToClose);//If failed to close, kill window so that the ShowDialog() call can continue in parent context.
 					}
 					//In case the form we just closed created new popup forms inside the FormClosing or FormClosed event,
 					//we need to check for newly created forms and add them to the queue of forms to close.
@@ -7490,7 +7474,7 @@ namespace OpenPmsDental{
 					//Run Applicaiton.DoEvents() to allow the FormClosing/FormClosed events to fire in the form before checking if they have closed below.
 					Application.DoEvents();//Required due to invoking.  Otherwise FormClosing/FormClosed will not fire until after we exit CloseOpenForms.
 					if(!IsDisposedOrClosed(formToClose)) {
-						//E.g. The wiki edit window will ask users if they want to lose their work or continue working.  This will get hit if they chose to continue working.
+						//E.g. Edit Claim will ask users if they want to lose their work or continue working.  This will get hit if they chose to continue working.
 						return false;//This form needs to stay open and stop all other forms from being closed.
 					}
 				}
@@ -7510,8 +7494,10 @@ namespace OpenPmsDental{
 				PatientNoteL.IsLogOffForced=true;//TYPED-TEXT: until somebody signs in (TellWaiting). A log-off by hand leaves it: the program's own can be at work already
 			}
 			long generationSignIn=OpenPmsDentalBusiness.Api.ApiConnection.GetGenerationSignIn();
+			//A server that takes requests and never answers: all saves of the log-off wait for it once together, not each for itself.
+			using OpenPmsDentalBusiness.Api.ApiWaitLimit apiWaitLimit=OpenPmsDentalBusiness.Api.ApiWaitLimit.Begin(OpenPmsDentalBusiness.Api.ApiWaitLimit.LogOff,_managedThreadIdWindows);
 			try {
-				if(!CloseOpenForms(isForced)) {
+				if(!LogOffL.CloseWindows(isForced,() => CloseOpenForms(isForced))) {
 					return;//A form is still open.  Do not continue to log the user off.
 				}
 				if(IsLoggedOffMeanwhile(generationSignIn)) {
@@ -7526,6 +7512,9 @@ namespace OpenPmsDental{
 				}
 			}
 		}
+
+		///<summary>The main window is made on the thread of the program's windows.</summary>
+		private readonly int _managedThreadIdWindows=Environment.CurrentManagedThreadId;
 
 		///<summary>TYPED-TEXT: while a question of a log-off by hand stood on the screen, the program logged the user off by itself, and somebody may be signed in again: this log-off is over, and must not log them off.</summary>
 		private bool IsLoggedOffMeanwhile(long generationSignIn) {
@@ -7573,7 +7562,7 @@ namespace OpenPmsDental{
 			StopCrm();
 			StopDictation();//SCRIBE-1c: a recording under way is kept on this computer
 			EndApiEvents();//API-EVENTS: the main window's subscriptions end before the session (and with it the stream)
-			OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);//TYPED-TEXT: a note that was just typed is on its way in this session
+			OpenPmsDentalBusiness.Api.ApiWaitLimit.Wait(PatientNoteL.TimeSpanLogOffMax,x => OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(x));//TYPED-TEXT: a note that was just typed is on its way in this session
 			controlImages.UserLeaves();//TYPED-TEXT: what was drawn on an image, too
 			if(IsLoggedOffMeanwhile(generationSignIn)) {
 				return;
@@ -7596,6 +7585,8 @@ namespace OpenPmsDental{
 			}
 			SetTimersAndThreads(false);//Safe to stop timers since this method was invoked on the main thread if required.
 			userControlDashboard.CloseDashboard(true);
+			Volatile.Write(ref _logOffByItself,null);//Windows tells only once that it was locked: it must also be heard while the next user's sign-in is still being finished below
+			OpenPmsDentalBusiness.Api.ApiWaitLimit.EndCurrent();//who signs in now has their own time
 			ShowLogOn(doClearCaches:true);//Clear all caches upon showing the login window, so that there's no stale data sitting in them while logged off or right after logging in.
 			if(Security.CurUser==null) {
 				return;//Cancelled: nobody is logged in and the program is closing.
@@ -7625,9 +7616,7 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			//CRM-1: Security.GetModule knows modules 0 to 6; a user whose last module was the CRM gets the first module they may open (the CRM, if it is
-			//there for them, appears after the check below).
-			moduleBar.SelectedIndex=Security.GetModule(_moduleTypeLast==EnumModuleType.Crm ? -1 : moduleBar.IndexOf(_moduleTypeLast));
+			moduleBar.SelectedIndex=Security.GetModule(moduleBar.IndexOf(_moduleTypeLast));
 			moduleBar.Invalidate();
 			if(PrefC.HasClinicsEnabled) {
 				Clinics.LoadClinicNumForUser();
@@ -7637,8 +7626,15 @@ namespace OpenPmsDental{
 				//The patient stays loaded for a different user, so the PatNumCur setter does not run: the new user's Patient Selected entry (25.4).
 				PatientSelectedAudit.LogIfEnabled(PatNumCur);
 			}
-			SetModuleSelected();
-			Patient patient=Patients.GetPat(PatNumCur);//pat could be null
+			Patient patient=null;
+			try {
+				SetModuleSelected();
+				patient=Patients.GetPat(PatNumCur);//pat could be null
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the log-on goes on without a patient: without the rest of it no timer would run until the next one
+				SelectNobody();
+				MsgBox.Show(PatientChoice.GetTextNotOpened(ex));
+			}
 			Text=PatientL.GetMainTitle(patient,Clinics.ClinicNum);//handles pat==null by not displaying pat name in title bar
 			FillPatientButton(patient);
 			if(userControlTasks1.Visible) {
@@ -7727,6 +7723,7 @@ namespace OpenPmsDental{
 		}
 
 		private void SystemEvents_SessionSwitch(object sender,SessionSwitchEventArgs e) {
+			CrashReport.Note("Windows: "+e.Reason);//locked, unlocked, connected again: the kind only
 			Visits_SessionSwitch(e.Reason);//SCRIBE-8b: a visit's recording is paused while nobody can see that it records
 			if(e.Reason!=SessionSwitchReason.SessionLock) {
 				return;
@@ -7740,7 +7737,7 @@ namespace OpenPmsDental{
 			if(!PrefC.GetBool(PrefName.SecurityLogOffWithWindows)) {
 				return;
 			}
-			LogOffNow(true);
+			LogOffByItself();
 		}
 
 		private void FormOpenDental_Deactivate(object sender,EventArgs e) {
@@ -7800,7 +7797,7 @@ namespace OpenPmsDental{
 			//CloseOpenForms should have already been called with isForceClose=true if we are force closing Open Dental
 			//In that scenario, calling CloseOpenForms with isForceClose=false should not leave the program open.
 			//However, if Open Dental is closing from any other means, we want to give all forms the opportunity to stop closing.
-			//Example, if you have FormWikiEdit open, it will attempt to save it as a draft unless the user wants to back out.
+			//Example, an e-mail that is open saves itself as a draft, and stays open when it can't.
 			if(!CloseOpenForms(false)) {
 				e.Cancel=true;
 				return;
@@ -7825,7 +7822,9 @@ namespace OpenPmsDental{
 				ODException.SwallowAnyException(controlTreat.UpdateTPNoteIfNeeded);
 				ODException.SwallowAnyException(controlImages.UserLeaves);
 				ODException.SwallowAnyException(PatientNoteL.TellUnderWay);//last: what still has no answer
+				ODException.SwallowAnyException(PatientNoteL.TellBeforeTheEnd);
 			}
+			ODException.SwallowAnyException(PatientNoteL.LogNotTold);
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.
 			}
@@ -7859,7 +7858,7 @@ namespace OpenPmsDental{
 			if(Security.CurUser!=null) {
 				try {
 					AccessLog.SignInOrOut("User: "+Security.CurUser.UserName+" has logged off.");
-					Clinics.LogOff();
+					Clinics.LogOffAfterSessionEnded();
 				}
 				catch(Exception ex) {
 					ex.DoNothing();
@@ -7942,6 +7941,7 @@ namespace OpenPmsDental{
 			//up before Windows ends the process (not inside ExitProcess, see ExitWatchdog) and writes down the step it stood at, and an exception in the
 			//disposal no longer skips Environment.Exit below.
 			ExitWatchdog.Program.Start("FormClosed: closing the browsers of the main window");
+			CrashFreezeWatch.Stop();//CRASH-FOLDER: from here on nobody is asked for a sign of life
 			//The browsers (WebView2: the Imaging module's PDF viewer, the eCW panel) close while their windows still exist, as the windows that have one
 			//close theirs; Dispose below destroys every window handle first and disposes the controls after.
 			ODException.SwallowAnyException(() => DisposeWebViews(this));

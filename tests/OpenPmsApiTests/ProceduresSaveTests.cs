@@ -282,6 +282,12 @@ namespace OpenPmsApi.Tests {
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ProcedureSaves.Create(new ProcedureSave(procedure,procedureOld),null));
 			Assert.AreEqual("idempotency_mismatch",ex.Code);
 			Assert.AreEqual(1,_kit.Api.Documents.Count);
+			//The window stays open, and Save is pressed once more: the same answer, and still one. With what was sent first, it is that one.
+			Assert.AreEqual("idempotency_mismatch",Assert.ThrowsExactly<ApiException>(() => ProcedureSaves.Create(new ProcedureSave(procedure,procedureOld),null)).Code);
+			Assert.AreEqual(1,_kit.Api.Documents.Count);
+			procedure.Surf=procedureOld.Surf;
+			ProcedureSaves.Create(new ProcedureSave(procedure,procedureOld),null);
+			Assert.AreEqual(ProceduresApiKit.PathOf(procedure.ProcNum),_kit.Api.Documents.Keys.Single());
 		}
 
 		[TestMethod]
@@ -529,18 +535,38 @@ namespace OpenPmsApi.Tests {
 		#region An appointment
 		[TestMethod]
 		public void CompleteAppointment_FollowsTheAppointmentTheUserSees() {
-			B.Appointment appointment=new B.Appointment { AptNum=81,PatNum=5,AptStatus=B.ApptStatus.Scheduled,AptDateTime=new DateTime(2026,12,22,9,0,0),ProvNum=2,ClinicNum=3 };
-			_kit.Api.Documents["/appointments/81"]=new JsonObject { ["AptNum"]=81,["AptStatus"]="Scheduled",["AptDateTime"]="2026-12-22T09:00:00-08:00",["ProvNum"]=2,
-				["ProvHyg"]=null,["ClinicNum"]=3 };
+			B.Appointment appointment=AppointmentsApiKit.MakeAppointment(81,x => x.ClinicNum=3);
+			_kit.Api.Documents["/appointments/81"]=ApiRowValues.ToJson(ApiRowTables.Get<B.Appointment>(),appointment);
 			_kit.Api.Serve(ApiOperations.CompleteAppointment,call => {
 				_kit.Api.Documents["/appointments/81"]["AptStatus"]="Complete";
+				_kit.Api.Documents["/appointments/81"]["ProcDescript"]="Exam, BWX";
 				return new JsonObject { ["Appointment"]=_kit.Api.Documents["/appointments/81"].DeepClone(),["Procedures"]=new JsonArray(),["ProcNumsCompleted"]=Nums(41,42),
 					["GroupNoteProcNums"]=new JsonArray(),["Warnings"]=new JsonArray("Left alone.") };
 			},call => "/appointments/81");
 			CollectionAssert.AreEqual(new List<string> { "Left alone." },AppointmentCompletion.Complete(appointment,isChangingCompletedProviders:true));
 			AssertJson("{'ChangeCompletedProviders':true}",_kit.GetBody());
 			Assert.AreEqual(B.ApptStatus.Complete,appointment.AptStatus);
+			Assert.AreEqual("Exam, BWX",appointment.ProcDescript,"as it is stored");
 			CollectionAssert.AreEqual(new List<long> { 41,42 },_kit.ListProcNumsCompleted);
+			_kit.AssertRequests("GET /appointments/81","POST /appointments/81/Complete");
+			//As the schedule drew it, with its version: nothing is read before
+			appointment.ETagShown=FakeSetupListsApi.ETagOf(_kit.Api.Documents["/appointments/81"]);
+			AppointmentCompletion.Complete(appointment,false);
+			_kit.AssertRequests("POST /appointments/81/Complete");
+			//Another version, but nothing that the completion goes by
+			appointment.ETagShown="\"before\"";
+			AppointmentCompletion.Complete(appointment,false);
+			_kit.AssertRequests("POST /appointments/81/Complete","GET /appointments/81","POST /appointments/81/Complete");
+			//Another procedure on it than the screen shows: the API would complete, and charge, what the user has not seen.
+			appointment.ETagShown="\"before\"";
+			_kit.Api.Documents["/appointments/81"]["ProcDescript"]="Exam, Crown";
+			string message=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => AppointmentCompletion.Complete(appointment,false)).Message;
+			StringAssert.Contains(message,"This screen showed: Exam, BWX");
+			StringAssert.Contains(message,"The appointment has now: Exam, Crown");
+			_kit.AssertRequests("POST /appointments/81/Complete","GET /appointments/81");
+			appointment.ProcDescript="Exam, Crown";//the screen drawn anew
+			appointment.ETagShown="";
+			AppointmentCompletion.Complete(appointment,false);
 			_kit.AssertRequests("GET /appointments/81","POST /appointments/81/Complete");
 			//Moved elsewhere since.
 			_kit.Api.Documents["/appointments/81"]["AptDateTime"]="2026-12-23T09:00:00-08:00";

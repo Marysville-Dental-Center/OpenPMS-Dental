@@ -13,7 +13,6 @@ using System.Windows.Forms;
 using System.Xml;
 using CodeBase;
 using DataConnectionBase;
-using MySqlConnector;
 using Newtonsoft.Json;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.TasksArea;
@@ -417,7 +416,7 @@ namespace OpenPmsDental {
 			try {
 				logOffTimerMins=PrefC.LogOffTimer;
 			}
-			catch(MySqlException ex) {
+			catch(System.Data.Common.DbException ex) {
 				//The thread in charge of this worker does not have an exception handler registered on purpose.
 				//There are certain exceptions that can be thrown when accessing PrefC.LogOffTimer that should crash the program.
 				//However, failing to communicate with MySQL should not cause the program to crash.
@@ -495,16 +494,39 @@ namespace OpenPmsDental {
 				Security.DateTimeLastActivity=DateTime.Now;
 				return;//user hit cancel, so don't log off
 			}
+			LogOffByItself();
+		}
+
+		///<summary>Set while the program logs the user off by itself, until the log-on window comes (FinishLogOff): who signs in there can be logged off anew.</summary>
+		private object _logOffByItself;
+
+		///<summary>The program logs the user off without being asked: their time ran out, or Windows was locked. Returns at once. Call it on the main UI thread.</summary>
+		private void LogOffByItself() {
+			object logOffByItself=new object();
+			if(Interlocked.CompareExchange(ref _logOffByItself,logOffByItself,null)!=null) {
+				return;//the one before is still closing the windows
+			}
+			long generationSignIn=OpenPmsDentalBusiness.Api.ApiConnection.GetGenerationSignIn();
 			//User could be working outside of OD and the Log On window will never become "active" so we set it here for a fail safe.
 			_isFormLogOnLastActive=true;
-			//WE are inside of an Invoke call here and we are on the main UI thread.
+			//We are on the main UI thread.
 			//Launch the LogOffNow() inside a new thread so that we can leave the UI thread to allow other invoke calls to execute inside LogOffNow().
 			//Invoke calls which are nested are delayed until the parent invoke finishes.
-			//We need form Close() to cause ShowDialog() to return immediately instead of after leaving LogOffNow().
+			//We need form Close() to cause ShowDialog() to return immediately instead of after leaving LogOffNow(). On this thread a message that a window shows as it closes would also hold up
+			//the log-off until somebody answers it.
 			ODThread thread=new ODThread((o) => {
-				ODException.SwallowAnyException(() => {
+				try {
 					LogOffNow(true);
-				});
+					if(generationSignIn==OpenPmsDentalBusiness.Api.ApiConnection.GetGenerationSignIn()) {
+						Logger.WriteLine("The program did not log the user off by itself: a window stayed open.","LogOff");
+					}
+				}
+				catch(Exception ex) {//its text can name what was on the screen
+					ODException.SwallowAnyException(() => Logger.WriteLine("The program's own log-off ended with "+ex.GetType().Name+".","LogOff"));
+				}
+				finally {
+					Interlocked.CompareExchange(ref _logOffByItself,null,logOffByItself);//not one that began since
+				}
 			});
 			thread.Start();
 		}

@@ -1,5 +1,5 @@
 // Shows pages the program generated in the WebView2 wrapper (CodeBase ODWebView2.NavigateToHtml), in a small off-screen window, and checks the
-// page mode the wiki and email windows rely on: the encoded text shows as text, the page's own script does not run (the program's scripts do),
+// page mode the email windows rely on: the encoded text shows as text, the page's own script does not run (the program's scripts do),
 // an image of the page's own folder loads, host objects and web messages are off, a clicked link raises LinkClicked and is never followed, and a
 // navigation the page starts by itself (a meta refresh, a frame), the earlier of two pages shown back to back and Back are cancelled without
 // raising it. A second test checks what a page may load: files from its own folder and the allowed folders only (never the system's or another
@@ -98,7 +98,7 @@ namespace LibWebTests {
 				+"<p id=\"check\">not run</p>"
 				+"<script>document.getElementById('check').textContent='script ran';</script>"
 				+"<img id=\"img\" src=\"dot.png\">"
-				+"<a id=\"wiki\" href=\"wiki:Test%20Page\" style=\"display:block;position:absolute;left:0;top:200px;width:300px;height:40px\">wiki link</a>"
+				+"<a id=\"own\" href=\"own:Test%20Page\" style=\"display:block;position:absolute;left:0;top:200px;width:300px;height:40px\">own link</a>"
 				+"<a id=\"web\" href=\"https://example.invalid/page\" style=\"display:block;position:absolute;left:0;top:300px;width:300px;height:40px\">web</a>"
 				+"<iframe id=\"frame\" src=\"https://frame.example.invalid/\" style=\"position:absolute;left:400px;top:0;width:50px;height:50px\"></iframe>";
 			return HtmlPage.Build(body,"Smoke test","margin:0;font-family:sans-serif");
@@ -447,8 +447,7 @@ namespace LibWebTests {
 			Assert.IsTrue(results.ListFrames.Any(x => x.StartsWith("https://frame.example.invalid")),"The frame asked to load. "+details);
 			//The clicks.
 			Assert.AreEqual(2,results.CountLinksBeforeRefresh,"Each click raised LinkClicked once. "+details);
-			Assert.AreEqual(EnumWikiLink.WikiPage,FormWiki.ParseLink(results.ListLinks[0].Uri,out string target),details);
-			Assert.AreEqual("Test Page",target);
+			Assert.AreEqual("own:Test%20Page",results.ListLinks[0].Uri,details);
 			Assert.AreEqual(results.DocumentUri,results.ListLinks[0].UriDocument);
 			Assert.IsFalse(results.ListLinks[0].IsNewWindow);
 			Assert.AreEqual("https://example.invalid/page",results.ListLinks[1].GetSystemBrowserUrl(),details);
@@ -562,7 +561,7 @@ namespace LibWebTests {
 				await NavigateAndWait(odWebView2,htmlShare,GetPageFiles());
 				results.DictWidthsShare=await ReadImageWidths(odWebView2,new[] { "own","share" });
 			}
-			//The office's own page (a wiki page, a sent email): the allowed folder and the web too.
+			//The office's own page (a sent email): the allowed folder and the web too.
 			listRequests=results.ListRequestsTrusted;
 			await NavigateAndWait(odWebView2,html,GetPageFiles(),isRemoteContentAllowed:true,listFoldersAllowed:new List<string> { folderAllowed });
 			results.DictWidthsTrusted=await ReadImageWidths(odWebView2,_arrayResourceImageIds);

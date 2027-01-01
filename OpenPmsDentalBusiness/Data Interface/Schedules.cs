@@ -304,7 +304,7 @@ namespace OpenPmsDentalBusiness{
 				logText+=Lans.g("Schedule","Blockouts")+" ";
 			}
 			else if(scheduleBlockout.SchedType==ScheduleType.WebSchedASAP) {
-				logText+=Lans.g("Schedule","Blockout of type Web Schedule ASAP Blockout ");
+				logText+=Lans.g("Schedule","Blockout of type Online Scheduling ASAP Blockout ");
 			}
 			else {
 				logText+=Lans.g("Schedule","Blockout of type")+" "+Defs.GetName(DefCat.BlockoutTypes,scheduleBlockout.BlockoutType)+" ";

@@ -7,6 +7,19 @@ using System.Linq;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>A sign-in for the statement service as it goes with a save, when the service's address is changed.</summary>
+	public sealed class EbillSignIn {
+		public long EbillNum { get; }
+		public string UserName { get; }
+		public string Password { get; }
+
+		public EbillSignIn(long ebillNum,string userName,string password) {
+			EbillNum=ebillNum;
+			UserName=userName;
+			Password=password;
+		}
+	}
+
 	public sealed class EbillSignIns {
 		private readonly HashSet<long> _hashSetKept;
 		///<summary>By the window's row; a blank name and password take the kept ones away.</summary>
@@ -47,6 +60,16 @@ namespace OpenPmsDentalBusiness {
 			else {
 				_dictToSend.Remove(ebill);
 			}
+		}
+
+		///<summary>The kept sign-ins that nobody typed or removed in this window: with another address of the service, each is typed again.</summary>
+		public List<Ebill> GetNotTyped(IEnumerable<Ebill> enumerableEbills) {
+			return enumerableEbills.Where(x => IsKept(x) && !_dictToSend.ContainsKey(x)).ToList();
+		}
+
+		///<summary>Those typed for rows that have one stored, for a save that changes the service's address.</summary>
+		public List<EbillSignIn> GetTypedOfKept() {
+			return _dictToSend.Where(x => IsKept(x.Key) && !IsRemoved(x.Key)).Select(x => new EbillSignIn(x.Key.EbillNum,x.Value.userName,x.Value.password)).ToList();
 		}
 
 		///<summary>After the rows are saved, so that a new one has its number. Throws ApiException; what was sent isn't sent again by the next try.</summary>

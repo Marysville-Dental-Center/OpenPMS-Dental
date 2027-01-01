@@ -26,11 +26,16 @@ namespace OpenPmsDental {
 		private bool _isRequiredSkipped;
 		private bool _isDeletedAsRead;
 		private bool _isToKiosk;
+		///<summary>It was stored and signed when the window opened, so only Unlock lets its answers be changed.</summary>
+		private bool _isSignedAtOpen;
+		///<summary>Somebody pressed Unlock in this window. That the panel is enabled says less: a window that did not open to its end is not locked either.</summary>
+		private bool _isUnlockPressed;
 
 		private void OpenRouted() {
 			_sheetWindowSave=ImagesCalls.IsOn() && !IsStatement && SheetCur.SheetType!=SheetTypeEnum.PaymentPlan ? new SheetWindowSave(SheetCur) : null;
 			_apiSigners=SignerL.Open(this);
 			_isDeletedAsRead=SheetCur.IsDeleted;
+			_isSignedAtOpen=!SheetCur.IsNew && IsSignedAsLoaded();
 		}
 
 		///<summary>The number under which the signer of a box is kept: its place among the boxes, from 1.</summary>
@@ -64,7 +69,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool TryToSaveRouted() {
-			SheetSaveOptions sheetSaveOptions=new SheetSaveOptions { IsUnlocked=!IsLocked(),IsRequiredSkipped=_isRequiredSkipped,IsToKiosk=_isToKiosk,IsInKiosk=IsInTerminal };
+			SheetSaveOptions sheetSaveOptions=new SheetSaveOptions { IsUnlocked=!IsLocked() && (!_isSignedAtOpen || _isUnlockPressed),IsLocked=IsLocked(),IsRequiredSkipped=_isRequiredSkipped,IsToKiosk=_isToKiosk,IsInKiosk=IsInTerminal };
 			List<FormBoxSave> listFormBoxSaves=panelMain.Controls.OfType<SignatureBoxWrapper>().Where(x => x.Tag is SheetField).Select(GetBoxSave).ToList();
 			List<SheetField> listSheetFieldsShown=SheetCur.SheetFields;
 			try {
@@ -92,11 +97,17 @@ namespace OpenPmsDental {
 			return formBoxSave;
 		}
 
-		///<summary>The window shows the sheet as it is stored now, with new field objects.</summary>
+		///<summary>The window shows the sheet as it is stored now, with new field objects. The boxes too: an older note left in one would be this window's change at its next save.</summary>
 		private void ShowSavedSheet() {
 			_patNumOld=SheetCur.PatNum;
 			DidChangeSheet=true;
+			textDateTime.Text=SheetCur.DateTimeSheet.ToShortDateString()+" "+SheetCur.DateTimeSheet.ToShortTimeString();
+			textDescription.Text=SheetCur.Description;
+			textNote.Text=SheetCur.InternalNote;
 			textShowInTerminal.Text=SheetCur.ShowInTerminal>0 ? SheetCur.ShowInTerminal.ToString() : "";
+			if(textDateSubmitted!=null) {
+				textDateSubmitted.Text=FormSubmittedDates.ToDisplay(SheetCur.DateTimeSubmitted);
+			}
 			LoadImages();
 			LayoutFields();
 		}

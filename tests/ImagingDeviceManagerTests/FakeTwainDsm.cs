@@ -25,6 +25,21 @@ namespace ImagingDeviceManager.Tests {
 		///Generic-source behaviour: the contract 1.1 profile (FakeHelperSource) honours it too, but its contract says only that such an
 		///image stays undelivered (section 10.3); the contract's own read failure, which ends the batch, is FakeHelperSource.FailReadAtImage.</summary>
 		public ushort FailCondition;
+		///<summary>A memory transfer of this page says it is done after this many rows, although DAT_IMAGEINFO announced Height. -1: all rows come.</summary>
+		public int RowsSent=-1;
+		///<summary>After RowsSent rows a memory transfer of this page does not say that it is done: the next call fails with this condition code. 0: no.</summary>
+		public ushort BreakOffCondition;
+		///<summary>As BreakOffCondition, but the next call returns TWRC_CANCEL.</summary>
+		public bool IsBrokenOffByCancel;
+		public bool IsBrokenOff => BreakOffCondition!=0 || IsBrokenOffByCancel;
+		///<summary>The last strip of a memory transfer of this page claims this many rows that were not written: BytesWritten leaves them out, and the
+		///application's buffer still holds there what it held before.</summary>
+		public int RowsNotWritten;
+		///<summary>The handle a native transfer of this page hands over is this many bytes shorter than its header says.</summary>
+		public int NativeBytesMissing;
+		///<summary>The size DAT_IMAGEINFO announces instead of the page's own. 0: its own.</summary>
+		public int WidthAnnounced;
+		public int HeightAnnounced;
 		///<summary>The transfer of this page returns TWRC_CANCEL.</summary>
 		public bool IsCancelled;
 		///<summary>The contract 1.1 profile: the image's 16-bit original (CreateGray16), delivered instead of this 8-bit page when ICAP_BITDEPTH
@@ -655,8 +670,8 @@ namespace ImagingDeviceManager.Tests {
 			TW_IMAGEINFO imageInfo=new TW_IMAGEINFO();
 			imageInfo.XResolution=TW_FIX32.FromDouble(page.Dpi);
 			imageInfo.YResolution=TW_FIX32.FromDouble(page.Dpi);
-			imageInfo.ImageWidth=page.Width;
-			imageInfo.ImageLength=IsImageLengthUnknown ? -1 : page.Height;
+			imageInfo.ImageWidth=page.WidthAnnounced!=0 ? page.WidthAnnounced : page.Width;
+			imageInfo.ImageLength=IsImageLengthUnknown ? -1 : page.HeightAnnounced!=0 ? page.HeightAnnounced : page.Height;
 			imageInfo.SamplesPerPixel=(short)(page.PixelType==Tw.TWPT_RGB ? 3 : 1);
 			imageInfo.BitsPerSample=new short[8];
 			imageInfo.BitsPerSample[0]=(short)(page.BitsPerPixel/imageInfo.SamplesPerPixel);
@@ -679,9 +694,9 @@ namespace ImagingDeviceManager.Tests {
 				SourceState=7;
 				return Tw.TWRC_CANCEL;
 			}
-			IntPtr hDib=SourceAllocate(page.NativeDib.Length);
+			IntPtr hDib=SourceAllocate(page.NativeDib.Length-page.NativeBytesMissing);
 			IntPtr pDib=NativeMethods.GlobalLock(hDib);
-			Marshal.Copy(page.NativeDib,0,pDib,page.NativeDib.Length);
+			Marshal.Copy(page.NativeDib,0,pDib,page.NativeDib.Length-page.NativeBytesMissing);
 			NativeMethods.GlobalUnlock(hDib);
 			Marshal.WriteIntPtr(data,hDib);
 			ListLog.Add("NATIVEXFER");
@@ -701,12 +716,16 @@ namespace ImagingDeviceManager.Tests {
 				SourceState=7;
 				return Tw.TWRC_CANCEL;
 			}
+			if(page.IsBrokenOff && _rowCursor>=page.RowsSent) {
+				return page.IsBrokenOffByCancel ? Tw.TWRC_CANCEL : Fail(page.BreakOffCondition);
+			}
 			ActionOnMemoryStrip?.Invoke(_rowCursor);
 			TW_IMAGEMEMXFER xfer=(TW_IMAGEMEMXFER)Marshal.PtrToStructure(data,typeof(TW_IMAGEMEMXFER));
 			int rowBytes=page.TwainRows[0].Length;
 			int bytesPerRow=(rowBytes+3)&~3;//Padded rows, to check that BytesPerRow is honored.
 			int rowsFit=(int)(xfer.Memory.Length/(uint)bytesPerRow);
-			int rows=Math.Min(Math.Min(rowsFit,MaxRowsPerStrip),page.Height-_rowCursor);
+			int heightSent=page.RowsSent<0 ? page.Height : page.RowsSent;
+			int rows=Math.Min(Math.Min(rowsFit,MaxRowsPerStrip),heightSent-_rowCursor);
 			if(rows<=0) {
 				return Fail(Tw.TWCC_LOWMEMORY);
 			}
@@ -714,19 +733,20 @@ namespace ImagingDeviceManager.Tests {
 			for(int r=0;r<rows;r++) {
 				Buffer.BlockCopy(page.TwainRows[_rowCursor+r],0,strip,r*bytesPerRow,rowBytes);
 			}
-			Marshal.Copy(strip,0,xfer.Memory.TheMem,strip.Length);
+			int sizeWritten=strip.Length-(_rowCursor+rows>=heightSent ? page.RowsNotWritten*bytesPerRow : 0);
+			Marshal.Copy(strip,0,xfer.Memory.TheMem,sizeWritten);
 			xfer.Compression=Tw.TWCP_NONE;
 			xfer.BytesPerRow=(uint)bytesPerRow;
 			xfer.Columns=(uint)page.Width;
 			xfer.Rows=(uint)rows;
 			xfer.XOffset=0;
 			xfer.YOffset=(uint)_rowCursor;
-			xfer.BytesWritten=(uint)strip.Length;
+			xfer.BytesWritten=(uint)sizeWritten;
 			Marshal.StructureToPtr(xfer,data,false);
 			_rowCursor+=rows;
 			ListLog.Add("MEMXFER");
 			SourceState=7;
-			return _rowCursor>=page.Height ? Tw.TWRC_XFERDONE : Tw.TWRC_SUCCESS;
+			return _rowCursor>=heightSent && !page.IsBrokenOff ? Tw.TWRC_XFERDONE : Tw.TWRC_SUCCESS;
 		}
 
 		private ushort PendingXfers(ushort msg,IntPtr data) {

@@ -1,7 +1,9 @@
 # READS-ASOF: what is on the screen while the API is away
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 "What you see is as of 10:42 AM" in the line across the main window, and the other rows of [api-reads.md, section 6](../specs/api-reads.md#6-when-the-api-is-away), each compared with what is built. The design of the mark is [6.1](../specs/api-reads.md#61-what-you-see-is-as-of-1042-am) there.
-Everything is switched off: no area is read through the API in this build (`ApiRouting.AreasReadInThisBuild`), so the main window makes no watch, asks no module and has no line.
+When this was built, no area was read through the API yet (`ApiRouting.AreasReadInThisBuild`), so the main window made no watch, asked no module and had no line.
 
 ## Where it is
 
@@ -12,6 +14,8 @@ Everything is switched off: no area is read through the API in this build (`ApiR
 | `ApiScreen`, `ApiPagedScreen`, `AppointmentPeriodScreen` | hand it on, while something of the question is shown |
 | `ControlAppt`, `ControlFamily`, `ControlAccount`, `ControlTreat`, `ControlChart`, `ControlImages`, `ControlManage`: `ShownAsOf` | one line each; null while the module is read from the database |
 | `ApiStreamWatch.GetNotice` | the words, and which of several modules counts |
+| `ApiFreshness`, `ApiShownAsOf.IsOwnSaveMissing`; `ApiSaveScope.NoteSaved` | a save of this computer that is not on the screen: the line says at once when the reading failed, and after two seconds when it takes longer, that the change is stored and must not be made again. A window beside its module (a payment, a claim, a procedure) tells the module as it closes, which then asks at once and does not wait for the event. After a window that does not say whether it saved (Cancel in Edit Claim, a lab case, the perio chart) the module asks too, and the line says nothing of a save |
+| `ApiScreenRefresh.ShownAsOf`, `TellAsOf` | whoever is given "unanswered" can show it, also when the line is drawn for another reason, such as the stream that is back: its end is then told, so the line goes with the answer |
 | `FormOpenDentalEvents.cs` | asks the modules that somebody sees, also when another module is shown |
 | Tests | `ShownAsOfTests` (without a window), `AccountModuleWindowTests`, `ImagesModuleTests`, `AppointmentsModuleTests`; `NoticeLineTests` for the line's place and size, and its pictures at 100% and 150% with `OPMS_NOTICELINE_GALLERY` |
 

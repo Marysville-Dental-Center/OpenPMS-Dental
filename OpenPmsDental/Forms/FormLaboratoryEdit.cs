@@ -19,6 +19,7 @@ namespace OpenPmsDental{
 		///<summary>As it was loaded, for the OpenPMS API.</summary>
 		private Laboratory _laboratoryOld;
 		private List<LabTurnaround> _listLabTurnarounds;
+		private List<LabTurnaround> _listLabTurnaroundsOld;
 		private List<SheetDef> _listSheetDefs;
 
 		///<summary></summary>
@@ -45,6 +46,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormLaboratoryEdit_Load(object sender, System.EventArgs e) {
+			//Stopped half-way, there was no list of turnaround times, and Save ended the program.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textDescription.Text=LaboratoryCur.Description;
 			textPhone.Text=LaboratoryCur.Phone;
 			textWirelessPhone.Text=LaboratoryCur.WirelessPhone;
@@ -56,6 +64,7 @@ namespace OpenPmsDental{
 			textNotes.Text=LaboratoryCur.Notes;
 			_laboratoryOld=LaboratoryCur.Copy();
 			_listLabTurnarounds=LabTurnarounds.GetForLab(LaboratoryCur.LaboratoryNum);
+			_listLabTurnaroundsOld=_listLabTurnarounds.ConvertAll(x => x.Copy());
 			comboSlip.Items.Add(Lan.g(this,"Default"));
 			comboSlip.SelectedIndex=0;
 			_listSheetDefs=SheetDefs.GetCustomForType(SheetTypeEnum.LabSlip);
@@ -166,7 +175,7 @@ namespace OpenPmsDental{
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with its turnaround times
 				bool isSaved=AppointmentL.TrySave(this,() => {
 					AppointmentCalls.IsRouted();//throws when the API cannot be used
-					LabSaves.SaveLaboratory(LaboratoryCur,IsNew ? null : _laboratoryOld,_listLabTurnarounds);
+					LabSaves.SaveLaboratory(LaboratoryCur,IsNew ? null : _laboratoryOld,_listLabTurnarounds,IsNew ? null : _listLabTurnaroundsOld);
 				});
 				if(isSaved) {
 					DialogResult=DialogResult.OK;

@@ -53,9 +53,21 @@ namespace OpenPmsDentalDbSettings {
 		public string ApiAddress;
 		///<summary>/apioff: remove the OpenPMS API's address (with /silent), or open the window with none.</summary>
 		public bool IsApiOff;
+		///<summary>NO-DB-PAGES: /removedatabase: takes the old database connection out of the settings and keeps the certificates. Every other save of the certificates does so too.</summary>
+		public bool IsDatabaseRemoved;
 
-		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log","apiaddress" };
-		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?","apioff" };
+		///<summary>PUBLIC-INSTALL (docs/specs/public-install.md, section 3): /connect: connects this computer with the server of a workstations' folder (ConnectRun): everything is asked first, and nothing is changed
+		///unless the server is right.</summary>
+		public bool IsConnect;
+		///<summary>/connectother: the same, also when this computer is connected with the server of another authority.</summary>
+		public bool IsConnectOther;
+		///<summary>PUBLIC-INSTALL (docs/specs/public-install.md, section 1): /replaces=: a program folder. The tool only looks whether its own version may take the place of the program there (ReplaceCheck).</summary>
+		public string FolderReplaced;
+		///<summary>/level=: with /replaces=: what the practice's database must have been brought to, ten digits.</summary>
+		public string LevelNeeded;
+
+		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log","apiaddress","replaces","level" };
+		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?","apioff","removedatabase","connect","connectother" };
 		///<summary>Names that would put a secret on the command line. Refused, and their values are never repeated.</summary>
 		private static readonly string[] _arraySecretSwitches={ "password","pass","pwd","dbpassword","dbpass","pfxpassword","pfxpass","secret" };
 
@@ -66,26 +78,33 @@ namespace OpenPmsDentalDbSettings {
 		public bool HasChanges {
 			get {
 				return Server!=null || Database!=null || User!=null || CaFile!=null || IsCaGroupPolicy || PfxFile!=null || Thumbprint!=null
-					|| Auth!=DbSettingsAuth.Unchanged;
+					|| Auth!=DbSettingsAuth.Unchanged || IsDatabaseRemoved;
 			}
+		}
+
+		///<summary>NO-DB-PAGES: why the tool does nothing with these switches: one of them is for the connection to the database, which a computer no longer has. "" for none.</summary>
+		public string GetDatabaseSwitchProblem() {
+			string name=Server!=null ? "server" : Database!=null ? "database" : User!=null ? "user" : Auth==DbSettingsAuth.Password ? "auth" : "";
+			return name=="" ? "" : "The switch /"+name+"= is no longer used: the program works through the OpenPMS API and has no connection to the database. Give the API's address (/apiaddress=), the office CA (/ca=) "
+				+"and this computer's certificate (/pfx= or /thumbprint=).";
 		}
 
 		///<summary>The usage text the tool shows for /help.</summary>
 		public static string Usage() {
 			return "OpenPmsDentalDbSettings.exe [switches]\r\n"
 				+"Without /silent the window opens, filled from FreeDentalConfig.xml and the switches.\r\n\r\n"
-				+"/server=<host[:port]>  /database=<name>  /user=<name>\r\n"
+				+"/apiaddress=<host[:port]>  the OpenPMS API's address  /apioff  removes it (with /silent alone)\r\n"
 				+"/ca=<office CA certificate file>  or  /ca=grouppolicy (the root certificates Group Policy gives this computer)\r\n"
 				+"/pfx=<client certificate .pfx to import>  or  /thumbprint=<certificate in LocalMachine\\My>\r\n"
-				+"/auth=certificate|password\r\n"
-				+"/secretsfile=<file with PfxPassword=... and DbPassword=... lines; the caller deletes it>\r\n"
-				+"/prompt  ask for missing secrets\r\n"
-				+"/silent  no window; /test  test the connection after saving (with /silent)\r\n"
-				+"/check  only check the current settings against the rule (exit code 0 or 5)\r\n"
-				+"/log=<file>  append the result\r\n"
-				+"/apiaddress=<host[:port]>  the OpenPMS API's address: saved alone with /silent (and /log), or shown in the window  /apioff  none\r\n"
-				+"    with /silent and /test: saved only when the server answers there and its certificate fits (exit code 4 otherwise)\r\n\r\n"
-				+"Exit codes: 0 done, 1 bad switches, 2 invalid value, 3 writing failed, 4 connection test failed, 5 refused by the rule, 6 cancelled.";
+				+"/secretsfile=<file with a PfxPassword=... line; the caller deletes it>\r\n"
+				+"/prompt  ask for the certificate file's password\r\n"
+				+"/removedatabase  take the database connection of a version before out of the settings, which every save of a certificate does too\r\n"
+				+"/silent  no window; /test  with /silent: the address is saved only when the server answers there and its certificate fits (exit code 4 otherwise)\r\n"
+				+"/check  only check whether the address, the certificate and the office CA are there (exit code 0 or 5)\r\n"
+				+"/connect  with /silent /apiaddress= /ca= /pfx= /secretsfile=: ask the server first, and change nothing unless it is right; /connectother  also when this computer is connected with another practice's server\r\n"
+				+"/replaces=<program folder> /level=<database step>  only look whether this version may take the place of the program there (exit code 0 or 7)\r\n"
+				+"/log=<file>  append the result\r\n\r\n"
+				+"Exit codes: 0 done, 1 bad switches, 2 invalid value, 3 writing failed, 4 connection test failed, 5 refused by the rule, 6 cancelled, 7 may not replace, 8 done, but read the message, 9 connected with another server.";
 		}
 
 		///<summary>Parses the switches. Throws DbSettingsException (exit code 1) for an unknown, repeated or secret switch, a bad value or a bad
@@ -158,6 +177,16 @@ namespace OpenPmsDentalDbSettings {
 				case "apioff":
 					dbSettingsArgs.IsApiOff=true;
 					break;
+				case "removedatabase":
+					dbSettingsArgs.IsDatabaseRemoved=true;
+					break;
+				case "connectother":
+					dbSettingsArgs.IsConnectOther=true;
+					dbSettingsArgs.IsConnect=true;
+					break;
+				case "connect":
+					dbSettingsArgs.IsConnect=true;
+					break;
 				default://help, ?
 					dbSettingsArgs.IsHelp=true;
 					break;
@@ -215,6 +244,15 @@ namespace OpenPmsDentalDbSettings {
 				case "log":
 					dbSettingsArgs.LogFile=value;
 					break;
+				case "replaces":
+					dbSettingsArgs.FolderReplaced=value;
+					break;
+				case "level":
+					if(value.Length!=10 || value.Any(x => x<'0' || x>'9')) {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/level must be ten digits.");
+					}
+					dbSettingsArgs.LevelNeeded=value;
+					break;
 				case "apiaddress":
 					string problem=ApiConnectionConfig.GetAddressProblem(value,out _,out _);
 					if(problem!="") {
@@ -226,6 +264,19 @@ namespace OpenPmsDentalDbSettings {
 		}
 
 		private static void CheckCombination(DbSettingsArgs dbSettingsArgs) {
+			if(dbSettingsArgs.IsConnect && (!dbSettingsArgs.IsSilent || dbSettingsArgs.ApiAddress==null || dbSettingsArgs.CaFile==null || dbSettingsArgs.PfxFile==null || dbSettingsArgs.SecretsFile==null || dbSettingsArgs.IsPrompt
+				|| dbSettingsArgs.IsTest || dbSettingsArgs.IsCheck || dbSettingsArgs.IsDatabaseRemoved || dbSettingsArgs.Thumbprint!=null || dbSettingsArgs.FolderReplaced!=null))
+			{
+				throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/connect and /connectother go with /silent, /apiaddress=, a file in /ca=, /pfx= and /secretsfile=, and with /log only.");
+			}
+			if(dbSettingsArgs.FolderReplaced!=null || dbSettingsArgs.LevelNeeded!=null) {
+				if(dbSettingsArgs.FolderReplaced==null || dbSettingsArgs.LevelNeeded==null || dbSettingsArgs.IsSilent || dbSettingsArgs.IsTest || dbSettingsArgs.IsCheck || dbSettingsArgs.IsApiOff || dbSettingsArgs.IsDatabaseRemoved
+					|| (dbSettingsArgs.PfxFile!=null && dbSettingsArgs.Thumbprint!=null) || dbSettingsArgs.GetDatabaseSwitchProblem()!="")
+				{
+					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/replaces= and /level= go together, and with /apiaddress=, /ca=, /pfx= or /thumbprint=, /secretsfile=, /prompt and /log only.");
+				}
+				return;
+			}
 			//API-0: the OpenPMS API's address is saved on its own, silently. API-0b (docs/specs/openpms-api-mode.md, section 3.9): with /log too (only
 			//setup and administrators start the tool, which needs administrator rights; the program no longer starts it), and without /silent it fills
 			//the window's OpenPMS API section, beside the database switches.
@@ -237,11 +288,15 @@ namespace OpenPmsDentalDbSettings {
 					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/check changes nothing and takes only /log.");
 				}
 				if(dbSettingsArgs.IsSilent) {
-					if(dbSettingsArgs.HasChanges || dbSettingsArgs.IsPrompt || (dbSettingsArgs.IsTest && dbSettingsArgs.IsApiOff) || dbSettingsArgs.SecretsFile!=null) {
-						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apiaddress= and /apioff go alone (and with /log; /apiaddress= with /test too): save "
-							+"the database settings in a run of their own.");
+					bool hasSecrets=dbSettingsArgs.IsPrompt || dbSettingsArgs.SecretsFile!=null;
+					if(dbSettingsArgs.IsApiOff && (dbSettingsArgs.HasChanges || hasSecrets || dbSettingsArgs.IsTest)) {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apioff goes alone (and with /log).");
 					}
-					return;
+					//NO-DB-PAGES: the certificates and the address in one run. The secrets are the .pfx's.
+					if(dbSettingsArgs.Server!=null || dbSettingsArgs.Database!=null || dbSettingsArgs.User!=null || dbSettingsArgs.Auth==DbSettingsAuth.Password || (hasSecrets && dbSettingsArgs.PfxFile==null)) {
+						throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"With /silent, /apiaddress= goes with /ca=, /pfx= or /thumbprint=, /removedatabase, /test and /log; /secretsfile= and /prompt only with "
+							+"/pfx=.");
+					}
 				}
 			}
 			if(dbSettingsArgs.PfxFile!=null && dbSettingsArgs.Thumbprint!=null) {

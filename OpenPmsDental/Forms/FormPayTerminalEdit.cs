@@ -11,6 +11,8 @@ namespace OpenPmsDental {
 	public partial class FormPayTerminalEdit:FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private PayTerminal _payTerminalCur;
+		///<summary>As the window read it, for its save.</summary>
+		private PayTerminal _payTerminalOld;
 		private bool _isNew;
 		///<summary>For a new terminal: the clinic to preselect, or -1 for the picker's default.</summary>
 		private long _clinicNumNew=-1;
@@ -35,6 +37,7 @@ namespace OpenPmsDental {
 			}
 		}
 		private void FormPayTerminalEdit_Load(object sender,EventArgs e) {
+			_payTerminalOld=SetupListsL.Copy(_payTerminalCur);
 			if(!_isNew) {
 				comboClinic.SelectClinicOfRow(_payTerminalCur.ClinicNum);
 				textName.Text=_payTerminalCur.Name;
@@ -74,7 +77,7 @@ namespace OpenPmsDental {
 					PayTerminals.Insert(_payTerminalCur);
 				}
 				else {
-					PayTerminals.Update(_payTerminalCur);
+					ChangedElsewhereL.Save(this,() => PayTerminals.Update(_payTerminalCur,_payTerminalOld));
 				}
 			})) {
 				return;

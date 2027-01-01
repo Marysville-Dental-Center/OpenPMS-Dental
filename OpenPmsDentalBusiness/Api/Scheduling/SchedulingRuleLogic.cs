@@ -333,12 +333,6 @@ namespace OpenPmsDentalBusiness.Api.Scheduling {
 		};
 		private static readonly string[] _arrayTaskListKinds={ "NewPatientBooked","Booked","BookedFromLink","Cancelled","WaitlistJoined","BookedFromRelease" };
 
-		///<summary>Setup > Appointments > Online Scheduling: shown whenever this computer has an OpenPMS API address (U8); the window says why when the
-		///API does not serve the rule sets.</summary>
-		public static bool IsMenuShown(bool hasAddress) {
-			return hasAddress;
-		}
-
 		#region Times
 		///<summary>A duration typed as h:mm ("0:30", "24:00", "100:00"), 0 to 999:59.</summary>
 		public static bool TryParseDuration(string? text,out TimeSpan timeSpan) {

@@ -162,9 +162,9 @@ project's certificate (C7, C11).
 
 ### 3.6 C11, metadata: met after work
 
-Measured on a local build of `main` on 2026-12-13 (the release version raised to 0.5.3 on 2026-12-21) (the attributes come from the source, so a Release build has the same). Every shipped
+Measured on a local build of `main` on 2026-12-13 (the release version raised to 1.0.4 on 2027-01-01) (the attributes come from the source, so a Release build has the same). Every shipped
 .NET project links [SharedAssemblyInfo.cs](../../SharedAssemblyInfo.cs) (`AssemblyProduct("Open PMS - Dental")`,
-`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("0.5.3")`, the release version since 2026-12-21), which
+`AssemblyCompany("Open PMS - Dental contributors")`, `AssemblyInformationalVersion("1.0.4")`, the release version since 2027-01-01), which
 becomes the Win32 product name and product version; `installer/OpenPmsDental.iss` and `Direct2dWrapper`'s resource script carry the same
 by hand. The two rows in bold were fixed by CODESIGN-0 (2026-12-13, Q7).
 
@@ -174,7 +174,7 @@ by hand. The two rows in bold were fixed by CODESIGN-0 (2026-12-13, Q7).
 | `OpenPmsDentalGraph.dll` (16.1.1.0), `SparksToothChart.dll` (4.7.1.0), `ODR.dll` (4.6.1.0), `ServiceManager.exe`/`.dll` (15.4.1.0), `UpdateFileCopier.exe`/`.dll` (13.1.0.0), `OpenPmsDentalStorage.dll`, `PasswordVaultWrapper.dll`, `WpfControlsOD.dll`, `Helper32\OpenPmsDentalHelper32.exe`/`.dll` (1.0.0.0) | Open PMS - Dental | 0.5.1 | as shown | none: SignPath restricts the product name and product version, not the file version |
 | `opms_sip.dll` | Open PMS - Dental | was **1.0.0.0** | 1.0.0.0 | done: **the release version**, from `SharedAssemblyInfo.cs` when CMake configures the shim (`native/softphone/CMakeLists.txt`) |
 | `OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll` | was **(none)** | was **24.3.63.0** | 24.3.63.0 | done: **product name, company, copyright and release version**, the attributes of `SharedAssemblyInfo.cs` added to the generator's `SgenAssemblyInfo.cs` (`Directory.Build.targets`, `ODSerializerProductInfo`) |
-| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 0.5.3 (text), 0.5.3.0 (binary) | 0.5.3.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
+| `OpenPmsDental-<version>-Setup.exe` | Open PMS - Dental | 1.0.4 (text), 1.0.4.0 (binary) | 1.0.0.0 | none, if SignPath reads the text version; else the binary one becomes the restriction's value (checked with the test certificate, CODESIGN-3) |
 | `RdlEngine.dll`, `RdlViewer.dll` | RDL Project | 2.9.3.0 | 2.9.3.0 | none: upstream, not signed (Q6) |
 
 Pinned since CODESIGN-0: `ReleaseFilesTests.BuiltOwnFiles_NameTheProductAndTheReleaseVersion` checks that every own `.exe` and `.dll` of
@@ -422,7 +422,8 @@ SignPath Foundation's (its subject and the certificate's key, fixed in the updat
 The statement says the program sends nothing to anyone the practice did not choose. Checked against:
 
 - **No vendor server of its own:** Open Dental's HQ services are stand-ins that never connect (`NoHqTests`), and no code names Open Dental's
-  hosts (`tools/Test-NoHqHosts.ps1`). Crash reports are files on the computer (`%LOCALAPPDATA%\OpenPMS-Dental\CrashReports`).
+  hosts (`tools/Test-NoHqHosts.ps1`). Crash reports are files on the computer (`%LOCALAPPDATA%\OpenPMS-Dental\CrashReports`),
+  with a copy in a folder of the practice when it names one ([crash-report-folder.md](crash-report-folder.md)).
 - **The practice's own systems:** the database server, the update server (a computer of the practice), the OpenPMS API (the practice's
   own server, only when an address is set), the Middle Tier and the softphone's phone system are the practice's.
 - **Integrations off until turned on:** every vendor link (clearinghouses, eRx, card processors, e-mail providers, payer and vendor

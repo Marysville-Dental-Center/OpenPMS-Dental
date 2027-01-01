@@ -1,5 +1,5 @@
 // READS-ORTHO, part 2 (docs/port-notes/READS-ORTHO.md): what Edit Ortho Case shows of a stored case, from one answer (getOrthoCaseEdit) in place of up to ten questions to the database: the case, its schedule, its
-// procedures by the way they are attached, and the number of its payment plan. Off in this build (ApiRouting.AreasReadInThisBuild).
+// procedures by the way they are attached, and the number of its payment plan. By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

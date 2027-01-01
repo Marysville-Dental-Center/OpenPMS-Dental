@@ -285,7 +285,7 @@ namespace OpenPmsDental {
 			if(isHtml) {
 				HtmlText=_emailMessage.BodyText;
 				if(_emailMessage.HtmlType==EmailType.Html) {//OD Markup, not true Html
-					HtmlText=MarkupEdit.TranslateToXhtml(_emailMessage.BodyText,false,false,true);
+					HtmlText=MarkupEdit.TranslateToXhtml(_emailMessage.BodyText);
 				}
 				InitializeHtmlEmail(true);//web browser needs to be set and made visible to show the translated text.
 			}
@@ -323,7 +323,7 @@ namespace OpenPmsDental {
 					webViewEmail.NavigateToHtml(HtmlText);
 				}
 				else {
-					webViewEmail.NavigateToHtml(HtmlText,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders(isEmail:true));
+					webViewEmail.NavigateToHtml(HtmlText,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders());
 				}
 				webViewEmail.BringToFront();
 			}
@@ -342,7 +342,7 @@ namespace OpenPmsDental {
 						HtmlText=textBodyText.Text;
 					}
 					else {
-						HtmlText=MarkupEdit.TranslateToXhtml(textBodyText.Text,false,false,true);//do not aggregate for RAW HTML
+						HtmlText=MarkupEdit.TranslateToXhtml(textBodyText.Text);//do not aggregate for RAW HTML
 					}
 					_hasMessageTextChanged=false;
 				}
@@ -822,7 +822,7 @@ namespace OpenPmsDental {
 				//computer's share.
 				List<string> listFoldersAllowed=null;
 				if(!IsReceived()) {
-					listFoldersAllowed=MarkupEdit.GetImageFolders(isEmail:true);
+					listFoldersAllowed=MarkupEdit.GetImageFolders();
 				}
 				webViewEmail.NavigateToHtml(html,isRemoteContentAllowed:true,listFoldersAllowed:listFoldersAllowed,dictFiles:dictFiles);
 				butShowImages.Visible=false;

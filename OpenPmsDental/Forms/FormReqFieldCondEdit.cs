@@ -59,7 +59,7 @@ namespace OpenPmsDental {
 				AddListConditionType(RequiredFieldName.DischargeDate);
 			}
 			AddListConditionType(RequiredFieldName.Gender);
-			if(PrefC.GetString(PrefName.LanguagesUsedByPatients)!="") {
+			if(PrefC.GetString(PrefName.LanguagesUsedByPatients)!="" || (!IsNew && RequiredFieldName_==RequiredFieldName.Language)) {//one that is stored is shown also when no language is used any more
 				AddListConditionType(RequiredFieldName.Language);
 			}
 			if(!PrefC.GetBool(PrefName.EasyHideMedicaid)) {
@@ -202,6 +202,14 @@ namespace OpenPmsDental {
 						}
 						else {
 							listConditionValues.Items.Add(cultureInfo.DisplayName);
+						}
+					}
+					if(RequiredFieldName_==RequiredFieldName.Language) {//The condition keeps a language that the practice's list doesn't have any more.
+						for(int i=0;i<ListRequiredFieldConditions.Count;i++) {
+							string language=ListRequiredFieldConditions[i].ConditionValue;
+							if(!Enumerable.Range(0,listConditionValues.Items.Count).Any(x => listConditionValues.Items.GetTextShowingAt(x)==language)) {
+								listConditionValues.Items.Add(language);
+							}
 						}
 					}
 					ListValuesSetIndices();

@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
+using SetupListCalls=OpenPmsDentalBusiness.Api.SetupLists.SetupListCalls;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	public static class PerioSaves {
@@ -17,6 +18,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public const string KindDefault="Default";
 		public const string KindCopy="Copy";
 		private const string WHAT="perio exam";
+		private const int COUNT_TRIES_MAX=3;
 
 		///<summary>A new exam of perioExam's patient, date, provider and note, with its line in the security log. perioExam gets its number and the time of its readings. saved:
 		///what the user saves, with which the save's key is kept while no answer came. Returns the readings stored, the skipped teeth not among them.</summary>
@@ -78,6 +80,27 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			PerioExam perioExam=new PerioExam { PerioExamNum=perioExamNum };
 			ClinicalCalls.Save<PerioExamWhole>(new object(),ApiOperations.SetPerioExamSkippedTeeth,new SetPerioExamSkippedTeethRequest { ToothNums=ToTeeth(listSkippedTeeth) },
 				ClinicalCalls.Path("PerioExamNum",perioExamNum),() => ClinicalCalls.ReadETag(perioExam,null,WHAT),what:WHAT);
+		}
+
+		///<summary>Adds to the exam's skipped teeth what was marked here, and takes away what was unmarked: listSkippedTeeth beside listSkippedTeethShown, those that the window showed before. What somebody else marked
+		///or unmarked since stays. Returns the skipped teeth as they are stored now. Throws ApiException.</summary>
+		public static List<int> ChangeSkipped(long perioExamNum,long patNum,List<int> listSkippedTeeth,List<int> listSkippedTeethShown) {
+			ApiOperation apiOperation=ApiOperations.SetPerioExamSkippedTeeth;
+			for(int i=1;;i++) {
+				PerioChartExamsItem perioChartExamsItem=ClinicalCalls.Read<PerioChart>(ApiOperations.GetPerioChart,ClinicalCalls.Path("PatNum",patNum)).Value!.Exams.Find(x => x.PerioExamNum==perioExamNum)
+					??throw SetupListCalls.MakeChangedElsewhere(apiOperation,WHAT);//deleted
+				List<int> listTeeth=PerioMeasures.MergeSkipped(perioChartExamsItem.SkippedTeeth,listSkippedTeeth,listSkippedTeethShown);
+				if(listTeeth.SequenceEqual(ToTeeth(perioChartExamsItem.SkippedTeeth))) {
+					return listTeeth;//somebody else did the same
+				}
+				try {
+					return ToTeeth(ClinicalCalls.Save<PerioExamWhole>(new object(),apiOperation,new SetPerioExamSkippedTeethRequest { ToothNums=listTeeth },ClinicalCalls.Path("PerioExamNum",perioExamNum),
+						() => perioChartExamsItem.ETag,what:WHAT).Value!.SkippedTeeth);
+				}
+				catch(ApiPreconditionFailedException) when(i<COUNT_TRIES_MAX) {
+					//changed between the read and the save: the same change to what is there now
+				}
+			}
 		}
 
 		///<summary>Saves what changed of the exam's date, provider and note, whatever another user changed of the others. False when nothing changed.</summary>

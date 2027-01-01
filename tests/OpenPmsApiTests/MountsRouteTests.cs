@@ -567,6 +567,9 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual("The image is shown on sheets.",Move("The image is shown on sheets."));
 			StringAssert.StartsWith(Move(""),"The images could not be moved: A sheet shows this document");
+			_kit.Api.Serve(ApiOperations.MoveImagesToPatient,call => throw new FakeSetupListsApi.Refusal(409,"on_a_sheet","A sheet shows this document",
+				x => x["references"]=new JsonArray(new JsonObject { ["kind"]="Document",["num"]=81,["text"]="document 81",["name"]="the image Bitewing, 1/5/2026" })));
+			Assert.AreEqual("The images could not be moved: A sheet shows this document: the image Bitewing, 1/5/2026",Move(""));
 		}
 		#endregion Deleted on another computer, or on a sheet
 

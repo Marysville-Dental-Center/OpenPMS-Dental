@@ -1,5 +1,5 @@
 // READS-SETUP (docs/port-notes/READS-SETUP.md, section 14): the files of maintenance through the OpenPMS API: the picture of a checklist's step and a file that is a result. This computer opens no folder of the
-// practice for them. Off in this build, where the images folder is used (MaintAttachments).
+// practice for them. With the area off, the images folder is used (MaintAttachments).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

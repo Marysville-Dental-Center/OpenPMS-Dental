@@ -1,5 +1,7 @@
 # READS-REPORTS: one form for the standard reports
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before piece RD-8 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the program's reports read, what they have in common, and one operation that answers all of them in the place of about 50.
 Nothing is switched on by this note, and no code of a report came with it.
 

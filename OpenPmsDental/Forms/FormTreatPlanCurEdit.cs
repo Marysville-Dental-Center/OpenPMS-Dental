@@ -27,6 +27,8 @@ namespace OpenPmsDental {
 		///<summary>All procedures in _listTpProcsAll with either a TreatPlanAttach with the same ProcNum
 		///or, if TreatPlanCur is the Active TP, procedures with AptNum>0 or PlannedAptNum>0.</summary>
 		private List<Procedure> _listProcedures;
+		///<summary>What was on the plan when the window opened, for the saves through the OpenPMS API.</summary>
+		private TreatPlanProcedures _treatPlanProcedures;
 		private List<Appointment> _listAppointments;
 		private long _aptNum;
 		private long _aptNumPlanned;
@@ -75,6 +77,7 @@ namespace OpenPmsDental {
 			ProcedureLogic.SortProcedures(_listProceduresAll);
 			_listProcedures=_listProceduresAll.FindAll(x => _listTreatPlanAttaches.Any(y => x.ProcNum==y.ProcNum) 
 				|| (TreatPlanCur.TPStatus==TreatPlanStatus.Active && (x.AptNum>0 || x.PlannedAptNum>0)));
+			_treatPlanProcedures=new TreatPlanProcedures(_listTreatPlanAttaches.Select(x => x.ProcNum),_listProcedures.Select(x => x.ProcNum),TreatPlans.IsUnassigned(TreatPlanCur));
 			textHeading.Text=TreatPlanCur.Heading;
 			textNote.Text=TreatPlanCur.Note;
 			FillGrids();
@@ -326,16 +329,8 @@ namespace OpenPmsDental {
 			TreatPlanCur.Note=textNote.Text;
 			TreatPlanCur.UserNumPresenter=0;
 			TreatPlanCur.TPType=(TreatPlanType)comboPlanType.SelectedIndex;
-			if(IsReadThroughApi) {
-				if(TreatPlansL.TrySave(this,Reads_Save)) {
-					DialogResult=DialogResult.OK;
-				}
-				return;
-			}
 			if(TreatPlanCalls.IsOn()) {//MA-ROUTE-TP: the plan, its procedures and Make Active in one save
-				List<Procedure> listProceduresPlannedNow=Procedures.GetProcsByStatusForPat(TreatPlanCur.PatNum,new[] { ProcStat.TP,ProcStat.TPi });
-				List<Procedure> listProceduresToSave=TreatPlanSaves.GetProceduresToSave(_listProcedures,listProceduresPlannedNow,TreatPlanCur.TPStatus==TreatPlanStatus.Active);
-				if(TreatPlansL.TrySave(this,() => TreatPlanSaves.SaveCurrent(TreatPlanCur,_treatPlanOld,_makeActive,listProceduresToSave))) {
+				if(TreatPlansL.TrySave(this,SaveRouted)) {
 					DialogResult=DialogResult.OK;
 				}
 				return;

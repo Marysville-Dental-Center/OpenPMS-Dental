@@ -29,6 +29,12 @@ namespace OpenPmsDental {
 		}
 
 		public void FormEncounters_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			this.Text+=" - "+(PatientNameLF??Patients.GetPat(_encounter.PatNum).GetNameLF());
 			textDateEnc.Text=_encounter.DateEncounter.Year<1880 ? "" : _encounter.DateEncounter.ToShortDateString();
 			_provNum=_encounter.ProvNum;

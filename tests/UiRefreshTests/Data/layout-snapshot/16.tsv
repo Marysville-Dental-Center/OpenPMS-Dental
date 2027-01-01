@@ -137,10 +137,6 @@ OpenPmsDental/Forms/FormToothChartBig.designer.cs	.			926,858
 OpenPmsDental/Forms/FormWebView.designer.cs	ToolBarMain	0,0	974,25	
 OpenPmsDental/Forms/FormWebView.designer.cs	webViewMain	8,33	958,655	
 OpenPmsDental/Forms/FormWebView.designer.cs	.			974,696
-OpenPmsDental/Forms/FormWiki.designer.cs	labelStatus	8,678	928,18	
-OpenPmsDental/Forms/FormWiki.designer.cs	ToolBarMain	0,0	944,25	
-OpenPmsDental/Forms/FormWiki.designer.cs	webViewWiki	8,33	928,641	
-OpenPmsDental/Forms/FormWiki.designer.cs	.			944,704
 OpenPmsDental/Main Modules/ControlAppt.Designer.cs	panelCalendar	841,33	227,539	
 OpenPmsDental/Main Modules/ControlAppt.Designer.cs	panelCalendarLower	0,188	227,351	
 OpenPmsDental/Main Modules/ControlAppt.Designer.cs	label1	0,238	78,30	

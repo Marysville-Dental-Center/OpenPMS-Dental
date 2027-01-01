@@ -375,7 +375,6 @@ namespace SWMAPTests {
 			Assert.IsFalse(dictRows.ContainsKey("ForkWikiReadOnlyAutoExport"));
 			Prefs.RefreshCache();
 			Assert.AreEqual(3000,ReplicationDelay.GetSignalLookbackMs());
-			Assert.IsTrue(WikiStaticExport.GetAutoExport());
 		}
 		#endregion A database release v0.0 used
 	}

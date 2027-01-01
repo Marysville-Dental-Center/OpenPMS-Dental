@@ -49,7 +49,6 @@ namespace UiRefreshTests {
 			}
 			switch(window) {
 				case WINDOW_CLAIMS_SEND:
-					Set(form,"_isClaimsToSendShown",isAfter);
 					Call(form,"LayoutToolBars");
 					break;
 				case WINDOW_CLEARINGHOUSES:

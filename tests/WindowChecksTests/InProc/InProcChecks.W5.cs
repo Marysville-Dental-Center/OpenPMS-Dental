@@ -274,7 +274,9 @@ namespace WindowChecksTests.InProc {
 					Cache.Refresh(InvalidType.Employees);
 				});
 			}
-			checkResult.Expect(Count("SELECT COUNT(*) FROM employee")==0 && Count("SELECT COUNT(*) FROM payperiod")==0,"Undo: the employee and the pay period are gone");
+			//These two by their numbers: the sample dump (SampleDumpTool) has employees of its own.
+			checkResult.Expect(Count("SELECT COUNT(*) FROM employee WHERE EmployeeNum="+POut.Long(employee.EmployeeNum))==0
+				&& Count("SELECT COUNT(*) FROM payperiod WHERE PayPeriodNum="+POut.Long(payPeriod.PayPeriodNum))==0,"Undo: the employee and the pay period are gone");
 		}
 	}
 }

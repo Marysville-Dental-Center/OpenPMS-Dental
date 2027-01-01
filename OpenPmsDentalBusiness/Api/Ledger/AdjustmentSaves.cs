@@ -92,7 +92,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			SetAnswered(body,listAnswered);
 			ApiOperation apiOperation=ApiOperations.CreateAdjustments;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,isCreating:true,what:What,
-				entry:EnteredAgain.ForAdjustments(patNum,listAdjustments,apiOperation),funcIsThere:x => AreThere(apiOperation,x)).Value!;
+				entry:EnteredAgain.ForAdjustments(patNum,listAdjustments,apiOperation),funcIsThere:x => AreThere(apiOperation,x,listAdjustments.Count)).Value!;
 			List<Adjustment> listAdjustmentsStored=LedgerCalls.ToRows<Adjustment>(jsonObject["Items"],apiOperation);
 			if(listAdjustmentsStored.Count!=listAdjustments.Count) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
@@ -112,14 +112,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>The adjustment, or the Items, of an answer: whether they are there as they were entered. False when none is. Throws changed_since when some are gone, or one was changed: a new save would make the others
-		///twice.</summary>
-		internal static bool AreThere(ApiOperation apiOperation,JsonObject jsonObject) {
+		///twice. countSent: the API answers an old key with those of its adjustments that are left, so fewer than were sent.</summary>
+		internal static bool AreThere(ApiOperation apiOperation,JsonObject jsonObject,int countSent=1) {
 			List<Adjustment> listAnswered=ToAnswered(apiOperation,jsonObject);
 			List<Adjustment> listStored=listAnswered.Select(x => Find(x.AdjNum)).Where(x => x!=null).Select(x => x!).ToList();
 			if(listStored.Count==0) {
-				return listAnswered.Count==0;
+				return false;
 			}
-			if(listStored.Count==listAnswered.Count && listAnswered.All(x => IsSame(x,listStored.Find(y => y.AdjNum==x.AdjNum)!))) {
+			if(listStored.Count==countSent && listStored.Count==listAnswered.Count && listAnswered.All(x => IsSame(x,listStored.Find(y => y.AdjNum==x.AdjNum)!))) {
 				return true;
 			}
 			const int COUNT_TOLD_MAX=10;

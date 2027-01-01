@@ -1,6 +1,7 @@
 // Shared helpers: repository paths and synthetic scratch databases on the local MariaDB.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -29,11 +30,41 @@ namespace ReleaseFlowTests {
 			return File.ReadAllText(Path.Combine(RepoRoot,Path.Combine(arrayParts)));
 		}
 
-		///<summary>A new empty folder under the temp folder.</summary>
+		private static readonly ConcurrentBag<string> _concurrentBagFolders=new ConcurrentBag<string>();
+
+		///<summary>A new empty folder under the temp folder. TempFolders deletes it when the run ends, if its test has not.</summary>
 		public static string NewTempFolder(string name) {
 			string folder=Path.Combine(Path.GetTempPath(),"ReleaseFlowTests",name+"_"+Guid.NewGuid().ToString("N").Substring(0,8));
 			Directory.CreateDirectory(folder);
+			_concurrentBagFolders.Add(folder);
 			return folder;
+		}
+
+		///<summary>Deletes the folders that NewTempFolder has made in this run, and nothing else. One that is still held stays, and is named in the answer.</summary>
+		public static List<string> DeleteTempFolders() {
+			List<string> listKept=new List<string>();
+			while(_concurrentBagFolders.TryTake(out string folder)) {
+				try {
+					if(Directory.Exists(folder)) {
+						Directory.Delete(folder,true);
+					}
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					listKept.Add(folder+": "+ex.Message);
+				}
+			}
+			return listKept;
+		}
+	}
+
+	[TestClass]
+	public class TempFolders {
+		///<summary>The folders are only this run's own, so a run of another worktree beside it keeps its folders.</summary>
+		[AssemblyCleanup]
+		public static void DeleteThem() {
+			foreach(string kept in TestPaths.DeleteTempFolders()) {
+				Console.WriteLine("Not deleted: "+kept);
+			}
 		}
 	}
 
@@ -144,6 +175,9 @@ namespace ReleaseFlowTests {
 			Exec(dbName,"CREATE TABLE updatehistory (UpdateHistoryNum bigint(20) NOT NULL AUTO_INCREMENT,DateTimeUpdated datetime NOT NULL "
 				+"DEFAULT '0001-01-01 00:00:00',ProgramVersion varchar(255) NOT NULL,Signature text NOT NULL,PRIMARY KEY (UpdateHistoryNum)) "
 				+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
+			//A step's check asks which computers have the program open (2026123001).
+			Exec(dbName,"CREATE TABLE computer (ComputerNum bigint(20) NOT NULL AUTO_INCREMENT,CompName varchar(100) DEFAULT '',LastHeartBeat datetime NOT NULL "
+				+"DEFAULT '0001-01-01 00:00:00',PRIMARY KEY (ComputerNum)) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
 			if(is253 && HasReferenceSchema()) {
 				Exec(dbName,"CREATE TABLE patient LIKE od_253_schema.patient");
 			}

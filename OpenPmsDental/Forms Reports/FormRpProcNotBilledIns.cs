@@ -586,7 +586,7 @@ namespace OpenPmsDental{
 				if(Prefs.UpdateBool(PrefName.ClaimProcsNotBilledToInsAutoGroup,checkAutoGroupProcs.Checked)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

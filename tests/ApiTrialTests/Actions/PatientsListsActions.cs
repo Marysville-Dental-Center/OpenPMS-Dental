@@ -112,8 +112,9 @@ namespace ApiTrialTests.Actions {
 			}) { Permission=EnumPermType.FamilyModule },
 			new TrialAction("A payor type is changed",ArrangePayorType,x => {
 				PayorType payorType=PayorTypes.GetOne(x.Keys["payortype"]);
+				PayorType payorTypeOld=payorType.Clone();
 				payorType.Note="Until the summer";
-				PayorTypes.Update(payorType);
+				PayorTypes.Update(payorType,payorTypeOld);
 			}) { Permission=EnumPermType.FamilyModule },
 			new TrialAction("A payor type is deleted",ArrangePayorType,x => PayorTypes.Delete(x.Keys["payortype"])) { Permission=EnumPermType.FamilyModule },
 			new TrialAction("The races of a patient are changed",x => {
@@ -128,8 +129,9 @@ namespace ApiTrialTests.Actions {
 			}) { Permission=EnumPermType.FamilyModule },
 			new TrialAction("An answer of an old health questionnaire is changed",ArrangeQuestion,x => {
 				Question question=Questions.Refresh(x.Keys["patient"]).Single();
+				Question questionOld=SetupListsL.Copy(question);
 				question.Answer="Yes, in the spring";
-				Questions.Update(question);
+				Questions.Update(question,questionOld);
 			}) { Permission=EnumPermType.ChartModule },
 			new TrialAction("An old health questionnaire is deleted",ArrangeQuestion,x => FormPats.Delete(x.Keys["formpat"])) { Permission=EnumPermType.ChartModule },
 			#endregion Reactivation, payor type, race, health questions
@@ -198,7 +200,8 @@ namespace ApiTrialTests.Actions {
 				ChangeDirect(x,y => y.City="Springfield");
 			},x => {
 				Patient patient=GetPatient(x);
-				x.Say("Done",Patients.SynchronizeClones(patient,Patients.GetFamily(patient.PatNum),new List<InsPlan>(),new List<InsSub>(),new List<Benefit>(),new List<PatPlan>(),out string result));
+				x.Say("Done",Patients.SynchronizeClones(patient,Patients.GetFamily(patient.PatNum),new List<InsPlan>(),new List<InsSub>(),new List<Benefit>(),new List<PatPlan>(),out string result,
+					new List<long> { x.Keys["patient"],x.Keys["clone"] }));//as the Family module hands them over
 				x.Say("Told",result);
 			}) { Permission=EnumPermType.PatientEdit },
 			new TrialAction("A card processor's customer is kept",Arrange,

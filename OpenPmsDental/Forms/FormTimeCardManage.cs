@@ -492,7 +492,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("(Adjust)");
 					}
 					else { 
-						row.Cells.Add(Defs.GetDef(DefCat.TimeCardAdjTypes,timeAdjust.PtoDefNum).ItemName);
+						row.Cells.Add(Defs.GetDef(DefCat.TimeCardAdjTypes,timeAdjust.PtoDefNum)?.ItemName??Lan.g("FormTimeCard","(deleted type)"));
 					}
 					row.Cells[row.Cells.Count-1].ColorText=Color.Red;
 				//Column 5 - Total------------------------------------------------
@@ -1022,6 +1022,11 @@ namespace OpenPmsDental {
 			RefreshMain();
 		}
 
+		///<summary>A text as Export Grid writes it: without tabs, which part the columns, and on one line, whichever line breaks it has.</summary>
+		internal static string GetExportText(string text) {
+			return text.Replace("\t","").ReplaceLineEndings(";  ");
+		}
+
 		///<summary>Exports MainTable (a data table) not the actual OD Grid. This allows for EmployeeNum and ADPNum without having to perform any lookups.</summary>
 		private void butExportGrid_Click(object sender,EventArgs e) {
 			using FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog();
@@ -1049,7 +1054,7 @@ namespace OpenPmsDental {
 						case "firstName":
 						case "lastName":
 						case "Note":
-							row+=_tableMain.Rows[i][c].ToString().Replace("\t","").Replace("\r\n",";  ");
+							row+=GetExportText(_tableMain.Rows[i][c].ToString());
 							break;
 						case "totalHours":
 						case "rate1Hours":

@@ -20,6 +20,9 @@ namespace OpenPmsDental {
 		private string _discountPercentShown;
 		///<summary>The default note as it was stored when the page was filled: unsaved plans have it word for word.</summary>
 		private string _treatNoteStored;
+		///<summary>Puts the new default note into the unsaved plans that have the former one; null when the user didn't want it. Only once the note itself is saved: another page, or the OpenPMS API, can still
+		///refuse the Save.</summary>
+		private Action _actionReplaceNotes;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -90,6 +93,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Procedure discount percent must be from 0 to 100.");
 				return false;
 			}
+			_actionReplaceNotes=null;
 			if(EditedPrefs.GetShown(PrefName.TreatmentPlanNote)!=textTreatNote.Text) {//the user changed the note
 				List<long> listTreatPlanNums=null;
 				int countTreatPlans=0;
@@ -110,13 +114,7 @@ namespace OpenPmsDental {
 							return false;
 						case DialogResult.Yes:
 						case DialogResult.OK:
-							if(TreatPlanCalls.IsOn()) {
-								if(!TreatPlansL.TrySave(this,() => TreatPlanSaves.ReplaceNotes(_treatNoteStored,textTreatNote.Text))) {
-									return false;
-								}
-								break;
-							}
-							TreatPlans.UpdateNotes(textTreatNote.Text,listTreatPlanNums);//change tp notes
+							_actionReplaceNotes=() => ReplaceNotes(textTreatNote.Text,listTreatPlanNums);
 							break;
 						default://includes "No"
 							//do nothing
@@ -128,13 +126,24 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>listTreatPlanNums: null through the OpenPMS API, which finds the plans by their note.</summary>
+		private void ReplaceNotes(string noteNew,List<long> listTreatPlanNums) {
+			if(listTreatPlanNums!=null) {
+				TreatPlans.UpdateNotes(noteNew,listTreatPlanNums);//change tp notes
+				return;
+			}
+			if(!TreatPlansL.TrySave(this,() => TreatPlanSaves.ReplaceNotes(_treatNoteStored,noteNew))) {
+				MsgBox.Show(this,"The new default note is saved. The unsaved treatment plans still have the former one.");
+			}
+		}
+
 		///<summary>Each setting with the value its box shows. Called when the window has been filled, to remember them, and by Save (PrefEdits).</summary>
 		public void WritePrefs() {
 			PercentText.TryParse(textDiscountPercentage.Text,out double percent);//Save has checked it
 			if(comboProcDiscountType.SelectedIndex!=-1) {
 				Changed|=EditedPrefs.UpdateLong(PrefName.TreatPlanDiscountAdjustmentType,comboProcDiscountType.GetSelectedDefNum(),label19.Text);
 			}
-			Changed|=EditedPrefs.UpdateString(PrefName.TreatmentPlanNote,textTreatNote.Text,label1.Text);
+			Changed|=EditedPrefs.UpdateString(PrefName.TreatmentPlanNote,textTreatNote.Text,label1.Text,_actionReplaceNotes);
 			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanShowCompleted,checkTreatPlanShowCompleted.Checked,checkTreatPlanShowCompleted.Text);
 			Changed|=EditedPrefs.UpdateDouble(PrefName.TreatPlanDiscountPercent,percent,labelDiscountPercentage.Text);
 			Changed|=EditedPrefs.UpdateBool(PrefName.TreatPlanItemized,checkTreatPlanItemized.Checked,checkTreatPlanItemized.Text);

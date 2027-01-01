@@ -235,9 +235,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			ProgramLinksClient programLinksClient=ProgramLinksL.CreateClient();
-			if(programLinksClient==null) {
-				return;
-			}
 			ODThread odThread=new ODThread((o) => {
 				try {
 					programLinksClient.PullbackCareCreditResponse(careCreditWebResponseNum,isApplyingResults:true);

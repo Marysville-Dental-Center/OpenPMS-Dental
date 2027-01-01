@@ -24,6 +24,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormHL7DefSegmentEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textHL7MsgNum.Text=HL7MsgCur.HL7MsgNum.ToString();
 			textDateTStamp.Text=HL7MsgCur.DateTStamp.ToString();
 			if(HL7MsgCur.PatNum>0) {
@@ -41,7 +47,7 @@ namespace OpenPmsDental {
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
-			if(!SetupSaveL.TrySave(() => HL7Msgs.UpdateNote(HL7MsgCur.HL7MsgNum,textNote.Text))) {
+			if(!SetupSaveL.TrySave(() => ChangedElsewhereL.Save(this,() => HL7Msgs.UpdateNote(HL7MsgCur,textNote.Text),entered:textNote.Text))) {
 				return;
 			}
 			HL7MsgCur.Note=textNote.Text;

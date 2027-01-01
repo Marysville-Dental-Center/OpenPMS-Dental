@@ -180,8 +180,9 @@ namespace OpenPmsDentalBusiness.Api {
 			return recallList.Next==null ? recallList.Items.Select(ToDb).ToList() : throw Rows.ApiRowValues.MakeInvalidAnswer(_apiOperationListRecalls.OperationId,nameof(recallList.Next));
 		}
 
-		///<summary>createRecall: the patient's new recall; sets and returns its RecallNum.</summary>
-		public static long Insert(DbRecall recall) {
+		///<summary>createRecall: the patient's new recall; sets and returns its RecallNum. Saved again in the same window after a lost answer, it is there once, with what was changed since. funcAsk: asked when
+		///another window sent the same recall before and got no answer (EnteredAgain), as Payment asks; null: never.</summary>
+		public static long Insert(DbRecall recall,Func<ApiQuestion,string?>? funcAsk=null) {
 			RecallCreate recallCreate=new RecallCreate {
 				PatNum=recall.PatNum,
 				RecallTypeNum=recall.RecallTypeNum,
@@ -195,7 +196,12 @@ namespace OpenPmsDentalBusiness.Api {
 				Priority=recall.Priority.ToString(),
 				TimePatternOverride=recall.TimePatternOverride??"",
 			};
-			Recall recallApi=Send<Recall>(new ApiCall(ApiOperations.CreateRecall) { Body=recallCreate }).Value!;
+			Rows.KeptCreateAsked? keptCreateAsked=funcAsk==null ? null : new Rows.KeptCreateAsked(Lans.g("EnteredAgain","A new recall for this patient"),
+				Lans.g("EnteredAgain","If you aren't sure, choose Cancel and look at the patient's recalls."),funcAsk);
+			Recall recallApi=Rows.KeptCreates.Send<Recall>(GetSession(),recall,new ApiCall(ApiOperations.CreateRecall) { Body=recallCreate },x => {
+				recall.RecallNum=x.RecallNum??0;
+				Update(recall);
+			},keptCreateAsked,x => Send<Recall>(new ApiCall(ApiOperations.GetRecall) { PathValues=PathRecall(x.RecallNum??0) }).Value!=null).Value!;
 			recall.RecallNum=recallApi.RecallNum??0;
 			return recall.RecallNum;
 		}
@@ -313,35 +319,49 @@ namespace OpenPmsDentalBusiness.Api {
 				Procedures=recallType.Procedures??"",
 				AppendToSpecial=recallType.AppendToSpecial,
 			};
-			RecallType recallTypeApi=Send<RecallType>(new ApiCall(ApiOperations.CreateRecallType) { Body=recallTypeCreate }).Value!;
+			RecallType recallTypeApi=Rows.KeptCreates.Send<RecallType>(GetSession(),recallType,new ApiCall(ApiOperations.CreateRecallType) { Body=recallTypeCreate }).Value!;
 			recallType.RecallTypeNum=recallTypeApi.RecallTypeNum??0;
 			return recallType.RecallTypeNum;
 		}
 
-		///<summary>updateRecallType, read first for its ETag.</summary>
-		public static void UpdateType(DbRecallType recallType) {
-			ApiResponse<RecallType> apiResponseRead=Send<RecallType>(new ApiCall(ApiOperations.GetRecallType) { PathValues=PathType(recallType.RecallTypeNum) });
-			RecallTypeUpdate recallTypeUpdate=new RecallTypeUpdate {
-				Description=recallType.Description??"",
-				DefaultInterval=ToApi<RecallTypeUpdateDefaultInterval>(recallType.DefaultInterval),
-				TimePattern=recallType.TimePattern??"",
-				Procedures=recallType.Procedures??"",
-				AppendToSpecial=recallType.AppendToSpecial,
-			};
-			try {
-				Send<RecallType>(new ApiCall(ApiOperations.UpdateRecallType) { PathValues=PathType(recallType.RecallTypeNum),Body=recallTypeUpdate,
-					IfMatch=apiResponseRead.ETag });
-			}
-			catch(ApiPreconditionFailedException ex) {
-				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,"recall type");
-			}
+		///<summary>updateRecallType: what was changed since recallTypeOld, the window's last reading (ChangedFields.Save). False when nothing was.</summary>
+		public static bool UpdateType(DbRecallType recallType,DbRecallType recallTypeOld) {
+			Dictionary<string,long> dictPath=PathType(recallType.RecallTypeNum);
+			return Rows.ChangedFields.Save(recallType,recallTypeOld,"recall type",ApiOperations.UpdateRecallType,x => new JsonObject {
+				[nameof(RecallTypeUpdate.Description)]=x.Description??"",
+				[nameof(RecallTypeUpdate.DefaultInterval)]=new JsonObject { ["Years"]=x.DefaultInterval.Years,["Months"]=x.DefaultInterval.Months,["Weeks"]=x.DefaultInterval.Weeks,["Days"]=x.DefaultInterval.Days },
+				[nameof(RecallTypeUpdate.TimePattern)]=x.TimePattern??"",
+				[nameof(RecallTypeUpdate.Procedures)]=x.Procedures??"",
+				[nameof(RecallTypeUpdate.AppendToSpecial)]=x.AppendToSpecial,
+			},() => {
+				ApiResponse<RecallType> apiResponse=Send<RecallType>(new ApiCall(ApiOperations.GetRecallType) { PathValues=dictPath });
+				return (ToDb(apiResponse.Value!),apiResponse.ETag);
+			},(body,eTag) => ToDb(Send<RecallType>(new ApiCall(ApiOperations.UpdateRecallType) { PathValues=dictPath,Body=body,IfMatch=eTag }).Value!))!=null;
+		}
+
+		private static DbRecallType ToDb(RecallType recallType) {
+			return new DbRecallType { RecallTypeNum=recallType.RecallTypeNum??0,Description=recallType.Description??"",TimePattern=recallType.TimePattern??"",Procedures=recallType.Procedures??"",
+				AppendToSpecial=recallType.AppendToSpecial??false,DefaultInterval=FromApi(recallType.DefaultInterval?.Years,recallType.DefaultInterval?.Months,recallType.DefaultInterval?.Weeks,
+				recallType.DefaultInterval?.Days) };
 		}
 
 		///<summary>setRecallTypeTriggers: the type's triggers become exactly these procedure codes (each once).</summary>
 		public static void SetTriggers(long recallTypeNum,IEnumerable<long> enumerableCodeNums) {
-			List<long> listCodeNums=enumerableCodeNums.Where(x => x>0).Distinct().ToList();
-			Send<RecallTriggerList>(new ApiCall(ApiOperations.SetRecallTypeTriggers) { PathValues=PathType(recallTypeNum),
-				Body=new SetRecallTypeTriggersRequest { CodeNums=listCodeNums } });
+			SendTriggers(recallTypeNum,ToTriggers(enumerableCodeNums));
+		}
+
+		///<summary>The same for a window that showed enumerableCodeNumsShown: what was added and taken out there comes to what is stored now (funcReadStored).</summary>
+		public static void SetTriggers(long recallTypeNum,IEnumerable<long> enumerableCodeNums,IEnumerable<long> enumerableCodeNumsShown,Func<IEnumerable<long>> funcReadStored) {
+			Rows.ChangedWhole.Save(ApiOperations.SetRecallTypeTriggers,"recall type",ToTriggers(enumerableCodeNums),ToTriggers(enumerableCodeNumsShown),() => ToTriggers(funcReadStored()),
+				x => SendTriggers(recallTypeNum,x));
+		}
+
+		private static JsonObject ToTriggers(IEnumerable<long> enumerableCodeNums) {
+			return new JsonObject { [nameof(SetRecallTypeTriggersRequest.CodeNums)]=new JsonArray(enumerableCodeNums.Where(x => x>0).Distinct().Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()) };
+		}
+
+		private static void SendTriggers(long recallTypeNum,JsonObject jsonObjectBody) {
+			Send<RecallTriggerList>(new ApiCall(ApiOperations.SetRecallTypeTriggers) { PathValues=PathType(recallTypeNum),Body=jsonObjectBody });
 		}
 
 		///<summary>applyRecallTypeInterval: the type's current default interval to the enabled recalls that had intervalBefore. Returns how many changed.

@@ -406,6 +406,11 @@ namespace OpenPmsDental {
 				StopRun();
 				return;
 			}
+			if(!textDate.IsValid()) {//else no charge is left out, and cards are charged that the date was to keep out
+				MsgBox.Show(this,"Please enter a valid date in the 'Date Filter', or leave it blank.");
+				textDate.Focus();
+				return;
+			}
 			if(!RefreshRecurringCharges(isSelectAll:false,isFromApi:true)) {
 				return;
 			}

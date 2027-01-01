@@ -30,7 +30,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Returns true if the given date is within the effective and term dates.</summary>
 		public bool IsValidForDate(DateTime date) {
-			if((date>=DateEffective) && (DateTerm.Year<1880 || date<=DateTerm)) {
+			if((date.Date>=DateEffective) && (DateTerm.Year<1880 || date.Date<=DateTerm)) {
 				return true;
 			}
 			return false;

@@ -7,7 +7,6 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
-using OpenPmsDentalBusiness.Api.PatientsArea;
 using System.Text.RegularExpressions;
 using OpenPmsDental.UI;
 using CodeBase;
@@ -281,7 +280,7 @@ namespace OpenPmsDental {
 		private void UpdateTextPatient() {
 			if(MaintenanceChecks.IsOn()) {//READS-SETUP: of the patient chosen here, or of the one that the main window shows
 				textPatient.Text="";
-				if(_patNum>0 && !InsuranceL.TrySave(() => textPatient.Text=PatientForMerge.GetShown(_patNum).PatientCur.GetNameFL())) {
+				if(_patNum>0 && !InsuranceL.TrySave(() => textPatient.Text=Patients.GetLim(_patNum).GetNameFL())) {
 					textPatient.Text=RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Patient,_patNum));
 				}
 				return;

@@ -15,12 +15,15 @@ namespace OpenPmsDental {
 	public partial class FrmApptFieldEdit:FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		private ApptField _field;
+		///<summary>As the window showed it, for its save.</summary>
+		private ApptField _fieldOld;
 
 		///<summary></summary>
 		public FrmApptFieldEdit(ApptField field) {
 			InitializeComponent();
 			_textLimits.Set<ApptField>(textValue,nameof(ApptField.FieldValue));
 			_field=field;
+			_fieldOld=SetupListsL.Copy(field);
 			KeyDown+=Frm_KeyDown;
 			Load+=FrmApptFieldEdit_Load;
 			PreviewKeyDown+=FrmApptFieldEdit_PreviewKeyDown;
@@ -49,19 +52,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			_field.FieldValue=textValue.Text;
-			if(_field.FieldValue=="") {//if blank, then delete
-				if(_field.IsNew) {
-					IsDialogOK=false;
-					return;
-				}
-				if(!SetupListsL.TrySave(() => ApptFields.DeleteFieldForAppt(_field.FieldName,_field.AptNum))) {
-					return;
-				}
+			if(_field.FieldValue=="" && _field.IsNew) {//blank deletes it, and there is nothing yet
+				IsDialogOK=false;
+				return;
 			}
-			else {
-				if(!SetupListsL.TrySave(() => ApptFields.Upsert(_field))) {
-					return;
-				}
+			if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(null,() => ApptFields.Upsert(_field,_fieldOld)))) {
+				return;
 			}
 			IsDialogOK=true;
 		}

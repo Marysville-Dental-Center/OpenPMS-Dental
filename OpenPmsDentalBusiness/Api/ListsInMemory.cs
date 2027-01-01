@@ -394,7 +394,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("The lists were not loaded at the sign-in: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
-				error=ex.Message;
+				error=ApiUserLockedException.Find(ex)?.MessageAtStart??ex.Message;
 			}
 			string[] arrayCacheNames;
 			lock(_lock) {

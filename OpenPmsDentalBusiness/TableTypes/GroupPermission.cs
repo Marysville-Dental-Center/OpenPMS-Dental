@@ -321,7 +321,7 @@ namespace OpenPmsDentalBusiness{
 		[Description("EHR Measure Event Edit")]
 		EhrMeasureEventEdit,
 		///<summary>91- Allows users to edit settings in the eServices Setup window.  Also causes the Listener Service monitor thread to start upon logging in.</summary>
-		[Description("eServices Setup")]
+		[Description("Online Services Setup")]
 		EServicesSetup,
 		///<summary>92- Allows users to edit Fee Schedules throughout the program.  Logs editing of fee schedule properties.</summary>
 		[Description("Fee Schedule Edit")]
@@ -590,7 +590,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>179 - Logs when changes are made to supplemental backup settings inside the FormBackup window.</summary>
 		SupplementalBackup,
 		/// <summary>180 - Logs when a user sends a Web Sched Recall through the Recall List. Used for audit trail only</summary>
-		[Description("WebSched Recall Manually Sent")]
+		[Description("Online Scheduling Recall Manually Sent")]
 		WebSchedRecallManualSend,
 		/// <summary>181 - Allows the user to unmask patient SSN for temporary viewing.  Logs any unmasks in the audit trail</summary>
 		[Description("Patient Social Security Number View")]
@@ -650,7 +650,7 @@ namespace OpenPmsDentalBusiness{
 		[Description("Zoom")]
 		Zoom,
 		///<summary>200 - Permission for forms added to eclipboard mobile check in.</summary>
-		[Description("Eclipboard Form Added")]
+		[Description("Check-in Form Added")]
 		FormAdded,
 		///<summary>201. Uses date restrictions.</summary>
 		[Description("Image Export")]

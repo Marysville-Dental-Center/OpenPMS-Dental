@@ -33,7 +33,20 @@ namespace SparksToothChart.Wpf3D {
 		///<summary>The scene of the chart as tcData holds it, at tcData's control size (ToothChartData.SizeControl, which the wrapper sets on every
 		///resize). An empty size gives an empty scene.</summary>
 		public static ToothScene Build(ToothChartData tcData) {
-			SceneBuilding building=CreateBuilding(tcData);
+			return Build(tcData,null);
+		}
+
+		///<summary>view: how the chart on the screen is seen; null for the normal view, which every picture is that leaves the screen (VIEW-DRAG).</summary>
+		public static ToothScene Build(ToothChartData tcData,ToothChartView view) {
+			if(view!=null && view.IsZoomed && tcData.SizeControl.Width>0 && tcData.SizeControl.Height>0) {
+				//The scene of a larger chart, of which a part is seen: numbers, marks and lines grow with the teeth
+				return BuildWhole(tcData.WithSize(view.GetSizeZoomed(tcData.SizeControl)),view).GetPart(view.GetPart(tcData.SizeControl));
+			}
+			return BuildWhole(tcData,view);
+		}
+
+		private static ToothScene BuildWhole(ToothChartData tcData,ToothChartView view) {
+			SceneBuilding building=CreateBuilding(tcData,view);
 			if(building==null) {
 				Size size=tcData.SizeControl;
 				return new ToothScene(new Size(Math.Max(size.Width,0),Math.Max(size.Height,0)),tcData.ColorBackground,tcData.PerioMode,
@@ -50,7 +63,7 @@ namespace SparksToothChart.Wpf3D {
 		}
 
 		///<summary>An empty building of the scene at tcData's control size and projection, or null for an empty size.</summary>
-		private static SceneBuilding CreateBuilding(ToothChartData tcData) {
+		private static SceneBuilding CreateBuilding(ToothChartData tcData,ToothChartView view=null) {
 			Size size=tcData.SizeControl;
 			if(size.Width<1 || size.Height<1 || tcData.ScaleMmToPix<=0 || float.IsNaN(tcData.ScaleMmToPix) || float.IsInfinity(tcData.ScaleMmToPix)) {
 				return null;
@@ -64,7 +77,7 @@ namespace SparksToothChart.Wpf3D {
 			else {
 				heightProj=widthProj*size.Height/size.Width;
 			}
-			return new SceneBuilding(tcData,size,widthProj,heightProj);
+			return new SceneBuilding(tcData,size,widthProj,heightProj,view);
 		}
 
 		#region Chart scene
@@ -91,9 +104,13 @@ namespace SparksToothChart.Wpf3D {
 			AddOrthoWires(building);
 			AddWatches(building);
 			AddPaintTexts(building);
-			AddDrawingSegments(building);
+			if(!building.IsAngleChanged) {//drawn over the teeth as they are normally seen
+				AddDrawingSegments(building);
+			}
 			AddNumbersAndLines(building);
-			AddFreeTexts(building);
+			if(!building.IsAngleChanged) {
+				AddFreeTexts(building);
+			}
 		}
 
 		///<summary>DirectX's DrawFacialView: the tooth, then (depth off) the big X, the root canal lines and the build-up/post, then the implant. TC-6:
@@ -102,29 +119,41 @@ namespace SparksToothChart.Wpf3D {
 		private static void AddFacialView(SceneBuilding building,ToothGraphic toothGraphic) {
 			ToothChartData tcData=building.TcData;
 			string toothId=toothGraphic.ToothID;
-			ChartMatrix world=GetFacialWorld(tcData,toothGraphic);
+			ChartMatrix world=GetFacialWorld(tcData,toothGraphic,building.View);
 			if(toothGraphic.Visible || (toothGraphic.IsCrown && toothGraphic.IsImplant) || toothGraphic.IsPontic) {
 				if(IsRetainedRootShown(toothGraphic)) {
 					AddRetainedRoot(building,toothGraphic,world,toothId+" facial");
 				}
 				else {
-					AddTooth(building,toothGraphic,world,toothId+" facial");
+					AddTooth(building,toothGraphic,world,toothId+" facial",building.View!=null && building.View.IsTongueSide);
 				}
 			}
 			if(toothGraphic.DrawBigX) {//Extraction
 				string source="big X of "+toothId;
+				ChartMatrix worldX=world;
+				if(building.IsAngleChanged) {
+					//A sign, not a part of the tooth: it goes along with the tilt and stays as wide as it is, or nobody would see it on a tooth that is turned away
+					worldX=GetUserRotationAndTranslation(toothGraphic)*building.View.GetRotationRow(ToothGraphic.IsMaxillary(toothId))
+						*ChartMatrix.Translation(tcData.GetTransX(toothId),GetTransYfacial(tcData,toothId),0);
+				}
 				if(ToothGraphic.IsMaxillary(toothId)) {
-					AddLineList(building,world,toothGraphic.colorX,0.71f,source,new Vertex3f(-2f,12f,0f),new Vertex3f(2f,-6f,0f));
-					AddLineList(building,world,toothGraphic.colorX,0.71f,source,new Vertex3f(2f,12f,0f),new Vertex3f(-2f,-6f,0f));
+					AddLineListOfTooth(building,worldX,toothGraphic.colorX,0.71f,source,new Vertex3f(-2f,12f,0f),new Vertex3f(2f,-6f,0f));
+					AddLineListOfTooth(building,worldX,toothGraphic.colorX,0.71f,source,new Vertex3f(2f,12f,0f),new Vertex3f(-2f,-6f,0f));
 				}
 				else {
-					AddLineList(building,world,toothGraphic.colorX,0.71f,source,new Vertex3f(-2f,6f,0f),new Vertex3f(2f,-12f,0f));
-					AddLineList(building,world,toothGraphic.colorX,0.71f,source,new Vertex3f(2f,6f,0f),new Vertex3f(-2f,-12f,0f));
+					AddLineListOfTooth(building,worldX,toothGraphic.colorX,0.71f,source,new Vertex3f(-2f,6f,0f),new Vertex3f(2f,-12f,0f));
+					AddLineListOfTooth(building,worldX,toothGraphic.colorX,0.71f,source,new Vertex3f(2f,6f,0f),new Vertex3f(-2f,-12f,0f));
 				}
 			}
 			if(toothGraphic.Visible && toothGraphic.IsRCT) {//Root Canal
 				foreach(LineSimple line in toothGraphic.GetRctLines()) {
-					AddExtendedLineStrip(building,world,0.08f,false,toothGraphic.colorRCT,0.8f,"root canal of "+toothId,line.Vertices.ToArray());
+					Vertex3f[] arrayPoints=line.Vertices.ToArray();
+					ChartMatrix worldLine=world;
+					if(building.IsAngleChanged) {
+						arrayPoints=Transform(world,arrayPoints);
+						worldLine=ChartMatrix.Identity;
+					}
+					AddExtendedLineStrip(building,worldLine,0.08f,false,toothGraphic.colorRCT,0.8f,"root canal of "+toothId,arrayPoints);
 				}
 			}
 			ToothGroup groupBU=toothGraphic.GetGroup(ToothGroupType.Buildup);//during debugging, not all teeth have a BU group yet.
@@ -132,7 +161,7 @@ namespace SparksToothChart.Wpf3D {
 				AddSilhouette(building,toothGraphic,toothGraphic.Groups.IndexOf(groupBU),world,groupBU.PaintColor,"build-up of "+toothId);
 			}
 			if(toothGraphic.IsImplant) {
-				AddImplant(building,toothGraphic,world,"implant of "+toothId);
+				AddImplant(building,toothGraphic,world,SourceImplant+toothId);
 			}
 			if(toothGraphic.HasBracket && IsCrownDrawnFacial(toothGraphic)) {
 				AddBracket(building,toothGraphic,world);
@@ -165,6 +194,9 @@ namespace SparksToothChart.Wpf3D {
 			string toothId=toothGraphic.ToothID;
 			ChartMatrix toothTrans=ChartMatrix.Translation(tcData.GetTransX(toothId),tcData.GetTransYocclusal(toothId),0);
 			ChartMatrix toothRot=GetOcclusalRotation(toothId);
+			if(building.View!=null) {
+				toothRot=building.View.GetRotationOcclusal()*toothRot;
+			}
 			ChartMatrix world=GetUserRotationAndTranslation(toothGraphic)*toothRot*toothTrans;
 			if(!Tooth.IsPrimary(toothId)//if perm tooth
 				&& Tooth.IsValidDB(Tooth.PermToPri(toothId))
@@ -219,14 +251,24 @@ namespace SparksToothChart.Wpf3D {
 		///<summary>DirectX's DrawTooth with GetGroupMaterial: every visible group except the build-up and the unnamed groups, in its paint colour.
 		///In the chart an unerupted tooth (ShiftO below -10) is half-transparent (GetGroupColor) and goes into ListItems3DUnder, beneath the opaque
 		///teeth; the perio chart keeps DirectX's opaque half RGB (GetGroupColorPerio).</summary>
-		private static void AddTooth(SceneBuilding building,ToothGraphic toothGraphic,ChartMatrix world,string source) {
+		private static void AddTooth(SceneBuilding building,ToothGraphic toothGraphic,ChartMatrix world,string source,bool isTongueSide=false) {
+			ToothGraphic toothGraphicTongueSide=isTongueSide ? GetModelTongueSide(toothGraphic.ToothID) : null;
 			for(int g=0;g<toothGraphic.Groups.Count;g++) {
 				ToothGroup group=toothGraphic.Groups[g];
 				if(!group.Visible || group.Faces.Count==0 || group.GroupType==ToothGroupType.Buildup || group.GroupType==ToothGroupType.None) {
 					continue;
 				}
 				Color color=building.TcData.PerioMode ? GetGroupColorPerio(toothGraphic,group) : GetGroupColor(toothGraphic,group);
-				ToothSceneItem3D item=new ToothSceneItem3D(toothGraphic.ToothID,g,group.GroupType,color,GetGroupSpecular(group),world,source);
+				string model=toothGraphic.ToothID;
+				int indexGroup=g;
+				if(isTongueSide) {
+					model=ToothGraphic.PREFIX_TONGUE_SIDE+toothGraphic.ToothID;
+					indexGroup=toothGraphicTongueSide.GetIndexOfSameGroup(toothGraphic,g);
+					if(indexGroup<0) {
+						continue;
+					}
+				}
+				ToothSceneItem3D item=new ToothSceneItem3D(model,indexGroup,group.GroupType,color,GetGroupSpecular(group),world,source);
 				if(color.A<255) {
 					building.ListItems3DUnder.Add(item);
 				}
@@ -235,6 +277,19 @@ namespace SparksToothChart.Wpf3D {
 				}
 			}
 		}
+
+		///<summary>VIEW-DRAG: the models for the front row seen from the tongue side, read only.</summary>
+		private static ToothGraphic GetModelTongueSide(string toothId) {
+			lock(_dictModelsTongueSide) {
+				ToothGraphic toothGraphic;
+				if(!_dictModelsTongueSide.TryGetValue(toothId,out toothGraphic)) {
+					toothGraphic=ToothGraphic.CreateModel(ToothGraphic.PREFIX_TONGUE_SIDE+toothId);
+					_dictModelsTongueSide[toothId]=toothGraphic;
+				}
+				return toothGraphic;
+			}
+		}
+		private static readonly Dictionary<string,ToothGraphic> _dictModelsTongueSide=new Dictionary<string,ToothGraphic>();
 
 		///<summary>The colour of a tooth group in the chart: its paint colour, opaque. TC-3c (LOOK-2): an unerupted tooth (ShiftO below -10) keeps its
 		///RGB at alpha UneruptedAlpha, as Open Dental's DirectX 11 chart draws it, pale and translucent over the background, where the DirectX 9 chart
@@ -418,6 +473,8 @@ namespace SparksToothChart.Wpf3D {
 		public const string SourceProbing="probing ";
 		public const string SourceBleeding="bleeding ";
 		public const string SourceSuppuration="suppuration ";
+		///<summary>In the Source of a mark's edge, before the mark's own; after SourceLegend in the legend.</summary>
+		public const string SourcePerioMarkEdge="edge of ";
 		public const string SourceGingivalMargin="gingival margin line ";
 		public const string SourceCAL="CAL line ";
 		public const string SourceMGJ="MGJ line ";
@@ -546,8 +603,8 @@ namespace SparksToothChart.Wpf3D {
 			AddRectangle(building,world,rectBar,colorBar,SourceProbing+toothId+" "+perioSurf);
 		}
 
-		///<summary>DirectX's DrawDroplet for a site: the bleeding or suppuration droplet at its place from GetBleedingOrSuppuration (none at 0,0), flipped in
-		///Y on the mandible.</summary>
+		///<summary>The bleeding or suppuration mark of a site at its place from GetBleedingOrSuppuration (none at 0,0), flipped in Y on the mandible. PERIO-MARKS: a drop and a ring, larger than DirectX's two droplets,
+		///which only their color told apart.</summary>
 		private static void AddDroplet(SceneBuilding building,ChartMatrix world,int intTooth,PerioSurf perioSurf,bool isBleeding,bool maxillary,string toothId) {
 			ToothChartData tcData=building.TcData;
 			PointF pointDroplet=tcData.GetBleedingOrSuppuration(intTooth,perioSurf,isBleeding);
@@ -560,16 +617,32 @@ namespace SparksToothChart.Wpf3D {
 				worldDroplet=ChartMatrix.Scaling(1f,-1f,1f)*worldDroplet;
 			}
 			Color colorDroplet=isBleeding?tcData.ColorBleeding:tcData.ColorSuppuration;
-			AddDropletShape(building,worldDroplet,0,0,colorDroplet,(isBleeding?SourceBleeding:SourceSuppuration)+toothId+" "+perioSurf);
+			PointF pointOther=tcData.GetBleedingOrSuppuration(intTooth,perioSurf,!isBleeding);
+			bool isBoth=pointOther.X!=0 || pointOther.Y!=0;
+			AddPerioMark(building,worldDroplet,0,0,tcData.GetPerioMarkWidth(intTooth,isBoth),isBleeding?BleedingFlags.Blood:BleedingFlags.Suppuration,colorDroplet,
+				(isBleeding?SourceBleeding:SourceSuppuration)+toothId+" "+perioSurf);
 		}
 
-		///<summary>DirectX's DrawDroplet(x,y,color): the pentagon of GetDropletVertices moved to (x,y), drawn as DirectX's triangle fan.</summary>
-		private static void AddDropletShape(SceneBuilding building,ChartMatrix world,float x,float y,Color color,string source) {
-			List<Vertex3f> listPoints=new List<Vertex3f>();
-			foreach(Vertex3f vertex in building.TcData.GetDropletVertices()) {
-				listPoints.Add(new Vertex3f(x+vertex.X,y+vertex.Y,vertex.Z));
+		///<summary>PERIO-MARKS: a mark of PerioMarkShapes, width mm wide, from 0.95 mm above (x,y) downward: the drop 2 mm high, the ring round in the same height's middle. In its color, over the same in a darker shade
+		///that stands out as a thin edge.</summary>
+		private static void AddPerioMark(SceneBuilding building,ChartMatrix world,float x,float y,float width,BleedingFlags bleedingFlag,Color color,string source) {
+			const float top=.95f;
+			const float height=2f;
+			if(bleedingFlag==BleedingFlags.Suppuration) {
+				width*=1.15f;//it is lower than the drop
 			}
-			AddPolygonFan(building,world,color,source,listPoints.ToArray());
+			float heightMark=bleedingFlag==BleedingFlags.Suppuration?width:height;
+			float topMark=y+top-(height-heightMark)/2f;
+			string sourceEdge=source.StartsWith(SourceLegend)?SourceLegend+SourcePerioMarkEdge+source.Substring(SourceLegend.Length):SourcePerioMarkEdge+source;
+			Color colorEdge=Color.FromArgb(color.R*6/10,color.G*6/10,color.B*6/10);
+			for(int i=0;i<2;i++) {
+				List<PointF[]> listPolygons=new List<PointF[]>();
+				foreach(PointF[] arrayPoints in PerioMarkShapes.Get(bleedingFlag,false,i==0?0f:.07f)) {
+					Vertex3f[] arrayVertices=Array.ConvertAll(arrayPoints,p => new Vertex3f(x+(p.X-.5f)*width,topMark-p.Y*heightMark,0));
+					listPolygons.Add(ProjectPolygon(building,world,arrayVertices));
+				}
+				building.ListItems2D.Add(ToothSceneItem2D.CreatePolygons(i==0?colorEdge:color,listPolygons,i==0?sourceEdge:source));
+			}
 		}
 
 		///<summary>DirectX's DrawColoredPolygon: a triangle fan from the first point, one 2D item of its triangles (DirectX fills each with no culling, so
@@ -635,9 +708,9 @@ namespace SparksToothChart.Wpf3D {
 			ChartFont font=building.FontNumbers;
 			ChartMatrix world=ChartMatrix.Translation(xLeft,yTop,0);
 			AddText(building,"Bleeding",world,0,0,0,textColor,font,SourceLegend+"text Bleeding");
-			AddDropletShape(building,world,18f,-1.5f,tcData.ColorBleeding,SourceLegend+"bleeding");
+			AddPerioMark(building,world,18.5f,-1.5f,1.3f,BleedingFlags.Blood,tcData.ColorBleeding,SourceLegend+"bleeding");
 			AddText(building,"Suppuration",world,0,-ySpace,0,textColor,font,SourceLegend+"text Suppuration");
-			AddDropletShape(building,world,18f,-ySpace-1.5f,tcData.ColorSuppuration,SourceLegend+"suppuration");
+			AddPerioMark(building,world,18.5f,-ySpace-1.5f,1.3f,BleedingFlags.Suppuration,tcData.ColorSuppuration,SourceLegend+"suppuration");
 			AddText(building,"Probing",world,0,-2*ySpace,0,textColor,font,SourceLegend+"text Probing");
 			AddRectangle(building,world,new RectangleF(18f,-2*ySpace-3f,0.6f,3f),tcData.ColorProbing,SourceLegend+"probing");
 			AddRectangle(building,world,new RectangleF(19f,-2*ySpace-3f,0.6f,3f),tcData.ColorProbingRed,SourceLegend+"probing red");
@@ -882,6 +955,28 @@ namespace SparksToothChart.Wpf3D {
 				listLines.Add(new Vertex3f(x2,y2,z2));
 			}
 			AddLineList(building,world,color,lineWidthMm,source,listLines.ToArray());
+		}
+
+		///<summary>AddLineList for a line that belongs to a tooth. Where the chart is seen from another side (VIEW-DRAG), the points go with the tooth and the line keeps its width on the screen: turned itself, a flat
+		///band would be seen from its edge.</summary>
+		private static void AddLineListOfTooth(SceneBuilding building,ChartMatrix world,Color color,float lineWidthMm,string source,params Vertex3f[] arrayPoints) {
+			if(building.IsAngleChanged) {
+				AddLineList(building,ChartMatrix.Identity,color,lineWidthMm,source,Transform(world,arrayPoints));
+				return;
+			}
+			AddLineList(building,world,color,lineWidthMm,source,arrayPoints);
+		}
+
+		private static Vertex3f[] Transform(ChartMatrix world,Vertex3f[] arrayPoints) {
+			Vertex3f[] arrayTransformed=new Vertex3f[arrayPoints.Length];
+			for(int i=0;i<arrayPoints.Length;i++) {
+				float x;
+				float y;
+				float z;
+				world.TransformCoordinate(arrayPoints[i].X,arrayPoints[i].Y,arrayPoints[i].Z,out x,out y,out z);
+				arrayTransformed[i]=new Vertex3f(x,y,z);
+			}
+			return arrayTransformed;
 		}
 
 		///<summary>DirectX's DrawLineList: each pair of points becomes a rectangle lineWidthMm wide (two triangles in DirectX), in the plane of the
@@ -1133,6 +1228,7 @@ namespace SparksToothChart.Wpf3D {
 		public const float SpaceMaintainerDepthMm=1f;
 		public const float SpaceMaintainerFromRowMm=5f;
 		public const string SourceBracket="bracket of ";
+		public const string SourceImplant="implant of ";
 		public const string SourceWireInBracket="wire in bracket of ";
 		public const string SourceWire="wire ";
 		public const string SourceElastic="elastic ";
@@ -1165,9 +1261,12 @@ namespace SparksToothChart.Wpf3D {
 
 		///<summary>DirectX's world matrix of a tooth's facial view: the user's rotations and translation, then the tooth's place (in ortho mode the
 		///moved row).</summary>
-		public static ChartMatrix GetFacialWorld(ToothChartData tcData,ToothGraphic toothGraphic) {
+		public static ChartMatrix GetFacialWorld(ToothChartData tcData,ToothGraphic toothGraphic,ToothChartView view=null) {
 			string toothId=toothGraphic.ToothID;
 			ChartMatrix toothTrans=ChartMatrix.Translation(tcData.GetTransX(toothId),GetTransYfacial(tcData,toothId),0);
+			if(view!=null) {
+				return GetUserRotationAndTranslation(toothGraphic)*view.GetRotationFacial(ToothGraphic.IsMaxillary(toothId))*toothTrans;
+			}
 			return GetUserRotationAndTranslation(toothGraphic)*toothTrans;
 		}
 
@@ -1263,9 +1362,9 @@ namespace SparksToothChart.Wpf3D {
 
 		///<summary>The world matrix of a tooth's bracket: its place on the model (GetBracketPlacement), then the tooth's facial world, so the bracket
 		///follows the tooth's movements and rotations.</summary>
-		public static ChartMatrix GetBracketWorld(ToothChartData tcData,ToothGraphic toothGraphic) {
+		public static ChartMatrix GetBracketWorld(ToothChartData tcData,ToothGraphic toothGraphic,ToothChartView view=null) {
 			BracketPlacement bracketPlacement=GetBracketPlacement(toothGraphic);
-			return ChartMatrix.Translation(0,bracketPlacement.CenterY,bracketPlacement.FaceZ)*GetFacialWorld(tcData,toothGraphic);
+			return ChartMatrix.Translation(0,bracketPlacement.CenterY,bracketPlacement.FaceZ)*GetFacialWorld(tcData,toothGraphic,view);
 		}
 
 		///<summary>ORTHO-2, as Open Dental draws a bracket (ortho9 and Capture13): a flat face with a slot. Five boxes of ToothSceneShapes.Box in the 3D
@@ -1302,8 +1401,8 @@ namespace SparksToothChart.Wpf3D {
 		}
 
 		///<summary>A point of a tooth's bracket in scene mm: x along the slot (0 the middle, half the width its ends), at the front of the wings.</summary>
-		public static Vertex3f GetBracketPoint(ToothChartData tcData,ToothGraphic toothGraphic,float x) {
-			ChartMatrix world=GetBracketWorld(tcData,toothGraphic);
+		public static Vertex3f GetBracketPoint(ToothChartData tcData,ToothGraphic toothGraphic,float x,ToothChartView view=null) {
+			ChartMatrix world=GetBracketWorld(tcData,toothGraphic,view);
 			float xOut;
 			float yOut;
 			float zOut;
@@ -1324,15 +1423,16 @@ namespace SparksToothChart.Wpf3D {
 				}
 				if(orthoWire.Kind==ToothChartOrthoWireKind.InBracket) {
 					AddLineList(building,ChartMatrix.Identity,orthoWire.ColorDraw,OrthoLineWidthMm,SourceWireInBracket+orthoWire.ToothIDstart,
-						GetBracketPoint(tcData,toothGraphicStart,-BracketWidthMm/2f),GetBracketPoint(tcData,toothGraphicStart,BracketWidthMm/2f));
+						GetBracketPoint(tcData,toothGraphicStart,-BracketWidthMm/2f,building.View),
+						GetBracketPoint(tcData,toothGraphicStart,BracketWidthMm/2f,building.View));
 					continue;
 				}
 				ToothGraphic toothGraphicEnd=tcData.ListToothGraphics[orthoWire.ToothIDend];
 				if(toothGraphicEnd==null) {
 					continue;
 				}
-				Vertex3f pointStart=GetBracketPoint(tcData,toothGraphicStart,0);
-				Vertex3f pointEnd=GetBracketPoint(tcData,toothGraphicEnd,0);
+				Vertex3f pointStart=GetBracketPoint(tcData,toothGraphicStart,0,building.View);
+				Vertex3f pointEnd=GetBracketPoint(tcData,toothGraphicEnd,0,building.View);
 				if(orthoWire.Kind==ToothChartOrthoWireKind.Elastic) {
 					AddLineList(building,ChartMatrix.Identity,orthoWire.ColorDraw,OrthoLineWidthMm,SourceElastic+orthoWire.ToothIDstart+"-"+orthoWire.ToothIDend,
 						pointStart,pointEnd);
@@ -1341,7 +1441,8 @@ namespace SparksToothChart.Wpf3D {
 				//Between brackets: from the slot's end that faces the other bracket.
 				float sign=pointStart.X<=pointEnd.X ? 1f : -1f;
 				AddLineList(building,ChartMatrix.Identity,orthoWire.ColorDraw,OrthoLineWidthMm,SourceWire+orthoWire.ToothIDstart+"-"+orthoWire.ToothIDend,
-					GetBracketPoint(tcData,toothGraphicStart,sign*BracketWidthMm/2f),GetBracketPoint(tcData,toothGraphicEnd,-sign*BracketWidthMm/2f));
+					GetBracketPoint(tcData,toothGraphicStart,sign*BracketWidthMm/2f,building.View),
+					GetBracketPoint(tcData,toothGraphicEnd,-sign*BracketWidthMm/2f,building.View));
 			}
 		}
 
@@ -1366,7 +1467,12 @@ namespace SparksToothChart.Wpf3D {
 			ToothChartData tcData=building.TcData;
 			foreach(bool isMaxillary in new bool[] { true,false }) {
 				int start=isMaxillary ? 1 : 17;
-				float yBar=isMaxillary ? GetTransYfacial(tcData,"3")-SpaceMaintainerFromRowMm : GetTransYfacial(tcData,"30")+SpaceMaintainerFromRowMm;
+				float yRow=GetTransYfacial(tcData,isMaxillary ? "3" : "30");
+				float yBar=isMaxillary ? yRow-SpaceMaintainerFromRowMm : yRow+SpaceMaintainerFromRowMm;
+				ChartMatrix worldBar=ChartMatrix.Translation(0,yRow,0);
+				if(building.View!=null) {
+					worldBar=building.View.GetRotationRow(isMaxillary)*worldBar;
+				}
 				float left=0;
 				float right=0;
 				Color colorRun=Color.Empty;
@@ -1395,7 +1501,7 @@ namespace SparksToothChart.Wpf3D {
 					float rightSpace=Math.Max(x-halfWidth,x+halfWidth);
 					color=Color.FromArgb(255,color);
 					if(sourceRun!=null && (!isBar || color.ToArgb()!=colorRun.ToArgb())) {
-						AddBox(building,ChartMatrix.Identity,(left+right)/2f,yBar,0,right-left,SpaceMaintainerHeightMm,SpaceMaintainerDepthMm,colorRun,sourceRun,true);
+						AddBox(building,worldBar,(left+right)/2f,yBar-yRow,0,right-left,SpaceMaintainerHeightMm,SpaceMaintainerDepthMm,colorRun,sourceRun,true);
 						sourceRun=null;
 					}
 					if(!isBar) {
@@ -1413,7 +1519,7 @@ namespace SparksToothChart.Wpf3D {
 					sourceRun+=","+permId;
 				}
 				if(sourceRun!=null) {
-					AddBox(building,ChartMatrix.Identity,(left+right)/2f,yBar,0,right-left,SpaceMaintainerHeightMm,SpaceMaintainerDepthMm,colorRun,sourceRun,true);
+					AddBox(building,worldBar,(left+right)/2f,yBar-yRow,0,right-left,SpaceMaintainerHeightMm,SpaceMaintainerDepthMm,colorRun,sourceRun,true);
 				}
 			}
 		}
@@ -1453,6 +1559,8 @@ namespace SparksToothChart.Wpf3D {
 		///lists in the order they are added.</summary>
 		public class SceneBuilding {
 			public readonly ToothChartData TcData;
+			///<summary>Null for the normal view.</summary>
+			public readonly ToothChartView View;
 			///<summary>The scene's size and projection, with no items: ProjectDirectX and ProjectToImage need only those.</summary>
 			public readonly ToothScene Scene;
 			public readonly List<ToothSceneItem3D> ListItems3D=new List<ToothSceneItem3D>();
@@ -1465,9 +1573,16 @@ namespace SparksToothChart.Wpf3D {
 			private ChartFont _fontFreeText;
 			private ChartFont _fontPaintText;
 
-			public SceneBuilding(ToothChartData tcData,Size size,float widthProj,float heightProj) {
+			public SceneBuilding(ToothChartData tcData,Size size,float widthProj,float heightProj,ToothChartView view=null) {
 				TcData=tcData;
+				View=view;
 				Scene=new ToothScene(size,tcData.ColorBackground,tcData.PerioMode,widthProj,heightProj,new List<ToothSceneItem3D>(),new List<ToothSceneItem2D>());
+			}
+
+			public bool IsAngleChanged {
+				get {
+					return View!=null && View.IsAngleChanged;
+				}
 			}
 
 			public ChartFont FontNumbers {

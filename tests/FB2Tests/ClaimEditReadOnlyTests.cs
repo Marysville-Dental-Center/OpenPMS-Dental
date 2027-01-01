@@ -27,6 +27,7 @@ namespace FB2Tests {
 		private const string COMPUTER_OTHER="FRONT-2";
 		///<summary>The controls a read-only Edit Claim leaves usable: the tabs (their pages' controls are disabled), Preview, Print, and the band.</summary>
 		private static readonly string[] _arrayUsable={ "tabControlMain","butPreview","butPrint","panelLockBand","labelLockBand","butLockEditNow","butLockRelease" };
+		internal static EnumPermType[] ArrayPerms => _arrayPerms;
 		private static readonly EnumPermType[] _arrayPerms={ EnumPermType.ClaimView,EnumPermType.ClaimSentEdit,EnumPermType.InsPayCreate,
 			EnumPermType.InsPayEdit,EnumPermType.ClaimDelete,EnumPermType.ClaimProcReceivedEdit };
 		private bool _isUnitTestBefore;
@@ -45,13 +46,13 @@ namespace FB2Tests {
 		}
 
 		#region Helpers
-		private class ClaimSample {
+		internal class ClaimSample {
 			public Claim Claim=null!;
 			public Patient Patient=null!;
 			public Family Family=null!;
 		}
 
-		private static ClaimSample NewClaim() {
+		internal static ClaimSample NewClaim() {
 			Patient patient=PatientT.CreatePatientWithInsurance(lName:"Sampleton",fName:"Claim"+Guid.NewGuid().ToString("N").Substring(0,5));
 			List<PatPlan> listPatPlans=PatPlans.Refresh(patient.PatNum);
 			InsSub insSub=InsSubs.GetOne(listPatPlans[0].InsSubNum);
@@ -78,7 +79,7 @@ namespace FB2Tests {
 		}
 
 		///<summary>Edit Claim shown invisibly (its own Load runs, its handles exist), never seen.</summary>
-		private static FormClaimEdit Open(ClaimSample claimSample) {
+		internal static FormClaimEdit Open(ClaimSample claimSample) {
 			FormOpenDental.PatNumCur=claimSample.Patient.PatNum;
 			FormClaimEdit formClaimEdit=new FormClaimEdit(Claims.GetClaim(claimSample.Claim.ClaimNum),claimSample.Patient,claimSample.Family);
 			formClaimEdit.IsNew=false;
@@ -116,7 +117,7 @@ namespace FB2Tests {
 			return userodOther;
 		}
 
-		private static void CloseQuietly(FormClaimEdit formClaimEdit) {
+		internal static void CloseQuietly(FormClaimEdit formClaimEdit) {
 			typeof(FormClaimEdit).GetField("_isClosingWithoutQuestion",FLAGS)!.SetValue(formClaimEdit,true);
 			formClaimEdit.Close();
 			formClaimEdit.Dispose();

@@ -12,7 +12,7 @@
 		<ui:TabControl x:Name="tabControl" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" >
 			<ui:TabPage x:Name="tabJobs" Header="Jobs" >
 				<ui:Panel HorizontalAlignment="Stretch" VerticalAlignment="Stretch" >
-					<ui:Grid x:Name="gridJobs" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Jobs" TranslationName="TableWorkflowJobs" CellDoubleClick="gridJobs_CellDoubleClick" />
+					<ui:Grid x:Name="gridJobs" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,8,8,40" Title="Jobs" TranslationName="TableWorkflowJobs" SelectionCommitted="gridJobs_SelectionCommitted" CellDoubleClick="gridJobs_CellDoubleClick" />
 					<ui:Button x:Name="butJobAdd" Width="75" VerticalAlignment="Bottom" Height="24" Margin="8,0,0,8" Text="_Add" Click="butJobAdd_Click" />
 					<ui:Button x:Name="butJobEdit" Width="75" VerticalAlignment="Bottom" Height="24" Margin="91,0,0,8" Text="_Edit" Click="butJobEdit_Click" />
 					<ui:Button x:Name="butJobOn" Width="75" VerticalAlignment="Bottom" Height="24" Margin="174,0,0,8" Text="Turn o_n" Click="butJobOn_Click" />

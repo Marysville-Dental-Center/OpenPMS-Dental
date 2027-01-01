@@ -196,7 +196,7 @@ namespace OpenPmsDentalBusiness.Api {
 				WithCapabilities=withCapabilities ? true : (bool?)null,
 				LogSignIn=isSignInLogged ? true : (bool?)null,
 			};
-			ApiCall apiCall=new ApiCall(ApiOperations.CreateAuthSession) { Body=createAuthSessionRequest };
+			ApiCall apiCall=new ApiCall(ApiOperations.CreateAuthSession) { Body=createAuthSessionRequest,Timeout=ApiWaitLimit.Cap(ApiTransport.DefaultTimeout) };
 			ApiResponse<AuthSessionIssued> apiResponse=apiTransport.Send<AuthSessionIssued>(apiCall);
 			apiSession.Keep(apiResponse);
 			apiSession.CapabilitiesIssued=apiResponse.Value!.Capabilities;
@@ -263,8 +263,9 @@ namespace OpenPmsDentalBusiness.Api {
 			string operationId=ApiOperations.RefreshAuthSession.OperationId;
 			bool isEntered;
 			try {
-				isEntered=isAsync ? await _semaphoreTokens.WaitAsync(_refreshWaitLimit,cancellationToken).ConfigureAwait(false)
-					: _semaphoreTokens.Wait(_refreshWaitLimit,cancellationToken);
+				TimeSpan timeSpanMax=ApiWaitLimit.Cap(_refreshWaitLimit);
+				isEntered=isAsync ? await _semaphoreTokens.WaitAsync(timeSpanMax,cancellationToken).ConfigureAwait(false)
+					: _semaphoreTokens.Wait(timeSpanMax,cancellationToken);
 			}
 			catch(OperationCanceledException ex) {
 				throw new OperationCanceledException(operationId+": cancelled by the caller.",ex,cancellationToken);
@@ -295,7 +296,7 @@ namespace OpenPmsDentalBusiness.Api {
 			//The key is kept for the transport's retry: a refresh lost on the wire is replayed by the server, not counted as a reuse.
 			//3.14: a refresh for the program's own call is marked so, and the API does not count it as activity.
 			ApiCall apiCall=new ApiCall(ApiOperations.RefreshAuthSession) { Body=new RefreshAuthSessionRequest { RefreshToken=refreshToken },
-				IsBackground=isBackground };
+				IsBackground=isBackground,Timeout=ApiWaitLimit.Cap(ApiTransport.DefaultTimeout) };
 			ApiResponse<AuthSessionIssued> apiResponse;
 			try {
 				apiResponse=await Use(() => _apiTransport.Send<AuthSessionIssued>(isAsync,apiCall),isCounted:!isBackground).ConfigureAwait(false);
@@ -526,7 +527,15 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>API-READS G12: a save names the open screen it is made for, and tells it what came of it (ApiSaveScope). Here, as not every area's saves go through ApiKeptSaves.Send.</summary>
-		private static async ValueTask<ApiResponse<T>> SendAndTell<T>(ApiCall apiCall,Func<ValueTask<ApiResponse<T>>> funcSend) where T:class {
+		private async ValueTask<ApiResponse<T>> SendAndTell<T>(ApiCall apiCall,Func<ValueTask<ApiResponse<T>>> funcSend) where T:class {
+			ApiResponse<T> apiResponse=await SendAndTellScreen(apiCall,funcSend).ConfigureAwait(false);
+			if(!apiCall.IsBackground && Rows.ApiKeptSaves.IsTakingAway(apiCall.Operation)) {
+				KeptSaves.EndLast();
+			}
+			return apiResponse;
+		}
+
+		private static async ValueTask<ApiResponse<T>> SendAndTellScreen<T>(ApiCall apiCall,Func<ValueTask<ApiResponse<T>>> funcSend) where T:class {
 			ApiSaveScope.Notice? notice=ApiSaveScope.Begin(apiCall);
 			if(notice==null) {
 				return await funcSend().ConfigureAwait(false);
@@ -549,7 +558,16 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Every call of the session: its token, one Idempotency-Key for all its tries, its use, and once more after a 401. A failure of that last try keeps that a try before
 		///the 401 got no answer (LEGACY-SEND).</summary>
-		private async ValueTask<T> SendInSession<T>(bool isAsync,ApiCall apiCall,Func<ValueTask<T>> funcSend) {
+		private ValueTask<T> SendInSession<T>(bool isAsync,ApiCall apiCall,Func<ValueTask<T>> funcSend) {
+			long timestampAsked=System.Diagnostics.Stopwatch.GetTimestamp();
+			ValueTask<T> valueTask=ApiWaitLimit.Send(apiCall,() => SendInSessionNow(isAsync,apiCall,funcSend));//all calls of a log-off have one limit together
+			if(!isAsync && valueTask.IsCompletedSuccessfully) {//a wait without an answer is one like any other: what was read before it is old
+				Rows.ApiClickMemory.NoteAnswered(timestampAsked);
+			}
+			return valueTask;
+		}
+
+		private async ValueTask<T> SendInSessionNow<T>(bool isAsync,ApiCall apiCall,Func<ValueTask<T>> funcSend) {
 			apiCall.AccessToken=await GetAccessToken(isAsync,apiCall.IsBackground,apiCall.CancellationToken).ConfigureAwait(false);
 			if(apiCall.Operation.TakesIdempotencyKey && string.IsNullOrEmpty(apiCall.IdempotencyKey)) {
 				apiCall.IdempotencyKey=Guid.NewGuid().ToString("N");
@@ -658,7 +676,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool End(bool isRevoke) {
 			string accessToken;
 			long sessionNum;
-			if(!_semaphoreTokens.Wait(_refreshWaitLimit)) {
+			if(!_semaphoreTokens.Wait(ApiWaitLimit.Cap(_refreshWaitLimit))) {
 				lock(_lock) {
 					ForgetLocked();
 				}

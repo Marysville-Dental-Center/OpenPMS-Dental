@@ -17,6 +17,8 @@ namespace OpenPmsDental {
 		#region Fields - pay in place
 		///<summary>Typed values not saved yet, by ClaimProcNum: a copy of the claim procedure with the edits. Owned by this window.</summary>
 		private readonly Dictionary<long,ClaimProc> _dictPayStaged=new Dictionary<long,ClaimProc>();
+		///<summary>How many payments the OpenPMS API has stored from this window: typed into the rows, By Total, By Procedure and Supplemental.</summary>
+		private int _countPayStored;
 		///<summary>The claim procedures as they were when staged (audit entries, snapshot, the concurrency check).</summary>
 		private readonly Dictionary<long,ClaimProc> _dictPayStagedOld=new Dictionary<long,ClaimProc>();
 		///<summary>The staged claim procedures that were not received: Save Payment receives them, as By Procedure does.</summary>
@@ -100,10 +102,14 @@ namespace OpenPmsDental {
 
 		///<summary>Save (OK): typed payments are saved first. False when that was refused or cancelled.</summary>
 		private bool PayInPlace_SaveBeforeClaim() {
+			_isPaymentSavedByOk=false;
 			if(_dictPayStaged.Count==0) {
 				return true;
 			}
-			return PayInPlace_Save();
+			int countStored=_countPayStored;
+			bool isSaved=PayInPlace_Save();
+			_isPaymentSavedByOk=_countPayStored>countStored;
+			return isSaved;
 		}
 
 		///<summary>Whether one of these rows has a payment that was typed and is not saved.</summary>

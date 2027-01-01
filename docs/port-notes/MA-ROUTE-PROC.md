@@ -1,9 +1,11 @@
-# Port note: MA-ROUTE-PROC, procedures through the OpenPMS API, switched off
+# Port note: MA-ROUTE-PROC, procedures through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-procedures.md](../specs/api-procedures.md) (7.1 says what was built and where it differs from the inventory), on the adapter of [API-ROWS](API-ROWS.md) and the way of
 [MA-ROUTE-1](MA-ROUTE-1.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `b6429d1`; `682c7be` for the N Codes; `c4193ac` for
 what is marked (2) below, which closed most of the gaps the first build found; `a71cb52` for (3).
-**The program is unchanged:** `ApiArea.Procedures` is in no release (`ApiRouting.AreasInThisBuild`), so every save below still runs the program's own code.
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Procedures` was in no release yet (`ApiRouting.AreasInThisBuild`), so every save below still ran the program's own code.
 
 ## Tables and saves
 
@@ -110,6 +112,9 @@ read, not run; what it takes the program sends already, tested on the stand-in (
 | 66 | The procedure of an automatic ortho claim taken back, as its claim was refused (`cancelNewProcedure`) | The billing list is signalled; the program does not | CLOSED (API), found by the [trial](API-TRIAL.md): no signal, as with 46 |
 | 67 | The status of a completed procedure of an appointment changed in the Chart | The Audit Trail's line of the edit names no date. The program's named the procedure's date as changed to the same date, as it compared the day with the appointment's day and time | BUG of the program, found by the [trial](API-TRIAL.md), corrected there ([BUGS-PROCS](BUGS-PROCS.md), P43) |
 | 68 | Edit Procedure's line in the Audit Trail for an old row whose tooth range is no plain list ("1-4", "20-18", "332") | Names tooth by tooth. The program's named the range as it is stored | BUG of the program, found by the [trial](API-TRIAL.md), corrected there: it reads the range as everywhere else (`Tooth.GetTeethOfRange`), and names it as stored only when an entry names no tooth |
+| 69 | The ICD version of an old procedure that has none (`IcdVersion` 0), when something else of it is changed in Edit Procedure | Stays 0, as it is stored. The window ticks its ICD-10 box for every version but 9, and the program saves what the box shows (`Procedures.UpdateProcedureFields`), so the procedure got version 10 though nobody touched the box. What nobody changed on completed work or on a claim is sent as it is stored (`ProcedureSaves.KeepStored`) | BUG, found by the [trial](API-TRIAL.md) |
+| 70 | Surfaces stored on a completed procedure whose code takes none (a crown), on a claim, when only the claim note is changed in Edit Procedure | Stay as they are stored, and the Audit Trail's line names no change of them. The program emptied them with every save (`Procedures.SetAndValidateToothData`), though nobody touched them and the claim was sent with them | BUG, found by the [trial](API-TRIAL.md) |
+| 71 | The same with surfaces in an order that the program doesn't write ("OMX") | Stay as they are stored, as with 70 | BUG, as row 70 |
 
 Closed by the API (service `527b3abb`), read in its code; the program sends it already:
 
@@ -140,7 +145,7 @@ Closed by the API (service `842ec40dd`), read in its code and used by the progra
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityProceduresTests` in `ParityAppointmentsTests.cs`): 29, the message about completed procedures of another provider is shown once; 30, `ProcDate` goes with every change of the status to
 Complete; 32, a refused procedure of a click no longer keeps the others out, and is named with the reason (after a refusal of the whole, each goes alone); 33, a delete of several leaves out those somebody deleted meanwhile. On 2026-12-24, tested the same way: 16, one of several quick charges that is refused
 is left out and named with the reason, and the others go again in one request, so the click keeps its one line (`QuickCharge_OneIsRefused_TheOthersAreEnteredTogether_...`, `QuickCharge_RefusedAsAWhole_OrAllButOne`); 34, Edit Claim's place of service goes
-before the claim, which that save may mark as sent (`ProcedureSaves.SaveClaimWithPlace`, `EditClaim_ThePlaceOfService_...`): a place that is refused leaves the claim unsaved, and a claim that is not saved gives the procedures their places back. With specification `55490c0`: 16, quick charges of different persons in one request (`QuickCharge_OfDifferentPersons_...`, `QuickCharge_OfMorePersonsThanOneRequestTakes_...`, `HandedOver_...`): the people of a window stay signed in
+before the claim, which that save may mark as sent (`ProcedureSaves.SaveClaimWithPlace`, `EditClaim_ThePlaceOfService_...`): a place that is refused leaves the claim unsaved, and a claim that is not saved gives the procedures their places back. A payment typed before the same Save is stored by then, and the refusal says so. With specification `55490c0`: 16, quick charges of different persons in one request (`QuickCharge_OfDifferentPersons_...`, `QuickCharge_OfMorePersonsThanOneRequestTakes_...`, `HandedOver_...`): the people of a window stay signed in
 until the procedure is stored; and 27, `EtransNum` (`AnEligibilityAnswersDate_...`). 39, one save
 and one line for a click with a charge signed on a pad (`QuickCharge_SignedOnAPad_...`, `QuickCharge_ANoteThatIsNotTheOneSigned_...`); no window stores a charge of several by itself any more, and what was dictated into its note is accepted once it is stored. The buttons of 31 stay off in the
 account's own entries, whose window shows only when their save was refused.

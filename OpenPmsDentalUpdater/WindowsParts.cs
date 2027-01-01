@@ -52,7 +52,7 @@ namespace OpenPmsDentalUpdater {
 		}
 
 		///<summary>The service's program file from HKLM\SYSTEM\CurrentControlSet\Services\name\ImagePath, without quotes and arguments.</summary>
-		private static string GetImagePath(string serviceName) {
+		internal static string GetImagePath(string serviceName) {
 			using RegistryKey? registryKey=Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\"+serviceName);
 			string value=Environment.ExpandEnvironmentVariables(registryKey?.GetValue("ImagePath") as string??"").Trim();
 			if(value.StartsWith("\"",StringComparison.Ordinal)) {

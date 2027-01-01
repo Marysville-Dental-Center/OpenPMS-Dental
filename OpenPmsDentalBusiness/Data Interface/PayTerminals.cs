@@ -187,14 +187,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PayTerminalCrud.Insert(payTerminal);
 		}
 
-		///<summary></summary>
-		public static void Update(PayTerminal payTerminal){
+		///<summary>payTerminalOld: as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(PayTerminal payTerminal,PayTerminal payTerminalOld){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),payTerminal);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),payTerminal,payTerminalOld);
 				return;
 			}
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
-				Api.Rows.ApiRows.Update(payTerminal);
+				Api.Rows.ChangedFields.SaveRow(payTerminal,payTerminalOld,"payment terminal");
 				return;
 			}
 			Crud.PayTerminalCrud.Update(payTerminal);

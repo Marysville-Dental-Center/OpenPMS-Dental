@@ -107,6 +107,36 @@ namespace ApiTrialTests.Actions {
 				ArrangeSubscriber(x);
 				Cover(x,x.Keys["patient"],CARRIER,"");
 			},x => InFamily(x,y => y.ModuleSelected(x.Keys["patient"]))),
+			//The treatment plans' type and the discounts come with each save of the window: through the API there is no other call for them.
+			MakeCoverage("The treatment plans follow a discount plan, another one, none, and insurance",EnumPermType.FamilyModule,ArrangeTreatPlans,x => {
+				JoinDiscountPlan(x);
+				SayTreatPlans(x,"With a discount plan");
+				x.Windows[nameof(FormDiscountPlans)]=form => PickDiscountPlan(form,x.Keys["second_discountplan"]);
+				x.Windows[nameof(FormDiscountPlanSubEdit)]=form => {
+					Press(form,"butDiscountPlans_Click");
+					Press(form,"butSave_Click");
+				};
+				InFamily(x,y => Press(y,"ToolButDiscount_Click"));
+				SayTreatPlans(x,"With another one");
+				InFamily(x,y => Press(y,"menuItemRemoveDiscount_Click"));
+				SayTreatPlans(x,"Without");
+				OnPlan(x,form => {
+					Type(form,"textCarrier","Example Plan after a Discount");
+					Type(form,"textSubscriberID","EX-123");
+				});
+				InFamily(x,y => Press(y,"ToolButIns_Click"));
+				SayTreatPlans(x,"With insurance");
+			}),
+			Make("The treatment plans follow when a discount plan goes for insurance",EnumPermType.FamilyModule,x => {
+				ArrangeTreatPlans(x);
+				DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(x.Keys["patient"],x.Keys["discountplan"],DateTime.Today.AddMonths(-2));
+				DiscountPlanSubs.UpdateAssociatedDiscountPlanAmts(new List<DiscountPlanSub> { discountPlanSub });
+				DataCore.NonQ("UPDATE treatplan SET TPType="+POut.Int((int)TreatPlanType.Discount)+" WHERE PatNum="+POut.Long(x.Keys["patient"])+" AND TPStatus<>"+POut.Int((int)TreatPlanStatus.Saved));
+				Cover(x,x.Keys["patient"],CARRIER,"");
+			},x => {
+				InFamily(x,y => y.ModuleSelected(x.Keys["patient"]));
+				SayTreatPlans(x,"With insurance");
+			}),
 			MakeSetup("An old discount plan is changed",EnumPermType.InsPlanEdit,x => { },x => EditDiscountPlan(x,form => {
 				Type(form,"textPlanNote","Cleanings twice a year.");
 				Press(form,"butSave_Click");
@@ -554,6 +584,27 @@ namespace ApiTrialTests.Actions {
 			return discountPlan.DiscountPlanNum;
 		}
 
+		///<summary>A patient with an active, an inactive and a saved treatment plan, a crown and a cleaning on the active one, and two discount plans with other fees.</summary>
+		private static void ArrangeTreatPlans(TrialContext trialContext) {
+			TreatmentPlansActions.ArrangeInactive(trialContext);
+			long patNum=trialContext.Keys["patient"];
+			trialContext.Keys["cleaning"]=ProcedureT.CreateProcedure(Patients.GetPat(patNum),CLEANING,ProcStat.TP,"",95,clinicNum:Rows.CLINIC).ProcNum;
+			TreatPlans.AuditPlans(patNum,TreatPlanType.Insurance);
+			trialContext.Keys["saved"]=TreatPlanT.CreateTreatPlan(patNum,"Saved plan",new List<Procedure> { Procedures.GetOneProc(trialContext.Keys["cleaning"],false) },TreatPlanStatus.Saved,note:"").TreatPlanNum;
+			trialContext.Keys["feesched"]=NewFeeSched(FeeScheduleType.Normal,"Example Fees of the Second",800,40);
+			trialContext.Keys["second_discountplan"]=NewDiscountPlan(trialContext,"Example Discounts Two");
+			trialContext.Keys["feesched"]=NewFeeSched(FeeScheduleType.Normal,"Example Discount Fees",950,60);
+			trialContext.Keys["discountplan"]=NewDiscountPlan(trialContext,"Example Discounts");
+		}
+
+		///<summary>The plans' types, and the fees of the procedures on them, at this moment: a later step changes them again.</summary>
+		private static void SayTreatPlans(TrialContext trialContext,string when) {
+			string patient=" WHERE PatNum="+POut.Long(trialContext.Keys["patient"]);
+			trialContext.Say(when+", plans",DataCore.GetScalar("SELECT GROUP_CONCAT(CONCAT('status ',TPStatus,' type ',TPType) ORDER BY TreatPlanNum SEPARATOR '; ') FROM treatplan"+patient));
+			trialContext.Say(when+", procedures",DataCore.GetScalar("SELECT GROUP_CONCAT(CONCAT('status ',ProcStatus,' fee ',ROUND(ProcFee,2),' discount ',ROUND(DiscountPlanAmt,2)) ORDER BY ProcNum SEPARATOR '; ') "
+				+"FROM procedurelog"+patient));
+		}
+
 		private static void ArrangeSubscriber(TrialContext trialContext) {
 			ArrangeDiscountPlan(trialContext);
 			DiscountPlanSub discountPlanSub=DiscountPlanSubT.CreateDiscountPlanSub(trialContext.Keys["patient"],trialContext.Keys["discountplan"],DateTime.Today.AddMonths(-2),
@@ -738,12 +789,14 @@ namespace ApiTrialTests.Actions {
 			Show(trialContext,new FormDiscountPlanEdit { DiscountPlanCur=DiscountPlans.GetPlan(trialContext.Keys["discountplan"]) },action);
 		}
 
+		private static void PickDiscountPlan(Form form,long discountPlanNum) {
+			int row=Get<GridOD>(form,"gridMain").ListGridRows.ToList().FindIndex(x => ((DiscountPlan)x.Tag).DiscountPlanNum==discountPlanNum);
+			Get<GridOD>(form,"gridMain").SetSelected(row,true);
+			Press(form,"gridMain_CellDoubleClick",form,Click(0,row));
+		}
+
 		private static void JoinDiscountPlan(TrialContext trialContext) {
-			trialContext.Windows[nameof(FormDiscountPlans)]=form => {
-				int row=Get<GridOD>(form,"gridMain").ListGridRows.ToList().FindIndex(x => ((DiscountPlan)x.Tag).DiscountPlanNum==trialContext.Keys["discountplan"]);
-				Get<GridOD>(form,"gridMain").SetSelected(row,true);
-				Press(form,"gridMain_CellDoubleClick",form,Click(0,row));
-			};
+			trialContext.Windows[nameof(FormDiscountPlans)]=form => PickDiscountPlan(form,trialContext.Keys["discountplan"]);
 			trialContext.Windows[nameof(FormDiscountPlanSubEdit)]=form => Press(form,"butSave_Click");
 			InFamily(trialContext,x => Press(x,"ToolButDiscount_Click"));
 		}

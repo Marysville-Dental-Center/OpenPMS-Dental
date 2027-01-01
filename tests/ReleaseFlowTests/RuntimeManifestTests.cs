@@ -309,6 +309,25 @@ namespace ReleaseFlowTests {
 			return releaseIdentity;
 		}
 
+		///<summary>A practice may skip a release: the update server gets the setup of 1.0.4 over any version since 1.0 and publishes it, and the other computers go to it in one step.</summary>
+		[TestMethod]
+		[DataRow("1.0")]
+		[DataRow("1.0.2")]
+		[DataRow("1.0.3")]
+		public void FromAnyVersionSince1_0_StraightTo1_0_4(string versionBefore) {
+			ReleaseRuntime releaseRuntime=ReleaseRuntime.Parse("Microsoft.NETCore.App 10.0.14 win-x64");
+			ReleaseManifest releaseManifestBefore=Published(versionBefore,"before",_dateTimeOld,releaseRuntime);
+			ReleaseIdentity releaseIdentity=RunningNet10("1.0.4","after",_dateTimeNew);
+			Assert.AreEqual(ReleaseAction.Publish,ForkReleases.Decide(releaseManifestBefore,releaseIdentity,UpdateServerRole.ThisComputer,false,"SERVER1").Action);
+			Assert.AreEqual(ReleaseAction.RefuseNewerThanPublished,ForkReleases.Decide(releaseManifestBefore,releaseIdentity,UpdateServerRole.OtherComputer,false,"SERVER1").Action,
+				"Never back to the older one.");
+			ReleaseManifest releaseManifest=Published("1.0.4","after",_dateTimeNew,releaseRuntime);
+			ReleaseIdentity releaseIdentityBefore=RunningNet10(versionBefore,"before",_dateTimeOld);
+			Assert.AreEqual(ReleaseAction.Pull,ForkReleases.Decide(releaseManifest,releaseIdentityBefore,UpdateServerRole.OtherComputer,false,"SERVER1").Action);
+			Assert.AreEqual("",ForkReleases.GetRefusal(releaseManifest,"",releaseIdentityBefore));
+			Assert.AreEqual(ReleaseAction.None,ForkReleases.Decide(releaseManifest,releaseIdentity,UpdateServerRole.OtherComputer,false,"SERVER1").Action);
+		}
+
 		///<summary>Plan section 10 step 3: the update server gets the .NET 10 setup first, and its first start publishes the .NET 10 release over
 		///the bridge release (a manifest without a Runtime line). Decide, Recopy's GetRefusal and MayRunUnpublishedBuild all let it publish.</summary>
 		[TestMethod]

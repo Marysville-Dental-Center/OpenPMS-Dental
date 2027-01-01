@@ -10,6 +10,8 @@ namespace OpenPmsDental {
 	public partial class FormQuickBooksSetup:FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The same for the one save through the OpenPMS API.</summary>
+		private System.Text.Json.Nodes.JsonObject _bodyShown;
 		private List<string> _listDepositAccountsQB;
 		private List<string> _listIncomeAccountsQB;
 		///<summary>The list of currently available QuickBook classes.  Stored in a preference.</summary>
@@ -22,6 +24,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormQuickBooksSetup_Load(object sender,EventArgs e) {
+			_bodyShown=AccountingSaves.ToBody(AccountingSaves.GetQuickBooks());
 			textCompanyFileQB.Text=PrefC.GetString(PrefName.QuickBooksCompanyFile);
 			checkQuickBooksClassRefsEnabled.Checked=PrefC.GetBool(PrefName.QuickBooksClassRefsEnabled);
 			string acctStr=PrefC.GetString(PrefName.QuickBooksIncomeAccount);
@@ -221,7 +224,8 @@ namespace OpenPmsDental {
 				OpenPmsDentalBusiness.Api.QuickBooksSetup quickBooksSetup=new OpenPmsDentalBusiness.Api.QuickBooksSetup { CompanyFile=textCompanyFileQB.Text,
 					DepositAccounts=GetTexts(listBoxDepositAccountsQB),IncomeAccounts=GetTexts(listBoxIncomeAccountsQB),ClassRefsEnabled=checkQuickBooksClassRefsEnabled.Checked,
 					ClassRefs=GetTexts(listBoxClassRefsQB) };
-				if(!SetupListsL.TrySave(() => AccountingSaves.SaveQuickBooks(this,quickBooksSetup))) {
+				if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,
+					() => AccountingSaves.SaveQuickBooks(this,quickBooksSetup,_bodyShown,AccountingSaves.ReadQuickBooks)))) {
 					return;
 				}
 				DataValid.SetInvalidNoSignal(InvalidType.Prefs);

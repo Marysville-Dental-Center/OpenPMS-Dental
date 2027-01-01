@@ -127,6 +127,10 @@ namespace OpenPmsDental {
 			checkIsTransfer.Checked=_orthoCase.IsTransfer;//Have to set this control here so that SetExistingOrthoCaseControls() can use checked state.
 			SetExistingOrthoCaseControls();
 			RefreshGridOrthoScheduleRows();
+			if(_orthoCaseEditData!=null) {
+				OrthoCaseSave orthoCaseSave=MakeSave(isClosing:false,out OrthoCase orthoCase);
+				_orthoCaseSaver=new OrthoCaseSaver(_orthoCaseEditData,OrthoCaseTerms.Of(orthoCase,orthoCaseSave));
+			}
 		}
 
 		///<summary>What a stored case has beside its own row.</summary>
@@ -389,57 +393,90 @@ namespace OpenPmsDental {
 			_doPreventTextChangedEvent=false;
 		}
 
+		///<summary>Whether something is in the box that is no number, and would count as 0. An empty one is no mistake here.</summary>
+		private static bool IsNoNumber(System.Windows.Forms.TextBox textBox) {
+			return textBox.Text.Trim()!="" && !(textBox is ValidNum ? int.TryParse(textBox.Text,out int _) : double.TryParse(textBox.Text,out double _));
+		}
+
+		///<summary>Whether something is in the box that it cannot take: no number, or too much. The boxes that are worked out from it are empty then.</summary>
+		private bool IsRefused(System.Windows.Forms.TextBox textBox) {
+			if(textBox.Text.Trim()=="") {
+				return false;
+			}
+			if(textBox is ValidNum validNum) {
+				return !validNum.IsValid();
+			}
+			ValidDouble validDouble=(ValidDouble)textBox;
+			double limit=validDouble==textVisitAmount ? PIn.Double(textAllVisitsAmount.Text) : validDouble==textVisitPercent ? PIn.Double(textAllVisitsPercent.Text)
+				: validDouble.MaxVal<=100 ? validDouble.MaxVal : PIn.Double(textTotalFee.Text);//the percents, and the parts of the fee
+			return !validDouble.IsValid() || CompareDouble.IsGreaterThan(PIn.Double(validDouble.Text),limit);
+		}
+
+		///<summary>Whether the box that is left is empty because one that it is worked out from is refused. It stays empty then: with 0 in it, the other one would be worked out anew, and what was typed there would be gone.</summary>
+		private bool IsLeftEmpty(System.Windows.Forms.TextBox textBox,params System.Windows.Forms.TextBox[] arrayLinked) {
+			return textBox.Text.Trim()=="" && arrayLinked.Any(IsRefused);
+		}
+
+		///<summary>What is no number stays as it was typed, for the box to say so: it became 0.00.</summary>
+		private void FormatAmount(ValidDouble validDouble,params System.Windows.Forms.TextBox[] arrayLinked) {
+			if(!IsNoNumber(validDouble) && !IsLeftEmpty(validDouble,arrayLinked)) {
+				validDouble.Text=PIn.Double(validDouble.Text).ToStringNetFx("f");
+			}
+		}
+
 		#region Leave Methods
 		private void TextTotalFee_Leave(object sender,EventArgs e) {
-			textTotalFee.Text=PIn.Double(textTotalFee.Text).ToStringNetFx("f");
+			FormatAmount(textTotalFee);
 		}
 
 		private void TextPrimaryInsuranceFee_Leave(object sender,EventArgs e) {
-			textPrimaryInsuranceFee.Text=PIn.Double(textPrimaryInsuranceFee.Text).ToStringNetFx("f");
+			FormatAmount(textPrimaryInsuranceFee,textPatientFee);
 		}
 
 		private void TextSecondaryInsuranceFee_Leave(object sender,EventArgs e) {
-			textSecondaryInsuranceFee.Text=PIn.Double(textSecondaryInsuranceFee.Text).ToStringNetFx("f");
+			FormatAmount(textSecondaryInsuranceFee);
 		}
 
 		private void TextPatientFee_Leave(object sender,EventArgs e) {
-			textPatientFee.Text=PIn.Double(textPatientFee.Text).ToStringNetFx("f");
+			FormatAmount(textPatientFee,textPrimaryInsuranceFee);
 		}
 
 		private void TextBandingAmount_Leave(object sender,EventArgs e) {
-			textBandingAmount.Text=PIn.Double(textBandingAmount.Text).ToStringNetFx("f");
+			FormatAmount(textBandingAmount,textBandingPercent);
 		}
 
 		private void TextDebondAmount_Leave(object sender,EventArgs e) {
-			textDebondAmount.Text=PIn.Double(textDebondAmount.Text).ToStringNetFx("f");
+			FormatAmount(textDebondAmount,textDebondPercent);
 		}
 
 		private void TextAllVisitsAmount_Leave(object sender,EventArgs e) {
-			textAllVisitsAmount.Text=PIn.Double(textAllVisitsAmount.Text).ToStringNetFx("f");
+			FormatAmount(textAllVisitsAmount,textAllVisitsPercent);
 		}
 
 		private void TextBandingPercent_Leave(object sender,EventArgs e) {
-			textBandingPercent.Text=PIn.Double(textBandingPercent.Text).ToStringNetFx("f");
+			FormatAmount(textBandingPercent,textBandingAmount);
 		}
 
 		private void TextDebondPercent_Leave(object sender,EventArgs e) {
-			textDebondPercent.Text=PIn.Double(textDebondPercent.Text).ToStringNetFx("f");
+			FormatAmount(textDebondPercent,textDebondAmount);
 		}
 
 		private void TextAllVisitsPercent_Leave(object sender,EventArgs e) {
-			textAllVisitsPercent.Text=PIn.Double(textAllVisitsPercent.Text).ToStringNetFx("f");
+			FormatAmount(textAllVisitsPercent,textAllVisitsAmount);
 		}
 
 		private void TextVisitCountPlanned_Leave(object sender,EventArgs e) {
-			textVisitCountPlanned.Text=PIn.Int(textVisitCountPlanned.Text,false).ToString();
+			if(!IsNoNumber(textVisitCountPlanned) && !IsLeftEmpty(textVisitCountPlanned,textVisitPercent,textVisitAmount)) {
+				textVisitCountPlanned.Text=PIn.Int(textVisitCountPlanned.Text,false).ToString();
+			}
 		}
 
 		private void TextVisitPercent_Leave(object sender,EventArgs e) {
-			textVisitPercent.Text=PIn.Double(textVisitPercent.Text).ToStringNetFx("f");
+			FormatAmount(textVisitPercent,textVisitAmount,textVisitCountPlanned);
 		}
 
 		private void TextVisitAmount_Leave(object sender,EventArgs e) {
-			textVisitAmount.Text=PIn.Double(textVisitAmount.Text).ToStringNetFx("f");
+			FormatAmount(textVisitAmount,textVisitPercent,textVisitCountPlanned);
 		}
 		#endregion Leave Methods
 
@@ -495,7 +532,7 @@ namespace OpenPmsDental {
 			}
 			_doPreventTextChangedEvent=true;
 			int visitCount=PIn.Int(textVisitCountPlanned.Text,false);
-			if(visitCount<0) {
+			if(visitCount<0 || IsNoNumber(textVisitCountPlanned)) {
 				textVisitPercent.Text="";
 				textVisitAmount.Text="";
 				textVisitCountPlanned.ForeColor=Color.Red;
@@ -530,7 +567,7 @@ namespace OpenPmsDental {
 			_doPreventTextChangedEvent=true;
 			double visitPercent=PIn.Double(textVisitPercent.Text);
 			double allVisitsPercent=PIn.Double(textAllVisitsPercent.Text);
-			if(CompareDouble.IsLessThan(visitPercent,0) || CompareDouble.IsGreaterThan(visitPercent,allVisitsPercent)) {
+			if(CompareDouble.IsLessThan(visitPercent,0) || CompareDouble.IsGreaterThan(visitPercent,allVisitsPercent) || IsNoNumber(textVisitPercent)) {
 				textVisitCountPlanned.Text="";
 				textVisitAmount.Text="";
 				textVisitPercent.ForeColor=Color.Red;
@@ -561,7 +598,7 @@ namespace OpenPmsDental {
 			_doPreventTextChangedEvent=true;
 			double visitAmount=PIn.Double(textVisitAmount.Text);
 			double allVisitsAmount=PIn.Double(textAllVisitsAmount.Text);
-			if(CompareDouble.IsLessThan(visitAmount,0) || CompareDouble.IsGreaterThan(visitAmount,allVisitsAmount)) {
+			if(CompareDouble.IsLessThan(visitAmount,0) || CompareDouble.IsGreaterThan(visitAmount,allVisitsAmount) || IsNoNumber(textVisitAmount)) {
 				textVisitCountPlanned.Text="";
 				textVisitPercent.Text="";
 				textVisitAmount.ForeColor=Color.Red;
@@ -604,7 +641,7 @@ namespace OpenPmsDental {
 			_doPreventTextChangedEvent=true;
 			double totalFee=PIn.Double(textTotalFee.Text);
 			double changedFieldNumber=PIn.Double(validDoubleChangedField.Text);
-			if(CompareDecimal.IsGreaterThanOrEqualToZero(changedFieldNumber) && changedFieldNumber<=changedFieldLimit) {
+			if(CompareDecimal.IsGreaterThanOrEqualToZero(changedFieldNumber) && changedFieldNumber<=changedFieldLimit && !IsNoNumber(validDoubleChangedField)) {
 				switch(fieldTypeLinked){
 					case FieldType.Fee:
 						if(!_isShowingSecondary) {//Can only auto-calculate a linked Fee field when we are working with one insurance plan.
@@ -791,7 +828,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//If row is bandingProc prompt for deletion of orthocase
-			if(_procedureBanding!=null && ((Procedure)gridOrthoSchedule.SelectedGridRows[0].Tag).ProcNum==_procedureBanding.ProcNum) {
+			if(_procedureBanding!=null && (gridOrthoSchedule.SelectedGridRows[0].Tag as Procedure)?.ProcNum==_procedureBanding.ProcNum) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Detaching the banding procedure requires that the ortho case be deleted. " +
 					"Do you want to delete this ortho case?")) 
 				{
@@ -817,7 +854,11 @@ namespace OpenPmsDental {
 					DetachProcedure(((Procedure)gridOrthoSchedule.SelectedGridRows[i].Tag).ProcNum);
 				}
 			}
-			SetExistingOrthoCaseControls();
+			string dateDebondTyped=textExpectedDebondDate.Enabled ? textExpectedDebondDate.Text : null;//the only box that can be typed in while procedures are attached
+			SetExistingOrthoCaseControls();//the stored values
+			if(dateDebondTyped!=null) {
+				textExpectedDebondDate.Text=dateDebondTyped;
+			}
 			RefreshGridOrthoScheduleRows();
 		}
 
@@ -834,10 +875,9 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.13): Save and Close through the OpenPMS API: the case, its schedule and its links in one call. The window
-		///stays open when it is refused.</summary>
-		private void SaveRouted(bool isClosing) {
-			OrthoCase orthoCase=_isNew ? new OrthoCase { PatNum=_patient.PatNum } : _orthoCase.Copy();
+		///<summary>The case, its schedule and its links as they stand in the window.</summary>
+		private OrthoCaseSave MakeSave(bool isClosing,out OrthoCase orthoCase) {
+			orthoCase=_isNew ? new OrthoCase { PatNum=_patient.PatNum } : _orthoCase.Copy();
 			orthoCase.Fee=PIn.Double(textTotalFee.Text);
 			orthoCase.FeeInsPrimary=PIn.Double(textPrimaryInsuranceFee.Text);
 			orthoCase.FeeInsSecondary=PIn.Double(textSecondaryInsuranceFee.Text);
@@ -847,7 +887,7 @@ namespace OpenPmsDental {
 			if(_procedureDebond==null) {
 				orthoCase.DebondDateExpected=PIn.Date(textExpectedDebondDate.Text);
 			}
-			OrthoCaseSave orthoCaseSave=new OrthoCaseSave {
+			return new OrthoCaseSave {
 				BandingAmount=PIn.Double(textBandingAmount.Text),
 				AllVisitsAmount=PIn.Double(textAllVisitsAmount.Text),
 				VisitAmount=PIn.Double(textVisitAmount.Text),
@@ -857,9 +897,20 @@ namespace OpenPmsDental {
 				PayPlanNum=_payPlanPatient!=null && _orthoPlanLinkPatPayPlan==null ? _payPlanPatient.PayPlanNum : 0,
 				IsClosed=isClosing,
 			};
+		}
+
+		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 3.13): Save and Close through the OpenPMS API: the case, its schedule and its links in one call. The window
+		///stays open when it is refused.</summary>
+		private void SaveRouted(bool isClosing) {
+			OrthoCaseSave orthoCaseSave=MakeSave(isClosing,out OrthoCase orthoCase);
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				OrthoCasesApi.Save(orthoCase,_isNew ? null : _orthoCaseOld,orthoCaseSave,_rowETag);
+				if(_orthoCaseSaver!=null) {
+					_orthoCaseSaver.Save(orthoCase,orthoCaseSave);
+				}
+				else {
+					OrthoCasesApi.Save(orthoCase,_isNew ? null : _orthoCaseOld,orthoCaseSave,saved:this);//orthoCase is another object at each press: after a lost answer the case would be refused as the patient's second one
+				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
@@ -869,7 +920,38 @@ namespace OpenPmsDental {
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>True, with a message that names it, when a box has something in it that it cannot take. It would count as 0 or as no date.</summary>
+		private bool IsBoxMistyped() {
+			foreach((System.Windows.Forms.TextBox textBox,bool isValid,string name) in new (System.Windows.Forms.TextBox,bool,string)[] {
+				(textTotalFee,textTotalFee.IsValid(),labelTotalFee.Text),
+				(textPrimaryInsuranceFee,textPrimaryInsuranceFee.IsValid(),labelPrimaryInsuranceFee.Text),
+				(textSecondaryInsuranceFee,textSecondaryInsuranceFee.IsValid(),labelSecondaryInsuranceFee.Text),
+				(textPatientFee,textPatientFee.IsValid(),labelPatientFee.Text),
+				(textBandingDate,textBandingDate.IsValid(),labelBandingDate.Text),
+				(textExpectedDebondDate,textExpectedDebondDate.IsValid(),labelExpectedDebondDate.Text),
+				(textBandingAmount,textBandingAmount.IsValid(),labelBandingFee.Text),
+				(textBandingPercent,textBandingPercent.IsValid(),labelBandingFee.Text+" (%)"),
+				(textDebondAmount,textDebondAmount.IsValid(),labelDebondFee.Text),
+				(textDebondPercent,textDebondPercent.IsValid(),labelDebondFee.Text+" (%)"),
+				(textAllVisitsAmount,textAllVisitsAmount.IsValid(),labelVisitsFees.Text),
+				(textAllVisitsPercent,textAllVisitsPercent.IsValid(),labelVisitsFees.Text+" (%)"),
+				(textVisitCountPlanned,textVisitCountPlanned.IsValid(),labelVisitsPlanned.Text),
+				(textVisitPercent,textVisitPercent.IsValid(),labelVisitPercent.Text),
+				(textVisitAmount,textVisitAmount.IsValid(),labelVisitAmount.Text) })
+			{
+				if(!isValid) {
+					MessageBox.Show(this,string.Format(Lan.g(this,"What is typed in '{0}' is not valid. Please correct it first."),name));
+					textBox.Focus();
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private bool HasErrors() {
+			if(IsBoxMistyped()) {
+				return true;
+			}
 			if(PIn.Date(textBandingDate.Text) > PIn.Date(textExpectedDebondDate.Text) && (textBandingDate.Enabled || textExpectedDebondDate.Enabled)) {
 				MsgBox.Show(this,"Expected Debond Date cannot be earlier than Banding Date.");
 				return true;
@@ -892,25 +974,6 @@ namespace OpenPmsDental {
 			}
 			if(_procedureBanding!=null && checkIsTransfer.Checked) {
 				MsgBox.Show(this,"Transfers cannot have a banding procedure.");
-				return true;
-			}
-			if(!textTotalFee.IsValid() 
-				|| !textPrimaryInsuranceFee.IsValid()
-				|| !textSecondaryInsuranceFee.IsValid()
-				|| !textPatientFee.IsValid() 
-				|| !textBandingAmount.IsValid()
-				|| !textBandingPercent.IsValid()
-				|| !textDebondAmount.IsValid()
-				|| !textDebondPercent.IsValid()
-				|| !textAllVisitsAmount.IsValid()
-				|| !textAllVisitsPercent.IsValid() 
-				|| !textBandingDate.IsValid()
-				|| !textExpectedDebondDate.IsValid() 
-				|| !textVisitCountPlanned.IsValid()
-				|| !textVisitPercent.IsValid() 
-				|| !textVisitAmount.IsValid()) 
-			{
-				MsgBox.Show(this,"Please fix data entry errors first.");
 				return true;
 			}
 			if(PIn.Int(textVisitCountPlanned.Text,false)<1 && PIn.Double(textAllVisitsAmount.Text)!=0) {

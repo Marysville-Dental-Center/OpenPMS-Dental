@@ -124,7 +124,7 @@ namespace OpenPmsDental {
 			}
 			FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(claimPayment,isRefreshNeeded:true);
 			formClaimPayBatch.Show();
-			formClaimPayBatch.FormClosed+=FormCPB_FormClosed;
+			formClaimPayBatch.FormClosed+=(senderClosed,eClosed) => BesideProgramWindows.RunAtClosing(() => FormCPB_FormClosed(senderClosed,eClosed));
 		}
 
 		private void FormCPB_FormClosed(object sender,FormClosedEventArgs e) {
@@ -138,7 +138,7 @@ namespace OpenPmsDental {
 			//Whoever may open this list may open a payment (READS-RD6, A21). What may be changed there depends on the payment and the user.
 			FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(_listClaimPayments[gridMain.GetSelectedIndex()]);
 			formClaimPayBatch.Show();
-			formClaimPayBatch.FormClosed+=FormCPBEdit_FormClosed;
+			formClaimPayBatch.FormClosed+=(senderClosed,eClosed) => BesideProgramWindows.RunAtClosing(() => FormCPBEdit_FormClosed(senderClosed,eClosed));
 		}
 
 		private void FormCPBEdit_FormClosed(object sender,FormClosedEventArgs e) {

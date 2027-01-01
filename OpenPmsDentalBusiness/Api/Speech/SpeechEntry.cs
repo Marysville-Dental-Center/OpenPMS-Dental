@@ -11,8 +11,6 @@ using System.Text.Json.Nodes;
 
 namespace OpenPmsDentalBusiness.Api.Speech {
 	public enum SpeechState {
-		///<summary>No OpenPMS API address on this computer.</summary>
-		Off,
 		///<summary>The user has no Dictate permission.</summary>
 		NoPermission,
 		///<summary>The API could not be asked yet; asked again at every refresh.</summary>
@@ -67,21 +65,18 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			State=speechState;
 		}
 
-		///<summary>Whether a refresh asks again: everything but no address and no permission, since settings change while staff work.</summary>
+		///<summary>Whether a refresh asks again: everything but no permission, since settings change while staff work.</summary>
 		public bool IsRecheckDue {
 			get {
-				return State!=SpeechState.Off && State!=SpeechState.NoPermission;
+				return State!=SpeechState.NoPermission;
 			}
 		}
 
-		///<summary>Reads the capabilities and the settings through the user's session, only with an address and the permission. speechSetupKnown: this
+		///<summary>Reads the capabilities and the settings through the user's session, only with the permission. speechSetupKnown: this
 		///sign-in's last one, kept (not answering) when the API does not answer. Never throws an ApiException. Call it on a background thread.</summary>
-		public static SpeechSetup Read(bool hasAddress,Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,ApiETags apiETags,
+		public static SpeechSetup Read(Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,ApiETags apiETags,
 			SpeechSetup? speechSetupKnown=null,Action<string>? actionLog=null)
 		{
-			if(!hasAddress) {
-				return new SpeechSetup(SpeechState.Off);
-			}
 			if(!funcIsAuthorized(EnumPermType.SpeechDictate)) {
 				return new SpeechSetup(SpeechState.NoPermission);
 			}
@@ -148,8 +143,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 
 	///<summary>Where dictation is reached, and what its places say when it cannot be used.</summary>
 	public static class SpeechEntry {
-		public const string TextNoAddress="This computer is not set up for the OpenPMS API, so there is no dictation. An administrator sets the OpenPMS API's "
-			+"address on this computer.";
 		public const string TextNoPermission="Your user has no Dictate permission. An administrator can give it in Setup > Users and Security > Security.";
 		public const string TextNotServed="The OpenPMS API on this server does not offer dictation.";
 		public const string TextTurnedOff="Dictation is turned off. An administrator turns it on, and names the dictation folder, in Setup > Chart > Dictation.";
@@ -177,8 +170,6 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 				return TextNotAnswering;
 			}
 			switch(speechSetup.State) {
-				case SpeechState.Off:
-					return TextNoAddress;
 				case SpeechState.NoPermission:
 					return TextNoPermission;
 				case SpeechState.NotServed:

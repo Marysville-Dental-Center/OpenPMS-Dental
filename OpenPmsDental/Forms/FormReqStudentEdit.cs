@@ -26,6 +26,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormReqStudentEdit_Load(object sender, System.EventArgs e) {
+			//Half filled, Save would store no instructor.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_reqStudentOld=ReqStudentCur.Copy();
 			//There should only be two types of users who are allowed to get this far:
 			//Students editing their own req, and providers who are instructors for the current requirement.  But we will double check.

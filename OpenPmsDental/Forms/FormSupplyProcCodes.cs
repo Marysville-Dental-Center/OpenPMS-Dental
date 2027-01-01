@@ -35,8 +35,9 @@ namespace OpenPmsDental {
 			FillGridMaterials();
 		}
 
-		private void RefreshData() {
-			TaskSideWindows.TryRead(this,() => {
+		///<summary>False when there was no answer, which was said: what is shown stays.</summary>
+		private bool RefreshData() {
+			return TaskSideWindows.TryRead(this,() => {
 				List<SupplyProcCode> listSupplyProcCodes=SupplyProcCodes.GetAll();
 				_listSupplies=Supplies.GetMany(listSupplyProcCodes.Select(x => x.SupplyNum).Distinct().ToList());
 				_listSupplyProcCodes=listSupplyProcCodes;
@@ -76,9 +77,10 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Copies: a change of them is none of what is shown before it is saved.</summary>
 		private List<SupplyProcCode> GetMaterialsSelected() {
 			long codeNum=GetCodeNumSelected();
-			return _listSupplyProcCodes.FindAll(x => x.CodeNum==codeNum).OrderBy(x => x.ItemOrder).ToList();
+			return _listSupplyProcCodes.FindAll(x => x.CodeNum==codeNum).OrderBy(x => x.ItemOrder).Select(x => x.Copy()).ToList();
 		}
 
 		private void FillGridMaterials() {
@@ -102,14 +104,32 @@ namespace OpenPmsDental {
 			gridMaterials.Title=Lan.g(this,"Default Materials")+(GetCodeNumSelected()==0 ? "" : " - "+ProcedureCodes.GetStringProcCode(GetCodeNumSelected()));
 		}
 
+		///<summary>The materials that somebody else has stored, in words: "Composite A2 (1.5)".</summary>
+		private string GetTextOfStored(string name,System.Text.Json.Nodes.JsonNode value) {
+			if(!(value is System.Text.Json.Nodes.JsonArray jsonArray)) {
+				return null;
+			}
+			return string.Join(", ",jsonArray.Select(x => (_listSupplies.Find(y => y.SupplyNum==(long)x["SupplyNum"])?.Descript??Lan.g(this,"Supply"))
+				+" ("+InventoryTracking.FormatQty((double)(decimal)x["Quantity"])+")"));
+		}
+
 		///<summary>Saves the materials of the selected code and refreshes both grids.</summary>
 		private void SaveMaterials(List<SupplyProcCode> listMaterials) {
 			long codeNum=GetCodeNumSelected();
 			if(codeNum==0) {
 				return;
 			}
-			SetupListsL.TrySave(() => SupplyProcCodes.SyncForCode(codeNum,listMaterials));//refused: what is stored shows again
-			RefreshData();
+			List<SupplyProcCode> listShown=GetMaterialsSelected();
+			bool isSaved=SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,() => SupplyProcCodes.SyncForCode(codeNum,listMaterials,listShown),GetTextOfStored));//refused: what is stored shows again
+			if(!RefreshData() && isSaved) {
+				//The next change saves the whole list again, so it has to start from what was just saved.
+				_listSupplyProcCodes.RemoveAll(x => x.CodeNum==codeNum);
+				for(int i=0;i<listMaterials.Count;i++) {
+					listMaterials[i].CodeNum=codeNum;
+					listMaterials[i].ItemOrder=i;
+				}
+				_listSupplyProcCodes.AddRange(listMaterials);
+			}
 			FillGridCodes();
 			FillGridMaterials();
 		}
@@ -153,6 +173,9 @@ namespace OpenPmsDental {
 					continue;
 				}
 				listMaterials.Add(new SupplyProcCode { SupplyNum=supply.SupplyNum,Quantity=1 });
+				if(!_listSupplies.Exists(x => x.SupplyNum==supply.SupplyNum)) {
+					_listSupplies.Add(supply);//its name, also when the list cannot be read again
+				}
 			}
 			SaveMaterials(listMaterials);
 		}

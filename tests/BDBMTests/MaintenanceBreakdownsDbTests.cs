@@ -33,7 +33,7 @@ namespace BDBMTests {
 			DataCore.NonQ("DELETE FROM eclipboardsheetdef");
 			long numEForm=InsertRule(0,8000001);
 			long numSheetGone=InsertRule(987654321,0);
-			Assert.AreEqual("Invalid eClipboard sheets found: 1\r\n",DatabaseMaintenances.EClipboardOrphanedSheetDefRow(false,DbmMode.Check));
+			Assert.AreEqual("Invalid rules for patient forms found: 1\r\n",DatabaseMaintenances.EClipboardOrphanedSheetDefRow(false,DbmMode.Check));
 			DatabaseMaintenances.EClipboardOrphanedSheetDefRow(false,DbmMode.Fix);
 			List<long> listNums=DataCore.GetTable("SELECT EClipboardSheetDefNum FROM eclipboardsheetdef").Select().Select(x => PIn.Long(x[0].ToString())).ToList();
 			CollectionAssert.AreEqual(new List<long> { numEForm },listNums,"The rule for the eForm stays; the one whose sheet is gone ("+numSheetGone+") goes.");

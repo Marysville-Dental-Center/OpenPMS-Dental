@@ -204,6 +204,17 @@ namespace OpenPmsApi.Tests {
 				Schedule=new WorkflowSchedule { Kind="Daily",Times=new List<string> { "25:00","x" } } }),"times that are not times of day are not shown");
 		}
 
+		///<summary>The service says "no settings" with an empty list and additionalProperties false: that drew a read-only box with {}.</summary>
+		[TestMethod]
+		public void ASchemaThatAllowsNoSetting_DrawsNoSettingsBox_AndOneThatMayHaveOthersDoes() {
+			foreach((string others,string settings,bool isDrawn) in new[] { ("false","{}",false),("true","{}",true),("{\"type\":\"string\"}","{}",true),("false","{\"Kept\":1}",true) }) {
+				JsonObject jsonObjectSchema=WorkflowForm.ParseSchema("{\"type\":\"object\",\"properties\":{\"Settings\":{\"type\":\"object\",\"additionalProperties\":"+others+",\"properties\":{}}}}");
+				JsonObject jsonObjectValue=(JsonObject)JsonNode.Parse("{\"Settings\":"+settings+"}")!;
+				WorkflowSchemas.RemoveEmptySettings(jsonObjectSchema,jsonObjectValue);
+				Assert.AreEqual(isDrawn,new WorkflowForm(jsonObjectSchema,jsonObjectValue,_workflowTime).GetField("Settings")!=null,others+" "+settings);
+			}
+		}
+
 		///<summary>INSCHECK-TIME: a Trigger with a schedule for such a job is 422 trigger_from_practice, shown in plain words; {"Kind":"Schedule"} is
 		///what a new one is created with. A new job is the practice's when a job of its type says so, or the feature is served for InsuranceCheck.
 		///</summary>
@@ -241,10 +252,10 @@ namespace OpenPmsApi.Tests {
 			public DateTime LastActivity=new DateTime(2026,11,29,10,0,0);
 		}
 
-		private static WorkflowAlertMonitor Monitor(WorkflowHarness workflowHarness,Clock clock,List<string> listLog,Func<bool>? funcHasAddress=null,
+		private static WorkflowAlertMonitor Monitor(WorkflowHarness workflowHarness,Clock clock,List<string> listLog,
 			Func<ApiSession>? funcGetSession=null)
 		{
-			return new WorkflowAlertMonitor(funcHasAddress??(() => true),funcGetSession??(() => workflowHarness.Session),workflowHarness.ETags,listLog.Add,
+			return new WorkflowAlertMonitor(funcGetSession??(() => workflowHarness.Session),workflowHarness.ETags,listLog.Add,
 				() => clock.LastActivity,() => clock.Now,TimeSpan.FromMinutes(15));
 		}
 
@@ -256,11 +267,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Poll_CountsOnce_SkipsWhileInactive_AndNothingWithoutAnAddress() {
+		public void Poll_CountsOnce_SkipsWhileInactive() {
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			Clock clock=new Clock();
 			List<string> listLog=new List<string>();
-			Assert.AreEqual(WorkflowAlertMonitorState.Off,Monitor(workflowHarness,clock,listLog,funcHasAddress:() => false).Poll().State);
 			WorkflowAlertMonitor workflowAlertMonitor=Monitor(workflowHarness,clock,listLog);
 			workflowHarness.Server.ClearRequests();
 			WorkflowAlertStatus workflowAlertStatus=workflowAlertMonitor.Poll();

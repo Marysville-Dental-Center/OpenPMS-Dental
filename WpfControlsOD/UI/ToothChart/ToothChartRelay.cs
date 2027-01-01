@@ -1305,6 +1305,9 @@ namespace OpenPmsDental{
 
 		///<summary>Returns true if the currently logged in user has ColorChartUsesDiffByProv preference</summary>
 		public static bool HasToothColorUserPref(){
+			if(OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {//the list in memory has the signed-in user's rows alone: one kept from the user before would never have the next one's
+				return UserOdPrefs.GetFirstOrDefault(x => x.UserNum==Security.CurUser.UserNum && x.FkeyType==UserOdFkeyType.ToothChartUsesDiffColorByProv)!=null;
+			}
 			return ToothChartRelay.GetListUserOdPrefs().Select(x => x.UserNum).Contains(Security.CurUser.UserNum);
 		}
 		#endregion Colours (moved from ToothChartRelay, whose methods forward here)

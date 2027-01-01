@@ -161,14 +161,29 @@ namespace ImagingDeviceManager.Journal {
 			return dictFields;
 		}
 
+		///<summary>Writes bytes to path, replacing what is there, and returns only when the disk has them: a file that Windows still holds in memory is lost
+		///when the power goes, and this copy may be the only one of an exposure. funcCreate: tests only, the stream that is written to.</summary>
+		internal static void WriteToDisk(string path,byte[] bytes,Func<string,FileStream> funcCreate=null) {
+			using(FileStream fileStream=funcCreate==null ? new FileStream(path,FileMode.Create,FileAccess.Write,FileShare.None) : funcCreate(path)) {
+				fileStream.Write(bytes,0,bytes.Length);
+				fileStream.Flush(true);
+			}
+		}
+
+		///<summary>WriteToDisk of a text, UTF-8 without a byte-order mark.</summary>
+		internal static void WriteToDisk(string path,string text,Func<string,FileStream> funcCreate=null) {
+			WriteToDisk(path,new UTF8Encoding(false).GetBytes(text),funcCreate);
+		}
+
 		///<summary>Writes an image and its sidecar into folder under a new base name, followed by baseNameSuffix (for example the journal's
 		///"-only"); funcSidecar gets the base name and returns the sidecar's text. The image is written to a temporary file and then moved
-		///to its name, so a crash never leaves half an image under a capture name; an existing file is never replaced. Returns the image's
+		///to its name, so a crash never leaves half an image under a capture name, and it is on the disk before it gets that name (WriteToDisk), so
+		///neither does a power failure; the sidecar, written after it, is too. An existing file is never replaced. Returns the image's
 		///path, or null with error when the image could not be written. When only the sidecar fails, the image is kept (it may be the only
 		///copy), the path is returned and error says so. bytesDisplay, when not null, is the display image written beside the image (DisplaySuffix)
 		///in the same way, before the sidecar; when only it fails, the image is kept and error says so.</summary>
 		public static string WritePair(string folder,DateTime receivedAt,byte[] bytesImage,Func<string,string> funcSidecar,out string error,
-			string baseNameSuffix="",string imageExtension=ImageExtension,byte[] bytesDisplay=null)
+			string baseNameSuffix="",string imageExtension=ImageExtension,byte[] bytesDisplay=null,Func<string,FileStream> funcCreate=null)
 		{
 			error="";
 			string pathImage=null;
@@ -179,7 +194,7 @@ namespace ImagingDeviceManager.Journal {
 				string pathCandidate=Path.Combine(folder,baseName+(imageExtension??ImageExtension));
 				string pathTemp=Path.Combine(folder,baseName+".tmp");
 				try {
-					File.WriteAllBytes(pathTemp,bytesImage);
+					WriteToDisk(pathTemp,bytesImage,funcCreate);
 					File.Move(pathTemp,pathCandidate);//Fails if the name exists.
 					pathImage=pathCandidate;
 				}
@@ -200,7 +215,7 @@ namespace ImagingDeviceManager.Journal {
 				string pathDisplay=Path.Combine(folder,baseName+DisplayFileEnding);
 				string pathDisplayTemp=Path.Combine(folder,baseName+DisplaySuffix+".tmp");
 				try {
-					File.WriteAllBytes(pathDisplayTemp,bytesDisplay);
+					WriteToDisk(pathDisplayTemp,bytesDisplay,funcCreate);
 					File.Move(pathDisplayTemp,pathDisplay);
 				}
 				catch(Exception ex) {
@@ -213,7 +228,7 @@ namespace ImagingDeviceManager.Journal {
 				}
 			}
 			try {
-				File.WriteAllText(Path.Combine(folder,baseName+SidecarExtension),funcSidecar(baseName),new UTF8Encoding(false));
+				WriteToDisk(Path.Combine(folder,baseName+SidecarExtension),funcSidecar(baseName),funcCreate);
 			}
 			catch(Exception ex) {
 				error=(error=="" ? "" : error+" ")+"The image was written to "+pathImage+", but its sidecar could not be: "+ex.Message;

@@ -55,7 +55,8 @@ namespace ApiTrialTests.Actions {
 			},x => {
 				using ControlTreat controlTreat=new ControlTreat();
 				controlTreat.InitializeOnStartup();
-				controlTreat.ModuleSelected(x.Keys["patient"]);
+				controlTreat.ModuleSelected(x.Keys["patient"],hasDefaultDate:true);//as the main window: as of today, so that the estimates are stored
+				WindowParts.WaitForReads();
 				Get<GridOD>(controlTreat,"gridPlans").SetSelected(0,true);
 				Press(controlTreat,"ToolBarMainUpdate_Click");
 			}),

@@ -109,7 +109,7 @@ namespace OpenPmsApi.Tests {
 		public void Reminders_AreTheRowsOfToday() {
 			List<B.Recalls.RecallRecent> listRecallsRecent=RecallListReads.ReadReminders(MakeAnswer(MakeReminder("OnlineByItself",null,recallNum:70),MakeReminder("OnlineByHand",null),
 				MakeReminder("Commlog","PhoneAndText"),MakeReminder("Commlog",null)));
-			Assert.AreEqual("Automatic Web Sched Recall|Manual Web Sched Recall|Phone and Text|UNKNOWN",string.Join("|",listRecallsRecent.Select(x => x.ReminderType)));
+			Assert.AreEqual("Online Scheduling, Automatic|Online Scheduling, Manual|Phone and Text|UNKNOWN",string.Join("|",listRecallsRecent.Select(x => x.ReminderType)));
 			B.Recalls.RecallRecent recallRecent=listRecallsRecent[0];
 			Assert.AreEqual("Sample, Ann",recallRecent.PatientName);
 			Assert.AreEqual(new DateTime(2026,3,2,9,30,0),recallRecent.DateSent);//the practice's time

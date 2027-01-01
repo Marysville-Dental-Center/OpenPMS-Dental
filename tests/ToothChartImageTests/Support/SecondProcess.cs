@@ -107,6 +107,9 @@ namespace ToothChartImageTests {
 					case "shutdown-throws":
 						RunShutdownThrows();
 						return 0;
+					case "answer-at-exit":
+						RunAnswerAtExit(isGuarded:args.Contains("guarded"));
+						return 1;//it ends the process itself
 					default:
 						Console.WriteLine("Unknown mode "+mode);
 						return 2;
@@ -116,6 +119,36 @@ namespace ToothChartImageTests {
 				Console.WriteLine("Failed: "+ex);
 				return 1;
 			}
+		}
+
+		///<summary>The process ends as the program does, by Environment.Exit on the window's thread, and an answer that an await waits for comes when Windows Forms has let go of the windows
+		///(ExitGuard). A fresh process: unguarded, that ends it as a crash.</summary>
+		private static void RunAnswerAtExit(bool isGuarded) {
+			if(isGuarded) {
+				ExitGuard.Install();
+			}
+			TaskCompletionSource<bool> taskCompletionSource=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+			Thread thread=new Thread(() => {
+				System.Windows.Forms.Application.EnableVisualStyles();
+				using System.Windows.Forms.Control control=new System.Windows.Forms.Control();//brings the thread its context
+				_=control.Handle;
+				WaitForAnswer(taskCompletionSource.Task);
+				AppDomain.CurrentDomain.ProcessExit+=(sender,e) => {//after Windows Forms' own
+					Console.WriteLine("An answer comes while the process ends.");
+					taskCompletionSource.SetResult(true);
+					Thread.Sleep(3000);
+					Console.WriteLine("The process ends by itself.");
+				};
+				Environment.Exit(0);
+			});
+			thread.SetApartmentState(ApartmentState.STA);
+			thread.Start();
+			thread.Join();
+		}
+
+		private static async void WaitForAnswer(Task<bool> task) {
+			await task;
+			Console.WriteLine("Nobody is here to see this.");
 		}
 
 		public static string RenderHash(string sceneName) {

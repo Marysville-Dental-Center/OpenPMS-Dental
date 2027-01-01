@@ -18,6 +18,9 @@ namespace UpdaterServiceTests {
 	public class UpdaterSetupTests {
 		private class RecordingRegistrar:IServiceRegistrar {
 			public bool IsRegisteredValue;
+			public string PathExeValue="";
+			///<summary>So many times the service doesn't stop in time.</summary>
+			public int CountStopFails;
 			public readonly List<string> ListCalls=new List<string>();
 
 			public bool IsRegistered() {
@@ -26,6 +29,14 @@ namespace UpdaterServiceTests {
 
 			public void Stop() {
 				ListCalls.Add("stop");
+				if(CountStopFails>0) {
+					CountStopFails--;
+					throw new System.ServiceProcess.TimeoutException();
+				}
+			}
+
+			public void SetStartManual() {
+				ListCalls.Add("manual");
 			}
 
 			public void Register(string pathExe) {
@@ -39,6 +50,10 @@ namespace UpdaterServiceTests {
 
 			public void Delete() {
 				ListCalls.Add("delete");
+			}
+
+			public string GetPathExe() {
+				return PathExeValue;
 			}
 		}
 
@@ -114,6 +129,195 @@ namespace UpdaterServiceTests {
 			}
 		}
 
+		///<summary>Windows calls a service stopped a moment before its process has ended: its files are still held then. The copy began at once and failed, the service stayed stopped, and the setup said
+		///nothing.</summary>
+		[TestMethod]
+		public void Install_WaitsForTheFilesOfTheOldService_AndThenReplacesThem() {
+			string folderRoot=TestPaths.NewTempFolder("installheld");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string pathHeld=WriteOldUpdater(folderProgram);
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true };
+				List<string> listLog=new List<string>();
+				FileStream? fileStream=new FileStream(pathHeld,FileMode.Open,FileAccess.Read,FileShare.Read);
+				int countWaits=0;
+				try {
+					int exitCode=UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,listLog.Add,() => UpdaterSetup.EXIT_OK,ms => {
+						if(++countWaits==3) {
+							fileStream?.Dispose();
+							fileStream=null;
+						}
+					});
+					Assert.AreEqual(UpdaterSetup.EXIT_OK,exitCode,string.Join("\r\n",listLog));
+				}
+				finally {
+					fileStream?.Dispose();
+				}
+				Assert.AreEqual(3,countWaits);
+				string folderUpdater=Path.Combine(folderProgram,"Updater");
+				foreach(string fileName in UpdaterSetup.GetUpdaterFiles(folderProgram)) {
+					Assert.AreEqual(File.ReadAllText(Path.Combine(folderProgram,fileName)),File.ReadAllText(Path.Combine(folderUpdater,fileName)),fileName);
+				}
+				Assert.AreEqual(UpdaterSetup.GetUpdaterFiles(folderProgram).Count,Directory.GetFiles(folderUpdater).Length,"Nothing of the old one, nothing half done.");
+				CollectionAssert.AreEqual(new[] { "stop","manual","register "+Path.Combine(folderUpdater,"OpenPmsDentalUpdater.exe"),"start" },recordingRegistrar.ListCalls,
+					"Windows doesn't start it by itself until its files are whole.");
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>A file that this release's updater no longer has, and that can't be deleted, is no part of it: the updater is whole, and its service runs.</summary>
+		[TestMethod]
+		public void Install_AnOldFileThatCannotBeDeleted_IsLeft_AndTheServiceRuns() {
+			string folderRoot=TestPaths.NewTempFolder("installleftover");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string pathLeft=Path.Combine(Path.GetDirectoryName(WriteOldUpdater(folderProgram))??"","OnlyInTheOldOne.dll");
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true };
+				List<string> listLog=new List<string>();
+				using(FileStream fileStream=new FileStream(pathLeft,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+					Assert.AreEqual(UpdaterSetup.EXIT_OK,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,listLog.Add,() => UpdaterSetup.EXIT_OK,ms => { }),
+						string.Join("\r\n",listLog));
+				}
+				Assert.AreEqual("start",recordingRegistrar.ListCalls.Last());
+				StringAssert.Contains(string.Join("\r\n",listLog),"OnlyInTheOldOne.dll of an older updater is left");
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>A change that breaks off after the first file: the files of two versions are never started, not now and not by Windows at its next start.</summary>
+		[TestMethod]
+		public void Install_AChangeThatBreaksOff_LeavesTheServiceStopped_AndItsStartManual() {
+			string folderRoot=TestPaths.NewTempFolder("installbroken");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string pathOld=WriteOldUpdater(folderProgram);
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true,PathExeValue="old.exe" };
+				//The last file's place is taken by a folder: it isn't held, and the new file can't be moved there.
+				string pathLast=Path.Combine(Path.GetDirectoryName(pathOld)??"",UpdaterSetup.GetUpdaterFiles(folderProgram).Last());
+				File.Delete(pathLast);
+				Directory.CreateDirectory(pathLast);
+				List<string> listLog=new List<string>();
+				Assert.AreEqual(UpdaterSetup.EXIT_COPY_FAILED,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,listLog.Add,() => UpdaterSetup.EXIT_OK,ms => { }));
+				CollectionAssert.AreEqual(new[] { "stop","manual" },recordingRegistrar.ListCalls);
+				StringAssert.Contains(string.Join("\r\n",listLog),"files of two versions");
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>A service that is slow to stop is waited for once more; one that doesn't stop at all keeps its files and is started again. It stopped a moment after the step had given up, and stayed
+		///stopped.</summary>
+		[TestMethod]
+		public void Install_AServiceThatDoesNotStop_IsWaitedForTwice_AndThenStartedAgain() {
+			string folderRoot=TestPaths.NewTempFolder("installslow");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string pathOld=WriteOldUpdater(folderProgram);
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true,CountStopFails=2 };
+				Assert.AreEqual(UpdaterSetup.EXIT_SERVICE_FAILED,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,x => { },() => UpdaterSetup.EXIT_OK,ms => { }));
+				CollectionAssert.AreEqual(new[] { "stop","stop","start" },recordingRegistrar.ListCalls);
+				Assert.AreEqual("old coreclr.dll",File.ReadAllText(pathOld));
+				recordingRegistrar.ListCalls.Clear();
+				recordingRegistrar.CountStopFails=1;
+				Assert.AreEqual(UpdaterSetup.EXIT_OK,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,x => { },() => UpdaterSetup.EXIT_OK,ms => { }));
+				Assert.AreEqual("synthetic coreclr.dll",File.ReadAllText(pathOld));
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>A junction in the place of Updater\ is refused with a code of its own. With that of a folder outside Program Files the setup and the copier said nothing.</summary>
+		[TestMethod]
+		public void Install_UpdaterIsAJunction_HasACodeOfItsOwn_AndTheOldServiceRunsOn() {
+			string folderRoot=TestPaths.NewTempFolder("installjunction");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string folderTarget=Path.Combine(folderRoot,"elsewhere");
+				Directory.CreateDirectory(folderTarget);
+				string folderUpdater=Path.Combine(folderProgram,"Updater");
+				using(System.Diagnostics.Process process=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+folderUpdater+"\" \""+folderTarget+"\"") {
+					UseShellExecute=false,CreateNoWindow=true })!) {
+					process.WaitForExit();
+				}
+				Assert.IsTrue(new DirectoryInfo(folderUpdater).Attributes.HasFlag(FileAttributes.ReparsePoint));
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true };
+				Assert.AreEqual(UpdaterSetup.EXIT_UPDATER_IS_LINK,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,x => { },() => UpdaterSetup.EXIT_OK,ms => { }));
+				Assert.AreNotEqual(UpdaterSetup.EXIT_NOT_UNDER_PROGRAM_FILES,UpdaterSetup.EXIT_UPDATER_IS_LINK);
+				CollectionAssert.AreEqual(new[] { "stop","start" },recordingRegistrar.ListCalls);
+				Assert.AreEqual(0,Directory.GetFileSystemEntries(folderTarget).Length,"Nothing is written through it.");
+				Directory.Delete(folderUpdater);//the junction, not its target
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>A file that is never let go: nothing is replaced, so the old service can run on, and it is started again.</summary>
+		[TestMethod]
+		public void Install_AFileThatStaysHeld_ChangesNothing_AndStartsTheOldServiceAgain() {
+			string folderRoot=TestPaths.NewTempFolder("installheldon");
+			try {
+				string folderProgram=WriteProgramFolder(folderRoot);
+				string pathHeld=WriteOldUpdater(folderProgram);
+				string folderUpdater=Path.Combine(folderProgram,"Updater");
+				RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true };
+				List<string> listLog=new List<string>();
+				int msWaited=0;
+				using(FileStream fileStream=new FileStream(pathHeld,FileMode.Open,FileAccess.Read,FileShare.Read)) {
+					Assert.AreEqual(UpdaterSetup.EXIT_COPY_FAILED,UpdaterSetup.Install(folderProgram,Path.Combine(folderRoot,"Program Files"),recordingRegistrar,listLog.Add,() => {
+						Assert.Fail("No trust step after a failed copy.");
+						return UpdaterSetup.EXIT_OK;
+					},ms => msWaited+=ms));
+				}
+				Assert.AreEqual(UpdaterSetup.WAIT_FILES_MS,msWaited,"It ends.");
+				foreach(string path in Directory.GetFiles(folderUpdater)) {
+					Assert.AreEqual("old "+Path.GetFileName(path),File.ReadAllText(path),"Nothing is replaced, nothing new is left.");
+				}
+				CollectionAssert.AreEqual(new[] { "stop","start" },recordingRegistrar.ListCalls);
+				StringAssert.Contains(string.Join("\r\n",listLog),Path.GetFileName(pathHeld)+" in Updater is still in use");
+			}
+			finally {
+				TestPaths.DeleteFolder(folderRoot);
+			}
+		}
+
+		///<summary>Updater\ as another release left it, with a file that this one doesn't have. Returns the runtime's file, which a running service holds.</summary>
+		private static string WriteOldUpdater(string folderProgram) {
+			string folderUpdater=Path.Combine(folderProgram,"Updater");
+			Directory.CreateDirectory(folderUpdater);
+			foreach(string fileName in UpdaterSetup.GetUpdaterFiles(folderProgram).Append("OnlyInTheOldOne.dll")) {
+				File.WriteAllText(Path.Combine(folderUpdater,fileName),"old "+fileName);
+			}
+			return Path.Combine(folderUpdater,"coreclr.dll");
+		}
+
+		///<summary>A test installation, or a second one, took away the service and the trusted key of the installation that people work with.</summary>
+		[TestMethod]
+		public void Uninstall_TakesAwayItsOwnServiceAndKey_NeverThoseOfAnotherFolder() {
+			const string FOLDER=@"C:\Program Files\Open PMS - Dental";
+			byte[] arrayKey=new byte[] { 1,2,3 };
+			MemoryTrustedKeyStore memoryTrustedKeyStore=new MemoryTrustedKeyStore();
+			memoryTrustedKeyStore.SetTrustedKey(arrayKey);
+			RecordingRegistrar recordingRegistrar=new RecordingRegistrar { IsRegisteredValue=true,PathExeValue=FOLDER+@"\Updater\OpenPmsDentalUpdater.exe" };
+			Assert.AreEqual(UpdaterSetup.EXIT_OK,UpdaterSetup.Uninstall(@"C:\Temp\installtest\Open PMS - Dental",recordingRegistrar,memoryTrustedKeyStore,x => { }));
+			Assert.AreEqual(0,recordingRegistrar.ListCalls.Count,"The other folder's service stays.");
+			CollectionAssert.AreEqual(arrayKey,memoryTrustedKeyStore.GetTrustedKey(),"And the key it trusts.");
+			Assert.AreEqual(UpdaterSetup.EXIT_OK,UpdaterSetup.Uninstall(FOLDER.ToUpperInvariant()+"\\",recordingRegistrar,memoryTrustedKeyStore,x => { }));
+			CollectionAssert.AreEqual(new[] { "delete" },recordingRegistrar.ListCalls);
+			Assert.IsNull(memoryTrustedKeyStore.GetTrustedKey());
+			//No service any more: a key that was left goes too.
+			memoryTrustedKeyStore.SetTrustedKey(arrayKey);
+			recordingRegistrar.PathExeValue="";
+			UpdaterSetup.Uninstall(FOLDER,recordingRegistrar,memoryTrustedKeyStore,x => { });
+			Assert.IsNull(memoryTrustedKeyStore.GetTrustedKey());
+		}
+
 		[TestMethod]
 		public void Install_RefusesAFolderOutsideProgramFiles_AndFilesThatDifferFromTheInstalledRelease() {
 			string folderRoot=TestPaths.NewTempFolder("installrefused");
@@ -148,7 +352,9 @@ namespace UpdaterServiceTests {
 			Assert.AreEqual(UpdaterSetup.EXIT_NO_KEY,UpdaterSetup.Trust(memoryUpdaterDatabase,memoryTrustedKeyStore,x => { listQuestions.Add(x); return true; },
 				x => { },x => { }));
 			Assert.AreEqual(0,listQuestions.Count);
-			Assert.AreEqual(UpdaterSetup.EXIT_NO_DATABASE,UpdaterSetup.Trust(null,memoryTrustedKeyStore,x => true,x => { },x => { }));
+			string told="";
+			Assert.AreEqual(UpdaterSetup.EXIT_NO_DATABASE,UpdaterSetup.Trust(null,memoryTrustedKeyStore,x => true,x => { },x => told=x));
+			StringAssert.Contains(told,"OpenPMS API","The API is asked first: when it doesn't answer, the message names it.");
 			//A row whose fingerprint is not its key's is not read as a key.
 			string rowText=releaseKeyRow.Serialize();
 			memoryUpdaterDatabase.DictParts[ForkReleasePartTypeNumber.ReleaseKey]=ReleaseSigning.EncodeRow(rowText.Replace(releaseKeyRow.Fingerprint,new string('0',64)));

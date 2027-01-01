@@ -296,9 +296,9 @@ namespace OpenPmsApi.Tests {
 						return Problem(404,"not_found","No such e-bill.");
 					}
 					EbillUpdate ebillUpdate=JsonSerializer.Deserialize<EbillUpdate>(body,ApiJson.Options)!;
-					ebill.ClientAcctNumber=ebillUpdate.ClientAcctNumber;
-					ebill.PracticeAddress=ebillUpdate.PracticeAddress;
-					ebill.RemitAddress=ebillUpdate.RemitAddress;
+					ebill.ClientAcctNumber=ebillUpdate.ClientAcctNumber??ebill.ClientAcctNumber;//the fields sent
+					ebill.PracticeAddress=ebillUpdate.PracticeAddress??ebill.PracticeAddress;
+					ebill.RemitAddress=ebillUpdate.RemitAddress??ebill.RemitAddress;
 					return Json(200,ebill,ETag(1));
 				}
 				case "deleteEbill":
@@ -331,10 +331,10 @@ namespace OpenPmsApi.Tests {
 						return Problem(404,"not_found","No such dunning message.");
 					}
 					DunningUpdate dunningUpdate=JsonSerializer.Deserialize<DunningUpdate>(body,ApiJson.Options)!;
-					dunning.DunMessage=dunningUpdate.DunMessage;
-					dunning.MessageBold=dunningUpdate.MessageBold;
-					dunning.BillingType=dunningUpdate.BillingType;
-					dunning.AgeAccount=dunningUpdate.AgeAccount;
+					dunning.DunMessage=dunningUpdate.DunMessage??dunning.DunMessage;//only the fields sent change
+					dunning.MessageBold=dunningUpdate.MessageBold??dunning.MessageBold;
+					dunning.BillingType=dunningUpdate.BillingType??dunning.BillingType;
+					dunning.AgeAccount=dunningUpdate.AgeAccount??dunning.AgeAccount;
 					return Json(200,dunning,ETag(1));
 				}
 				case "deleteDunning":

@@ -1,5 +1,7 @@
 # Chart and clinical onto the OpenPMS API (API-MIGRATE, track M-G)
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Problems, allergies, medications, prescriptions, vital signs, perio, tooth chart marks, the orthodontic chart, the EHR tables, medical labs, public health screening and the
 dental school. Read from the program's source at `617fed054`, the specification at `8e375d1` and the service of the same day. Plan and rules:
 [api-migration.md](api-migration.md).

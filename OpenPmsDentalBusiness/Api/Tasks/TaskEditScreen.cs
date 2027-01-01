@@ -10,7 +10,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 	public sealed class TaskEditScreen:IDisposable {
 		private readonly long _taskNum;
 		private readonly Action<TaskEditAnswer> _actionDraw;
-		private readonly Action<bool> _actionNoAnswer;
+		private readonly Action<bool,Exception?> _actionNoAnswer;
 		private readonly Action<Action> _actionInvoke;
 		private readonly ApiScreenRefresh<TaskEditAnswer> _apiScreenRefresh;
 
@@ -19,8 +19,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		///<summary>The task was deleted. What Answer has stays, and nothing is asked any more.</summary>
 		public bool IsGone { get; private set; }
 
-		///<summary>actionDraw: Answer is new. actionNoAnswer: a question brought nothing; true: as the task is gone. actionInvoke: Control.BeginInvoke.</summary>
-		public TaskEditScreen(long taskNum,long userNum,Action<TaskEditAnswer> actionDraw,Action<bool> actionNoAnswer,Action<Action> actionInvoke,TimeProvider timeProvider) {
+		///<summary>actionDraw: Answer is new. actionNoAnswer: a question brought nothing, and why; true: as the task is gone. actionInvoke: Control.BeginInvoke.</summary>
+		public TaskEditScreen(long taskNum,long userNum,Action<TaskEditAnswer> actionDraw,Action<bool,Exception?> actionNoAnswer,Action<Action> actionInvoke,TimeProvider timeProvider) {
 			_taskNum=taskNum;
 			_actionDraw=actionDraw;
 			_actionNoAnswer=actionNoAnswer;
@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 		}
 
 		///<summary>On any thread.</summary>
-		private void TellNoAnswer(Exception exception) {
+		private void TellNoAnswer(Exception? exception) {
 			bool isGone=exception is ApiException apiException && apiException.Status==404;
 			if(isGone) {
 				Dispose();
@@ -65,7 +65,7 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			try {
 				_actionInvoke(() => {
 					IsGone|=isGone;
-					_actionNoAnswer(isGone);
+					_actionNoAnswer(isGone,exception);
 				});
 			}
 			catch(InvalidOperationException) {

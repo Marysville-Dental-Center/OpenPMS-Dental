@@ -23,6 +23,10 @@ namespace AdoptionValidation {
 		public static void Connect(ServerSettings server,string database) {
 			LocalOnly.EnsureLocalHost(server.Server);
 			LocalOnly.EnsureSafeIdentifier(database);
+			//This tool opens a database itself and has no OpenPMS API: nothing is read or saved through one here, whatever the release reads and saves so (tests/ProjectFileTests/RoutingOverrideTests.cs names it). Here and not in Main:
+			//this is where every command and every test of it connects.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => false;
 			RemotingClient.MiddleTierRole=MiddleTierRole.ClientDirect;
 			string serverAndPort=ServerAndPort(server);
 			new DataConnection().SetDb(serverAndPort,database,server.User,server.Password,"","",DatabaseType.MySql,true,DevDbTls.GetSslCa(serverAndPort));

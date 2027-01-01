@@ -151,7 +151,6 @@ LOOKS = {
     "OpenPmsDental.ValidTime": ("yes", "UiInputFrame (UI-12)", "CodeBase/UI/UiInputFrame", "a text box: framed like the combo box"),
     "OpenPmsDental.ODtextBox": ("yes", "UiInputFrame (UI-12); UiScrollLook (UI-13)", "CodeBase/UI/UiInputFrame", "a rich text box: framed; scroll bars in the Fluent look"),
     "OpenPmsDental.ODcodeBox": ("yes", "UiInputFrame (UI-12); UiScrollLook (UI-13)", "CodeBase/UI/UiInputFrame", "a rich text box: framed; scroll bars in the Fluent look"),
-    "OpenPmsDental.TextBoxWiki": ("yes", "UiInputFrame (UI-12); UiScrollLook (UI-13)", "CodeBase/UI/UiInputFrame", "a rich text box: framed; scroll bars in the Fluent look"),
     "OpenPmsDental.TableTimeBar": ("yes", "TableTimeBar.PaintModern (UI-13)", NO_COVERAGE, "a framed column of 5-minute cells, filled cells Accent/AccentSubtle, cells, letters and slider steps at the window's scale (owner row 'Time pattern on the left looks odd')"),
     "OpenPmsDental.ToothChartTextBelowStrip": ("yes", "ToothChartTextBelowStrip (UI-4c)", NO_COVERAGE, ""),
     "OpenPmsDental.ContrPerio": ("keeps", "", NO_COVERAGE, "the perio chart: clinical content (section 1)"),

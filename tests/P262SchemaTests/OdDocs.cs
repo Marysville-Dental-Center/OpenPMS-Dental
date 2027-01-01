@@ -72,19 +72,22 @@ namespace P262SchemaTests {
 					continue;
 				}
 				List<XElement> listColumns=elementTable.Elements("column").OrderBy(x => int.Parse(x.Attribute("order").Value)).ToList();
-				if(listColumns.Count!=table.Columns.Count) {
-					listProblems.Add(tableName+": "+listColumns.Count+" columns published, "+table.Columns.Count+" in the schema");
+				//A migrated database has one column more, the recorded exception of step 2026120501. The reference (no tables ignored) does not.
+				List<SchemaColumn> listColumnsSchema=table.Columns.Where(x => setTablesIgnored==null || !string.Equals(tableName,"patient",StringComparison.OrdinalIgnoreCase)
+					|| x.Name!=SchemaVerifier.PortalActiveEmailColumn).ToList();
+				if(listColumns.Count!=listColumnsSchema.Count) {
+					listProblems.Add(tableName+": "+listColumns.Count+" columns published, "+listColumnsSchema.Count+" in the schema");
 					continue;
 				}
 				for(int i=0;i<listColumns.Count;i++) {
 					string name=listColumns[i].Attribute("name").Value;
 					string type=listColumns[i].Attribute("type").Value;
-					if(!string.Equals(name,table.Columns[i].Name,StringComparison.Ordinal)) {
-						listProblems.Add(tableName+" column "+(i+1)+": published "+name+", schema "+table.Columns[i].Name);
+					if(!string.Equals(name,listColumnsSchema[i].Name,StringComparison.Ordinal)) {
+						listProblems.Add(tableName+" column "+(i+1)+": published "+name+", schema "+listColumnsSchema[i].Name);
 						continue;
 					}
-					if(type!=ToDocType(table.Columns[i].Definition)) {
-						listProblems.Add(tableName+"."+name+": published "+type+", schema "+table.Columns[i].Definition);
+					if(type!=ToDocType(listColumnsSchema[i].Definition)) {
+						listProblems.Add(tableName+"."+name+": published "+type+", schema "+listColumnsSchema[i].Definition);
 					}
 				}
 			}

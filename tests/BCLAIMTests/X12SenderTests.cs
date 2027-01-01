@@ -307,7 +307,7 @@ namespace BCLAIMTests {
 		///(X277, X835, X997) are not senders and keep theirs.</summary>
 		[TestMethod]
 		public void SourceScan_NoWriterNamesOpenDentalInc() {
-			string[] arrayFiles={ @"X12\X837_5010.cs",@"X12\X837_4010.cs",@"X12\X270.cs",@"X12\X12Generator.cs",@"X12\X12Sender.cs",@"X12\X12Validate.cs",
+			string[] arrayFiles={ @"X12\X837_5010.cs",@"X12\X270.cs",@"X12\X12Generator.cs",@"X12\X12Sender.cs",@"X12\X12Validate.cs",
 				@"Eclaims\x837Controller.cs",@"Eclaims\x270Controller.cs",@"TableTypes\Clearinghouse.cs" };
 			List<string> listOffenders=new List<string>();
 			foreach(string file in arrayFiles) {
@@ -321,11 +321,11 @@ namespace BCLAIMTests {
 			Assert.AreEqual(0,listOffenders.Count,string.Join("\r\n",listOffenders));
 		}
 
-		///<summary>Every writer gets its sender from X12Sender, so the rule is the same for the 837 4010 and 5010 and the 270, and for HQ and clinic
+		///<summary>Every writer gets its sender from X12Sender, so the rule is the same for the 837 and the 270, and for HQ and clinic
 		///clearinghouses.</summary>
 		[TestMethod]
 		public void SourceScan_EveryWriterUsesX12Sender() {
-			foreach(string file in new[] { "X837_5010.cs","X837_4010.cs","X270.cs" }) {
+			foreach(string file in new[] { "X837_5010.cs","X270.cs" }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDentalBusiness","X12",file)));
 				Assert.AreEqual(1,Regex.Matches(source,@"X12Sender\.GetSender\(clearinghouseClin,").Count,file);
 				Assert.IsFalse(Regex.IsMatch(source,@"GetISA06\(clearinghouseClin\)|GetGS02\(clearinghouseClin\)"),file);

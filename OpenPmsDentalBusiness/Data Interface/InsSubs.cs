@@ -626,6 +626,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool ValidatePlanNum(long insSubNum,bool doFixIfInvalid=true,List<InsSub> listInsSubs=null,List<InsPlan> listInsPlans=null) {
 			Meth.NoCheckMiddleTierRole();
 			InsSub insSub=InsSubs.GetSub(insSubNum,listInsSubs);
+			if(insSub.InsSubNum==0) {//the subscription itself is gone: there is nothing to repair, and nothing to write into the Audit Trail. PatPlans.RefreshRepaired leaves the coverage out.
+				return false;
+			}
 			long subscriberNum=insSub.Subscriber;
 			InsPlan insPlan=InsPlans.GetPlan(insSub.PlanNum,listInsPlans);
 			if(insPlan!=null) {//Plan exists.  This means the reference from the inssub is intact.

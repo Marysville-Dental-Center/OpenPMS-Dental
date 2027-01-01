@@ -30,7 +30,7 @@ Built on the owner's answers (owner, 2026-12-23, 2026-12-25 and 2026-12-26). Thi
   statement, so of two at the same moment only the first is let in, and the Audit Trail has a line (`Userods.GetAdminWithoutPassword`, `SetPasswordOfAdminWithoutPassword`, `UserLogOn.ResetPasswordIfRequired`).
 - Another user without a password is told to ask their security admin. Database Maintenance names those users (`UserodWithoutPassword`, under Checks).
 - Nobody can change their password to a blank one.
-- When no administrator can log on for another reason: [Installing in an office](../admin/installing.md#users-and-passwords).
+- When no administrator can log on for another reason: [Installing in an office](../admin/installing.md#users-and-windows-accounts).
 
 ## Badges
 

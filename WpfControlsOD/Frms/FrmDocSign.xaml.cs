@@ -53,6 +53,14 @@ namespace OpenPmsDental {
 				Close();
 				return;
 			}
+			//Without the file the signature that is there cannot be shown, and a changed note would leave it standing.
+			if(!SetupListsL.TrySave(FillWindow)) {
+				IsDialogCancel=true;
+				Close();
+			}
+		}
+
+		private void FillWindow() {
 			_patFolderName=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			_isStartingUp=true;
 			textNote.Text=_document.Note;

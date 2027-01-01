@@ -1,13 +1,17 @@
-# Port note: MA-ROUTE-INS, insurance setup and fees through the OpenPMS API, switched off
+# Port note: MA-ROUTE-INS, insurance setup and fees through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`; service `842ec40dd`.
-**The program is unchanged:** `ApiArea.InsuranceSetup` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with [patients](MA-ROUTE-PAT.md).
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.InsuranceSetup` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on together with [patients](MA-ROUTE-PAT.md).
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own lists again. What the program checks before a save it still checks first, by reading, so staff read its own refusals
 (`InsuranceCalls.IsCheckedFirst`); the API checks the same again. Its refusal is shown in its words and the window stays open; nothing unsaved is shown as saved.
 Windows still read the database. What a window saves is compared with what the API has at that moment: someone else's change of the same thing stops the save.
 Edit Insurance Plan whose Save got no answer, or stopped part way, sends that same request with its key once more before any other check when Save is pressed again (`InsPlanEditCalls.SaveAgain`): the plan looks changed by then, by the
-window itself. What was changed in the window in between is not in it, which is said.
+window itself. What was changed in the window in between is not in it, which is said. After such a Save staff read that it isn't known whether their changes are saved, and that Save again finishes it.
+A plan that is changed for everybody on it (`InsPlanEditCalls.IsForMany`) can take minutes: it has the time limit of the changes of many records (`InsuranceCalls.TimeoutMany`) and runs beside the window's thread, under the
+progress window. The same holds for a Save that is finished.
 New insurance whose Save got no answer is taken back when the window is closed instead, as any new insurance that is cancelled; staff read first that it may have been stored.
 **Left open:** when the second try is refused for another reason, for example a permission, its key is gone. If the first one had stopped after it made a plan of its own and before the subscription moved to it, that plan stays, on
 nobody, and the next Save makes another.

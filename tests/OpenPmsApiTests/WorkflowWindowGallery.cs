@@ -124,9 +124,9 @@ namespace OpenPmsApi.Tests {
 			if(state.StartsWith("unavailable-",StringComparison.Ordinal)) {
 				//What the main window opens when the API cannot serve workflow (WorkflowEntry.GetUnavailable): nothing loads.
 				WorkflowUnavailable workflowUnavailable=state=="unavailable-not-offered"
-					? WorkflowEntry.GetUnavailable(true,new WorkflowAlertStatus(WorkflowAlertMonitorState.NotServed,0,false,""),null)!
+					? WorkflowEntry.GetUnavailable(new WorkflowAlertStatus(WorkflowAlertMonitorState.NotServed,0,false,""),null)!
 					: state=="unavailable-no-permission" ? new WorkflowUnavailable(WorkflowUnavailable.TextNoTab)
-					: WorkflowEntry.GetUnavailable(true,new WorkflowAlertStatus(WorkflowAlertMonitorState.Failed,0,false,
+					: WorkflowEntry.GetUnavailable(new WorkflowAlertStatus(WorkflowAlertMonitorState.Failed,0,false,
 						"The OpenPMS API is not answering."),null)!;
 				FrmWorkflow frmWorkflowUnavailable=new FrmWorkflow(new WorkflowWindowContext { UnavailableText=workflowUnavailable.Text,
 					IsLoadAutomatic=false });

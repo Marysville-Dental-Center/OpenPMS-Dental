@@ -221,18 +221,16 @@ namespace OpenPmsDentalBusiness.Eclaims
 		}
 
 		///<summary>Helper method for SendBatch that generates the X837 messagetext. This method is public as it is used in ClaimConnect.cs
-		///Throws an ODException (X12-SENDER) when the clearinghouse has no Sender TIN and the practice's TIN, name or telephone is missing.</summary>
+		///Throws an ODException (X12-SENDER) when the clearinghouse has no Sender TIN and the practice's TIN, name or telephone is missing, and for one that is still set to 4010 (ClaimFormat4010).</summary>
 		public static string GenerateBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,EnumClaimMedType medType) {
+			if(ClaimFormat4010.IsUsedBy(clearinghouseClin)) {
+				throw new ODException(ClaimFormat4010.GetText(clearinghouseClin));
+			}
 			X12Sender.GetSender(clearinghouseClin,GetClinicNum(queueItems));//X12-SENDER: refused before anything is written.
 			string messageText="";
 			using(MemoryStream ms=new MemoryStream()) {
 				using(StreamWriter sw=new StreamWriter(ms)) {
-					if(clearinghouseClin.Eformat==ElectronicClaimFormat.x837D_4010) {
-						X837_4010.GenerateMessageText(sw,clearinghouseClin,batchNum,queueItems);
-					}
-					else {//Any of the 3 kinds of 5010
-						X837_5010.GenerateMessageText(sw,clearinghouseClin,batchNum,queueItems,medType);
-					}
+					X837_5010.GenerateMessageText(sw,clearinghouseClin,batchNum,queueItems,medType);//Any of the 3 kinds of 5010
 					sw.Flush();//Write contents of sw into ms.
 					ms.Position=0;//Reset position to 0, or else the StreamReader below will not read anything.
 					using(StreamReader sr=new StreamReader(ms,Encoding.ASCII)) {

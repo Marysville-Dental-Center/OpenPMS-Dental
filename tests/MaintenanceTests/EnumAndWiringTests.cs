@@ -43,8 +43,8 @@ namespace MaintenanceTests {
 				Assert.IsTrue(ForkEnums.IsForkOnly(value));
 				Assert.AreNotEqual(value.ToString(),value.GetDescription(),value+" needs a [Description].");
 			}
-			Assert.IsFalse(GenericTools.IsODHQ(AlertType.MaintenanceDueSoon),"Alert category setup lists it.");
-			Assert.IsFalse(GenericTools.IsODHQ(AlertType.MaintenanceOverdue));
+			Assert.IsTrue(GenericTools.IsODHQ(AlertType.MaintenanceDueSoon),"Nothing raises it any more: Alert Categories does not list it.");
+			Assert.IsTrue(GenericTools.IsODHQ(AlertType.MaintenanceOverdue));
 			//Open Dental's own values stay below the fork-only region.
 			Assert.IsTrue(Enum.GetValues(typeof(AlertType)).Cast<int>().Where(x => x<ForkEnums.FIRST_VALUE_TINYINT).Max()<ForkEnums.FIRST_VALUE_TINYINT);
 			Assert.AreEqual(ForkEnums.FIRST_VALUE_TINYINT,ForkEnums.GetFirstValue(typeof(AlertType)));

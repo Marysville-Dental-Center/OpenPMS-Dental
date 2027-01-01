@@ -166,7 +166,7 @@ namespace PrintGuardTests {
 					using Bitmap bitmap=FormPerio.GetPictureToSave(contrPerio,layoutManager,"Synthetic Practice","Synthetic Patient, 01/02/1980","1/6/2026");
 					Assert.AreEqual(new Size(750,1000),bitmap.Size);
 					Assert.AreEqual(size,contrPerio.Size);
-					Assert.AreSame(font,contrPerio.Font);
+					Assert.AreEqual(font,contrPerio.Font);
 					Assert.AreEqual(rectangleShowing,contrPerio.GetRectangleBoundsShowing(),"The chart in the window is as before at "+scale);
 					Assert.IsFalse(contrPerio.LayoutManager.Is96dpi);
 					return Guard.GetPixels(bitmap);
@@ -174,6 +174,28 @@ namespace PrintGuardTests {
 				byte[] pixels100=GetPixelsAt(1f);
 				CollectionAssert.AreEqual(pixels100,GetPixelsAt(1.25f),"at 125%");
 				CollectionAssert.AreEqual(pixels100,GetPixelsAt(1.5f),"at 150%");
+			});
+		}
+
+		///<summary>Windows Forms disposes the font that it scaled for a monitor as soon as the control gets another one. The picture gave the chart that font back: "Parameter is not valid" at its next drawing.</summary>
+		[TestMethod]
+		public void PerioChart_SavedPicture_GivesTheChartAFontThatIsNotDisposed() {
+			StaRunner.Run(() => {
+				PrintGuardDb.Begin();
+				ContrPerio contrPerio=new ContrPerio { PatNum=SyntheticRows.CreatePerioExam() };
+				using HostFormOD hostFormOD=new HostFormOD(contrPerio);//disposes the chart with the window
+				contrPerio.ListPerioExams=PerioExams.Refresh(contrPerio.PatNum);
+				contrPerio.ListPerioMeasures=PerioMeasures.GetForPatient(contrPerio.PatNum);
+				contrPerio.IdxExamSelected=contrPerio.ListPerioExams.Count-1;
+				contrPerio.LoadData();
+				contrPerio.FitToSize=true;//as FormPerio sets it
+				hostFormOD.GetLayoutManager().MoveSize(contrPerio,new Size(680,740));
+				Font fontScaled=new Font("Arial",9.5f);
+				contrPerio.Font=fontScaled;
+				contrPerio.FontChanged+=(sender,e) => fontScaled.Dispose();//as Windows Forms does with its own
+				using Bitmap bitmap=FormPerio.GetPictureToSave(contrPerio,hostFormOD.GetLayoutManager(),"Synthetic Practice","Synthetic Patient, 01/02/1980","1/6/2026");
+				Assert.AreEqual(9.5f,contrPerio.Font.Size);
+				Assert.IsTrue(contrPerio.Font.GetHeight()>0,"The font shown is valid.");
 			});
 		}
 		#endregion Perio chart

@@ -241,6 +241,39 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Email, Print and Sign measure the paper, draw it, and draw it once more for the copy that is stored: the coverage and the procedures behind its grids are read for the first of them only.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void OnePaper_ReadsWhatIsBehindItsGridsOnce_HoweverOftenItIsDrawn() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_treatDb.Tina);
+				moduleRig.ClickPlan(_treatDb.TreatPlanNumSigned);
+				TreatPlan treatPlan=TreatPlans.GetOne(_treatDb.TreatPlanNumSigned);
+				treatPlan.ListProcTPs=ProcTPs.RefreshForTP(treatPlan.TreatPlanNum);
+				static List<string> OfGrids(List<string> listCommands) => listCommands.Where(x => new[] { "FROM patplan","FROM procedurelog","FROM benefit","FROM inssub" }.Any(y => x.Contains(y,StringComparison.OrdinalIgnoreCase))).ToList();
+				Sheet? sheet=null;
+				Assert.AreNotEqual(0,OfGrids(Watch(() => sheet=(Sheet)moduleRig.Call("TreatPlanToSheet",treatPlan)!)).Count,"This test looks for the wrong words.");
+				string[] arrayGrids=new[] { "TreatPlanMain","TreatPlanBenefitsFamily","TreatPlanBenefitsIndividual" }.Where(x => sheet!.SheetFields.Exists(y => y.FieldName==x)).ToArray();
+				CollectionAssert.AreEquivalent(arrayGrids,sheet!.DictTreatPlanTables.Keys.ToArray());
+				List<string> listAgain=OfGrids(Watch(() => {
+					for(int i=0;i<2;i++) {
+						string path=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"opms-test-paper-"+Guid.NewGuid().ToString("N")+".pdf");
+						try {
+							moduleRig.Call("SaveTreatPlanPdf",sheet,path);
+							Assert.IsTrue(new System.IO.FileInfo(path).Length>0);
+						}
+						finally {
+							System.IO.File.Delete(path);
+						}
+					}
+				}));
+				Assert.AreEqual(0,listAgain.Count,string.Join("\n",listAgain));
+				Assert.IsNull(sheet.Copy().DictTreatPlanTables,"Another paper, whose plan can be another one.");
+				Assert.AreNotEqual(0,OfGrids(Watch(() => moduleRig.Call("TreatPlanToSheet",treatPlan))).Count,"The next paper reads what is there then.");
+			});
+		}
+
 		///<summary>A saved plan with a row of a patient who is gone: the module does not show it, as before; the paper and the signature have every row of the plan.</summary>
 		[TestMethod]
 		[Timeout(180000)]

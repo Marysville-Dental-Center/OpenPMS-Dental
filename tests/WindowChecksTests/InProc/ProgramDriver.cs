@@ -255,6 +255,7 @@ namespace WindowChecksTests.InProc {
 
 		private void RunUi(string[] args) {
 			try {
+				StartupHook.StartOnDatabaseWhereAsked();
 				_threadIdUi=Native.GetCurrentThreadId();
 				InProcChecks.InitializeAsProgramEntry();
 				Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);

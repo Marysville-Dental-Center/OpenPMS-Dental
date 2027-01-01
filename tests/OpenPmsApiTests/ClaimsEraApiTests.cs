@@ -9,8 +9,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using ApiFieldsChangedException=OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -67,6 +69,39 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Fake.Calls.Count);
 		}
 
+		///<summary>The window whose ERA the API has read has no attaches of its own (its list is empty), and the API says that the claim is matched. Matched again, a claim that was split off in the payment window would lose
+		///its place on the ERA, and its payment would be shown as a total payment of the claim that it left.</summary>
+		[TestMethod]
+		public void CreateForClaim_TheApiSaysThatItIsMatched_NoCall_UnlessItIsForAnotherClaimOrPicked() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			try {
+				Fake.AnswerJson("attachEraClaim",new { });
+				JsonObject jsonObject=EraRig.MakeAnswer(EraRig.Read(EraRig.MESSAGE));
+				jsonObject["Message"]!["Claims"]![1]!["MatchKind"]="Found";
+				B.X835 x835=new B.Api.ClaimsArea.EraRead(new B.Api.ClaimsArea.EraQuestion(31),jsonObject).X835!;
+				List<B.Etrans835Attach> listEtrans835Attaches=new List<B.Etrans835Attach>();
+				void Match(B.Hx835_Claim hx835_Claim,long claimNum) => B.Etrans835Attaches.CreateForClaim(x835,hx835_Claim,claimNum,!hx835_Claim.IsAttachedToClaim,listEtrans835Attaches);//as the window does
+				B.Hx835_Claim hx835_ClaimMatched=x835.ListClaimsPaid[0];
+				long claimNumMatched=hx835_ClaimMatched.ClaimNum;
+				Assert.IsTrue(hx835_ClaimMatched.IsAttachedToClaim && claimNumMatched>0);
+				Match(hx835_ClaimMatched,claimNumMatched);
+				Assert.AreEqual(0,Fake.Calls.Count,"The claims that were split off would lose their place on the ERA.");
+				B.Hx835_Claim hx835_ClaimFound=x835.ListClaimsPaid[1];//by its number only: the first opening matches it, and the second one not again
+				Assert.IsFalse(hx835_ClaimFound.IsAttachedToClaim);
+				long claimNumFound=hx835_ClaimFound.StateOfApi.Claim!.ClaimNum;
+				Match(hx835_ClaimFound,claimNumFound);
+				Match(hx835_ClaimFound,claimNumFound);
+				Assert.AreEqual(1,Fake.Calls.Count);
+				B.Etrans835Attaches.CreateForClaim(x835,hx835_ClaimMatched,claimNumMatched,true,listEtrans835Attaches);//picked by a person
+				Match(hx835_ClaimMatched,claimNumMatched+500);//another claim than the one that the API knows
+				Assert.AreEqual(3,Fake.Calls.Count);
+			}
+			finally {
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void DetachEraClaim_Served_DetachEraClaim_TheEraClaimAsTheProgramLeavesIt() {
 			Fake.AnswerJson("detachEraClaim",new { });
@@ -103,11 +138,11 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AutoProcess_UnsavedNoteFirst_ThenAutoProcessEra_TheAnswerAsTheProgramsResult() {
-			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41 },"\"6\"");
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="Stored." },"\"6\"");
 			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
 			Fake.AnswerJson("autoProcessEra",new AutoProcessEraResponse { Posted=new List<long> { 81,82 },Status="Partial",Note="Automatic processing attempted.",
 				Left=new List<AutoProcessEraResponseLeftItem> { new AutoProcessEraResponseLeftItem { ClpSegmentIndex=3,Reason="Claim 83: no match." } } });
-			AutoProcessEraResponse autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Typed in the window.","Stored.");
+			AutoProcessEraResponse autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Typed in the window.",Begun("Stored."));
 			CollectionAssert.AreEqual(new[] { "getEtrans","updateEtransNote","autoProcessEra" },Fake.Calls.Select(x => x.OperationId).ToList());
 			Assert.AreEqual("Typed in the window.",(string)Fake.Calls[1].BodyJson!["Note"]!);
 			Assert.AreEqual("/etranss/41/AutoProcess",Fake.Calls[2].Path);
@@ -118,7 +153,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.X835Status.Partial,B.ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult));
 			_server.Claims=new FakeClaimsApi();
 			Fake.AnswerJson("autoProcessEra",new AutoProcessEraResponse { Posted=new List<long> { 81 },ClaimPaymentNum=91,Status="Finalized" });
-			autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Same.","Same.");
+			autoProcessEraResponse=B.ClaimsEraRouted.AutoProcess(41,"Same.",Begun("Same."));
 			Assert.AreEqual(1,Fake.Calls.Count,"A note already saved is not sent again.");
 			eraAutomationResult=B.ClaimsEraRouted.MakeAutomationResult(autoProcessEraResponse,null);
 			Assert.IsTrue(eraAutomationResult.IsPaymentFinalized);
@@ -170,7 +205,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AutoProcess_Refused_InTheProgramsWords() {
 			Fake.AnswerProblem("autoProcessEra",409,"era_not_processable","Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.");
-			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.ClaimsEraRouted.AutoProcess(41,"",""));
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => B.ClaimsEraRouted.AutoProcess(41,"",Begun("")));
 			Assert.AreEqual("Only ERAs with a status of Unprocessed, Partial, or NotFinalized can be processed automatically.\r\n"+FakeClaimsApi.DetailUnnamed,B.ClaimsAreaRouted.GetUserText(ex));
 		}
 
@@ -231,6 +266,75 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Checked.",(string)listCalls[0].BodyJson!["Note"]!);
 			Assert.IsTrue((bool)listCalls[0].BodyJson!["EraWindowClosed"]!);
 			Assert.IsNull(listCalls[1].BodyJson!["EraWindowClosed"],"A note alone: left out.");
+		}
+
+		///<summary>The window always sent its note as it closed, with a version read just then: an old note was written over a colleague's.</summary>
+		[TestMethod]
+		public void EraWindowCloses_ItsNoteGoesOnlyWhenItWasChangedThere() {
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="Of a colleague." },"\"6\"");
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			B.EraNoteBegun eraNoteBegun=Begun("Loaded.");
+			Assert.IsTrue(B.ClaimsEraRouted.CloseEraWindow(41,null,eraNoteBegun));
+			CollectionAssert.AreEqual(new[] { "getEtrans","updateEtransNote" },Fake.Calls.Select(x => x.OperationId).ToArray());
+			FakeClaimsApi.Call call=Fake.Calls.Last();
+			Assert.AreEqual("Of a colleague.",(string)call.BodyJson!["Note"]!,"As it is stored, not as the window has it.");
+			Assert.IsTrue((bool)call.BodyJson!["EraWindowClosed"]!);
+			Assert.AreEqual("\"6\"",call.IfMatch);
+			//Changed by both
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => B.ClaimsEraRouted.CloseEraWindow(41,"Typed.",eraNoteBegun));
+			Assert.AreEqual("Of a colleague.",(string)ex.Stored.Single().Value!);
+			Assert.AreEqual("getEtrans",Fake.Calls.Last().OperationId,"Nothing was sent.");
+			ex.Accept();
+			Assert.IsTrue(B.ClaimsEraRouted.CloseEraWindow(41,"Typed.",eraNoteBegun));
+			call=Fake.Calls.Last();
+			Assert.AreEqual("Typed.",(string)call.BodyJson!["Note"]!);
+			Assert.AreEqual("\"6\"",call.IfMatch);
+			Assert.IsFalse(eraNoteBegun.IsChanged("Typed."));
+			//The same text with other line ends is no change of a colleague's
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="One.\nTwo." },"\"7\"");
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			Assert.IsTrue(B.ClaimsEraRouted.CloseEraWindow(41,"Three.",Begun("One.\r\nTwo.")));
+			Assert.AreEqual("Three.",(string)Fake.Calls.Last().BodyJson!["Note"]!);
+			_isServed=false;
+			Assert.IsFalse(B.ClaimsEraRouted.CloseEraWindow(41,"Typed.",Begun("")));
+		}
+
+		private static B.EraNoteBegun Begun(string note) {
+			B.EraNoteBegun eraNoteBegun=new B.EraNoteBegun();
+			eraNoteBegun.Take(note);
+			return eraNoteBegun;
+		}
+
+		///<summary>Stored, though no answer came: the next note goes over it without a question, and one that is put back as it was is sent too.</summary>
+		[TestMethod]
+		public void EraNote_ThatWasSentWithoutAnAnswer_IsNoColleagues() {
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="Loaded." },"\"6\"");
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="First." },"\"7\"");
+			Fake.AnswerProblem("updateEtransNote",503,"","Not now.");
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			B.EraNoteBegun eraNoteBegun=Begun("Loaded.");
+			Assert.Throws<ApiException>(() => B.ClaimsEraRouted.CloseEraWindow(41,"First.",eraNoteBegun));
+			Assert.IsTrue(eraNoteBegun.IsChanged("Loaded."),"Put back, it is to be sent, or the first one stays.");
+			Assert.IsTrue(B.ClaimsEraRouted.CloseEraWindow(41,"First, and more.",eraNoteBegun));
+			Assert.AreEqual("First, and more.",(string)Fake.Calls.Last().BodyJson!["Note"]!);
+			Assert.IsFalse(eraNoteBegun.IsOwn("First."),"Saved: from now on that would be somebody else's.");
+		}
+
+		///<summary>A colleague saves between the window's two requests: read and sent once again, with theirs. A second time the refusal is told.</summary>
+		[TestMethod]
+		public void EraWindowCloses_TheNoteChangesInBetween_ReadAndSentOnceAgain() {
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="First." },"\"6\"");
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="Of a colleague." },"\"7\"");
+			Fake.Answer("updateEtransNote",call => call.IfMatch=="\"7\"" ? FakeClaimsApi.Json(200,new Etrans { EtransNum=41 }) : FakeClaimsApi.Problem(412,"precondition_failed","Changed",null));
+			Assert.IsTrue(B.ClaimsEraRouted.CloseEraWindow(41,null,Begun("Loaded.")));
+			CollectionAssert.AreEqual(new[] { "getEtrans","updateEtransNote","getEtrans","updateEtransNote" },Fake.Calls.Select(x => x.OperationId).ToArray());
+			Assert.AreEqual("Of a colleague.",(string)Fake.Calls.Last().BodyJson!["Note"]!);
+			_server.Claims=new FakeClaimsApi();
+			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41,Note="First." },"\"6\"");
+			Fake.AnswerProblem("updateEtransNote",412,"precondition_failed","Changed");
+			Assert.Throws<ApiPreconditionFailedException>(() => B.ClaimsEraRouted.CloseEraWindow(41,null,Begun("Loaded.")));
+			Assert.AreEqual(4,Fake.Calls.Count);
 		}
 
 		[TestMethod]

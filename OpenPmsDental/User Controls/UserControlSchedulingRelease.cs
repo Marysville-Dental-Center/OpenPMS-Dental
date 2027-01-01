@@ -70,11 +70,6 @@ namespace OpenPmsDental {
 			base.Dispose(disposing);
 		}
 
-		///<summary>True on a computer with an OpenPMS API address: the window shows the tab (ui-organization.md, U8).</summary>
-		public static bool IsShown() {
-			return ApiConnection.GetAddress()!=null;
-		}
-
 		private SchedulingReleaseApiClient GetClient() {
 			return ClientOverride??new SchedulingReleaseApiClient(ApiConnection.GetSession);
 		}

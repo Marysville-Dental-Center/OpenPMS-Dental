@@ -35,14 +35,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.SupplyNeededCrud.Insert(supplyNeeded);
 		}
 
-		///<summary></summary>
-		public static void Update(SupplyNeeded supplyNeeded) {
+		///<summary>supplyNeededOld: the entry as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(SupplyNeeded supplyNeeded,SupplyNeeded supplyNeededOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNeeded);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),supplyNeeded,supplyNeededOld);
 				return;
 			}
 			if(SupplyCalls.IsRouted()) {//MA-ROUTE-ACCT
-				ApiRows.Update(supplyNeeded);
+				ChangedFields.SaveRow(supplyNeeded,supplyNeededOld,"entry");
 				return;
 			}
 			Crud.SupplyNeededCrud.Update(supplyNeeded);

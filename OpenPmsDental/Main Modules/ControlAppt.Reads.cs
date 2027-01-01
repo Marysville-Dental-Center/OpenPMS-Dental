@@ -284,6 +284,11 @@ namespace OpenPmsDental {
 			return patient;
 		}
 
+		///<summary>CLICKS: this patient is on the screen, read through the API: a change of an appointment that leaves them as they are needs no other read of them.</summary>
+		private bool IsPatientShownKept(long patNum) {
+			return OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn() && _patient?.PatNum==patNum;
+		}
+
 		///<summary>CLICKS: the patient on the screen, read again without the window waiting. Until the answer is there, and when there is none, they stay as they are. False: it is somebody else, or patients are not
 		///read through the API.</summary>
 		private bool TryRefreshPatientBehind(long patNum) {

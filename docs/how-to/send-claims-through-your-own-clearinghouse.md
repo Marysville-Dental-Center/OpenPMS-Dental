@@ -3,18 +3,16 @@
 Keep sending claims from Open PMS through the clearinghouse the practice has a contract with, while the OpenPMS API makes and keeps the claims. You send as you always did. What is new: when nobody
 knows whether a claim went out, Open PMS says so, holds the claim back, and lets you settle it, so that no payer gets a claim twice.
 
-> **Not on yet.** This starts with the release that moves claims to the OpenPMS API for practices with **Legacy Open Dental claims** on. Until then these practices send claims as before, and the
-> texts and buttons below do not show.
-
 ## Set it up
 
 1. **Setup** > **Family / Insurance** > **Clearinghouses**: the clearinghouse is in the list, with its login and folders, and is the default for dental claims (**Set Default** > **Dental**).
-2. In the **Claims** group, turn **Legacy Open Dental claims** on and click **Save**. The window says if it cannot be changed yet, for example while claims are being sent.
-3. Restart Open PMS on every computer.
+2. Open it and look at its format: **5010**. The old format 4010 is no longer sent; a connection that is still set to it is refused until you choose 5010.
+3. In the **Claims** group, turn **Legacy Open Dental claims** on and click **Save**. The window says if it cannot be changed yet, for example while claims are being sent.
+4. Restart Open PMS on every computer.
 
 ![Clearinghouses: the Claims group says who sends the claims](../screenshots/howto-own-clearinghouse-setting.png)
 
-The computers need the OpenPMS API to send: if it does not answer, nothing is sent or printed, and Open PMS says so. Sending through CDAnet (Canada) comes later.
+The computers need the OpenPMS API to send: if it does not answer, nothing is sent or printed, and Open PMS says so. A practice in Canada can't use this version.
 
 ## Every day
 

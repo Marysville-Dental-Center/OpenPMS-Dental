@@ -1,5 +1,5 @@
 // READS-RECALLS, sections 1 to 3 (docs/port-notes/READS-RECALLS.md): the three tabs of the Recall List read through the OpenPMS API: each asked for in the background, in all its pages, and not drawn anew under
-// the hands of who works it down. Off in this build, where the database answers; the rows are drawn by the same code either way.
+// the hands of who works it down. With the area off, the database answers; the rows are drawn by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

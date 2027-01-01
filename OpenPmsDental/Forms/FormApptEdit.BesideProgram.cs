@@ -5,6 +5,7 @@
 using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDental {
@@ -25,6 +26,9 @@ namespace OpenPmsDental {
 		private bool BesideProgram_IsPlaceUnchangedElsewhere() {
 			if(_appointment==null || IsNew) {
 				return true;
+			}
+			if(AppointmentCalls.IsOn() && AppointmentEdits.IsUnanswered(_appointment)) {
+				return true;//this window's own save may have moved it: that one is asked for first, and the save looks at the place itself
 			}
 			string? refusal=null;
 			if(!IsReadThroughApi) {

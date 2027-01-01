@@ -5,6 +5,9 @@ db mean?" ([owner-questions.md](../decisions/owner-questions.md#the-settings-new
 Three steps are built, in this order; section 6 (the way to the API) and section 7 (a precompiled program) are proposals with figures, not
 built. Package **SPEED**. Status: **all three steps built** ([port note](../port-notes/SPEED.md)).
 
+**Written before version 1.0.** Since then a computer asks the database nothing: it reads and saves through the OpenPMS API ([api-reads.md](api-reads.md)). "The program asks the database" is what it did until then. How a click is kept fast now:
+[CLICKS](../port-notes/CLICKS.md).
+
 ## Contents
 
 1. [What the program asks the database, and what it asks the API](#1-what-the-program-asks-the-database-and-what-it-asks-the-api)

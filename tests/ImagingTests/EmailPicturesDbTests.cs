@@ -61,7 +61,7 @@ namespace ImagingTests {
 
 		private static EmailMessage Html(string markup) {
 			return new EmailMessage { ToAddress="pat.example@example.com",FromAddress="frontdesk@example.com",Subject="Your visit",BodyText=markup,HtmlType=EmailType.Html,
-				HtmlText=MarkupEdit.TranslateToXhtml(markup,isPreviewOnly:false,isEmail:true) };
+				HtmlText=MarkupEdit.TranslateToXhtml(markup) };
 		}
 
 		private string[] GetPathsOutside() {

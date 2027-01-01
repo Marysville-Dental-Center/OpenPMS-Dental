@@ -108,6 +108,22 @@ namespace M2INSPLANTests {
 		}
 
 		///<summary>Another user removes the coverage, or its subscription, after the check at the start of the save: the program says so and saves nothing. Before, it showed "Error Code 1. Please contact support".</summary>
+		///<summary>Nothing is printed, and no carrier is made. Only the case without a carrier: with one the label would go to a printer.</summary>
+		[TestMethod]
+		public void Label_WithoutACarrier_SaysSo() {
+			Covered covered=Cover(NewPlan(x => x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm)).PlanNum);
+			string countBefore=DataCore.GetScalar("SELECT COUNT(*) FROM carrier");
+			List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+				using FormInsPlan formInsPlan=new FormInsPlan(InsPlans.GetPlan(covered.InsSub.PlanNum,new List<InsPlan>()),covered.PatPlan,covered.InsSub);
+				typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
+				GetField<Control>(formInsPlan,"textCarrier").Text=" ";
+				typeof(FormInsPlan).GetMethod("butLabel_Click",INSTANCE)!.Invoke(formInsPlan,new object?[] { null,EventArgs.Empty });
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Please enter a carrier first.");
+			Assert.AreEqual(countBefore,DataCore.GetScalar("SELECT COUNT(*) FROM carrier"));
+		}
+
 		[TestMethod]
 		public void ACoverageRemovedDuringTheSave_IsSaid() {
 			InsPlan plan=NewPlan(x => x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm));

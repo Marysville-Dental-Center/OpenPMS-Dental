@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				if(!SetupListsL.TrySave(() => PayorTypes.Update(_payorType),_payorType,payorTypeOld)) {
+				if(!SetupListsL.TrySave(() => ChangedElsewhereL.Save(this,() => PayorTypes.Update(_payorType,payorTypeOld)),_payorType,payorTypeOld)) {
 					return;
 				}
 			}

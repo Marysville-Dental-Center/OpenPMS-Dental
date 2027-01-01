@@ -206,8 +206,8 @@ namespace OpenPmsDental {
 			public const string TextReversed="The chart's direction is Reverse. Say the tooth and side.";
 			private readonly ContrPerio _contrPerio;
 
-			///<summary>Saves the exam's skipped teeth, as SkipTeeth does.</summary>
-			public Action<long,List<int>> ActionSaveSkipped { get; set; }=PerioMeasures.SetSkipped;
+			///<summary>Saves the exam's skipped teeth (ContrPerio.FuncSaveSkipped).</summary>
+			public Func<long,List<int>,List<int>,List<int>> FuncSaveSkipped { get; set; }=PerioMeasures.ChangeSkipped;
 			public Func<bool> FuncIsCovered { get; set; }=() => false;
 			public Action<bool> ActionSetTriplets { get; set; }=x => { };
 			public Action<bool> ActionCreateExam { get; set; }=x => { };
@@ -407,8 +407,7 @@ namespace OpenPmsDental {
 				if(isSkipped) {
 					listTeeth.Add(tooth);
 				}
-				ActionSaveSkipped(ExamNum,listTeeth.ToList());//first: when it fails, the chart shows what the database has
-				_contrPerio._listSkippedTeeth=listTeeth;
+				_contrPerio._listSkippedTeeth=FuncSaveSkipped(ExamNum,listTeeth,_contrPerio._listSkippedTeeth.ToList());//when it fails, the chart shows what the database has
 				_contrPerio.Invalidate();
 				return true;
 			}

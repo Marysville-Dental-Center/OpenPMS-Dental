@@ -23,6 +23,8 @@ using Crud=OpenPmsDentalBusiness.Crud;
 using Patient=OpenPmsDentalBusiness.Patient;
 using Reactivation=OpenPmsDentalBusiness.Reactivation;
 using Recall=OpenPmsDentalBusiness.Recall;
+using RecallTrigger=OpenPmsDentalBusiness.RecallTrigger;
+using RecallType=OpenPmsDentalBusiness.RecallType;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -230,6 +232,41 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(text.Substring(index,text.IndexOf("private bool CreatePdfForSheet",StringComparison.Ordinal)-index),"if(!Saves_TryUpdateEmailed()) {");
 		}
 		#endregion Statement
+
+		#region Edit Recall Type
+		///<summary>The type is stored and its codes are refused: the window stays open. Save made a second type, and a code that was taken out again after its save stayed stored.</summary>
+		[TestMethod]
+		public void TheRecallTypeWindow_RefusedHalfway_MakesNoSecondType_AndKeepsNoCodeThatWasTakenOut() {
+			using Rig rig=new Rig(ApiArea.Recalls);
+			ApiRouting.FuncIsReadRoutedOverride=x => false;//the window reads from the scratch database
+			int countMade=0;
+			List<string> listCodes=new List<string>();
+			rig.Kit!.Api.Serve(ApiOperations.CreateRecallType,call => {
+				countMade++;
+				JsonObject jsonObject=call.Body.DeepClone().AsObject();
+				jsonObject["RecallTypeNum"]=79;
+				rig.Kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"in_use","Not now.");//of the codes, which come next
+				return jsonObject;
+			});
+			rig.Kit.Api.Serve(ApiOperations.SetRecallTypeTriggers,call => {
+				listCodes.Add(string.Join(",",call.Body["CodeNums"]!.AsArray().Select(x => (long)x!)));
+				return new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-12-28T09:00:00Z" };
+			});
+			List<string> listMessages=InWindow(() => new FormRecallTypeEdit { RecallTypeCur=new RecallType { IsNew=true,Description="",TimePattern="",Procedures="" } },"FormRecallTypeEdit_Load",form => {
+				WindowRig.Get<Control>(form,"textDescription").Text="Example";
+				List<RecallTrigger> listRecallTriggers=WindowRig.Get<List<RecallTrigger>>(form,"_listRecallTriggers");
+				listRecallTriggers.Add(new RecallTrigger { CodeNum=13 });
+				Do<object>(form,"butSave_Click",form,EventArgs.Empty);
+				Assert.AreEqual((DialogResult.None,false),(form.DialogResult,form.RecallTypeCur.IsNew));
+				Do<object>(form,"butSave_Click",form,EventArgs.Empty);
+				Assert.AreEqual(DialogResult.OK,form.DialogResult);
+				Assert.AreEqual("13",listCodes.Single());
+				CollectionAssert.AreEqual(new[] { 13L },WindowRig.Get<List<RecallTrigger>>(form,"_listRecallTriggersOld").Select(x => x.CodeNum).ToList(),"What is stored now, for a Save after the blockouts were refused.");
+			});
+			Assert.AreEqual(1,countMade);
+			Assert.AreEqual(1,listMessages.Count,string.Join("/",listMessages));
+		}
+		#endregion Edit Recall Type
 
 		#region Edit Recall, Edit Reactivation
 		[TestMethod]

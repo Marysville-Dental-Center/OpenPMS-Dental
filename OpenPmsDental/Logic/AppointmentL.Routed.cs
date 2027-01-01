@@ -60,8 +60,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>After the save of a window that closes was refused: whether it closes all the same, and its changes are lost.</summary>
-		public static bool IsClosedUnsaved(IWin32Window? owner) {
-			return MessageBox.Show(owner,Lan.g("Appointments","The changes were not saved. Close the window and lose them?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+		public static bool IsClosedUnsaved(Form owner) {
+			return LogOffL.IsClosedUnsaved(owner.Text,
+				() => MessageBox.Show(owner,Lan.g("Appointments","The changes were not saved. Close the window and lose them?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes);
 		}
 
 		///<summary>After a save of the appointment book's setup. The API signals the other computers itself: this computer's lists alone are read again. Else
@@ -181,14 +182,21 @@ namespace OpenPmsDental {
 		{
 			appointmentBreakGathered=null;
 			if(isMissed==null && procedureCode!=null) {
-				isMissed=procedureCode.ProcCode=="D9986";
+				if(string.IsNullOrEmpty(procedureCode.ProcCode)) {//the practice does not have the code of the one that was chosen, so the code does not say which it was
+					BrokenApptProcedure brokenApptProcedure=(BrokenApptProcedure)PrefC.GetInt(PrefName.BrokenApptProcedure);
+					isMissed=brokenApptProcedure==BrokenApptProcedure.Missed || (brokenApptProcedure!=BrokenApptProcedure.Cancelled && !ProcedureCodes.HasMissedCode());
+				}
+				else {
+					isMissed=procedureCode.ProcCode=="D9986";
+				}
 			}
 			if(isMissed==null) {
 				return true;
 			}
 			AppointmentBreak appointmentBreak=new AppointmentBreak(new AppointmentBroken { BreakType=isMissed.Value ? "Missed" : "Cancelled" });
 			if(procedureCode==null || procedureCode.CodeNum==0) {
-				appointmentBreakGathered=appointmentBreak;//the practice does not have the code
+				appointmentBreak.SetProcedure(null);//the practice does not have the code: no procedure was shown to the user, so the API charts none, and charges nothing
+				appointmentBreakGathered=appointmentBreak;
 				return true;
 			}
 			if(appointmentBreakAgain?.ProcedureBroken!=null && appointmentBreakAgain.CodeNum==procedureCode.CodeNum) {
@@ -291,8 +299,9 @@ namespace OpenPmsDental {
 
 		///<summary>Breaks the appointment through the API, with its windows before and after. then: "Stay", "Unscheduled" or "Pinboard". False when it was refused, which
 		///the user has been told; appointment then is as it was. appointment else has the columns as stored.</summary>
-		public static bool BreakRouted(Appointment appointment,Patient patient,ProcedureCode? procedureCode,string then,AppointmentBreak? appointmentBreak=null) {
-			if(appointmentBreak==null && !TryGatherBreak(appointment,patient,procedureCode,out appointmentBreak)) {
+		///<param name="isMissed">As the user chose, also when the practice does not have the code. Null: nobody was asked, or appointmentBreak says it.</param>
+		public static bool BreakRouted(Appointment appointment,Patient patient,ProcedureCode? procedureCode,string then,AppointmentBreak? appointmentBreak=null,bool? isMissed=null) {
+			if(appointmentBreak==null && !TryGatherBreak(appointment,patient,procedureCode,out appointmentBreak,isMissed)) {
 				return false;
 			}
 			Appointment appointmentOld=appointment.Copy();

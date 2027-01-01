@@ -531,6 +531,8 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
+			userControlApptGeneral.ChangeExisting();
+			userControlFamilyInsurance.ChangeExisting();
 			return true;
 		}
 
@@ -847,11 +849,9 @@ namespace OpenPmsDental {
 			if(FormReplicationSetup.IsOffered()) {
 				userControlServerConnections.FillServerConnections();
 			}
-			bool hasApiAddress=ApiConnection.GetAddress()!=null;
-			userControlFamilyGeneral.HasApiAddress=hasApiAddress;
 			FillSynced();
 			RememberShown();
-			ClaimSnapshot_Read(hasApiAddress);
+			ClaimSnapshot_Read();
 		}
 
 		///<summary>From here on _prefEdits knows what the window shows, so that Save writes only what the user changes.</summary>
@@ -892,12 +892,9 @@ namespace OpenPmsDental {
 			return treeNode.Parent.Text.Replace(" - General","")+", "+treeNode.Text;
 		}
 
-		///<summary>OS-DATA (od-service-jobs-api.md, section 4): with an API address, reads the OpenPMS API's claim snapshot job off the UI thread for the
+		///<summary>OS-DATA (od-service-jobs-api.md, section 4): reads the OpenPMS API's claim snapshot job off the UI thread for the
 		///Claim Snapshot group's line (the job's last run); the window is usable meanwhile.</summary>
-		private void ClaimSnapshot_Read(bool hasApiAddress) {
-			if(!hasApiAddress) {
-				return;
-			}
+		private void ClaimSnapshot_Read() {
 			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
 			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
 			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);

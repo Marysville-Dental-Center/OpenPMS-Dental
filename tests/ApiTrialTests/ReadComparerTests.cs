@@ -448,6 +448,17 @@ namespace ApiTrialTests {
 			Assert.AreEqual("Setup, Certs",Ask("S;;!patient;;!Report"));
 		}
 
+		///<summary>The report until today and the one of the whole month.</summary>
+		[TestMethod]
+		public void CheckNames_TwoWithTheSameName_AreASlipButOnTheLastAndTheFirstDayOfAMonth() {
+			ReadCase[] arrayReadCases=new[] { "a","b","a" }.Select(x => new ReadCase(x,() => x)).ToArray();
+			CollectionAssert.AreEqual(new[] { arrayReadCases[0],arrayReadCases[1] },ReadsHost.CheckNames("Report",arrayReadCases,new DateTime(2026,12,31,1,0,0)));
+			CollectionAssert.AreEqual(new[] { arrayReadCases[0],arrayReadCases[1] },ReadsHost.CheckNames("Report",arrayReadCases,new DateTime(2028,2,29)));
+			CollectionAssert.AreEqual(new[] { arrayReadCases[0],arrayReadCases[1] },ReadsHost.CheckNames("Report",arrayReadCases,new DateTime(2027,1,1,0,5,0)));
+			InvalidOperationException exception=Assert.ThrowsExactly<InvalidOperationException>(() => ReadsHost.CheckNames("Report",arrayReadCases,new DateTime(2026,12,30)));
+			StringAssert.Contains(exception.Message,"two cases with the name a");
+		}
+
 		///<summary>What OPMS_TRIAL_READS says.</summary>
 		[TestMethod]
 		public void Choose_ByPartsOfTheNames_AndAPartThatNoReadHasIsAnError() {

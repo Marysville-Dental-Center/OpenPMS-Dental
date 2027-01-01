@@ -144,8 +144,8 @@ namespace OpenPmsDentalBusiness {
 			return SavePref(prefName,POut.Long(value),() => Prefs.UpdateLong(prefName,value),label,actionWritten);
 		}
 
-		public bool UpdateString(PrefName prefName,string value,string label) {
-			return SavePref(prefName,value,() => Prefs.UpdateString(prefName,value),label);
+		public bool UpdateString(PrefName prefName,string value,string label,Action? actionWritten=null) {
+			return SavePref(prefName,value,() => Prefs.UpdateString(prefName,value),label,actionWritten);
 		}
 
 		///<summary>doRounding and doUseEnUSFormat: as Prefs.UpdateDouble.</summary>

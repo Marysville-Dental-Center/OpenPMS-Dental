@@ -230,6 +230,24 @@ namespace OpenPmsApi.Tests {
 		#endregion The rig
 
 		#region Both ways
+		///<summary>The toolbar is made at the start, before anybody is chosen: Communication was grey then, and stayed so with a patient on the screen.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void Communication_CanBePressed_OnceAPatientIsShown() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Module.CrmCommunicationAvailable=true;
+				moduleRig.Module.LayoutToolBar();//as the main window does at the start
+				bool IsOn() => WindowRig.Get<ToolBarOD>(moduleRig.Module,"toolBarMain").Buttons.Cast<ODToolBarButton>().Single(x => x.Tag?.ToString()=="CrmCommunication").Enabled;
+				Assert.IsFalse(IsOn(),"Nobody is chosen.");
+				moduleRig.Show(_familyDb.Anna);
+				Assert.IsTrue(IsOn());
+				moduleRig.Module.ModuleSelected(0);
+				moduleRig.Pump(150);
+				Assert.IsFalse(IsOn(),"Nobody again.");
+			});
+		}
+
 		///<summary>All six lists with their colors, the toolbar and the picture: a patient with everything, a child, the head of another family, a clone.</summary>
 		[TestMethod]
 		[Timeout(240000)]
@@ -897,6 +915,140 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>A coverage whose subscription is gone: the double click stopped with an error.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ADoubleClickOnInsurance_WhoseSubscriptionIsGone_SaysSo() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Anna);
+				OpenPmsDentalBusiness.PatPlan patPlan=PatPlans.Refresh(_familyDb.Anna.PatNum)[0];
+				DataCore.NonQ("UPDATE patplan SET InsSubNum=987654 WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));//as when it is changed while the module is open
+				try {
+					typeof(ControlFamily).GetMethod("gridIns_CellDoubleClick",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(moduleRig.Module,new object[] { moduleRig.Grid("gridIns"),new ODGridClickEventArgs(2,0,MouseButtons.Left) });
+				}
+				finally {
+					DataCore.NonQ("UPDATE patplan SET InsSubNum="+POut.Long(patPlan.InsSubNum)+" WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));
+				}
+			});//column 1 is her pending insurance
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"no longer exists");
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+		private static extern bool PostMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+		private static void PressMouse(Control control,Point point) {
+			const int WM_LBUTTONDOWN=0x0201;
+			Assert.IsTrue(PostMessage(control.Handle,WM_LBUTTONDOWN,new IntPtr(1),new IntPtr((point.Y<<16)|(point.X&0xFFFF))));
+			Application.DoEvents();
+		}
+
+		///<summary>A double click on another family member: the first click chooses them, and the second falls on what lies over the module while they are on the way. Edit Patient opens once they are shown, as it did when the
+		///window waited for them. It is forgotten when somebody else is chosen, the module is left, or no answer comes; and it needs the right to edit patients.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ADoubleClickOnAnotherFamilyMember_OpensEditPatient_OnceTheyAreShown() {
+			foreach((string what,int count) in new[] { ("",1),("another place",0),("somebody else is chosen",0),("the module is left",0),("no answer",0),("a double click after there was no answer",0),("another window is open",0),("no right",0) }) {
+				int countWindows=0;
+				List<string> listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					if(what=="no right") {
+						Security.CurUser=new Userod { UserNum=987654,UserName="Synthetic" };//in no user group
+					}
+					moduleRig.Show(_familyDb.Anna);
+					using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+					moduleRig.Practice!.HoldReads=holdReads;
+					GridOD grid=moduleRig.Grid("gridFamily");
+					int row=grid.ListGridRows.FindIndex(x => ((Patient)x.Tag).PatNum==_familyDb.Ben.PatNum);
+					Point point=new Point(30,Enumerable.Range(0,grid.Height).First(y => grid.PointToRow(y)==row)+3);
+					PressMouse(grid,point);
+					grid.SetSelected(row,true);
+					moduleRig.Click("gridFamily",row);//what Windows makes of the press and the release, for a window that is on the screen
+					Assert.IsNull(moduleRig.Shown);
+					Point pointSecond=moduleRig.Notice!.PointToClient(grid.PointToScreen(point));
+					pointSecond.Offset(what=="another place" ? 50 : 0,0);
+					PressMouse(moduleRig.Notice,pointSecond);
+					Assert.AreEqual(0,countWindows,"Not before they are shown.");
+					if(what=="somebody else is chosen") {
+						moduleRig.Module.ModuleSelected(_familyDb.Dora.PatNum);
+					}
+					if(what=="the module is left") {
+						moduleRig.Module.ModuleUnselected();
+						moduleRig.Module.ModuleSelected(_familyDb.Ben.PatNum);
+					}
+					if(what=="another window is open") {
+						moduleRig.Module.FindForm()!.Enabled=false;//as by a window that waits
+					}
+					if(what=="no answer" || what=="a double click after there was no answer") {
+						moduleRig.Practice.IsDown=true;
+						holdReads.Set();
+						moduleRig.WaitUntil(() => moduleRig.Notice.Text.StartsWith("The patient cannot be shown now.",StringComparison.Ordinal),"the reason");
+						if(what!="no answer") {
+							PressMouse(grid,point);
+							PressMouse(moduleRig.Notice,moduleRig.Notice.PointToClient(grid.PointToScreen(point)));
+						}
+						moduleRig.Practice.IsDown=false;
+					}
+					holdReads.Set();
+					moduleRig.WaitShown();
+					moduleRig.Pump(500);
+					Assert.AreEqual(what=="somebody else is chosen" ? _familyDb.Dora.PatNum : _familyDb.Ben.PatNum,moduleRig.Shown!.PatNum,what);
+				},form => {
+					countWindows+=form is FormPatientEdit ? 1 : 0;
+					return false;
+				});
+				Assert.AreEqual(count,countWindows,what+": "+string.Join(" | ",listMessages));
+				if(what=="no right") {
+					Assert.IsTrue(listMessages.Exists(x => x.Contains("Not authorized",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+				}
+			}
+		}
+
+		[TestMethod]
+		public void TwoPresses_AreADoubleClick_ByTheSettingsOfTheMouse() {
+			Point point=new Point(100,100);
+			int ms=SystemInformation.DoubleClickTime;
+			Assert.IsTrue(SecondClick.IsDoubleClick(1000,point,1000+ms,point));
+			Assert.IsFalse(SecondClick.IsDoubleClick(1000,point,1001+ms,point),"too late");
+			Assert.IsFalse(SecondClick.IsDoubleClick(1000,point,999,point),"before it");
+			Assert.IsTrue(SecondClick.IsDoubleClick(int.MaxValue-10,point,int.MinValue+10,point),"the clock began again");
+			Assert.IsFalse(SecondClick.IsDoubleClick(1000,point,1010,new Point(100+SystemInformation.DoubleClickSize.Width,100)),"another place");
+		}
+
+		///<summary>With nobody in the module, or the next patient on the way, there is nobody to edit.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WithNobody_ADoubleClickOpensNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Anna);
+				typeof(ControlFamily).GetField("_patient",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(moduleRig.Module,null);
+				foreach((string name,string grid) in new[] { ("gridFamily_CellDoubleClick","gridFamily"),("gridPat_CellDoubleClick","gridPat") }) {
+					typeof(ControlFamily).GetMethod(name,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(moduleRig.Module,new object[] { moduleRig.Grid(grid),new ODGridClickEventArgs(0,0,MouseButtons.Left) });
+				}
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>The module ended with an error for a patient whose coverage names a subscription that is gone.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACoverage_WhoseSubscriptionIsGone_IsBlank_AndTheModuleComes() {
+			WindowRig.Run(() => {
+				OpenPmsDentalBusiness.PatPlan patPlan=PatPlans.Refresh(_familyDb.Anna.PatNum)[0];
+				DataCore.NonQ("UPDATE patplan SET InsSubNum=987654 WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:false);
+					moduleRig.Show(_familyDb.Anna);
+					Assert.IsTrue(moduleRig.Grid("gridIns").ListGridRows.Count>0);
+				}
+				finally {
+					DataCore.NonQ("UPDATE patplan SET InsSubNum="+POut.Long(patPlan.InsSubNum)+" WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));
+				}
+			});
+		}
+
 		///<summary>D3: the first row is no guardian.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -927,6 +1079,147 @@ namespace OpenPmsApi.Tests {
 				}
 				finally {
 					Patients.Update(patientOld,patient);
+				}
+			});
+		}
+
+		///<summary>The head's chart is gone: Disband ended in an error before its question.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Disband_AsksAlsoWhenTheHeadOfTheSuperFamilyIsGone() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Dora);
+				WindowRig.Call(moduleRig.Module,"ToolButDisbandSuper_Click");//closed: Cancel
+				Patient patient=Patients.GetPat(_familyDb.Dora.PatNum);
+				Patient patientOld=patient.Copy();
+				patient.SuperFamily=987654321;
+				Patients.Update(patient,patientOld);
+				try {
+					moduleRig.Show(patient);
+					WindowRig.Call(moduleRig.Module,"ToolButDisbandSuper_Click");
+					Assert.AreEqual(987654321,Patients.GetPat(patient.PatNum).SuperFamily,"Nobody said yes.");
+				}
+				finally {
+					Patients.Update(patientOld,patient);
+				}
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"in the super family of Anna Sampleton?");
+			StringAssert.Contains(listMessages[1],"The head of this super family no longer exists.");
+		}
+
+		///<summary>A clone's specialty was deleted from the definitions: the module stopped while it was drawn.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AClone_WhoseSpecialtyIsGone_DoesNotStopTheScreen() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_familyDb.Anna);
+				string GetSpecialty() => moduleRig.Grid("gridPatientClones").ListGridRows.Single(x => ((Patient)x.Tag).PatNum==_familyDb.Clone.PatNum).Cells.Last().Text;
+				Assert.AreEqual("Ortho",GetSpecialty());
+				string where=" WHERE FKey="+_familyDb.Clone.PatNum+" AND LinkType="+(int)DefLinkType.Patient;
+				string defNum=DataCore.GetScalar("SELECT DefNum FROM deflink"+where);
+				DataCore.NonQ("UPDATE deflink SET DefNum=987654321"+where);
+				try {
+					moduleRig.Show(_familyDb.Anna);
+					Assert.AreEqual("",GetSpecialty());
+				}
+				finally {
+					DataCore.NonQ("UPDATE deflink SET DefNum="+defNum+where);
+				}
+			});
+		}
+
+		///<summary>Remove and Disband of a super family stayed on for a patient who is in none, when one who is in one was shown before, and did nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void RemoveAndDisband_AreOnOnlyForAPatientInASuperFamily_BothWays() {
+			foreach(bool isApi in new[] { false,true }) {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi);
+					string GetOn() => string.Join(",",WindowRig.Get<ToolBarOD>(moduleRig.Module,"toolBarMain").Buttons.Cast<ODToolBarButton>()
+						.Where(x => x.Enabled && (x.Tag?.ToString()??"").EndsWith("Super",StringComparison.Ordinal)).Select(x => x.Tag));
+					foreach((Patient patient,string on) in new[] { (_familyDb.Dora,"AddSuper,RemoveSuper,DisbandSuper"),(_familyDb.Olga,"AddSuper"),(_familyDb.Ben,"AddSuper,RemoveSuper,DisbandSuper") }) {
+						moduleRig.Show(patient);
+						Assert.AreEqual(on,GetOn(),patient.FName+(isApi ? ", API" : ", database"));
+					}
+				});
+			}
+		}
+
+		///<summary>A patient field of the kind Pick List with a value that the list does not have any more: the window showed nothing chosen, and Clear and Save left the value as it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APickListValueThatIsNotInTheListAnyMore_IsShown_StaysWithSave_AndCanBeCleared() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				Security.CurUser=Userods.GetFirstOrDefault(x => !x.IsHidden);
+				PatFieldDef patFieldDef=new PatFieldDef { FieldName="Shade",FieldType=PatFieldType.PickList };
+				patFieldDef.PatFieldDefNum=OpenPmsDentalBusiness.Crud.PatFieldDefCrud.Insert(patFieldDef);
+				foreach(string name in new[] { "Light","Dark" }) {
+					OpenPmsDentalBusiness.Crud.PatFieldPickItemCrud.Insert(new PatFieldPickItem { PatFieldDefNum=patFieldDef.PatFieldDefNum,Name=name,Abbreviation="" });
+				}
+				Cache.Refresh(InvalidType.PatFields);
+				string where=" WHERE PatNum="+_familyDb.Ben.PatNum+" AND FieldName='Shade'";
+				string GetStored() => DataCore.GetScalar("SELECT COALESCE(GROUP_CONCAT(FieldValue),'none') FROM patfield"+where);
+				try {
+					OpenPmsDentalBusiness.Crud.PatFieldCrud.Insert(new PatField { PatNum=_familyDb.Ben.PatNum,FieldName="Shade",FieldValue="Medium" });
+					FormPatFieldPickEdit Open() {
+						FormPatFieldPickEdit formPatFieldPickEdit=new FormPatFieldPickEdit(PatFields.Refresh(_familyDb.Ben.PatNum).Single(x => x.FieldName=="Shade"));
+						WindowRig.Call(formPatFieldPickEdit,"FormPatFieldPickEdit_Load");
+						return formPatFieldPickEdit;
+					}
+					using(FormPatFieldPickEdit formPatFieldPickEdit=Open()) {
+						Assert.AreEqual("Medium",(WindowRig.Get<OpenPmsDental.UI.ListBox>(formPatFieldPickEdit,"listBoxPick").SelectedItem as PatFieldPickItem)?.Name);
+						WindowRig.Call(formPatFieldPickEdit,"butSave_Click");
+						Assert.AreEqual("Medium",GetStored(),"Nothing was changed.");
+					}
+					using(FormPatFieldPickEdit formPatFieldPickEdit=Open()) {
+						WindowRig.Get<OpenPmsDental.UI.ListBox>(formPatFieldPickEdit,"listBoxPick").SelectedItem="Dark";
+						WindowRig.Call(formPatFieldPickEdit,"butSave_Click");
+						Assert.AreEqual("Dark",GetStored());
+					}
+					DataCore.NonQ("UPDATE patfield SET FieldValue='Medium'"+where);
+					using(FormPatFieldPickEdit formPatFieldPickEdit=Open()) {
+						WindowRig.Call(formPatFieldPickEdit,"butClear_Click");
+						WindowRig.Call(formPatFieldPickEdit,"butSave_Click");
+						Assert.AreEqual("none",GetStored(),"Cleared.");
+					}
+				}
+				finally {
+					DataCore.NonQ("DELETE FROM patfield"+where);
+					DataCore.NonQ("DELETE FROM patfieldpickitem WHERE PatFieldDefNum="+patFieldDef.PatFieldDefNum);
+					DataCore.NonQ("DELETE FROM patfielddef WHERE PatFieldDefNum="+patFieldDef.PatFieldDefNum);
+					Cache.Refresh(InvalidType.PatFields);
+				}
+			});
+		}
+
+		///<summary>A patient field of the kind Checkbox showed an X for every stored value, also for one that its own window shows as not checked.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACheckboxField_ShowsAnX_OnlyWhenItIsChecked() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				long patFieldDefNum=OpenPmsDentalBusiness.Crud.PatFieldDefCrud.Insert(new PatFieldDef { FieldName="Glasses",FieldType=PatFieldType.Checkbox });
+				Cache.Refresh(InvalidType.PatFields);
+				try {
+					foreach((string value,string shown) in new[] { ("1","X"),("0",""),("",""),("False","") }) {
+						using GridOD gridOD=new GridOD();
+						gridOD.BeginUpdate();
+						PatField patField=new PatField { PatNum=_familyDb.Ben.PatNum,FieldName="Glasses",FieldValue=value };
+						PatFieldL.AddPatFieldsToGrid(gridOD,new List<PatField> { patField },FieldLocations.Family);
+						Assert.AreEqual(shown,gridOD.ListGridRows.Single(x => x.Cells[0].Text=="Glasses").Cells[1].Text,"Stored: "+value);
+						using FormPatFieldCheckEdit formPatFieldCheckEdit=new FormPatFieldCheckEdit(patField);
+						WindowRig.Call(formPatFieldCheckEdit,"FormPatFieldCheckEdit_Load");
+						Assert.AreEqual(shown!="",WindowRig.Get<OpenPmsDental.UI.CheckBox>(formPatFieldCheckEdit,"checkFieldValue").Checked,"The window, stored: "+value);
+					}
+				}
+				finally {
+					DataCore.NonQ("DELETE FROM patfielddef WHERE PatFieldDefNum="+patFieldDefNum);
+					Cache.Refresh(InvalidType.PatFields);
 				}
 			});
 		}

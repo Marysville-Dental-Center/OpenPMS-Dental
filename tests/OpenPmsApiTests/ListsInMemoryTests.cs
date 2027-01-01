@@ -434,8 +434,13 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(1,_standIn.CountCalls);
 			}
 			finally {
-				if(Directory.Exists(folder)) {
-					Directory.Delete(folder,recursive:true);
+				for(int i=0;Directory.Exists(folder);i++) {
+					try {
+						Directory.Delete(folder,recursive:true);
+					}
+					catch(Exception ex) when(i<50 && (ex is IOException || ex is UnauthorizedAccessException)) {
+						System.Threading.Thread.Sleep(100);//the copy is still being written in the background
+					}
 				}
 			}
 		}

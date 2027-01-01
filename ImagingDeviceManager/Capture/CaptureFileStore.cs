@@ -53,6 +53,10 @@ namespace ImagingDeviceManager.Capture {
 		public const string BitDepthInEffect="BitDepthInEffect";
 		///<summary>Why the enable ran at fewer bits than the device is set to (AcquiredImage.BitDepthReason); absent when there was no fallback.</summary>
 		public const string BitDepthReason="BitDepthReason";
+		///<summary>Written by the library, only for an image whose rows did not all arrive: what is missing, in words (AcquiredImage.IncompleteText), and
+		///how many rows.</summary>
+		public const string Incomplete="Incomplete";
+		public const string RowsMissing="RowsMissing";
 		///<summary>Written by the library from CAP-16: the TW_IDENTITY of the source that delivered the image (TwainDriverIdentity): its
 		///ProductName, Version "MajorNum.MinorNum" and Version.Info.</summary>
 		public const string DriverProductName="DriverProductName";
@@ -245,6 +249,8 @@ namespace ImagingDeviceManager.Capture {
 		public int BitDepthInEffect => GetBitDepthInEffect(_dictFields,IsGray16);
 		///<summary>Why the image's enable ran at fewer bits than its device was set to (CaptureSidecarKeys.BitDepthReason), or "".</summary>
 		public string BitDepthReason => Get(CaptureSidecarKeys.BitDepthReason);
+		///<summary>What is missing of an image whose rows did not all arrive (CaptureSidecarKeys.Incomplete), or "" for a whole one.</summary>
+		public string IncompleteText => Get(CaptureSidecarKeys.Incomplete);
 		///<summary>The source build that delivered the image (CaptureSidecarKeys.DriverProductName, DriverVersion, DriverVersionInfo), or null for a
 		///sidecar before CAP-16 or a file of the legacy path.</summary>
 		public TwainDriverIdentity DriverIdentity => Get(CaptureSidecarKeys.DriverVersion)=="" ? null
@@ -597,6 +603,10 @@ namespace ImagingDeviceManager.Capture {
 			}
 			image.BitDepthInEffect=entry.BitDepthInEffect;
 			image.BitDepthReason=entry.BitDepthReason=="" ? null : entry.BitDepthReason;
+			image.IncompleteText=entry.IncompleteText=="" ? null : entry.IncompleteText;
+			int countRowsMissing;
+			image.CountRowsMissing=int.TryParse(entry.Get(CaptureSidecarKeys.RowsMissing),NumberStyles.Integer,CultureInfo.InvariantCulture,out countRowsMissing)
+				? countRowsMissing : 0;
 			image.IsDeliveredAs8BitIn16BitEnable=entry.Get("DeliveredAs8BitIn16BitEnable")=="1";
 			AcquiredImageKind kind;
 			if(Enum.TryParse(entry.Get("ImageKind"),out kind)) {
@@ -697,7 +707,7 @@ namespace ImagingDeviceManager.Capture {
 				}
 				if(!File.Exists(pathSidecarKept)) {
 					string textSidecar=entry.SidecarPath!=null && File.Exists(entry.SidecarPath) ? File.ReadAllText(entry.SidecarPath,Encoding.UTF8) : "";
-					File.WriteAllText(pathSidecarKept,textSidecar,new UTF8Encoding(false));
+					CaptureFiles.WriteToDisk(pathSidecarKept,textSidecar);
 				}
 				string pathDisplay=entry.DisplayImagePath;
 				string pathDisplayKept=CaptureFiles.GetDisplayPath(pathImageKept);

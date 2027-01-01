@@ -105,7 +105,7 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(crmTextBandState.IsBoxReadOnly);
 				Assert.IsFalse(crmTextBandState.IsSendAllowed);
 			}
-			StringAssert.Contains(CommFormat.TextReason("sending_disabled"),"Workflow Setup","The send switch says who can turn it on (14.18, answer 6).");
+			StringAssert.Contains(CommFormat.TextReason("sending_disabled",hasTextService:true),"Workflow Setup","The send switch says who can turn it on (14.18, answer 6).");
 			CrmTextBandInput crmTextBandInputChart=Input("no_text_consent");
 			crmTextBandInputChart.HasChart=true;
 			Assert.IsTrue(CrmTextBand.Decide(crmTextBandInputChart).IsOpenChartShown,"Open chart beside Text OK's reason.");
@@ -174,6 +174,42 @@ namespace OpenPmsApi.Tests {
 			CrmTextBandInput crmTextBandInput=Input();
 			crmTextBandInput.CodeRefusedAtSend="opted_out";
 			Assert.AreEqual(CrmTextBandKind.Reason,CrmTextBand.Decide(crmTextBandInput).Kind);
+		}
+		///<summary>A server without a text service answers with the same code as the send switch: staff were sent to a switch that was on.</summary>
+		[TestMethod]
+		public void Band_NoTextService_SaysSo_NotThatTextingIsTurnedOff() {
+			CommLine commLineCalls=new CommLine { LineNum=1,CanCall=true,CanText=false };
+			CommLine commLineTexts=new CommLine { LineNum=2,CanCall=true,CanText=true };
+			CrmTextBandInput crmTextBandInput=Input("sending_disabled");
+			string Reason(List<CommLine>? listLines) {
+				crmTextBandInput.HasTextService=CommFormat.HasTextService(listLines);
+				return CrmTextBand.Decide(crmTextBandInput).Reason;
+			}
+			Assert.AreEqual("No text service is set up on the server, so no texts can be sent.",Reason(new List<CommLine> { commLineCalls }));
+			Assert.AreEqual("No text service is set up on the server, so no texts can be sent.",Reason(new List<CommLine>()));
+			StringAssert.StartsWith(Reason(new List<CommLine> { commLineCalls,commLineTexts }),"Texting is turned off for the practice");
+			Assert.AreEqual("No texts can be sent now: the server has no text service, or texting is turned off in Manage, Workflow, Settings.",Reason(null),"The lines are not known: true of both.");
+			//The refusal of a send brings the server's own title, which goes before the lines.
+			crmTextBandInput=Input();
+			crmTextBandInput.CodeRefusedAtSend="sending_disabled";
+			crmTextBandInput.TitleRefusedAtSend="No text service is set up on the server";
+			Assert.AreEqual("No text service is set up on the server.",Reason(new List<CommLine> { commLineTexts }));
+			//A title of one refusal is not put to another one's code.
+			crmTextBandInput=Input("sending_disabled");
+			crmTextBandInput.TitleRefusedAtSend="Something else";
+			StringAssert.StartsWith(Reason(new List<CommLine> { commLineTexts }),"Texting is turned off for the practice");
+		}
+
+		[TestMethod]
+		[DataRow("No text service is set up on the server",null,"Not sent: No text service is set up on the server.")]
+		[DataRow("No text service is set up on the server",true,"Not sent: No text service is set up on the server.")]
+		[DataRow("Texting is turned off",false,"Not sent: No text service is set up on the server, so no texts can be sent.")]
+		[DataRow("Texting is turned off",null,"Not sent: No texts can be sent now: the server has no text service, or texting is turned off in Manage, Workflow, Settings.")]
+		[DataRow("Texting is turned off",true,"Not sent: "+CommFormat.TextSwitchOff)]
+		public void Send_Refused_SendingDisabled_SaysWhichOfTheTwo(string title,bool? hasTextService,string expected) {
+			CrmTextSendOutcome crmTextSendOutcome=CrmTextSendResult.FromException(new ApiException("sendCommText",409,"sending_disabled","",title),hasTextService);
+			Assert.AreEqual(expected,crmTextSendOutcome.Message);
+			Assert.AreEqual(title,crmTextSendOutcome.ReasonTitle);
 		}
 		#endregion The band
 
@@ -248,7 +284,7 @@ namespace OpenPmsApi.Tests {
 			foreach((int status,string code) in new[] { (409,"opted_out"),(409,"no_text_consent"),(409,"not_on_test_allowlist"),(409,"sending_disabled"),
 				(422,"not_textable") })
 			{
-				crmTextSendOutcome=CrmTextSendResult.FromException(new ApiException("sendCommText",status,code,"","refused"));
+				crmTextSendOutcome=CrmTextSendResult.FromException(new ApiException("sendCommText",status,code,"","Texting is turned off"));
 				Assert.AreEqual(code,crmTextSendOutcome.ReasonCode);
 				Assert.IsTrue(crmTextSendOutcome.IsPictureDropped);
 				Assert.AreEqual("Not sent: "+CommFormat.TextReason(code),crmTextSendOutcome.Message);

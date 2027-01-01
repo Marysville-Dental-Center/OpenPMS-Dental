@@ -1,6 +1,8 @@
 # Practice files through the OpenPMS API
 
-Status: design accepted 2026-12-29; it is built switched off, in the order at the end. Patients' images are [api-images-forms.md](api-images-forms.md); what may stay in the shared folder at first is [api-reads.md](api-reads.md), section 9.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0; design accepted 2026-12-29, built in the order at the end. Patients' images are [api-images-forms.md](api-images-forms.md); what may stay in the shared folder at first is [api-reads.md](api-reads.md), section 9.
 
 **Goal.** The files that the program keeps in its shared folder for the practice, not for a patient, come from the OpenPMS API and go to it: letter templates, pictures of sheets, e-mails and the wiki, backgrounds of claim forms, blank forms. A workstation then needs neither the folder nor the password of a cloud store for them. What a person or another program of that computer works with stays a file of that computer.
 

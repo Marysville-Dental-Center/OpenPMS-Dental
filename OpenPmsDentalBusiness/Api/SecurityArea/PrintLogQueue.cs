@@ -13,14 +13,18 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 	///<summary>The process's queue (one instance, ApiConnection.PrintLogs, and one for the other lines of the audit trail, AuditTrailLines). Each line carries the sign-in it was printed in, and EndSignIn lets the sign-in's lines go before its
 	///session ends. Thread-safe.</summary>
 	public sealed class PrintLogQueue {
-		///<summary>How long the API is asked again for one line. Not a setting: the API keeps an Idempotency-Key 24 hours, and staff have nothing to decide here.</summary>
-		private static readonly TimeSpan _timeToTry=TimeSpan.FromHours(12);
+		///<summary>How long the API is asked again for one line: also from an evening without the server to the next morning. Not a setting: the API keeps an Idempotency-Key 24 hours, and staff have
+		///nothing to decide here.</summary>
+		private static readonly TimeSpan _timeToTry=TimeSpan.FromHours(23);
 		private static readonly TimeSpan[] _arrayWaits=new[] { TimeSpan.FromSeconds(5),TimeSpan.FromSeconds(30),TimeSpan.FromMinutes(1) };
 
 		private sealed class Line {
 			public JsonObject Body=new JsonObject();
 			public string IdempotencyKey="";
 			public long GenerationSignIn;
+			///<summary>Who was signed in. The API enters a line as the session's user, and the number of the sign-in alone does not tell the next user from one who logs off: it changes with the end of
+			///the session, a moment before nobody is signed in.</summary>
+			public long UserNum;
 			public long TimestampPrinted;
 			public int CountTries;
 		}
@@ -35,17 +39,22 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		private bool _isEnding;
 		private readonly Action<JsonObject,string,long> _actionSend;
 		private readonly Func<long> _funcGetGenerationSignIn;
+		private readonly Func<long> _funcGetUserNum;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
 		private readonly string _name;
 
-		///<summary>actionSend sends one line (body, Idempotency-Key, the sign-in it was printed in) and throws ApiException when it is not stored.</summary>
-		public PrintLogQueue(Action<JsonObject,string,long> actionSend,Func<long> funcGetGenerationSignIn,TimeProvider timeProvider,Action<string>? actionLog=null,string name="PRINT-LOG") {
+		///<summary>actionSend sends one line (body, Idempotency-Key, the sign-in it was printed in) and throws ApiException when it is not stored. funcGetUserNum: who is signed in, 0 for nobody; null
+		///for the program's own (Security.CurUserOfProgram: a line is made on one thread and sent on another).</summary>
+		public PrintLogQueue(Action<JsonObject,string,long> actionSend,Func<long> funcGetGenerationSignIn,TimeProvider timeProvider,Action<string>? actionLog=null,string name="PRINT-LOG",
+			Func<long>? funcGetUserNum=null)
+		{
 			_actionSend=actionSend;
 			_funcGetGenerationSignIn=funcGetGenerationSignIn;
 			_timeProvider=timeProvider;
 			_actionLog=actionLog??ApiLog.Write;
 			_name=name;
+			_funcGetUserNum=funcGetUserNum??(() => Security.CurUserOfProgram?.UserNum??0);
 		}
 
 		///<summary>actionSend of the program's own queue.</summary>
@@ -55,7 +64,8 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 
 		///<summary>Returns at once.</summary>
 		public void Enqueue(JsonObject body) {
-			Line line=new Line { Body=body,IdempotencyKey=Guid.NewGuid().ToString("N"),GenerationSignIn=_funcGetGenerationSignIn(),TimestampPrinted=_timeProvider.GetTimestamp() };
+			Line line=new Line { Body=body,IdempotencyKey=Guid.NewGuid().ToString("N"),GenerationSignIn=_funcGetGenerationSignIn(),UserNum=_funcGetUserNum(),
+				TimestampPrinted=_timeProvider.GetTimestamp() };
 			lock(_lock) {
 				_listLines.Add(line);
 				if(_isWorkerRunning) {
@@ -63,7 +73,13 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				}
 				_isWorkerRunning=true;
 			}
-			System.Threading.Tasks.Task.Run(RunWorkerAsync);
+			if(System.Threading.ExecutionContext.IsFlowSuppressed()) {
+				System.Threading.Tasks.Task.Run(RunWorkerAsync);
+				return;
+			}
+			using(System.Threading.ExecutionContext.SuppressFlow()) {//a line of the log-off itself does not take over its limit (ApiWaitLimit): EndSignIn waits for the lines, and no longer than it may
+				System.Threading.Tasks.Task.Run(RunWorkerAsync);
+			}
 		}
 
 		public int CountQueued() {
@@ -114,7 +130,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///<summary>True when nothing is left to do: stored, or refused for good.</summary>
 		private bool TrySend(Line line) {
 			line.CountTries++;
-			if(line.GenerationSignIn!=_funcGetGenerationSignIn()) {
+			if(line.GenerationSignIn!=_funcGetGenerationSignIn() || line.UserNum!=_funcGetUserNum()) {
 				LogLost(line,"the sign-in ended");
 				return true;
 			}

@@ -124,11 +124,15 @@ namespace UpdaterServiceTests {
 			return updateRunner.Prepare(_updateCaller,out preparedUpdate).Format();
 		}
 
+		///<summary>The database is asked only when the API has no answer.</summary>
 		[TestMethod]
-		public void InThisBuild_TheApiIsNotAsked() {
+		public void InThisBuild_TheApiIsAskedFirst() {
 			UpdaterReleaseSources.FuncIsApiAskedOverride=null;
+			MemoryUpdaterDatabase fromApi=new MemoryUpdaterDatabase();
 			MemoryUpdaterDatabase database=new MemoryUpdaterDatabase();
-			Assert.AreSame(database,UpdaterReleaseSources.Open(() => throw new InvalidOperationException("asked"),() => database));
+			Assert.AreSame(fromApi,UpdaterReleaseSources.Open(() => fromApi,() => throw new InvalidOperationException("asked")));
+			Assert.AreSame(database,UpdaterReleaseSources.Open(() => null,() => database));
+			Assert.IsNull(UpdaterReleaseSources.Open(() => null,() => null));
 		}
 
 		[TestMethod]

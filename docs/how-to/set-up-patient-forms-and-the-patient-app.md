@@ -6,8 +6,6 @@ patient on their own device; the program shows them and changes them in **Setup 
 
 ## Before you start
 
-- The computer has an OpenPMS API address ([set up the OpenPMS API](set-up-the-openpms-api.md)). Without one, Setup > Forms and Notes > eForms is the list
-  of forms only, as before; with one, it has the tabs below.
 - Saving needs the **Patient Services Setup** permission (Setup > Users and Security > Security). An upgrade gives it to every user group that has Setup.
 
 ## Change a setting
@@ -78,7 +76,7 @@ required, and saved empty.
 ![Edit TextBox: a guardian's name, used as the signer's name, shown only for a minor](../screenshots/howto-eforms-minor-field.png)
 
 In the **Fill eForm** window the fields follow the patient's birth date on the form's date; **Change Pat** works it out again. A patient with
-no birth date counts as an adult. The minor age is the **Settings** tab's minor age; without an OpenPMS API address, or while the API does
+no birth date counts as an adult. The minor age is the **Settings** tab's minor age; while the API does
 not answer, it is 18. Fill eForm does not ask who signs: the answers are saved with the form like any other.
 
 Reference: [practice settings kept by the OpenPMS API](../specs/api-practice-settings.md), sections 2 to 5 (minors in the form: 4.1; due rules: 5).

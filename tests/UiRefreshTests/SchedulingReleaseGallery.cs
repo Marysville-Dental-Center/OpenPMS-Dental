@@ -31,7 +31,7 @@ namespace UiRefreshTests {
 			string state=Environment.GetEnvironmentVariable(VARIABLE_STATE)??"";
 			bool isAfter=state=="comm" || state=="self" || state=="staff" || state=="anytime";
 			if(window==WINDOW_CHART && (isAfter || state=="before")) {
-				PrepareChart(root,isAfter);
+				PrepareChart(root);
 				return;
 			}
 			if(window==WINDOW_TREAT && isAfter) {
@@ -103,13 +103,13 @@ namespace UiRefreshTests {
 			}
 		}
 
-		///<summary>The Chart's Planned Appts tab shown, with three fictional planned appointments; after, the Scheduling column with their lines.</summary>
-		private static void PrepareChart(Control root,bool isAfter) {
+		///<summary>The Chart's Planned Appts tab shown, with three fictional planned appointments, and the Scheduling column with their lines.</summary>
+		private static void PrepareChart(Control root) {
 			OpenPmsDental.UI.TabControl tabControlProc=(OpenPmsDental.UI.TabControl)Get(root,"tabControlProc");
 			tabControlProc.SelectedTab=(OpenPmsDental.UI.TabPage)Get(root,"tabPlanned");
 			OpenPmsDental.UI.GridOD gridPlanned=(OpenPmsDental.UI.GridOD)Get(root,"gridPlanned");
 			gridPlanned.BeginUpdate();
-			Call(root,"FillPlannedColumns",isAfter);
+			Call(root,"FillPlannedColumns");
 			gridPlanned.ListGridRows.Clear();
 			string[][] arrayRows={
 				new[] { "1","60","Prep #3","Seat in 2 weeks","03/10/2026","" },
@@ -118,7 +118,7 @@ namespace UiRefreshTests {
 			};
 			for(int i=0;i<arrayRows.Length;i++) {
 				OpenPmsDental.UI.GridRow gridRow=new OpenPmsDental.UI.GridRow();
-				for(int c=0;c<(isAfter ? 6 : 5);c++) {
+				for(int c=0;c<6;c++) {
 					gridRow.Cells.Add(arrayRows[i][c]);
 				}
 				gridRow.Tag=(long)(41+i);

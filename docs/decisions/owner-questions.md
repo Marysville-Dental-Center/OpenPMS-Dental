@@ -256,7 +256,7 @@ codes". "make the password blank": every program link password property starts e
 - (B-TP 2) Should the Chart's procedure buttons (including the auto-code buttons) also appear in Add Procs? **Today:** only Quick Buttons.
 - (B-TP 3) Should the priority default to the one selected in the module's side list? **Today:** no priority.
 - (B-TP 4) Add Procs refuses surface letters that don't fit the tooth, instead of silently dropping them as the Chart does. Keep?
-- (B-PROC 2) Which licensed CDT file will the office import (for example the ADA's spreadsheet export)? If its column names differ from the ones the program knows, they can be added. **Answered (2026-11-07):** the owner buys the ADA CDT 2027 file and sends only its header row.
+- (B-PROC 2) Which licensed CDT file does a practice import (for example the ADA's spreadsheet export)? If its column names differ from the ones the program knows, they can be added. **Answered (2026-11-07):** the ADA's own file; its header row alone is enough to add the names.
 - (B-PROC 4) Should the D Codes import keep overwriting descriptions the office edited, as Open Dental does, or update only blank descriptions? **Today:** it overwrites them.
 - (B-PERIO 2) With the Recession wording on, the "Ging Marg +" check box reads "Recession +", although it enters overgrown-gum values. Keep, or leave it "Ging Marg +"? **Today:** "Recession +".
 - (B-PERIO 3) Is the "auto Att Ging" row in the right place, between Ging Marg and MGJ? Or should it go on the other side of MGJ, next to the probing rows?
@@ -418,8 +418,8 @@ The review that put the capture work on main added these:
 - (B-DBM 2) The Raw Emails tool also removes two invisible joining characters, which changes some emoji and some scripts (for example Persian). Keep?
 - (B-DBM 3) The Base64 Documents tool deletes placeholder rows without an image-delete log entry, as the Images module does. Should it log one?
 - (B-SERVER 4) Replication read delay: should it start after any write by the program (including background writes), or only after a user saves? **Today:** any write.
-- (B-SERVER 5) Does the office run a Middle Tier server? If so, is starting the read delay when a signal is sent acceptable?
-  **Answered (2026-11-08):** no Middle Tier server in the office; the Middle Tier is still moved to .NET 10.
+- (B-SERVER 5) With a Middle Tier server, is starting the read delay when a signal is sent acceptable?
+  **Answered (2026-11-08):** the Middle Tier is moved to .NET 10; no release ships a server of it.
 - (B-SHELL 2) Should the File Monitor keep requiring the Setup permission? Open Dental leaves it open to everyone. **Today:** Setup required.
 - (M2-MISC 3) Referral phone: a plain 10-digit number is stored as 10 digits (anything else as typed). Or store exactly what was typed? **Today:** 10 digits.
 - (REN-PROOF 3) The HL7 service (not shipped in v0.0) has two default names, as in Open Dental: `OpenPmsDentalHL7` (`HL7ServiceName`) and the run-time fallback `OpenDentalHL7` (`HL7ServiceFallbackName`), which adopted HL7 setups saved. Unify them later? That needs a migration of the saved `HL7Def.HL7ServiceName` and eCW `HL7ServiceName` values, or both names accepted at start. **Today:** two names.
@@ -713,7 +713,7 @@ for 64bit as well".
   quietly fall back to .NET Framework.
 - **"Install for me only".** The setup drops this mode. Confirmed after the standing rule ("Don't need 'Install for me only'"). Its
   first reason, that such a setup cannot install the runtime, is gone, since the setup now installs none.
-- **Windows versions.** Windows 11 is the baseline, and the office's workstations run it; the setup warns below it. Windows 10 is
+- **Windows versions.** Windows 11 is the baseline; the setup warns below it. Windows 10 is
   supported by .NET 10 only in some editions.
 - **Text size.** With Windows "Make text bigger" above 100%, 72 older windows show slightly larger text. Accepted.
 - **Dashboard graphs.** The community port of Microsoft's chart control (`WinForms.DataVisualization`, MIT licence).
@@ -1065,11 +1065,11 @@ and E-10b), where each is set out in full with its recommendation. You first ans
     and phone on their clinic's clearinghouse. Recommended: keep it. **Answered on 2026-11-15: keep the practice title.**
   - **Emdeon Dental's eligibility request (270)** writes ISA06 as `316:` plus the clearinghouse login, as upstream does; 316 may be Open
     Dental Inc's vendor number at Emdeon. Recommended: leave it until an office uses Emdeon for eligibility, then confirm with Emdeon.
-    **Answered on 2026-11-15: "Login only".** (Blank is not possible: ISA06 is a required 15-character field.) ISA06 is now the office's
+    **Answered on 2026-11-15: "Login only".** (Blank is not possible: ISA06 is a required 15-character field.) ISA06 is now the practice's
     Emdeon login alone, padded to 15, with no "316:"; an office that uses Emdeon for eligibility confirms the format with Emdeon first.
 
 - **The bridge release:** your decision (2026-11-15): "skip Bridge release". Stage 3a ends with its gate and no .NET Framework release.
-  The office goes from 0.0 to the .NET 10 setup, uninstalling 0.0 on every workstation first. Net10-plan decision 21 lists the
+  An office with 0.0 would go straight to the .NET 10 setup, uninstalling 0.0 on every workstation first. Net10-plan decision 21 lists the
   consequences: no newer .NET Framework rollback installer, the x64 release is never published while a 0.0 install remains, and the
   bridge-only launch checks move to 3b.
 
@@ -1193,19 +1193,15 @@ and E-10b), where each is set out in full with its recommendation. You first ans
     picker, the adjust tools, the camera session and its problem states, recording, the video player and the camera settings.
 
 - **Who can open unfiled patient images on a computer** (IMG-ACL, [port-notes/IMG-ACL.md](../port-notes/IMG-ACL.md)). Recommended, and built
-  that way; it can be overruled. **Answered on 2026-11-23: no group for now**, as recommended. The office keeps its shared Windows logins,
-  so the folders stay open to every local user (the Users group). The protection takes effect on any computer where the group is made
-  later.
+  that way; it can be overruled. **Answered on 2026-11-23: no group by default**, as recommended; the administrator
+  decides. The narrower access takes effect on any computer where the group is made.
   - *What changes:* three folders under `C:\ProgramData\OpenPMS-Dental\Imaging` hold patient images that are not filed yet. They are the
     camera photos and videos that could not be saved (`Photos\unsaved`), a recording in progress (`Video\recording`), and the X-ray
     capture journal and quarantine (`Capture`). Each now gets its own access list: SYSTEM, Administrators, and the people who use Open PMS.
-    Until now every Windows account on the computer could read them, through ProgramData's own access.
   - *Who "the people who use Open PMS" are:* the members of a local group named **OpenPMS-Dental Users**, when an administrator has made
-    it. When there is no such group, it is every local user (the Users group), which is the same access as today, minus ProgramData's
-    extras. Setup and the program never make the group or change who is in it.
-  - *Recommended for the office:* leave the group out while each workstation has one shared Windows login. Make it (`net localgroup
-    "OpenPMS-Dental Users" /add`, then add the staff accounts) on any computer where people who must not see patient images also sign in
-    to Windows, and run setup again so the folders change over.
+    it. When there is no such group, it is every local user (the Users group). Setup and the program never make the group or change who is in it.
+  - *When to make the group:* where staff have their own Windows accounts. An administrator makes it (`net localgroup
+    "OpenPMS-Dental Users" /add`), adds the staff accounts, and runs setup again so the folders change over.
   - *With the group, everyone who runs Open PMS on that computer must be in it,* and must sign out of Windows and in again after being
     added (a shared login that stays signed in too). Otherwise X-ray capture and unsaved photos on that computer stop with a message that
     names the group. The program never sets the list for a user it would lock out.
@@ -3303,8 +3299,8 @@ What it means: the program keeps its own claims code, unchanged, behind one sett
 in the program's settings table `forksetting`, off by default; fork step 2026121651 writes the row, off, since the API reads a missing row
 as the program's). Off, the OpenPMS API owns the claims area once it serves it, and every writer of the area calls the API; on, the program
 owns it exactly as before, with its own connections. Changing it is refused while anything of the area is under way in the API. Every other
-area still switches with its release, with no setting (CLAUDE.md, the rule's line changed in the same commit). The owner's practice will keep
-the setting off ([claims-move-program.md](../specs/claims-move-program.md)).
+area still switches with its release, with no setting (CLAUDE.md, the rule's line changed in the same commit). Off is the setting
+for new databases ([claims-move-program.md](../specs/claims-move-program.md)).
 
 **Narrowed on 2026-12-22** to sending alone: [Legacy Open Dental claims is for sending only](#legacy-open-dental-claims-is-for-sending-only-2026-12-22).
 
@@ -3589,8 +3585,8 @@ with the page; the owner said nothing about them.
 
 ## The full API migration (2026-12-22)
 
-After the answer that not everything on the roadmap was built, and what the move to the OpenPMS API still lacked, the owner: "Start the full API migration. work with the
-api-service-impl session. parallelize work as much as you can". Taken as: every area the program still writes to the database itself, with its reads after it; the plan is
+After the answer that not everything on the roadmap was built, and what the move to the OpenPMS API still lacked, the owner: "Start the full API migration", together with
+the work on the API itself and in parallel as far as possible. Taken as: every area the program still writes to the database itself, with its reads after it; the plan is
 [api-migration.md](../specs/api-migration.md). It takes the billing writes along, which the decision of 2026-11-28 kept in the client until the API had a billing engine.
 Its order (setup lists, procedures and patients first; the ledger and security last) was agreed between the two sessions, and the
 owner may change it. Building only: nothing is deployed or released by it.
@@ -3716,7 +3712,7 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 Importing a patient form, in Open Dental and in this program up to 0.5.3, wrote the old and the new Social Security number into the Audit Trail, where everyone who may see it can read them. The program no
 longer does. Asked what should happen to the lines already stored: **"Remove the numbers"**. So the next update changes each of them, once, to say only "SSN changed", with its date, user and patient; it cannot be
 undone except from a backup. This is a one-time change of rows of Open Dental's own table, decided by the owner; the rule that the program does not change such rows stays
-([AUDIT-SSN](../port-notes/AUDIT-SSN.md), fork step 2026122220).
+([AUDIT-SSN](../port-notes/AUDIT-SSN.md), fork step 2026122220). The part on the lines already stored was superseded on 2026-12-30: [old entries and notes stay as written](#old-entries-and-notes-stay-as-written-2026-12-30).
 
 ## The new wiki: first answers (2026-12-22)
 
@@ -3725,8 +3721,8 @@ undone except from a backup. This is a one-time change of rows of Open Dental's 
 - **Who reads what:** **"By folder"**: everyone reads most of it; some folders are only for the user groups the practice chooses.
 - **Where:** **"Only in a browser"**: a web page that Open PMS links to, not a window of the program.
 - **What is wrong with the present one:** all four of the reasons offered: hard to write in, hard to find things, can't hold files well, looks outdated.
-- **Built, not adopted.** Offered an existing open-source wiki on the practice's own server, the owner answered: **"Just remove the wiki entirely. revamp it as an internal site. It'd run on rust, so the
-  api-service-impl should build it"**. So the wiki leaves the program, and the API's session designs and builds the site; the program only links to it.
+- **Built, not adopted.** Offered an existing open-source wiki on the practice's own server, the owner answered: **"Just remove the wiki entirely. revamp it as an internal site"**.
+  So the wiki leaves the program, and the API's session designs and builds the site; the program only links to it.
 - **When the wiki leaves the program:** **"When the new site is ready"**. **Its present pages:** **"No, start fresh"**: nothing is brought over; the wiki's tables and files stay in the database and the image folder,
   unread.
 
@@ -3742,7 +3738,7 @@ Asked as cards after the inventories of the ledger ([api-ledger.md](../specs/api
 - **Who may do it:** **"Open, but logged"**: saved cards, repeating charges and installment plans stay open to whoever has the Account module, and each change is logged; Delete Pending, and settling a card
   transaction in doubt, need Payment Create.
 - **Card tokens in older Audit Trail lines**, and patients' names in payment and card lines: **"Remove the tokens only"**. Names stay: records of what happened stay as written.
-- **The token in X-Web's answer to a card's deletion**, of a card that is gone: **"Yes, remove"**, with the same step.
+- **The token in X-Web's answer to a card's deletion**, of a card that is gone: **"Yes, remove"**, with the same step. For what was stored already, both answers were superseded on 2026-12-30: [old entries and notes stay as written](#old-entries-and-notes-stay-as-written-2026-12-30).
 - **The void of a payment that is linked to the program's own accounting** gets the opposite accounting entry, in the same accounts, on the day of the void; when that day is locked, staff are told to enter it by
   hand: **"Yes, make it"**.
 - **Every change of a time card** is logged, old and new times and by whom, and Clear Manual leaves a line: **"Yes, log every change"**.
@@ -3823,6 +3819,7 @@ Asked as cards while the areas move to the OpenPMS API; for the program and the 
   payments, asked once more and logged.
 - **The code of a saved card in the notes of older payments**: the update removes it and leaves the rest of the note: "Yes, remove it (Recommended)".
 - **Whole card numbers typed into older notes** ("should full card numbers in old notes be hidden too?"): "yes". Only the last four digits stay, by the rule for new notes; the rest of the note is not changed.
+  This answer and the one before it, both on older notes, were superseded on 2026-12-30: [old entries and notes stay as written](#old-entries-and-notes-stay-as-written-2026-12-30).
 - **Card numbers typed elsewhere**, asked as a card: commlogs, tasks, appointment notes and the family's financial note hide them at saving, by the rule of payment notes: "Yes, in all four (Recommended)". Clinical notes and text messages stay as
   written. Old notes there are counted first, and the owner is asked again.
 - **A supplier's website password, hidden until Show** (gallery G-SUPPLIER-PASSWORD): "Yes"; its six after pictures are rows of approved.tsv.
@@ -4091,3 +4088,77 @@ Asked whether staff should still be able to read the old wiki pages, without cha
 
 - **The window of a clinical document** (CCD, summary of care) **and the texts written onto X-ray mounts** hide birth dates and Social Security numbers from a user without the permission to see them, as every other screen does: "Yes, hide them".
   What is printed, exported or sent stays complete ([where](../specs/private-fields-on-screens.md#2b-a-clinical-document)). They were among the places that stayed as they were on 2026-12-27.
+
+## The version after 0.5.3 is 1.0 (2026-12-30)
+
+- **The release that works through the OpenPMS API is version 1.0,** not 0.6: "new version should be 1.0. It's a huge change from before". A corrected build of it is 1.0.1.
+
+## Old entries and notes stay as written (2026-12-30)
+
+An update changes what the program writes from then on, not what is stored already.
+
+- **What is stored already stays as it was written.** This supersedes the answers of 2026-12-22 to 2026-12-24, as far as they are about what was stored before.
+- **The Audit Trail says what changed.** An entry about sensitive data says that it was changed, by whom, when and for which patient, and not from what to what.
+- **New notes** are saved by the rule of 2026-12-24, which stays.
+- The three steps (2026122220, 2026122310 and 2026122420) keep their levels and have no statement ([AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
+
+## The program no longer asks whether there is an API (2026-12-31)
+
+- **What was shown, hidden or loaded later because the program asked for an OpenPMS API is simply there:** "CRM tab loads differently than the rest, b/c before we check if API is connected and only show CRM if API is
+  connect. Now API is required, no need for that any more. Everything should be consistent. Fix everywhere", and "anything that had the API check should be gone now b/c everything is going via the API now". This changes
+  rule U8 of [ui-organization.md](../specs/ui-organization.md): a missing address hides nothing any more ([design](../specs/no-api-question.md); [the plan for the code behind it](../specs/one-path-plan.md)).
+- **The caller ID has a column of its own in the CRM's lists:** "in CRM, Have callerID be a different column".
+- **The box for a text message is larger and uses the room that is there:** "CRM text box is too small. Utilize space better" and "the text box is for text messaging" ([crm.md](../specs/crm.md), 14.3 and 14.14).
+
+## Two people who save at the same moment (2026-12-31)
+
+- **The few windows in which the later save still wins** without a word are corrected in 1.0.1; what the program can't see by itself comes with a later version of the OpenPMS API.
+
+## A complete run first, then one round of corrections (2026-12-30)
+
+- **A test run goes on to its end, and what is red is corrected together afterwards:** "do a complete run and let all tests fail. Then do a round of fix". It no longer stops at each failure.
+
+## An update turns nothing on (2026-12-31)
+
+- **What was off before an update is off after it,** also a job that is new with it: the practice turns it on.
+
+## Crash reports in one folder of the practice (2026-12-31)
+
+The folder for crash reports becomes a setting of the practice.
+
+- One folder for the practice, set in Setup > Advanced Setup > Data Paths; blank for none. The report stays on each computer, and a copy goes to the folder.
+- The copy leaves out what could name a patient ([crash-report-folder.md](../specs/crash-report-folder.md)).
+
+## A setting that is a colour is picked (2026-12-31)
+
+- **The settings that are colours (the practice's e-mails) get the colour window from the start,** not codes to type first ([api-practice-settings.md](../specs/api-practice-settings.md), 3.1).
+
+## The old wiki comes over by a tool, and its code goes (2026-12-31)
+
+- **What is left of the wiki's code in the program goes.**
+- **Its pages are brought over into the new site by a tool.** The new site was to begin empty before ([2026-12-22](#the-new-wiki-first-answers-2026-12-22)). The old pages stay stored until the practice has seen
+  them in the new site ([wiki-removal.md](../specs/wiki-removal.md)).
+
+## L5 seen on every tooth, and L on the lower premolars (2026-12-31)
+
+Staff had said: "L5 artwork on the toothchart, on upper teeth is not visible from the normal angle. Make the L5 artwork more obvious for both upper and lower teeth." On pictures of three ways the
+owner: "What you said above sound good. Build it".
+
+- **L5 is a wider band that reaches higher on the tooth,** on upper and lower teeth alike; no mark in the front view and no arc around the crown
+  ([lingual-class-v.md, section 5](../specs/lingual-class-v.md#5-seen-on-upper-teeth-too-l5-seen-2026-12-31)).
+- **On #20, 21, 28 and 29, L is an upright bar,** as on the other back teeth. Open Dental draws it as a band at the gum line there, which is what L5 looks like. This is the one surface whose drawing leaves Open Dental's chart
+  on purpose.
+
+## Perio marks that are seen, and told apart (2026-12-31)
+
+- **The marks for bleeding, suppuration, plaque and calculus become more visible** in the Perio Chart, its print and the graphical chart: "Can you also make remarks more visible in perio chart", "I meant marks for bleeding, suppuration, plaque and calculus"
+  ([perio-marks.md](../specs/perio-marks.md)). The shapes are proposed there; the exam notes stay as they are.
+
+## The tooth chart seen from another side (2026-12-31)
+
+Staff: "The tooth chart, changing viewing angle is done through another menu. Can it be done via dragging?" The owner, to the right mouse button for it and nothing saved: "Yes any other controls you can think of?", and to the
+list of controls: "What you said above sound good. Build it".
+
+- **The right mouse button dragged tilts and turns the teeth on the screen,** and a click of it opens the chart's menu; the left button chooses teeth as before. The wheel zooms at the pointer, and held it moves the zoomed chart.
+- **One button turns the front rows to the tongue side** and back. **Normal View** shows only while the view is changed; a double-click where no tooth is does the same.
+- **The next patient, and leaving the module, bring the normal view back. Nothing is saved,** and what is printed or saved as a picture is always the normal view ([tooth-chart-view.md](../specs/tooth-chart-view.md)).

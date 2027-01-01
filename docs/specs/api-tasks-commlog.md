@@ -1,7 +1,9 @@
 # Tasks, commlog and alerts onto the OpenPMS API (API-MIGRATE, track M-I)
 
-Status (2026-12-23): the program's side is built and switched off (7.1, [MA-ROUTE-TASKS](../port-notes/MA-ROUTE-TASKS.md)), against the specification `fe8ef7e`; the API specifies every operation and does not serve
-them yet. The questions of section 10 are answered. The program's own bugs of section 9 are fixed ([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0; the program's side was built on 2026-12-23 (7.1, [MA-ROUTE-TASKS](../port-notes/MA-ROUTE-TASKS.md)), against the specification `fe8ef7e`.
+The questions of section 10 are answered. The program's own bugs of section 9 are fixed ([BUGS-TASKS](../port-notes/BUGS-TASKS.md)), and sections 2 to 4 say what the program does since then; line
 numbers are those of the commit below.
 
 Read against the program at `617fed054`, the specification `8e375d1` and the service `653ad02`. Paths: `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `B/` is
@@ -626,7 +628,7 @@ planned above, or decided on the way:
 - **Pop-ups:** `task.popup` and `task.unread.updated` go to every computer, and each asks `getMyTasks` once for the tasks named; those not in the answer are not the user's. The refresh signals stay, and one that repeats
   an event does not show the task twice. While the API does not answer the tasks are read from the database, and no mark and no line is written.
 - **The dated tabs** call `refreshDatedTasks` with a refresh of the tab and never because of an event: what it makes comes back as events, without a refresh signal, and would ask again for ever.
-- **A commlog when the program closes** without asking: 5 seconds for the save, then it is kept on this computer (bug 40) with the request and its Idempotency-Key, and sent or offered at the next sign-in.
+- **A commlog when the program closes** without asking: 5 seconds for the save, then it is kept on this computer (bug 40) with the request and its Idempotency-Key, and sent or offered at the next sign-in. It is thrown away only by its user, who saw it: when the window can't be opened then, the entry stays kept, and that is said.
 - **An alert** raised beside other work never stops it; one without an answer is sent again for up to a day.
 - **`listTaskListCounts`** has what the program's counts need; the program goes on reading them from the database until the reads move.
 

@@ -345,7 +345,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		private static List<WaitingItem> TakeNext(Waiting waiting,out long generationSignIn) {
 			lock(_lock) {
 				generationSignIn=waiting.GenerationSignIn;
-				if(_waiting!=waiting) {
+				if(_waiting!=waiting || (Security.CurUser?.UserNum??0)!=waiting.UserNum) {//changed as they logged off, after the session's end: a sign-in's number alone does not tell the next user from them
 					return new List<WaitingItem>();
 				}
 				List<WaitingItem> listAll=waiting.Dict.Values.OrderBy(x => x.Group).ThenBy(x => x.Version).ToList();
@@ -361,7 +361,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///<summary>One request, and when it is refused for good, its halves, until only what is at fault is left, which is given up: the others are saved. Throws ApiException for what is to be
 		///sent again.</summary>
 		private static void Send(Waiting waiting,long generationSignIn,List<WaitingItem> listItems,ref int countRefused,ref bool isAnySaved) {
-			ApiException? apiException=SendOne(generationSignIn,listItems);
+			ApiException? apiException=SendOne(waiting.UserNum,generationSignIn,listItems);
 			if(apiException==null) {
 				isAnySaved=true;
 				Remove(waiting,listItems);
@@ -381,16 +381,28 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		}
 
 		///<summary>Null when it is saved, else why it is refused for good. Throws ApiException when no answer came, or one that is over in a moment.</summary>
-		private static ApiException? SendOne(long generationSignIn,List<WaitingItem> listItems) {
+		private static ApiException? SendOne(long userNum,long generationSignIn,List<WaitingItem> listItems) {
 			SecurityCalls.CheckUsable();
 			try {
-				SecurityCalls.SendApart(() => ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride() : ApiConnection.GetSession(generationSignIn),
+				SecurityCalls.SendApart(() => GetSessionOf(userNum,generationSignIn),
 					MakeCall(listItems.Select(x => (x.UserSettingKey,x.Value)),isBackground:true));
 				return null;
 			}
 			catch(ApiException ex) when(SecurityCalls.IsRefusedForGood(ex)) {
 				return ex;
 			}
+		}
+
+		///<summary>The request does not say whose the settings are: the API saves them for the session's user.</summary>
+		private static ApiSession GetSessionOf(long userNum,long generationSignIn) {
+			if(ApiRows.FuncGetSessionOverride!=null) {
+				return ApiRows.FuncGetSessionOverride();
+			}
+			ApiSession apiSession=ApiConnection.GetSession(generationSignIn);
+			if(apiSession.UserNum!=userNum) {
+				throw new ApiException(ApiOperations.SetUserOdPrefs.OperationId,0,"signed_out","",ApiSignInSession.MessageSignedOut);
+			}
+			return apiSession;
 		}
 
 		///<summary>What was sent, unless it changed again meanwhile.</summary>
@@ -447,7 +459,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				_timer?.Change(Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 			}
 			if(isWaiting && !(ApiRows.FuncGetSessionOverride==null && ApiConnection.FailFast.IsFailing())) {
-				System.Threading.Tasks.Task.Run(() => SendWaiting(waiting!)).Wait(EndSignInLimit);
+				ApiWaitLimit.Wait(EndSignInLimit,x => System.Threading.Tasks.Task.Run(() => SendWaiting(waiting!)).Wait(x));
 			}
 			lock(_lock) {
 				if(waiting!=null && waiting.Dict.Count>0) {

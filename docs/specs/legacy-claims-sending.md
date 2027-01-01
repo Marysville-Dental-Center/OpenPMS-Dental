@@ -1,6 +1,6 @@
 # Legacy Open Dental claims: sending only (LEGACY-SEND)
 
-Status (2026-12-27): **slices LS-0, LS-4, LS-5 and LS-6 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md), [LS-5](../port-notes/LEGACY-LS5.md), [LS-6](../port-notes/LEGACY-LS6.md)); LS-4 to LS-6 are off at every practice until the service lists the feature and the second row of section 9 exists (section 15). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
+Status (2026-12-27): **slices LS-0, LS-4, LS-5 and LS-6 built** ([port notes](../port-notes/LEGACY-LS0.md), [LS-4](../port-notes/LEGACY-LS4.md), [LS-5](../port-notes/LEGACY-LS5.md), [LS-6](../port-notes/LEGACY-LS6.md)); with the version that works through the OpenPMS API they are in force: whatever the setting, the API makes, keeps and changes the claims, and the setting says only who sends them. The guide for staff: [send claims through your own clearinghouse connection](../how-to/send-claims-through-your-own-clearinghouse.md). The owner, 2026-12-22: "no. Just lagacy sending claims stay in the program. Everything else go to API"
 ([decision](../decisions/owner-questions.md#legacy-open-dental-claims-is-for-sending-only-2026-12-22)). Part of [the full move](api-migration.md), section 3; it changes
 [claims-move-program.md](claims-move-program.md), which describes the released program. The owner answered the questions of section 11 the same day, and
 the API's session those of section 12 the day after.
@@ -45,6 +45,8 @@ answers Begin with the finished files (`WithFiles`). The program then reads, che
 once the claims are read through the API; until then, and with an API without the feature, the paragraph above holds ([READS-RD6](../port-notes/READS-RD6.md#18-insurance-claims-as-built)).
 
 ## 2. How a claim is sent today with the setting on
+
+> Sections 2 to 4 describe the program before this change, when it wrote the claims into the database itself. They are kept as the ground of the design. What holds now is in sections 1 and 6 to 10.
 
 ### 2.1 The paths
 
@@ -448,7 +450,7 @@ ClaimsOutsideRouted:36; ClaimsPaymentRouted:183; RpOutstandingIns:128; ApiClaims
 |---|---|
 | `Eclaims.SendBatch` | the checks that need no number first; Begin; build; hand over; Result; `ImportAck` goes with Result. The program's own marking (223-254) is reached only without the second row of section 9 |
 | Each `Launch` | returns `Sent`, `NotSent` or `Unknown` with the reason, by the side of the hand-over the failure is on (section 2.3), instead of true or false; none opens a message box itself; the static `ErrorMessage` goes |
-| `X837_5010`, `X837_4010` | take the batch number; the fee in memory only: Begin wrote it |
+| `X837_5010` | takes the batch number; the fee in memory only: Begin wrote it. 4010 is no longer written: a connection set to it is refused by its name before the API is asked (`ClaimFormat4010`) |
 | `Renaissance`, `Dutch`, `Ramq` | a result per claim; RAMQ no longer marks anything (bug 8) |
 | `Canadian.SendClaim`, `CanadianOutput.*` | take the numbers from Begin; read the answer into the fields of section 7; write nothing |
 | `ClaimConnect.ValidateClaim`, `Benefits270`, `XConnect.LogValidation`, `x270Controller`, `X270` | the requests of section 6.6 |
@@ -518,7 +520,7 @@ counts as sent only when the plug-in took it.
 
 1. **The API first**, with the feature and the operations. It reads a second row of `forksetting`, **`ClaimsLegacySendingOnly`** = `1`. Without the row and with the setting
    on, it answers as today: `claims_owned_by_program`, no features that write `claimproc`, `ClaimCreation` and `ClaimSubmission` off.
-2. **The program's release** adds that row in its schema step, whatever the setting's value, and routes the area. The row says "every program on this database leaves the
+2. **The program's release** adds that row in its schema step ([2026123001](../../db/migrations/2026123001_areas_through_the_api.sql), which doesn't run while Open PMS is open on a computer), whatever the setting's value, and routes the area. The row says "every program on this database leaves the
    area to the API"; it is never edited. `new-database.sql` and the adoption check get it too, as for step
    [2026121651](../../db/migrations/2026121651_claims_legacy_program.sql).
 3. **Then** the first group that writes estimates ([api-migration.md](api-migration.md), section 5).

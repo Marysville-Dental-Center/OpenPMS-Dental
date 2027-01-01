@@ -289,7 +289,7 @@ namespace BPAYTests {
 		}
 		#endregion Charged and voided in one window
 
-		///<summary>X-Web's answer to a card's deletion keeps the card's number, and no token any more; fork step 2026122310 does the same to the older ones.</summary>
+		///<summary>X-Web's answer to a card's deletion keeps the card's number, and no token any more.</summary>
 		[TestMethod]
 		public void XWeb_DeletingACard_KeepsNoToken() {
 			SetUpXCharge("RESULT=SUCCESS");

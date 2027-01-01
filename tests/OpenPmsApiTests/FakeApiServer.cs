@@ -66,6 +66,8 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<string,string> DictHeaders=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
 		///<summary>The server closes the connection a moment later, while nobody uses it, without having said so.</summary>
 		public bool IsConnectionClosedAfter;
+		///<summary>The request has come in and may be done, but no answer goes out: the connection breaks.</summary>
+		public bool IsAnswerLost;
 	}
 
 	///<summary>The fake API. Start it with a server certificate; its Address is "127.0.0.1:port".</summary>
@@ -114,6 +116,8 @@ namespace OpenPmsApi.Tests {
 		private readonly Dictionary<long,DateTimeOffset> _dictSessionExpires=new Dictionary<long,DateTimeOffset>();
 		///<summary>How long each refresh takes, to let threads meet.</summary>
 		public int RefreshDelayMs { get; set; }
+		///<summary>How long every request waits before it is worked on, as over a slow line.</summary>
+		public int AnswerDelayMs { get; set; }
 		///<summary>API-SESSION-END: each ended session's EndedReason, told with a refused refresh's session_ended as the service does since 65dfd01;
 		///a session ended with none is refused as a service before it did (session_ended alone).</summary>
 		private readonly Dictionary<long,string> _dictEndedReasons=new Dictionary<long,string>();
@@ -359,6 +363,9 @@ namespace OpenPmsApi.Tests {
 			}
 			recordedRequest.Body=Encoding.UTF8.GetString(recordedRequest.BodyBytes);
 			ClickLog.Wait();
+			if(AnswerDelayMs>0) {
+				await Task.Delay(AnswerDelayMs);
+			}
 			X509Certificate2? x509Certificate2Client=await httpContext.Connection.GetClientCertificateAsync();
 			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
 			recordedRequest.ConnectionId=httpContext.Connection.Id;
@@ -374,11 +381,15 @@ namespace OpenPmsApi.Tests {
 				return;
 			}
 			FakeRawAnswer? fakeRawAnswer=FuncRaw?.Invoke(recordedRequest);
+			if(fakeRawAnswer?.IsAnswerLost==true) {
+				httpContext.Abort();
+				return;
+			}
 			if(fakeRawAnswer!=null) {
 				await AnswerRaw(httpContext,recordedRequest,fakeRawAnswer);
 				return;
 			}
-			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=Answer(recordedRequest);
+			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer=AnswerOnce(recordedRequest);
 			if(answer.isAbort) {
 				httpContext.Abort();
 				return;
@@ -433,6 +444,36 @@ namespace OpenPmsApi.Tests {
 					await httpContext.Response.Body.WriteAsync(arrayBody);
 				}
 			}
+		}
+
+		///<summary>With IsReplaying: the next saves that are carried out and whose answer never arrives.</summary>
+		public int CountAnswersToLose { get; set; }
+		///<summary>As the service: the same Idempotency-Key again is answered as the first time, and refused with another content. For the parts that don't look at it themselves.</summary>
+		public bool IsReplaying { get; set; }
+		private readonly Dictionary<string,(string request,(int,string,string,string,bool,bool) answer)> _dictAnswersByKey=new Dictionary<string,(string,(int,string,string,string,bool,bool))>(StringComparer.Ordinal);
+
+		private (int,string,string,string,bool,bool) AnswerOnce(RecordedRequest recordedRequest) {
+			if(!IsReplaying || recordedRequest.Method=="GET") {
+				return Answer(recordedRequest);
+			}
+			string key=recordedRequest.GetHeader("Idempotency-Key");
+			string request=recordedRequest.Method+" "+recordedRequest.PathAndQuery+"\n"+recordedRequest.Body;
+			(int status,string body,string eTag,string contentType,bool isReplayed,bool isAbort) answer;
+			if(key!="" && _dictAnswersByKey.TryGetValue(key,out (string request,(int,string,string,string,bool,bool) answer) kept)) {
+				answer=kept.request==request ? kept.answer : Problem(422,"idempotency_mismatch","This Idempotency-Key was used for another request.");
+				answer.isReplayed=kept.request==request;
+			}
+			else {
+				answer=Answer(recordedRequest);
+				if(key!="" && answer.status>=200 && answer.status<300) {
+					_dictAnswersByKey[key]=(request,answer);
+				}
+			}
+			if(CountAnswersToLose>0) {
+				CountAnswersToLose--;
+				answer.isAbort=true;
+			}
+			return answer;
 		}
 
 		private (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest) {
@@ -871,6 +912,27 @@ namespace OpenPmsApi.Tests {
 
 		internal static (int,string,string,string,bool,bool) Problem(int status,string code,string title) {
 			return ProblemWithInstance(status,code,title,"req-"+status);
+		}
+
+		///<summary>What a test does in the program while a request is on its way, on the server's thread, which is one of the pool's. Security.CurUser is the thread's own where one was ever set there, so a
+		///test long before could leave its user on it, and the program would refuse to save as somebody else: from here on it is the program's.</summary>
+		internal static void RunInTheProgram(Action? action) {
+			if(action==null) {
+				return;
+			}
+			ForgetUserOfThread();
+			action();
+		}
+
+		///<summary>Security.CurUser is the program's on this thread again.</summary>
+		internal static void ForgetUserOfThread() {
+			typeof(OpenPmsDentalBusiness.Security).GetField("_curUserT",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!.SetValue(null,null);
+		}
+
+		///<summary>For a refusal whose detail staff are to see.</summary>
+		internal static (int,string,string,string,bool,bool) ProblemWithDetail(int status,string code,string title,string detail) {
+			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-"+status,Detail=detail };
+			return (status,JsonSerializer.Serialize(problem,ApiJson.Options),"","application/problem+json",false,false);
 		}
 
 		private static (int,string,string,string,bool,bool) ProblemWithInstance(int status,string code,string title,string instance) {

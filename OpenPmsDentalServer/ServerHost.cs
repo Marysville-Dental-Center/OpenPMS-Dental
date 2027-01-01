@@ -59,6 +59,10 @@ namespace OpenPmsDentalServer {
 		///server's, the threads the business layer starts included (each request also sets it for its own thread, MiddleTierEndpoint).</summary>
 		public static MiddleTierEndpoint Configure(WebApplication webApplication) {
 			RemotingClient.MiddleTierRole=MiddleTierRole.ServerMT;
+			//This server has the database itself, no OpenPMS API and no signed-in user of its own: nothing is read or saved through the API here, whatever the
+			//release reads and saves so (tests/ProjectFileTests/RoutingOverrideTests.cs names this file).
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => false;
 			//The exceptions the client gets as a DtoException (type and message only) go to the server's log with their stack: an ODException (a
 			//wrong password, a version mismatch, a rule of the business layer) as information, anything else as an error, which a Windows service
 			//also writes to the Application event log (its default level there is Warning).

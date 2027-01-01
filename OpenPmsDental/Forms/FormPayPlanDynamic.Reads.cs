@@ -1,5 +1,5 @@
 // READS-PAYMENTS, piece P5 (docs/port-notes/READS-PAYMENTS.md, section 8): the window of dynamic payment plans read through the OpenPMS API: one answer with the plan, what it is for, what was paid and what is
-// to come, and the plan's procedures beside it. What is shown for terms that are not saved yet stays the program's calculation, from the window's own facts (PayPlanFacts). Off in this build, where the
+// to come, and the plan's procedures beside it. What is shown for terms that are not saved yet stays the program's calculation, from the window's own facts (PayPlanFacts). With the area off, the
 // database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -74,6 +74,7 @@ namespace OpenPmsDental {
 		private void Reads_Load(PayPlanEditData payPlanEditData) {
 			PayPlan payPlan=_dynamicPaymentPlanData.PayPlan;
 			_dynamicPaymentPlanData=payPlanEditData.ToModuleData(payPlan);
+			NoteOverridesRead(_dynamicPaymentPlanData.ListPayPlanLinks);
 			_payPlanProjection=null;
 			_payPlanTermsSaved=null;
 			_eTagShown="";
@@ -112,9 +113,8 @@ namespace OpenPmsDental {
 		}
 
 		private bool HasProductionNotSaved() {
-			PayPlanEditData payPlanEditData=_apiDialog!.Data!;
 			return _dynamicPaymentPlanData.ListPayPlanLinks.Any(x => x.PayPlanLinkNum==0
-				|| payPlanEditData.Stored!.ListLinks.Any(y => y.PayPlanLinkNum==x.PayPlanLinkNum && !CompareDouble.IsEqual(y.AmountOverride,x.AmountOverride)));
+				|| (_dictOverridesRead.TryGetValue(x.PayPlanLinkNum,out double amountRead) && !CompareDouble.IsEqual(amountRead,x.AmountOverride)));
 		}
 
 		///<summary>For a handler that goes on with what it has just stored. Nothing is changed when it cannot be read, which is said; it comes later then (Reads_Take).</summary>
@@ -181,8 +181,7 @@ namespace OpenPmsDental {
 			if(_apiDialog==null) {
 				return PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan);
 			}
-			Patient? patientGuarantor=GetPatientLim(_dynamicPaymentPlanData.PayPlan.Guarantor);
-			return patientGuarantor==null ? "" : PayPlans.GetHashStringForSignature(PayPlans.GetKeyDataStringForSignature(_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData.Patient,patientGuarantor));
+			return LedgerL.GetPayPlanSignatureKey(this,_apiDialog.Data!,_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData.Patient,ref _patientGuarantorChosen);
 		}
 
 		///<summary>With every column, for the window of a payment or a claim. Out of the family, which the same click nearly always needs too: one question (CLICKS).</summary>

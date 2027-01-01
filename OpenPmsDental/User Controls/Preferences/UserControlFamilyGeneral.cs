@@ -10,6 +10,8 @@ namespace OpenPmsDental {
 	public partial class UserControlFamilyGeneral:UserControl,IPrefsPage {
 		
 		#region Fields - Private
+		///<summary>The claim snapshot's run time was left with something that is no time.</summary>
+		private bool _isRunTimeMistyped;
 		public const string TIP_OPT_OUT_TEXT="Not in the quiet hours, and not when the patient texted STOP, which is confirmed already.";
 		public const string TIP_NEEDS_API="Needs the OpenPMS API.";
 		private bool _doUsePhonenumTable=false;
@@ -82,7 +84,8 @@ namespace OpenPmsDental {
 		private void textClaimSnapShotRunTime_Validating(object sender,CancelEventArgs e) {
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotRunTime);
 			DateTime timeClaimRun=DateTime.MinValue;
-			if(!DateTime.TryParse(textClaimSnapshotRunTime.Text,out timeClaimRun)) {
+			_isRunTimeMistyped=!DateTime.TryParse(textClaimSnapshotRunTime.Text,out timeClaimRun);
+			if(_isRunTimeMistyped) {
 				MsgBox.Show(this,"Service Snapshot Run Time must be a valid time value.");
 				return;
 			}
@@ -233,8 +236,6 @@ namespace OpenPmsDental {
 		///<summary>OS-DATA (od-service-jobs-api.md, section 4): what this computer knows of the OpenPMS API's claim snapshot job, set by FormPreferences
 		///(read off the UI thread; null while reading or not read).</summary>
 		public OpenPmsDentalBusiness.Api.Workflow.DataJobsRead ClaimSnapshotRead { get; set; }
-		///<summary>OS-DATA: this computer has an OpenPMS API address (set by FormPreferences before FillSynced).</summary>
-		public bool HasApiAddress { get; set; }
 
 		///<summary>OS-DATA: the group's line from the synced Enabled box and trigger and what was read (the Enabled box, trigger and run time are always
 		///shown: owner, 2026-12-12).</summary>
@@ -243,7 +244,7 @@ namespace OpenPmsDental {
 			PrefValSync prefValSyncTrigger=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
 			ClaimSnapshotTrigger claimSnapshotTrigger=PIn.Enum<ClaimSnapshotTrigger>(prefValSyncTrigger.PrefVal,isEnumAsString:true);
 			labelClaimSnapshotApi.Text=OpenPmsDentalBusiness.Api.Workflow.DataJobs.GetClaimSnapshotText(PIn.Bool(prefValSyncEnabled.PrefVal),
-				claimSnapshotTrigger,HasApiAddress,ClaimSnapshotRead);
+				claimSnapshotTrigger,ClaimSnapshotRead);
 		}
 
 		public void FillSynced(){
@@ -252,7 +253,9 @@ namespace OpenPmsDental {
 			checkPatientPhoneUsePhonenumberTable.Checked=_doUsePhonenumTable;
 			//-------------------------------------------------------------------------------------------------------------------------------------------
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotRunTime);
-			textClaimSnapshotRunTime.Text=PIn.DateT(prefValSync.PrefVal).ToShortTimeString();
+			if(!_isRunTimeMistyped) {//else it stays to be corrected, and Save refuses it
+				textClaimSnapshotRunTime.Text=PIn.DateT(prefValSync.PrefVal).ToShortTimeString();
+			}
 			//-------------------------------------------------------------------------------------------------------------------------------------------
 			prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.ClaimSnapshotTriggerType);
 			ClaimSnapshotTrigger claimSnapshotTrigger=PIn.Enum<ClaimSnapshotTrigger>(prefValSync.PrefVal,isEnumAsString:true);

@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-PREFS, the practice's settings through the OpenPMS API, switched off
+# Port note: MA-ROUTE-PREFS, the practice's settings through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-preferences.md](../specs/api-preferences.md) (sections 5 and 6.1; 5.5 says how the program does it), part of the [migration plan](../specs/api-migration.md). Specification: OpenPMS-Dental-API `1c86bf4`, `savePreferences` with
 its table of keys, which is made from [api-preferences.tsv](../specs/api-preferences.tsv). The service serves it since `527b3abb`; its code was read against this note, not run.
-**The program is unchanged:** `ApiArea.Preferences` is not in `ApiRouting.AreasInThisBuild`, so every window still writes the `preference` table itself, with the same statements. Changed with the area off too: in a culture with a decimal comma, a number stored
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Preferences` was not in `ApiRouting.AreasInThisBuild`, so every window still wrote the `preference` table itself, with the same statements. Changed with the area off too: in a culture with a decimal comma, a number stored
 with a point is read as that number (bug 22 of [section 6](../specs/api-preferences.md#6-bugs-found)).
 
 Routed, a save makes no direct write of the preferences that are the API's, signals nothing and writes no log line but where the table of differences says so. A refusal is shown in the API's words, nothing is saved, and the window stays open.

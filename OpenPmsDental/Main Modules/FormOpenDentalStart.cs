@@ -1,4 +1,4 @@
-﻿// RD-9 (docs/port-notes/READS-RD9.md, section 8): the main window's start without a database, up to the lists of the user who signed in. Not used in this build (StartWithoutDatabase.IsOn).
+﻿// RD-9 (docs/port-notes/READS-RD9.md, section 8): the main window's start without a database, up to the lists of the user who signed in. The way of every start since version 1.0 (StartWithoutDatabase.IsOn).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -9,6 +9,8 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using ScheduleCopies=OpenPmsDentalBusiness.Api.AppointmentsArea.ScheduleCopies;
+using ScheduleCopy=OpenPmsDentalBusiness.Api.AppointmentsArea.ScheduleCopy;
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {
@@ -24,7 +26,7 @@ namespace OpenPmsDental {
 					break;
 				}
 				catch(ApiException ex) {
-					if(!AskAgain(SignInFromApi.GetText(ex))) {
+					if(!AskAgain(SignInFromApi.GetText(ex),isCopyOffered:ScheduleCopies.IsHelpFor(ex))) {
 						return false;
 					}
 				}
@@ -38,6 +40,20 @@ namespace OpenPmsDental {
 			if(CommandLineArgs_.ArrayCommandLineArgs.Length==0) {
 				formSplash.Show(this);
 			}
+			return true;
+		}
+
+		///<summary>IsSilentUpdate=true on the command line, where there is no database: the program ends with an exit code of its own. No window, as nobody may be there to close it: the reason is in the program's log, and on the
+		///error output for a script that reads it. False: it can go on.</summary>
+		private static bool RefuseSilentUpdate() {
+			string refusal=StartWithoutDatabase.GetRefusalOfSilentUpdate();
+			if(refusal=="") {
+				return false;
+			}
+			ApiLog.Write("RD-9: "+refusal);
+			Console.Error.WriteLine(refusal);
+			ExitCode=StartWithoutDatabase.EXIT_CODE_SILENT_UPDATE;
+			Environment.Exit(ExitCode);
 			return true;
 		}
 
@@ -56,7 +72,7 @@ namespace OpenPmsDental {
 						return true;
 					case StartOutcome.NoAnswer:
 					case StartOutcome.Wait:
-						if(AskAgain(startAnswer.Message)) {
+						if(AskAgain(startAnswer.Message,isCopyOffered:startAnswer.Outcome==StartOutcome.NoAnswer)) {
 							continue;
 						}
 						return false;
@@ -102,9 +118,14 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>False: the program ends.</summary>
-		private bool AskAgain(string message) {
-			if(MessageBox.Show(message,"Open PMS - Dental",MessageBoxButtons.RetryCancel)==DialogResult.Retry) {
+		///<summary>False: the program ends. isCopyOffered: the server is away, so the copy of the schedule is offered beside Retry when this computer has one for the Windows user.</summary>
+		private bool AskAgain(string message,bool isCopyOffered) {
+			ScheduleCopy scheduleCopy=null;
+			if(isCopyOffered) {
+				ProgressWin progressWin=new ProgressWin { ShowCancelButton=false,ActionMain=() => scheduleCopy=StartAgainL.FindCopy() };
+				progressWin.ShowDialog();
+			}
+			if(StartAgainL.Ask(message,scheduleCopy)) {
 				return true;
 			}
 			ExitCode=106;
@@ -118,26 +139,25 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"A password on the command line is not used any more. People sign in with their Windows account.");
 			}
 			Userod userod=null;
-			try {
-				List<KeyValuePair<long,string>> listUserNames=StartWithoutDatabase.GetUsersToSignIn(DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName),odUser);
-				if(listUserNames.Count==1) {
-					userod=new Userod { UserNum=listUserNames[0].Key,UserName=listUserNames[0].Value };
-				}
-				else if(listUserNames.Count>1) {
-					InputBox inputBox=new InputBox(Lan.g(this,"Select an Open PMS - Dental user to log in with:"),listUserNames.Select(x => x.Value).ToList());
-					inputBox.ShowDialog();
-					if(inputBox.IsDialogOK) {
-						userod=new Userod { UserNum=listUserNames[inputBox.SelectedIndex].Key,UserName=listUserNames[inputBox.SelectedIndex].Value };
-					}
-				}
+			List<KeyValuePair<long,string>> listUserNames=StartWithoutDatabase.GetUsersOfWindowsAccount(domainUserFromCmd,odUser);//writes into the log why it is nobody
+			if(listUserNames.Count==1) {
+				userod=new Userod { UserNum=listUserNames[0].Key,UserName=listUserNames[0].Value };
 			}
-			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the domain or the API does not answer: the window says it when somebody tries
-				Logger.LogToPath("Domain Login Failed: "+ex.GetType().Name,LogPath.Startup,LogPhase.Unspecified);
+			else if(listUserNames.Count>1) {
+				InputBox inputBox=new InputBox(Lan.g(this,"Select an Open PMS - Dental user to log in with:"),listUserNames.Select(x => x.Value).ToList());
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogOK) {
+					userod=new Userod { UserNum=listUserNames[inputBox.SelectedIndex].Key,UserName=listUserNames[inputBox.SelectedIndex].Value };
+				}
+				else {
+					ApiLog.Write("RD-9: the start signs nobody in without asking: none of the Windows account's users was chosen.");
+				}
 			}
 			if(userod==null) {
 				ShowLogOn();
 			}
 			else {
+				ApiLog.Write("RD-9: the start signs in user "+userod.UserNum+" with the Windows account, without asking.");
 				ApiConnection.NoteSignIn(userod,ApiAuthMethod.OperatingSystem);
 				Security.CurUser=userod;
 				ApiConnection.OpenSessionSoon();

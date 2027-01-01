@@ -166,6 +166,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(!textDateStart.IsValid() || !textDateEnd.IsValid()) {//the heading has them
+				MsgBox.Show(this,"Invalid date.");
+				return;
+			}
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.Equipment),CodeBase.PrintoutOrientation.Landscape);

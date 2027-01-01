@@ -71,7 +71,7 @@ namespace BDBMTests {
 			BDbmDb.SetText("sheetfield","FieldValue","SheetFieldNum",sheetFieldNumOnSignedSheet,"Val\u0010");
 			long sheetFieldNumSigBox=SheetFieldCrud.Insert(new SheetField { SheetNum=sheetNumSigned,FieldType=SheetFieldType.SigBox,FieldName="" });
 			BDbmDb.SetText("sheetfield","FieldValue","SheetFieldNum",sheetFieldNumSigBox,"1SyntheticSignature");
-			long wikiPageNum=WikiPageCrud.Insert(new WikiPage { PageTitle="Bdbm"+Guid.NewGuid().ToString("N"),PageContent="x",DateTimeSaved=DateTime.Now });
+			long wikiPageNum=DataCore.NonQ("INSERT INTO wikipage (UserNum,PageTitle,KeyWords,PageContent,DateTimeSaved) VALUES(0,'Bdbm"+Guid.NewGuid().ToString("N")+"','','x',NOW())",true);
 			BDbmDb.SetText("wikipage","PageContent","WikiPageNum",wikiPageNum,"Wiki\uFFFE content \u0011");
 			//Scan changes nothing and reports exactly what was seeded.
 			List<DbmInvalidCharResult> listScan=DatabaseMaintenances.InvalidCharsGdiScan(listLabels);

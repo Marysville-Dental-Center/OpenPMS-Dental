@@ -3,7 +3,8 @@ using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Marks an enum value that this program defines only so that rows written by Open Dental 24.4 to 25.3 load and display with the right
-	///name, for example values that belong to Open Dental hosted services this fork removed (Message-to-Pay, mass email, BetterDiagnostics).
+	///name, for example values that belong to Open Dental hosted services this fork removed (Message-to-Pay, mass email, BetterDiagnostics), and
+	///older values that nothing raises any more.
 	///Nothing in this program creates rows with such a value.
 	///<para>It derives from IsODHQAttribute, so every list that already hides HQ-only values (GenericTools.IsODHQ, for example alert category
 	///setup) hides reserved values too.</para></summary>

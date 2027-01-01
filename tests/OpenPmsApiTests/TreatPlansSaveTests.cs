@@ -221,6 +221,40 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Mine.",treatPlan.Note,"The window keeps what was typed.");
 		}
 
+		///<summary>A plan that somebody signed while its window was open is a saved one by then: nothing of it is changed, its procedures neither.</summary>
+		[TestMethod]
+		public void EditPlan_SignedMeanwhile_SendsNothing() {
+			(B.TreatPlan treatPlan,B.TreatPlan treatPlanOld)=_kit.Open(B.TreatPlanStatus.Inactive);
+			_kit.ServePlan(ApiOperations.SaveTreatPlanEdit);
+			_kit.Change("TPStatus","Saved");
+			_kit.Change("Signature","c2FtcGxl");
+			Assert.Throws<ApiPreconditionFailedException>(() => TreatPlanSaves.SaveCurrent(treatPlan,treatPlanOld,false,Procs(41)));
+			_kit.AssertRequests("GET /treatplans/61");
+		}
+
+		///<summary>A save without an answer was done after all, and the texts are changed again since: what is stored is this window's own, and is replaced, also with the texts of the opening. Another's is refused.</summary>
+		[TestMethod]
+		public void EditPlan_AfterASaveWithoutAnAnswer_ItsOwnTextsAreItsOwn() {
+			foreach((string stored,string typed,bool isRefused) in new[] { ("First.","First, and more.",false),("First.","",false),("Another's.","First, and more.",true) }) {
+				(B.TreatPlan treatPlan,B.TreatPlan treatPlanOld)=_kit.Open(B.TreatPlanStatus.Inactive);
+				_kit.ServePlan(ApiOperations.SaveTreatPlanEdit);
+				B.TreatPlan treatPlanUnanswered=treatPlan.Copy();
+				treatPlanUnanswered.Note="First.";
+				treatPlanUnanswered.TPStatus=B.TreatPlanStatus.Active;
+				_kit.Change("Note",stored);
+				_kit.Change("TPStatus","Active");
+				treatPlan.Note=typed=="" ? treatPlanOld.Note : typed;
+				string note=treatPlan.Note;
+				void Save() => TreatPlanSaves.SaveCurrent(treatPlan,treatPlanOld,true,Procs(41),listTreatPlansUnanswered:new[] { treatPlanUnanswered });
+				if(isRefused) {
+					Assert.Throws<ApiPreconditionFailedException>(Save);
+					continue;
+				}
+				Save();
+				Assert.AreEqual(note,(string?)_kit.GetBody()["Note"]);
+			}
+		}
+
 		///<summary>The program stores only what was changed in the window, so two people who change different texts both keep theirs.</summary>
 		[TestMethod]
 		public void EditPlan_AnotherTextChangedElsewhere_BothAreKept() {
@@ -243,8 +277,42 @@ namespace OpenPmsApi.Tests {
 		public void EditPlan_TheProceduresAreThoseStillPlanned() {
 			List<B.Procedure> listNow=Procs(41,43,44);
 			listNow[1].AptNum=9;
-			CollectionAssert.AreEqual(new[] { 41L,43L },TreatPlanSaves.GetProceduresToSave(Procs(41,42),listNow,isActive:true).Select(x => x.ProcNum).ToList());
-			CollectionAssert.AreEqual(new[] { 41L },TreatPlanSaves.GetProceduresToSave(Procs(41,42),listNow,isActive:false).Select(x => x.ProcNum).ToList());
+			TreatPlanProcedures treatPlanProcedures=new TreatPlanProcedures(new[] { 41L,42L },new[] { 41L,42L },isUnassigned:false);
+			Assert.AreEqual("41,43",GetToSave(treatPlanProcedures,Procs(41,42),listNow,new[] { 41L },isActive:true));
+			Assert.AreEqual("41",GetToSave(treatPlanProcedures,Procs(41,42),listNow,new[] { 41L },isActive:false));
+		}
+
+		private static string GetToSave(TreatPlanProcedures treatPlanProcedures,List<B.Procedure> listProceduresWindow,List<B.Procedure> listProceduresNow,long[] arrayOnPlanNow,bool isActive=false) {
+			return string.Join(",",treatPlanProcedures.GetToSave(listProceduresWindow,listProceduresNow,arrayOnPlanNow,isActive).Select(x => x.ProcNum));
+		}
+
+		///<summary>41 and 42 were on the plan at the opening. The window has taken 42 off and put 43 on; somebody else has taken 41 off and put 44 on.</summary>
+		[TestMethod]
+		public void EditPlan_WhatSomebodyElsePutOnOrTookOff_StaysSo() {
+			TreatPlanProcedures treatPlanProcedures=new TreatPlanProcedures(new[] { 41L,42L },new[] { 41L,42L },isUnassigned:false);
+			List<B.Procedure> listNow=Procs(41,42,43,44,45);
+			Assert.AreEqual("43,44",GetToSave(treatPlanProcedures,Procs(41,43),listNow,new[] { 42L,44L }));
+			Assert.AreEqual("41,43",GetToSave(treatPlanProcedures,Procs(41,43),listNow,new[] { 41L,42L }),"Nobody else changed anything.");
+			Assert.AreEqual("41,43",GetToSave(treatPlanProcedures,Procs(41,43),listNow,new[] { 41L,43L }),"Both did the same.");
+			//An active plan showed what is on an appointment, attached or not: taken off here, it is not somebody else's.
+			treatPlanProcedures=new TreatPlanProcedures(new[] { 41L },new[] { 41L,42L },isUnassigned:false);
+			Assert.AreEqual("41",GetToSave(treatPlanProcedures,Procs(41),listNow,new[] { 41L,42L },isActive:true));
+			Assert.AreEqual("41,42",GetToSave(treatPlanProcedures,Procs(41,42),listNow,new[] { 41L },isActive:true),"And left there, it stays, though its appointment is gone.");
+		}
+
+		///<summary>The plan of the unassigned procedures loses one by itself when it comes on another plan: made active, it has all that its window showed.</summary>
+		[TestMethod]
+		public void EditPlan_TheUnassignedOne_KeepsWhatItShowed() {
+			TreatPlanProcedures treatPlanProcedures=new TreatPlanProcedures(new[] { 41L,42L },new[] { 41L,42L },isUnassigned:true);
+			Assert.AreEqual("41,42,43",GetToSave(treatPlanProcedures,Procs(41,42),Procs(41,42,43),new[] { 42L,43L },isActive:true));
+		}
+
+		///<summary>A save without an answer may have been done: what it changed is not somebody else's, also when the user changes it back.</summary>
+		[TestMethod]
+		public void EditPlan_AfterASaveWithoutAnAnswer_ItsOwnChangesAreItsOwn() {
+			TreatPlanProcedures treatPlanProcedures=new TreatPlanProcedures(new[] { 41L,42L },new[] { 41L,42L },isUnassigned:false);
+			treatPlanProcedures.NoteUnanswered(Procs(41,43));
+			Assert.AreEqual("41,42,44",GetToSave(treatPlanProcedures,Procs(41,42),Procs(41,42,43,44),new[] { 41L,43L,44L }),"42 is back and 43 is off again; 44 is somebody else's.");
 		}
 
 		///<summary>The API names the procedure by its number, which says nothing to staff.</summary>

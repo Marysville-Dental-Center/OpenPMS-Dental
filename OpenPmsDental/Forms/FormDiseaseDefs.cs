@@ -31,6 +31,8 @@ namespace OpenPmsDental{
 		///<summary>List of messages returned by FormDiseaseDefEdit for creating log messages after syncing.  All messages in this list use ProblemEdit
 		///permission.</summary>
 		private List<string> _listSecurityLogMsgs;
+		///<summary>The lists were read. Else there is nothing to save as the window closes.</summary>
+		private bool _isRead;
 		///<summary>A list of diseaseDefNums can be passed in prior to showing. This is the list of diseases that are colored in the grid, and should not change once the form is loaded. Currently, this is used from FormMedical to show the user which active problems are assigned to the current patient.</summary>
 		public List<long> ListDiseaseDefNumsColored=new List<long>();
 
@@ -42,6 +44,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDiseaseDefs_Load(object sender,EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			ShowSearchForOtherConvert();
 			Action actionFillGrid=() => FillGrid();
 			SetFilterControlsAndAction(actionFillGrid,
@@ -474,11 +483,14 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDiseaseDefs_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			if(_isChanged && ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 				bool isShownAgain=false;
 				if(!TrySync()) {
 					isShownAgain=!_isChanged;//someone else's list is shown now
-					e.Cancel=isShownAgain || !ClinicalL.IsClosedUnsaved();
+					e.Cancel=(isShownAgain && !LogOffL.IsClosingWindows) || !ClinicalL.IsClosedUnsaved(Text);
 				}
 				if(e.Cancel) {
 					return;

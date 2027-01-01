@@ -7,8 +7,8 @@ Design: [api-reads.md, section 8](../specs/api-reads.md#8-signing-in). What is b
 ## What is needed
 
 - A domain with **two** domain controllers, and a lock after 10 wrong passwords, for 15 minutes.
-- Computer A, in the domain. Computer B, in no domain, with the domain's DNS server. On both the program, with a scratch database of made-up data.
-- In the program: domain login on, with the domain's path (Global Security Settings).
+- Computer A, in the domain. Computer B, in no domain, with the domain's DNS server. On both the program, connected to an OpenPMS API server of its own, with made-up data.
+- In the program: the domain's path (Global Security Settings). Domain login needs no switch any more: people sign in with Windows accounts only.
 - Accounts, each linked to a shown user of the same name (Edit User): `t-good`, `t-off` (disabled), `t-gone` (expired yesterday), `t-old` (password expired), `t-new` (must change the password at the next sign-in), `t-hours` (may not sign in at this hour), `t-lock` (to be locked). `t-free` is linked to nobody.
 - On computer A also a **local** account `t-local` with the password `Local-Only-1`, and a domain account `t-local` with another password, linked to a user.
 
@@ -33,7 +33,7 @@ The count that matters is the one of the PDC emulator, since it decides on the l
 
 ## The tries
 
-"Change User" is the one of a procedure's signature box, with "Use domain login" ticked.
+"Change User" is the one of a procedure's signature box. It asks for the Windows account.
 
 | | On | Do | Expected |
 |---|---|---|---|
@@ -55,6 +55,7 @@ The count that matters is the one of the PDC emulator, since it decides on the l
 | 16 | A | Security > Windows Accounts, with every account above linked to a user, and a domain of more than 1000 accounts | Each account's state is right (`t-off`, `t-gone` switched off; `t-lock` locked while the lock holds), nobody is missing, and no count goes up. Write down how many seconds it took |
 | 17 | A | Give `t-good` a badge and swipe it in the log-on window. Then disable the account, lock it, and let it expire, with a swipe after each | Signed in; then refused each time, with the reason. No count goes up |
 | 18 | A, B | A swipe with both controllers off the network; on B, and on A in a Windows session of a local account, a swipe with them on | "The Windows domain can't be reached" within about ten seconds, and the window can be used meanwhile. On B and with the local account: write down whether the state can be read; if not, the same text |
+| 19 | A | Try 12 with three accounts of their own Windows sessions: one that **never expires** (a new account's ordinary setting), and two that expire on different days next year | Signed in without asking, all three. The time of expiry is a number in two halves, and what a computer makes of it depends on its bits, so one account proves nothing for another |
 
 ## When try 1 or 2 counts more than 1
 

@@ -70,6 +70,138 @@ namespace OpenPmsApi.Tests {
 			_kit.Lists.RefusalNext=InsuranceKit.Refused(403,"forbidden","");
 			Assert.Throws<ApiException>(() => DiscountPlanCalls.DropSub(71,false));
 		}
+
+		private const string PATH_SUB="/discountplansubs/71";
+
+		private void StoreSub(DiscountPlanSub discountPlanSub,string planNote="Plan.") {
+			JsonObject jsonObject=InsuranceKit.ToJson(discountPlanSub);
+			jsonObject["DiscountPlan"]=InsuranceKit.ToJson(new DiscountPlan { DiscountPlanNum=discountPlanSub.DiscountPlanNum,Description="Example Club "+discountPlanSub.DiscountPlanNum,PlanNote=planNote });
+			jsonObject["PatientName"]=new JsonObject { ["PatNum"]=10,["LName"]="Sampleton",["FName"]="Dora",["Preferred"]="",["MiddleI"]="" };
+			_kit.Lists.Documents[PATH_SUB]=jsonObject;
+		}
+
+		private static DiscountPlanSub MakeSub(Action<DiscountPlanSub>? action=null) {
+			DiscountPlanSub discountPlanSub=new DiscountPlanSub { DiscountSubNum=71,DiscountPlanNum=1,PatNum=10,DateEffective=new DateTime(2026,1,1),SubNote="Subscriber." };
+			action?.Invoke(discountPlanSub);
+			return discountPlanSub;
+		}
+
+		///<summary>The plan, its dates and the patient's note, each by itself: what only a colleague changed since the window read it stays theirs, what both changed is refused. The later save won without a word.</summary>
+		[TestMethod]
+		public void PatientsDiscountPlan_ChangedByTwo_LosesNothing() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SaveDiscountPlanSub,InsuranceKit.ToJson(MakeSub()).ToJsonString());
+			string dateTerm=new DateTime(2026,12,31).ToShortDateString();
+			foreach((string name,Action<DiscountPlanSub> actionTheirs,Action<DiscountPlanSub> actionMine,string? planNote,string expected) in new (string,Action<DiscountPlanSub>,Action<DiscountPlanSub>,string?,string)[] {
+				("nobody else",x => { },x => x.SubNote="Mine.",null,"{\"DateEffective\":\"2026-01-01\",\"DiscountPlanNum\":1,\"PatNum\":10,\"SubNote\":\"Mine.\"}"),
+				("their dates",x => x.DateTerm=new DateTime(2026,12,31),x => x.SubNote="Mine.",null,
+					"{\"DateEffective\":\"2026-01-01\",\"DateTerm\":\"2026-12-31\",\"DiscountPlanNum\":1,\"PatNum\":10,\"SubNote\":\"Mine.\"}"),
+				("their note",x => x.SubNote="Theirs.",x => x.DateTerm=new DateTime(2027,1,31),null,
+					"{\"DateEffective\":\"2026-01-01\",\"DateTerm\":\"2027-01-31\",\"DiscountPlanNum\":1,\"PatNum\":10,\"SubNote\":\"Theirs.\"}"),
+				("their plan",x => x.DiscountPlanNum=2,x => x.SubNote="Mine.",null,"{\"DateEffective\":\"2026-01-01\",\"DiscountPlanNum\":2,\"PatNum\":10,\"SubNote\":\"Mine.\"}"),
+				("the same note",x => x.SubNote="Same.",x => x.SubNote="Same.",null,"{\"DateEffective\":\"2026-01-01\",\"DiscountPlanNum\":1,\"PatNum\":10,\"SubNote\":\"Same.\"}"),
+				("both notes",x => x.SubNote="Theirs.",x => x.SubNote="Mine.",null,"- Subscriber Note"),
+				("both dates, one each",x => x.DateTerm=new DateTime(2026,12,31),x => x.DateEffective=new DateTime(2026,2,1),null,"- Effective Dates: "),
+				("both plans",x => x.DiscountPlanNum=2,x => x.DiscountPlanNum=3,null,"- Discount Plan: Example Club 2 now"),
+				("their plan, and the note of the plan before",x => x.DiscountPlanNum=2,x => { },"Typed.","- Discount Plan") })
+			{
+				StoreSub(MakeSub(actionTheirs));
+				listBodies.Clear();
+				_kit.TakeRequests();
+				DiscountPlanSub discountPlanSub=MakeSub(actionMine);
+				void Save() => DiscountPlanCalls.SaveSub(discountPlanSub,planNote,MakeSub(),"Plan.");
+				if(expected.StartsWith("{")) {
+					Save();
+					Assert.AreEqual(expected,InsuranceKit.Sorted(listBodies.Single()),name);
+					_kit.AssertRequests("GET "+PATH_SUB,"POST /discountplansubs/Save");
+					continue;
+				}
+				string text=InsuranceCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(Save,name));
+				StringAssert.Contains(text,expected,name);
+				StringAssert.Contains(text,"discount plan was changed on another computer",name);
+				Assert.IsFalse(text.Contains("Theirs.") || text.Contains("Mine."),"What a note says is in the window.");
+				Assert.AreEqual(!name.StartsWith("both dates"),!text.Contains(dateTerm),name);
+				Assert.AreEqual(0,listBodies.Count,name);
+			}
+			//the plan's own note, which other patients have too
+			StoreSub(MakeSub(),planNote:"Theirs.");
+			StringAssert.Contains(InsuranceCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DiscountPlanCalls.SaveSub(MakeSub(),"Typed.",MakeSub(),"Plan."))),"- Plan Note");
+			//taken off the plan
+			_kit.Lists.Delete(PATH_SUB);
+			StringAssert.Contains(InsuranceCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DiscountPlanCalls.SaveSub(MakeSub(),null,MakeSub(),"Plan."))),"took this patient off the discount plan");
+			Assert.AreEqual(0,listBodies.Count);
+		}
+
+		///<summary>The first save was done, and its answer is lost: the same one goes again without a look at what is stored, and after a further change the window's own save is not taken for a colleague's.</summary>
+		[TestMethod]
+		public void PatientsDiscountPlan_AfterNoAnswer_IsSentAgainFirst() {
+			_kit.Lists.Serve(ApiOperations.SaveDiscountPlanSub,call => {
+				StoreSub(MakeSub(x => x.SubNote=(string)call.Body["SubNote"]!));
+				return InsuranceKit.ToJson(MakeSub());
+			});
+			StoreSub(MakeSub());
+			DiscountPlanSub discountPlanSub=MakeSub(x => x.SubNote="First.");
+			void Save() => DiscountPlanCalls.SaveSub(discountPlanSub,null,MakeSub(),"Plan.");
+			foreach(string note in new[] { "First.","Second." }) {
+				discountPlanSub.SubNote="First.";
+				StoreSub(MakeSub());
+				_kit.Lists.CountAnswersToLose=10;
+				Assert.ThrowsExactly<ApiUnavailableException>(Save);
+				_kit.Lists.CountAnswersToLose=0;
+				_kit.TakeRequests();
+				discountPlanSub.SubNote=note;
+				Save();
+				if(note=="First.") {
+					_kit.AssertRequests("POST /discountplansubs/Save");
+				}
+				else {
+					_kit.AssertRequests("GET "+PATH_SUB,"POST /discountplansubs/Save");
+				}
+				Assert.AreEqual(note,(string?)_kit.Lists.Documents[PATH_SUB]["SubNote"]);
+			}
+		}
+
+		///<summary>A first try took over a colleague's dates, and its answer is lost: what is stored then is still theirs, not this window's.</summary>
+		[TestMethod]
+		public void PatientsDiscountPlan_WhatALostTryTookOver_StaysTheirs() {
+			_kit.Lists.Serve(ApiOperations.SaveDiscountPlanSub,call => {
+				StoreSub(MakeSub(x => {
+					x.SubNote=(string)call.Body["SubNote"]!;
+					x.DateTerm=call.Body["DateTerm"]==null ? DateTime.MinValue : DateTime.Parse((string)call.Body["DateTerm"]!,System.Globalization.CultureInfo.InvariantCulture);
+				}));
+				JsonObject jsonObject=(JsonObject)_kit.Lists.Documents[PATH_SUB].DeepClone();
+				jsonObject.Remove("DiscountPlan");
+				jsonObject.Remove("PatientName");
+				return jsonObject;
+			});
+			StoreSub(MakeSub(x => x.DateTerm=new DateTime(2026,12,31)));
+			DiscountPlanSub discountPlanSub=MakeSub(x => x.SubNote="First.");
+			void Save() => DiscountPlanCalls.SaveSub(discountPlanSub,null,MakeSub(),"Plan.");
+			_kit.Lists.CountAnswersToLose=10;
+			Assert.ThrowsExactly<ApiUnavailableException>(Save);
+			_kit.Lists.CountAnswersToLose=0;
+			discountPlanSub.SubNote="Second.";
+			Save();
+			Assert.AreEqual("{\"DateEffective\":\"2026-01-01\",\"DateTerm\":\"2026-12-31\",\"DiscountPlanNum\":1,\"PatNum\":10,\"SubNote\":\"Second.\"}",InsuranceKit.Sorted(_kit.GetBody()));
+			Assert.AreEqual((new DateTime(2026,12,31),"Second."),(discountPlanSub.DateTerm,discountPlanSub.SubNote),"The module behind the window shows what is stored.");
+		}
+
+		///<summary>The API changes the plan that the patient has: a new one would write over what a colleague gave them since the window opened. The window's own, whose answer is lost, is no colleague's.</summary>
+		[TestMethod]
+		public void PatientsNewDiscountPlan_DoesNotReplaceAColleagues() {
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SaveDiscountPlanSub,InsuranceKit.ToJson(MakeSub()).ToJsonString());
+			DiscountPlanSub MakeNew() => MakeSub(x => { x.DiscountSubNum=0; x.IsNew=true; });
+			DiscountPlanSub discountPlanSub=MakeNew();
+			_kit.Lists.CountAnswersToLose=10;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => DiscountPlanCalls.SaveSub(discountPlanSub,null));
+			_kit.Lists.CountAnswersToLose=0;
+			_kit.Add(MakeSub(x => x.DiscountSubNum=0));//what that try stored
+			discountPlanSub.SubNote="Second.";
+			DiscountPlanCalls.SaveSub(discountPlanSub,null);
+			Assert.AreEqual("Second.",(string?)listBodies.Last()["SubNote"]);
+			listBodies.Clear();
+			StringAssert.Contains(InsuranceCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DiscountPlanCalls.SaveSub(MakeNew(),null))),"gave this patient a discount plan");
+			Assert.AreEqual(0,listBodies.Count);
+		}
 		#endregion Discount plans
 
 		#region Verification and the blue book
@@ -96,12 +228,18 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void BlueBook_ItsSettingsAndRulesInOrder_InOneRequest() {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SaveInsBlueBookRules,"{\"PlanCount\":6,\"Rules\":[]}");
+			JsonObject MakeBody(int ucrFeePercent,int allowedFeeMethod=0) => InsuranceListCalls.ToBody(new BlueBookSettings { UcrFeePercent=ucrFeePercent,AllowedFeeMethod=allowedFeeMethod },
+				new[] { new InsBlueBookRule { InsBlueBookRuleNum=1 },new InsBlueBookRule { InsBlueBookRuleNum=2 } });
 			long count=InsuranceListCalls.SaveBlueBook(new object(),new BlueBookSettings { AllowedFeeSchedsAutomate=AllowedFeeSchedsAutomate.LegacyBlueBook,UcrFeePercent=80,IsGenerating=true },
-				new[] { new InsBlueBookRule { InsBlueBookRuleNum=2,LimitValue=3,LimitType=InsBlueBookRuleLimitType.Years },new InsBlueBookRule { InsBlueBookRuleNum=1 } });
+				new[] { new InsBlueBookRule { InsBlueBookRuleNum=2,LimitValue=3,LimitType=InsBlueBookRuleLimitType.Years },new InsBlueBookRule { InsBlueBookRuleNum=1 } },MakeBody(100),() => MakeBody(100,allowedFeeMethod:2));
 			Assert.AreEqual(6,count);
 			JsonObject body=listBodies.Single();
 			CollectionAssert.AreEqual(new[] { 2L,1L },body["Rules"]!.AsArray().Select(x => (long)x!["InsBlueBookRuleNum"]!).ToList());
 			Assert.AreEqual(("LegacyBlueBook",80,true),((string?)body["AllowedFeeSchedsAutomate"],(int)body["InsBlueBookUcrFeePercent"]!,(bool)body["GenerateAllowedFeeScheds"]!));
+			Assert.AreEqual(2,(int)body["InsBlueBookAllowedFeeMethod"]!,"Somebody else's stays.");
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => InsuranceListCalls.SaveBlueBook(new object(),new BlueBookSettings { UcrFeePercent=80 },
+				new[] { new InsBlueBookRule { InsBlueBookRuleNum=1 },new InsBlueBookRule { InsBlueBookRuleNum=2 } },MakeBody(100),() => MakeBody(90)));
+			Assert.AreEqual("InsBlueBookUcrFeePercent",ex.Stored.Single().Key);
 		}
 		#endregion Verification and the blue book
 
@@ -133,8 +271,9 @@ namespace OpenPmsApi.Tests {
 			_kit.Rows.DictInUse[insFilingCode.InsFilingCodeNum]=new JsonArray(new JsonObject { ["kind"]="InsPlan",["num"]=5,["text"]="plan 5" });
 			Assert.AreEqual("Already in use by insplans.",Assert.Throws<ApplicationException>(() => InsFilingCodes.Delete(insFilingCode.InsFilingCodeNum)).Message);
 			InsFilingCodeSubtype insFilingCodeSubtype=_kit.Add(new InsFilingCodeSubtype { InsFilingCodeNum=insFilingCode.InsFilingCodeNum,Descript="Sub" });
+			InsFilingCodeSubtype insFilingCodeSubtypeOld=insFilingCodeSubtype.Clone();
 			insFilingCodeSubtype.Descript="Other";
-			InsFilingCodeSubtypes.Update(insFilingCodeSubtype);
+			InsFilingCodeSubtypes.Update(insFilingCodeSubtype,insFilingCodeSubtypeOld);
 			Assert.AreEqual("{\"Descript\":\"Other\"}",_kit.GetBody());
 			_kit.TakeRequests();
 			InsFilingCodeSubtypes.DeleteForInsFilingCode(insFilingCode.InsFilingCodeNum);//they go with their code

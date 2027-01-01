@@ -165,6 +165,51 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>As the one before, with an API that looks for what the old key has made and answers that it is not found, or of several adjustments with those that are left: staff read the same words, not "Not found". A new one that is not found has nothing of an earlier
+		///try: its patient or procedure is gone, and the API's words stay.</summary>
+		[TestMethod]
+		public void TheSameOne_ThatTheApiFindsNoMore_IsToldAsDeleted_AndSavedAtTheNextPress() {
+			FakeSetupListsApi.Refusal MakeNotFound() => ProceduresApiKit.Refused(404,"not_found","Not found");
+			ForEachKind((actionEnter,funcCount,text) => {
+				List<string> listPathsBefore=_kit.Api.Documents.Keys.ToList();
+				Lose(() => actionEnter(Never));
+				foreach(string path in _kit.Api.Documents.Keys.Except(listPathsBefore).ToList()) {
+					_kit.Api.Documents.Remove(path);
+				}
+				int countBefore=funcCount();
+				if(text.StartsWith("A save of 2 adjustments",StringComparison.Ordinal)) {
+					_kit.Api.AnswerNextKept=new JsonObject { ["Items"]=new JsonArray() };
+				}
+				else {
+					_kit.Api.RefusalNextKept=MakeNotFound();
+				}
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => actionEnter(Answer(EnteredAgain.ChoiceSame)));
+				Assert.AreEqual(MoneySaves.CodeDeletedSince,apiException.Code);
+				StringAssert.Contains(LedgerCalls.GetUserText(apiException),"it has been deleted since then. Nothing was saved now.");
+				Assert.AreEqual(countBefore,funcCount());
+				_kit.Api.RefusalNext=MakeNotFound();
+				Assert.AreEqual("not_found",Assert.ThrowsExactly<ApiException>(() => actionEnter(Never)).Code);
+				actionEnter(Never);
+				Assert.AreEqual(countBefore+1,funcCount());
+			});
+		}
+
+		///<summary>One of two adjustments was deleted since: the other one is there, so nothing is saved again, and staff read which one it is.</summary>
+		[TestMethod]
+		public void OneOfSeveralAdjustments_ThatWasDeletedSince_IsTold_AndTheOtherIsNotMadeTwice() {
+			void Enter(Func<ApiQuestion,string?>? funcAsk) => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,funcAsk);
+			List<string> listPathsBefore=_kit.Api.Documents.Keys.ToList();
+			Lose(() => Enter(Never));
+			List<string> listPaths=_kit.Api.Documents.Keys.Except(listPathsBefore).ToList();
+			Assert.AreEqual(2,listPaths.Count);
+			_kit.Api.Documents.Remove(listPaths[0]);
+			_kit.Api.AnswerNextKept=new JsonObject { ["Items"]=new JsonArray(_kit.Api.Documents[listPaths[1]].DeepClone()) };
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => Enter(Answer(EnteredAgain.ChoiceSame)));
+			Assert.AreEqual(MoneySaves.CodeChangedSince,apiException.Code);
+			StringAssert.Contains(LedgerCalls.GetUserText(apiException),"somebody has changed it since then. It is there. Nothing was saved now.");
+			Assert.AreEqual(1,CountOf("adjustments"));
+		}
+
 		///<summary>The first one is there, and somebody has changed its amount since: that is said, with what it says now, at every press, and no second one is made. Closing the window asks nothing then.</summary>
 		[TestMethod]
 		public void TheSameOne_ThatWasChangedSince_IsTold_AndNeverMadeAgain() {

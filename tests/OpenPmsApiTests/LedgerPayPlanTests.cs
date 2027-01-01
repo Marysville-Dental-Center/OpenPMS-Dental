@@ -96,6 +96,87 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests(WHOLE,WHOLE);
 		}
 
+		///<summary>The version is another one, and what is compared then has the overridden amounts too: the save wrote its own over a colleague's. Also when only the colleague changed one: the window's total and schedule are
+		///without it.</summary>
+		[TestMethod]
+		public void SaveDynamic_AnOverrideThatSomebodyElseChanged_IsNotWrittenOver() {
+			B.PayPlan payPlanOld=MakeDynamic(x => x.PayPlanNum=PLAN);
+			List<B.PayPlanLink> listLinks=new List<B.PayPlanLink> { MakeLink(921,41,100),MakeLink(922,42) };
+			_kit.StorePayPlan(payPlanOld,new List<B.PayPlanCharge>(),listLinks);
+			string eTagShown=FakeSetupListsApi.ETagOf(_kit.GetWhole("payplans",PLAN));
+			_kit.GetWhole("payplans",PLAN)["Links"]![0]!["AmountOverride"]=140;
+			PayPlanToSave Make(double amountOverride) {
+				B.PayPlan payPlan=payPlanOld.Copy();
+				payPlan.Note="Typed here";
+				return new PayPlanToSave(payPlan,payPlanOld) { ListLinks=new List<B.PayPlanLink> { MakeLink(921,41,amountOverride),MakeLink(922,42) },
+					DictOverridesRead=new Dictionary<long,double> { [921]=100,[922]=0 },FuncDescribe=x => x.FKey==41 ? "D2740-Crown" : "",ETagShown=eTagShown };
+			}
+			foreach(double amountOverride in new double[] { 150,100,0 }) {
+				ApiException apiException=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveDynamic(Make(amountOverride),_kit.Yes));
+				string text=LedgerCalls.GetUserText(apiException);
+				StringAssert.Contains(text,"payment plan was changed on another computer");
+				StringAssert.Contains(text,"- D2740-Crown, Amount Override: "+140m.ToString("n")+" now, "+((decimal)amountOverride).ToString("n")+" in this window");
+				_kit.AssertRequests("POST /payplans/SaveDynamic",WHOLE);
+			}
+			Assert.AreEqual("Terms",(string?)_kit.GetWhole("payplans",PLAN)["PayPlan"]!["Note"]);
+			//production taken off, which the save would bring back, and added, which it would take off
+			_kit.GetWhole("payplans",PLAN)["Links"]![0]!["AmountOverride"]=100;
+			JsonNode jsonNodeLink=_kit.GetWhole("payplans",PLAN)["Links"]![1]!;
+			_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().RemoveAt(1);
+			StringAssert.EndsWith(LedgerCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveDynamic(Make(100),_kit.Yes))),"- Production: taken off the plan");
+			_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().Add(jsonNodeLink);
+			_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().Add(ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlanLink>(),MakeLink(923,43)));
+			StringAssert.EndsWith(LedgerCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveDynamic(Make(100),_kit.Yes))),"- Production: added to the plan");
+			_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().RemoveAt(2);
+			//both typed the same: nothing is lost
+			_kit.GetWhole("payplans",PLAN)["Links"]![0]!["AmountOverride"]=140;
+			_kit.TakeRequests();
+			PayPlanSaves.SaveDynamic(Make(140),_kit.Yes);
+			_kit.AssertRequests("POST /payplans/SaveDynamic",WHOLE,"POST /payplans/SaveDynamic");
+			Assert.AreEqual(140,(double)_kit.GetWhole("payplans",PLAN)["Links"]![0]!["AmountOverride"]!);
+		}
+
+		///<summary>The window's own production, stored by its first save, was taken for a colleague's by the next one when the plan could not be read again in between: every Save was refused until the window was closed.</summary>
+		[TestMethod]
+		public void SaveDynamic_OfTheSameWindowAgain_KnowsTheProductionThatItHasStored() {
+			B.PayPlan payPlanOld=MakeDynamic(x => x.PayPlanNum=PLAN);
+			_kit.StorePayPlan(payPlanOld,new List<B.PayPlanCharge>(),new List<B.PayPlanLink> { MakeLink(921,41) });
+			List<B.PayPlanLink> listLinks=new List<B.PayPlanLink> { MakeLink(921,41),MakeLink(0,42,75),MakeLink(0,43) };
+			B.PayPlan payPlan=payPlanOld.Copy();
+			PayPlanSaves.SaveDynamic(new PayPlanToSave(payPlan,payPlanOld) { ListLinks=listLinks },_kit.Yes);
+			CollectionAssert.AreEqual(_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().Select(x => (long)x!["PayPlanLinkNum"]!).ToArray(),listLinks.Select(x => x.PayPlanLinkNum).ToArray());
+			Assert.AreEqual(921,listLinks[0].PayPlanLinkNum);
+			Assert.IsTrue(listLinks.All(x => x.PayPlanLinkNum!=0 && x.PayPlanNum==PLAN));
+			Assert.AreEqual(75,listLinks[1].AmountOverride);
+			_kit.TakeRequests();
+			payPlanOld=payPlan.Copy();
+			payPlan.Note="Typed after it";
+			PayPlanSaves.SaveDynamic(new PayPlanToSave(payPlan,payPlanOld) { ListLinks=listLinks },_kit.Yes);
+			_kit.AssertRequests(WHOLE,"POST /payplans/SaveDynamic");
+			Assert.HasCount(3,_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray(),"No production twice.");
+			//a colleague's is still told
+			_kit.GetWhole("payplans",PLAN)["Links"]!.AsArray().Add(ApiRowValues.ToJson(ApiRowTables.Get<B.PayPlanLink>(),MakeLink(929,44)));
+			payPlanOld=payPlan.Copy();
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveDynamic(new PayPlanToSave(payPlan,payPlanOld) { ListLinks=listLinks },_kit.Yes));
+		}
+
+		///<summary>The first save was done, and its answer is lost: the same save goes again as it was, and is not taken for a colleague's change.</summary>
+		[TestMethod]
+		public void SaveDynamic_AfterNoAnswer_IsSentAgain_BeforeAnythingIsCompared() {
+			B.PayPlan payPlanOld=MakeDynamic(x => x.PayPlanNum=PLAN);
+			_kit.StorePayPlan(payPlanOld,new List<B.PayPlanCharge>(),new List<B.PayPlanLink> { MakeLink(921,41,100) });
+			string eTagShown=FakeSetupListsApi.ETagOf(_kit.GetWhole("payplans",PLAN));
+			B.PayPlan payPlan=payPlanOld.Copy();
+			PayPlanToSave Make() => new PayPlanToSave(payPlan,payPlanOld) { ListLinks=new List<B.PayPlanLink> { MakeLink(921,41,150) },DictOverridesRead=new Dictionary<long,double> { [921]=100 },ETagShown=eTagShown };
+			_kit.Api.CountAnswersToLose=10;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => PayPlanSaves.SaveDynamic(Make(),_kit.Yes));
+			_kit.Api.CountAnswersToLose=0;
+			_kit.TakeRequests();
+			PayPlanSaves.SaveDynamic(Make(),_kit.Yes);
+			_kit.AssertRequests("POST /payplans/SaveDynamic");
+			Assert.AreEqual(150,(double)_kit.GetWhole("payplans",PLAN)["Links"]![0]!["AmountOverride"]!);
+		}
+
 		[TestMethod]
 		public void Close_IsPartOfTheSave() {
 			B.PayPlan payPlanOld=MakeDynamic(x => x.PayPlanNum=PLAN);
@@ -199,6 +280,31 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveStatic(new PayPlanToSave(payPlan,payPlan.Copy()) { ProvNum=2,ListCharges=listCharges,ListChargesOld=listCharges },
 				_kit.Yes));
 			_kit.AssertRequests(WHOLE);
+		}
+
+		///<summary>The save puts one provider and one clinic on every charge. Compared with the charges as they were read, which can differ from each other and from the window's boxes.</summary>
+		[TestMethod]
+		public void SaveStatic_AProviderOrClinicThatSomebodyElseChanged_IsNotWrittenOver() {
+			B.PayPlan payPlanOld=new B.PayPlan { PayPlanNum=PLAN,PatNum=5,Guarantor=6,PayPlanDate=new DateTime(2026,12,1),PayAmt=50,Note="",Signature="" };
+			List<B.PayPlanCharge> listCharges=new List<B.PayPlanCharge> { MakeCharge(931,new DateTime(2027,1,1),50,x => { x.LinkType=B.PayPlanLinkType.None; x.FKey=0; }),
+				MakeCharge(932,new DateTime(2027,2,1),50,x => { x.LinkType=B.PayPlanLinkType.None; x.FKey=0; x.ProvNum=4; }) };
+			foreach((string member,long number,string word) in new[] { ("ProvNum",7L,"- Provider"),("ClinicNum",8L,"- Clinic") }) {
+				_kit.StorePayPlan(payPlanOld,listCharges,new List<B.PayPlanLink>());
+				string eTagShown=FakeSetupListsApi.ETagOf(_kit.GetWhole("payplans",PLAN));
+				PayPlanToSave Make(long provNum,long clinicNum) => new PayPlanToSave(payPlanOld.Copy(),payPlanOld) { ProvNum=provNum,ClinicNum=clinicNum,ListCharges=listCharges,ListChargesOld=listCharges,ETagShown=eTagShown };
+				foreach(B.PayPlanCharge payPlanCharge in listCharges) {
+					_kit.GetWhole("payplans",PLAN)["Charges"]!.AsArray().Single(x => payPlanCharge.PayPlanChargeNum==(long)x!["PayPlanChargeNum"]!)![member]=number;
+				}
+				_kit.TakeRequests();
+				ApiException apiException=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PayPlanSaves.SaveStatic(Make(2,3),_kit.Yes),member);
+				StringAssert.EndsWith(LedgerCalls.GetUserText(apiException),word,member);
+				_kit.AssertRequests("POST /payplans/SaveStatic",WHOLE);
+				PayPlanSaves.SaveStatic(Make(member=="ProvNum" ? 7 : 2,member=="ClinicNum" ? 8 : 3),_kit.Yes);//the same here: nothing is lost
+				_kit.AssertRequests("POST /payplans/SaveStatic",WHOLE,"POST /payplans/SaveStatic");
+			}
+			//something else of the plan's version is another, the charges as they were read
+			_kit.StorePayPlan(payPlanOld,listCharges,new List<B.PayPlanLink>());
+			PayPlanSaves.SaveStatic(new PayPlanToSave(payPlanOld.Copy(),payPlanOld) { ProvNum=2,ClinicNum=3,ListCharges=listCharges,ListChargesOld=listCharges,ETagShown="\"0000000000000000\"" },_kit.Yes);
 		}
 		#endregion Insurance plan and older patient plan
 

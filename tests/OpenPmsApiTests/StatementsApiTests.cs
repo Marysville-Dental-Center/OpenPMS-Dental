@@ -323,6 +323,33 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Fake.DictEbills.Count);
 		}
 
+		///<summary>LOST-CHANGES: two people with Electronic Billing open. The accounts are saved one after the other, so what was saved before a refusal is not saved again.</summary>
+		[TestMethod]
+		public void Ebills_WhatSomebodyElseChanged_Stays_OrIsSaidWithItsClinic_AndNothingIsAddedTwice() {
+			B.Ebill NewEbill(long clinicNum,string account) => new B.Ebill { ClinicNum=clinicNum,ClientAcctNumber=account,PracticeAddress=B.EbillAddress.PracticePhysical,RemitAddress=B.EbillAddress.PracticeBilling };
+			List<B.Ebill> listOld=new List<B.Ebill>();
+			List<B.Ebill> listNew=new List<B.Ebill> { NewEbill(0,"ACCT-1"),NewEbill(3,"ACCT-3") };
+			Assert.IsTrue(B.Ebills.Sync(listNew,listOld));
+			Assert.IsFalse(B.Ebills.Sync(listNew,listOld),"Save again has nothing to do.");
+			Assert.AreEqual(2,Fake.DictEbills.Count);
+			Ebill ebillStored=Fake.DictEbills[listNew[1].EbillNum];
+			ebillStored.RemitAddress="ClinicBilling";
+			listNew[1].ClientAcctNumber="ACCT-33";
+			Assert.IsTrue(B.Ebills.Sync(listNew,listOld));
+			Assert.AreEqual(("ACCT-33","ClinicBilling"),(ebillStored.ClientAcctNumber,ebillStored.RemitAddress),"Theirs stays.");
+			//Both change the same, and a clinic is added in the same Save.
+			ebillStored.ClientAcctNumber="ACCT-9";
+			listNew[1].ClientAcctNumber="ACCT-34";
+			listNew.Insert(0,NewEbill(4,"ACCT-4"));
+			OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException ex=Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException>(() => B.Ebills.Sync(listNew,listOld));
+			Assert.AreEqual("ClinicNum=3,ClientAcctNumber=ACCT-9",string.Join(",",ex.Stored.Select(x => x.Key+"="+x.Value)));
+			Assert.AreEqual("ACCT-9",ebillStored.ClientAcctNumber);
+			ex.Accept();
+			Assert.IsTrue(B.Ebills.Sync(listNew,listOld));
+			Assert.AreEqual("ACCT-34",ebillStored.ClientAcctNumber);
+			Assert.AreEqual(3,Fake.DictEbills.Count,"The new clinic's account is there once.");
+		}
+
 		///<summary>A kept sign-in could not be taken away: blank boxes keep it.</summary>
 		[TestMethod]
 		public void Ebill_SignIn_IsTypedKeptAndRemoved() {
@@ -359,8 +386,9 @@ namespace OpenPmsApi.Tests {
 				EmailSubject="",EmailBody="",ClinicNum=0 };
 			long dunningNum=B.Dunnings.Insert(dunning);
 			Assert.AreEqual(dunningNum,dunning.DunningNum);
+			B.Dunning dunningOld=dunning.Copy();
 			dunning.DunMessage="Please pay soon.";
-			B.Dunnings.Update(dunning);
+			B.Dunnings.Update(dunning,dunningOld);
 			Assert.AreEqual("Please pay soon.",Fake.DictDunnings[dunningNum].DunMessage);
 			B.Dunnings.Delete(dunning);
 			Assert.AreEqual(0,Fake.DictDunnings.Count);

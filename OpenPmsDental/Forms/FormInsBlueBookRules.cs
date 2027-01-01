@@ -6,6 +6,8 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 
@@ -13,6 +15,8 @@ namespace OpenPmsDental {
 	public partial class FormInsBlueBookRules:FormODBase {
 		///<summary>Stores the original state of all rules from the insbluebookrule table when we firts get them from the db.</summary>
 		private List<InsBlueBookRule> _listInsBlueBookRules;
+		///<summary>The settings and the rules as the window opened, for its save through the OpenPMS API.</summary>
+		private JsonObject _bodyShown;
 
 		public FormInsBlueBookRules() {
 			InitializeComponent();
@@ -26,6 +30,7 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			_bodyShown=InsuranceListCalls.ToBody(InsuranceListCalls.GetBlueBookSettings(),_listInsBlueBookRules);
 			//UCR Fee %
 			textUcrFeePercent.Text=PrefC.GetInt(PrefName.InsBlueBookUcrFeePercent).ToString();
 			//Check boxes
@@ -190,7 +195,8 @@ namespace OpenPmsDental {
 			}
 			long countPlans=0;
 			Cursor=Cursors.WaitCursor;
-			bool isSaved=InsuranceL.TrySave(() => countPlans=InsuranceListCalls.SaveBlueBook(this,blueBookSettings,listInsBlueBookRules));
+			bool isSaved=InsuranceL.TrySave(() => ChangedElsewhereL.Save(this,
+				() => countPlans=InsuranceListCalls.SaveBlueBook(this,blueBookSettings,listInsBlueBookRules,_bodyShown,InsuranceListCalls.ReadBlueBook),GetTextOfStored));
 			Cursor=Cursors.Default;
 			if(!isSaved) {
 				return false;
@@ -200,6 +206,21 @@ namespace OpenPmsDental {
 			}
 			DataValid.SetInvalidNoSignal(InvalidType.Prefs,InvalidType.FeeScheds);
 			return true;
+		}
+
+		///<summary>What somebody else has stored, in this window's words.</summary>
+		private static string GetTextOfStored(string name,JsonNode value) {
+			switch(name) {
+				case nameof(SaveInsBlueBookRulesRequest.InsBlueBookUcrFeePercent):
+					return value.ToJsonString();
+				case nameof(SaveInsBlueBookRulesRequest.AllowedFeeSchedsAutomate):
+					return ((AllowedFeeSchedsAutomate)Enum.Parse(typeof(AllowedFeeSchedsAutomate),(string)value)).GetDescription();
+				case nameof(SaveInsBlueBookRulesRequest.InsBlueBookAllowedFeeMethod):
+					return ((InsBlueBookAllowedFeeMethod)(int)value).GetDescription();
+				case nameof(SaveInsBlueBookRulesRequest.InsBlueBookAnonShareEnable):
+					return Lans.g("ChangedElsewhere",(string)value==InsBlueBookAnonShareEnable.On.ToString() ? "Yes" : "No");
+			}
+			return null;
 		}
 
 		private bool AskGenerate() {

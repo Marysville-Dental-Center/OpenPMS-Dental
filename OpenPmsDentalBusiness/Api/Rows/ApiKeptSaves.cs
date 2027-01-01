@@ -18,15 +18,19 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public string Confirm { get; }
 		///<summary>A payment on a claim, whose answer names no row: the numbers of the claim's rows before its first try, so that only a row with another number can be it. Null: not known.</summary>
 		public IReadOnlyCollection<long>? NumsBefore { get; internal set; }
+		///<summary>It is stored, and the change that its window had made since was on its way when no answer came: the change is saved once more, also when the window has the first content again.</summary>
+		internal bool IsChangeOnItsWay { get; set; }
 		///<summary>For something new that staff enter: how the same is known when it is entered again; null for any other save.</summary>
 		public ApiKeptEntry? Entry { get; }
+		///<summary>Who signs with it, when it is not the signed-in user: they are no part of the body. Only they can send it again.</summary>
+		internal string Signers { get; set; }="";
 
-		///<summary>idempotencyKey: null for a save not sent before.</summary>
-		public ApiKeptSave(string signature,string eTag,JsonObject body,string? idempotencyKey=null,string confirm="",ApiKeptEntry? entry=null) {
+		///<summary>idempotencyKey: null for a save not sent before. isAsTyped: the texts go as they are, an emoji too (ApiTexts.Clean).</summary>
+		public ApiKeptSave(string signature,string eTag,JsonObject body,string? idempotencyKey=null,string confirm="",ApiKeptEntry? entry=null,bool isAsTyped=false) {
 			IdempotencyKey=idempotencyKey??Guid.NewGuid().ToString("N");
 			Signature=signature;
 			ETag=eTag;
-			Body=ApiTexts.Clean(body);
+			Body=isAsTyped ? (JsonObject)body.DeepClone() : ApiTexts.Clean(body);
 			Confirm=confirm;
 			Entry=entry;
 		}
@@ -45,20 +49,29 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>What each of them is of; several for a save that makes several.</summary>
 		public IReadOnlyList<decimal> Amounts { get; }
 		///<summary>For staff, "A payment of 100.00 for this patient"; without a name, for it is in the window. Never logged.</summary>
-		public string Text { get; }
+		public string Text => _funcText==null ? _text : _funcText();
+		private readonly string _text;
+		private readonly Func<string>? _funcText;
 		public ApiOperation Operation { get; }
 		///<summary>Staff are asked before this one is saved. Not when it is surely one of its own (a card was run for it).</summary>
 		public bool IsAsked { get; }
 		///<summary>The numbers of those that were there before it, where a new one is told from them by that; empty otherwise.</summary>
 		public IReadOnlyList<long> ListNumsBefore { get; }
+		///<summary>What to do when staff aren't sure; "": look at the account.</summary>
+		public string TextUnsure { get; }
 
-		public ApiKeptEntry(string key,IReadOnlyList<decimal> amounts,string text,ApiOperation operation,bool isAsked=true,IReadOnlyList<long>? listNumsBefore=null) {
+		///<summary>funcText: makes Text once staff are asked, which is hardly ever, so that a save needs nothing for it.</summary>
+		public ApiKeptEntry(string key,IReadOnlyList<decimal> amounts,string text,ApiOperation operation,bool isAsked=true,IReadOnlyList<long>? listNumsBefore=null,string textUnsure="",
+			Func<string>? funcText=null)
+		{
 			Key=key;
 			Amounts=amounts;
-			Text=text;
+			_text=text;
+			_funcText=funcText;
 			Operation=operation;
 			IsAsked=isAsked;
 			ListNumsBefore=listNumsBefore??Array.Empty<long>();
+			TextUnsure=textUnsure;
 		}
 
 		///<summary>One of the same amount; for several against one, when one of them has it.</summary>
@@ -212,6 +225,38 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 		}
 
+		///<summary>A save that the API only asked something about did nothing: what was the last one before it is so again.</summary>
+		private void RestoreLast((ApiKeptSave? apiKeptSave,DateTimeOffset dateTime) last) {
+			lock(_lock) {
+				if(_apiKeptSaveLast==null) {//else another save got no answer meanwhile
+					(_apiKeptSaveLast,_dateTimeLast)=last;
+				}
+			}
+		}
+
+		///<summary>Whether the operation takes something away. Afterwards the same content as that of the last save is meant anew: what that one made may be what was taken away (EndLast).</summary>
+		internal static bool IsTakingAway(ApiOperation apiOperation) {
+			if(apiOperation==ApiOperations.CancelReportRun) {//the program sends it by itself, and it takes away nothing that is stored
+				return false;
+			}
+			return apiOperation.Method=="DELETE" || apiOperation.OperationId.StartsWith("delete",StringComparison.Ordinal) || apiOperation.OperationId.StartsWith("cancel",StringComparison.Ordinal);
+		}
+
+		internal void EndLast() {
+			SetLast(null);
+		}
+
+		///<summary>What the last save made could not be looked up, so the same content, pressed again, still goes with its key.</summary>
+		internal void KeepAsLast(ApiKeptSave apiKeptSave) {
+			SetLast(apiKeptSave);
+		}
+
+		private (ApiKeptSave? apiKeptSave,DateTimeOffset dateTime) GetLast() {
+			lock(_lock) {
+				return (_apiKeptSaveLast,_dateTimeLast);
+			}
+		}
+
 		public ApiKeptSave? Get(object saved) {
 			return _conditionalWeakTable.TryGetValue(saved,out ApiKeptSave? apiKeptSave) ? apiKeptSave : null;
 		}
@@ -252,6 +297,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 		}
 
+		private static bool IsOtherContent(ApiKeptSave apiKeptSave,ApiCall apiCall) {
+			return apiCall.Body!=null && (apiCall.Body as JsonObject??Procs.ProcedureCalls.ToBody(apiCall.Body)).ToJsonString()!=apiKeptSave.Body.ToJsonString();
+		}
+
 		private static string GetContent(ApiCall apiCall) {
 			byte[] arrayBody=apiCall.Body==null ? Array.Empty<byte>() : ApiTransport.SerializeBody(apiCall);
 			return apiCall.IfMatch+" "+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(arrayBody));
@@ -270,6 +319,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public static ApiResponse<T> Send<T>(ApiSession apiSession,object saved,ApiKeptSave apiKeptSave,ApiCall apiCall) where T:class {
 			string content=GetContent(apiCall);
 			bool isMaybeDone=apiCall.Operation.TakesIdempotencyKey && apiSession.KeptSaves.Begin(saved,apiKeptSave,content);
+			(ApiKeptSave? apiKeptSave,DateTimeOffset dateTime) last=apiSession.KeptSaves.GetLast();
 			if(!apiCall.IsBackground) {
 				apiSession.KeptSaves.SetLast(null);
 			}
@@ -277,6 +327,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				return apiSession.Send<T>(apiCall);
 			}
 			apiCall.IdempotencyKey=apiKeptSave.IdempotencyKey;
+			ApiKeptSave? apiKeptSaveBefore=apiSession.KeptSaves.Get(saved);
 			apiSession.KeptSaves.Keep(saved,apiKeptSave);
 			try {
 				return apiSession.Send<T>(apiCall);
@@ -284,7 +335,15 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			catch(ApiException ex) when(ex.Status>=400 && ex.Status<500 && ex.Status!=401 && ex.Status!=408 && ex.Status!=429 && ex.Code!="idempotency_in_progress"
 				&& !ex.IsRecordBusy)
 			{
-				apiSession.KeptSaves.Forget(saved);
+				if(ex.Code=="idempotency_mismatch" && apiKeptSaveBefore?.IdempotencyKey==apiKeptSave.IdempotencyKey && IsOtherContent(apiKeptSaveBefore,apiCall)) {
+					apiSession.KeptSaves.Keep(saved,apiKeptSaveBefore);//something new, changed since it was stored: the first one is there, and no further press of this window may make a second one
+				}
+				else {
+					apiSession.KeptSaves.Forget(saved);
+				}
+				if(ex.Question!=null && !apiCall.IsBackground) {
+					apiSession.KeptSaves.RestoreLast(last);
+				}
 				if(ex.Code=="idempotency_mismatch") {
 					throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,"This was saved before, but the OpenPMS API's answer did not arrive, and it was "
 						+"changed since. Close the window and open it again to see what was saved.",null,ex);

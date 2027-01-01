@@ -14,6 +14,8 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
 using OpenPmsDentalBusiness.Api.Ledger;
 using PdfSharp.Drawing;
 
@@ -42,11 +44,15 @@ namespace OpenPmsDental {
 		private List<Point> _listPoints;
 		///<summary>When user clicks on text, this list of rectangles is created, on for each char, so that we can hit test where they clicked.  It's class level so that we can draw the rectangles during debugging.</summary>
 		private List<RectangleF> _listRectangleFsChars=new List<RectangleF>();
+		///<summary>Once for the window, which reads its pictures again after each save.</summary>
+		private bool _isUnreadPictureSaid;
+		///<summary>The picture fields that the OpenPMS API did not give.</summary>
+		private readonly HashSet<SheetField> _hashSetFieldsUnread=new HashSet<SheetField>();
 		private List<SignatureBoxWrapper> _listSignatureBoxWrappers=new List<SignatureBoxWrapper>();
 		private List<RichTextBox> _listRichTextBoxesSignatures=new List<RichTextBox>();
 		///<summary>Signature boxes whose signer was changed with Change User, and whether domain credentials were used. The signer is the box's UserSig.</summary>
 		private Dictionary<SignatureBoxWrapper,bool> _dictSigBoxDomainAuth=new Dictionary<SignatureBoxWrapper,bool>();
-		///<summary>Change User buttons and signer captions: the control, its signature box's field, and its X offset from the field in sheet pixels.</summary>
+		///<summary>Change User buttons, signer captions and the notes about a picture that is not shown: the control, its signature box's field, and its X offset from the field in sheet pixels.</summary>
 		private List<Tuple<Control,SheetField,int>> _listChangeUserControls=new List<Tuple<Control,SheetField,int>>();
 		///<summary>Only used here to draw the dashed margin lines.</summary>
 		private Margins _marginsPrint=new Margins(0,0,40,60);
@@ -580,6 +586,7 @@ namespace OpenPmsDental {
 				}
 				butSave.Visible=true;
 			}
+			_isUnlockPressed=true;
 			panelMain.Enabled=true;
 			butUnlock.Visible=false;
 		}
@@ -715,6 +722,11 @@ namespace OpenPmsDental {
 			}
 			LoadDateSubmitted();//Open Dental 25.4 sheet.DateTimeSubmitted, see FormSheetFillEdit.Submitted.cs
 			LoadImages();
+			if(IsInTerminal && _hashSetFieldsUnread.Count>0) {//a patient does not sign a form of which a picture was not read; the kiosk's list stays behind it
+				DialogResult=DialogResult.Cancel;//first: the window may be closed while the message is open
+				SetupListsL.Tell(Lan.g(this,"This form can't be shown right now. Please tell the front desk."));
+				return;
+			}
 			//We need to double check any sheet Input, Output, and Static Text fields for growth behavior. If this sheet was sent over as a webform, the height for a specific field may have been adjusted to conform to a web or mobile web view. If the height was adjusted, we need to re-measure and adjust these fields once they are retreived in OD.
 			for(int i=0;i<SheetCur.SheetFields.Count;i++) {
 				if(!SheetCur.SheetFields[i].FieldType.In(SheetFieldType.InputField,SheetFieldType.OutputText,SheetFieldType.StaticText)) {
@@ -858,10 +870,15 @@ namespace OpenPmsDental {
 			sheetField.BitmapLoaded=null;
 			if(formSheetFieldEditPatImage.SheetFieldCur is null){
 				SheetCur.SheetFields.Remove(sheetField);
+				_hashSetFieldsUnread.Remove(sheetField);
 			}
 			else{
 				SheetFields.CopyPatImage(sheetFieldEdited,sheetField);
-				LoadImageOnePat(sheetField);
+				bool isAway=false;
+				ReadPicture(sheetField,ref isAway);
+				if(_hashSetFieldsUnread.Contains(sheetField)) {
+					SetupListsL.Tell(Lan.g(this,"A picture of this form could not be read."));
+				}
 			}
 			//Refresh panel view because PatImage location might have changed to be off the screen.
 			LayoutFields();
@@ -1039,6 +1056,9 @@ namespace OpenPmsDental {
 					continue;
 				}
 				if(SheetCur.SheetFields[i].BitmapLoaded is null){
+					if(_hashSetFieldsUnread.Contains(SheetCur.SheetFields[i])) {
+						DrawUnreadPicture(g,SheetCur.SheetFields[i],Lan.g(this,"This picture could not be read."));
+					}
 					continue;
 				}
 				g.DrawImage(SheetCur.SheetFields[i].BitmapLoaded,SheetCur.SheetFields[i].XPos,SheetCur.SheetFields[i].YPos,SheetCur.SheetFields[i].Width,SheetCur.SheetFields[i].Height);
@@ -1049,13 +1069,14 @@ namespace OpenPmsDental {
 					continue;
 				}
 				if(SheetCur.SheetFields[i].BitmapLoaded==null){
-					g.DrawRectangle(Pens.Black,SheetCur.SheetFields[i].XPos,SheetCur.SheetFields[i].YPos,SheetCur.SheetFields[i].Width,SheetCur.SheetFields[i].Height);
-					if(IsInTerminal) {
-						continue;
+					string text="";
+					if(!IsInTerminal) {
+						text=SheetCur.SheetFields[i].FieldValue=="" ? "Double click to add an image" : Lan.g(this,"This picture could not be read.");
+						if(SheetCur.SheetFields[i].FieldValue!="" && !IsLocked()) {
+							text+=" "+Lan.g(this,"Double click to choose another.");
+						}
 					}
-					using Font font=new Font(FontFamily.GenericSansSerif,LayoutManager.UnscaleMS(8.25f));
-					float y=SheetCur.SheetFields[i].YPos+SheetCur.SheetFields[i].Height/2;
-					g.DrawString("Double click to add an image",font,Brushes.Black,SheetCur.SheetFields[i].XPos,y);
+					DrawUnreadPicture(g,SheetCur.SheetFields[i],text);
 					continue;
 				}
 				Size sizeField=new Size(SheetCur.SheetFields[i].Width,SheetCur.SheetFields[i].Height);
@@ -1872,6 +1893,7 @@ namespace OpenPmsDental {
 				}
 				_listSignatureBoxWrappers.Add(signatureBoxWrapper);
 				AddChangeUserButton(signatureBoxWrapper,SheetCur.SheetFields[i]);
+				AddUnreadPictureNote(SheetCur.SheetFields[i]);
 			}
 			return strErr;
 		}
@@ -2023,21 +2045,87 @@ namespace OpenPmsDental {
 			sheetField.BitmapLoaded=ImageHelper.GetBitmapOfDocumentFromDb(docNum,isForScreen:true);
 		}
 		
-		///<summary>Just during load.</summary>
+		///<summary>As the window opens, and after a save. A picture that the OpenPMS API does not give is left out, and said once. Without this the rest of Load did not run, with the signature boxes and the lock of a
+		///signed sheet. The fields stay as they are.</summary>
 		private void LoadImages() {
-			SheetPictures.Load(SheetCur);
-			for(int i=0;i<SheetCur.SheetFields.Count();i++) {
-				if(!SheetCur.SheetFields[i].FieldType.In(SheetFieldType.Image)){
-					continue;
-				}
-				LoadImageOne(SheetCur.SheetFields[i]);
+			_hashSetFieldsUnread.Clear();
+			bool isAway=false;
+			try {
+				SheetPictures.Load(SheetCur);//all at once; one that is missing then is asked for by itself below
 			}
-			for(int i=0;i<SheetCur.SheetFields.Count();i++) {
-				if(!SheetCur.SheetFields[i].FieldType.In(SheetFieldType.PatImage)){
-					continue;
-				}
-				LoadImageOnePat(SheetCur.SheetFields[i]);
+			catch(ApiException ex) {
+				ApiLog.Write("Fill Sheet: the practice's pictures were not read: "+ex.ToLogLine());
+				isAway=IsNoAnswer(ex);
 			}
+			List<SheetField> listSheetFields=SheetCur.SheetFields.FindAll(x => x.FieldType==SheetFieldType.Image).Concat(SheetCur.SheetFields.FindAll(x => x.FieldType==SheetFieldType.PatImage)).ToList();
+			for(int i=0;i<listSheetFields.Count;i++) {
+				ReadPicture(listSheetFields[i],ref isAway);
+			}
+			if(_hashSetFieldsUnread.Count==0 || IsInTerminal || _isUnreadPictureSaid) {
+				return;
+			}
+			_isUnreadPictureSaid=true;
+			SetupListsL.Tell(Lan.g(this,"A picture of this form could not be read."));
+		}
+
+		///<summary>isAway: there was no answer at all. The pictures after it are not asked for: each could wait as long again.</summary>
+		private void ReadPicture(SheetField sheetField,ref bool isAway) {
+			bool isPatImage=sheetField.FieldType==SheetFieldType.PatImage;
+			bool isAsked=sheetField.BitmapLoaded==null && (isPatImage ? sheetField.FieldValue!="" : sheetField.FieldName!=SheetPictures.PatientInfo);
+			_hashSetFieldsUnread.Remove(sheetField);
+			if(isAway && isAsked) {
+				_hashSetFieldsUnread.Add(sheetField);
+				return;
+			}
+			try {
+				if(isPatImage) {
+					LoadImageOnePat(sheetField);
+				}
+				else {
+					LoadImageOne(sheetField);
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Fill Sheet: a picture was not read: "+ex.ToLogLine());
+				_hashSetFieldsUnread.Add(sheetField);
+				isAway=IsNoAnswer(ex);
+			}
+		}
+
+		private static bool IsNoAnswer(ApiException apiException) {
+			return apiException.Status==0 || apiException.Status==401;
+		}
+
+		///<summary>The frame of a picture that is not there, with its text.</summary>
+		private void DrawUnreadPicture(Graphics g,SheetField sheetField,string text) {
+			g.DrawRectangle(Pens.Black,sheetField.XPos,sheetField.YPos,sheetField.Width,sheetField.Height);
+			using Font font=new Font(FontFamily.GenericSansSerif,LayoutManager.UnscaleMS(8.25f));
+			g.DrawString(text,font,Brushes.Black,sheetField.XPos,sheetField.YPos+sheetField.Height/2);
+		}
+
+		///<summary>Beside each signature box, for whoever signs.</summary>
+		private void AddUnreadPictureNote(SheetField sheetField) {
+			if(_hashSetFieldsUnread.Count==0) {
+				return;
+			}
+			const int WIDTH=150;
+			int widthPage=SheetCur.IsLandscape ? SheetCur.Height : SheetCur.Width;
+			int offset=0;//a box as wide as the page: under it
+			if(sheetField.XPos+sheetField.Width+5+WIDTH<=widthPage) {
+				offset=sheetField.Width+5;
+			}
+			else if(sheetField.XPos>=WIDTH+5) {
+				offset=-WIDTH-5;
+			}
+			Label labelUnread=new Label();
+			labelUnread.Text=Lan.g(this,"A picture of this form is not shown.");
+			labelUnread.ForeColor=UiTheme.Danger;
+			labelUnread.BackColor=Color.Transparent;
+			labelUnread.Size=new Size(LayoutManager.Scale(WIDTH),LayoutManager.Scale(30));
+			labelUnread.Location=new Point(LayoutManager.Scale(sheetField.XPos+offset),LayoutManager.Scale(sheetField.YPos+sheetField.Height+1));
+			LayoutManager.Add(labelUnread,panelMain);
+			_listChangeUserControls.Add(Tuple.Create((Control)labelUnread,sheetField,offset));
+			labelUnread.BringToFront();
 		}
 
 		///<summary>This is called after automatic growth to move a few controls to their new locations.  But most of the fields are just quickly drawn and they have no controls.</summary>
@@ -2703,19 +2791,24 @@ namespace OpenPmsDental {
 					}
 				}
 				string filePathAndName=PrefC.GetRandomTempFile(".pdf");
-				SheetPrinting.CreatePdf(SheetCur,filePathAndName,null);
 				//create doc--------------------------------------------------------------------------------------
 				OpenPmsDentalBusiness.Document document=null;
-				try {
+				bool isPdfMade=false;
+				DateTime dateTimeCreated=DateTime.Now;
+				bool isCopied=ImageCopyL.TrySave(Lan.g(this,"The payment plan is saved with its signature, but its signed copy in the Imaging module is not."),() => {
+					if(!isPdfMade) {
+						SheetPrinting.CreatePdf(SheetCur,filePathAndName,null);
+						isPdfMade=true;
+					}
 					if(ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: a document of this type and date, with its number in its description
-						ImageStore.ImportArchive(filePathAndName,category,Patients.GetPat(payPlan.PatNum),docNum => "PPArchive"+docNum+"_"+DateTime.Now.ToShortDateString(),documentOrigin:DocumentOrigin.PayPlan);
+						ImageStore.ImportArchive(filePathAndName,category,Patients.GetPat(payPlan.PatNum),docNum => "PPArchive"+docNum+"_"+dateTimeCreated.ToShortDateString(),
+							documentOrigin:DocumentOrigin.PayPlan,dateTimeCreated:dateTimeCreated);
 					}
 					else {
 						document=ImageStore.Import(filePathAndName,category,Patients.GetPat(payPlan.PatNum),documentOrigin:DocumentOrigin.PayPlan);
 					}
-				}
-				catch {
-					MsgBox.Show(this,"Error saving document.");
+				});
+				if(!isCopied) {
 					return true;
 				}
 				if(document!=null) {
@@ -2733,16 +2826,36 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		///<summary>Save the document as PDF in every non-hidden image category with the supplied usage.  genericFileName should typically relate to the SheetType.</summary>
+		///<summary>Save the document as PDF in every non-hidden image category with the supplied usage.  genericFileName should typically relate to the SheetType. The sheet is saved already: when a copy fails, the
+		///user is told so and can have it made again. False: it is not there. In a kiosk it throws, since the patient is at the screen (IsAutoSaveCopyDue).</summary>
 		private bool SaveAsDocument(char charUsage,string genericFileName="") {
+			string tempFile="";
+			DateTime dateTimeCreated=DateTime.Now;
+			HashSet<long> hashSetDefNumsSaved=new HashSet<long>();
+			void SaveAll() {
+				SaveDocumentCopies(charUsage,genericFileName,ref tempFile,dateTimeCreated,hashSetDefNumsSaved);
+			}
+			if(IsInTerminal) {
+				SaveAll();
+				return true;
+			}
+			return ImageCopyL.TrySave(Lan.g(this,"The sheet is saved, but its copy in the Imaging module is not."),SaveAll);
+		}
+
+		///<summary>tempFile: the PDF, made by the first try. hashSetDefNumsSaved: the categories that have their copy.</summary>
+		private void SaveDocumentCopies(char charUsage,string genericFileName,ref string tempFile,DateTime dateTimeCreated,HashSet<long> hashSetDefNumsSaved) {
 			//Get all ImageCat defs for our usage that are not hidden.
 			List<Def> listDefsImageCat=Defs.GetDefsForCategory(DefCat.ImageCats,true).Where(x => x.ItemValue.Contains(charUsage.ToString())).ToList();
 			if(listDefsImageCat.IsNullOrEmpty()) {
-				return true;
+				return;
 			}
 			Patient patient=GetPatientOfSheet();
-			string tempFile=PrefC.GetRandomTempFile(".pdf");
-			SheetPrinting.CreatePdf(SheetCur,tempFile,StatementCur);
+			if(tempFile=="") {
+				string tempFileNew=PrefC.GetRandomTempFile(".pdf");
+				SheetPrinting.CreatePdf(SheetCur,tempFileNew,StatementCur);
+				tempFile=tempFileNew;
+			}
+			string pathPdf=tempFile;
 			//Check for an explicit image category to potentially override the autosave category.
 			SheetDef sheetDef=SheetDefs.GetSheetDef(SheetCur.SheetDefNum, hasExceptions:false);//this is wrong
 			if(charUsage=='U' && sheetDef!=null && sheetDef.AutoCheckSaveImageDocCategory!=0 && !Defs.GetHidden(DefCat.ImageCats,sheetDef.AutoCheckSaveImageDocCategory)) {
@@ -2754,26 +2867,30 @@ namespace OpenPmsDental {
 			//But maybe someone is already using multiple for some reason, so we won't fix it.
 			for(int i=0;i<listDefsImageCat.Count;i++) {//usually only one, but do allow them to be saved once per image category.
 				long defNumCategory=listDefsImageCat[i].DefNum;
+				if(hashSetDefNumsSaved.Contains(defNumCategory)) {
+					continue;
+				}
 				if(CloudStorage.IsCloudStorage) {
 					//Upload file to patient's AtoZ folder
 					UI.ProgressWin progressWin=new UI.ProgressWin();
 					progressWin.StartingMessage="Uploading...";
-					progressWin.ActionMain=() => ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet);
+					progressWin.ActionMain=() => ImageStore.ImportArchive(pathPdf,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet,dateTimeCreated:dateTimeCreated);
 					progressWin.ShowDialog();
 					if(progressWin.IsCancelled){
 						break;
 					}
+					hashSetDefNumsSaved.Add(defNumCategory);
 					continue;
 				}
-				ImageStore.ImportArchive(tempFile,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet);
+				ImageStore.ImportArchive(pathPdf,defNumCategory,patient,docNum => genericFileName+docNum,documentOrigin:DocumentOrigin.Sheet,dateTimeCreated:dateTimeCreated);
+				hashSetDefNumsSaved.Add(defNumCategory);
 			}
 			try {
-				File.Delete(tempFile); //cleanup the temp file.
+				File.Delete(pathPdf); //cleanup the temp file.
 			}
 			catch(Exception e) {
 				e.DoNothing();
 			}
-			return true;
 		}
 
 		///<summary>Deletes the current sheet and handles closing the form. Prompts the user to confirm if the sheet is currently being used by a kiosk.</summary>

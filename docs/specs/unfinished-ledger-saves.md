@@ -1,6 +1,6 @@
 # Ledger saves that were never finished: where staff find them, and what they answer
 
-Status (2026-12-24): built, and shown once the ledger is saved through the OpenPMS API: the question in the window that saves ([below](#in-the-window-that-saves)), and the one place for the others, under To settle in Card Transactions.
+Status: built (2026-12-24), in version 1.0: the question in the window that saves ([below](#in-the-window-that-saves)), and the one place for the others, under To settle in Card Transactions.
 The owner approved it as drawn, and the window keeps its name ("Yes to all", 2026-12-24). Part of [the ledger's move to the OpenPMS API](api-ledger.md) ([port note](../port-notes/MA-ROUTE-LEDGER.md)). For staff:
 [Settle a card transaction that nobody knows](../how-to/settle-a-card-transaction.md). The two pictures here are the design's drawings.
 
@@ -125,7 +125,7 @@ have one home (`MoneySaves`):
   then, as it makes none. When
   it can't be read, the key stays and the window says what it says for a missing answer. The answer to By Total, By Procedure, Supplemental and an ERA's payment names no row. So the key is kept
   with the numbers of the rows that the claim had before the first try, and a new row counts only when its number is not among them; a row that was there must be received, with the amount. When only some of the rows are there, staff read "Part of it is
-  still there." With the claims read through the API, an ERA that makes new rows (a supplemental payment, a total row) reads the claim's rows before its first try. An ordinary save reads nothing more.
+  still there." With the claims read through the API, an ERA that makes new rows (a supplemental payment, a total row) reads the claim's rows before its first try. When they can't be read just then, nothing is sent, and staff read "The claim could not be read just now, so nothing was saved." An ordinary save reads nothing more.
 - **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.
 - **Every window of the ledger with a Save asks before it closes** after a save without an answer: Edit Payment, both payment plan windows, Edit Deposit Slip, Edit Adjustment, Add Multiple Adjustments and Repeating Charge (also
   after its Add Manual). Not when nothing went out, nor once staff have read that it is there. The Income Transfer Manager doesn't ask: the account is worked out anew each time, and what was moved is not moved again.
@@ -168,6 +168,9 @@ same payment; Add Manual: for the same repeating charge), staff are asked before
 - **What it can't know:** the entries without an answer are known to the program that is open and its signed-in user, for 23 hours (the API keeps a key for 24), also over a session that timed out, and when the same user logs off and on again. Another user who
   signs in between never gets them. After a restart, or on another computer, nothing is asked; the save is found
   under To settle, or by its alert. Not asked about either: the same amount for another member of the family, and several adjustments against several others with another sum, though one amount is in both.
+- **Procedures and recalls** are asked about in the same way, with the same buttons: the same click in the Chart, the same quick charge in the Account, the same codes from Add Procedures of the Treatment Plan module, from Quick
+  Add and from the appointment type in Edit Appointment, and a new recall. The same means the same content (code, tooth, surface, provider, fee); another tooth is no question, and neither are two clicks that both got their answer. The account's Sales Tax, a group note, and Save TP of the same procedures of a plan are asked about too. What
+  the same click made and somebody has deleted since is said, and the next click enters it.
 - **Edit Procedure** reads its adjustments anew after Add Adjustment also when the window was closed after a save without an answer.
 
 ### Add Charge on a dynamic plan

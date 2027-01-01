@@ -56,7 +56,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			//Database Maintenance
 			ApiOperations.RunClinicalMaintenanceCheck,
 			//Perio
-			ApiOperations.CreatePerioExam,ApiOperations.SavePerioExam,ApiOperations.SetPerioExamSkippedTeeth,ApiRowTables.Get<PerioExam>().Get!,
+			ApiOperations.CreatePerioExam,ApiOperations.SavePerioExam,ApiOperations.GetPerioChart,ApiOperations.SetPerioExamSkippedTeeth,ApiRowTables.Get<PerioExam>().Get!,
 			ApiRowTables.Get<PerioExam>().Update!,ApiRowTables.Get<PerioExam>().Delete!,
 		};
 

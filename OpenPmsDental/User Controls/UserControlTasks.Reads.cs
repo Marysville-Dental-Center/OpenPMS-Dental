@@ -1,5 +1,5 @@
 // READS-TASKS, piece B3 (docs/port-notes/READS-TASKS.md, part 1 and part 6): the Tasks area read through the OpenPMS API: one question for a tab, a list or a filter, which then follows the events; the
-// order, the path and the figures are the answer's. Off in this build, where RefreshMainLists reads. The rows are drawn by the same code either way (DrawGrid).
+// order, the path and the figures are the answer's. With the area off, RefreshMainLists reads. The rows are drawn by the same code either way (DrawGrid).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

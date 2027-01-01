@@ -60,8 +60,8 @@ namespace OpenPmsDental {
 
 		///<summary>Gets a list of the files in the specified directory.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might return files within the folder '\\server\OpenDentImages\wiki\'.
-		///folder can also be set to a relative path like 'wiki\lists\images' which searches '\\server\OpenDentImages\wiki\lists\images'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might return files within the folder '\\server\OpenDentImages\EmailImages\'.
+		///folder can also be set to a relative path like 'EmailImages\lists\images' which searches '\\server\OpenDentImages\EmailImages\lists\images'.</summary>
 		public static List<string> GetFilesInDirectoryRelative(string folder) {
 			return OpenPmsDentalBusiness.FileIO.FileAtoZ.GetFilesInDirectoryRelative(folder);
 		}
@@ -167,8 +167,8 @@ namespace OpenPmsDental {
 
 		///<summary>Runs the file.  If necessary, downloads the file from the cloud to the temp directory.  Throws exceptions.
 		///This method will dynamically prepend the correct AtoZ path to the folder path provided.
-		///E.g. passing in 'wiki' as the value for folder might open a file within the folder '\\server\OpenDentImages\wiki\[fileName]'.
-		///folder can be set to a relative path like 'wiki\lists\images' which opens '\\server\OpenDentImages\wiki\lists\images\[fileName]'.</summary>
+		///E.g. passing in 'EmailImages' as the value for folder might open a file within the folder '\\server\OpenDentImages\EmailImages\[fileName]'.
+		///folder can be set to a relative path like 'EmailImages\lists\images' which opens '\\server\OpenDentImages\EmailImages\lists\images\[fileName]'.</summary>
 		public static void StartProcessRelative(string folder,string fileName) {
 			StartProcess(CombinePaths(OpenPmsDentalBusiness.FileIO.FileAtoZ.GetPreferredAtoZpath(),folder,fileName));
 		}

@@ -13,29 +13,23 @@
 ; installs in 64-bit mode into Program Files.
 ;
 ; Command line (besides Inno Setup's own switches, such as /SILENT, /VERYSILENT, /SUPPRESSMSGBOXES, /DIR=, /NOICONS, /TASKS=, /LOG=):
-;   /DBSERVER=name      database server for FreeDentalConfig.xml (host, or host:port for a port other than 3306). Default localhost.
-;   /DBNAME=name        database. Default openpms_dental.
-;   /DBUSER=name        database user. Default opmsd, the program's own account in the server guide (docs/admin/db-connection-security.md,
-;                       section 5); the program no longer uses root. The connection settings tool warns about root for a server
-;                       over the network.
-;   /DBCA=file          the office CA certificate file, for a server over the network. Blank: the root certificates Group Policy put in
-;                       the computer's trusted roots (docs/specs/office-ca-from-group-policy.md).
-;   /DBPFX=file         the client certificate (.pfx) to import into the computer's store, or
-;   /DBTHUMBPRINT=hex   a client certificate already in LocalMachine\My. Neither: the database password is used instead.
-;   /DBSECRETSFILE=file lines PfxPassword=... and DbPassword=... for a silent install. Setup only passes the path on to the connection
-;                       settings tool, which reads the file and never changes it: the caller deletes it. Secrets never go on a command line.
 ;   /APIADDRESS=host[:port]
-;                       the OpenPMS API's address (docs/specs/openpms-api-mode.md, section 3.9), optional, also on the connection page. The
-;                       connection settings tool saves it (/apiaddress=, the rules of DataConnectionBase's ApiConnectionConfig): its window
-;                       shows it when setup opens the window, otherwise setup runs the tool's /silent /apiaddress= on its own after the
-;                       connection step. None given: the computer's address, if any, is kept (an upgrade keeps it).
-;   Setup writes FreeDentalConfig.xml without a password, then runs OpenPmsDentalDbSettings.exe (the connection
-;   settings tool) for a server over the network or when any of the DB* security switches is given: its window, filled from these values,
-;   in an interactive install, or /silent in a silent one. For a server on this computer an interactive install opens the window in
-;   password mode (the program never asks for the database password; Cancel keeps it blank). On an upgrade (FreeDentalConfig.xml exists)
-;   setup never passes the connection page's defaults: with any of /DBCA, /DBPFX, /DBTHUMBPRINT, /DBSECRETSFILE it runs the tool with only
-;   the switches given (/DBSERVER, /DBNAME, /DBUSER too when given), /silent in a silent install; without them it runs the tool's /check
-;   and, interactive, offers its window when the settings do not meet the connection rule.
+;                       the address of the practice's OpenPMS API, also on setup's page. The program works only through it.
+;   /DBCA=file          the office CA certificate file, which the API server's certificate comes from. Blank: the root certificates Group
+;                       Policy put in the computer's trusted roots (docs/specs/office-ca-from-group-policy.md).
+;   /DBPFX=file         this computer's client certificate (.pfx), by which the API knows it, to import into the computer's store, or
+;   /DBTHUMBPRINT=hex   a client certificate already in LocalMachine\My.
+;   /DBSECRETSFILE=file a line PfxPassword=... for a silent install. Setup only passes the path on to the connection
+;                       settings tool, which reads the file and never changes it: the caller deletes it. Secrets never go on a command line.
+;   /DBSERVER=, /DBNAME=, /DBUSER= are ignored, and setup's log says so: a computer has no connection to the database any more
+;                       (docs/specs/connection-settings-without-database.md).
+;   Setup writes FreeDentalConfig.xml with nothing set when there is none, then runs OpenPmsDentalDbSettings.exe (the connection
+;   settings tool) with the values of its pages: its window in an interactive install, or /silent /test in a silent one, which saves the
+;   address only when the server answers there. With no value at all an interactive install of a new computer opens the window, and a
+;   silent one leaves the settings for later and says so in its log. An upgrade shows only the pages whose settings the computer does not
+;   have. Without values it runs the tool's /check: when everything is there, /removedatabase takes the database connection of a version
+;   before out of the settings; when something is missing, an interactive install offers the tool's window and a silent one ends with exit
+;   code 10.
 ;   /PREREQS=ask|download|skip
 ;                       a missing Visual C++ 2015-2022 x64 runtime, the only prerequisite (Direct2dWrapper.dll imports VCRUNTIME140.dll; the
 ;                       .NET runtime needs none): ask (the default; a silent install skips), download and install it from Microsoft, or skip
@@ -49,19 +43,23 @@
 ; Setup never starts the program, silent or not. Adopting an Open Dental database is not part of this setup.
 ; Windows 11 is the baseline (decision 8): below Windows 11 (build 22000) setup warns, with Microsoft's list of the Windows versions .NET 10
 ; supports, and goes on when the user agrees (a silent install goes on and logs it); MinVersion is the hard floor.
+; Where a version before 1.0 is installed, which works with the practice's own database, setup stops before it changes any file unless the practice's
+; OpenPMS API server is named (in the settings that are there, on the page or with /APIADDRESS=), answers, knows this computer and has brought the
+; practice's database to this version (ReplaceProblem, docs/specs/public-install.md, section 1). A silent install then ends with Inno Setup's
+; exit code 7, and /LOG has the reason. Nothing is asked where no version is installed, nor over version 1.0 or later, whose server may be away.
 ; Exit code: Inno Setup's own (0 done, 1 to 8 setup did not finish), and 10 for a silent install that finished but whose connection settings
-; step did not: the connection settings tool failed or could not start, or, on an upgrade without security switches, the kept settings fail
-; the connection rule (/check). The files are installed; setup's /LOG has the tool's result line and exit code. Run the tool as an
+; step did not: the connection settings tool failed or could not start, or, on an upgrade without values, the kept settings lack something
+; the program needs (/check). The files are installed; setup's /LOG has the tool's result line and exit code. Run the tool as an
 ; administrator to finish (docs/admin/db-connection-security.md, section 6). Interactive installs show the failure and end with 0.
 
-#define AppVersion "0.5.3"
+#define AppVersion "1.0.4"
 #define AppName "Open PMS - Dental"
 #define ExeName "OpenPmsDental.exe"
 #define ConfigFileName "FreeDentalConfig.xml"
+; What the practice's server must have brought the database to, for a computer that comes from a version before 1.0: the program's last fork migration step
+; (InstallerTests compares it with the runner's).
+#define NeededSchemaLevel "2026123001"
 #define DbSettingsExeName "OpenPmsDentalDbSettings.exe"
-; UPDATE-API (docs/specs/update-through-api.md, section 6): "1" from the release whose program needs the OpenPMS API. Setup then asks for the
-; API's address on an upgrade too, where the computer's settings have none, and saves an address only after the server answered there.
-#define AskApiAddress "0"
 ; The updater service (UPDATE-SVC, docs/specs/update-service.md section 6), installed and removed by its own install and uninstall verbs.
 #define UpdaterExeName "OpenPmsDentalUpdater.exe"
 #define EventLogSource "OpenPMS-Dental"
@@ -93,10 +91,10 @@ AppPublisherURL={#SourceUrl}
 AppSupportURL={#SourceUrl}/issues
 AppUpdatesURL={#SourceUrl}/releases
 AppCopyright=Copyright (C) 2026 and later years, Open PMS - Dental contributors. Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors. GNU AGPL v3 or later; the portions: GNU GPL v2 or later, conveyed as GNU GPL v3.
-VersionInfoVersion=0.5.3.0
+VersionInfoVersion=1.0.4.0
 VersionInfoTextVersion={#AppVersion}
 VersionInfoProductName={#AppName}
-VersionInfoProductVersion=0.5.3.0
+VersionInfoProductVersion=1.0.4.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoCompany=Open PMS - Dental contributors
 VersionInfoDescription={#AppName} Setup
@@ -224,6 +222,10 @@ const
   VcRedistUrl = 'https://aka.ms/vs/17/release/vc_redist.x64.exe';
   VcRedistFile = 'vc_redist.x64.exe';
   VcRedistKey = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64';
+  { At least as new as the compiler that builds Direct2dWrapper.dll (Microsoft's rule). The runtimes of 2015 and 2017 lack VCRUNTIME140_1.dll,
+    which it imports. tools/workstation/Connect-Workstation.ps1 has the same number (ConnectWorkstationTests). }
+  VcRedistMajor = 14;
+  VcRedistMinor = 44;
   { Windows 11 is the baseline (decision 8): its first build. Below it setup warns. }
   Windows11Build = 22000;
   DotNetWindowsUrl = 'https://learn.microsoft.com/en-us/dotnet/core/install/windows';
@@ -233,8 +235,10 @@ const
   VcRedistName = 'Microsoft Visual C++ 2015-2022 Redistributable (x64)';
   WebView2Name = 'Microsoft Edge WebView2 Runtime';
   { Setup's exit code when a silent install finished but its connection settings step did not: the tool failed or could not start, or the
-    kept settings fail the connection rule (GetCustomSetupExitCode). Inno Setup's own codes are 0 to 8. }
+    kept settings lack something (GetCustomSetupExitCode). Inno Setup's own codes are 0 to 8. }
   DbSettingsFailedExitCode = 10;
+  { The updater's install step refuses a program folder outside Program Files (UpdaterSetup.EXIT_NOT_UNDER_PROGRAM_FILES). }
+  UpdaterNotUnderProgramFiles = 10;
   { The local group whose members are the people who use Open PMS - Dental on this computer (ImagingFolderAcl.GroupName). Optional: an
     administrator makes it; setup never does. }
   ImagingAccessGroup = 'OpenPMS-Dental Users';
@@ -251,23 +255,31 @@ var
   WebView2Page: TOutputMsgWizardPage;
   DownloadPage: TDownloadWizardPage;
   ProgressPage: TOutputProgressWizardPage;
-  ApiPage: TInputQueryWizardPage;
   NeedVcRedist: Boolean;
   NeedWebView2: Boolean;
   DownloadPrereqs: Boolean;
+  LookPage: TOutputMarqueeProgressWizardPage;
+  { ReplaceProblem, asked on the way from the last page to the installation. }
+  StopReason: String;
+  IsStopReasonKnown: Boolean;
   ConfigWanted: Boolean;
   PrereqWarnings: String;
   DbSettingsFailed: Boolean;
 
 { ---------- Prerequisites ---------- }
 
-{ The x64 redistributable's key in one registry view: installed, version 14 or later. }
+{ The x64 redistributable's key in one registry view: installed, and new enough. }
 function HasVcRedistKey(const RootKey: Integer): Boolean;
 var
-  Installed, Major: Cardinal;
+  Installed, Major, Minor: Cardinal;
 begin
-  Result := RegQueryDWordValue(RootKey, VcRedistKey, 'Installed', Installed) and (Installed = 1)
-    and RegQueryDWordValue(RootKey, VcRedistKey, 'Major', Major) and (Major >= 14);
+  Result := False;
+  if RegQueryDWordValue(RootKey, VcRedistKey, 'Installed', Installed) and (Installed = 1)
+    and RegQueryDWordValue(RootKey, VcRedistKey, 'Major', Major) then begin
+    if not RegQueryDWordValue(RootKey, VcRedistKey, 'Minor', Minor) then
+      Minor := 0;
+    Result := (Major > VcRedistMajor) or ((Major = VcRedistMajor) and (Minor >= VcRedistMinor));
+  end;
 end;
 
 { Microsoft's page names the key under Wow6432Node and also says that view matters only for the x86 package; on the build PC the x64 key is
@@ -316,7 +328,7 @@ end;
 function WebView2MissingText: String;
 begin
   Result := 'This computer does not have the ' + WebView2Name + '. Windows 11 includes it.' + #13#10#13#10 +
-    'Every window of the program that shows a page needs it: the wiki, the email previews, PDFs in the Imaging module, and the ' +
+    'Every window of the program that shows a page needs it: the email previews, PDFs in the Imaging module, and the ' +
     'pages of vendors (card entry, eRx, reports). Until it is installed, those windows say that it is missing.' + #13#10#13#10 +
     'Setup does not download it. An administrator installs it from Microsoft: run the Evergreen Bootstrapper (' + WebView2Url + '), ' +
     'or deploy Microsoft''s Evergreen Standalone Installer for the x86 or x64 runtime, or install it through Windows Update or the ' +
@@ -527,62 +539,10 @@ end;
 
 { ---------- FreeDentalConfig.xml ---------- }
 
-function XmlEscape(const S: String): String;
-begin
-  Result := S;
-  StringChangeEx(Result, '&', '&amp;', True);
-  StringChangeEx(Result, '<', '&lt;', True);
-  StringChangeEx(Result, '>', '&gt;', True);
-  StringChangeEx(Result, '"', '&quot;', True);
-  StringChangeEx(Result, '''', '&apos;', True);
-end;
-
-{ '' when the value may go into the connection settings, otherwise why not. }
-function CheckConnectionValue(const Caption, Value: String; const IsDatabase: Boolean): String;
-var
-  I: Integer;
-  C: Char;
-begin
-  Result := '';
-  if Value = '' then begin
-    Result := Caption + ' is empty.';
-    Exit;
-  end;
-  for I := 1 to Length(Value) do begin
-    C := Value[I];
-    if (Ord(C) < 32) or (C = ';') or (C = ' ') then begin
-      Result := Caption + ' may not contain spaces, semicolons or control characters.';
-      Exit;
-    end;
-    if IsDatabase and not (((C >= 'a') and (C <= 'z')) or ((C >= 'A') and (C <= 'Z')) or ((C >= '0') and (C <= '9')) or (C = '_') or (C = '$') or (C = '-')) then begin
-      Result := Caption + ' may contain only letters, digits, _, $ and -.';
-      Exit;
-    end;
-  end;
-end;
-
-function ConfigServer: String;
-begin
-  Result := Trim(ConfigPage.Values[0]);
-end;
-
-function ConfigDatabase: String;
-begin
-  Result := Trim(ConfigPage.Values[1]);
-end;
-
-function ConfigUser: String;
-begin
-  Result := Trim(ConfigPage.Values[2]);
-end;
-
-{ The OpenPMS API's address of the connection page, or /APIADDRESS= on an upgrade (the page is skipped, its value is the switch's); '' for
-  none. }
+{ The OpenPMS API's address of setup's page, or /APIADDRESS= where the page is skipped (its value is the switch's); '' for none. }
 function ConfigApiAddress: String;
 begin
-  Result := Trim(ConfigPage.Values[3]);
-  if Trim(ApiPage.Values[0]) <> '' then
-    Result := Trim(ApiPage.Values[0]);
+  Result := Trim(ConfigPage.Values[0]);
 end;
 
 { '' when the label (a part of a host name between dots) may be one, otherwise why not: ApiConnectionConfig.GetAddressProblem's label rules. }
@@ -667,23 +627,19 @@ begin
     end;
 end;
 
+{ A blank address is set later, with the tool. }
 function CheckConfigValues: String;
 begin
-  Result := CheckConnectionValue('Server', ConfigServer, False);
-  if Result = '' then
-    Result := CheckConnectionValue('Database', ConfigDatabase, True);
-  if Result = '' then
-    Result := CheckConnectionValue('User', ConfigUser, False);
-  if (Result = '') and (ConfigApiAddress <> '') then begin
+  Result := '';
+  if ConfigApiAddress <> '' then begin
     Result := CheckApiAddress(ConfigApiAddress);
     if Result <> '' then
       Result := 'OpenPMS API address: ' + Result;
   end;
 end;
 
-{ The layout the program reads (DbConnectionConfig), with no password. The connection settings tool, which setup runs after the files are
-  installed (SetUpConnection), adds the office CA and the client certificate or the password stored with DPAPI; the program never asks for
-  the password. NoShowOnStartup stays False as v0.0 wrote it; Release builds ignore it (they have no Choose Database). }
+{ The layout the program reads (DbConnectionConfig), with nothing set. The connection settings tool, which setup runs after the files are
+  installed (SetUpConnection), adds the API's address, the office CA and the client certificate. The database elements stay empty. }
 procedure WriteConfigToTemp;
 var
   Lines: TArrayOfString;
@@ -693,9 +649,9 @@ begin
   Lines[0] := '<?xml version="1.0" encoding="utf-8"?>';
   Lines[1] := '<ConnectionSettings>';
   Lines[2] := '    <DatabaseConnection>';
-  Lines[3] := '        <ComputerName>' + XmlEscape(ConfigServer) + '</ComputerName>';
-  Lines[4] := '        <Database>' + XmlEscape(ConfigDatabase) + '</Database>';
-  Lines[5] := '        <User>' + XmlEscape(ConfigUser) + '</User>';
+  Lines[3] := '        <ComputerName></ComputerName>';
+  Lines[4] := '        <Database></Database>';
+  Lines[5] := '        <User></User>';
   Lines[6] := '        <Password></Password>';
   Lines[7] := '        <MySQLPassHash></MySQLPassHash>';
   Lines[8] := '        <NoShowOnStartup>False</NoShowOnStartup>';
@@ -706,7 +662,7 @@ begin
   FileName := ExpandConstant('{tmp}\{#ConfigFileName}');
   if not SaveStringsToUTF8FileWithoutBOM(FileName, Lines, False) then
     RaiseException('Could not write ' + FileName);
-  Log('Wrote {#ConfigFileName}: server ' + ConfigServer + ', database ' + ConfigDatabase + ', user ' + ConfigUser);
+  Log('Wrote {#ConfigFileName} with no settings yet');
 end;
 
 function ShouldInstallConfig: Boolean;
@@ -715,16 +671,6 @@ begin
 end;
 
 { ---------- The connection settings tool (docs/specs/db-connection-security.md) ---------- }
-
-{ A server on this computer, as setup can tell without asking DNS: localhost, 127.x.x.x or ::1, with or without a port. The tool and the
-  program decide with the real rule; this only decides whether setup needs the tool at all. }
-function IsLoopbackServer(const Server: String): Boolean;
-var
-  S: String;
-begin
-  S := Lowercase(Trim(Server));
-  Result := (S = 'localhost') or (Pos('localhost:', S) = 1) or (Pos('127.', S) = 1) or (S = '::1') or (Pos('[::1]', S) = 1);
-end;
 
 function ConfigCaFile: String;
 begin
@@ -736,28 +682,32 @@ begin
   Result := Trim(SecurityPage.Values[1]);
 end;
 
-function HasSecuritySwitches: Boolean;
+{ True when one of the values is there: on setup's command line or typed on a page. }
+function HasConnectionValues: Boolean;
 begin
-  Result := (ConfigCaFile <> '') or (ConfigPfxFile <> '') or (ExpandConstant('{param:DBTHUMBPRINT|}') <> '') or
-    (ExpandConstant('{param:DBSECRETSFILE|}') <> '');
+  Result := (ConfigApiAddress <> '') or (ConfigCaFile <> '') or (ConfigPfxFile <> '') or (ExpandConstant('{param:DBTHUMBPRINT|}') <> '');
 end;
 
-{ The tool's switches with the values of the connection pages. Never a secret: those come from the secrets file or the tool's own window. }
+{ The tool's switches with the values of the pages. Never a secret: those come from the secrets file or the tool's own window. }
 function DbSettingsParams: String;
 var
   Thumbprint, SecretsFile: String;
 begin
-  Result := '/server=' + AddQuotes(ConfigServer) + ' /database=' + AddQuotes(ConfigDatabase) + ' /user=' + AddQuotes(ConfigUser);
+  Result := '';
+  if ConfigApiAddress <> '' then
+    Result := Result + ' /apiaddress=' + AddQuotes(ConfigApiAddress);
   if ConfigCaFile <> '' then
     Result := Result + ' /ca=' + AddQuotes(ConfigCaFile);
   Thumbprint := ExpandConstant('{param:DBTHUMBPRINT|}');
-  if ConfigPfxFile <> '' then
-    Result := Result + ' /pfx=' + AddQuotes(ConfigPfxFile)
+  if ConfigPfxFile <> '' then begin
+    Result := Result + ' /pfx=' + AddQuotes(ConfigPfxFile);
+    SecretsFile := ExpandConstant('{param:DBSECRETSFILE|}');
+    if SecretsFile <> '' then
+      Result := Result + ' /secretsfile=' + AddQuotes(SecretsFile);
+  end
   else if Thumbprint <> '' then
     Result := Result + ' /thumbprint=' + AddQuotes(Thumbprint);
-  SecretsFile := ExpandConstant('{param:DBSECRETSFILE|}');
-  if SecretsFile <> '' then
-    Result := Result + ' /secretsfile=' + AddQuotes(SecretsFile);
+  Result := Trim(Result);
 end;
 
 { Runs the tool from the program folder and waits; its result line goes to setup's log. Returns its exit code, or -1 when it could not be
@@ -798,68 +748,6 @@ begin
     Result := Trim(String(ToolLog));
 end;
 
-{ True when a security switch is on setup's command line. On an upgrade the security page is skipped, so only these count. }
-function HasSecurityParams: Boolean;
-begin
-  Result := (ExpandConstant('{param:DBCA|}') <> '') or (ExpandConstant('{param:DBPFX|}') <> '') or
-    (ExpandConstant('{param:DBTHUMBPRINT|}') <> '') or (ExpandConstant('{param:DBSECRETSFILE|}') <> '');
-end;
-
-{ ' /switch="value"' when setup's command line has /Param=value, else ''. }
-function GivenSwitch(const Param, Switch: String): String;
-var
-  Value: String;
-begin
-  Value := Trim(ExpandConstant('{param:' + Param + '|}'));
-  if Value <> '' then
-    Result := ' ' + Switch + '=' + AddQuotes(Value)
-  else
-    Result := '';
-end;
-
-{ The tool's switches for an upgrade: only those given on setup's command line, never the connection page's defaults (localhost,
-  openpms_dental, opmsd), which would replace the computer's existing connection. Never a secret. }
-function UpgradeParams: String;
-begin
-  Result := GivenSwitch('DBSERVER', '/server') + GivenSwitch('DBNAME', '/database') + GivenSwitch('DBUSER', '/user') + GivenSwitch('DBCA', '/ca');
-  if ExpandConstant('{param:DBPFX|}') <> '' then
-    Result := Result + GivenSwitch('DBPFX', '/pfx')
-  else
-    Result := Result + GivenSwitch('DBTHUMBPRINT', '/thumbprint');
-  Result := Trim(Result + GivenSwitch('DBSECRETSFILE', '/secretsfile'));
-end;
-
-{ ' /apiaddress="..."' for the tool's window, which shows the page's OpenPMS API address and saves it with the rest; '' for none. }
-function ApiWindowSwitch: String;
-begin
-  if ConfigApiAddress <> '' then
-    Result := ' /apiaddress=' + AddQuotes(ConfigApiAddress)
-  else
-    Result := '';
-end;
-
-{ The OpenPMS API's address (docs/specs/openpms-api-mode.md, section 3.9), when one is given and the tool's window did not show it: the tool's
-  own silent run, which saves only that element (/silent /apiaddress=), with AskApiAddress only after a test (/test). A failure is reported as the connection step's are; the database
-  settings are not affected. None given: the computer's address, if any, is kept. }
-procedure SaveApiAddress(const ShownInWindow: Boolean);
-var
-  ToolExit: Integer;
-  TestSwitch: String;
-begin
-  if (ConfigApiAddress = '') or ShownInWindow then
-    Exit;
-  TestSwitch := '';
-  if '{#AskApiAddress}' = '1' then
-    TestSwitch := ' /test';
-  ToolExit := RunDbSettings('/silent /apiaddress=' + AddQuotes(ConfigApiAddress) + TestSwitch, False);
-  if ToolExit <> 0 then begin
-    if WizardSilent then
-      DbSettingsFailed := True;
-    SuppressibleMsgBox('The OpenPMS API address was not saved (' + IntToStr(ToolExit) + '): ' + DbSettingsLogText + #13#10#13#10 +
-      'Set it with {#DbSettingsExeName} in the program folder, as an administrator.', mbError, MB_OK, IDOK);
-  end;
-end;
-
 { Shows (suppressibly) that the tool did not finish; its result line is in setup's log already. Cancel (6) is the user's choice. A silent
   install then ends with DbSettingsFailedExitCode. }
 procedure ReportDbSettingsFailure(const ToolExit: Integer);
@@ -868,61 +756,56 @@ begin
     if WizardSilent then
       DbSettingsFailed := True;
     SuppressibleMsgBox('The connection settings were not completed (' + IntToStr(ToolExit) + '): ' + DbSettingsLogText + #13#10#13#10 +
-      'The program will not connect until an administrator runs {#DbSettingsExeName} in the program folder.', mbError, MB_OK, IDOK);
+      'The program does not work until an administrator runs {#DbSettingsExeName} in the program folder.', mbError, MB_OK, IDOK);
   end;
 end;
 
-{ After the files are installed. A new connection: the tool sets up the office CA and the client certificate or password (for a database on
-  this computer, interactive, the password). An existing one: the tool applies the security switches given, or checks the settings
-  against the connection rule of this version. The OpenPMS API's address, when one is given, goes to the tool's window when setup opens it, and
-  otherwise to its own silent run (SaveApiAddress). }
+{ /DBSERVER=, /DBNAME= and /DBUSER= of a script for a version before: ignored, and named in the log. }
+procedure LogIgnoredSwitches;
+begin
+  if (ExpandConstant('{param:DBSERVER|}') <> '') or (ExpandConstant('{param:DBNAME|}') <> '') or (ExpandConstant('{param:DBUSER|}') <> '') then
+    Log('/DBSERVER=, /DBNAME= and /DBUSER= are ignored: the program works through the OpenPMS API (/APIADDRESS=) and has no connection to the database.');
+end;
+
+{ After the files are installed. With values: the tool saves them, silent only an address where the server answers. Without: the window for a
+  new computer, the tool's /check for an upgrade; when that finds everything, the database connection of a version before leaves the
+  settings (/removedatabase), and what is missing is for the tool's window. }
 procedure SetUpConnection;
 var
   ToolExit: Integer;
-  NeedsTool: Boolean;
 begin
-  if ConfigWanted then begin
-    NeedsTool := (not IsLoopbackServer(ConfigServer)) or HasSecuritySwitches;
-    if NeedsTool then begin
-      if WizardSilent then
-        ToolExit := RunDbSettings(DbSettingsParams + ' /silent', False)
-      else
-        ToolExit := RunDbSettings(DbSettingsParams + ApiWindowSwitch, True);
-      ReportDbSettingsFailure(ToolExit);
-      SaveApiAddress(not WizardSilent);
-      Exit;
-    end;
-    { A database on this computer. Release builds have no Choose Database to ask for its password, so an interactive install opens the
-      tool in password mode, to store it with DPAPI; Cancel keeps it blank. A silent one gives it with /DBSECRETSFILE= (NeedsTool above). }
-    if not WizardSilent then
-      ReportDbSettingsFailure(RunDbSettings(DbSettingsParams + ' /auth=password' + ApiWindowSwitch, True));
-    SaveApiAddress(not WizardSilent);
-    Exit;
-  end;
-  if HasSecurityParams then begin
+  LogIgnoredSwitches;
+  if HasConnectionValues then begin
     if WizardSilent then
-      ToolExit := RunDbSettings(UpgradeParams + ' /silent', False)
+      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /silent /test', False)
     else
-      ToolExit := RunDbSettings(UpgradeParams + ApiWindowSwitch, True);
+      ToolExit := RunDbSettings(DbSettingsParams, True);
     ReportDbSettingsFailure(ToolExit);
-    SaveApiAddress(not WizardSilent);
     Exit;
   end;
-  SaveApiAddress(False);
-  ToolExit := RunDbSettings('/check', False);
-  if ToolExit = 0 then
+  if ConfigWanted then begin
+    if WizardSilent then
+      Log('No connection settings were given. The program needs the OpenPMS API''s address and a certificate: run {#DbSettingsExeName} as an administrator.')
+    else
+      ReportDbSettingsFailure(RunDbSettings('', True));
     Exit;
+  end;
+  ToolExit := RunDbSettings('/check', False);
+  if ToolExit = 0 then begin
+    ReportDbSettingsFailure(RunDbSettings('/removedatabase /silent', False));
+    Exit;
+  end;
   if WizardSilent then begin
     DbSettingsFailed := True;
     if ToolExit = -1 then
       Log('The connection settings could not be checked; run {#DbSettingsExeName} as an administrator.')
     else
-      Log('The connection settings do not meet the connection rule of this version; run {#DbSettingsExeName} as an administrator.');
+      Log('The connection settings lack something this version needs; run {#DbSettingsExeName} as an administrator.');
     Exit;
   end;
   if ToolExit = -1 then
     Exit;
-  if SuppressibleMsgBox('The connection settings of this computer do not meet the connection rule of this version:' + #13#10#13#10 +
+  if SuppressibleMsgBox('The connection settings of this computer lack something this version needs:' + #13#10#13#10 +
     DbSettingsLogText + #13#10#13#10 + 'Set them up now?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
     RunDbSettings('', True);
 end;
@@ -932,16 +815,20 @@ begin
   Result := FileExists(AddBackslash(WizardDirValue) + '{#ConfigFileName}');
 end;
 
-{ True where setup asks for the OpenPMS API's address on a page of its own: with AskApiAddress, on an upgrade of a computer whose settings have
-  none. }
-function IsApiPageShown: Boolean;
+{ True when the settings in the program folder have this element with something in it: an upgrade asks only for what is not there. }
+function HasSetting(const Element: String): Boolean;
 var
   Settings: AnsiString;
+  Content: String;
+  P: Integer;
 begin
   Result := False;
-  if ('{#AskApiAddress}' = '1') and ConfigExistsInFolder then
-    if LoadStringFromFile(AddBackslash(WizardDirValue) + '{#ConfigFileName}', Settings) then
-      Result := Pos('<OpenPmsApi>', String(Settings)) = 0;
+  if LoadStringFromFile(AddBackslash(WizardDirValue) + '{#ConfigFileName}', Settings) then begin
+    Content := String(Settings);
+    P := Pos('<' + Element + '>', Content);
+    if P > 0 then
+      Result := Copy(Content, P + Length(Element) + 2, 2) <> '</';
+  end;
 end;
 
 { ---------- Setup events ---------- }
@@ -978,38 +865,24 @@ procedure InitializeWizard;
 var
   Mode: String;
 begin
-  ConfigPage := CreateInputQueryPage(wpSelectTasks, 'Database connection', 'Which database does this computer use?',
-    'Setup writes these values to {#ConfigFileName} in the program folder. A server over the network is reached only encrypted: ' +
-    'the next page asks for the office CA certificate (blank: the one Group Policy puts on this computer) and the client certificate. ' +
-    'For a server on this computer the connection ' +
-    'settings tool opens after the install and asks for the database password (Cancel when the user has none).' + #13#10#13#10 +
-    'Server: the name the server''s certificate carries, as the computers reach it (host:port for a port other than 3306). ' +
-    'User: the program''s own database account from the server set-up (opmsd in the guide), not root. ' +
-    'OpenPMS API address (optional): the API server''s name, or name:port; blank leaves the API off.');
-  ConfigPage.Add('&Server:', False);
-  ConfigPage.Add('&Database:', False);
-  ConfigPage.Add('&User:', False);
-  ConfigPage.Add('OpenPMS &API address (optional):', False);
-  ConfigPage.Values[0] := ExpandConstant('{param:DBSERVER|localhost}');
-  ConfigPage.Values[1] := ExpandConstant('{param:DBNAME|openpms_dental}');
-  ConfigPage.Values[2] := ExpandConstant('{param:DBUSER|opmsd}');
-  ConfigPage.Values[3] := ExpandConstant('{param:APIADDRESS|}');
+  ConfigPage := CreateInputQueryPage(wpSelectTasks, 'OpenPMS API', 'Where is the practice''s OpenPMS API?',
+    'The program works through the practice''s own OpenPMS API server. Type that server''s name, as its certificate carries it, or ' +
+    'name:port. The next page asks for the certificates. After the files are installed, setup opens the connection settings tool with ' +
+    'both, where you can test the connection.' + #13#10#13#10 +
+    'Leave it blank to set it later, as an administrator, with {#DbSettingsExeName} in the program folder. The program does not start ' +
+    'to work before that.');
+  ConfigPage.Add('OpenPMS &API address:', False);
+  ConfigPage.Values[0] := ExpandConstant('{param:APIADDRESS|}');
 
-  SecurityPage := CreateInputFilePage(ConfigPage.ID, 'Encrypted connection', 'The office CA and the client certificate',
-    'After the files are installed, setup opens the connection settings tool ({#DbSettingsExeName}) with these files. It asks there for ' +
-    'the passwords, which never go on a command line. No client certificate: the tool asks for the database password instead.');
+  SecurityPage := CreateInputFilePage(ConfigPage.ID, 'Certificates', 'The office CA and this computer''s certificate',
+    'The OpenPMS API knows this computer by its certificate, and this computer checks the server against the office CA. ' +
+    'The connection settings tool ({#DbSettingsExeName}) asks for the password of the certificate file, which never goes on a command line.');
   SecurityPage.Add('Office &CA certificate file, blank to use the one from Group Policy:', 'Certificates (*.pem;*.crt;*.cer)|*.pem;*.crt;*.cer|All files|*.*', '.pem');
-  SecurityPage.Add('Client &certificate (.pfx), blank to use a database password:', 'Client certificates (*.pfx;*.p12)|*.pfx;*.p12|All files|*.*', '.pfx');
+  SecurityPage.Add('This computer''s &certificate (.pfx), blank to choose it in the tool:', 'Client certificates (*.pfx;*.p12)|*.pfx;*.p12|All files|*.*', '.pfx');
   SecurityPage.Values[0] := ExpandConstant('{param:DBCA|}');
   SecurityPage.Values[1] := ExpandConstant('{param:DBPFX|}');
 
-  ApiPage := CreateInputQueryPage(SecurityPage.ID, 'OpenPMS API', 'Where is the practice''s OpenPMS API?',
-    'This computer has no address of the OpenPMS API yet, and the program works through it. Type the API server''s name, or name:port. ' +
-    'After the install, setup checks that the server answers there and that its certificate fits, and saves the address only then.' + #13#10#13#10 +
-    'Leave it blank to set it later, as an administrator, with {#DbSettingsExeName} in the program folder.');
-  ApiPage.Add('OpenPMS &API address:', False);
-
-  PrereqPage := CreateInputOptionPage(ApiPage.ID, 'Microsoft components', 'A component the program needs is missing.',
+  PrereqPage := CreateInputOptionPage(SecurityPage.ID, 'Microsoft components', 'A component the program needs is missing.',
     'This computer does not have:' + #13#10 + MissingPrereqText + #13#10 +
     'Setup can download it from Microsoft and install it now (an internet connection is needed), or you can install it later.',
     True, False);
@@ -1025,23 +898,63 @@ begin
   DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
   DownloadPage.ShowBaseNameInsteadOfUrl := True;
   ProgressPage := CreateOutputProgressPage('Microsoft components', 'Installing the components the program needs.');
+  LookPage := CreateOutputMarqueeProgressPage('The installed version', 'Setup looks whether this version can take its place. This takes about a minute.');
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := False;
   if PageID = ConfigPage.ID then
-    Result := ConfigExistsInFolder
+    { A new computer, or one whose settings have no address; not on an upgrade where /APIADDRESS= gives one. }
+    Result := ConfigExistsInFolder and ((ExpandConstant('{param:APIADDRESS|}') <> '') or HasSetting('Address'))
   else if PageID = SecurityPage.ID then
-    { Only for a new connection to a server over the network. }
-    Result := ConfigExistsInFolder or IsLoopbackServer(ConfigServer)
-  else if PageID = ApiPage.ID then
-    { Not where /APIADDRESS= gives one. }
-    Result := (ExpandConstant('{param:APIADDRESS|}') <> '') or not IsApiPageShown
+    { A new computer, or one that has no certificate yet: a version before could work with a database password. }
+    Result := ConfigExistsInFolder and ((ExpandConstant('{param:DBPFX|}') <> '') or (ExpandConstant('{param:DBTHUMBPRINT|}') <> '') or
+      HasSetting('ClientCertThumbprint'))
   else if PageID = PrereqPage.ID then
     Result := not NeedVcRedist
   else if PageID = WebView2Page.ID then
     Result := not NeedWebView2;
+end;
+
+{ PUBLIC-INSTALL (docs/specs/public-install.md, section 1): why this version may not replace the one in the program folder, or '' when it may. Where a
+  program is installed, setup unpacks its own files into its temporary folder and lets the new connection settings tool look at the installed program
+  and, when that is a version before 1.0, ask the practice's server (/replaces=): with the program's own way to the server, before a file is changed.
+  The tool changes nothing. When it cannot run, setup stops too: going on could leave a practice without a program that works. }
+function ReplaceProblem: String;
+var
+  Folder, Params: String;
+  ResultCode: Integer;
+begin
+  Result := '';
+  if not FileExists(AddBackslash(WizardDirValue) + '{#ExeName}') then
+    Exit;
+  Folder := ExpandConstant('{tmp}') + '\{app}';
+  LookPage.Show;
+  try
+    if not FileExists(Folder + '\{#DbSettingsExeName}') then
+      ExtractTemporaryFiles('{app}\*');
+    DeleteFile(ExpandConstant('{tmp}\dbsettings.log'));
+    Params := Trim(DbSettingsParams + ' /replaces=' + AddQuotes(RemoveBackslashUnlessRoot(WizardDirValue)) + ' /level={#NeededSchemaLevel}');
+    if (ConfigPfxFile <> '') and (not WizardSilent) then
+      Params := Params + ' /prompt';
+    if not Exec(Folder + '\{#DbSettingsExeName}', Params + ' /log=' + AddQuotes(ExpandConstant('{tmp}\dbsettings.log')), Folder, SW_SHOW, ewWaitUntilTerminated, ResultCode) then
+      ResultCode := -1;
+  except
+    Log('The files could not be unpacked: ' + GetExceptionMessage);
+    ResultCode := -1;
+  end;
+  LookPage.Hide;
+  if ResultCode = 0 then
+    Exit;
+  { The tool's line in the log begins with the time, its name and its exit code. }
+  Result := DbSettingsLogText;
+  if Pos(' exit=7 ', Result) > 0 then
+    Result := Copy(Result, Pos(' exit=7 ', Result) + 8, Length(Result))
+  else
+    Result := 'Nothing was changed on this computer.' + #13#10#13#10 + 'Setup could not find out whether this version may replace the one that is installed here (' + IntToStr(ResultCode) + '). ' +
+      'The installed version goes on working as before.' + #13#10#13#10 + Result;
+  Log(Result);
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -1060,19 +973,9 @@ begin
   else if CurPageID = ConfigPage.ID then begin
     Error := CheckConfigValues;
     if Error <> '' then begin
-      Log('Database connection: ' + Error);
+      Log(Error);
       SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
       Result := False;
-    end;
-  end
-  else if CurPageID = ApiPage.ID then begin
-    if Trim(ApiPage.Values[0]) <> '' then begin
-      Error := CheckApiAddress(Trim(ApiPage.Values[0]));
-      if Error <> '' then begin
-        Log('OpenPMS API address: ' + Error);
-        SuppressibleMsgBox('OpenPMS API address: ' + Error, mbError, MB_OK, IDOK);
-        Result := False;
-      end;
     end;
   end
   else if CurPageID = PrereqPage.ID then begin
@@ -1090,7 +993,10 @@ begin
     end;
   end
   else if CurPageID = wpReady then begin
-    if DownloadPrereqs and NeedVcRedist then begin
+    { Asked here, before a component of Microsoft is installed; PrepareToInstall, which comes next, stops setup with it. }
+    StopReason := ReplaceProblem;
+    IsStopReasonKnown := True;
+    if DownloadPrereqs and NeedVcRedist and (StopReason = '') then begin
       InstallPrereqs;
       if (PrereqWarnings <> '') and (not WizardSilent) then
         SuppressibleMsgBox('Setup continues, but:' + PrereqWarnings, mbInformation, MB_OK, IDOK);
@@ -1102,8 +1008,14 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   { The folder check again, for an install whose folder page was skipped (silent installs, or the folder of an earlier install). }
   Result := CheckInstallFolder(ExpandConstant('{app}'));
-  if Result <> '' then
+  if Result <> '' then begin
     Log(Result);
+    Exit;
+  end;
+  if not IsStopReasonKnown then
+    StopReason := ReplaceProblem;
+  IsStopReasonKnown := False;
+  Result := StopReason;
 end;
 
 { The icacls grant for the people who use the program: the local group above when this computer has it, otherwise the local Users
@@ -1306,10 +1218,15 @@ begin
     and (ResultCode = 0) then
     Log('The updater service is installed.')
   else
+  begin
     Log('The updater service was not installed (exit code ' + IntToStr(ResultCode) + '); updates use the copier with UAC.');
+    if (ResultCode <> UpdaterNotUnderProgramFiles) and not WizardSilent then
+      SuppressibleMsgBox('{#AppName} is installed. Its updater service could not be renewed (code ' + IntToStr(ResultCode) + '), so Windows may ask for an ' +
+        'administrator at the next updates.' + #13#10#13#10 + 'To repair it, run this setup once more.', mbError, MB_OK, IDOK);
+  end;
 end;
 
-(* The uninstall removes the service and the key it trusts before the files go; RemoveProgramFolder then deletes {app}\Updater, the
+(* The uninstall removes the service and the key it trusts before the files go, when the service is this folder's (another installation's stays); RemoveProgramFolder then deletes {app}\Updater, the
   service's own folder (built by its install step, so the uninstaller did not install its files). *)
 procedure UninstallUpdaterService;
 var

@@ -71,6 +71,13 @@ namespace OpenPmsDentalBusiness{
 			}
 		}
 
+		///<summary>Who is signed in to this program, the same on every thread; null for nobody. CurUser is the thread's own where one was set there, as on the Middle Tier server for each request.</summary>
+		public static Userod CurUserOfProgram {
+			get {
+				return curUser;
+			}
+		}
+
 		public static string CurComputerName {
 			get {
 				if(_curComputerNameT!=null) {//Allows an empty string.
@@ -404,6 +411,8 @@ namespace OpenPmsDentalBusiness{
 					return EnumPermType.ImagingModule;
 				case 6:
 					return EnumPermType.ManageModule;
+				case 7:
+					return EnumPermType.CommContacts;//the CRM: only when it was the last one, never as the first that a user may open
 			}
 			return EnumPermType.None;
 		}
@@ -411,13 +420,22 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Synchronizes CurUser with the corresponding userod object from the user cache.  Used to update CurUser with any changes from cache refreshes.
 		///Throws an exception if CurUser was instantiated but is no longer in the user cache.  Does nothing if CurUser is null when invoked.</summary>
 		public static void SyncCurUser() {
-			if(CurUser==null || CurUser.UserNum==0) {//Usernum will be 0 for users instantiated for web. See InitWebcore.Init.
+			Userod userodBefore=CurUser;
+			if(userodBefore==null || userodBefore.UserNum==0) {//Usernum will be 0 for users instantiated for web. See InitWebcore.Init.
 				return;
 			}
 			//Update CurUser with the user from the cache synchronizing any fields that could have been updated.  E.g. TaskListInBox
-			CurUser=Userods.GetFirstOrDefault(x => x.UserNum==CurUser.UserNum);
+			Userod userodNow=Userods.GetFirstOrDefault(x => x.UserNum==userodBefore.UserNum);
+			if(_curUserT==null) {
+				//A thread in the background, which filled the list of users as the first one to need it. It gets no user of its own: threads of the pool are used again, and this one would still have
+				//the same user after somebody else has logged on. Nor does it bring back somebody who logged off while the list was read.
+				System.Threading.Interlocked.CompareExchange(ref curUser,userodNow,userodBefore);
+			}
+			else {
+				CurUser=userodNow;
+			}
 			//The user could have been deleted and/or data loss could have occurred and the CurUser is no longer in the db.
-			if(CurUser==null && !ODBuild.IsUnitTest) {
+			if(userodNow==null && !ODBuild.IsUnitTest) {
 				throw new ODException("The current user has been removed from the cache.");
 			}
 		}

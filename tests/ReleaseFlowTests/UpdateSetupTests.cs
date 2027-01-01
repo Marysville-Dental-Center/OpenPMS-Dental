@@ -38,7 +38,7 @@ namespace ReleaseFlowTests {
 			}
 			//What stays: the notification time (read by the title countdown), Recopy and the check interval.
 			StringAssert.Contains(code,"PrefC.GetDateT(PrefName.UpdateDateTime)");
-			StringAssert.Contains(code,"Prefs.UpdateDateT(PrefName.UpdateDateTime,_dateTimeUpdate)");
+			StringAssert.Contains(code,"Prefs.UpdateDateT(PrefName.UpdateDateTime,dateTimeUpdateNew)");
 			StringAssert.Contains(code,"PrefL.CopyFromHereToUpdateFiles(");
 			StringAssert.Contains(code,"SettingKey=UpdateCheck.KEY_INTERVAL_MINUTES");
 			foreach(string name in new[] { "textUpdateTime","butChangeTime","butRecopy","labelRecopy","textUpdateCheckMinutes","butSave" }) {

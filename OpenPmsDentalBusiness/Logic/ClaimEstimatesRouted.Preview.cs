@@ -80,6 +80,7 @@ namespace OpenPmsDentalBusiness {
 			procIndex=claimEstimatePreviewRequest.Procedures.Count;
 			ProcedureUpdate procedureUpdate=new ProcedureUpdate();
 			CopyByName(proc,procedureUpdate);
+			procedureUpdate.IsLingualClassV=null;//a row read through the API has it, an estimate doesn't depend on it, and the preview refuses it
 			claimEstimatePreviewRequest.Procedures.Add(new ClaimEstimatePreviewRequestProceduresItem {
 				ProcNum=proc.ProcNum>0 ? proc.ProcNum : (long?)null,
 				Procedure=procedureUpdate,

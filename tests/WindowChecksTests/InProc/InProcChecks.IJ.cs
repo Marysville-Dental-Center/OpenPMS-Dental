@@ -619,7 +619,9 @@ namespace WindowChecksTests.InProc {
 				openedEdit.Posted?.Wait();
 				ui.Close(hwndAddresses);
 			}
-			checkResult.Expect(Count("SELECT COUNT(*) FROM emailaddress")==countAddresses,"No address saved ("+countAddresses+" before)");
+			//OS-EMAIL: the practice's key store keeps the certificate for a saved address, so Certificate saves a new one first; nothing else does.
+			checkResult.Expect(Count("SELECT COUNT(*) FROM emailaddress")==countAddresses+1 && Count("SELECT COUNT(*) FROM emailaddress WHERE EmailUsername='gatetest@example.invalid'")==1,
+				"Certificate saved the new address, and nothing else was saved ("+countAddresses+" before)");
 		}
 		#endregion J
 	}

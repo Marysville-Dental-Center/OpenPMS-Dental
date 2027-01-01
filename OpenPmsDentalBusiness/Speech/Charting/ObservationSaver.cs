@@ -350,7 +350,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				try {
 					ProceduresArea.IsRouted();//throws when the API cannot be used
 					ProcedureSaves.Add(_patientData.PatNum,new List<Procedure> { procedure },listTreatPlanNums.ToList(),null,ProcedureSources.Dictation,
-						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : null,
+						x => x.Code==ProcedureCalls.CodeAutoCode ? ProcedureCalls.No : x.Code==Api.Ledger.EnteredAgain.CodeEnteredAgain ? Api.Ledger.EnteredAgain.ChoiceSame//the window still has it from the save before
+							: null,
 						arrayColumnsTyped:_isLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.Prognosis)) : null);
 				}
 				catch(Api.ApiException ex) {

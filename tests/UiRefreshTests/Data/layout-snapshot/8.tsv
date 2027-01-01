@@ -307,6 +307,7 @@ OpenPmsDental/Forms/FormClaimReports.designer.cs	.			324,101
 OpenPmsDental/Forms/FormConnectionLost.designer.cs	labelErrMsg	8,8	384,152	
 OpenPmsDental/Forms/FormConnectionLost.designer.cs	butRetry	234,168	75,24	
 OpenPmsDental/Forms/FormConnectionLost.designer.cs	butExit	317,168	75,24	
+OpenPmsDental/Forms/FormConnectionLost.designer.cs	butOther	8,168	180,24	
 OpenPmsDental/Forms/FormConnectionLost.designer.cs	panel1	0,0	400,200	
 OpenPmsDental/Forms/FormConnectionLost.designer.cs	.			400,200
 OpenPmsDental/Forms/FormContactEdit.designer.cs	butSave	634,399	75,25	

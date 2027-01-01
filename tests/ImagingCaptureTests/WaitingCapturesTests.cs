@@ -136,6 +136,21 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual(0,harness.Twain.ListQuarantined.Count);
 		}
 
+		///<summary>An image that is not whole waits like the others, and staff are told at once, not only when it is stored.</summary>
+		[TestMethod]
+		public void WhileTheServerIsAway_AnIncompleteImageSaysSoAtOnce() {
+			CaptureControllerHarness harness=Session(new FilingStore { IsAway=true });
+			harness.Image(actionConfigure:image => {
+				image.IncompleteText="This image is incomplete: 50% of it is missing.";
+				image.CountRowsMissing=2;
+			});
+			Assert.AreEqual(1,harness.Controller.CountWaiting);
+			StringAssert.Contains(harness.Controller.NoticeText,"50% of it is missing. "+RadiographSavePlanner.IncompleteAdvice);
+			StringAssert.Contains(harness.Controller.NoticeText,CaptureSessionText.WaitingNotice);
+			Assert.AreEqual(CaptureSessionText.WaitingToBeSaved+CaptureSessionText.SavedIncomplete,harness.Controller.IndicatorText);
+			Assert.AreEqual(RadiographSavePlanner.IncompleteDescription,harness.Controller.LastSavedDocument.Description);
+		}
+
 		///<summary>Owner, 2026-12-22: while the server is away the series goes on; each image waits on this computer, and its slot shows it. When they are filed, by themselves,
 		///the slots have the stored images.</summary>
 		[TestMethod]

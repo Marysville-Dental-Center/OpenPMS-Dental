@@ -33,7 +33,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormOperatories_Load(object sender,System.EventArgs e) {
-			RefreshList();
+			if(!TaskSideWindows.TryRead(this,RefreshList)) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
 		private void RefreshList() {
@@ -355,6 +357,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormOperatories_Closing(object sender,System.ComponentModel.CancelEventArgs e) {
+			if(_listOperatories==null) {
+				return;//they could not be read, so there is nothing to save
+			}
 			if(!ReorderAndSync()) {
 				e.Cancel=!AppointmentL.IsClosedUnsaved(this);
 				return;

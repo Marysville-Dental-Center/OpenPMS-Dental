@@ -1,4 +1,4 @@
-// READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, sections 6 and 8): what the ERA's windows ask of the OpenPMS API while somebody waits for it. Off in this build, where the database is read
+// READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, sections 6 and 8): what the ERA's windows ask of the OpenPMS API while somebody waits for it. With the area off, the database is read
 // and the payer's message is taken apart on this computer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

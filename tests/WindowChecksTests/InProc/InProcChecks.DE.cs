@@ -247,7 +247,7 @@ namespace WindowChecksTests.InProc {
 		private static long _eFormDefNumD4;
 
 		public static void CheckD4(Ui ui,CheckResult checkResult) {
-			Ui.Opened openedDefs=OpenMenu(ui,"Setup","eForms");
+			Ui.Opened openedDefs=OpenMenu(ui,"Setup","Forms and Notes","eForms");
 			if(!InspectWindow(ui,checkResult,openedDefs,"FrmEFormDefs",null,close:false)) {
 				return;
 			}

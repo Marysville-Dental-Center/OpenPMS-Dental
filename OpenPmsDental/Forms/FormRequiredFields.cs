@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 	public partial class FormRequiredFields:FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The lists were read and every box shows what is stored. Else nothing is saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 		private List<RequiredField> _listRequiredFields;
 		private RequiredField _requiredField;
 		///<summary>Keeps track of which enum value is at which index.</summary>
@@ -24,6 +26,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormRequiredFields_Load(object sender,EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			labelExplanation.Text="";//This will be filled later, but blank will function as Visible=false
 			FillMain();
 			RequiredFieldType[] arrayRequiredFieldTypes=(RequiredFieldType[])Enum.GetValues(typeof(RequiredFieldType));
@@ -424,11 +433,14 @@ namespace OpenPmsDental {
 		}
 
 		private void FormRequiredFields_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			if(!PrefsL.TrySaveClosing(_prefsShown,() => {//MA-ROUTE-PREFS: one request
 				if(Prefs.UpdateBool(PrefName.EnforceMedicaidIDLength,checkMedicaidLength.Checked)) {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

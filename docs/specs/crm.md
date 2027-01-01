@@ -399,11 +399,10 @@ click to call (CRM-3c), and the Workflow and Front Desk windows (API-2, API-1).
 
 > **UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 4: "Hide only if unusable"; rule U8) replaces when the
 > CRM's entries are shown.** The **CRM** module, the toolbar's **Inbox**, **Communication** in the Family and Chart modules and **Setup > CRM**
-> are shown from sign-in whenever this computer has an OpenPMS API address (`CrmEntry.IsShown`), decided from that local fact alone, never
-> after the background check, so the module bar and the menus never change while staff work. The check below still runs after each sign-in;
-> it decides whether the module shows its lists or says why it cannot (`CrmEntry.GetUnavailableText`, in the module's body as the Workflow
-> window's empty state does: "Open PMS is asking the OpenPMS API for the CRM", "The OpenPMS API is not answering", "The OpenPMS API on this
-> server doesn't serve the CRM"), with the module's **Refresh** asking again. **Communication** says the same in a message while the CRM is
+> are always there, never put in after the background check, so the module bar and the menus never change while staff work (since 2026-12-31 also not by an API
+> address: [no-api-question.md](no-api-question.md), section 2; only **Basic Modules Only** leaves them out). The check below still runs after each sign-in;
+> it decides whether the module shows its lists, that it is loading, or why it cannot be shown (`CrmEntry`), as the other modules do, and it asks again by itself.
+> **Communication** says the same in a message while the CRM is
 > not there. A user without **Communication Contacts** sees the module and its buttons and is refused with the permission's name when
 > clicking them, as Open Dental's modules refuse; no API session is opened for that user. The toolbar's Inbox sits after the program links'
 > buttons, beside Workflow alerts (U4). The rest of this section is CRM-1's original design where the paragraph above does not change it.
@@ -470,7 +469,7 @@ after the practice's CRM website: section 12 is now the description of the modul
 follows is CRM-1's design; where it differs from section 12 (the Contacts tab and its Stage filter, the inbox's dialogs, the card on the
 left, Sort as, Make patient and Link to patient, the note dialog), section 12 holds.
 
-**The module bar takes no space for a hidden CRM** (review finding 3). `ModuleBar.ComputeButtonSizes` and `GetButtonsHeight` give every
+**The module bar takes no space for a hidden CRM** (review finding 3; until 2026-12-31: the button is always there now, and a hidden one keeps its place). `ModuleBar.ComputeButtonSizes` and `GetButtonsHeight` give every
 button a slot, hidden or not, and the main window places the signal grid under that height, so a hidden CRM button would move every
 office's signal grid down by one button (57 px at 100%), against "nothing of it shows". The CRM button is therefore marked to take no slot
 while hidden (it is last, so no other button moves); the other modules' hidden buttons keep their slots, as today. A test checks the
@@ -557,7 +556,7 @@ caller ID)".
   and shows the selected one's timeline, read only, with **Open contact**. The patient's commlog is the program's own and stays as it is:
   this window shows the API's timeline beside it and copies nothing into it. A patient with no linked contact shows "No contact in the
   CRM is linked to this patient." 
-- **Setup > CRM** (`FrmCrmSettings`, Setup permission, shown whenever this computer has an OpenPMS API address, UI-ORG-1): the refresh
+- **Setup > CRM** (`FrmCrmSettings`, Setup permission, UI-ORG-1): the refresh
   interval and idle minutes (11.5), and since UI-ORG-1 (owner, 2026-12-02, [ui-organization.md](ui-organization.md) question 3) also the
   Communication settings the OpenPMS API keeps (12.15, answer 5), moved from Setup > OpenPMS API > Practice settings: one window for the
   CRM's setup, each value saved to its owner (the refresh settings to `forksetting`, the Communication settings to the API with their `ETag`).
@@ -739,7 +738,7 @@ as a `Source` member is the contact's `ReferralSource`, with `IsReferralSourceLi
    (`ApiConnection.GetEvents`), where a trigger subscribes to `comm.*` with an `ApiEventRefresh`; the CRM's trigger is a package of its own.
 4. **Editing a note.** A note of one's own needs Communication Contacts only; another user's also Commlog Edit. The program already checks
    that (`CrmPermissions.CanEditNote`).
-5. **Calls and voicemails** get a `ContactName`. The Caller column uses it when present, else the caller ID name and the program's patient.
+5. **Calls and voicemails** get a `ContactName`. The Caller column uses it when present, else the program's patient; the caller ID name has a column of its own (2026-12-31, [no-api-question.md](no-api-question.md), section 3).
 6. **List items** carry their own `ETag`. A contact opened from a list with one is shown as it is and saved with that `ETag`, with no
    second read; without one, the window reads the contact alone first (as 3.3 expects).
 
@@ -799,7 +798,7 @@ section left one open. Where this section and 11.2 differ, this section describe
 Top to bottom:
 
 1. **On a call now** (`listCommLiveCalls`, added to the operations), only while a call is going on: a grid at most three rows high, columns
-   **Caller** (the contact's name, else the number, with "Caller ID: NAME" when the API gives one), **State** (Answered, Not answered yet) and
+   **Caller** (the contact's name, else the number), **Caller ID** (the name the phone company sends), **State** (Answered, Not answered yet) and
    **Time** (how long, from `DateTimeStart` and the answer's `ServerDateTime`), and for the selected row **Open** (a contact the API knows) or
    **Add and open** (a new number: `createCommContact`, then the contact opens). With `IsStale`, one line instead: "Calls in progress can't be
    seen right now."; with live calls off (`IsEnabled` false), nothing. Read with the inbox at each refresh while the tab is on screen (11.5;
@@ -812,8 +811,9 @@ Top to bottom:
 
    | Column | Shows |
    |---|---|
-   | Contact | The name; without one the number, and "Caller ID: NAME" when the API gives a caller ID name |
+   | Contact | The name; without one the number |
    | Phone | The number, when the row shows a name |
+   | Caller ID | The name the phone company sends |
    | Status | The contact's status (12.10) |
    | Reached | The derived fact (12.10), when the server sends it (11.8) |
    | Booked | The derived fact (12.10), when the server sends it |
@@ -838,7 +838,7 @@ Top to bottom:
      (`markCommContactNotAFit`).
    - Enter is Done or Save; Esc closes the box and drops what was typed. A refusal (`changed_since_read`, 11.6) shows its message in the box,
      which stays open; the list is read again and the next Done closes what is now shown.
-6. **Recently closed**, one row per closed item (not per contact as in CRM-1), newest first, columns **Contact**, **Was** (its reason),
+6. **Recently closed**, one row per closed item (not per contact as in CRM-1), newest first, columns **Contact**, **Caller ID**, **Was** (its reason),
    **Closed** (when), **How** (12.10), **By** (the user; empty when it closed on its own) and **Note** (the resolution note). Strip: **Reopen**
    (`reopenCommInboxItem` for the selected item) and **Open**.
 7. **Empty:** Needs attention: "All caught up." and under it "Missed calls, voicemails and texts show up here until someone follows up, and
@@ -871,8 +871,9 @@ waits in the inbox and shows under All, as on the website. Choosing a tab shows 
 
 | Column | Shows |
 |---|---|
-| Contact | The name; without one the number, with "Caller ID: NAME" |
+| Contact | The name; without one the number |
 | Phone | The number, when the row shows a name |
+| Caller ID | The name the phone company sends |
 | Heard of us | How they heard of the practice; "(not on the practice's list)" after one that is not (`IsReferralSourceListed` false) |
 | Status | The status (12.10); "Not going ahead (Cost)" with its reason |
 | Reached | The derived fact with its date (12.10) |
@@ -1657,23 +1658,28 @@ Top to bottom, in the History column of the contact window (`FrmCrmContact`), an
 1. **The title row:** **Send a text** in the font of CRM-1b's History and Details titles, and beside it "To (555) 555-0123, from Main line." (the contact's number
    formatted as 11.6; the texting line's name from `listCommLines`, the line `IsDefaultForTexts` for the contact's clinic, else the
    practice's). When more than one line has `CanText`, "from" is a **From** combo of those lines (the default chosen), sent as `LineNum`.
-2. **The message line**, the band's own (not the window's): what the last send did ("Sent at 10:42 AM.", a refusal and why, 14.4 and
-   14.5), in `TextSecondary`, or `Danger` for a refusal. It is empty until there is something to say.
-3. **The quiet-hours line**, only inside quiet hours (14.4): "Quiet hours (8:00 PM to 8:00 AM): the practice's automatic texts are held
-   until they end. Send anyway to send this one now."
-4. **The box:** a text box two lines high (the website's), wrapping, scrolling past two lines; line breaks allowed (Enter is a new line;
-   **Ctrl+Enter** sends). No `MaxLength`: a pasted text is never cut silently; the counter says when it is too long.
-5. **The row under the box,** left to right: **Picture...** (choose a picture; 14.3.2), the chosen picture as a small preview with its size
-   ("412 KB") and **Remove**; at the right the **counter** (14.3.1) and **Send text** (Alt+S). Send text is disabled while the box is empty,
-   too long, a picture is being made ready, or a send is going.
-6. **The hint** under the row, in `TextSecondary`: "Keep health details out of texts: they are not private." Its tool tip gives the length
-   rules of 14.3.1.
+2. **The box:** a text box six lines high at the window's smallest size (five where the list under it would be short of room; the website's has
+   two), wrapping, scrolling past its height, and growing with the window up to twelve lines (14.14); line breaks allowed (Enter is a new
+   line; **Ctrl+Enter** sends). No `MaxLength`: a pasted text is never cut silently; the counter says when it is too long.
+3. **Beside the box,** at the right: **Send text** (Alt+X) and under it **Picture...** (choose a picture; 14.3.2), so that no row is spent
+   on them. Send text is disabled while the box is empty, too long, a picture is being made ready, or a send is going.
+4. **The picture's row,** only with a picture: a small preview, its size ("412 KB") and **Remove**, and the counter at the right. Its room
+   comes out of the box, so nothing under the band moves.
+5. **The last row:** the hint, in `TextSecondary`: "Keep health details out of texts: they are not private." (its tool tip gives the length
+   rules of 14.3.1); the **counter** (14.3.1); and **Asked not to be texted?** (14.8). A counter too long to stand beside the hint has a
+   line of its own above it, at the right, its room taken from the box. In the hint's place too, when there is something to say:
+   - **the message**, the band's own (not the window's): what the last send did ("Sent at 10:42 AM.", a refusal and why, 14.4 and
+     14.5), in `TextSecondary`, or `Danger` for a refusal;
+   - **the quiet-hours line**, only inside quiet hours (14.4): "Quiet hours (8:00 PM to 8:00 AM): the practice's automatic texts are held
+     until they end. Send anyway to send this one now."
 
-Where a text cannot go (14.4) the band keeps rows 1 and 2 and shows the reason in place of rows 3 to 6; words typed before the state
-changed stay readable in a read-only box, to copy. The contact for callers with no caller ID has no band (as on the website). The band is
+   A message has the row to itself, in as many lines as it needs; the counter then stands in row 4.
+
+Where a text cannot go (14.4) the band keeps the title row and shows the reason in place of the box and its buttons; words typed before
+the state changed stay readable in a read-only box, to copy. The contact for callers with no caller ID has no band (as on the website). The band is
 absent without Text Message Send (14.10).
 
-**Keyboard.** The band comes first in the History's tab order (box, Picture..., Remove, From, Send text), before Add a note. When the window
+**Keyboard.** The band comes first in the History's tab order (From, Template, the box, Send text, Picture..., Remove), before Add a note. When the window
 opens for an inbox row that is there for a text, the keyboard goes to the box (14.7); otherwise as 12.5.3. After a send the keyboard stays
 in the box.
 
@@ -1725,7 +1731,7 @@ say why before anyone types (`checkCommTextable` with the contact's `ContactNum`
 | `opted_out` | The reason | "They replied STOP: no texts are sent to them until they reply START." (CRM-1b's words, 12.5.1) |
 | `no_text_consent` | The reason | "Their chart says not OK to text, or a chart with this number does (Edit Patient, Text OK)." With a linked chart, **Open chart** beside it (CRM-1). |
 | `not_textable` | The reason | "This number cannot take texts: only mobile numbers that are not toll-free, and not the practice's own." |
-| `sending_disabled` | The reason | "Texts are stopped for the practice right now (the OpenPMS API's send switch)." (question 6) |
+| `sending_disabled` | The reason | The send switch is off: "Texting is turned off for the practice (the OpenPMS API's send switch). A user with Workflow Setup can turn it on in Manage, Workflow, Settings." (question 6). The server answers with the same code when it has no text service, which shows by no line that can text: "No text service is set up on the server, so no texts can be sent." When the lines cannot be read: "No texts can be sent now: the server has no text service, or texting is turned off in Manage, Workflow, Settings." After a refused send, the server's title goes before these when it says more than that texting is turned off. |
 | `not_on_test_allowlist` | The reason | "Only the test numbers can be texted now (the practice's test mode)." |
 | `daily_limit` | The box, Send text disabled | "The practice has sent the most texts it sends in a day. Try again tomorrow." |
 | `consent_unknown` | The box | "The STOP list or the chart's Text OK cannot be checked right now, so a text would not go. Try again in a few minutes." |
@@ -1931,15 +1937,15 @@ In `OpenPmsDentalBusiness/Api/Comm/` (`#nullable enable`, no window, no database
 ### 14.14 Layout and theme
 
 As 12.11: fonts and colours from `UiTheme` (the reasons and Not sent in `Danger`, states in `TextSecondary`, the band's title in the heading
-font), on the layout grid (8 px padding, fields 23 px on a 27 px pitch, the band's buttons 8 px apart in one row), no hard-coded pixel
-sizes, nothing cut at 100% or 150%, "Open PMS" in every text (`BrandTests`).
+font), on the layout grid (8 px padding, fields 23 px on a 27 px pitch, the band's two buttons one under the other beside the box), no hard-coded
+pixel sizes, nothing cut at 100% or 150%, "Open PMS" in every text (`BrandTests`).
 
 **The contact window keeps its size** (1040 by 660 at 100%, 990 high at 150%, inside a 1080-pixel screen; CRM-1b): the band takes about
-four rows of the History column (the title, two lines of box, the row under it, the hint), so the History's grid is shorter at the
-window's smallest size; the audit checks it still shows at least six rows at 100% and 150%, and it takes every extra pixel when the window
-is larger or maximised. The reason lines and the quiet-hours line take the place of the box's rows, so showing them moves nothing below the
-band. The Communication window grows by the band's height (its minimum height checked against a 1080-pixel screen at 150%). The Picture
-window opens at most 800 by 600 at 100%, never larger than the screen's working area.
+six rows of the History column (the title, six lines of box, the hint; since 1.0.1), so the History's grid is shorter at the
+window's smallest size; a test checks it still shows at least six rows. When the window is larger or maximised the box is as wide as the
+column and takes a quarter of the extra height, up to twelve lines; the grid takes the rest. The reason lines and the quiet-hours line take the place of the
+box's rows, so showing them moves nothing below the band. The Communication window's band is the same control, over the window's whole
+width. That window grows by the band's height (its minimum height checked against a 1080-pixel screen at 150%). The Picture window opens at most 800 by 600 at 100%, never larger than the screen's working area.
 
 ### 14.15 Tests
 

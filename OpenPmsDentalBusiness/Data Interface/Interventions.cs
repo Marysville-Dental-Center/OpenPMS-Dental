@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness{
 				return intervention.InterventionNum;
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				return ApiRows.Insert(intervention);
+				return ApiRows.Insert(intervention,isOfClick:true);
 			}
 			return Crud.InterventionCrud.Insert(intervention);
 		}

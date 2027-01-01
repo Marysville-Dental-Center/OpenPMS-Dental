@@ -31,19 +31,19 @@ namespace ApiTrialTests.Actions {
 				Type(frm,"textDescription","Example Savings");
 				Type(frm,"textBankNumber","0002");
 			})) { User=TrialUser.Administrator,Permission=EnumPermType.Accounting },
-			new TrialAction("An account in use gets another name",ArrangeTransaction,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,frm => Type(frm,"textDescription","Example Rent and Water"))) {
+			new TrialAction("An account in use gets another name",ArrangeTransaction,x => EditAccount(x,GetAccountToEdit(x),false,frm => Type(frm,"textDescription","Example Rent and Water"))) {
 				User=TrialUser.Administrator,Permission=EnumPermType.Accounting },
-			new TrialAction("An account is made inactive",ArrangeAccount,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,
+			new TrialAction("An account is made inactive",ArrangeAccount,x => EditAccount(x,GetAccountToEdit(x),false,
 				frm => Get<WpfControls.UI.CheckBox>(frm,"checkInactive").Checked=true)) { User=TrialUser.Administrator,Permission=EnumPermType.Accounting },
-			new TrialAction("An account without entries is deleted",ArrangeAccount,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,frm => { },"butDelete_Click")) {
+			new TrialAction("An account without entries is deleted",ArrangeAccount,x => EditAccount(x,GetAccountToEdit(x),false,frm => { },"butDelete_Click")) {
 				User=TrialUser.Administrator,Permission=EnumPermType.Accounting },
-			new TrialAction("An account with entries cannot be deleted",ArrangeTransaction,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,frm => { },"butDelete_Click")) {
+			new TrialAction("An account with entries cannot be deleted",ArrangeTransaction,x => EditAccount(x,GetAccountToEdit(x),false,frm => { },"butDelete_Click")) {
 				User=TrialUser.Administrator,Permission=EnumPermType.Accounting,ChangesNothing="the window refuses" },
-			new TrialAction("An account is saved that somebody changed meanwhile",ArrangeAccount,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,frm => {
+			new TrialAction("An account is saved that somebody changed meanwhile",ArrangeAccount,x => EditAccount(x,GetAccountToEdit(x),false,frm => {
 				DataCore.NonQ("UPDATE account SET BankNumber='7777' WHERE AccountNum="+POut.Long(x.Keys["account"]));
 				Type(frm,"textDescription","Example Rent and Water");
 			})) { User=TrialUser.Administrator,Permission=EnumPermType.Accounting },
-			new TrialAction("The bank number of an old account is changed",ArrangeNoLock,x => EditAccount(x,Accounts.GetAccount(x.Keys["account"]),false,frm => Type(frm,"textBankNumber","0003"))) {
+			new TrialAction("The bank number of an old account is changed",ArrangeNoLock,x => EditAccount(x,GetAccountToEdit(x),false,frm => Type(frm,"textBankNumber","0003"))) {
 				KindsOf="account",User=TrialUser.Administrator },
 			#endregion Accounts
 
@@ -308,6 +308,11 @@ namespace ApiTrialTests.Actions {
 		#endregion Rows
 
 		#region Clicks
+		///<summary>As the Chart of Accounts hands it to the window; the list in memory has no bank number when it comes from the API.</summary>
+		private static Account GetAccountToEdit(TrialContext trialContext) {
+			return OpenPmsDentalBusiness.Api.AccountingArea.AccountingReads.GetChart(DateTime.Today,true).GetAccount(trialContext.Keys["account"])!;
+		}
+
 		private static void EditAccount(TrialContext trialContext,Account account,bool isNew,Action<object> action,string close="butSave_Click") {
 			FrmAccountEdit frmAccountEdit=new FrmAccountEdit(account) { IsNew=isNew };
 			trialContext.Windows[nameof(FrmAccountEdit)]=form => {

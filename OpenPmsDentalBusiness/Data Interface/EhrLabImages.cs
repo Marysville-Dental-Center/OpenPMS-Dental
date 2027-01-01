@@ -48,14 +48,15 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EhrLabCrud.SelectOne(labImage.EhrLabNum);
 		}
 
-		///<summary>Create an entry per each docNum in the list. If setting isWaiting flag to true then create a row containing the given EhrLabNum and DocNum==-1.  Otherwise omit such a row.</summary>
-		public static void InsertAllForLabNum(long ehrLabNum,bool isWaiting,List<long> docNums) {
+		///<summary>Create an entry per each docNum in the list. If setting isWaiting flag to true then create a row containing the given EhrLabNum and DocNum==-1.  Otherwise omit such a row.
+		///isWaitingShown and docNumsShown: what the window showed. Through the OpenPMS API an image that somebody else attached or detached meanwhile stays so.</summary>
+		public static void InsertAllForLabNum(long ehrLabNum,bool isWaiting,List<long> docNums,bool isWaitingShown,List<long> docNumsShown) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrLabNum,isWaiting,docNums);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),ehrLabNum,isWaiting,docNums,isWaitingShown,docNumsShown);
 				return;
 			}
 			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				Api.Clinical.LabSaves.SetImages(ehrLabNum,isWaiting,docNums);
+				Api.Clinical.LabSaves.SetImages(ehrLabNum,isWaiting,docNums,isWaitingShown,docNumsShown,() => (IsWaitingForImages(ehrLabNum),Refresh(ehrLabNum).Select(x => x.DocNum)));
 				return;
 			}
 			//Delete existing rows for this EhrLabNum.

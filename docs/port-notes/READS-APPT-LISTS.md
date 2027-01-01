@@ -1,6 +1,8 @@
 # READS-APPT-LISTS: what the appointment lists and the texts of messages ask beside the lists
 
-Off in this build, as all reads through the OpenPMS API. The lists themselves (Confirmation List, Unscheduled List, ASAP List, Planned Appointment Tracker) are in [READS-APPT](READS-APPT.md); the recalls and one e-mail message in [READS-RECALLS](READS-RECALLS.md). No operation was made for what is here.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+The lists themselves (Confirmation List, Unscheduled List, ASAP List, Planned Appointment Tracker) are in [READS-APPT](READS-APPT.md); the recalls and one e-mail message in [READS-RECALLS](READS-RECALLS.md). No operation was made for what is here.
 
 | What | Where | Through the API |
 |---|---|---|

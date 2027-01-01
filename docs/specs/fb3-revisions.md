@@ -212,7 +212,8 @@ corner.
   a crown (visits 1 and 2) gets 5 and 6. Completed procedures are not treatment-planned, so a visit done is not counted again.
 - **A code with no visit** uses Chart's Priority box, as today. A button with no visits works exactly as today.
 - **Too few priorities:** when the list is shorter than the visits needed, the program adds the missing ones at its end, named by their
-  number ("7", "8"), as the Definitions window adds them, and logs it.
+  number ("7", "8"), as the Definitions window adds them, and logs it. A new priority is a
+  definition: for somebody without the permission to change definitions the click says what is missing, and nothing is entered.
 - Other entry statuses (Complete, Existing, Referred, Condition) ignore the visits; priority is a treatment plan's.
 - **Tx Plan** shows the visits as it shows priorities: grouped and subtotalled by priority, in the list order.
 

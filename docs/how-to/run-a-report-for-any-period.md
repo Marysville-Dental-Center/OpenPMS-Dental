@@ -5,9 +5,6 @@ period row: **[&larr;] [period] [&rarr;]**.
 
 ![Reports > Standard with its period box](../screenshots/howto-report-period-reports.png)
 
-> **Planned:** with the next large release, User Query ends, with its saved queries and with report files of a practice's own. The built-in reports stay. Look which of your queries staff still use, and which report has the same figures;
-> Patients - Raw and Referrals - Raw let you choose the fields and the conditions.
-
 ## Run reports for one period
 
 1. Open **Reports > Standard**. The box at the top, **Every report opens with this period**, starts at **Today**.

@@ -115,7 +115,7 @@ namespace SparksToothChart.Wpf3D {
 	public sealed class ToothMeshCache {
 		private readonly Dictionary<string,ToothMeshSet> _dictMeshSets=new Dictionary<string,ToothMeshSet>();
 
-		///<summary>The meshes of the model of toothId (1-32, A-T or "implant"), loaded and frozen the first time.</summary>
+		///<summary>The meshes of the model of toothId (1-32, A-T or "implant", or a tooth's for the tongue side, ToothGraphic.CreateModel), loaded and frozen the first time.</summary>
 		public ToothMeshSet GetMeshSet(string toothId) {
 			ToothMeshSet toothMeshSet;
 			if(_dictMeshSets.TryGetValue(toothId,out toothMeshSet)) {
@@ -125,7 +125,7 @@ namespace SparksToothChart.Wpf3D {
 				toothMeshSet=BuildBoxMeshSet();
 			}
 			else {
-				toothMeshSet=BuildMeshSet(new ToothGraphic(toothId));
+				toothMeshSet=BuildMeshSet(ToothGraphic.CreateModel(toothId));
 			}
 			_dictMeshSets[toothId]=toothMeshSet;
 			return toothMeshSet;

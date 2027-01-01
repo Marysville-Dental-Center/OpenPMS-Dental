@@ -35,14 +35,11 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<PearlRequest>(MethodBase.GetCurrentMethod(),docNum);
 			}
-			PearlRequest pearlRequest;
 			if(ImageFiles.IsOn) {//READS-IMAGES
-				pearlRequest=docNum<=0 ? null : ImageViewReads.Get(docNum,0,0)?.GetAnalysis(docNum);
+				return docNum<=0 ? null : AnalysisSaves.GetRequest(docNum);
 			}
-			else {
-				string command="SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(docNum)+" ORDER BY DateTSent DESC";
-				pearlRequest=Crud.PearlRequestCrud.SelectOne(command);
-			}
+			string command="SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(docNum)+" ORDER BY DateTSent DESC";
+			PearlRequest pearlRequest=Crud.PearlRequestCrud.SelectOne(command);
 			if(pearlRequest!=null && pearlRequest.RequestStatus.In(EnumPearlStatus.Polling,EnumPearlStatus.Uploading) && ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 				try {
 					pearlRequest.RequestStatus=AnalysisSaves.GetStatus(pearlRequest);//timed out, when nobody waits for it any more

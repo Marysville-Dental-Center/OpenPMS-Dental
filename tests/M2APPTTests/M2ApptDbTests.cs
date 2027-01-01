@@ -251,7 +251,7 @@ namespace M2APPTTests {
 			Schedule scheduleAsap=AddBlockout(0,_opNumA,14,scheduleType:ScheduleType.WebSchedASAP);
 			Schedules.BlockoutLogHelper(BlockoutAction.Delete,scheduleAsap);
 			CollectionAssert.AreEqual(new List<int> { 273 },LoggedPermTypes());
-			StringAssert.Contains(DataCore.GetScalar("SELECT LogText FROM securitylog"),"Web Schedule ASAP");
+			StringAssert.Contains(DataCore.GetScalar("SELECT LogText FROM securitylog"),"Online Scheduling ASAP");
 		}
 		#endregion Audit entries
 

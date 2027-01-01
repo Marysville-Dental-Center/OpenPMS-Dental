@@ -167,7 +167,7 @@ namespace OpenPmsDentalBusiness {
 				Logger.LogAction("PatPlans.Refresh",LogPath.AccountModule,() => {
 					retVal.ListPatPlans=PatPlans.Refresh(pat.PatNum);
 					if(!PatPlans.IsPatPlanListValid(retVal.ListPatPlans)) {//PatPlans had invalid references and need to be refreshed.
-						retVal.ListPatPlans=PatPlans.Refresh(pat.PatNum);
+						retVal.ListPatPlans=PatPlans.RefreshRepaired(pat.PatNum);
 					}
 				});
 			});//PatPlans.Refresh
@@ -3089,6 +3089,11 @@ namespace OpenPmsDentalBusiness {
 			data.ListPatPlans=PatPlans.Refresh(pat.PatNum);
 			data.ListInsSubs=InsSubs.RefreshForFam(fam);
 			data.ListInsPlans=InsPlans.RefreshForSubList(data.ListInsSubs);
+			if(!PatPlans.IsPatPlanListValid(data.ListPatPlans,listInsSubs:data.ListInsSubs,listInsPlans:data.ListInsPlans)) {//no claim goes to a plan that is gone
+				data.ListPatPlans=PatPlans.RefreshRepaired(pat.PatNum);
+				data.ListInsSubs=InsSubs.RefreshForFam(fam);
+				data.ListInsPlans=InsPlans.RefreshForSubList(data.ListInsSubs);
+			}
 			data.ListClaimProcs=ClaimProcs.Refresh(pat.PatNum);
 			data.ListProcs=Procedures.Refresh(pat.PatNum);
 			data.PatNote=PatientNotes.Refresh(pat.PatNum,pat.Guarantor);

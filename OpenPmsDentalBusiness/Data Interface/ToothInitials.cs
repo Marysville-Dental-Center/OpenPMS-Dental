@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness{
 				return toothInitial.ToothInitialNum;
 			}
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				return ApiRows.Insert(toothInitial);
+				return ApiRows.Insert(toothInitial,isOfClick:true);
 			}
 			return Crud.ToothInitialCrud.Insert(toothInitial);
 		}

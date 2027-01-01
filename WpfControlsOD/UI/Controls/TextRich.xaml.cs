@@ -134,14 +134,14 @@ How to use the TextRich control:
 			richTextBox.LostKeyboardFocus+=textBox_LostKeyboardFocus;
 			richTextBox.PreviewKeyDown+=textBox_PreviewKeyDown;
 			richTextBox.TextChanged+=textBox_TextChanged;
-			richTextBox.Unloaded+=textBox_Unloaded;
+			UiUnload.CleanUpWhenGone(richTextBox,CleanUpTextBox);
 			GotKeyboardFocus+=This_GotKeyboardFocus;
 			IsEnabledChanged+=This_IsEnabledChanged;
 			Loaded+=This_Loaded;
 			LostFocus+=This_LostFocus;
 			LostKeyboardFocus+=This_LostKeyboardFocus;
 			PreviewMouseLeftButtonDown+=This_PreviewMouseLeftButtonDown;
-			Unloaded+=TextRich_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 			bool isDesignMode=DesignerProperties.GetIsInDesignMode(this);
 			if(!isDesignMode) {
 				//The spell checker is shared by every TextRich and ODtextBox in the program. Its dictionary is read once per process, on a background
@@ -202,7 +202,7 @@ How to use the TextRich control:
 			ApplyLook();
 		}
 
-		private void TextRich_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			contextMenu.Items.Clear();
 			contextMenu.Opened-=ContextMenu_Opened;
 		}
@@ -1096,7 +1096,7 @@ How to use the TextRich control:
 			TextChanged?.Invoke(this,new EventArgs());
 		}
 
-		private void textBox_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUpTextBox() {
 			ScrollViewer scrollViewer=richTextBox.Template.FindName("PART_ContentHost",richTextBox) as ScrollViewer;
 			if(scrollViewer!=null) {
 				ScrollBar scrollBarVertical=scrollViewer.Template.FindName("PART_VerticalScrollBar",scrollViewer) as ScrollBar;

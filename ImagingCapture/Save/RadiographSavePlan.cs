@@ -180,11 +180,31 @@ namespace ImagingCapture.Save {
 		public const string MimeDicom="application/dicom";
 		public const string ExtensionPng=".png";
 		public const string ExtensionDicom=".dcm";
+		///<summary>The Description of an image whose rows did not all arrive, alone or after its own.</summary>
+		public const string IncompleteDescription="Incomplete image";
+		///<summary>What staff do about it, after what is missing.</summary>
+		public const string IncompleteAdvice="Do not expose again before the dentist has looked at it.";
 		///<summary>The start of the extra ImageCreate entry of an 8-bit capture.</summary>
 		public const string CaptureLogPrefix="Capture: ";
 		///<summary>The warning for an image the sensor software rotated or flipped (metadata adjustments, design 7.9).</summary>
 		public const string OrientationAdjustmentWarning="The sensor software rotated or flipped this image (its adjustments are not neutral), "
 			+"and the slot's own rotation is applied on top. Set the sensor software's adjustments back to neutral (see the runbook).";
+
+		///<summary>The Description image is stored with: description, with IncompleteDescription for an image whose rows did not all arrive.</summary>
+		public static string GetDescription(string description,AcquiredImage image) {
+			if(image==null || !image.IsIncomplete) {
+				return description;
+			}
+			return string.IsNullOrWhiteSpace(description) ? IncompleteDescription : description.Trim()+" - "+IncompleteDescription;
+		}
+
+		///<summary>What is missing of image, where it is, and what staff do about it; "" for a whole image.</summary>
+		public static string GetIncompleteWarning(AcquiredImage image,string targetLabel) {
+			if(image==null || !image.IsIncomplete) {
+				return "";
+			}
+			return ((targetLabel??"").Trim()=="" ? "" : targetLabel.Trim()+": ")+image.IncompleteText.Trim()+" "+IncompleteAdvice;
+		}
 
 		///<summary>The plan for request. Never throws: a request that cannot be stored gives IsSavable false with Error. now is the clock, for
 		///an image with no receive time.</summary>
@@ -214,6 +234,9 @@ namespace ImagingCapture.Save {
 			CaptureMetadata metadata=request.Metadata??CaptureMetadataParser.Parse(image.MetadataJson);
 			plan.Metadata=metadata;
 			plan.DateCreated=GetDateCreated(metadata,image.ReceivedAt,now);
+			if(image.IsIncomplete) {
+				plan.ListWarnings.Add(GetIncompleteWarning(image,request.Target.GetLabel()));
+			}
 			if(metadata!=null && metadata.HasOrientationAdjustment) {
 				plan.ListWarnings.Add(OrientationAdjustmentWarning);
 			}
@@ -254,7 +277,7 @@ namespace ImagingCapture.Save {
 			plan.DisplayFileBytes=PngEncoder.Encode(decodedImage,xDpi,yDpi);
 			plan.IsPair=true;
 			plan.RawCategory=request.RawCategory;
-			plan.OriginalDescription=OriginalDescriptionPrefix+request.Target.GetLabel();
+			plan.OriginalDescription=GetDescription(OriginalDescriptionPrefix+request.Target.GetLabel(),image);
 			plan.DisplayRendering=image.DisplayRendering??"";
 			plan.DisplayAdjustments=image.DisplayAdjustments??"";
 			string textFirst=DisplayImageText+": rendering "+(plan.DisplayRendering=="" ? "not reported" : plan.DisplayRendering)
@@ -408,6 +431,7 @@ namespace ImagingCapture.Save {
 			dicomImage.Target=target.ToIntraOralTarget();
 			dicomImage.Metadata=metadata;
 			dicomImage.EffectiveBits=effectiveBits;
+			dicomImage.CountRowsMissing=image.CountRowsMissing;
 			dicomImage.StudyInstanceUid=request.StudyInstanceUid??GetStudyInstanceUid(target.Mount);
 			dicomImage.StudyDateTime=target.Mount?.DateCreated??DateTime.MinValue;
 			dicomImage.SeriesInstanceUid=request.SeriesInstanceUid??(request.SessionGuid==Guid.Empty ? null : DicomUid.FromGuid(request.SessionGuid));
@@ -485,6 +509,10 @@ namespace ImagingCapture.Save {
 			listParts.Add(image.BitsPerSample.ToString(CultureInfo.InvariantCulture)+"-bit");
 			if(image.IsDeliveredAs8BitIn16BitEnable) {
 				listParts.Add("delivered as 8-bit in a 16-bit enable");
+			}
+			if(image.IsIncomplete) {
+				listParts.Add("incomplete ("+(image.CountRowsMissing<0 ? "unknown number" : image.CountRowsMissing.ToString(CultureInfo.InvariantCulture)+" of "
+					+image.Height.ToString(CultureInfo.InvariantCulture))+" rows missing)");
 			}
 			listParts.Add("target "+request.Target.GetLabel());
 			if(request.SessionGuid!=Guid.Empty) {

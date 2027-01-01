@@ -20,6 +20,8 @@
     </Compile>
     <!-- READS: the watch over what the program still asks the database in a test (NoDatabaseWatchTests), compiled here for the same reason, without what .NET starts. -->
     <Compile Include="..\..\tools\NoDatabaseWatch\*.cs" Exclude="..\..\tools\NoDatabaseWatch\StartupHook.cs" Link="NoDatabaseWatch\%(Filename)%(Extension)" />
+    <!-- PUBLIC-INSTALL: the test certificates of an API server and its workstations (ReplaceCheckTests). -->
+    <Compile Include="..\OpenPmsApiTests\TestPki.cs" Link="Shared\TestPki.cs" />
     <!-- SPEED: the relay that counts a connection's trips to the server (PlainConnectionTests). -->
     <Compile Include="..\PerfTests\WireProxy.cs">
       <Link>WireProxy.cs</Link>

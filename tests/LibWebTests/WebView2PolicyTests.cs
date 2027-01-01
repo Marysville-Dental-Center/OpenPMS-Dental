@@ -191,7 +191,7 @@ namespace LibWebTests {
 			foreach(string uri in new[] { "file:///C:/Users/u/AppData/Local/Temp/other.png","file:///C:/Users/u/AppData/Local/Temp/openpms-dental-x/a.png",
 				"file:///C:/Users/u/AppData/Local/Temp/openpms-dental/../other.png","file:///C:/Windows/win.ini","file://unc.invalid/s/x.png",
 				"file:///C:/Users/u/AppData/Local/Temp/openpms-dental/..%2F..%2Fother.png","file:///C:/Users/u/AppData/Local/Temp/openpms-dental/..%5Cother.png",
-				"file:///C:/Users/u/AppData/Local/Temp/openpms-dental/dot.png:stream","file:///D:/OpenDentImages/Wiki/a.png" })
+				"file:///C:/Users/u/AppData/Local/Temp/openpms-dental/dot.png:stream","file:///D:/OpenDentImages/EmailImages/a.png" })
 			{
 				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(uri,DOCUMENT,listNone,true),uri);
 			}
@@ -205,21 +205,21 @@ namespace LibWebTests {
 				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(uri,DOCUMENT,listNone,true),uri??"null");
 			}
 			//An allowed folder, on a drive or a share: its files and those below it, never a neighbour or another share.
-			List<string> listAllowed=new List<string> { @"D:\OpenDentImages\Wiki",@"\\server.invalid\OpenDentImages\EmailImages\" };
-			foreach(string uri in new[] { "file:///D:/OpenDentImages/Wiki/a.png","file:///d:/opendentimages/wiki/sub/b.png",
+			List<string> listAllowed=new List<string> { @"D:\OpenDentImages\EmailImages",@"\\server.invalid\OpenDentImages\EmailImages\" };
+			foreach(string uri in new[] { "file:///D:/OpenDentImages/EmailImages/a.png","file:///d:/opendentimages/emailimages/sub/b.png",
 				"file://server.invalid/OpenDentImages/EmailImages/logo.png","file:///C:/Users/u/AppData/Local/Temp/openpms-dental/dot.png" })
 			{
 				Assert.IsTrue(WebView2Policy.IsPageResourceAllowed(uri,DOCUMENT,listAllowed,false),uri);
 			}
-			foreach(string uri in new[] { "file:///D:/OpenDentImages/WikiOld/a.png","file:///D:/OpenDentImages/a.png",
+			foreach(string uri in new[] { "file:///D:/OpenDentImages/EmailImagesOld/a.png","file:///D:/OpenDentImages/a.png",
 				"file://server.invalid/OpenDentImages/Other/a.png","file://unc.invalid/OpenDentImages/EmailImages/logo.png","file:///C:/Windows/win.ini" })
 			{
 				Assert.IsFalse(WebView2Policy.IsPageResourceAllowed(uri,DOCUMENT,listAllowed,false),uri);
 			}
 			//A folder without a drive or server (a cloud path, a relative one) allows nothing.
-			List<string> listRelative=new List<string> { "/AtoZ/Wiki","Wiki",@"\Wiki","",null };
-			Assert.IsFalse(WebView2Policy.IsPageResourceAllowed("file:///C:/AtoZ/Wiki/a.png",DOCUMENT,listRelative,false));
-			Assert.IsFalse(WebView2Policy.IsPageResourceAllowed("file:///C:/Wiki/a.png",DOCUMENT,listRelative,false));
+			List<string> listRelative=new List<string> { "/AtoZ/EmailImages","EmailImages",@"\EmailImages","",null };
+			Assert.IsFalse(WebView2Policy.IsPageResourceAllowed("file:///C:/AtoZ/EmailImages/a.png",DOCUMENT,listRelative,false));
+			Assert.IsFalse(WebView2Policy.IsPageResourceAllowed("file:///C:/EmailImages/a.png",DOCUMENT,listRelative,false));
 			//Without a page file nothing local loads.
 			Assert.IsFalse(WebView2Policy.IsPageResourceAllowed("file:///C:/x/a.png","https://example.invalid/",new List<string>{ @"C:\x" },false));
 			Assert.IsTrue(WebView2Policy.IsRemoteUri("https://img.invalid/x.png"));
@@ -262,30 +262,13 @@ namespace LibWebTests {
 			Assert.IsTrue(Regex.IsMatch(email,@"if\(IsReceived\(\)\)\s*\{\s*webViewEmail\.NavigateToHtml\(HtmlText\);"),"A received email: the defaults.");
 			StringAssert.Contains(email,"webViewEmail.NavigateToHtml(html,isRemoteContentAllowed:true,listFoldersAllowed:listFoldersAllowed,dictFiles:dictFiles);");
 			StringAssert.Contains(email,"webViewEmail.RemoteContentBlocked+=webViewEmail_RemoteContentBlocked;");
-			//The wiki windows load the wiki's images.
-			foreach(string name in new[] { "FormWiki.cs","FormWikiAllPages.cs","FormWikiDrafts.cs","FormWikiEdit.cs","FormWikiHistory.cs",
-				"FormWikiIncomingLinks.cs","FormWikiSearch.cs" })
-			{
-				StringAssert.Contains(TestPaths.ReadSource("OpenPmsDental","Forms",name),"listFoldersAllowed:MarkupEdit.GetImageFolders(isEmail:false)",name);
-			}
 			//Find in page (Ctrl+F) where the Internet Explorer control kept its shortcuts.
-			foreach(string[] arrayPath in new[] { new[] { "OpenPmsDental","Forms","FormWiki.designer.cs" },
-				new[] { "OpenPmsDental","Forms","FormWikiIncomingLinks.designer.cs" },new[] { "OpenPmsDental","Forms","FormEhrSummaryCcdEdit.Designer.cs" },
+			foreach(string[] arrayPath in new[] { new[] { "OpenPmsDental","Forms","FormEhrSummaryCcdEdit.Designer.cs" },
 				new[] { "OpenPmsDental","Forms","FormEhrEduBrowser.Designer.cs" },new[] { "OpenPmsDental","Forms","FormEmailTemplateEdit.designer.cs" },
 				new[] { "OpenPmsDental","User Controls","UserControlEmailTemplate.Designer.cs" },new[] { "OpenPmsDental","Main Modules","ControlChart.designer.cs" } })
 			{
 				StringAssert.Contains(TestPaths.ReadSource(arrayPath),".AreBrowserKeysEnabled = true;",string.Join("\\",arrayPath));
 			}
-		}
-
-		[TestMethod]
-		public void GetSchemeTarget_UndoesEscapes() {
-			Assert.AreEqual("Main Page",WebView2Policy.GetSchemeTarget("wiki:Main%20Page","wiki"));
-			Assert.AreEqual("Main Page",WebView2Policy.GetSchemeTarget("WIKI:Main Page","wiki"));
-			Assert.AreEqual("",WebView2Policy.GetSchemeTarget("wiki:","wiki"));
-			Assert.IsNull(WebView2Policy.GetSchemeTarget("wikifile:C:/x.txt","wiki"),"Another scheme.");
-			Assert.IsNull(WebView2Policy.GetSchemeTarget("https://example.com","wiki"));
-			Assert.IsNull(WebView2Policy.GetSchemeTarget(null,"wiki"));
 		}
 
 		[TestMethod]

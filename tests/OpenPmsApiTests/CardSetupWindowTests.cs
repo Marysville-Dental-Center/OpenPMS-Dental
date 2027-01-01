@@ -133,6 +133,24 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_listSaves.Count);
 		}
 
+		///<summary>The window holds the keys plain and encrypts them for the save. After a refusal they stayed encrypted, so a clinic chosen then showed one that is too long, and could not be left.</summary>
+		[TestMethod]
+		public void XCharge_AfterARefusal_TheKeysArePlainAgain() {
+			SetLink(ProgramName.Xcharge,false,("Username","shared",0),("Password",null,0),("XWebID","123456789012",0),("AuthKey",KEY_NEW,0),("TerminalID","12345678",0),
+				("PaymentType","44",0),("PromptSignature","1",0),("PrintReceipt","0",0),("IsOnlinePaymentsEnabled","0",0));
+			_kit.Api.Serve(ApiOperations.SaveProgramLink,x => throw new FakeSetupListsApi.Refusal(409,"not_now","Not now."));
+			Save<FormXchargeSetup>(form => WindowRig.Get<TextBox>(form,"textPassword").Text="delta",DialogResult.None);
+			_listShown.Clear();
+			string? keyAfter=null;
+			Save<FormXchargeSetup>(form => {
+				WindowRig.Get<TextBox>(form,"textPassword").Text="delta";
+				WindowRig.Call(form,"butSave_Click");
+				keyAfter=WindowRig.Get<List<ProgramProperty>>(form,"_listProgramProperties").Single(x => x.PropertyDesc=="AuthKey").PropertyValue;
+			},DialogResult.None);
+			Assert.AreEqual(KEY_NEW,keyAfter);
+			Assert.AreEqual(2,_listShown.Count,string.Join(" | ",_listShown));
+		}
+
 		[TestMethod]
 		public void GlobalPaymentsV1_WithAKeyThatIsNotTold() {
 			void Set() => SetLink(ProgramName.EdgeExpress,true,(EdgeDescs.PromptSignature,"1",0),(EdgeDescs.PrintReceipt,"0",0),(EdgeDescs.XWebID,"123456789012",0),(EdgeDescs.AuthKey,null,0),

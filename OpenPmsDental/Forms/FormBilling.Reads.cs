@@ -1,5 +1,5 @@
 // READS-RECALLS, section 4 (docs/port-notes/READS-RECALLS.md): the Billing List read through the OpenPMS API: asked for in the background, in all its pages, so that Send never goes with a part of the list, and not
-// drawn anew under the hands of who chooses in it. Off in this build, where the database answers; the rows are drawn by the same code either way.
+// drawn anew under the hands of who chooses in it. With the area off, the database answers; the rows are drawn by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

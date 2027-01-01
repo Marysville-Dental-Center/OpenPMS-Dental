@@ -15,6 +15,21 @@ namespace OpenPmsDental {
 		///<summary>The "Fired" event that is currently registered to this form.</summary>
 		private EventInfo _eventInfoFired;
 
+		///<summary>What Retry does in the background, in place of funcShouldWindowClose: "" when it went well, and the window closes with OK; else why not, which the window then says.</summary>
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+		public Func<string> FuncRetry { get; set; }
+		///<summary>A button of this text, which closes the window with No. "" for none.</summary>
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+		public string TextOther {
+			get {
+				return butOther.Text;
+			}
+			set {
+				butOther.Text=value;
+				butOther.Visible=value!="";
+			}
+		}
+
 		///<summary>funcShouldWindowClose should return a boolean indicating if this window should close or not.
 		///Optionally set errorMessage to override the label text that is displayed to the user.
 		///Optionally set a custom eventType in order to listen for specific types of ODEvent.Fired events.  Defaults to DataConnectionEvent.</summary>
@@ -43,6 +58,9 @@ namespace OpenPmsDental {
 			//Spawn a thread that will monitor _shouldWindowClose every 500 MS (expecting another thread or the Retry button to set it correctly).
 			if(_funcShouldWindowClose!=null) {
 				StartShouldCloseMonitor();
+				Activate();
+			}
+			else if(FuncRetry!=null) {
 				Activate();
 			}
 		}
@@ -141,13 +159,41 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private void butRetry_Click(object sender,EventArgs e) {
+		private async void butRetry_Click(object sender,EventArgs e) {
+			if(FuncRetry!=null) {
+				butRetry.Enabled=false;
+				butOther.Enabled=false;
+				Cursor=Cursors.WaitCursor;
+				string error;
+				try {
+					error=await System.Threading.Tasks.Task.Run(FuncRetry);
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+					error=ex.Message;
+				}
+				if(IsDisposed || !Visible) {
+					return;//they gave up meanwhile
+				}
+				Cursor=Cursors.Default;
+				butRetry.Enabled=true;
+				butOther.Enabled=true;
+				if(error=="") {
+					DialogResult=DialogResult.OK;
+					return;
+				}
+				labelErrMsg.Text=error;
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			bool isConnected=_funcShouldWindowClose?.Invoke()??false;
 			Cursor=Cursors.Default;
 			if(isConnected) {
 				DialogResult=DialogResult.OK;
 			}
+		}
+
+		private void butOther_Click(object sender,EventArgs e) {
+			DialogResult=DialogResult.No;
 		}
 
 		private void butExit_Click(object sender,EventArgs e) {

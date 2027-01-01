@@ -70,6 +70,7 @@ RunReport(listClinicNums,stringDisplayClinics);
 		#endregion Fields - Private Constant 
 
 		#region Fields - Private
+		private bool _isFilledOnLoaded;
 		//<summary>If the SelectedClinicNum gets set to a clinic that's not in the list because the user has no permission, then this is where that info is stored.  If this is null, then it instead behaves normally.</summary>
 		//This was moved to get stored in comboBox, just like any other missing key
 		//private Clinic _clinicSelectedNoPermission;
@@ -521,7 +522,11 @@ RunReport(listClinicNums,stringDisplayClinics);
 
 		#region Methods - event handlers
 		private void ComboClinic_Loaded(object sender,RoutedEventArgs e) {
+			if(_isFilledOnLoaded){
+				return;//Loaded can come more than once, and FillClinics would put the clinic that somebody chose back to the default
+			}
 			FillClinics();
+			_isFilledOnLoaded=comboBox.Items.Count>0;
 			bool isDesignMode=DesignerProperties.GetIsInDesignMode(this);
 			if(!isDesignMode && !IsTestModeNoDb) {
 				 Visible=PrefC.HasClinicsEnabled;

@@ -1,5 +1,7 @@
 # READS-TASKS: tasks, alerts and the signals without a row, what an answer must carry
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 Before piece RD-4 of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure) is built: what the Tasks area, Edit Task, the pop-ups and the alerts read today, what one answer has to bring in its place, and what is missing in the specification. The last part goes through the signals that tell of something no table holds.
 Nothing is switched on by this note, and no code of a screen came with it.
 

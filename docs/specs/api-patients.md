@@ -1,6 +1,8 @@
 # Patients and family onto the OpenPMS API (M-C): inventory and design
 
-Status (2026-12-22): **the program's side is built and switched off** ([port note MA-ROUTE-PAT](../port-notes/MA-ROUTE-PAT.md): what is routed, what is not and why, the gaps), against specification `b6429d1`, which serves section 5 but for the three imports and the maintenance check. The bugs of section 9 are being fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0; the program's side was built on 2026-12-22 ([port note MA-ROUTE-PAT](../port-notes/MA-ROUTE-PAT.md): what is routed, what is not and why, the gaps), against specification `b6429d1`, which serves section 5 but for the three imports and the maintenance check. The bugs of section 9 are fixed in the program (owner, 2026-12-22: "fix all bugs as you find them"), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Read against the program at `bb3c95a45`, the specification's `tools/catalog` and the service's `crates/api/src/routes/core/patients.rs`, `setup.rs`, `commoptouts.rs`. Paths:
 `DI/` is `OpenPmsDentalBusiness/Data Interface/`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsDental/Main Modules/`, `Frm/` is `WpfControlsOD/Frms/`, `B/` is
@@ -235,7 +237,8 @@ No log lines, no signals.
 `ReferralEdit`. In order:
 1. phone stored as 10 digits when it is ten digits with the usual punctuation, else as typed, trimmed; "Phone must be 30 characters or less.";
 2. "Please enter a last name."; "Please select a specialty." (not for a patient);
-3. trust for Direct messages (`EmailMessages.TryAddTrustDirect`), refused with "You elected to trust this email address for Direct messaging. ..." (380-388);
+3. trust for Direct messages (`EmailMessages.TryAddTrustDirect`), refused with "You elected to trust this email address for Direct messaging. ..." (380-388); since 1.0.2
+   only when the box or the address was changed, as it needs `EmailSend` through the API, and a Direct message looks for the certificate itself;
 4. new, and one with the same last + first name exists: "Referral of same name exists. Add anyway?";
 5. new: log `ReferralAdd`, patient `referral.PatNum`, `Referral '<LName>, <FName>' created`; insert; signal `Referral`; clinic links inserted; the commlogs made in the window get
    the number; changed: log `ReferralEdit`, `Referral '<LName>, <FName>' edited`; update; clinic links replaced; **no signal**.
@@ -867,7 +870,7 @@ Found while fixing:
 36. `HL7/MessageParser.cs:657` and `:2131`: the line of a changed primary provider is worded after the change, so it names the new provider twice.
     **Fixed in the API**, not in the program: from the provider before to the new one.
 37. `F/FormSheetImport.cs:3590`: the import window's line in the Audit Trail quoted every changed field as its grid shows it, the old and the new Social Security number too.
-    **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. The rows written before are changed to the same words, once, by fork step 2026122220 (owner, 2026-12-22: "Remove the numbers"; [AUDIT-SSN](../port-notes/AUDIT-SSN.md)).
+    **Fixed**: `SSN changed`, as the automatic import and Edit Patient do (`PatientFormsList.GetImportLogLine`). The API: the same. ([AUDIT-SSN](../port-notes/AUDIT-SSN.md).)
 38. `DI/DatabaseMaintenances.cs:6637`: `PatientInvalidSuperFamilyHead` takes from the number fixed every patient who joins, among them those who had the invalid head, so it can report 0 fixed and then writes no `dbmlog` rows.
     **Fixed in the API** (`runPatientsMaintenanceCheck`), not in the program: each patient is counted once, and the log rows are written whenever something was changed.
 

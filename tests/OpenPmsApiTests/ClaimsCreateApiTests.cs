@@ -20,6 +20,8 @@ namespace OpenPmsApi.Tests {
 		private ApiTransport _transport=null!;
 		private ApiSession _session=null!;
 		private Dictionary<long,B.Claim> _dictClaimsDb=null!;
+		///<summary>From the answer to a question on.</summary>
+		private int _countToLose;
 		private FakeClaimsApi Fake => _server.Claims!;
 
 		[TestInitialize]
@@ -113,6 +115,98 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "Excluded: D0120." },claimsRoutedCreate.ListMessages);
 			Assert.IsFalse(claimsRoutedCreate.IsCancelled);
 			Assert.AreEqual("",claimsRoutedCreate.ErrorText);
+		}
+
+		///<summary>PreAuthorization pressed again after a lost answer, also when the API asked something first: the claim that was made then opens, and there is no second one. After an answer it is another one.</summary>
+		[TestMethod]
+		public void CreateClaims_PressedAgainAfterALostAnswer_AnswersTheClaimThatWasMade() {
+			_server.IsReplaying=true;
+			foreach(bool isAsked in new[] { false,true }) {
+				int countMade=0;
+				Fake.Answer("createClaimsFromProcedures",call => {
+					if(isAsked && call.BodyJson!["Answers"]==null) {
+						return FakeClaimsApi.Problem(409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+					}
+					countMade++;
+					_dictClaimsDb[90+countMade]=new B.Claim { ClaimNum=90+countMade,ClaimStatus="W" };
+					return FakeClaimsApi.Json(200,Result(90+countMade));
+				});
+				B.ClaimsRoutedCreate Press() => B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"PreAuth",61,62,"Self",ApiClaims.SourceTreatPlan),
+					x => {
+						_server.CountAnswersToLose=_countToLose;
+						return ApiClaims.GetChoiceValue(x,"OK");
+					});
+				_countToLose=10;//the transport's own tries too
+				_server.CountAnswersToLose=isAsked ? 0 : _countToLose;
+				Assert.AreNotEqual("",Press().ErrorText);
+				_server.CountAnswersToLose=_countToLose=0;
+				Assert.AreEqual(1,countMade);
+				Assert.AreEqual(91L,Press().ListClaims.Single().ClaimNum,"Asked: "+isAsked);
+				Assert.AreEqual(1,countMade,"Asked: "+isAsked);
+				Assert.AreEqual(92L,Press().ListClaims.Single().ClaimNum);
+				Fake.ForgetAnswers("createClaimsFromProcedures");
+			}
+		}
+
+		///<summary>New Claim got no answer, staff find its claim and delete it, here or on another computer, and press New Claim again: a claim is made, and opens.</summary>
+		[TestMethod]
+		public void CreateClaims_TheFirstClaimDeletedInBetween_IsMadeAnew() {
+			_server.IsReplaying=true;
+			int countMade=0;
+			HashSet<long> hashSetStored=new HashSet<long>();
+			Fake.Answer("createClaimsFromProcedures",call => {
+				countMade++;
+				hashSetStored.Add(90+countMade);
+				_dictClaimsDb[90+countMade]=new B.Claim { ClaimNum=90+countMade,ClaimStatus="W" };
+				return FakeClaimsApi.Json(200,Result(90+countMade));
+			});
+			Fake.Answer("getClaim",call => {
+				long claimNum=long.Parse(call.Path.Split('/').Last(),System.Globalization.CultureInfo.InvariantCulture);
+				return hashSetStored.Contains(claimNum) ? FakeClaimsApi.Json(200,new Claim { ClaimNum=claimNum },"\"1\"") : FakeClaimsApi.Problem(404,"not_found","No such claim.",null);
+			});
+			Fake.Answer("deleteClaimWithProcedures",call => {
+				hashSetStored.Clear();
+				_dictClaimsDb.Clear();
+				return new FakeAnswer { Status=204,Body="" };
+			});
+			B.ClaimsRoutedCreate Press() => B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,ApiClaims.SourceAccount),x => null);
+			foreach(bool isHere in new[] { true,false }) {
+				int countBefore=countMade;
+				_server.CountAnswersToLose=10;//the transport's own tries too
+				Assert.AreNotEqual("",Press().ErrorText);
+				_server.CountAnswersToLose=0;
+				Assert.AreEqual(countBefore+1,countMade);
+				if(isHere) {
+					ApiClaims.DeleteClaimWithProcedures(90+countMade);
+				}
+				else {
+					hashSetStored.Clear();
+					_dictClaimsDb.Clear();
+				}
+				Assert.AreEqual(90L+countBefore+2,Press().ListClaims.Single().ClaimNum,"Here: "+isHere);
+				Assert.AreEqual(countBefore+2,countMade,"Here: "+isHere);
+			}
+		}
+
+		///<summary>While the API only asks something about one save, another one gets no answer: it is still known, and pressed again it is there once.</summary>
+		[TestMethod]
+		public void AnotherSaveWithoutAnAnswer_WhileAQuestionIsOnItsWay_IsStillKnown() {
+			_server.IsReplaying=true;
+			int countAttached=0;
+			void Attach() => ApiClaims.CreateClaimAttach(81,"claim.pdf","claim.pdf");
+			Fake.Answer("createClaimAttach",call => {
+				countAttached++;
+				return FakeClaimsApi.Json(200,new ClaimAttach { ClaimAttachNum=countAttached });
+			});
+			Fake.Answer("createClaimsFromProcedures",call => {
+				_server.CountAnswersToLose=10;
+				Assert.ThrowsExactly<ApiUnavailableException>(Attach);
+				_server.CountAnswersToLose=0;
+				return FakeClaimsApi.Problem(409,ApiClaims.CodeQuestion,"A question.",ZeroFeeQuestion());
+			});
+			Assert.IsTrue(B.ClaimsAreaRouted.CreateClaims(ApiClaims.MakeCreateRequest(7,new long[] { 31 },"P",0,0,null,ApiClaims.SourceAccount),x => null).IsCancelled);
+			Attach();
+			Assert.AreEqual(1,countAttached);
 		}
 
 		[TestMethod]

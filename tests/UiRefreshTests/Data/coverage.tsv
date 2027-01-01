@@ -83,6 +83,10 @@ OpenPmsDental/UI/ControlDoubleBuffered	no-drawing	a double-buffered base control
 OpenPmsDental/UI/ControlReportPeriod	no-drawing	the period row of the reports (RPT-PERIOD): the program's button and combo box, made in code
 OpenPmsDental/UI/ReportPeriodRows	no-drawing	puts the period row of the reports (RPT-PERIOD) into each report window and binds it; draws nothing
 OpenPmsDental/UI/ControlItalic	no-drawing	a control's own font in italic and back (Edit Claim's status box)
+OpenPmsDental/UI/KeptFont	no-drawing	a control's font put back after a printout or a saved picture (Perio Chart)
+OpenPmsDental/UI/SecondClick	no-drawing	a double click whose second click falls on what lies over the list (Family)
+OpenPmsDental/UI/ToothChartViewBar	no-drawing	the tooth chart's buttons and menu items for its view: the program's own buttons, placed at the window's scale
+WpfControlsOD/UI/Controls/UiUnload	no-drawing	when a control may clean up: once no open window holds it any more
 OpenPmsDental/UI/FormLauncherHelper	no-drawing	opens windows
 OpenPmsDental/UI/ClinicSelector/ClinicPrefHelper	no-drawing	clinic preferences
 OpenPmsDental/UI/BordersDpi/MouseWatcher/*	no-drawing	the mouse hook

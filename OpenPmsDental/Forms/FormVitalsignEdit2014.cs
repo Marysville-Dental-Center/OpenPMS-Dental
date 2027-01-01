@@ -43,6 +43,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormVitalsignEdit2014_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_vitalsignOld=VitalsignCur.Copy();
 			_listGenderAge_LMSs=Vitalsigns.GetListLMS();
 			_pregDefaultText="A diagnosis of pregnancy with this code will be added to the patient's medical history with a start date equal to the date of this exam.";
@@ -56,9 +62,9 @@ namespace OpenPmsDental {
 			#region SetHWBPAndVisibility
 			_diseaseDefNumPreg=0;
 			groupInterventions.Visible=false;
-			_patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(VitalsignCur.PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay);
+			_patient=Patients.GetPat(VitalsignCur.PatNum);
 			textDateTaken.Text=VitalsignCur.DateTaken.ToShortDateString();
-			AgeOnDateTaken=Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate,PIn.Date(textDateTaken.Text));
+			AgeOnDateTaken=GetAgeOnDay(PIn.Date(textDateTaken.Text));
 			if(VitalsignCur.Height!=0) {
 				textHeight.Text=VitalsignCur.Height.ToStringNetFx();
 			}
@@ -294,6 +300,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>As Vitalsigns.GetAgeForVitalSignWindow. For a user who may not see the birth date from the age that the API tells; -1, neither a child nor an adult, when a birthday between that day and today decides which.</summary>
+		private int GetAgeOnDay(DateTime date) {
+			if(_patient.IsBirthdateTold) {
+				return Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate,date);
+			}
+			(int youngest,int oldest)? ages=OpenPmsDentalBusiness.Api.PatientsArea.PatientAges.GetOnDay(_patient,date);
+			if(ages==null || Vitalsigns.IsChildCounselingAge(ages.Value.youngest)!=Vitalsigns.IsChildCounselingAge(ages.Value.oldest)) {
+				return -1;
+			}
+			return ages.Value.youngest;
+		}
+
 		private void CalcBMI() {
 			labelWeightCode.Text="";
 			//BMI = (lbs*703)/(in^2)
@@ -319,7 +337,12 @@ namespace OpenPmsDental {
 			textBMI.Text=bmi.ToStringNetFx("n1");
 			labelWeightCode.Text=CalcOverUnderBMIHelper(bmi);
 			int bmiPercentile=-1;
-			if(Vitalsigns.IsBMIPercentileAge(AgeOnDateTaken)) {//calc and show BMI percentile if patient is 3 to 17 on the day of the exam (EHR-7, E-35)
+			if(!_patient.IsBirthdateTold) {//it goes by the month of age: the API works it out when the exam is saved, and until then the stored one is right only for the stored measures
+				if(!VitalsignCur.IsNew && height==_vitalsignOld.Height && weight==_vitalsignOld.Weight && PIn.Date(textDateTaken.Text)==_vitalsignOld.DateTaken.Date) {
+					bmiPercentile=_vitalsignOld.BMIPercentile;
+				}
+			}
+			else if(Vitalsigns.IsBMIPercentileAge(AgeOnDateTaken)) {//calc and show BMI percentile if patient is 3 to 17 on the day of the exam (EHR-7, E-35)
 				bmiPercentile=Vitalsigns.GetBMIPercentile(bmi,_patient,PIn.Date(textDateTaken.Text),_listGenderAge_LMSs);
 			}
 			if(bmiPercentile>-1) {
@@ -546,7 +569,7 @@ namespace OpenPmsDental {
 		///<summary>If they change the date of the exam and it is attached to a pregnancy problem and the date is now outside the active dates of the problem, tell them you are removing the problem and unchecking the pregnancy box.</summary>
 		private void textDateTaken_Leave(object sender,EventArgs e) {
 			DateTime dateExam=PIn.Date(textDateTaken.Text);
-			AgeOnDateTaken=Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate,dateExam);//This is how old this patient was on the day the vital sign was taken (EHR-7, E-35), an adult without a birth date (EHR-7-R), -1 if value in textDateTaken is empty, not a valid date or before the birth date
+			AgeOnDateTaken=GetAgeOnDay(dateExam);//This is how old this patient was on the day the vital sign was taken (EHR-7, E-35), an adult without a birth date (EHR-7-R), -1 if value in textDateTaken is empty, not a valid date or before the birth date
 			if(!checkPregnant.Checked || VitalsignCur.PregDiseaseNum==0) {
 				CalcBMI();//This will use the new day taken to determine the age, to show over/underweight if applicable using age specific criteria
 				return;
@@ -766,7 +789,7 @@ Do you want to remove the pregnancy diagnosis?"))
 				MsgBox.Show(this,"Please fix date first.");
 				return;
 			}
-			if(date<_patient.Birthdate) {
+			if(_patient.IsBirthdateTold ? date<_patient.Birthdate : (OpenPmsDentalBusiness.Api.PatientsArea.PatientAges.GetOnDay(_patient,date)?.oldest??0)<0) {
 				MsgBox.Show(this,"Exam date cannot be before the patient's birthdate.");
 				return;
 			}

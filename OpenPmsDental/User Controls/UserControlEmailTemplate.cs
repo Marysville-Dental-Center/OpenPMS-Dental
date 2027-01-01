@@ -30,14 +30,14 @@ namespace OpenPmsDental {
 				if(emailType==EmailType.Html) {
 					//This might not work for images, we should consider blocking them or warning them about sending if we detect images
 					try {
-						xhtml=MarkupEdit.TranslateToXhtml(htmlText,true,false,true);
+						xhtml=MarkupEdit.TranslateToXhtml(htmlText);
 					}
 					catch(Exception ex) {
 						ex.DoNothing();
 					}
 				}
 				//Images from the email images folder only; nothing from the web.
-				webViewEmail.NavigateToHtml(xhtml,listFoldersAllowed:MarkupEdit.GetImageFolders(isEmail:true));
+				webViewEmail.NavigateToHtml(xhtml,listFoldersAllowed:MarkupEdit.GetImageFolders());
 			}
 		}
 

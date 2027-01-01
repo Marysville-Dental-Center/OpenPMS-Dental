@@ -235,6 +235,26 @@ namespace OpenPmsApi.Tests {
 			StringAssert.EndsWith(arrayBoxes[1],"|1, 15|None,120.00  Eli Sampleton|1");
 		}
 
+		///<summary>The card has come, and the definitions that its filling needs do not: the window closes, and Save cannot be reached.</summary>
+		[TestMethod]
+		public void EditCreditCard_WhoseFillingGetsNoAnswer_IsNotFilled_AndCloses() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			using System.Threading.ManualResetEventSlim holdReads=new System.Threading.ManualResetEventSlim();
+			rig.Practice.HoldReads=holdReads;
+			List<Exception> listSaid=new List<Exception>();
+			InWindow(() => MakeEdit(cards.ListCreditCards[0],isApi:true),"FormCreditCardEdit_Load",form => {
+				Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);//of this thread, which ends with the test
+				using ListsAway listsAway=new ListsAway(InvalidType.Defs,nameof(Defs));
+				holdReads.Set();
+				WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the end of the window");
+				Assert.IsFalse(WindowRig.Get<ApiDialog<ApiListQuestion,SavedCards>>(form,"_apiDialog").IsFilled);
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butSave").Enabled);
+			});
+			Assert.AreEqual(503,((ApiException)listSaid.Single()).Status);
+		}
+
 		///<summary>From the list the window asks nothing: it has the list's answer. A plan that the card pays stays in the box after it was closed; it was missing, and Save took it off the card.</summary>
 		[TestMethod]
 		public void EditCreditCard_FromTheList_AsksNothing_AndHasAClosedPlan() {

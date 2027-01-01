@@ -36,6 +36,7 @@ namespace OpenPmsDental {
 			}
 			ClaimAttach claimAttach=new ClaimAttach { DisplayedFileName=displayedFileName,ActualFileName=actualFileName };
 			_claim.Attachments.Add(claimAttach);
+			_typedEditWatch?.MarkChanged();
 			Reads_KeepAttachFile(claimAttach,arrayFile);
 			return true;
 		}

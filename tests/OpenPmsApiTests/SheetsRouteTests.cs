@@ -44,8 +44,9 @@ namespace OpenPmsApi.Tests {
 			sheet.Parameters=arrayParameters.Prepend(new B.SheetParameter(true,"PatNum") { ParamValue=11L }).ToList();
 			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
 			sheet=_kit.StoredSheet(sheet.SheetNum);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			sheet.InternalNote="Sample note";
-			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true });
 			Assert.AreEqual("Sample note",_kit.StoredSheet(sheet.SheetNum).InternalNote);
 			return sheet;
 		}
@@ -249,9 +250,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AChange_SendsEveryNumber_AndOnlyWhatDiffers() {
 			B.Sheet sheet=StoredSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			GetCheckBox(sheet).FieldValue="X";
 			sheet.Description="Consent for surgery";
-			Assert.IsFalse(Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true }));
+			Assert.IsFalse(Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
 			JsonObject body=_kit.GetBody();
 			_kit.AssertRequests("GET /sheets/31/Whole","POST /sheets/Save");
 			FormsKit.AssertJson("{'Description':'Consent for surgery'}",body["Sheet"]);
@@ -279,12 +281,13 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void SignedByTheProgram_WhatIsNotPartOfIt_Changes_AndItStaysValid() {
 			B.Sheet sheet=StoredSheet(isSigned:true);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			sheet.Description="Another name";
 			sheet.InternalNote="A note";
 			sheet.PatNum=12;
 			sheet.DateTimeSheet=new DateTime(2026,3,3,8,0,0);
 			sheet.SheetFields.ForEach(x => x.FontSize-=0.5f);
-			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions());
+			Save(sheetWindowSave,sheet,new SheetSaveOptions());
 			Assert.IsFalse(_kit.GetBody().ContainsKey("ClearSignatures"));
 			Assert.AreEqual(12,_kit.StoredSheet(31).PatNum);
 			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
@@ -316,9 +319,10 @@ namespace OpenPmsApi.Tests {
 			B.Sheet sheet=StoredSheet();
 			sheet.SheetFields.Single(x => x.FieldValue==ANSWER).IsLocked=true;
 			sheet=_kit.StoreSheet(sheet);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			sheet.SheetFields.Single(x => x.FieldValue==ANSWER).FieldValue=ANSWER.Replace("\r\n","\n");
 			sheet.InternalNote="Read";
-			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true });
 			Assert.AreEqual(ANSWER,_kit.StoredSheet(31).SheetFields[1].FieldValue);
 		}
 
@@ -346,8 +350,9 @@ namespace OpenPmsApi.Tests {
 		public void AnOldSheetWithAClinicBelowZero_IsSaved() {
 			B.Sheet sheet=StoredSheet();
 			sheet.ClinicNum=-1;
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			sheet.Description="Looked at again";
-			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions());
+			Save(sheetWindowSave,sheet,new SheetSaveOptions());
 			Assert.IsFalse(_kit.GetBody()["Sheet"]!.AsObject().ContainsKey(nameof(B.Sheet.ClinicNum)));
 			Assert.AreEqual("Looked at again",_kit.StoredSheet(31).Description);
 		}
@@ -373,16 +378,40 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
 			_kit.AssertRequests("GET /sheets/31/Whole");
 			sheetWindowSave.Overwrite();
-			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions());
+			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions { IsUnlocked=true });
 			Assert.AreEqual("X",GetCheckBox(_kit.StoredSheet(31)).FieldValue);
 			Assert.AreEqual("",Get(_kit.StoredSheet(31),"sig1").FieldValue,"never kept over other values");
+		}
+
+		///<summary>Open here, signed and locked; unlocked, changed and signed again on another computer. A yes here writes what this window could change, and takes neither their answers nor their signature.</summary>
+		[TestMethod]
+		public void SignedAgainElsewhereSince_ALockedWindowsSave_KeepsTheirAnswersAndTheirSignature() {
+			B.Sheet sheet=StoredSheet(isSigned:true);
+			B.Sheet sheetTheirs=_kit.StoredSheet(31);
+			sheetTheirs.DateTSheetEdited=sheet.DateTSheetEdited.AddMinutes(5);
+			GetCheckBox(sheetTheirs).FieldValue="X";
+			sheetTheirs.SheetFields.RemoveAll(x => x.FieldType==B.SheetFieldType.Drawing);
+			Get(sheetTheirs,"sig1").FieldValue=FormsKit.SealInTheProgram(B.Sheets.GetSignatureKey(sheetTheirs));
+			_kit.StoreSheet(sheetTheirs);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			sheet.Description="Renamed here";
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+			sheetWindowSave.Overwrite();
+			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions { IsLocked=true });
+			Assert.IsFalse(_kit.GetBody().ContainsKey("ClearSignatures"));
+			B.Sheet sheetStored=_kit.StoredSheet(31);
+			Assert.AreEqual("Renamed here",sheetStored.Description);
+			Assert.AreEqual("X",GetCheckBox(sheetStored).FieldValue);
+			Assert.IsFalse(sheetStored.SheetFields.Any(x => x.FieldType==B.SheetFieldType.Drawing),"What they erased does not come back.");
+			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			Assert.AreEqual("X",GetCheckBox(sheet).FieldValue,"The window shows what is stored.");
 		}
 
 		[TestMethod]
 		public void SavedElsewhereBetweenTheReadAndTheSave_IsRefused_AndTheNextSaveAsks() {
 			B.Sheet sheet=StoredSheet();
-			sheet.Description="Mine";
 			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			sheet.Description="Mine";
 			_kit.Api.ActionBeforeWrite=() => {
 				B.Sheet sheetTheirs=_kit.StoredSheet(31);
 				sheetTheirs.Description="Theirs";
@@ -392,6 +421,87 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
 			Assert.AreEqual("Theirs",_kit.StoredSheet(31).Description);
 			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+		}
+
+		///<summary>A yes writes the answers of this window. The note, the name, the date, the patient and the place in the kiosk's queue were not changed here, so theirs stay.</summary>
+		[TestMethod]
+		public void SavedElsewhereSince_AYesKeepsWhatNobodyChangedHere() {
+			B.Sheet sheet=StoredSheet();
+			sheet.ShowInTerminal=2;
+			sheet=_kit.StoreSheet(sheet);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			B.Sheet sheetTheirs=_kit.StoredSheet(31);
+			sheetTheirs.DateTSheetEdited=sheet.DateTSheetEdited.AddMinutes(5);
+			sheetTheirs.InternalNote="Their note";
+			sheetTheirs.Description="Their name";
+			sheetTheirs.DateTimeSheet=new DateTime(2026,3,1,8,0,0);
+			sheetTheirs.PatNum=12;
+			sheetTheirs.ShowInTerminal=0;
+			_kit.StoreSheet(sheetTheirs);
+			GetCheckBox(sheet).FieldValue="X";
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+			sheetWindowSave.Overwrite();
+			sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions { IsUnlocked=true });
+			Assert.AreEqual(0,_kit.GetBody()["Sheet"]!.AsObject().Count);
+			B.Sheet sheetStored=_kit.StoredSheet(31);
+			Assert.AreEqual(("Their note","Their name",new DateTime(2026,3,1,8,0,0),12L,(byte)0),
+				(sheetStored.InternalNote,sheetStored.Description,sheetStored.DateTimeSheet,sheetStored.PatNum,sheetStored.ShowInTerminal));
+			Assert.AreEqual("X",GetCheckBox(sheetStored).FieldValue);
+			Assert.AreEqual("Their note",sheet.InternalNote,"The window goes on with what is stored.");
+			sheet.InternalNote="Mine";//now it is changed here
+			Assert.IsFalse(Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
+			FormsKit.AssertJson("{'InternalNote':'Mine'}",_kit.GetBody()["Sheet"]);
+		}
+
+		///<summary>What was stored although its answer was lost is this window's own: typed back to what it was before, it is a change again.</summary>
+		[TestMethod]
+		public void ALostAnswer_ThenTypedBack_IsStoredAsTyped() {
+			B.Sheet sheet=StoredSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			string description=sheet.Description;
+			sheet.Description="Typed first";
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
+			Assert.AreEqual("Typed first",_kit.StoredSheet(31).Description);
+			sheet.Description=description;
+			Assert.IsFalse(Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
+			Assert.AreEqual(description,_kit.StoredSheet(31).Description);
+		}
+
+		///<summary>The save that is finished after its lost answer brings the sheet as it is stored. What that save did not send is not this window's: the old note and the old place in the queue don't go out with the next one.</summary>
+		[TestMethod]
+		public void ALostAnswer_ThenSavedAgain_KeepsWhatNobodyChangedHere() {
+			B.Sheet sheet=StoredSheet();
+			sheet.ShowInTerminal=3;
+			sheet=_kit.StoreSheet(sheet);
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			B.Sheet sheetTheirs=_kit.StoredSheet(31);
+			sheetTheirs.DateTSheetEdited=sheet.DateTSheetEdited.AddMinutes(5);
+			sheetTheirs.InternalNote="Their note";
+			sheetTheirs.ShowInTerminal=0;
+			_kit.StoreSheet(sheetTheirs);
+			GetCheckBox(sheet).FieldValue="X";
+			Assert.IsTrue(sheetWindowSave.IsChangedElsewhere(sheet));
+			sheetWindowSave.Overwrite();
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions { IsUnlocked=true }));
+			Assert.AreEqual("X",GetCheckBox(_kit.StoredSheet(31)).FieldValue);
+			Assert.IsFalse(Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true }));
+			B.Sheet sheetStored=_kit.StoredSheet(31);
+			Assert.AreEqual(("Their note",(byte)0),(sheetStored.InternalNote,sheetStored.ShowInTerminal));
+			Assert.AreEqual("Their note",sheet.InternalNote,"The window goes on with what is stored.");
+		}
+
+		///<summary>A new sheet sent to the kiosk, its answer lost, then only saved: it keeps the place that the API gave it.</summary>
+		[TestMethod]
+		public void ALostAnswerOfANewSheetForTheKiosk_ThenSaved_StaysInTheQueue() {
+			B.Sheet sheet=NewSheet();
+			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			_kit.Api.CountAnswersToLose=2;
+			Assert.ThrowsExactly<ApiUnavailableException>(() => Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true,IsToKiosk=true }));
+			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true });
+			Assert.AreEqual((byte)4,_kit.StoredSheet(sheet.SheetNum).ShowInTerminal);
+			Assert.AreEqual((byte)4,sheet.ShowInTerminal);
 		}
 
 		[TestMethod]
@@ -409,8 +519,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ToPrint_AndToTheKiosk_MayLeaveOutWhatIsRequired() {
 			B.Sheet sheet=StoredSheet();
-			sheet.InternalNote="x";
 			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
+			sheet.InternalNote="x";
 			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true,IsRequiredSkipped=true });
 			Assert.IsTrue((bool)_kit.GetBody()["RequiredSkipped"]!);
 			Save(sheetWindowSave,sheet,new SheetSaveOptions { IsUnlocked=true,IsRequiredSkipped=true,IsToKiosk=true });
@@ -570,6 +680,34 @@ namespace OpenPmsApi.Tests {
 				WindowRig.Call(formSheetFillEdit,"butOK_Click");
 				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formSheetFillEdit.DialogResult);
 				Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			});
+		}
+
+		///<summary>An exam sheet's Save leaves the window open. A note written elsewhere, and a queue that was cleared, stay at this save and at the next one: the boxes show what is stored.</summary>
+		[TestMethod]
+		public void Window_AnExamSheetSavedTwice_KeepsTheNoteAndTheQueueOfOthers() {
+			B.Sheet sheet=NewSheet(B.SheetTypeEnum.ExamSheet);
+			sheet.IsNew=false;
+			sheet.SheetNum=31;
+			sheet.ShowInTerminal=2;
+			_kit.StoreSheet(sheet);
+			WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=Open(_kit.StoredSheet(31));
+				AssertMayEdit(formSheetFillEdit);
+				B.Sheet sheetTheirs=_kit.StoredSheet(31);//the time of the last edit as it was, so nobody is asked
+				sheetTheirs.InternalNote="Their note";
+				sheetTheirs.ShowInTerminal=0;
+				_kit.StoreSheet(sheetTheirs);
+				foreach(string value in new[] { "X","" }) {
+					GetCheckBox(formSheetFillEdit.SheetCur).FieldValue=value;
+					WindowRig.Call(formSheetFillEdit,"butSave_Click");
+					B.Sheet sheetStored=_kit.StoredSheet(31);
+					Assert.AreEqual(value,GetCheckBox(sheetStored).FieldValue);
+					Assert.AreEqual(("Their note",(byte)0),(sheetStored.InternalNote,sheetStored.ShowInTerminal));
+					Assert.AreEqual("Their note",WindowRig.Get<System.Windows.Forms.Control>(formSheetFillEdit,"textNote").Text);
+					Assert.AreEqual("",WindowRig.Get<System.Windows.Forms.Control>(formSheetFillEdit,"textShowInTerminal").Text);
+				}
+				Assert.AreEqual("",string.Join("|",_kit.ListShown));
 			});
 		}
 

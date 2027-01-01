@@ -45,7 +45,7 @@ namespace OpenPmsApi.Tests {
 			ServeSave();
 			B.Supply supply=MakeSupply();
 			supply.SupplyNum=0;
-			SupplySaves.Save(supply,null,4.257f,MakeSetting(),supplyNumBefore:9);
+			SupplySaves.Save(supply,null,4.257f,MakeSetting(),null,supplyNumBefore:9);
 			Assert.AreEqual(41,supply.SupplyNum);
 			JsonObject body=_kit.GetBody();
 			Assert.AreEqual("5 Gloves 4.26 9",body["SupplierNum"]+" "+body["Descript"]+" "+body["LevelOnHand"]+" "+body["InsertBefore"]);
@@ -64,12 +64,85 @@ namespace OpenPmsApi.Tests {
 			supply.IsHidden=true;
 			supply.ItemOrder=0;
 			_kit.Api.Documents[path]["LevelOnHand"]=1;//a delivery or a use meanwhile is no change of the supply
-			SupplySaves.Save(supply,supplyOld,null,MakeSetting(),0);
-			CollectionAssert.AreEquivalent(new[] { "SupplyNum","Price","IsHidden","Settings" },_kit.GetBody().Select(x => x.Key).ToList());
+			SupplySaves.Save(supply,supplyOld,null,MakeSetting(),MakeSetting(),0);
+			CollectionAssert.AreEquivalent(new[] { "SupplyNum","Price","IsHidden" },_kit.GetBody().Select(x => x.Key).ToList());
 			CollectionAssert.AreEqual(new[] { "GET /supplies/41","POST /supplies/Save" },_kit.TakeRequests());
 			_kit.Api.Documents[path]["Descript"]="Gloves, large";
 			supply.Price=14;
-			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SupplySaves.Save(supply,supplyOld,null,MakeSetting(),0));
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SupplySaves.Save(supply,supplyOld,null,MakeSetting(),MakeSetting(),0));
+		}
+
+		///<summary>LOST-CHANGES: the reorder level, lot tracking and the mark of an implant were sent with every save as the window had loaded them, and what somebody else had set meanwhile was gone.</summary>
+		[TestMethod]
+		public void ASettingThatSomebodyElseChanged_IsNotLost() {
+			ServeSave();
+			B.Supply supplyOld=MakeSupply();
+			_kit.Store(supplyOld);
+			void StoreSetting(B.SupplySetting? supplySetting) {
+				JsonObject jsonObjectSupply=_kit.Api.Documents["/supplies/41"].DeepClone().AsObject();
+				jsonObjectSupply["Settings"]=supplySetting==null ? null : new JsonObject { ["SupplySettingNum"]=91,["SupplyNum"]=41,["ReorderLevel"]=supplySetting.ReorderLevel,
+					["IsLotTracked"]=supplySetting.IsLotTracked,["IsImplant"]=supplySetting.IsImplant };
+				_kit.Api.Documents["/supplies/41/Stock"]=new JsonObject { ["Supply"]=jsonObjectSupply };
+			}
+			B.Supply supply=supplyOld.Copy();
+			supply.Price=13;
+			B.SupplySetting supplySetting=MakeSetting();
+			supplySetting.ReorderLevel=6;
+			//Another setting of the same supply: it stays, as only what was changed here is sent.
+			StoreSetting(new B.SupplySetting { ReorderLevel=2.5,IsLotTracked=true,IsImplant=true });
+			SupplySaves.Save(supply,supplyOld,null,supplySetting,MakeSetting(),0);
+			ClinicalKit.AssertJson("{\"ReorderLevel\":6}",_kit.GetBody()["Settings"]);
+			CollectionAssert.AreEqual(new[] { "GET /supplies/41","GET /supplies/41/Stock?Limit=0","POST /supplies/Save" },_kit.TakeRequests());
+			//The same one, to something else; also where all were at their defaults again.
+			foreach(B.SupplySetting? supplySettingTheirs in new[] { new B.SupplySetting { ReorderLevel=9,IsLotTracked=true },null }) {
+				StoreSetting(supplySettingTheirs);
+				supply.Price++;
+				StringAssert.StartsWith(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => SupplySaves.Save(supply,supplyOld,null,supplySetting,MakeSetting(),0)).Message,
+					"This supply was changed on another computer.");
+				Assert.IsFalse(_kit.TakeRequests().Any(x => x.StartsWith("POST",StringComparison.Ordinal)),"Nothing was sent.");
+			}
+			//The same one, to the same.
+			StoreSetting(supplySetting);
+			SupplySaves.Save(supply,supplyOld,null,supplySetting,MakeSetting(),0);
+			ClinicalKit.AssertJson("{\"ReorderLevel\":6}",_kit.GetBody()["Settings"]);
+		}
+
+		///<summary>A save without an answer, then one more change of the same: the first is this window's own.</summary>
+		[TestMethod]
+		public void ASetting_AfterALostAnswer_AndOneMoreChange_IsNotTakenForSomebodyElses() {
+			B.Supply supplyOld=MakeSupply();
+			string path=_kit.Store(supplyOld);
+			JsonObject settings=new JsonObject { ["SupplySettingNum"]=91,["SupplyNum"]=41,["ReorderLevel"]=2.5,["IsLotTracked"]=true,["IsImplant"]=false };
+			void Store() {
+				JsonObject jsonObjectSupply=_kit.Api.Documents[path].DeepClone().AsObject();
+				jsonObjectSupply["Settings"]=settings.DeepClone();
+				_kit.Api.Documents["/supplies/41/Stock"]=new JsonObject { ["Supply"]=jsonObjectSupply };
+			}
+			_kit.Api.Serve(ApiOperations.SaveSupply,call => {
+				JsonObject jsonObjectSupply=_kit.Api.Documents[path].DeepClone().AsObject();
+				foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body.Where(x => x.Key!="Settings")) {
+					jsonObjectSupply[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+				}
+				_kit.Api.Documents[path]=jsonObjectSupply;
+				foreach(KeyValuePair<string,JsonNode?> keyValuePair in call.Body["Settings"]!.AsObject()) {
+					settings[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+				}
+				Store();
+				return new JsonObject { ["Supply"]=jsonObjectSupply.DeepClone(),["Settings"]=settings.DeepClone() };
+			},call => path);
+			Store();
+			B.Supply supply=supplyOld.Copy();
+			supply.Price=13;
+			B.SupplySetting supplySetting=MakeSetting();
+			supplySetting.ReorderLevel=6;
+			_kit.Api.CountAnswersToLose=100;
+			Assert.Throws<ApiException>(() => SupplySaves.Save(supply,supplyOld,null,supplySetting,MakeSetting(),0));
+			_kit.Api.CountAnswersToLose=0;
+			supply.Price=14;
+			supplySetting.ReorderLevel=7;
+			SupplySaves.Save(supply,supplyOld,null,supplySetting,MakeSetting(),0);
+			Assert.AreEqual(7,(double)settings["ReorderLevel"]!);
+			Assert.AreEqual(14,(double)_kit.Api.Documents[path]["Price"]!);
 		}
 
 		///<summary>Each look is asked of the API, which writes its line first; none without a password.</summary>
@@ -149,15 +222,26 @@ namespace OpenPmsApi.Tests {
 			B.Supplies.MoveGroup(new List<B.Supply>(),new List<B.Supply> { MakeSupply() },new B.Supply { SupplyNum=40,Category=3 },isUp:true);
 			ClinicalKit.AssertJson("{\"SupplyNums\":[41],\"SupplyNumPast\":40,\"Direction\":\"Up\"}",_kit.GetBody());
 			_kit.Api.Serve(ApiOperations.ReplaceSupplyProcCodes,call => new JsonObject { ["Items"]=new JsonArray() });
-			B.SupplyProcCodes.SyncForCode(77,new List<B.SupplyProcCode> { new B.SupplyProcCode { SupplyNum=41,Quantity=1.5 } });
+			B.SupplyProcCode Make(long supplyNum,double quantity) => new B.SupplyProcCode { SupplyNum=supplyNum,Quantity=quantity };
+			SupplySaves.ReplaceMaterials(77,new List<B.SupplyProcCode> { Make(41,1.5) },new List<B.SupplyProcCode>(),() => new List<B.SupplyProcCode>());
 			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[{\"SupplyNum\":41,\"Quantity\":1.5}]}",JsonNode.Parse(_kit.GetBody().ToJsonString().Replace("1.50","1.5")));
-			B.SupplyProcCodes.SyncForCode(77,new List<B.SupplyProcCode>());
+			SupplySaves.ReplaceMaterials(77,new List<B.SupplyProcCode>(),new List<B.SupplyProcCode> { Make(41,1.5) },() => new List<B.SupplyProcCode> { Make(41,1.5) });
 			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[]}",_kit.GetBody());
+			//one was added there and one here; and the same quantity changed by both is asked about once
+			List<B.SupplyProcCode> listShown=new List<B.SupplyProcCode> { Make(41,1) };
+			SupplySaves.ReplaceMaterials(77,new List<B.SupplyProcCode> { Make(41,1),Make(43,2) },listShown,() => new List<B.SupplyProcCode> { Make(41,1),Make(42,3) });
+			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[{\"SupplyNum\":41,\"Quantity\":1},{\"SupplyNum\":42,\"Quantity\":3},{\"SupplyNum\":43,\"Quantity\":2}]}",_kit.GetBody());
+			void Save() => SupplySaves.ReplaceMaterials(77,new List<B.SupplyProcCode> { Make(41,5) },listShown,() => new List<B.SupplyProcCode> { Make(41,4) });
+			Assert.ThrowsExactly<ApiFieldsChangedException>(Save).Accept();
+			Assert.AreEqual(4.0,listShown.Single().Quantity);
+			Save();
+			ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[{\"SupplyNum\":41,\"Quantity\":5}]}",_kit.GetBody());
 			_kit.TakeRequests();
 			B.SupplyNeeded supplyNeeded=new B.SupplyNeeded { Description="Masks",DateAdded=new DateTime(2026,3,4) };
 			B.SupplyNeededs.Insert(supplyNeeded);
+			B.SupplyNeeded supplyNeededOld=OpenPmsDental.SetupListsL.Copy(supplyNeeded);
 			supplyNeeded.Description="Masks, blue";
-			B.SupplyNeededs.Update(supplyNeeded);
+			B.SupplyNeededs.Update(supplyNeeded,supplyNeededOld);
 			B.SupplyNeededs.DeleteObject(supplyNeeded);
 			string row="/supplyneededs/"+supplyNeeded.SupplyNeededNum;
 			CollectionAssert.AreEqual(new[] { "POST /supplyneededs","GET "+row,"PUT "+row,"GET "+row,"DELETE "+row },_kit.TakeRequests());

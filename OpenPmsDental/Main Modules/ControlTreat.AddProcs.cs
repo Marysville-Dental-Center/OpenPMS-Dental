@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
 	public partial class ControlTreat {
@@ -37,31 +38,57 @@ namespace OpenPmsDental {
 			else {//the module is told of what others change while the window is open, and the API looks once more when the procedures are added
 				formTreatPlanAddProcs.FuncGetTreatPlanNow=() => _treatPlanModuleData?.ModuleData.ListTreatPlans.Find(x => x.TreatPlanNum==treatPlanNumTarget);
 			}
+			//Added while the window is open: refused, or without an answer, everything that was picked stays in it.
+			Patient patient=PatientCur;
+			ProcAddResult procAddResult=null;
+			bool isTried=false;
+			List<Procedure> listProcedures=new List<Procedure>();
+			formTreatPlanAddProcs.FuncAdd=(listProcAddEntries,priorityNum) => {
+				isTried=true;
+				procAddResult=TryAddProcs(formTreatPlanAddProcs,patient,treatPlanNumTarget,listProcAddEntries,priorityNum,listProcedures);
+				return procAddResult!=null;
+			};
 			formTreatPlanAddProcs.ShowDialog();
-			if(formTreatPlanAddProcs.DialogResult!=DialogResult.OK) {
-				return;
+			if(PatientCur?.PatNum!=patient.PatNum) {
+				return;//deleted meanwhile: the module has said so
 			}
-			ProcAddResult procAddResult;
-			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=SavesOfTreat();
-			Cursor=Cursors.WaitCursor;
-			try {
-				procAddResult=ProcAddHelper.AddToActivePlan(PatientCur.PatNum,treatPlanTarget?.TreatPlanNum??0,formTreatPlanAddProcs.ListProcAddEntries,
-					formTreatPlanAddProcs.PriorityNum,DateTime.Today,ProceduresQuestionL.For(PatientCur,x => GetProcedureAsked(formTreatPlanAddProcs.ListProcAddEntries,x)));
-			}
-			catch(ODException ex) {
-				Cursor=Cursors.Default;
-				string text=OpenPmsDentalBusiness.Api.Procs.ProcedureCalls.GetTextShown(ex);
-				if(text!="") {
-					MessageBox.Show(text);
+			if(procAddResult==null) {
+				if(isTried) {
+					ModuleSelected(patient.PatNum);//shows whether they were added, when only the answer was lost
 				}
-				ModuleSelected(PatientCur.PatNum);
 				return;
 			}
-			Cursor=Cursors.Default;
-			if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API asked before it added them
+			if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: the API asked before it added them
 				ApplyAutoCodesToAddedProcs(procAddResult);
 			}
 			RefreshAfterAddProcs(procAddResult);
+		}
+
+		///<summary>Null when nothing was added, and the user has been told. listProcedures: the window's own for all its tries (ProcAddHelper.AddToActivePlan).</summary>
+		private ProcAddResult TryAddProcs(Form formOwner,Patient patient,long treatPlanNum,List<ProcAddEntry> listProcAddEntries,long priorityNum,List<Procedure> listProcedures) {
+			string text;
+			using OpenPmsDentalBusiness.Api.ApiSaveScope apiSaveScope=SavesOfTreat();
+			formOwner.Cursor=Cursors.WaitCursor;
+			try {
+				return ProcAddHelper.AddToActivePlan(patient.PatNum,treatPlanNum,listProcAddEntries,priorityNum,DateTime.Today,
+					ProceduresQuestionL.For(patient,x => GetProcedureAsked(listProcAddEntries,x)),listProcedures);
+			}
+			catch(ODException ex) {
+				text=ProcedureCalls.GetTextShown(ex);
+				OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion=(ex.InnerException?.InnerException as OpenPmsDentalBusiness.Api.ApiException)?.Question;//of a save that the user stopped
+				if(text=="" && apiQuestion?.Code==ProcedureCalls.CodeAutoCode) {
+					text=Lan.g(this,"Nothing was added. The practice requires the recommended code in place of")+" "
+						+ProcedureCodes.GetStringProcCode(GetProcedureAsked(listProcAddEntries,Math.Max(apiQuestion.Entry,0)).CodeNum,doThrowIfMissing:false)+". "
+						+Lan.g(this,"Take it, or remove that row and add the others.");
+				}
+			}
+			finally {
+				formOwner.Cursor=Cursors.Default;
+			}
+			if(text!="") {
+				MessageBox.Show(formOwner,text);
+			}
+			return null;
 		}
 
 		///<summary>For an auto code's question: the entry it is about, only for its code. An entry can make several procedures, all of its code.</summary>

@@ -6,10 +6,10 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
-using MySqlConnector;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
@@ -40,10 +40,17 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>For who opened it, once it is closed: by a Save or a Delete of its own. It also closes with OK when somebody else had deleted the claim, and then it has saved nothing.</summary>
+		public bool IsSavedAtClosing => DialogResult==DialogResult.OK && !_isClaimGone;
+
 		#region Beside the program: PatientWindows
-		///<summary>Rule 5: closing now loses the payments typed into the grid (FB-2a.5); field edits save with Save, as today.</summary>
+		///<summary>What a person changed in the fields since the window was filled or saved; null until it is filled.</summary>
+		private TypedEditWatch? _typedEditWatch;
+
+		///<summary>Rule 5: closing now loses the payments typed into the grid (FB-2a.5), or what a person changed in the claim's fields. What the window itself filled in or
+		///calculated asks nothing, such as the status and the date of a payment that was just entered.</summary>
 		public bool HasUnsavedChanges() {
-			return !_isLockReadOnly && _dictPayStaged.Count>0;
+			return !_isLockReadOnly && (_dictPayStaged.Count>0 || (!_isNotAuthorized && !_isClinicHidden && _typedEditWatch?.IsChanged==true));
 		}
 
 		///<summary>Rule 5, Yes: Save with every check it makes today. False when a check refused: the window stays open.</summary>
@@ -86,7 +93,7 @@ namespace OpenPmsDental {
 				recordLockOther=RecordLocks.TryTake(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName,
 					ClaimEditLocks.GetFreeMinutes());
 			}
-			catch(MySqlException ex) {
+			catch(DbException ex) {
 				//A database without the table (a step not run yet) or a lost connection: Edit Claim works as before, without the lock.
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not taken: "+ex.Message,"ClaimEditLock");
 				return;
@@ -127,7 +134,7 @@ namespace OpenPmsDental {
 					Lock_ShowHeld(recordLock);
 				}
 			}
-			catch(MySqlException ex) {
+			catch(DbException ex) {
 				Logger.WriteLine("Edit Claim lock check for claim "+_claim.ClaimNum+" failed: "+ex.Message,"ClaimEditLock");
 			}
 		}
@@ -157,7 +164,7 @@ namespace OpenPmsDental {
 					RecordLocks.Release(RecordLocks.TYPE_CLAIM,_claim.ClaimNum,Security.CurUser.UserNum,ODEnvironment.MachineName);
 				}
 			}
-			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
+			catch(Exception ex) when(ex is DbException || ex is ApiException) {
 				//The lock is freed after the setting's minutes without its mark.
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not given back: "+ex.Message,"ClaimEditLock");
 			}
@@ -228,7 +235,7 @@ namespace OpenPmsDental {
 						ClaimEditLocks.GetFreeMinutes());
 				}
 			}
-			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
+			catch(Exception ex) when(ex is DbException || ex is ApiException) {
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not taken on Edit now: "+ex.Message,"ClaimEditLock");
 				if(IsLockRefused(ex)) {
 					_butLockEditNow!.Visible=false;
@@ -284,7 +291,7 @@ namespace OpenPmsDental {
 					recordLock=RecordLocks.ReleaseAny(RecordLocks.TYPE_CLAIM,_claim.ClaimNum);
 				}
 			}
-			catch(Exception ex) when(ex is MySqlException || ex is ApiException) {
+			catch(Exception ex) when(ex is DbException || ex is ApiException) {
 				Logger.WriteLine("Edit Claim lock for claim "+_claim.ClaimNum+" not released: "+ex.Message,"ClaimEditLock");
 				MsgBox.Show(this,"The hold could not be released. Try again.");
 				return;

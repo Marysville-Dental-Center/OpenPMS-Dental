@@ -87,6 +87,12 @@ namespace OpenPmsDental {
 			if(DictationNote?.CanSave()==false) {
 				return;//SCRIBE-1c: its dictation is still recorded, or its text is not in the note yet; the Dictation window says so
 			}
+			//A signature signs the note's text, so adding to it takes the signature away: another user's only after the same question as for a note typed in its row.
+			if(ProcNoteEditing.GetOtherSignersCleared(ProcedureCur,Security.CurUser.UserNum).Count>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,
+				"Saving this note removes another user's signature from it. Continue?"))
+			{
+				return;
+			}
 			//Before anything of the note is changed or written: a Topaz signature the 32-bit helper lost would stop the save at GetSignature below,
 			//after the alert was written (S3a-14f). The window stays open, so the user can clear the box and sign again.
 			if(signatureBoxWrapper.GetSigChanged() && signatureBoxWrapper.GetSigIsTopaz()) {

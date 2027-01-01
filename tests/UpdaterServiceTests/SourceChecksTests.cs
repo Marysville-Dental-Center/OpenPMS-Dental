@@ -14,6 +14,23 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace UpdaterServiceTests {
 	[TestClass]
 	public class SourceChecksTests {
+		///<summary>A failed install step of the updater was only logged: the setup and the update looked successful while the service was stopped. Both say it now, but not for a program folder outside
+		///Program Files, which has no updater service, and the setup not when it runs silently.</summary>
+		[TestMethod]
+		public void AFailedInstallStep_IsSaid_ByTheSetupAndByTheCopier() {
+			string iss=TestPaths.ReadSource("installer","OpenPmsDental.iss").Replace("\r\n","\n");
+			int index=iss.IndexOf("procedure InstallUpdaterService;",StringComparison.Ordinal);
+			string procedure=iss.Substring(index,iss.IndexOf("\nend;\n",index,StringComparison.Ordinal)-index);
+			StringAssert.Contains(procedure,"if (ResultCode <> UpdaterNotUnderProgramFiles) and not WizardSilent then");
+			StringAssert.Contains(procedure,"Its updater service could not be renewed");
+			StringAssert.Contains(iss,"UpdaterNotUnderProgramFiles = "+OpenPmsDentalUpdater.UpdaterSetup.EXIT_NOT_UNDER_PROGRAM_FILES+";");
+			string copier=TestPaths.ReadSource("UpdateFileCopier","FormMain.cs");
+			StringAssert.Contains(copier,"UPDATER_NOT_UNDER_PROGRAM_FILES="+OpenPmsDentalUpdater.UpdaterSetup.EXIT_NOT_UNDER_PROGRAM_FILES+";");
+			StringAssert.Contains(copier,"process.ExitCode!=0 && process.ExitCode!=UPDATER_NOT_UNDER_PROGRAM_FILES");
+			StringAssert.Contains(copier,"MessageBox.Show(this,_updaterProblem");
+			StringAssert.Contains(copier,"reason=\"its install step did not start\";");//it said "code 0"
+		}
+
 		private static readonly string[] _arrayUpdaterFiles={ "Program.cs","UpdateRunner.cs","UpdaterSetup.cs","UpdaterSupport.cs","WindowsParts.cs" };
 
 		private static string Updater(string fileName) {

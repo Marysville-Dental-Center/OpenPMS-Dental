@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 			this.checkPayPlanSaveSignedPdf.Name = "checkPayPlanSaveSignedPdf";
 			this.checkPayPlanSaveSignedPdf.Size = new System.Drawing.Size(367, 20);
 			this.checkPayPlanSaveSignedPdf.TabIndex = 312;
-			this.checkPayPlanSaveSignedPdf.Text = "In eClipboard and ODTouch, save signed Payment Plans as PDF";
+			this.checkPayPlanSaveSignedPdf.Text = "Save signed Payment Plans as PDF";
 			this.checkPayPlanSaveSignedPdf.Visible = false;
 			// 
 			// label39

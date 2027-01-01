@@ -143,6 +143,7 @@ namespace OpenPmsDental {
 				File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,fileName),arrayBytes);
 			}
 			_claim.Attachments.Add(new ClaimAttach { DisplayedFileName=displayedFileName,ActualFileName=fileName });
+			_typedEditWatch?.MarkChanged();
 			return true;
 		}
 

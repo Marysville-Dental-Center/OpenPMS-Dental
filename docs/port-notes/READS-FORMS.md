@@ -1,5 +1,7 @@
 # READS-FORMS: sheets, eForms, their lists, the kiosk and the import, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 The comparison before the building: what each window reads, which operation of the OpenPMS API has it, and what is missing.
 It takes up [READS-IMAGES, part 2](READS-IMAGES.md#part-2-forms-letters-and-labels), whose missing operations (`getPatientForms`, `fillSheet`,
 `fillSheets`, `fillEForm`, the pictures of `getSheetWhole`) are in the specification since. The saves are built

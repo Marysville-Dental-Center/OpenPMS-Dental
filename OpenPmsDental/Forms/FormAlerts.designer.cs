@@ -122,7 +122,7 @@ namespace OpenPmsDental{
 			this.labelOpenForm.Name = "labelOpenForm";
 			this.labelOpenForm.Size = new System.Drawing.Size(152, 54);
 			this.labelOpenForm.TabIndex = 7;
-			this.labelOpenForm.Text = "eServices eConnector Service";
+			this.labelOpenForm.Text = "Window to open";
 			// 
 			// butViewDetails
 			// 

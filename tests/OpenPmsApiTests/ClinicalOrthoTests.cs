@@ -268,15 +268,102 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.ReplaceOrthoChartTabs,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["OrthoChartTabNum"]=2,["TabName"]="B" },
 				new JsonObject { ["OrthoChartTabNum"]=9,["TabName"]="New" }) });
 			List<B.OrthoChartTab> listOrthoChartTabs=new List<B.OrthoChartTab> { new B.OrthoChartTab { OrthoChartTabNum=2,TabName="B" },new B.OrthoChartTab { TabName="New",IsHidden=true } };
-			B.OrthoChartTabs.Sync(listOrthoChartTabs,new List<B.OrthoChartTab> { new B.OrthoChartTab { OrthoChartTabNum=1 },new B.OrthoChartTab { OrthoChartTabNum=2 } });
+			B.OrthoChartTab MakeTab(long num,string name) => new B.OrthoChartTab { OrthoChartTabNum=num,TabName=name };
+			OrthoSaves.SaveTabs(listOrthoChartTabs,new List<B.OrthoChartTab> { MakeTab(1,"A"),MakeTab(2,"B") },() => new List<B.OrthoChartTab> { MakeTab(1,"A"),MakeTab(2,"B") });
 			ClinicalKit.AssertJson("[1,2]",_kit.GetBody()["Known"]);
 			Assert.AreEqual(9,listOrthoChartTabs[1].OrthoChartTabNum);
+			//a tab that somebody else added stays; the same one renamed by both is asked about; a new one whose answer was lost is made once
+			_kit.Api.Serve(ApiOperations.ReplaceOrthoChartTabs,call => new JsonObject { ["Items"]=new JsonArray(call.Body["Items"]!.AsArray().Select(x => {
+				JsonObject jsonObject=x!.DeepClone().AsObject();
+				jsonObject["OrthoChartTabNum"]??=20;
+				return (JsonNode?)jsonObject;
+			}).ToArray()) });
+			listOrthoChartTabs=new List<B.OrthoChartTab> { MakeTab(1,"Mine"),MakeTab(0,"New") };
+			List<B.OrthoChartTab> listShown=new List<B.OrthoChartTab> { MakeTab(1,"A") };
+			OrthoSaves.SaveTabs(listOrthoChartTabs,listShown,() => new List<B.OrthoChartTab> { MakeTab(1,"A"),MakeTab(7,"Theirs") });
+			ClinicalKit.AssertJson("{\"Items\":[{\"OrthoChartTabNum\":1,\"TabName\":\"Mine\",\"IsHidden\":false},{\"OrthoChartTabNum\":7,\"TabName\":\"Theirs\",\"IsHidden\":false},"
+				+"{\"TabName\":\"New\",\"IsHidden\":false}],\"Known\":[1,7]}",_kit.GetBody());
+			Assert.AreEqual(20,listOrthoChartTabs[1].OrthoChartTabNum);
+			listOrthoChartTabs=new List<B.OrthoChartTab> { MakeTab(1,"Mine"),MakeTab(0,"New") };
+			void Save() => OrthoSaves.SaveTabs(listOrthoChartTabs,listShown,() => new List<B.OrthoChartTab> { MakeTab(1,"Yours"),MakeTab(8,"New") });
+			Assert.ThrowsExactly<ApiFieldsChangedException>(Save).Accept();
+			Save();
+			Assert.AreEqual(2,_kit.GetBody()["Items"]!.AsArray().Count);
+			Assert.AreEqual(8,listOrthoChartTabs[1].OrthoChartTabNum);
+			//a new one that is shown here has the name of one that somebody else made and hid: after "Yes" it is that one, which is not deleted
+			listOrthoChartTabs=new List<B.OrthoChartTab> { MakeTab(1,"A"),MakeTab(0,"X") };
+			listShown=new List<B.OrthoChartTab> { MakeTab(1,"A") };
+			B.OrthoChartTab tabHidden=MakeTab(9,"X");
+			tabHidden.IsHidden=true;
+			void SaveNamedTwice() => OrthoSaves.SaveTabs(listOrthoChartTabs,listShown,() => new List<B.OrthoChartTab> { MakeTab(1,"A"),tabHidden });
+			Assert.ThrowsExactly<ApiFieldsChangedException>(SaveNamedTwice).Accept();
+			SaveNamedTwice();
+			ClinicalKit.AssertJson("[{\"OrthoChartTabNum\":1,\"TabName\":\"A\",\"IsHidden\":false},{\"OrthoChartTabNum\":9,\"TabName\":\"X\",\"IsHidden\":false}]",_kit.GetBody()["Items"]);
 			_kit.Api.Serve(ApiOperations.SaveOrthoChartColumns,call => new JsonObject { ["Fields"]=new JsonArray(),["Links"]=new JsonArray() });
-			OrthoSaves.SaveColumns(new object(),_listDisplayFields,new List<long> { 77 },new List<(long,List<(string,int)>)> { (2,new List<(string,int)> { ("Wire",0),("Elastics",60) }) });
+			JsonObject stored=OrthoSaves.MakeColumns(new List<(long,List<(B.DisplayField,int)>)> { (2,new List<(B.DisplayField,int)>()) },new long[0]);
+			JsonObject shown=stored.DeepClone().AsObject();
+			stored["Existing"]=new JsonArray(77L);
+			OrthoSaves.SaveColumns(new object(),OrthoSaves.MakeColumns(new List<(long,List<(B.DisplayField,int)>)> { (2,new List<(B.DisplayField,int)> { (_listDisplayFields[0],0),(_listDisplayFields[1],60) }) },
+				new List<long> { 77 }),shown,() => stored);
 			JsonNode jsonNodeTab=_kit.GetBody()["Tabs"]![0]!;
 			Assert.AreEqual(2,(long)jsonNodeTab["OrthoChartTabNum"]!);
 			CollectionAssert.AreEqual(new[] { "Wire 0","Elastics 60" },jsonNodeTab["Columns"]!.AsArray().Select(x => x!["Description"]+" "+x["ColumnWidthOverride"]).ToList());
 			ClinicalKit.AssertJson("[77]",_kit.GetBody()["DeletedFields"]);
+		}
+
+		///<summary>Two people set the columns of the ortho chart: what the one did not touch is as the other has it. Before, the one who saved last had it all.</summary>
+		[TestMethod]
+		public void TheColumnsOfTheOrthoChart_WhatSomebodyElseDid_Stays() {
+			_kit.Api.Serve(ApiOperations.SaveOrthoChartColumns,call => new JsonObject { ["Fields"]=new JsonArray(),["Links"]=new JsonArray() });
+			B.DisplayField MakeField(long num,string description,int width=100) => new B.DisplayField { DisplayFieldNum=num,Description=description,InternalName="",PickList="",DescriptionOverride="",ColumnWidth=width };
+			JsonObject Make(long[] arrayDeleted,params (long,B.DisplayField[])[] arrayTabs) => OrthoSaves.MakeColumns(arrayTabs.Select(x => (x.Item1,x.Item2.Select(y => (y,0)).ToList())),arrayDeleted);
+			string GetTabs() => string.Join(" ",_kit.GetBody()["Tabs"]!.AsArray().Select(x => (long)x!["OrthoChartTabNum"]!+":"+string.Join(",",x["Columns"]!.AsArray().Select(y => (string)y!["Description"]!))));
+			string GetFields() => string.Join(",",_kit.GetBody()["Fields"]!.AsArray().Select(x => (x!["DisplayFieldNum"]?.ToJsonString()??"new")+(string)x["Description"]!));
+			JsonObject Store(JsonObject jsonObject,params long[] arrayExisting) {
+				jsonObject["Existing"]=new JsonArray(arrayExisting.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+				return jsonObject;
+			}
+			B.DisplayField wire=MakeField(1,"Wire");
+			B.DisplayField elastics=MakeField(2,"Elastics");
+			B.DisplayField notes=MakeField(3,"Notes");
+			//each added one to the same tab, and the one here renamed another
+			JsonObject stored=Store(Make(new long[0],(5,new[] { wire,notes }),(6,new[] { notes })),1,3);
+			OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { MakeField(1,"Arch wire"),MakeField(0,"Elastics") })),Make(new long[0],(5,new[] { wire })),() => stored);
+			Assert.AreEqual("5:Arch wire,Notes,Elastics",GetTabs(),"Tab 6 is somebody else's and stays as it is.");
+			Assert.AreEqual("1Arch wire,3Notes,newElastics",GetFields());
+			//taken off its last tab here, put on another one there: it is not deleted
+			stored=Store(Make(new long[0],(5,new[] { wire,notes }),(6,new[] { notes })),1,3);
+			OrthoSaves.SaveColumns(new object(),Make(new long[] { 3 },(5,new[] { wire })),Make(new long[0],(5,new[] { wire,notes })),() => stored);
+			Assert.AreEqual("5:Wire",GetTabs());
+			ClinicalKit.AssertJson("[]",_kit.GetBody()["DeletedFields"]);
+			//the answer was lost: the new column is stored already, and is no second one and no question
+			stored=Store(Make(new long[0],(5,new[] { wire,elastics })),1,2);
+			OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { wire,MakeField(0,"Elastics"),MakeField(0,"Bands") })),Make(new long[0],(5,new[] { wire })),() => stored);
+			Assert.AreEqual(("5:Wire,Elastics,Bands","1Wire,2Elastics,newBands"),(GetTabs(),GetFields()));
+			//a tab that somebody else has hidden: ReadColumns gives it too, and it keeps its columns; one that was hidden here is not sent
+			B.OrthoChartTab MakeTab(long num,bool isHidden) => new B.OrthoChartTab { OrthoChartTabNum=num,TabName="Tab "+num,IsHidden=isHidden };
+			B.OrthoChartTabLink MakeLink(long numTab,long numField,int itemOrder) => new B.OrthoChartTabLink { OrthoChartTabNum=numTab,DisplayFieldNum=numField,ItemOrder=itemOrder };
+			stored=Store(OrthoSaves.MakeColumns(new List<B.OrthoChartTab> { MakeTab(5,true),MakeTab(6,true) },new List<B.OrthoChartTabLink> { MakeLink(5,2,1),MakeLink(5,1,0),MakeLink(6,3,0) },
+				new List<B.DisplayField> { wire,elastics,notes }),1,2,3);
+			OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { wire,elastics,MakeField(0,"Bands") })),Make(new long[0],(5,new[] { wire,elastics }),(6,new[] { notes })),() => stored);
+			Assert.AreEqual(("5:Wire,Elastics,Bands","1Wire,2Elastics,newBands"),(GetTabs(),GetFields()));
+			//the same when somebody else changed a column of the tab that was hidden here: it is none of this save
+			stored=Store(Make(new long[0],(5,new[] { wire }),(6,new[] { MakeField(3,"Notes",300) })),1,2,3);
+			OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { wire,elastics })),Make(new long[0],(5,new[] { wire }),(6,new[] { notes })),() => stored);
+			Assert.AreEqual(("5:Wire,Elastics","1Wire,2Elastics"),(GetTabs(),GetFields()));
+			//each put another tab in another order: nothing to ask
+			stored=Store(Make(new long[0],(5,new[] { wire,elastics }),(6,new[] { notes,wire })),1,2,3);
+			OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { elastics,wire }),(6,new[] { wire,notes })),Make(new long[0],(5,new[] { wire,elastics }),(6,new[] { wire,notes })),() => stored);
+			Assert.AreEqual("5:Elastics,Wire 6:Notes,Wire",GetTabs());
+			//the width of one column, changed by both
+			JsonObject shown=Make(new long[0],(5,new[] { wire,elastics }));
+			stored=Store(Make(new long[0],(5,new[] { MakeField(1,"Wire",150),MakeField(2,"Elastics",80) })),1,2);
+			void Save() => OrthoSaves.SaveColumns(new object(),Make(new long[0],(5,new[] { MakeField(1,"Wire",200),elastics })),shown,() => stored);
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(Save);
+			Assert.AreEqual("Fields",ex.Stored.Single().Key);
+			ex.Accept();
+			Save();
+			CollectionAssert.AreEqual(new[] { 200,80 },_kit.GetBody()["Fields"]!.AsArray().Select(x => (int)x!["ColumnWidth"]!).ToList());
 		}
 
 		[TestMethod]

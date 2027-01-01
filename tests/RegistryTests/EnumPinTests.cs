@@ -108,6 +108,13 @@ namespace RegistryTests {
 				("BetterDiagnostics",53),("EmailMassAccess",54),("WebSchedExistingPatientUI",55),("WebSchedExistingPatientApi",56));
 		}
 
+		///<summary>What Alert Categories lists: the types that are raised.</summary>
+		[TestMethod]
+		public void AlertCategories_ListTheseTypes() {
+			CollectionAssert.AreEquivalent(new List<AlertType> { AlertType.Generic,AlertType.SignatureCleared,AlertType.Pearl },
+				Enum.GetValues<AlertType>().Where(x => !GenericTools.IsODHQ(x)).ToList());
+		}
+
 		[TestMethod]
 		public void ReservedValues_AreHiddenWhereHqValuesAreHidden() {
 			//Alert category setup, for example, removes every value for which GenericTools.IsODHQ is true.

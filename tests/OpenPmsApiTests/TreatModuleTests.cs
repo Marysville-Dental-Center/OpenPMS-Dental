@@ -91,6 +91,7 @@ namespace OpenPmsApi.Tests {
 			public ModuleRig(bool isApi) {
 				_isApi=isApi;
 				AppDomain.CurrentDomain.FirstChanceException+=NoteError;
+				PredetL.FuncReadOverride=_ => null;//the kit has no predeterminations: the column stays blank, on both ways
 				ScratchDb.Connect(_dbName);
 				PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
 				if(isApi) {
@@ -237,6 +238,7 @@ namespace OpenPmsApi.Tests {
 
 			public void Dispose() {
 				AppDomain.CurrentDomain.FirstChanceException-=NoteError;
+				PredetL.FuncReadOverride=null;
 				GlobalFormOpenDental.EventPatientSelected-=PatientSelected;
 				_form.Dispose();
 				ApiScreenSurroundings.FuncGetStreamOverride=null;
@@ -445,6 +447,9 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(moduleRig.Module.IsHoldingCommands);
 				moduleRig.TakeCalls();
 				Assert.IsTrue(HeldCommandsTests.Press(moduleRig.Module)>0);
+				foreach(string button in new[] { "butNewTP_Click","butSaveTP_Click","butDeleteProcs_Click","butPlannedAppt_Click" }) {//no toolbar holds these
+					moduleRig.Call(button,null,EventArgs.Empty);
+				}
 				Assert.IsTrue(moduleRig.Module.IsHoldingCommands,"Nobody is shown yet, and nobody else was chosen.");
 				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => !x.Contains(_treatDb.Dave.PatNum.ToString(),StringComparison.Ordinal))));
 				holdReads.Set();
@@ -607,6 +612,37 @@ namespace OpenPmsApi.Tests {
 			}
 			StringAssert.Contains(listTold.Single(),"Half a sentence");
 			StringAssert.Contains(listTold.Single(),_treatDb.Tina.GetNameLF());
+		}
+
+		///<summary>TYPED-TEXT: the program logs the user off, the server takes the note's save and its answer is lost: the note may be in the plan, and the user is told so.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteWhoseAnswerIsLost_AtTheLogOff_IsNotCalledNotSaved() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.SwitchSavesOn();
+					moduleRig.Show(_treatDb.Tina);
+					moduleRig.ClickPlan(_treatDb.TreatPlanNumInactive);
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=moduleRig.Kit!.Server.FuncRaw;
+					moduleRig.Kit.Server.FuncRaw=x => !x.PathAndQuery.EndsWith("/treatplans/"+_treatDb.TreatPlanNumInactive,StringComparison.Ordinal) ? funcRaw?.Invoke(x)
+						: new FakeRawAnswer { IsAnswerLost=true };
+					moduleRig.Note.Text="Half a sentence";
+					PatientNoteL.IsLogOffForced=true;
+					moduleRig.Module.UpdateTPNoteIfNeeded();
+					moduleRig.Module.HasNoteChanged=false;//it is not saved here
+					Assert.AreEqual(0,listTold.Count);
+					PatientNoteL.TellWaiting();
+				},AnswerNo);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+			StringAssert.Contains(listTold.Single(),"Half a sentence");
+			StringAssert.Contains(listTold[0],"The note may have been saved, or not.");
 		}
 
 		///<summary>TYPED-TEXT: the program logs the user off while the question stands on the screen: nobody has answered it, and the typed note waits for its user.</summary>

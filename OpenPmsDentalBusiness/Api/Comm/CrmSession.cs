@@ -11,8 +11,6 @@ using System.Linq;
 namespace OpenPmsDentalBusiness.Api.Comm {
 	///<summary>The CRM's state for a sign-in (11.1).</summary>
 	public enum CrmState {
-		///<summary>No OpenPMS API address on this computer: nothing is sent.</summary>
-		Off,
 		///<summary>The user has no Communication Contacts: no session is opened.</summary>
 		NoPermission,
 		///<summary>The server does not serve CRM-1's core operations (or another major version of the specification): asked again at every refresh
@@ -36,10 +34,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			ApiOperations.UpdateCommNote.OperationId,ApiOperations.ListCommInbox.OperationId,ApiOperations.CountCommInbox.OperationId });
 
 		///<summary>systemCapabilities: the server's answer, or null when it could not be read (then Unavailable).</summary>
-		public static CrmState Decide(bool hasAddress,bool hasPermission,SystemCapabilities? systemCapabilities) {
-			if(!hasAddress) {
-				return CrmState.Off;
-			}
+		public static CrmState Decide(bool hasPermission,SystemCapabilities? systemCapabilities) {
 			if(!hasPermission) {
 				return CrmState.NoPermission;
 			}
@@ -143,6 +138,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public long UserNum { get; }
 		///<summary>Why the CRM is not there (for the log), "" when it is.</summary>
 		public string Reason { get; private set; }="";
+		///<summary>What the last check ended with, while Unavailable; else null.</summary>
+		public Exception? ExceptionLast { get; private set; }
 
 		private CrmSession(CommClient commClient,long userNum) {
 			Client=commClient;
@@ -151,14 +148,14 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			TimeZone=TimeZoneInfo.Local;
 		}
 
-		///<summary>Decides 11.1: reads the capabilities through the user's session only when there is an address and the user has Communication Contacts
+		///<summary>Decides 11.1: reads the capabilities through the user's session only when the user has Communication Contacts
 		///(so no session is opened otherwise). Never throws an ApiException: a failure is the Unavailable state with its reason. Synchronous: call it on a
 		///background thread.</summary>
-		public static CrmSession Check(bool hasAddress,long userNum,Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,ApiETags apiETags,
+		public static CrmSession Check(long userNum,Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,ApiETags apiETags,
 			Action<string>? actionLog=null,Func<long>? funcCurrentUserNum=null)
 		{
 			CrmSession crmSession=new CrmSession(new CommClient(funcSession,apiETags,userNum,funcCurrentUserNum),userNum);
-			crmSession.Recheck(hasAddress,funcIsAuthorized,funcSession,actionLog);
+			crmSession.Recheck(funcIsAuthorized,funcSession,actionLog);
 			return crmSession;
 		}
 
@@ -189,20 +186,22 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///through funcSession (ApiConnection.GetSession opens a new session for the sign-in after the user's activity), then the full check: the
 		///capabilities, the permissions and the time zone anew. Available, and Ended early, are never changed here (presence is fixed at sign-in,
 		///review finding 5). Returns whether the state changed.</summary>
-		public bool Recheck(bool hasAddress,Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,Action<string>? actionLog=null) {
+		public bool Recheck(Func<EnumPermType,bool> funcIsAuthorized,Func<ApiSession> funcSession,Action<string>? actionLog=null) {
 			if(State==CrmState.Available || (State==CrmState.Ended && IsEndFinal)) {
 				return false;
 			}
 			CrmState crmStateOld=State;
-			bool hasPermission=hasAddress && funcIsAuthorized(EnumPermType.CommContacts);
+			bool hasPermission=funcIsAuthorized(EnumPermType.CommContacts);
 			SystemCapabilities? systemCapabilities=null;
 			string reason="";
-			if(hasAddress && hasPermission) {
+			Exception? exception=null;
+			if(hasPermission) {
 				try {
 					systemCapabilities=funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value;
 				}
 				catch(ApiException ex) {
 					reason=ex.Message;
+					exception=ex;
 					if(crmStateOld==CrmState.Ended) {
 						//Still ended: timed out with no activity since, or the API not answering the new session (asked again next time); or now
 						//final (the API refused the new session, or it ended early). The module stays with its banner either way.
@@ -213,8 +212,16 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 						return MessageEnded!=messageBefore;
 					}
 				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//as without an answer: the module says so, and it is asked again
+					reason=ex.GetType().Name;
+					exception=ex;
+					if(crmStateOld==CrmState.Ended) {
+						return false;
+					}
+				}
 			}
-			State=CrmAvailability.Decide(hasAddress,hasPermission,systemCapabilities);
+			ExceptionLast=exception;//only now: until there is an answer the last reason stands
+			State=CrmAvailability.Decide(hasPermission,systemCapabilities);
 			IsEndFinal=false;
 			if(State==CrmState.Available) {
 				IsApiAnswering=true;
@@ -224,9 +231,6 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				TimeZone=CommFormat.ResolveTimeZone(systemCapabilities.TimeZone,actionLog);
 			}
 			switch(State) {
-				case CrmState.Off:
-					reason="no OpenPMS API address on this computer";
-					break;
 				case CrmState.NoPermission:
 					reason="the user has no Communication Contacts permission";
 					break;

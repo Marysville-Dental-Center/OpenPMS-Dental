@@ -146,12 +146,29 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			if(valueNew=="") {
 				return false;
 			}
+			AddNotKnown(collected,new Item(prefName,ToApiValue(prefName,valueNew),null,funcIsSame));
+			return true;
+		}
+
+		///<summary>Set for a preference that came without its value and that the window asked for by itself (PreferenceReads.Get): valueShown goes along, as with any other that is no credential, since the API refuses
+		///the whole save without it and compares it with what is stored now. An emptied box is a change here.</summary>
+		internal static bool SetShown(string prefName,string valueNew,string valueShown) {
+			Collected? collected=_collected;
+			collected?.ListItems.RemoveAll(x => x.PrefName==prefName);
+			if(valueNew==valueShown) {
+				return false;
+			}
+			AddNotKnown(collected,new Item(prefName,ToApiValue(prefName,valueNew),valueShown,x => x==valueNew));
+			return true;
+		}
+
+		private static void AddNotKnown(Collected? collected,Item item) {
+			item.IsValueOldKnown=false;
 			Collected collectedTo=collected??new Collected(null);
-			collectedTo.ListItems.Add(new Item(prefName,ToApiValue(prefName,valueNew),null,funcIsSame) { IsValueOldKnown=false });
+			collectedTo.ListItems.Add(item);
 			if(collected==null) {
 				Send(collectedTo,new object(),null);
 			}
-			return true;
 		}
 
 		///<summary>Takes the value away, also of a preference that came without it: for a button that says so, as Set takes an empty box for a value that is not told.</summary>
@@ -192,8 +209,9 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Runs funcSave, a window's own save, and sends every preference it saves as one request. While the area is off it only runs it. prefsShown: what the window
 		///showed; null: what this computer has now (a window that knows itself what the user changed, or a click). saved: the window, by which a save that got no answer
 		///is sent again as it was. funcIsMine: asked when another computer changed preferences the user changed as well, with their words; true saves the user's, false keeps
-		///the other computer's; null: the refusal stands. False when funcSave returned false: nothing is sent.</summary>
-		public static bool Run(PrefsShown? prefsShown,object saved,Func<bool> funcSave,Func<List<string>,bool>? funcIsMine) {
+		///the other computer's; null: the refusal stands. False when funcSave returned false: nothing is sent. funcAskSignIns: the sign-ins of the electronic statements' service, asked for when its address
+		///is changed (SecretsAgain): null is Cancel, and ApiConfirmDeclinedException is thrown with nothing saved.</summary>
+		public static bool Run(PrefsShown? prefsShown,object saved,Func<bool> funcSave,Func<List<string>,bool>? funcIsMine,Func<IReadOnlyList<EbillSignIn>?>? funcAskSignIns=null) {
 			if(!IsOn() || _collected!=null) {
 				return funcSave();
 			}
@@ -207,7 +225,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			finally {
 				_collected=null;
 			}
-			Send(collected,saved,funcIsMine);
+			Send(collected,saved,funcIsMine,funcAskSignIns);
 			bool isSent=collected.ListItems.Count+collected.ListSettings.Count>0;
 			int countDirectWrites=_countDirectWrites;
 			void NoteSignalledByApi() {//for each that would signal the preferences: the API has done it for this save
@@ -293,7 +311,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		#endregion With nobody signed in
 
 		#region The request
-		private static void Send(Collected collected,object saved,Func<List<string>,bool>? funcIsMine) {
+		private static void Send(Collected collected,object saved,Func<List<string>,bool>? funcIsMine,Func<IReadOnlyList<EbillSignIn>?>? funcAskSignIns=null) {
 			for(int i=0;collected.ListItems.Count+collected.ListSettings.Count>0;i++) {
 				try {
 					TakeSaved(collected,Send(MakeBody(collected),saved));
@@ -303,6 +321,9 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 					if(!TakeConflicts(collected,funcIsMine)) {
 						throw;
 					}
+				}
+				catch(ApiException ex) when(funcAskSignIns!=null && collected.ListSignIns==null && ex.SecretsNeeded.Any(x => x.Field==SecretsAgain.FIELD_EBILL_SIGN_INS)) {
+					collected.ListSignIns=funcAskSignIns()??throw new ApiConfirmDeclinedException(ex);
 				}
 			}
 		}
@@ -359,7 +380,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 				foreach(Item item in collected.ListItems) {
 					JsonObject jsonObjectItem=new JsonObject { [nameof(SavePreferencesRequestItemsItem.PrefName)]=item.PrefName,
 						[nameof(SavePreferencesRequestItemsItem.ValueString)]=item.ValueNew };
-					if(!item.IsSecret && item.IsValueOldKnown) {//the value a credential had is never sent
+					if(!item.IsSecret && (item.IsValueOldKnown || item.ValueOld!=null)) {//the value a credential had is never sent
 						jsonObjectItem[nameof(SavePreferencesRequestItemsItem.ValueOld)]=item.ValueOld;//null says that there was no row
 					}
 					jsonArray.Add(jsonObjectItem);
@@ -377,6 +398,10 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 					jsonArray.Add(jsonObjectItem);
 				}
 				jsonObject[nameof(SavePreferencesRequest.ProgramSettings)]=jsonArray;
+			}
+			if(collected.ListSignIns!=null) {
+				jsonObject[nameof(SavePreferencesRequest.EbillSignIns)]=new JsonArray(collected.ListSignIns.Select(x => (JsonNode)new JsonObject {
+					[nameof(EbillSignIn.EbillNum)]=x.EbillNum,[nameof(EbillSignIn.UserName)]=x.UserName,[nameof(EbillSignIn.Password)]=x.Password }).ToArray());
 			}
 			return jsonObject;
 		}
@@ -433,7 +458,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			public string PrefName { get; }
 			public string ValueNew { get; }
 			public string? ValueOld { get; set; }
-			///<summary>False: the value that was there came with no answer (Prefs.IsValueKnown).</summary>
+			///<summary>False: the value that was there is not in memory (Prefs.IsValueKnown). ValueOld is then what the window had asked for by itself, or null.</summary>
 			public bool IsValueOldKnown { get; set; }=true;
 			public Func<string,bool> FuncIsSame { get; }
 			///<summary>What a question calls it; null: a preference's words of the list (PreferenceKeys).</summary>
@@ -461,6 +486,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			public List<Action> ListActionsAfter { get; }=new List<Action>();
 			public List<Action> ListActionsReplaced { get; }=new List<Action>();
 			public bool IsStoredValueReplaced { get; set; }
+			public IReadOnlyList<EbillSignIn>? ListSignIns { get; set; }
 
 			public Collected(PrefsShown? prefsShown) {
 				PrefsShown_=prefsShown;

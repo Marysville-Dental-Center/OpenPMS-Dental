@@ -295,7 +295,8 @@ OpenPmsDental/Forms/FormAutoCodeEdit.designer.cs	.			794,555
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textBoxAutoNoteName	107,8	356,20	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelName	57,8	44,23	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelProcCodes	5,35	96,23	
-OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textProcCodes	107,35	356,20	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textProcCodes	107,35	326,20	
+OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	butProcCodes	439,35	24,23	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	labelProcCodesNote	469,35	128,23	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	textMain	8,80	504,525	
 OpenPmsDental/Forms/FormAutoNoteEdit.designer.cs	label1	8,62	86,16	
@@ -1225,21 +1226,6 @@ OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	labelADPRunIID	61,614	72,23
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	textADPRunIID	139,614	96,23	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	checkTimeCardADP	19,668	223,20	
 OpenPmsDental/Forms/FormTimeCardSetup.designer.cs	.			1020,725
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	butSave	681,443	75,24	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	gridMain	12,72	388,359	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	gridPickList	406,72	260,235	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	butAdd	672,160	84,23	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	butRemove	672,187	84,23	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	label1	406,8	260,62	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	label2	12,8	263,62	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	label3	12,8	362,62	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	butHideColumn	8,443	77,24	
-OpenPmsDental/Forms/FormWikiListHeaders.designer.cs	.			764,475
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	gridMain	12,12	248,614	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	butRevert	888,12	75,24	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	gridOld	266,12	305,614	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	gridCur	577,12	305,614	
-OpenPmsDental/Forms/FormWikiListHistory.designer.cs	.			975,638
 OpenPmsDental/Forms/FormXWebTransactions.designer.cs	contextMenu		154,92	
 OpenPmsDental/Forms/FormXWebTransactions.designer.cs	menuItemGoTo		153,22	
 OpenPmsDental/Forms/FormXWebTransactions.designer.cs	openPaymentToolStripMenuItem		153,22	

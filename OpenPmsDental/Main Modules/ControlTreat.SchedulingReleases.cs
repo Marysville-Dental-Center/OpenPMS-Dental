@@ -1,4 +1,4 @@
-﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): Treatment Plan's Plan + Release, beside Plan Appt on a computer with an OpenPMS API address.
+﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): Treatment Plan's Plan + Release, beside Plan Appt.
 // It makes the planned appointment as Plan Appt does and opens its window at the Scheduling tab, where the provider releases it.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -11,7 +11,7 @@ namespace OpenPmsDental {
 		///<summary>At startup: the Plan + Release button under Plan Appt, the two planning buttons together: Refresh moves up into the button column's
 		///free row, Plan Appt into Refresh's place, and Plan + Release takes Plan Appt's, on the column's pitch.</summary>
 		private void SchedulingReleases_MakeButton() {
-			if(!UserControlSchedulingRelease.IsShown() || Programs.UsingEcwTightOrFullMode()) {
+			if(Programs.UsingEcwTightOrFullMode()) {
 				return;
 			}
 			SchedulingReleases_AddButton();

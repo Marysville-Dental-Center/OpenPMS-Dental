@@ -130,14 +130,14 @@ rem The real toolbars and menu in the running program at the three widths (UT1) 
 set OPMS_WINDOW_CHECKS=1
 set OPMS_WINDOW_CHECKS_DUMP=<the synthetic dump, as for group U>
 set OPMS_WINDOW_CHECKS_GROUPS=UT,C
-powershell -NoProfile -ExecutionPolicy Bypass -File D:/Dev/opendental/.git/od-tools/run-tests.ps1 -Root <worktree> -Mode Targeted -Platform x64 -RequireBuildOutput -Include WindowChecksTests -Out D:/Dev/opendental/.git/od-tools/test-results/ui6-wc.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1 -Mode Targeted -Platform x64 -RequireBuildOutput -Include WindowChecksTests -Out <results>/ui6-wc.txt
 rem G-UI2's main window and module pictures (UM1-UM21) with the new toolbars, menu and module bar: group U's part UM, as UI-3's run.
 set OPMS_WINDOW_CHECKS_GROUPS=UM
-powershell -NoProfile -ExecutionPolicy Bypass -File D:/Dev/opendental/.git/od-tools/run-tests.ps1 -Root <worktree> -Mode Targeted -Platform x64 -RequireBuildOutput -Include WindowChecksTests -Out D:/Dev/opendental/.git/od-tools/test-results/ui6-wc-um.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1 -Mode Targeted -Platform x64 -RequireBuildOutput -Include WindowChecksTests -Out <results>/ui6-wc-um.txt
 rem The off-screen pictures again (after set), and the gallery:
-set OPMS_UI6_PICTURES=D:\Dev\opendental\.git\od-tools\test-results\ui6-pictures\after
-powershell -NoProfile -ExecutionPolicy Bypass -File D:/Dev/opendental/.git/od-tools/run-tests.ps1 -Root <worktree> -Mode Targeted -Platform x64 -RequireBuildOutput -Include UiRefreshTests -Out D:/Dev/opendental/.git/od-tools/test-results/ui6-after.txt
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-UiGallery.ps1 -Before D:\Dev\opendental\.git\od-tools\test-results\ui6-pictures\before -After D:\Dev\opendental\.git\od-tools\test-results\ui6-pictures\after -Name G-UI2 -Out D:\Dev\opendental\.git\od-tools\test-results\G-UI2-toolbars-ui6
+set OPMS_UI6_PICTURES=<results>\ui6-pictures\after
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/run-tests.ps1 -Mode Targeted -Platform x64 -RequireBuildOutput -Include UiRefreshTests -Out <results>/ui6-after.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\New-UiGallery.ps1 -Before <results>\ui6-pictures\before -After <results>\ui6-pictures\after -Name G-UI2 -Out <results>\G-UI2-toolbars-ui6
 ```
 
 The UT1 pictures (`UT1-<width>-<module>-<toolbar>.png`, `UT1-<width>-menu.png`) of a run on main's code before this package are its before

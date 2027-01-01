@@ -36,4 +36,6 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("MiddleTierMockTests")]//ODFileUtilsStartTests replace ODFileUtils' starters through ReplaceStartersForTests (S3a-2f).
 //The service install tests replace ServicesHelper's process start, registry read and service stop with fakes (S3a-7), so no test runs sc.exe.
 [assembly: InternalsVisibleTo("ReleaseFlowTests")]
+//CRASH-FOLDER: the copies of the crash reports are tested with folders that are slow, gone or not to be written to.
+[assembly: InternalsVisibleTo("S0FTests")]
 //[assembly: AssemblyFileVersion("1.0.0.0")]

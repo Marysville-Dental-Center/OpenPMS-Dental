@@ -179,6 +179,10 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public CommSendCheck? Check { get; set; }
 		///<summary>A refusal of the last send that put a reason in place of the box (14.5), until the next check says otherwise.</summary>
 		public string? CodeRefusedAtSend { get; set; }
+		///<summary>That refusal's title, the server's own words (CommFormat.TextReason), or "".</summary>
+		public string TitleRefusedAtSend { get; set; }="";
+		///<summary>Whether the server has a text service: one of the practice's lines takes texts (CommFormat.HasTextService). Null: the lines are not known.</summary>
+		public bool? HasTextService { get; set; }
 		///<summary>The quiet hours' times ("8:00 PM to 8:00 AM"), or "" when not known.</summary>
 		public string QuietHours { get; set; }="";
 		///<summary>The last send was refused for quiet hours (409 quiet_hours): Send anyway is offered.</summary>
@@ -242,7 +246,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			crmTextBandState.IsWriteAllowed=crmTextBandInput.IsApiAnswering;
 			if(IsReasonCode(code)) {
 				crmTextBandState.Kind=CrmTextBandKind.Reason;
-				crmTextBandState.Reason=CommFormat.TextReason(code);
+				crmTextBandState.Reason=CommFormat.TextReason(code,crmTextBandInput.HasTextService,
+					code==crmTextBandInput.CodeRefusedAtSend ? crmTextBandInput.TitleRefusedAtSend : "");
 				crmTextBandState.IsOpenChartShown=code=="no_text_consent" && crmTextBandInput.HasChart;
 				crmTextBandState.IsBoxReadOnly=true;
 				crmTextBandState.IsSendAllowed=false;
@@ -405,6 +410,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		public bool IsPictureDropped { get; set; }
 		///<summary>The code whose reason goes in place of the box (409 opted_out ...), or null.</summary>
 		public string? ReasonCode { get; set; }
+		///<summary>The refusal's title, the server's own words, with ReasonCode; else "".</summary>
+		public string ReasonTitle { get; set; }="";
 		///<summary>409 quiet_hours: the quiet-hours line and Send anyway.</summary>
 		public bool IsQuiet { get; set; }
 		///<summary>No answer: the text may have gone; the banner shows the API is not answering.</summary>
@@ -446,7 +453,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			return crmTextSendOutcome;
 		}
 
-		public static CrmTextSendOutcome FromException(Exception exception) {
+		///<summary>hasTextService: as in CrmTextBandInput.</summary>
+		public static CrmTextSendOutcome FromException(Exception exception,bool? hasTextService=null) {
 			CrmTextSendOutcome crmTextSendOutcome=new CrmTextSendOutcome { IsProblem=true };
 			if(exception is ApiUnavailableException apiUnavailableException) {
 				//Words, picture and key kept: the same draft sent again gets the first attempt's answer back (14.5, 14.11).
@@ -476,7 +484,8 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			if((apiException.Status==409 || apiException.Status==422) && CrmTextBand.IsReasonCode(code)) {
 				crmTextSendOutcome.ReasonCode=code;
 				crmTextSendOutcome.IsPictureDropped=true;
-				crmTextSendOutcome.Message="Not sent: "+CommFormat.TextReason(code);
+				crmTextSendOutcome.ReasonTitle=apiException.Message;
+				crmTextSendOutcome.Message="Not sent: "+CommFormat.TextReason(code,hasTextService,apiException.Message);
 				return crmTextSendOutcome;
 			}
 			if(apiException.Status==409 && code=="quiet_hours") {
@@ -863,8 +872,22 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			+"longer text goes as one picture message (MMS), up to 2,048 characters; it is never split.";
 		public const string TextAskedNotToBeTextedRule="Only a START texted from their phone turns texts back on.";
 
-		///<summary>The reason in place of the box (14.4; the send switch: 14.18, answer 6).</summary>
-		public static string TextReason(string? code) {
+		///<summary>The title of a refusal for the send switch. A server before the one that names a missing text service gives it for both.</summary>
+		private const string TitleSwitchOff="Texting is turned off";
+		public const string TextNoService="No text service is set up on the server, so no texts can be sent.";
+		public const string TextSwitchOff="Texting is turned off for the practice (the OpenPMS API's send switch). A user with Workflow Setup can turn it on in Manage, "
+			+"Workflow, Settings.";
+		///<summary>Which of the two it is, is not known: true of both.</summary>
+		public const string TextNoServiceOrSwitchOff="No texts can be sent now: the server has no text service, or texting is turned off in Manage, Workflow, Settings.";
+
+		///<summary>Whether the server has a text service: one of its lines takes texts. Null when the lines are not known.</summary>
+		public static bool? HasTextService(IReadOnlyCollection<CommLine>? listLines) {
+			return listLines==null ? (bool?)null : listLines.Any(x => x.CanText);
+		}
+
+		///<summary>The reason in place of the box (14.4; the send switch: 14.18, answer 6). The code sending_disabled is both the switch and a server without a text service: title, a refused send's words from
+		///the server, says which; the check before a send has no title, and then the lines say it (hasTextService, null when not known).</summary>
+		public static string TextReason(string? code,bool? hasTextService=null,string title="") {
 			switch(code) {
 				case "opted_out":
 					return "They replied STOP: no texts are sent to them until they reply START.";
@@ -873,8 +896,11 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				case "not_textable":
 					return "This number cannot take texts: only mobile numbers that are not toll-free, and not the practice's own.";
 				case "sending_disabled":
-					return "Texting is turned off for the practice (the OpenPMS API's send switch). A user with Workflow Setup can turn it on in Manage, "
-						+"Workflow, Settings.";
+					string titleClean=Clean(title,200).TrimEnd('.');
+					if(titleClean!="" && !titleClean.Equals(TitleSwitchOff,StringComparison.OrdinalIgnoreCase)) {
+						return titleClean+".";
+					}
+					return hasTextService==null ? TextNoServiceOrSwitchOff : hasTextService.Value ? TextSwitchOff : TextNoService;
 				case "not_on_test_allowlist":
 					return "Only the test numbers can be texted now (the practice's test mode).";
 				default:

@@ -1,4 +1,4 @@
-﻿// READS-FILES (docs/specs/api-practice-files.md): the practice's own files through the OpenPMS API: pictures of sheets, e-mails and the wiki, backgrounds of claim forms, letter templates and blank
+﻿// READS-FILES (docs/specs/api-practice-files.md): the practice's own files through the OpenPMS API: pictures of sheets and e-mails, backgrounds of claim forms, letter templates and blank
 // forms. What came is kept in memory; a later use asks whether it changed. While the server doesn't serve the practice's files the program opens its shared folder itself, as without the API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -14,7 +14,7 @@ using CodeBase;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.Api.ImagesArea {
-	///<summary>The specification's PracticeFolder, by the same names.</summary>
+	///<summary>The specification's PracticeFolder, by the same names. Nothing of the program asks for Wiki any more (docs/specs/wiki-removal.md).</summary>
 	public enum PracticeFolder {
 		SheetImages,
 		ClaimForms,

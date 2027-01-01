@@ -284,6 +284,26 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Production is chosen and saved, as by Sign and Print, and the plan cannot be read again: the next Save goes too. It took the window's own production for a colleague's.</summary>
+		[TestMethod]
+		public void ADynamicPlanSavedTwice_WithoutAnAnswerBetween_KnowsItsOwnProduction() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InDynamicSaying(owed,payPlan,rig,form => {
+				Invoke(form,"AddProcedures",new List<AccountEntry> { new AccountEntry(owed.ProcedureNew) { AmountEnd=20 } });
+				foreach(string note in new[] { "The first save","The second save" }) {
+					WindowRig.Get<Control>(form,"textNote").Text=note;
+					WindowRig.Set(form,"_createdSchedule",true);//else it asks for Create Schedule first
+					Assert.IsTrue((bool)Invoke(form,"SaveData",false,true)!,note);//what is read after it does not come
+					Assert.IsTrue(GetModule(form).ListPayPlanLinks.TrueForAll(x => x.PayPlanLinkNum!=0));
+					Assert.IsTrue(GetModule(form).ListPayPlanProductionEntries.TrueForAll(x => x.LinkedCredit.PayPlanLinkNum!=0));
+				}
+				Assert.HasCount(4,rig.Kit!.Api.Documents[WholePlan(payPlan.PayPlanNum)]["Links"]!.AsArray());
+			});
+			Assert.IsFalse(string.Join("\n",listMessages).Contains("changed on another computer"),string.Join("\n",listMessages));
+		}
+
 		///<summary>While production is chosen that is not saved, a later answer brings what was paid, and leaves the production.</summary>
 		[TestMethod]
 		public void ALaterPaymentOnADynamicPlan_LeavesProductionThatIsNotSaved() {
@@ -333,6 +353,42 @@ namespace OpenPmsApi.Tests {
 				WaitUntil(() => WindowRig.Get<Control>(form,"textAmtPaid").Text=="16.00","the payment");
 				Assert.AreEqual(140m,GetModule(form).ListPayPlanProductionEntries.Single(x => x.PriKey==owed.ProcedurePlanned.ProcNum).AmountOverride);
 			});
+		}
+
+		///<summary>An override that a colleague changes comes into the window while none is typed here. With one typed here it stays, and Save says it instead of writing over the colleague's.</summary>
+		[TestMethod]
+		public void AnOverrideThatSomebodyElseChanges_IsShown_OrSaidAtTheSave() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InDynamicSaying(owed,payPlan,rig,form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridLinkedProduction");
+				decimal GetOverride() => GetModule(form).ListPayPlanProductionEntries.Single(x => x.PriKey==owed.ProcedurePlanned.ProcNum).AmountOverride;
+				void SomebodySets(double amountOverride) {
+					PayPlanLink payPlanLink=ListsPractice.FromDatabase(() => PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum)).Single(x => x.FKey==owed.ProcedurePlanned.ProcNum);
+					payPlanLink.AmountOverride=amountOverride;
+					Crud.PayPlanLinkCrud.Update(payPlanLink);
+					ServePlan(rig,owed.PatientCur,payPlan);
+					GetDialog(form).Ask(PayPlanEditQuestion.For(payPlan),isAnew:true);
+				}
+				SomebodySets(140);
+				WaitUntil(() => GetOverride()==140m,"the colleague's amount");
+				int row=grid.ListGridRows.FindIndex(x => x.Tag is PayPlanProductionEntry payPlanProductionEntry && payPlanProductionEntry.PriKey==owed.ProcedurePlanned.ProcNum);
+				int col=grid.Columns.Count-1;
+				grid.ListGridRows[row].Cells[col].Text="130.00";
+				Invoke(form,"gridLinkedProduction_CellLeave",grid,new ODGridClickEventArgs(col,row,MouseButtons.None));
+				PayPlanEditData payPlanEditData=GetDialog(form).Data!;
+				SomebodySets(120);
+				WaitUntil(() => GetDialog(form).Data!=payPlanEditData,"the next answer");
+				Pump();
+				Assert.AreEqual(130m,GetOverride(),"What is typed stays.");
+				WindowRig.Set(form,"_createdSchedule",true);//else it asks for Create Schedule first
+				WindowRig.Call(form,"butSave_Click");
+				Assert.AreEqual(DialogResult.None,form.DialogResult);
+				JsonNode? jsonNodeLink=rig.Kit!.Api.Documents[WholePlan(payPlan.PayPlanNum)]["Links"]!.AsArray().Single(x => owed.ProcedurePlanned.ProcNum==(long)x!["FKey"]!);
+				Assert.AreEqual(120d,double.Parse(jsonNodeLink!["AmountOverride"]!.ToJsonString(),System.Globalization.CultureInfo.InvariantCulture));
+			});
+			StringAssert.Contains(string.Join("\n",listMessages),"Amount Override: 120.00 now, 130.00 in this window");
 		}
 
 		///<summary>A mistyped override counted as 0, which takes the override away: the total and the charges changed without a word. An empty one still takes it away.</summary>

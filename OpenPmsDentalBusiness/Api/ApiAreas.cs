@@ -51,7 +51,11 @@ namespace OpenPmsDentalBusiness.Api {
 				+"again. If it stays so, restart Open PMS.",null);
 		}
 
+		///<summary>A locked user (inner) reads that and until when: the API does answer.</summary>
 		public static ApiAreaUnavailableException MakeNotAnswering(ApiArea apiArea,string addressText,Exception? inner=null) {
+			if(inner is ApiUserLockedException) {
+				return new ApiAreaUnavailableException(apiArea,CODE_NOT_ANSWERING,inner.Message,inner);
+			}
 			string address=addressText=="" ? "" : " at "+addressText;
 			return new ApiAreaUnavailableException(apiArea,CODE_NOT_ANSWERING,"The OpenPMS API"+address+" is not answering; "+ApiRouting.GetAreaText(apiArea)
 				+" cannot be used until it is back.",inner);
@@ -117,6 +121,13 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			if(isStarting) {
 				_actionRunInBackground(RecheckLoopAsync);
+			}
+		}
+
+		///<summary>No session could be opened. For a locked user that is the API's answer, and nothing else fails for it: the next call says so again, and goes through when the time is over.</summary>
+		public void NoteFailure(ApiException apiException) {
+			if(!(apiException is ApiUserLockedException)) {
+				NoteFailure();
 			}
 		}
 

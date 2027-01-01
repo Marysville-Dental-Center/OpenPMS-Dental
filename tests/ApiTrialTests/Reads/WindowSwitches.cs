@@ -75,11 +75,11 @@ namespace ApiTrialTests.Reads {
 			["FormPerio.Reads_Open"]="Perio Chart",
 			["FormOrthoPat.IsReadThroughApi"]=WindowReads.BANDING,
 			["FormClinicEdit.FormClinicEdit_Load"]=WindowReads.CLINIC,
-			["FormProvEdit.FormProvEdit_Load"]=WindowReads.PROVIDER,
+			["FormProvEdit.FillWindow"]=WindowReads.PROVIDER,
 			["FormMaintBoard.RefreshData"]=WindowReads.BOARD,
 			["FormMaintBoard.GiveFromBoard"]=WindowReads.BOARD,//hands on the day and the work days of that answer
 			["FormOperatoryEdit.ButUpdateProvs_Click"]=WindowReads.APPOINTMENTS,
-			["FormReqStudentEdit.FormReqStudentEdit_Load"]=WindowReads.APPOINTMENTS,
+			["FormReqStudentEdit.FillWindow"]=WindowReads.APPOINTMENTS,
 			["FormRecallsPat.FillGrid"]="Recalls.GetList",
 			["FormUserEdit.FormUserEdit_Load"]="Setup, Edit User, the user",
 			["Userods.GetAll"]="List Userods",//the list in memory instead of the table
@@ -113,7 +113,7 @@ namespace ApiTrialTests.Reads {
 			["ErxServer.IsAlwaysByServer"]="reads nothing: says that the server asks DoseSpot, not this computer",
 			["FormUserQuery.AreQueriesOffered"]="reads nothing: whether the menus have queries and report files of the practice's own, which end",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
-			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests, LetterFilesTests and WikiFilesTests (OpenPmsApiTests)",
+			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests and LetterFilesTests (OpenPmsApiTests)",
 			["MaintFiles.IsOn"]="files, not rows: tried by FilesOfMailAndMaintenanceTests (OpenPmsApiTests)",
 			["PdmpCalls.IsOn"]="asks the prescription monitoring service, which the trial never calls",
 			["FormPatientMerge.MergeThroughApi"]="reads nothing: after a merge it says that the number of files is not known",

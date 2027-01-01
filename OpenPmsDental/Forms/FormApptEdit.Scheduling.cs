@@ -1,4 +1,4 @@
-﻿// SREL-1 (docs/specs/scheduling-releases.md, section 3): a planned appointment's window on a computer with an OpenPMS API address shows the Comm Log
+﻿// SREL-1 (docs/specs/scheduling-releases.md, section 3): a planned appointment's window shows the Comm Log
 // and the Scheduling tab (UserControlSchedulingRelease) in the Comm Log's place, so the window keeps its size. Its ASAP box and the release's urgency are
 // one concept (owner, 2026-12-07). The release is sent after the appointment is saved.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -16,9 +16,9 @@ namespace OpenPmsDental {
 		private UI.TabControl? _tabControlComm;
 		private UserControlSchedulingRelease? _userControlSchedulingRelease;
 
-		///<summary>At the end of Load: the tabs, for a planned appointment with an API address; then the release is read in the background.</summary>
+		///<summary>At the end of Load: the tabs, for a planned appointment; then the release is read in the background.</summary>
 		private void Scheduling_Load() {
-			if(!_isPlanned || !UserControlSchedulingRelease.IsShown()) {
+			if(!_isPlanned) {
 				return;
 			}
 			Scheduling_MakeTabs();

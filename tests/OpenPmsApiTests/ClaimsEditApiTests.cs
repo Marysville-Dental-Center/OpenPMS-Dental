@@ -655,6 +655,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",Fake.Calls.Last().Query,"one that stays, deleted later, does not take them along");
 		}
 
+		///<summary>After the hours the server refuses with "because EOBs are attached", though the EOBs were to go with the payment: staff were not told that it is too late, nor what to do.</summary>
+		[TestMethod]
+		[DataRow(24,"for 24 hours after it was entered, or as long as the user who entered it stays signed in.")]
+		[DataRow(1,"for 1 hour after it was entered, or as long as the user who entered it stays signed in.")]
+		[DataRow(0,"only as long as the user who entered it stays signed in.")]
+		[DataRow(null,"only for some time after it was entered.")]
+		public void ClaimPaymentCancelled_AfterTheHours_SaysThatTheTimeHasPassed(int? hours,string howLong) {
+			const string TITLE="The insurance payment cannot be deleted";
+			const string DETAIL="Not allowed to delete this payment because EOBs are attached.";
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims || x==ApiArea.Images;
+			if(hours!=null) {
+				_server.Settings.AddEntry(new SystemSetting { Part="Workflow",Group="",Key="Workflow.ClaimPayments.CancelHours",Label="Synthetic label",Type="Integer",Kind="Setting" },hours.Value);
+			}
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90,IsPartial=true },"\"8\"");
+			Fake.AnswerProblem("deleteClaimPayment",409,"claimpayment_delete_refused",TITLE,detail:DETAIL);
+			string GetMessage(Action action) => Assert.ThrowsExactly<ApplicationException>(action).Message;
+			Assert.AreEqual("The time in which this payment could be deleted together with its EOBs has passed. That is possible "+howLong+"\r\nNothing was deleted. Delete its EOBs first, then the payment.",
+				GetMessage(() => B.ClaimPaymentsRouted.DeleteCancelled(new B.ClaimPayment { ClaimPaymentNum=90 })));
+			//Where the EOBs were not to go with it, they are the reason.
+			Assert.AreEqual(TITLE+"\r\n"+DETAIL,GetMessage(() => B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 })));
+			//Finished meanwhile: no longer a new payment, however long ago it was entered.
+			Fake.ForgetAnswers("getClaimPayment");
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90,IsPartial=false },"\"9\"");
+			Assert.AreEqual(TITLE+"\r\n"+DETAIL,GetMessage(() => B.ClaimPaymentsRouted.DeleteCancelled(new B.ClaimPayment { ClaimPaymentNum=90 })));
+			//Another reason of the same refusal stays as the server says it.
+			Fake.ForgetAnswers("deleteClaimPayment");
+			Fake.AnswerProblem("deleteClaimPayment",409,"claimpayment_delete_refused",TITLE,detail:"Not allowed to delete a payment attached to a deposit.");
+			Assert.AreEqual(TITLE+"\r\nNot allowed to delete a payment attached to a deposit.",GetMessage(() => B.ClaimPaymentsRouted.DeleteCancelled(new B.ClaimPayment { ClaimPaymentNum=90 })));
+		}
+
 		[TestMethod]
 		public void DetachFromDeposit_Served_DepositNumZero_OnlyThePaymentsStillOnThatDeposit() {
 			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
@@ -696,6 +726,70 @@ namespace OpenPmsApi.Tests {
 			B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 });
 			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Delete(new B.ClaimPayment { ClaimPaymentNum=90 }));
 			Assert.AreEqual("Not allowed to delete this payment because EOBs are attached.\r\n"+FakeClaimsApi.DetailUnnamed,applicationException.Message);
+		}
+
+		///<summary>The version of a delete was read just before it, so whatever somebody else had changed since the window showed the payment went with it: every claim is taken off, also one that was put on meanwhile.</summary>
+		[TestMethod]
+		[DataRow("Nothing","")]
+		[DataRow("The amount","Amount: now 95, in this window 80")]
+		[DataRow("A claim was put on it","Claims on it: now 2 (")]
+		[DataRow("A claim was taken off","Claims on it: now 0 (")]
+		[DataRow("A claim is another one","Claims on it: now 1 (")]
+		[DataRow("A claim is paid otherwise","Claims on it: now 1 (")]
+		[DataRow("Finished","It is finished now.")]
+		[DataRow("Gone meanwhile","")]
+		public void ClaimPaymentDeleteShown_ChangedMeanwhile_DeletesNothing_AndSaysWhat(string what,string textExpected) {
+			B.ClaimPayment claimPaymentShown=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16),CheckAmt=80,CheckNum="1044",Note="",IsPartial=true };
+			List<B.ClaimPaySplit> listShown=new List<B.ClaimPaySplit> { new B.ClaimPaySplit { ClaimNum=81,InsPayAmt=80 } };
+			List<B.ClaimPaySplit>? listNow=new List<B.ClaimPaySplit> { new B.ClaimPaySplit { ClaimNum=81,InsPayAmt=80 } };
+			ClaimPayment claimPaymentStored=new ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateOnly(2026,12,16),CheckAmt=80,CheckNum="1044",IsPartial=true };
+			switch(what) {
+				case "The amount":
+					claimPaymentStored.CheckAmt=95;
+					break;
+				case "A claim was put on it":
+					listNow.Add(new B.ClaimPaySplit { ClaimNum=82,InsPayAmt=15 });
+					break;
+				case "A claim was taken off":
+					listNow.Clear();
+					break;
+				case "A claim is another one":
+					listNow[0].ClaimNum=82;
+					break;
+				case "A claim is paid otherwise":
+					listNow[0].InsPayAmt=70;
+					break;
+				case "Finished":
+					claimPaymentStored.IsPartial=false;
+					break;
+				case "Gone meanwhile":
+					listNow=null;
+					break;
+			}
+			Fake.AnswerJson("getClaimPayment",claimPaymentStored,"\"8\"");
+			Fake.Answer("deleteClaimPayment",call => FakeClaimsApi.Json(200,new { }));
+			void Delete() => B.ClaimPaymentsRouted.DeleteShown(claimPaymentShown,listShown,x => listNow);
+			if(textExpected=="") {
+				Delete();
+				Assert.AreEqual("\"8\"",Fake.Calls.Single(x => x.OperationId=="deleteClaimPayment").IfMatch,"The version that was compared.");
+				return;
+			}
+			ApplicationException applicationException=Assert.ThrowsExactly<ApplicationException>(Delete);
+			StringAssert.StartsWith(applicationException.Message,"Somebody else changed this insurance payment meanwhile, so it was not deleted.");
+			StringAssert.Contains(applicationException.Message,textExpected);
+			Assert.IsInstanceOfType(applicationException.InnerException,typeof(ApiPreconditionFailedException),"The window reads it again.");
+			Assert.AreEqual(0,Fake.Calls.Count(x => x.OperationId=="deleteClaimPayment"));
+		}
+
+		///<summary>The answer to a delete got lost: pressed again, it is done, and nobody is told of somebody else's change.</summary>
+		[TestMethod]
+		public void ClaimPaymentDeleteShown_AgainAfterALostAnswer_IsQuiet() {
+			Fake.Answer("getClaimPayment",call => FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90 },"\"8\""));
+			Fake.Answer("getClaimPayment",call => FakeClaimsApi.Problem(404,"not_found","No such insurance payment.",null));
+			Fake.Answer("deleteClaimPayment",call => new FakeAnswer { IsAbort=true });
+			B.ClaimPayment claimPaymentShown=new B.ClaimPayment { ClaimPaymentNum=90 };
+			Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.DeleteShown(claimPaymentShown,new List<B.ClaimPaySplit>(),x => new List<B.ClaimPaySplit>()));
+			B.ClaimPaymentsRouted.DeleteShown(claimPaymentShown,new List<B.ClaimPaySplit>(),x => null);
 		}
 
 		[TestMethod]

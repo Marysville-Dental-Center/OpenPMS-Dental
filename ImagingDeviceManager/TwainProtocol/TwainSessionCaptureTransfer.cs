@@ -429,16 +429,19 @@ namespace ImagingDeviceManager.TwainProtocol {
 			image=null;
 			_transferConditionCode=null;
 			_layoutUnusableText=null;
+			SizeProblemText=null;
+			_isBrokenOff=false;
 			TW_IMAGEINFO imageInfo;
 			bool hasImageInfo=TryGetImageInfo(out imageInfo);
 			DibImage dib=null;
 			ushort[] gray16=null;
+			ImageMissingRows missingRows=null;
 			int heightGray16=0;
 			int widthGray16=hasImageInfo ? imageInfo.ImageWidth : 0;
 			TransferOutcome outcome;
 			ushort xferMech=_xferMech;
 			if(xferMech==Tw.TWSX_MEMORY) {
-				outcome=TransferMemoryForCapture(hasImageInfo,imageInfo,out dib,out gray16,out heightGray16);
+				outcome=TransferMemoryForCapture(hasImageInfo,imageInfo,out dib,out gray16,out heightGray16,out missingRows);
 			}
 			else {
 				outcome=TransferNative(out dib);
@@ -449,7 +452,7 @@ namespace ImagingDeviceManager.TwainProtocol {
 			byte[] displayDib=null;
 			DisplayRenderingStatus displayStatus=DisplayRenderingStatus.None;
 			string displayReason=null;
-			if(outcome==TransferOutcome.Done && State==7) {
+			if(outcome==TransferOutcome.Done && !_isBrokenOff && State==7) {//the description comes only behind the last strip
 				ReadExtImageInfo(out metadataJson,out pixelFlavorImage);
 				//IMG-DISP 4.2: a second call with only the display item, after the metadata's, still in state 7 and before MSG_ENDXFER, for a 14- or
 				//16-bit grey image of a memory enable above 8 bits.
@@ -471,7 +474,10 @@ namespace ImagingDeviceManager.TwainProtocol {
 			if(outcome!=TransferOutcome.Done) {
 				return outcome;
 			}
+			missingRows=missingRows??dib?.MissingRows;
 			image=new AcquiredImage {
+				CountRowsMissing=missingRows==null ? 0 : missingRows.Count,
+				IncompleteText=missingRows?.GetStaffText(),
 				ReceivedAt=receivedAt,
 				MetadataJson=metadataJson,
 				SourceName=SourceName,
@@ -533,8 +539,9 @@ namespace ImagingDeviceManager.TwainProtocol {
 		///8 bits per sample in any other layout (BitsPerPixel not 16, more than one sample per pixel, or compressed) is not read at all: the
 		///transfer fails in state 6 with LayoutUnusableText, and TransferCaptureImage ends it with MSG_ENDXFER.</summary>
 		private TransferOutcome TransferMemoryForCapture(bool hasImageInfo,TW_IMAGEINFO imageInfo,out DibImage dib,out ushort[] gray16,
-			out int heightGray16)
+			out int heightGray16,out ImageMissingRows missingRows)
 		{
+			missingRows=null;
 			dib=null;
 			gray16=null;
 			heightGray16=0;
@@ -559,15 +566,24 @@ namespace ImagingDeviceManager.TwainProtocol {
 				SetError(EZTwainErrorCode.EZTEC_BAD_MEMXFER,"The device sent a compressed 16-bit image, which is not supported.");
 				return TransferOutcome.Failed;
 			}
+			if(IsRefusedForSize(ImageSizeLimit.GetProblem(imageInfo.ImageWidth,imageInfo.ImageLength,16))) {
+				return TransferOutcome.Failed;
+			}
 			int significantBits=_captureBits==TwainBitDepth.Bits14 ? TwainBitDepth.Bits14 : 16;
 			Gray16Builder builder=new Gray16Builder(imageInfo.ImageWidth,imageInfo.ImageLength,_isCaptureBigEndian,significantBits);
 			TransferOutcome outcome=TransferMemoryStrips(builder.AddStrip);
-			if(outcome!=TransferOutcome.Done) {
+			if(outcome!=TransferOutcome.Done && !KeepBrokenOff(outcome,builder.IsAnythingReceived)) {
 				return outcome;
+			}
+			builder.IsBrokenOff=_isBrokenOff;
+			if(IsRefusedForSize(builder.SizeProblem)) {
+				return TransferOutcome.Failed;
 			}
 			try {
 				gray16=builder.Build();
 				heightGray16=builder.Height;
+				missingRows=builder.MissingRows;
+				LogMissingRows(missingRows);
 			}
 			catch(ImagingDeviceException ex) {
 				SetError(ex.ErrorCode,ex.Message);

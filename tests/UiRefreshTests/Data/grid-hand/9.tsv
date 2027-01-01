@@ -93,12 +93,6 @@ OpenPmsDental/Forms/FormVideo.designer.cs	OpenPmsDental.FormVideo	butCapture	Loc
 OpenPmsDental/Forms/FormVideo.designer.cs	OpenPmsDental.FormVideo	label2	Location	82,351	89,351	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormVideo.designer.cs	OpenPmsDental.FormVideo	labelInfo	Location	166,351	175,351	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormVideo.designer.cs	OpenPmsDental.FormVideo	labelInfo	Size	351,18	347,18	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	label1	Location	50,8	8,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	butBrowse	Location	442,8	615,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	textLink	Location	92,8	50,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	textLink	Size	344,20	559,23	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	labelReadOnlyCopy	Location	92,35	50,35	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	OpenPmsDental.FormWikiFileFolder	labelReadOnlyCopy	Size	320,47	588,34	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormRecurringChargeFailEmailTemplate.Designer.cs	OpenPmsDental.FormRecurringChargeFailEmailTemplate	labelIntro	Location	12,8	8,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormRecurringChargeFailEmailTemplate.Designer.cs	OpenPmsDental.FormRecurringChargeFailEmailTemplate	labelIntro	Size	536,32	540,32	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormQBAccountSelect.designer.cs	OpenPmsDental.FormQBAccountSelect	label1	Location	12,8	8,8	by hand (layout script): on the grid
@@ -242,9 +236,6 @@ OpenPmsDental/Forms/FormTelephone.designer.cs	OpenPmsDental.FormTelephone	label1
 OpenPmsDental/Forms/FormUpdateInProgress.designer.cs	OpenPmsDental.FormUpdateInProgress	labelWarning	Location	15,8	8,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormUpdateInProgress.designer.cs	OpenPmsDental.FormUpdateInProgress	labelWarning	Size	539,122	550,122	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormUpdateInProgress.designer.cs	OpenPmsDental.FormUpdateInProgress	butTryAgain	Location	479,163	483,163	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiLists.designer.cs	OpenPmsDental.FormWikiLists	butAdd	Location	215,8	219,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiLists.designer.cs	OpenPmsDental.FormWikiLists	listWikiLists	Location	12,8	8,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormWikiLists.designer.cs	OpenPmsDental.FormWikiLists	listWikiLists	Size	197,511	203,518	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormTaskAttachmentEdit.Designer.cs	OpenPmsDental.FormTaskAttachmentEdit	labelText	Location	12,89	8,89	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormTaskAttachmentEdit.Designer.cs	OpenPmsDental.FormTaskAttachmentEdit	textValue	Location	12,110	8,110	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormTaskAttachmentEdit.Designer.cs	OpenPmsDental.FormTaskAttachmentEdit	textValue	Size	1174,519	1214,546	by hand (layout script): on the grid

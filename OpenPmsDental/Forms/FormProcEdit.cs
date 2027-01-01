@@ -359,12 +359,11 @@ namespace OpenPmsDental {
 				SetOrderingProvider(Providers.GetProv(_procedure.ProvOrderOverride));
 			}
 			else if(_procedure.OrderingReferralNum!=0) {
-				Referral referral=null;
-				try {
-					referral=Referrals.GetReferral(_procedure.OrderingReferralNum);
-				}
-				catch {}
+				bool isReferralRead=WpfControls.ReferralL.TryGetToKeep(_procedure.OrderingReferralNum,out Referral referral);
 				SetOrderingReferral(referral);
+				if(!isReferralRead) {
+					textOrderingProviderOverride.Text=Lan.g(this,"(cannot be shown now; Save leaves it as it is)");
+				}
 			}
 			FillComboClinic();
 			comboClinic.SelectClinicOfRow(_procedure.ClinicNum,IsNew);
@@ -382,6 +381,7 @@ namespace OpenPmsDental {
 			_isStartingUp=false;
 			if(ProceduresArea.IsOn()) {
 				Routed_Load();//MA-ROUTE-PROC, FormProcEdit.Routed.cs
+				NoteUntouched();
 			}
 			if(IsNew) {
 				//This is so that when procedures are pre-inserted as deleted status, we force an update on proc status to the value we stuffed into the form when the user clicks ok.
@@ -1255,6 +1255,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.InsWriteOffEdit,_procedure.DateEntryC)) {
+				return;
+			}
+			if(!textProcFee.IsValid()) {//the estimate is made from it
+				MsgBox.Show(this,"Please enter a valid amount.");
 				return;
 			}
 			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
@@ -2535,15 +2539,53 @@ namespace OpenPmsDental {
 			bool isTextDateOriginalProsthBlank=textDateOriginalProsth.Text=="";
 			DateTime dateTimeProc=PIn.Date(textDate.Text);
 			bool result=Procedures.EntriesAreValid(textNotes.Text,isSigChangedAndNotBlank,textTimeStart.Text,textTimeEnd.Text,unityQty,comboProv.GetSelectedProvNum(),textMedicalCode.Text,isTextDrugNdcNotBlank,textDrugQty.Text,
-				ref dateTimeProc,IsNew,PIn.Double(textProcFee.Text),_isQuickAdd,isCheckTypeCodeNonXChecked,checkTypeCodeX.Checked,listProsth.SelectedIndex,isQuadrantSelected,
+				ref dateTimeProc,IsNew,GetFeeForCheck(),_isQuickAdd,isCheckTypeCodeNonXChecked,checkTypeCodeX.Checked,listProsth.SelectedIndex,isQuadrantSelected,
 				hasOrthoProcLink,isTextDateOriginalProsthBlank,comboDrugUnit.SelectedIndex,textSurfaces.Text,textTooth.Text,IsSextantSelected(),IsArchSelected(),
 				_procedure,_procedureOld,ref _procedureCode,translationSource,Security.CurUser,
 				actionOnFailure,actionYesNoPrompt,actionOnProcedureCodeFailure,
-				ref _listClaimProcs
+				ref _listClaimProcs,IsToothKept(),IsStoredKept() && !CanUse(textUnitQty)
 			);
 			textDate.Text=dateTimeProc.ToShortDateString();//The value can be changed in EntriesAreValid(...)
 			return result;
 		}
+
+		#region The window's values, as the procedure's fields
+		private void SyncFieldsFirst(Procedure procedure) {
+			Procedures.UpdateProcedureFields(procedure,_patient,textMedicalCode.Text,PIn.Double(textDiscount.Text),
+				_snomedBodySite,checkIcdVersion.Checked,GetListDiagnosticCodes(),checkIsPrincDiag.Checked,_provNumSelectedOrder,_referralOrdering,
+				textCodeMod1.Text,textCodeMod2.Text,textCodeMod3.Text,textCodeMod4.Text,PIn.Int(textUnitQty.Text),(ProcUnitQtyType)comboUnitType.SelectedIndex,
+				textRevCode.Text,(EnumProcDrugUnit)comboDrugUnit.SelectedIndex,PIn.Float(textDrugQty.Text),(checkIsEmergency.Checked?ProcUrgency.Emergency:ProcUrgency.Normal),
+				comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(procedure.ClinicNum)
+			);
+		}
+
+		private void SyncDatesAndFee(Procedure procedure) {
+			Procedures.SetMiscDateAndTimeEditFields(procedure,textDateTP.Text,PIn.Date(textDate.Text),textTimeStart.Text,textTimeEnd.Text);
+			procedure.ProcFee=PIn.Double(textProcFee.Text);
+		}
+
+		private void SyncFieldsLast(Procedure procedure) {
+			procedure.HideGraphics=checkHideGraphics.Checked;
+			procedure.Dx=comboDx.GetSelectedDefNum();
+			procedure.Prognosis=comboPrognosis.GetSelectedDefNum();
+			procedure.Priority=comboPriority.GetSelectedDefNum();
+			procedure.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
+			procedure.BillingTypeOne=comboBillingTypeOne.GetSelectedDefNum();
+			procedure.BillingTypeTwo=comboBillingTypeTwo.GetSelectedDefNum();
+			procedure.BillingNote=textBillingNote.Text;
+			//ProcCur.HideGraphical=checkHideGraphical.Checked;
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+				Procedures.SetCanadianEditFields(procedure,checkTypeCodeA.Checked,checkTypeCodeB.Checked,
+					checkTypeCodeC.Checked,checkTypeCodeE.Checked,checkTypeCodeL.Checked,checkTypeCodeS.Checked,checkTypeCodeX.Checked
+				);
+			}
+			else {
+				//Sets various prosth based _procedure fields.
+				Procedures.SetProsthEditFields(_procedureCode,procedure,listProsth.SelectedIndex,PIn.Date(textDateOriginalProsth.Text),checkIsDateProsthEst.Checked);
+			}
+			procedure.ClaimNote=textClaimNote.Text;
+		}
+		#endregion The window's values, as the procedure's fields
 
 		///<summary>MUST call EntriesAreValid first.  Used from OK_Click and from butSetComplete_Click</summary>
 		private void SaveAndClose() {
@@ -2606,12 +2648,7 @@ namespace OpenPmsDental {
 			if(textProcFee.Text=="") {
 				textProcFee.Text="0";
 			}
-			Procedures.UpdateProcedureFields(_procedure,_patient,textMedicalCode.Text,PIn.Double(textDiscount.Text),
-				_snomedBodySite,checkIcdVersion.Checked,GetListDiagnosticCodes(),checkIsPrincDiag.Checked,_provNumSelectedOrder,_referralOrdering,
-				textCodeMod1.Text,textCodeMod2.Text,textCodeMod3.Text,textCodeMod4.Text,PIn.Int(textUnitQty.Text),(ProcUnitQtyType)comboUnitType.SelectedIndex,
-				textRevCode.Text,(EnumProcDrugUnit)comboDrugUnit.SelectedIndex,PIn.Float(textDrugQty.Text),(checkIsEmergency.Checked?ProcUrgency.Emergency:ProcUrgency.Normal),
-				comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(_procedure.ClinicNum)
-			);
+			SyncFieldsFirst(_procedure);
 			//CLAIMS-MOVE-13 (S11, F18): served, the rows as stored, so the date, provider and clinic carried to them send only what changed.
 			bool isServedRows=IsClaimsAreaServedNow() && !ProceduresArea.IsOn();//CLICKS: else its one call does all of it
 			List<ClaimProc> listClaimProcsStored=isServedRows ? ReadClaimProcs() : new List<ClaimProc>();
@@ -2628,16 +2665,18 @@ namespace OpenPmsDental {
 			}
 			#endregion Verify security authorization for provider change and completed proc status change. Can also change a few procedure field values.
 			#region Additional UI syncing (_procedure dates and fee).
-			Procedures.SetMiscDateAndTimeEditFields(_procedure,textDateTP.Text,PIn.Date(textDate.Text),textTimeStart.Text,textTimeEnd.Text);
+			SyncDatesAndFee(_procedure);
 			DateTime procedureDate=DateTime.Parse(textDate.Text);
-			_procedure.ProcFee=PIn.Double(textProcFee.Text);
 			#endregion Additional UI syncing (_procedure dates and fee).
 			#region Tooth UI cleanup and validation, set various tooth fields for _procedure.
 			//An old range that is no plain list of teeth ("1-4", "33") stays as it is stored while nobody changes the selection.
 			string toothRangeKept=!Tooth.IsToothList(_procedureOld.ToothRange) && _procedure.ToothRange==_procedureOld.ToothRange && _procedure.CodeNum==_procedureOld.CodeNum
 				&& GetToothSelection()==_toothSelectionLoaded ? _procedureOld.ToothRange : null;
-			ClearAdultToothSelections();
-			if(!Procedures.SetAndValidateToothData(_procedureCode,_procedure,textTooth.Text,textSurfaces.Text,
+			bool isToothKept=IsToothKept();
+			if(!isToothKept) {
+				ClearAdultToothSelections();
+			}
+			if(!isToothKept && !Procedures.SetAndValidateToothData(_procedureCode,_procedure,textTooth.Text,textSurfaces.Text,
 				listBoxTeeth.SelectedIndices.Cast<int>().ToList(),listBoxTeeth2.SelectedIndices.Cast<int>().ToList(),_listPriTeeths,translationSource,actionMsgBox,toothRangeKept))
 			{
 				return;
@@ -2660,25 +2699,7 @@ namespace OpenPmsDental {
 			#endregion Try save signature, doesn't do anything if _signatureChanged false.
 			#region Additional UI syncing (_procedure fields).
 			Procedures.SetNote(_procedure,_procedureOld,textNotes.Text);
-			_procedure.HideGraphics=checkHideGraphics.Checked;
-			_procedure.Dx=comboDx.GetSelectedDefNum();
-			_procedure.Prognosis=comboPrognosis.GetSelectedDefNum();
-			_procedure.Priority=comboPriority.GetSelectedDefNum();
-			_procedure.PlaceService=(PlaceOfService)comboPlaceService.SelectedIndex;
-			_procedure.BillingTypeOne=comboBillingTypeOne.GetSelectedDefNum();
-			_procedure.BillingTypeTwo=comboBillingTypeTwo.GetSelectedDefNum();
-			_procedure.BillingNote=textBillingNote.Text;
-			//ProcCur.HideGraphical=checkHideGraphical.Checked;
-			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-				Procedures.SetCanadianEditFields(_procedure,checkTypeCodeA.Checked,checkTypeCodeB.Checked,
-					checkTypeCodeC.Checked,checkTypeCodeE.Checked,checkTypeCodeL.Checked,checkTypeCodeS.Checked,checkTypeCodeX.Checked
-				);
-			}
-			else {
-				//Sets various prosth based _procedure fields.
-				Procedures.SetProsthEditFields(_procedureCode,_procedure,listProsth.SelectedIndex,PIn.Date(textDateOriginalProsth.Text),checkIsDateProsthEst.Checked);
-			}
-			_procedure.ClaimNote=textClaimNote.Text;
+			SyncFieldsLast(_procedure);
 			#endregion Additional UI syncing (_procedure fields).
 			if(ProceduresArea.IsOn()) {
 				SaveRouted();//MA-ROUTE-PROC, FormProcEdit.Routed.cs: one call, which also asks about the provider's fee and the auto code

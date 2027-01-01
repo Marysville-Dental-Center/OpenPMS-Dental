@@ -42,9 +42,30 @@ namespace OpenPmsDentalBusiness.Api {
 	public static class StartWithoutDatabase {
 		///<summary>The program's exit code when a release is not published because card payments would stop (after ReleaseCombinations.EXIT_CODE).</summary>
 		public const int EXIT_CODE_CARDS=180;
+		///<summary>The program's exit code when it is started with IsSilentUpdate=true, which there is no more without a database (after ClaimsLegacySetting.EXIT_CODE_CANADA).</summary>
+		public const int EXIT_CODE_SILENT_UPDATE=182;
 
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
+
+		///<summary>Whom the start may sign in without asking: the users of the Windows account that runs the program (DomainLogin.GetStartupUsers, GetUsersToSignIn). Empty for the log-on window, also when the domain or
+		///the API does not answer; the log then always has the step that ended it, and why, without a name. actionLog: tests only.</summary>
+		public static List<KeyValuePair<long,string>> GetUsersOfWindowsAccount(string domainUserFromCmd,string userName,Action<string>? actionLog=null) {
+			void TellWhy(string why) {
+				(actionLog??ApiLog.Write)("RD-9: the start signs nobody in without asking: "+why+".");
+			}
+			try {
+				IDictionary<long,string> dictUserNames=DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName,actionTellWhy:TellWhy);
+				List<KeyValuePair<long,string>> listUserNames=GetUsersToSignIn(dictUserNames,userName);
+				if(listUserNames.Count==0 && dictUserNames.Count>0) {
+					TellWhy("the user named on the command line is none of the Windows account's");
+				}
+				return listUserNames;
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//told by GetStartupUsers; the log-on window says it when somebody tries
+				return new List<KeyValuePair<long,string>>();
+			}
+		}
 
 		///<summary>Of the users who are linked to the Windows account that runs the program, those whom it may sign in without asking. userName is what another program handed over (eClinicalWorks, UserName= on the
 		///command line): it chooses among them and never signs in anybody else; when it is none of them, the log-on window comes. "" for all.</summary>
@@ -52,10 +73,18 @@ namespace OpenPmsDentalBusiness.Api {
 			return dictUserNames.Where(x => userName=="" || string.Equals(x.Value,userName,StringComparison.OrdinalIgnoreCase)).ToList();
 		}
 
-		///<summary>False in this build. Without a database nobody can be signed in with a password of the program, and no list can be read but through the API, so it needs both, as the service's sign-in does
+		///<summary>True since version 1.0; the tests begin with the way of before (tests/Shared/TestAreas.cs). Without a database nobody can be signed in with a password of the program, and no list can be read but through the API, so it needs both, as the service's sign-in does
 		///(SignInSource).</summary>
 		public static bool IsOn {
 			get { return FuncIsOnOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && ApiLists.IsOn()); }
+		}
+
+		///<summary>"" when IsSilentUpdate=true on the command line can still be done. It connects to the database with the names and passwords of the command line, updates it and publishes the release; no window of the program and
+		///no script of its own ever starts it so, only a script of the practice. Without a database it could only fail, as if a word were missing on the command line (104) or the server were away (106). For whoever reads the
+		///script's output, so not translated.</summary>
+		public static string GetRefusalOfSilentUpdate() {
+			return !IsOn ? "" : "IsSilentUpdate=true is not used any more: Open PMS - Dental works without a connection to the database. Every computer takes the published version by itself when the program is started. Take the line out "
+				+"of your script. Nothing was updated.";
 		}
 
 		///<summary>Asks the API and says how to go on. Not on the UI thread: it waits. releaseIdentityRunning: null in a Debug build.</summary>

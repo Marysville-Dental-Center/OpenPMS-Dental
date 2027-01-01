@@ -49,6 +49,10 @@ Instead of comparing: each save of an action that names an ETag is sent four tim
 .PARAMETER WithoutClinics
 Only with -Areas Reads: as in a practice without clinics. The preference is set for the run and back at its end. The result is Reads-routed-noclinics.txt.
 
+.PARAMETER ReadsOn
+The saves compared as ever, but the routed side also reads through the API, in every area that the release reads so. For one run of its own with -Results: a difference can then be a
+read's as well as a save's. The signals (table signalod) are left out, as such a program writes none.
+
 .PARAMETER WithoutDatabase
 Only with -Areas Windows or Clicks: as the release without a database. The program signs in with a made-up Windows account, has no connection to a database, and whatever still asks one is refused.
 
@@ -79,6 +83,7 @@ param(
 	[switch]$Refusals,
 	[switch]$Together,
 	[switch]$WithoutClinics,
+	[switch]$ReadsOn,
 	[switch]$WithoutDatabase,
 	[int]$MinutesPerArea = 60,
 	[double]$MinFreeGB = 5,
@@ -91,6 +96,7 @@ if ($ServiceCommand -and -not (Test-Path -LiteralPath $ServiceCommand -PathType 
 if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
 if ($WithoutDatabase -and $Areas -notin 'Windows', 'Clicks') { throw '-WithoutDatabase is only for -Areas Windows or Clicks.' }
 if (($Refusals -or $Together) -and ($Areas -split ',') -match '^(Reads|Windows|Clicks)$') { throw 'Reads, Windows and Clicks take neither -Refusals nor -Together.' }
+if ($ReadsOn -and ($Refusals -or $Together -or ($Areas -split ',') -match '^(Reads|Windows|Clicks)$')) { throw '-ReadsOn is only for the comparison of the saves.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
 $vstest = Get-BuildToolPath -Tool VsTest -Toolset 2026
@@ -133,6 +139,8 @@ try {
 	$env:OPMS_API_TRIAL_REFUSALS = if ($Refusals) { '1' } else { '' }
 	$env:OPMS_API_TRIAL_TOGETHER = if ($Together) { '1' } else { '' }
 	$env:OPMS_API_TRIAL_WITHOUT_CLINICS = if ($WithoutClinics) { '1' } else { '' }
+	$env:OPMS_API_TRIAL_READS_ON = if ($ReadsOn) { '1' } else { '' }
+	if ($ReadsOn) { Write-Output 'The routed side reads through the API too (-ReadsOn).' }
 	$ending = if ($Together) { 'routed-together' } elseif ($Refusals) { "routed-refusals-$User" } elseif ($User) { "routed-$User" } else { 'routed' }
 	if ($WithoutClinics) { $ending += '-noclinics' }
 	$env:OPMS_API_TRIAL_MINUTES = "$MinutesPerArea"

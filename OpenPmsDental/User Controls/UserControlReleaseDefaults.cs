@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 		}
 
 		private SchedulingRulesClient GetClient() {
-			return ClientOverride??new SchedulingRulesClient(ApiConnection.GetSession,ApiConnection.GetAddress()?.ToString()??"");
+			return ClientOverride??new SchedulingRulesClient(ApiConnection.GetSession,ApiConnection.GetAddressText());
 		}
 
 		///<summary>The provider (0: a new one, not saved yet), whether clinics are on, the provider's clinics (empty: all), the clinics by name and the

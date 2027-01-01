@@ -29,11 +29,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>E1: Edit Claim's Delete (ClaimL.DeleteClaimHelper and the ClaimDelete security log) through deleteClaimWithProcedures, its ETag read
 		///with getClaim: the API puts the procedures back to estimates or removes them as the program does, detaches the ERAs and writes the log.
 		///Context EditClaim: a preauthorization's Delete needs ClaimView only, as the window enables it. False with errorText when refused. When the
-		///answer to the delete got lost, funcIsGone tells whether the claim is gone: then the delete was done, and it is not told as somebody else's.</summary>
-		public static bool DeleteClaim(long claimNum,out string errorText,Func<long,bool>? funcIsGone=null) {
+		///answer to the delete got lost, funcIsGone tells whether the claim is gone: then the delete was done, and it is not told as somebody else's. eTagRead: CheckBeforeDelete's.</summary>
+		public static bool DeleteClaim(long claimNum,out string errorText,Func<long,bool>? funcIsGone=null,string eTagRead="") {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimWithProcedures(claimNum,ApiClaims.ContextEditClaim);
+				ApiClaims.DeleteClaimWithProcedures(claimNum,ApiClaims.ContextEditClaim,eTagRead);
 				return true;
 			}
 			catch(ApiException ex) when(ex.OperationId=="deleteClaimWithProcedures" && (ex.Status==0 || ex.IsEarlierTryLost) && funcIsGone?.Invoke(claimNum)==true) {
@@ -43,6 +43,48 @@ namespace OpenPmsDentalBusiness {
 			catch(ApiException ex) {
 				return Refused("deleteClaimWithProcedures","claim "+Num(claimNum),ex,out errorText);
 			}
+		}
+
+		///<summary>Whether deleteClaimWithProcedures deletes a preauthorization's EOBs too, with their files and their lines in the Audit Trail: after everything that can refuse the delete, so that the EOBs are not gone
+		///while the claim stays. isServed: whether the claims are saved through the API. When the images are not, the program deletes the EOBs before the claim, as without the API.</summary>
+		public static bool AreEobsDeletedWithClaim(bool isServed) {
+			return isServed && Api.ImagesArea.ImagesCalls.IsOn();
+		}
+
+		///<summary>After the last question of Edit Claim's Delete, before anything is deleted: false, with errorText, when the claim or one of its rows is not as the window's own save left it, for example since it was sent
+		///or an ERA came while the question stood. claimSeen: made of the claim after that save. claimRowsKnown: the rows. eTag: read first, for the delete, so that the API refuses what changes after this. funcReadClaim,
+		///funcReadRows: as they are stored; they throw ApiException when nobody knows.</summary>
+		public static bool CheckBeforeDelete(long claimNum,ClaimSeen claimSeen,ClaimRowsKnown claimRowsKnown,Func<Claim?> funcReadClaim,Func<List<ClaimProc>> funcReadRows,out string eTag,out string errorText) {
+			errorText="";
+			eTag="";
+			List<string> listChanged;
+			try {
+				eTag=ApiClaims.GetClaimETag(claimNum);
+				Claim? claimNow=funcReadClaim();
+				List<ClaimProc> listClaimProcsNow=funcReadRows();
+				if(claimNow==null) {
+					return true;//gone since: the delete finds it so, and that is said there
+				}
+				listChanged=claimSeen.GetChanged(claimNow);
+				if(claimRowsKnown.IsChanged(listClaimProcsNow)) {
+					listChanged.Add(Lans.g("FormClaimEdit","its procedures and payments"));
+				}
+			}
+			catch(ApiException ex) {
+				return Refused("getClaim","claim "+Num(claimNum),ex,out errorText);
+			}
+			if(listChanged.Count==0) {
+				return true;
+			}
+			ApiLog.Write("CLAIM-SEEN: claim "+Num(claimNum)+" not deleted: it was changed while the question stood.");
+			errorText=GetDeleteChangedText(listChanged);
+			return false;
+		}
+
+		///<summary>Somebody else, or the program's own work, changed the claim that was to be deleted.</summary>
+		public static string GetDeleteChangedText(IEnumerable<string> listChanged) {
+			return Lans.g("FormClaimEdit","This claim was changed meanwhile, for example since it was sent or a payment arrived, so it was not deleted. What is different now:")+" "+string.Join(", ",listChanged)+".\r\n\r\n"
+				+Lans.g("FormClaimEdit","Close the window and open the claim again to see it as it is now.");
 		}
 
 		///<summary>E7: the claim's check on a preauthorization (ClaimL.ClaimIsValid): each row whose status is not Preauth set to Preauth through

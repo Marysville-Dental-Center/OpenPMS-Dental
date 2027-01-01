@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Linq;
 using System.Collections;
 using System.ComponentModel;
 using System.Windows.Forms;
@@ -188,10 +189,12 @@ namespace OpenPmsDental{
 		private void butAdd_Click(object sender, System.EventArgs e) {
 			using FormProcCodes formProcCodes=new FormProcCodes();
 			formProcCodes.IsSelectionMode=true;
+			formProcCodes.CanAllowMultipleSelections=true;
 			formProcCodes.ShowDialog();
-			if(formProcCodes.DialogResult!=DialogResult.Cancel){
-				_listCodeVisits.Add(new ProcButtonCodeVisit { CodeNum=formProcCodes.CodeNumSelected });
-				FillGridCodes(_listCodeVisits.Count-1);
+			if(formProcCodes.DialogResult==DialogResult.OK) {//CODES-SEVERAL: several at once, selected in the list for their visit
+				int countBefore=_listCodeVisits.Count;
+				_listCodeVisits.AddRange(formProcCodes.ListProcedureCodesSelected.Select(x => new ProcButtonCodeVisit { CodeNum=x.CodeNum }));
+				FillGridCodes(Enumerable.Range(countBefore,_listCodeVisits.Count-countBefore).ToArray());
 			}
 		}
 

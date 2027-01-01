@@ -90,6 +90,11 @@ namespace OpenPmsDentalBusiness.Api {
 		private static ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
 			return GetSession().Send<T>(apiCall);
 		}
+
+		///<summary>Something new that is no money (SaveMoney), of a click: the same again as the next save after no answer came is there once (KeptCreates.Send).</summary>
+		private static ApiResponse<T> SendNew<T>(ApiCall apiCall,Func<T,bool>? funcIsThere=null) where T:class {
+			return Rows.KeptCreates.Send<T>(GetSession(),new object(),apiCall,funcIsThere:funcIsThere);
+		}
 		#endregion Session
 
 		#region The switch
@@ -138,7 +143,7 @@ namespace OpenPmsDentalBusiness.Api {
 				throw ApiAreaUnavailableException.MakeCannotAsk(ApiArea.Claims,ex);
 			}
 			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out") {//No answer came.
-				apiFailFast.NoteFailure();
+				apiFailFast.NoteFailure(ex);
 				throw ApiAreaUnavailableException.MakeNotAnswering(ApiArea.Claims,addressText,ex);
 			}
 			if(systemCapabilities==null || !IsProgramSendsServed(systemCapabilities)) {
@@ -214,7 +219,7 @@ namespace OpenPmsDentalBusiness.Api {
 				return false;
 			}
 			catch(ApiException ex) when(ex.Status==0 && ex.Code!="signed_out") {//No answer came.
-				apiFailFast.NoteFailure();
+				apiFailFast.NoteFailure(ex);
 				return IsServedWhenNotAnswering(funcGetCapabilitiesKept,addressText,ex);
 			}
 			return systemCapabilities!=null && ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion)

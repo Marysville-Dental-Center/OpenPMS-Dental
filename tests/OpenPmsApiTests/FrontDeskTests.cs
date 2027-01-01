@@ -383,18 +383,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void NothingShown_WithoutAnAddress() {
-			Assert.IsNull(ApiConnection.GetAddress(),"The test host has no OpenPMS API address.");
+		public void TheMenuItems_AreThere_ForSomebodySignedIn() {
 			string source=File.ReadAllText(Path.Combine(FindRoot(),"OpenPmsDental","Main Modules","FormOpenDental.cs"));
 			int start=source.IndexOf("private void RefreshMenuFrontDesk()",StringComparison.Ordinal);
 			Assert.IsTrue(start>0);
 			string method=source.Substring(start,source.IndexOf("\t\t}",start,StringComparison.Ordinal)-start);
-			StringAssert.Contains(method,"hasApi=OpenPmsDentalBusiness.Api.ApiConnection.GetAddress()!=null");
-			StringAssert.Contains(method,"_menuItemFrontDeskPin.Available=hasApi && isSignedIn;");
-			//UI-ORG-1 (ui-organization.md #4, U8): shown by the address; the click without Security Admin says so.
-			StringAssert.Contains(method,"_menuItemFrontDeskDevices.Available=hasApi && isSignedIn;");
-			//SCRIBE-1d (ui-organization.md #76, U8): Setup > Chart > Dictation by the address alone; the window says what Security Admin is needed for.
-			StringAssert.Contains(method,"_menuItemDictation.Available=hasApi;");
+			StringAssert.Contains(method,"_menuItemFrontDeskPin.Available=isSignedIn;");
+			//UI-ORG-1 (ui-organization.md #4, U8): the click without Security Admin says so.
+			StringAssert.Contains(method,"_menuItemFrontDeskDevices.Available=isSignedIn;");
 			string sourceLf=source.Replace("\r\n","\n");
 			StringAssert.Contains(sourceLf,"RefreshMenuReports();\n\t\t\tRefreshMenuFrontDesk();","At start-up.");
 			StringAssert.Contains(sourceLf,"RefreshMenuFrontDesk();//API-1: the signed-in user may differ.","At every sign-in.");

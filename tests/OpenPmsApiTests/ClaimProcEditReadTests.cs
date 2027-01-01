@@ -335,7 +335,10 @@ namespace OpenPmsApi.Tests {
 						listExpected.Add("POST /claimprocs/Preview");
 					}
 					CollectionAssert.AreEqual(listExpected,listCalls);
+					ApiScreen<ClaimProcEditQuestion,ClaimProcEditData> apiScreenFirst=WindowRig.Get<ApiScreen<ClaimProcEditQuestion,ClaimProcEditData>>(formClaimProcFirst,"_apiScreenClaimProc");
+					Assert.IsNotNull(apiScreenFirst.Question);
 					formClaimProcFirst.Dispose();
+					Assert.IsNull(apiScreenFirst.Question,"It would ask again when the day changes, for a window that is gone.");
 				}
 			});
 		}
@@ -492,6 +495,52 @@ namespace OpenPmsApi.Tests {
 			});
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 			StringAssert.Contains(listMessages[0],"This claim procedure has been deleted by another user.");
+		}
+
+		///<summary>ALT+S with the amount still being typed: it is saved as when its box is left with the mouse. It was lost without a word.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void TheAmountTypedLast_IsSaved_WithAltS() {
+			WindowRig.Run(() => {
+				foreach(bool isApi in new[] { false,true }) {
+					foreach((string name,Func<ClaimProc,double> funcGet) in new (string,Func<ClaimProc,double>)[] { ("textInsPayAmt",x => x.InsPayAmt),("textInsPayEst",x => x.InsPayEst),("textDedApplied",x => x.DedApplied),
+						("textWriteOff",x => x.WriteOff),("textInsEstTotalOverride",x => x.InsEstTotalOverride) })
+					{
+						using RowRig rowRig=new RowRig(GetNotReceived(),isApi);
+						rowRig.Open();
+						rowRig.WaitShown();
+						TextBoxBase textBox=WindowRig.Get<TextBoxBase>(rowRig.Window,name);
+						Assert.IsTrue(textBox.Visible && textBox.Enabled && !textBox.ReadOnly,name);
+						textBox.Focus();
+						textBox.Text="7.21";
+						WindowRig.PressAlt(textBox,'s');
+						rowRig.WaitUntil(() => rowRig.Window.DialogResult==DialogResult.OK,name+" is saved. API "+isApi);
+						Assert.AreEqual(7.21,funcGet(rowRig.Row),0.001,name+". API "+isApi);
+					}
+				}
+			});
+		}
+
+		///<summary>The save is refused: the cursor is in the box again, and a D is typed there. On the button it would be Delete's.</summary>
+		[TestMethod]
+		[Timeout(120000)]
+		public void AfterARefusedAltS_ALetterGoesIntoTheBox() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using RowRig rowRig=new RowRig(GetNotReceived(),isApi:true);
+				rowRig.Open();
+				rowRig.WaitShown();
+				TextBoxBase textBox=WindowRig.Get<TextBoxBase>(rowRig.Window,"textInsPayAmt");
+				textBox.Focus();
+				textBox.Text="7.x";
+				textBox.Select(3,0);
+				WindowRig.PressAlt(textBox,'s');
+				WindowRig.PressLetter(textBox,'d');
+				Assert.AreEqual("7.xd",textBox.Text);
+				Assert.IsTrue(rowRig.Window.Visible);
+				Assert.AreEqual(DialogResult.None,rowRig.Window.DialogResult);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Please fix data entry errors first.");
 		}
 		#endregion While somebody types
 	}

@@ -17,10 +17,22 @@ namespace DataConnectionBase {
 	public sealed class ApiConnectionTestResult {
 		public bool IsOk;
 		public List<string> ListLines=new List<string>();
+		///<summary>AskProgramStatus only: what the server says of the practice; null without an answer.</summary>
+		public ApiProgramStatusSaid ProgramStatus;
 
 		public string GetText() {
 			return string.Join(Environment.NewLine,ListLines);
 		}
+	}
+
+	///<summary>The part of getProgramStatus that says whether a server serves a practice. "" for what it has not stored.</summary>
+	public sealed class ApiProgramStatusSaid {
+		public string SchemaLevel="";
+		///<summary>The release that is published in the practice's database.</summary>
+		public string ReleaseVersion="";
+		///<summary>An update is running on this computer.</summary>
+		public string UpdateComputerName="";
+		public bool IsUpdateFailed;
 	}
 
 	///<summary>Test of the connection settings tool's OpenPMS API section (3.9), before anyone signs in to the program: the address rules
@@ -31,6 +43,8 @@ namespace DataConnectionBase {
 		public static readonly TimeSpan DefaultTimeout=TimeSpan.FromSeconds(20);
 		///<summary>The largest health answer read; a larger one is refused as a whole.</summary>
 		public const int MaxAnswerBytes=64*1024;
+		///<summary>The largest answer of getProgramStatus read: it carries the published release's list of files.</summary>
+		private const int MaxStatusBytes=4*1024*1024;
 		///<summary>The most dependencies a 503 lists.</summary>
 		private const int MaxDependenciesShown=10;
 
@@ -69,6 +83,25 @@ namespace DataConnectionBase {
 		public static ApiConnectionTestResult Test(string addressText,X509Certificate2 x509Certificate2Client,X509Certificate2Collection x509Certificate2CollectionCa,
 			TimeProvider timeProvider,TimeSpan timeout)
 		{
+			return Ask(addressText,x509Certificate2Client,x509Certificate2CollectionCa,timeProvider,timeout,"health",MaxAnswerBytes,(apiConnectionTestResult,address,status,mediaType,arrayAnswer) => {
+				apiConnectionTestResult.ListLines.Add("Connected to "+address+" over TLS 1.3: the server's certificate is from the office CA, and the "
+					+"server accepted this computer's certificate.");
+				ReadHealth(apiConnectionTestResult,address,status,mediaType,arrayAnswer);
+			});
+		}
+
+		///<summary>PUBLIC-INSTALL (docs/specs/public-install.md, section 1): what the server says of the practice's program and database (getProgramStatus), which it answers to the certificate alone. IsOk and the
+		///answer in ProgramStatus, or the reason in ListLines. Never throws for what the server does.</summary>
+		public static ApiConnectionTestResult AskProgramStatus(string addressText,X509Certificate2 x509Certificate2Client,X509Certificate2Collection x509Certificate2CollectionCa,TimeProvider timeProvider,
+			TimeSpan timeout)
+		{
+			return Ask(addressText,x509Certificate2Client,x509Certificate2CollectionCa,timeProvider,timeout,"programstatus",MaxStatusBytes,ReadProgramStatus);
+		}
+
+		///<summary>One GET with both certificates. actionRead(result, address, status, media type, answer; null when it was too large).</summary>
+		private static ApiConnectionTestResult Ask(string addressText,X509Certificate2 x509Certificate2Client,X509Certificate2Collection x509Certificate2CollectionCa,TimeProvider timeProvider,TimeSpan timeout,
+			string path,int maxBytes,Action<ApiConnectionTestResult,string,int,string,byte[]> actionRead)
+		{
 			ApiConnectionTestResult apiConnectionTestResult=new ApiConnectionTestResult();
 			string problem=ApiConnectionConfig.GetAddressProblem(addressText,out string host,out int port);
 			if(problem!="") {
@@ -83,7 +116,7 @@ namespace DataConnectionBase {
 			string address=ApiConnectionConfig.Format(host,port);
 			using(HttpClient httpClient=ApiTls.CreateHttpClient(ApiConnectionConfig.GetBaseUri(host,port),x509Certificate2Client,apiServerCertificateCheck,null))
 			using(CancellationTokenSource cancellationTokenSource=new CancellationTokenSource(timeout))
-			using(HttpRequestMessage httpRequestMessage=new HttpRequestMessage(HttpMethod.Get,"health")) {
+			using(HttpRequestMessage httpRequestMessage=new HttpRequestMessage(HttpMethod.Get,path)) {
 				httpRequestMessage.Version=System.Net.HttpVersion.Version11;
 				httpRequestMessage.VersionPolicy=HttpVersionPolicy.RequestVersionExact;
 				httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -104,7 +137,7 @@ namespace DataConnectionBase {
 					byte[] arrayAnswer;
 					try {
 						using(cancellationTokenSource.Token.Register(() => httpResponseMessage.Dispose())) {
-							arrayAnswer=ReadBounded(httpResponseMessage,cancellationTokenSource.Token);
+							arrayAnswer=ReadBounded(httpResponseMessage,maxBytes,cancellationTokenSource.Token);
 						}
 					}
 					catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException) {
@@ -112,10 +145,7 @@ namespace DataConnectionBase {
 							: "The OpenPMS API at "+address+" stopped while answering.");
 						return apiConnectionTestResult;
 					}
-					apiConnectionTestResult.ListLines.Add("Connected to "+address+" over TLS 1.3: the server's certificate is from the office CA, and the "
-						+"server accepted this computer's certificate.");
-					ReadHealth(apiConnectionTestResult,address,(int)httpResponseMessage.StatusCode,
-						httpResponseMessage.Content.Headers.ContentType?.MediaType??"",arrayAnswer);
+					actionRead(apiConnectionTestResult,address,(int)httpResponseMessage.StatusCode,httpResponseMessage.Content.Headers.ContentType?.MediaType??"",arrayAnswer);
 				}
 			}
 			return apiConnectionTestResult;
@@ -138,9 +168,9 @@ namespace DataConnectionBase {
 			return ApiTls.DescribeConnectionFailure(httpRequestException,address,apiServerCertificateCheck,out _,out _);
 		}
 
-		private static byte[] ReadBounded(HttpResponseMessage httpResponseMessage,CancellationToken cancellationToken) {
+		private static byte[] ReadBounded(HttpResponseMessage httpResponseMessage,int maxBytes,CancellationToken cancellationToken) {
 			long? lengthDeclared=httpResponseMessage.Content.Headers.ContentLength;
-			if(lengthDeclared>MaxAnswerBytes) {
+			if(lengthDeclared>maxBytes) {
 				return null;
 			}
 			using(Stream stream=httpResponseMessage.Content.ReadAsStream(cancellationToken))
@@ -151,7 +181,7 @@ namespace DataConnectionBase {
 					if(countRead==0) {
 						break;
 					}
-					if(memoryStream.Length+countRead>MaxAnswerBytes) {
+					if(memoryStream.Length+countRead>maxBytes) {
 						return null;
 					}
 					memoryStream.Write(arrayBuffer,0,countRead);
@@ -222,6 +252,31 @@ namespace DataConnectionBase {
 				}
 				apiConnectionTestResult.ListLines.Add("The OpenPMS API answered GET /health with status "+status+(title=="" ? "." : ": "+title));
 			}
+		}
+
+		private static void ReadProgramStatus(ApiConnectionTestResult apiConnectionTestResult,string address,int status,string mediaType,byte[] arrayAnswer) {
+			if(status==401 || status==403) {
+				apiConnectionTestResult.ListLines.Add("The server at "+address+" does not know this computer: its certificate is not registered there.");
+				return;
+			}
+			if(status==200 && arrayAnswer!=null) {
+				try {
+					using(JsonDocument jsonDocument=JsonDocument.Parse(arrayAnswer,new JsonDocumentOptions { MaxDepth=16 })) {
+						JsonElement jsonElement=jsonDocument.RootElement;
+						if(jsonElement.ValueKind==JsonValueKind.Object && jsonElement.TryGetProperty("SchemaLevel",out _)) {
+							apiConnectionTestResult.ProgramStatus=new ApiProgramStatusSaid { SchemaLevel=ApiTls.CleanText(GetString(jsonElement,"SchemaLevel"),20),ReleaseVersion=ApiTls.CleanText(GetString(jsonElement,"ReleaseVersion"),20),
+								UpdateComputerName=ApiTls.CleanText(GetString(jsonElement,"UpdateComputerName"),80),
+								IsUpdateFailed=jsonElement.TryGetProperty("IsUpdateFailed",out JsonElement jsonElementFailed) && jsonElementFailed.ValueKind==JsonValueKind.True };
+							apiConnectionTestResult.IsOk=true;
+							return;
+						}
+					}
+				}
+				catch(JsonException) {
+					//said below
+				}
+			}
+			apiConnectionTestResult.ListLines.Add("What answers at "+address+" is not an OpenPMS API server for this version (status "+status+").");
 		}
 
 		private static List<string> GetDependenciesDown(JsonElement jsonElementRoot) {

@@ -34,6 +34,8 @@ namespace UiRefreshTests {
 			///<summary>The program's file that puts the text together, and its parts as they stand there; "" for a text that the program gives.</summary>
 			public string Source="";
 			public string[] Parts=Array.Empty<string>();
+			///<summary>The buttons' own words; null for the usual ones.</summary>
+			public string[]? Labels;
 		}
 
 		private static Box Given(string name,string text,MessageBoxButtons buttons=MessageBoxButtons.OK) {
@@ -51,9 +53,14 @@ namespace UiRefreshTests {
 			ImagesNotInChartText imagesNotInChartText=new ImagesNotInChartText(new List<ImageNotInChart> { image(true),image(true),image(false) },userNum);
 			List<ProblemAccountsItem> listSentBefore=new List<ProblemAccountsItem> { new ProblemAccountsItem { PatNum=101,SentAt=new DateTimeOffset(2026,3,4,9,15,0,TimeSpan.FromHours(-8)) },
 				new ProblemAccountsItem { PatNum=102,SentAt=new DateTimeOffset(2026,3,4,9,15,0,TimeSpan.FromHours(-8)),IsUnsettled=true } };
+			Box boxStart=Written("1-start-server-away",MessageBoxButtons.YesNoCancel,"OpenPmsDental/Logic/StartAgainL.cs",ApiException.GetNotAvailableText()+"\r\n\r\n{0}",
+				"This computer has a copy of your schedule, for reading only.");
+			boxStart.Labels=new[] { StartAgainL.TextRetry,ScheduleCopyTexts.GetButton(new DateTime(2026,3,4,7,15,0),new DateTime(2026,3,4)),StartAgainL.TextClose };
 			return new List<Box> {
 				//The server does not answer, or its answer was lost
 				Given("1-server-away",ApiException.GetNotAvailableText()),
+				Given("1-start-server-away-without-copy",ApiException.GetNotAvailableText(),MessageBoxButtons.RetryCancel),
+				boxStart,
 				Given("2-may-have-been-saved",ApiException.GetInDoubtText("")),
 				Given("2-email-may-have-been-sent",ApiException.GetInDoubtText("sendEmailMessage")),
 				Given("2-claim-may-have-been-sent",ApiException.GetInDoubtText("sendClaims")),
@@ -142,7 +149,7 @@ namespace UiRefreshTests {
 					PlainLookCopy.SetFrameScaleForTest(typeof(UiMessageBox).Assembly,scale);
 					try {
 						foreach(Box box in listBoxes) {
-							using FormUiMessageBox formUiMessageBox=new FormUiMessageBox(new UiMessageBoxRequest(box.Text,"",box.Buttons,MessageBoxIcon.None,MessageBoxDefaultButton.Button1));
+							using FormUiMessageBox formUiMessageBox=new FormUiMessageBox(new UiMessageBoxRequest(box.Text,"",box.Buttons,MessageBoxIcon.None,MessageBoxDefaultButton.Button1,box.Labels));
 							using System.Drawing.Bitmap bitmap=ThemedMessageBoxGallery.Draw(formUiMessageBox);
 							bitmap.Save(Path.Combine(folder,box.Name+"-"+(int)Math.Round(scale*100)+".png"),System.Drawing.Imaging.ImageFormat.Png);
 						}

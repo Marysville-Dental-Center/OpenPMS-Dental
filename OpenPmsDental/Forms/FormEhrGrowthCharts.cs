@@ -35,10 +35,15 @@ namespace OpenPmsDental {
 		}
 
 		private void FormGrowthCharts_Load(object sender,EventArgs e) {
-			listVS = Vitalsigns.Refresh(PatNum);
-			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay);
-			Text+=" - "+pat.Gender.ToString()+" Growth Chart for "+pat.FName+" "+pat.LName+" age "+pat.Age;
 			this.Paint-=FormGrowthCharts_Paint;
+			pat=Patients.GetPat(PatNum);
+			if(!pat.IsBirthdateTold) {//each point stands at the age on its day, from which the birth date can be read
+				MsgBox.Show(this,"The growth chart shows the birth date, which you may not see. Ask somebody who may.");
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			listVS = Vitalsigns.Refresh(PatNum);
+			Text+=" - "+pat.Gender.ToString()+" Growth Chart for "+pat.FName+" "+pat.LName+" age "+pat.Age;
 			this.PanelClient.Paint+=FormGrowthCharts_Paint;
 		}
 

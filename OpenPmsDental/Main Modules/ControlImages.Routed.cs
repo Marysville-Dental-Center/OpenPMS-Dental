@@ -146,7 +146,7 @@ namespace OpenPmsDental {
 
 		private void SettleDrawings() {
 			if(ImagesCalls.IsOn() && PatientNoteL.IsLogOffForced) {//a question would stand on the screen, unanswered, and the user would stay signed in
-				(int count,IReadOnlyList<string> listTexts)=DrawingSaves.GiveUp(PatientNoteL.TimeSpanLogOffMax);
+				(int count,IReadOnlyList<string> listTexts)=ApiWaitLimit.Wait(PatientNoteL.TimeSpanLogOffMax,x => DrawingSaves.GiveUp(x));
 				if(count>0) {
 					PatientNoteL.Tell(Lan.g(this,"What was drawn last on an image may not be saved. Look at the image.")+GetTextTyped(listTexts));
 				}

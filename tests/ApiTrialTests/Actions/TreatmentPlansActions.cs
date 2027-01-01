@@ -549,7 +549,8 @@ namespace ApiTrialTests.Actions {
 			trialContext.Kept["module"]=controlTreat;
 			controlTreat.InitializeOnStartup();
 			controlTreat.InitializeLocalData();//the toolbar and the priorities
-			controlTreat.ModuleSelected(trialContext.Keys["patient"]);
+			controlTreat.ModuleSelected(trialContext.Keys["patient"],hasDefaultDate:true);//as the main window: as of today, so that the estimates are stored
+			WindowParts.WaitForReads(() => Get<List<TreatPlan>?>(controlTreat,"_listTreatPlans")!=null);
 			int index=Get<List<TreatPlan>>(controlTreat,"_listTreatPlans").FindIndex(x => x.TreatPlanNum==trialContext.Keys[key]);
 			Get<GridOD>(controlTreat,"gridPlans").SetAll(false);
 			Get<GridOD>(controlTreat,"gridPlans").SetSelected(index,true);

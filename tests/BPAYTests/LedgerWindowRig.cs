@@ -118,6 +118,21 @@ namespace BPAYTests {
 			fieldInfo!.SetValue(window,value);
 		}
 
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+		private static extern bool PostMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
+
+		///<summary>Enter, or a letter with ALT or alone, as Windows sends it to the control that has the focus, and what comes of it.</summary>
+		public static void Press(Control control,char key,bool isAlt=true) {
+			Assert.IsTrue(control.Focused,control.Name+" has no focus.");
+			bool isEnter=key=='\r';
+			Assert.IsTrue(PostMessage(control.Handle,isEnter ? 0x0100 : isAlt ? 0x0106 : 0x0102,new IntPtr(key),new IntPtr(isEnter || !isAlt ? 1 : 0x20000001)));//WM_KEYDOWN, WM_SYSCHAR, WM_CHAR
+			DateTime dateTimeEnd=DateTime.Now.AddMilliseconds(300);
+			while(DateTime.Now<dateTimeEnd) {
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+		}
+
 		///<summary>Shows the window where nobody sees it, runs the action with it open, and closes it if the action has not.</summary>
 		public static void WithOpen(Form form,Action action) {
 			form.ShowInTaskbar=false;

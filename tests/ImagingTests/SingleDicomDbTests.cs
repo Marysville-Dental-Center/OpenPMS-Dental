@@ -84,6 +84,29 @@ namespace ImagingTests {
 			new SheetDrawingJob().DrawFieldImage(sheetField,Graphics.FromImage(bitmapPage),null);
 		}
 
+		///<summary>The page of a PDF, which e-mail attaches and Imaging files: a patient's picture that is gone or no picture has a frame with a word there, too; the place of a logo that is gone stays blank.</summary>
+		[TestMethod]
+		public void APdfPage_SaysThatAPatientsPictureIsMissing_AndLeavesALogoOut() {
+			Document document=MakeXray();
+			File.WriteAllText(PathOf(document),"not a DICOM file");
+			string Page(SheetField sheetField) {
+				sheetField.XPos=50;
+				sheetField.YPos=50;
+				sheetField.Width=300;
+				sheetField.Height=200;
+				Sheet sheet=new Sheet { SheetType=SheetTypeEnum.PatientForm,FontName="Arial",FontSize=11f,Width=850,Height=1100,Description="Synthetic",PatNum=_patient.PatNum,
+					Parameters=new System.Collections.Generic.List<SheetParameter>(),SheetFields=new System.Collections.Generic.List<SheetField> { sheetField } };
+				using PdfDocument pdfDocument=new SheetDrawingJob().CreatePdf(sheet);
+				using MemoryStream memoryStream=new MemoryStream();
+				pdfDocument.Save(memoryStream,false);
+				return System.Text.Encoding.ASCII.GetString(memoryStream.ToArray());
+			}
+			StringAssert.Contains(Page(new SheetField { FieldType=SheetFieldType.PatImage,FieldName="1",FieldValue=document.DocNum.ToString() }),"/Type/Font","No picture: a word.");
+			StringAssert.Contains(Page(new SheetField { FieldType=SheetFieldType.PatImage,FieldName="1",FieldValue="999999" }),"/Type/Font","Gone: a word.");
+			Assert.IsFalse(Page(new SheetField { FieldType=SheetFieldType.PatImage,FieldName="1",FieldValue="" }).Contains("/Type/Font"),"None was chosen.");
+			Assert.IsFalse(Page(new SheetField { FieldType=SheetFieldType.Image,FieldName="gone_"+Guid.NewGuid().ToString("N")+".png",FieldValue="" }).Contains("/Type/Font"),"A logo.");
+		}
+
 		///<summary>Owner, 2026-12-23: "All X-rays (Recommended)", as the ordinary picture the button sends.</summary>
 		[TestMethod]
 		public void Pearl_GetsTheDicomAsAPicture_ThroughItsWindowOnce() {

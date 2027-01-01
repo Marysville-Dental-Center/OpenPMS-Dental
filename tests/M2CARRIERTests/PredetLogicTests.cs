@@ -418,6 +418,7 @@ namespace M2CARRIERTests {
 			ClaimSendQueueItem claimSendQueueItem=new ClaimSendQueueItem { Ordinal=1,MissingData="" };
 			Assert.AreEqual("",PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem));
 			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.Renaissance,EnumClaimMedType.Dental,claimSendQueueItem),"not an 837");
+			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_4010,EnumClaimMedType.Dental,claimSendQueueItem),"Set its Format to 5010");
 			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Medical,claimSendQueueItem),"type");
 			claimSendQueueItem.NoSendElect=NoSendElectType.NoSendElect;
 			StringAssert.Contains(PredetPreAuths.GetSendProblem(ElectronicClaimFormat.x837D_5010_dental,EnumClaimMedType.Dental,claimSendQueueItem),"no electronic");

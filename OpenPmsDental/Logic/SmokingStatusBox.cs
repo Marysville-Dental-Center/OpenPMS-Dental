@@ -33,6 +33,15 @@ namespace OpenPmsDental {
 			return selectedIndex>0 && selectedIndex<=_countStatuses;
 		}
 
+		///<summary>What comboBox calls a stored status: for one that somebody else has chosen.</summary>
+		public static string GetText(ComboBox comboBox,string? smokingSnoMed) {
+			if(string.IsNullOrEmpty(smokingSnoMed) || smokingSnoMed==CODE_OF_NOTHING) {
+				return comboBox.GetItemText(comboBox.Items[0])??"";//None
+			}
+			return Enum.TryParse("_"+smokingSnoMed,out SmokingSnoMed smokingStatus) && Enum.IsDefined(typeof(SmokingSnoMed),smokingStatus)
+				? comboBox.GetItemText(comboBox.Items[(int)smokingStatus+1])??"" : smokingSnoMed;
+		}
+
 		///<summary>What Save writes. Nothing selected: the box was never filled, as without the EHR features, and the stored status stays; so does another code.</summary>
 		public static string GetSmokingSnoMed(int selectedIndex,string smokingSnoMedStored) {
 			if(selectedIndex==0) {

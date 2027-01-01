@@ -24,6 +24,10 @@ namespace UpdateFileCopier {
 		private string _error="";
 		///<summary>This indicates whether the file copier should kill all services before copying files.</summary>
 		private bool _doKillServices=true;
+		///<summary>UpdaterSetup.EXIT_NOT_UNDER_PROGRAM_FILES: a program folder outside Program Files has no updater service.</summary>
+		private const int UPDATER_NOT_UNDER_PROGRAM_FILES=10;
+		///<summary>What the person who updates is told when the program is updated and its updater service is not. "" when all is well.</summary>
+		private string _updaterProblem="";
 		///<summary>Indicates whether the copied files will be opened after copying is complete.</summary>
 		private bool _doLaunchOpenDental=true;
 		///<summary>The copier's own temporary folder: ReleaseInstaller makes its "local" (the backup) and "source" (the local copy) folders there.
@@ -181,12 +185,14 @@ namespace UpdateFileCopier {
 
 		///<summary>After a successful update (UPDATE-SVC, docs/specs/update-service.md section 6.2): this copier runs as an administrator, so it
 		///starts the updater's install step from the program folder, which registers or refreshes the updater service and asks once to trust the
-		///office's release key. It does nothing when the updater is already current. A failure is only logged: the update itself is done.</summary>
+		///office's release key. It does nothing when the updater is already current. A failure is logged and said (_updaterProblem): the update itself is done.</summary>
 		private void InstallUpdater() {
 			string pathUpdater=Path.Combine(_destDirectory,ProgramNames.UpdaterExeFileName);
+			_updaterProblem="";
 			if(!File.Exists(pathUpdater)) {
 				return;//A release before UPDATE-SVC.
 			}
+			string reason="";
 			SetLabelText("Checking the updater service...");
 			try {
 				using Process process=new Process();
@@ -198,9 +204,18 @@ namespace UpdateFileCopier {
 				if(!process.WaitForExit(5*60*1000)) {
 					Logger.WriteLine("The updater's install step did not end within 5 minutes.","UpdateFileCopier");
 				}
+				else if(process.ExitCode!=0 && process.ExitCode!=UPDATER_NOT_UNDER_PROGRAM_FILES) {
+					reason="code "+process.ExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
+					Logger.WriteLine("The updater's install step ended with "+reason+".","UpdateFileCopier");
+				}
 			}
 			catch(Exception ex) when(ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException) {
+				reason="its install step did not start";
 				Logger.WriteLine("The updater's install step could not start: "+ex.Message,"UpdateFileCopier");
+			}
+			if(reason!="") {
+				_updaterProblem="Open PMS - Dental is updated. Its updater service could not be renewed ("+reason+"), so Windows may ask for an administrator at the next updates.\r\n\r\n"
+					+"To repair it, run the setup of this release on this computer.";
 			}
 		}
 
@@ -228,6 +243,10 @@ namespace UpdateFileCopier {
 				return;
 			}
 			Cursor=Cursors.Default;
+			if(_updaterProblem!="") {
+				MessageBox.Show(this,_updaterProblem,"Update File Copier",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+				_updaterProblem="";
+			}
 			ReleaseInstallOutcome releaseInstallOutcome=_releaseInstallResult?.Outcome??ReleaseInstallOutcome.CopyFailed;
 			if(releaseInstallOutcome==ReleaseInstallOutcome.FilesInUse) {
 				string error="There are files still in use.  Please make sure all instances of Open PMS - Dental are closed then click Retry.";

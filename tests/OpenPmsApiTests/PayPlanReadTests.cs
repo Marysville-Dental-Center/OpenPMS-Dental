@@ -569,6 +569,59 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(listMessages[0].Trim(),"The payment plan has been deleted.");
 		}
 
+		///<summary>A new plan that Print has stored, cancelled while the server is away or refuses: it cannot be deleted, and nobody could leave the window. No goes back; Yes closes, and the text says where the plan
+		///is. When the program logs off by itself nothing is asked, and the user reads it at the next sign-in.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(503,"It may still be on the account.")]
+		[DataRow(409,"It stays on the account until somebody deletes it there.")]
+		public void ANewOneThatWasPrinted_AndCannotBeDeleted_CanBeLeft(int status,string stays) {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			bool isLeaving=false;
+			List<Form> OpenPrinted(Rig rig) {
+				rig.Show(_payPlanNumOther);
+				((FormPayPlan)rig.WindowShown!).IsNew=true;
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger;
+				rig.Kit!.Server.FuncRaw=x => new FakeRawAnswer { Status=status,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now\",\"status\":"+status+"}") };
+				return new List<Form> { rig.WindowShown };
+			}
+			try {
+				List<string> listMessages=WindowRig.Run(() => {
+					using(Rig rig=new Rig(isApi:true)) {
+						Form form=OpenPrinted(rig).Single();
+						form.Close();
+						Assert.IsTrue(form.Visible,"No goes back.");
+						isLeaving=true;
+						form.Close();
+						Assert.IsFalse(form.Visible);
+					}
+					using(Rig rig=new Rig(isApi:true)) {
+						Form form=OpenPrinted(rig).Single();
+						PatientNoteL.IsLogOffForced=true;
+						form.Close();
+						Assert.IsFalse(form.Visible);
+						Assert.AreEqual(0,listTold.Count);
+					}
+				},form => {//the rig presses No
+					System.Windows.Forms.Button? button=isLeaving ? form.Controls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text=="&Yes") : null;
+					button?.BeginInvoke(new Action(() => button.PerformClick()));
+					return button!=null;
+				});
+				List<string> listAsked=listMessages.Where(x => x.Contains("This new payment plan was stored when it was printed",StringComparison.Ordinal)).ToList();
+				Assert.HasCount(2,listAsked,string.Join(" | ",listMessages));
+				Assert.HasCount(2,listMessages,"Nobody is told to press Save, which would store it again: "+string.Join(" | ",listMessages));
+				StringAssert.Contains(listAsked[0],stays);
+				PatientNoteL.TellWaiting();
+				StringAssert.Contains(listTold.Single(),stays);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
 		///<summary>Without an answer nothing can be typed or saved, and the reason is on the window.</summary>
 		[TestMethod]
 		[Timeout(180000)]

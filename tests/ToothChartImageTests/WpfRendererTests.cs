@@ -118,6 +118,36 @@ namespace ToothChartImageTests {
 			StringAssert.Contains(result.Output,"render thread alive: True","The process ended with its render thread still running.");
 		}
 
+		///<summary>ExitGuard: the program ended as a crash when an answer came while it was ending.</summary>
+		[TestMethod]
+		public void Process_EndsWithoutACrash_WhenAnAnswerComesWhileItEnds() {
+			SecondProcessResult result=SecondProcess.Run(120000,"answer-at-exit");
+			StringAssert.Contains(result.Output,"Unhandled exception","Without the guard: else this test shows nothing.\n"+result.Output);
+			result=SecondProcess.Run(120000,"answer-at-exit","guarded");
+			Assert.IsFalse(result.IsTimedOut);
+			Assert.AreEqual(0,result.ExitCode,result.Output);
+			StringAssert.Contains(result.Output,"The process ends by itself.",result.Output);
+			Assert.IsFalse(result.Output.Contains("Unhandled exception"),result.Output);
+		}
+
+		///<summary>Everything else stays a crash with a report, also while the program ends.</summary>
+		[TestMethod]
+		public void ExitGuard_TakesOnlyWhatIsForNobody() {
+			Exception exceptionPost=null;
+			using(System.Windows.Forms.Control control=new System.Windows.Forms.Control()) {
+				try {
+					control.BeginInvoke(new Action(() => { }));
+				}
+				catch(InvalidOperationException ex) {
+					exceptionPost=ex;
+				}
+			}
+			Assert.IsTrue(CodeBase.ExitGuard.IsForNobody(exceptionPost,isExiting:true));
+			Assert.IsFalse(CodeBase.ExitGuard.IsForNobody(exceptionPost,isExiting:false),"The program is at work.");
+			Assert.IsFalse(CodeBase.ExitGuard.IsForNobody(new InvalidOperationException("Another"),isExiting:true));
+			Assert.IsFalse(CodeBase.ExitGuard.IsForNobody(new NullReferenceException(),isExiting:true));
+		}
+
 		[TestMethod]
 		public void Text_UsesPixelsPerDipOne_AndEveryRootHasDpiScaleOne() {
 			ToothScene toothScene=StaRunner.Run(() => {

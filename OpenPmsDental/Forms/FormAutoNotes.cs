@@ -171,6 +171,7 @@ namespace OpenPmsDental {
 			if(treeNodeSource.Tag is AutoNote && !Security.IsAuthorized(EnumPermType.AutoNoteQuickNoteEdit)) {
 				return;
 			}
+			string itemValueNew="";//a category's new parent
 			TreeNode treeNodeTop=treeNotes.TopNode;
 			if(treeNotes.TopNode==treeNodeSource && treeNodeSource.PrevVisibleNode!=null) {
 				//if moving the topNode to another category, make the previous visible node the topNode once the move is successful
@@ -185,10 +186,7 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Move the selected "+(treeNodeSource.Tag is AutoNote?"Auto Note":"category")+" to the root level?")) {
 					return;
 				}
-				if(treeNodeSource.Tag is Def) {
-					((Def)treeNodeSource.Tag).ItemValue="";
-				}
-				else {//must be an AutoNote
+				if(treeNodeSource.Tag is AutoNote) {
 					((AutoNote)treeNodeSource.Tag).Category=0;
 				}
 			}
@@ -207,14 +205,14 @@ namespace OpenPmsDental {
 				//destNode will be null if a root AutoNote was selected as the destination
 				long defNumDest=(treeNodeDestination==null?0:((Def)treeNodeDestination.Tag).DefNum);
 				if(treeNodeSource.Tag is Def) {
-					((Def)treeNodeSource.Tag).ItemValue=(defNumDest==0?"":defNumDest.ToString());//make a DefNum of 0 be a blank string in the db, not a "0" string
+					itemValueNew=(defNumDest==0?"":defNumDest.ToString());//make a DefNum of 0 be a blank string in the db, not a "0" string
 				}
 				else {//must be an AutoNote
 					((AutoNote)treeNodeSource.Tag).Category=defNumDest;
 				}
 			}
 			if(treeNodeSource.Tag is Def) {
-				SetupSaveL.TrySave(() => DefL.Update((Def)treeNodeSource.Tag));//refused, the tree is filled again below, as it is stored
+				TryMoveCategory((Def)treeNodeSource.Tag,itemValueNew);//refused, the tree is filled again below, as it is stored
 				DataValid.SetInvalid(InvalidType.Defs);
 			}
 			else {//must be an AutoNote
@@ -223,6 +221,13 @@ namespace OpenPmsDental {
 			}
 			treeNotes.TopNode=treeNodeTop;//if sourceNode was the TopNode and was moved, make the TopNode the previous visible node
 			AutoNoteL.FillListTree(treeNotes,_userOdPref);
+		}
+
+		///<summary>The category as the tree shows it goes along: what somebody else changed of it since then is not put back.</summary>
+		public static bool TryMoveCategory(Def def,string itemValue) {
+			Def defOld=def.Copy();
+			def.ItemValue=itemValue;
+			return SetupSaveL.TrySave(() => DefL.Update(def,defOld,new List<string>()));
 		}
 
 		private void checkCollapse_CheckedChanged(object sender,System.EventArgs e) {

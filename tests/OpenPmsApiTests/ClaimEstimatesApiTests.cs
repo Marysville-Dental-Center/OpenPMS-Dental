@@ -370,6 +370,17 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A procedure read through the API says beside its columns whether its lingual surface is a Class V. The API refuses that in a preview: Edit Claim Procedure could then save nothing.</summary>
+		[TestMethod]
+		public void Preview_AProcedureReadThroughTheApi_WithoutItsClassVMark() {
+			foreach(bool isLingualClassV in new[] { false,true }) {
+				B.Procedure procedure=Proc(PROC_NUM);
+				procedure.IsLingualClassV=isLingualClassV;
+				ClaimEstimatePreviewRequest claimEstimatePreviewRequest=B.ClaimEstimatesRouted.MakePreviewRequest(procedure,PAT_NUM,new List<B.ClaimProc>(),false,false,null,null,out _);
+				Assert.IsNull(claimEstimatePreviewRequest.Procedures.Single().Procedure.IsLingualClassV);
+			}
+		}
+
 		///<summary>FB-4e: a refused preview (it saves nothing) leaves the caller's rows as they were, the estimates last saved, and the program goes
 		///on: one notice in the API's words, never an exception (Treatment Plan closed the program).</summary>
 		[TestMethod]

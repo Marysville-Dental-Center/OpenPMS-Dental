@@ -29,8 +29,6 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
-			checkWikiListHist.Visible=false;//the wiki is no longer in the program, and what it stored stays as it is
-			checkWikiPageHist.Visible=false;
 			Lan.F(this);
 		}
 

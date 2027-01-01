@@ -310,7 +310,7 @@ namespace ApiTrialTests.Actions {
 			ArrangeSupplies(trialContext);
 			trialContext.Keys["code"]=ProcedureCodes.GetCodeNum("D2391");
 			SupplyProcCodes.SyncForCode(trialContext.Keys["code"],new List<SupplyProcCode> { new SupplyProcCode { SupplyNum=trialContext.Keys["supply"],Quantity=1 },
-				new SupplyProcCode { SupplyNum=trialContext.Keys["second"],Quantity=0.5 } });
+				new SupplyProcCode { SupplyNum=trialContext.Keys["second"],Quantity=0.5 } },new List<SupplyProcCode>());
 			SetTracking(true);
 		}
 

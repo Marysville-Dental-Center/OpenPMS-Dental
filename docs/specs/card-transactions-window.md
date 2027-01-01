@@ -1,6 +1,6 @@
 # Card Transactions: one window for every card tried, and for settling one that nobody knows
 
-Status (2026-12-24): built, and shown once the ledger is saved through the OpenPMS API; the owner's choices are answered (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows)
+Status: built (2026-12-24), in version 1.0; the owner's choices are answered (last section). Part of [the ledger's move to the OpenPMS API](api-ledger.md#72-windows)
 ([port note](../port-notes/MA-ROUTE-LEDGER.md)). For staff: [Settle a card transaction that nobody knows](../how-to/settle-a-card-transaction.md). The pictures here are the design's drawings; the last sections say what
 was built otherwise.
 

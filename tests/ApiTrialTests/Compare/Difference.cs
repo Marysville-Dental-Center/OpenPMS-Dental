@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Text.RegularExpressions;
 
 namespace ApiTrialTests {
 	public enum DifferenceKind {
@@ -61,6 +62,14 @@ namespace ApiTrialTests {
 		///<summary>The same empty value in another form: a row of an earlier version keeps its 0000-00-00 or NULL, and the program, which writes the whole row, makes it 0001-01-01 or "".</summary>
 		public bool IsEmptyForm => Kind==DifferenceKind.Value && (ValueA=="" && ValueB=="NULL"
 			|| ValueA.StartsWith("0001-01-01",StringComparison.Ordinal) && (ValueB=="NULL" || ValueB.StartsWith("0000-00-00",StringComparison.Ordinal)));
+
+		///<summary>With the reads on, by the rule that a read writes nothing: a module that opens leaves its line in the audit trail by the service, for an action that opened none on the other side too, and
+		///the empty row of patientnote and the name of the patient's folder, which the program's own way makes as it opens, come with the first save that needs them.</summary>
+		public bool IsOfReads => Kind==DifferenceKind.Added && Table=="securitylog" && ValueA=="" && Regex.IsMatch(ValueB,"^PermType=[1-7],") && !ValueB.Contains("LogText=",StringComparison.Ordinal)
+			|| Kind==DifferenceKind.Added && Table=="patientnote" && ValueB=="" && Regex.IsMatch(ValueA,"^PatNum=[0-9]+, OrthoMonthsTreatOverride=-1, SecDateTEntry=[^,]*, SecDateTEdit=[^,]*$")
+			|| Kind==DifferenceKind.Value && Table=="patient" && Column=="ImageFolder" && ValueA!="" && ValueB==""
+			|| Kind==DifferenceKind.Value && Table=="securitylog" && Column=="LogSource" && ValueA=="0" && ValueB=="100"//a line that the program told: LogSources.ToldByClient (READS-SETUP)
+			|| Kind==DifferenceKind.Said && ValueA.Contains("missing/invalid data is fixed",StringComparison.Ordinal) && Regex.Replace(ValueA,"\\s","")==Regex.Replace(ValueB,"\\s","");//the same list, with a space behind each comma
 
 		public Difference WithHint(string hint) {
 			return new Difference(Kind,Table,Column,KeyA,KeyB,ValueA,ValueB,(Hint+" "+hint).Trim()) { FileLeft=FileLeft };

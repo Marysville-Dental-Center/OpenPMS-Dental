@@ -1,12 +1,12 @@
 # QuickBooks Online through the OpenPMS API
 
-Status: design; nothing of it is switched on. The direct connection is described in [vendor-direct/quickbooks-online.md](vendor-direct/quickbooks-online.md), the setup lists' way in [api-setup-lists-2.md](api-setup-lists-2.md), Edit Deposit Slip in [api-ledger.md](api-ledger.md), 4.25.
+Status: built on the program's side, in version 1.0, where the practice's server makes these calls (its switch, below). The direct connection is described in [vendor-direct/quickbooks-online.md](vendor-direct/quickbooks-online.md), the setup lists' way in [api-setup-lists-2.md](api-setup-lists-2.md), Edit Deposit Slip in [api-ledger.md](api-ledger.md), 4.25.
 
 **Goal.** The OpenPMS API makes every call to Intuit. A computer opens Intuit's page in the browser and hands on what came back; it holds no token, no company number and no client secret. The windows stay the ones staff know.
 
 ## Switch
 
-`QuickBooksOnlineCalls.IsOn()` is true when the program links are read through the API (`ApiRouting`, `ReferenceData`) and the ledger is saved through it. No build has the first yet, so nothing changes. When it is on, the server is asked first; while its own switch for these calls is off (409 `not_by_server`), the program asks Intuit itself, as without the API. It can do that only with the stored credentials: the release that reads the program links through the API therefore needs the server's switch on, too.
+`QuickBooksOnlineCalls.IsOn()` is true when the program links are read through the API (`ApiRouting`, `ReferenceData`) and the ledger is saved through it. Both are so since version 1.0. The server is asked first; while its own switch for these calls is off (409 `not_by_server`), the program asks Intuit itself, as without the API. It can do that only with the stored credentials: since version 1.0, which reads the program links through the API, that needs the server's switch on, too.
 
 The server takes over the stored connection; nobody connects anew because of it.
 

@@ -236,6 +236,12 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		///<summary>READS-SETUP: the user as Edit User opens with them, by one question: the list in memory is without the Windows account and whether the password must be changed. userodShown: from that
 		///list. The password and the number of the badge are not known; hasBadge says whether there is one.</summary>
 		public static Userod GetForWindow(Userod userodShown,out bool hasBadge) {
+			return GetForWindow(userodShown,out hasBadge,out _);
+		}
+
+		///<summary>listUserOdPrefs: the user's settings that the window has, their minutes until they are logged off and their IDs with the eRx service, as stored. The list in memory has the settings of the signed-in user
+		///alone, and the window showed anybody else's as blank.</summary>
+		public static Userod GetForWindow(Userod userodShown,out bool hasBadge,out List<UserOdPref> listUserOdPrefs) {
 			UserodWhole userodWhole=SecurityCalls.Read<UserodWhole>(ApiOperations.GetUserodWhole,SetupListCalls.Path("UserNum",userodShown.UserNum)).Value!;
 			ApiUserod apiUserod=userodWhole.Userod;
 			Userod userod=userodShown.Copy();
@@ -261,7 +267,19 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 				(nameof(Userod.PasswordIsStrong),apiUserod.PasswordIsStrong==null),(nameof(Userod.FailedAttempts),apiUserod.FailedAttempts==null) }.Where(x => x.Item2).Select(x => x.Item1));
 			userod.SetColumnsNotKnown(listNotKnown.ToArray());
 			hasBadge=userodWhole.HasBadge;
+			listUserOdPrefs=GetSettings(userodShown.UserNum,userodWhole);
 			return userod;
+		}
+
+		///<summary>As the rows of userodpref that they are; without the rows' numbers, which nothing of a save through the OpenPMS API needs.</summary>
+		private static List<UserOdPref> GetSettings(long userNum,UserodWhole userodWhole) {
+			List<UserOdPref> listUserOdPrefs=new List<UserOdPref>();
+			if(userodWhole.LogOffAfterMinutes!=null) {
+				listUserOdPrefs.Add(new UserOdPref { UserNum=userNum,FkeyType=UserOdFkeyType.LogOffTimerOverride,ValueString=userodWhole.LogOffAfterMinutes.Value.ToString(CultureInfo.InvariantCulture) });
+			}
+			long programNum=Programs.GetCur(ProgramName.eRx)?.ProgramNum??0;
+			listUserOdPrefs.AddRange(userodWhole.ErxUserIds.Select(x => new UserOdPref { UserNum=userNum,FkeyType=UserOdFkeyType.Program,Fkey=programNum,ClinicNum=x.ClinicNum??0,ValueString=x.ValueString }));
+			return listUserOdPrefs;
 		}
 
 		///<summary>The ETag of the user as they are now. Throws when somebody else changed, since the window opened, a part that this save changes.</summary>

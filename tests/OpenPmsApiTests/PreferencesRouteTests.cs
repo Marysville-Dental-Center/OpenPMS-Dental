@@ -249,10 +249,10 @@ namespace OpenPmsApi.Tests {
 				"settings.IncludeAutograph=checkBillingEmailIncludeAutograph.Checked;"),
 		};
 
-		///<summary>Settings that no box of a window ticks: a button, a list, or Central Manager's own.</summary>
+		///<summary>Settings that no box of a window ticks: a button, a list, or Central Manager's own. The wiki's two were saved only in Wiki Setup, which is gone; what is stored stays.</summary>
 		private static readonly string[] _arrayWithoutTick=new[] { "EhrEmergencyNow","StatementAccountsUseChartNumber","ApptPrintIsLandscape","PayPeriodPayDateBeforeWeekend",
 			"AllocatorProvider1_ToolHasRun","AllocatorProvider1_Use","ReplicationWriteReadDelayEnabled","CentralManagerSecurityLock","CentralManagerIsAutoLogon",
-			"CentralManagerUseDynamicMode" };
+			"CentralManagerUseDynamicMode","WikiDetectLinks","WikiCreatePageFromLink" };
 
 		///<summary>Reversed of docs/specs/api-preferences.tsv, by which the API's log line turns on and off round: held against what the code stores for a ticked box. A yes-or-no
 		///setting this test does not find in the code has to be added to one of the two lists above.</summary>
@@ -446,6 +446,28 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The sign-ins of the statement service that are typed again go with the same save. Cancel saves nothing, and says nothing more.</summary>
+		[TestMethod]
+		public void AnotherStatementService_ItsSignIns_GoWithTheSameSave() {
+			_server.SetupLists!.Serve(ApiOperations.SavePreferences,call => call.Body["EbillSignIns"]!=null ? Save(call.Body) : throw new FakeSetupListsApi.Refusal(409,"secret_needed_again","The server was changed.",
+				x => x["errors"]=new JsonArray(new JsonObject { ["field"]="EbillSignIns",["code"]="secret_needed_again",["message"]="Enter it again: the server was changed." })));
+			IReadOnlyList<EbillSignIn>? listSignIns=null;
+			bool save() => PrefsL.TrySave(new PrefsShown(),() => Prefs.UpdateString(PrefName.BillingElectStmtUploadURL,"https://new.example.com"),() => listSignIns);
+			Assert.IsFalse(save());
+			Assert.AreEqual((0,0),(_listShown.Count,_listBodies.Count));
+			B.Ebill ebillKept=new B.Ebill { EbillNum=8 };
+			B.Ebill ebillNew=new B.Ebill { ClinicNum=5 };
+			EbillSignIns ebillSignIns=new EbillSignIns(new long[] { 8 });
+			Assert.AreSame(ebillKept,ebillSignIns.GetNotTyped(new[] { ebillKept,ebillNew }).Single());
+			ebillSignIns.SetTyped(ebillKept,"jane.example","beta");
+			ebillSignIns.SetTyped(ebillNew,"sam.example","beta");
+			Assert.AreEqual(0,ebillSignIns.GetNotTyped(new[] { ebillKept,ebillNew }).Count);
+			listSignIns=ebillSignIns.GetTypedOfKept();
+			Assert.IsTrue(save());
+			Assert.AreEqual("[{\"EbillNum\":8,\"UserName\":\"jane.example\",\"Password\":\"beta\"}]",_listBodies.Single()["EbillSignIns"]!.ToJsonString(),"A row without a stored one has its number later.");
+			Assert.AreEqual("https://new.example.com",_dictStored[nameof(PrefName.BillingElectStmtUploadURL)]);
+		}
+
 		[TestMethod]
 		public void AWindowsSave_IsOneRequest_WithWhatTheUserChanged_AndTheValueShown() {
 			PrefsShown prefsShown=new PrefsShown();
@@ -561,9 +583,111 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(_listShown.Single(),"Nothing was saved. The program goes on with the settings as they are.");
 			Assert.AreEqual("0",PrefC.GetString(PrefName.PracticeTitle));
 			_isMine=true;
-			Assert.IsTrue(PrefsL.TrySaveClosing(new PrefsShown(),() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,true)),"The window can be closed without saving.");
+			Assert.IsTrue(PrefsL.TrySaveClosing(new PrefsShown(),() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,true),"Spell Check"),"The window can be closed without saving.");
 			StringAssert.Contains(_listQuestions.Single(),"Close it without saving them?");
 		}
+
+		#region The program logs off by itself while a settings window is open (TYPED-TEXT)
+		///<summary>What this user reads after the sign-in: "" when nothing waited.</summary>
+		private static string SignInAgain(long userNum) {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				Security.CurUser=new Userod { UserNum=userNum,UserName="Synthetic" };
+				PatientNoteL.TellWaiting();
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+			}
+			return string.Join(" | ",listTold);
+		}
+
+		///<summary>A refusal and a question stood on the screen, one after the other, before the log-off went on, and nobody heard of it. The window closes, and its user reads it at the next sign-in; nobody else does.</summary>
+		[TestMethod]
+		public void TheProgramLogsOff_ASettingsWindowThatCannotSave_ClosesWithoutAWord_AndItsUserIsToldLater() {
+			_server.Dispose();
+			bool Close() => PrefsL.TrySaveClosing(new PrefsShown(),() => Prefs.UpdateBool(PrefName.SpellCheckIsEnabled,true),"Spell Check");
+			bool isClosed=LogOffL.CloseWindows(true,() => Close() && Close());//twice, as when a message of the window stood already
+			Assert.IsTrue(isClosed);
+			Assert.IsFalse(LogOffL.IsClosingWindows,"The log-on window's messages have to be seen.");
+			Assert.AreEqual(0,_listShown.Count+_listQuestions.Count,string.Join(" | ",_listShown.Concat(_listQuestions)));
+			Assert.AreEqual("",SignInAgain(78));
+			string told=SignInAgain(77);
+			StringAssert.Contains(told,"Nothing was saved. The program goes on with the settings as they are.");
+			Assert.AreEqual(2,told.Split("Spell Check: The last changes in this window may not be saved.").Length,"One line: "+told);
+			Assert.AreEqual("",SignInAgain(77),"Once.");
+		}
+
+		[TestMethod]
+		public void TheProgramLogsOff_AnotherComputersSetting_StaysWithoutAQuestion_AndTheRestIsSaved() {
+			PrefsShown prefsShown=new PrefsShown();
+			_dictStored[nameof(PrefName.PracticeTitle)]="Theirs";
+			_isMine=true;
+			Assert.IsTrue(LogOffL.CloseWindows(true,() => SaveBoth(prefsShown)));
+			Assert.AreEqual(0,_listQuestions.Count);
+			Assert.AreEqual("Theirs",_dictStored[nameof(PrefName.PracticeTitle)]);
+			Assert.AreEqual("Exampleton",_dictStored[nameof(PrefName.PracticeCity)]);
+			StringAssert.Contains(SignInAgain(77),"Another computer changed these settings, and yours were not saved:\r\nProvider Name or Practice Title");
+		}
+
+		///<summary>The other ways that windows save as they close: clinics and dashboards, operatories and appointment types, problems.</summary>
+		[TestMethod]
+		public void TheProgramLogsOff_TheOtherWindows_AskNothingEither() {
+			void Refuse() => throw new ApiException("saveOperatories",403,"not_granted","","Not allowed.");
+			SecurityAreaL.ActionShowOverride=_listShown.Add;
+			SecurityAreaL.FuncAskOverride=x => {
+				_listQuestions.Add(x);
+				return false;
+			};
+			SetupListsL.ActionShowOverride=_listShown.Add;
+			try {
+				Assert.IsTrue(LogOffL.CloseWindows(true,() => {
+					using System.Windows.Forms.Form form=new System.Windows.Forms.Form { Text="Operatories" };
+					return SecurityAreaL.TrySaveClosing(Refuse,"Clinics") && !AppointmentL.TrySave(form,Refuse) && AppointmentL.IsClosedUnsaved(form)
+						&& !ClinicalL.TrySave(Refuse) && ClinicalL.IsClosedUnsaved("Problems");
+				}));
+				Assert.AreEqual(0,_listShown.Count+_listQuestions.Count);
+				string told=SignInAgain(77);
+				foreach(string window in new[] { "Clinics","Operatories","Problems" }) {
+					StringAssert.Contains(told,window+": The last changes in this window may not be saved.");
+				}
+				Assert.IsFalse(SecurityAreaL.TrySaveClosing(Refuse,"Clinics"),"By hand it asks, and No goes back.");
+				Assert.AreEqual((1,1),(_listShown.Count,_listQuestions.Count));
+				Assert.AreEqual("",SignInAgain(77));
+			}
+			finally {
+				SecurityAreaL.ActionShowOverride=null;
+				SecurityAreaL.FuncAskOverride=null;
+				SetupListsL.ActionShowOverride=null;
+			}
+		}
+
+		///<summary>The question stands already when the program logs off: closing it is no answer, and the program closes the window next. That closing can save it after all, and then nothing waits; else one line does.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void TheProgramLogsOff_WhileTheQuestionStands_TheNextClosingSavesOrTells(bool isSavedThen) {
+			using System.Threading.ManualResetEventSlim manualResetEventClosing=new System.Threading.ManualResetEventSlim();
+			using System.Threading.ManualResetEventSlim manualResetEventEnd=new System.Threading.ManualResetEventSlim();
+			System.Threading.Thread thread=new System.Threading.Thread(() => LogOffL.CloseWindows(true,() => {
+				manualResetEventClosing.Set();
+				return manualResetEventEnd.Wait(TimeSpan.FromSeconds(60));
+			})) { IsBackground=true };
+			int countAsked=0;
+			bool Ask() {
+				countAsked++;
+				thread.Start();
+				Assert.IsTrue(manualResetEventClosing.Wait(TimeSpan.FromSeconds(60)));
+				return false;
+			}
+			Assert.IsFalse(LogOffL.IsClosedUnsaved("Spell Check",Ask));
+			Assert.IsTrue(isSavedThen || LogOffL.IsClosedUnsaved("Spell Check",Ask));
+			manualResetEventEnd.Set();
+			Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)));
+			Assert.AreEqual(1,countAsked);
+			Assert.AreEqual(isSavedThen ? "" : "Spell Check: The last changes in this window may not be saved. Please look at it.",SignInAgain(77).Replace("From before you were logged off:\r\n\r\n",""));
+		}
+		#endregion The program logs off by itself while a settings window is open (TYPED-TEXT)
 
 		[TestMethod]
 		public void TheAnswerIsLost_SaveAgainSendsTheSame_AndNothingIsDoneTwice() {

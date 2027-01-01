@@ -18,7 +18,8 @@ namespace OpenPmsDental {
 		///<summary>What the last look found: written on its thread, read by the open copy.</summary>
 		private volatile bool _isSignInPossible;
 
-		///<summary>From Load, before the caches are cleared. It looks again and again while the window is open.</summary>
+		///<summary>From Load, before the caches are cleared. It looks again and again while the window is open. Nothing is asked on the window's thread, for the server may be away: only where the sign-in still asks the
+		///database is the domain's path read here, from the settings that are in memory.</summary>
 		private async void OfferScheduleCopy() {
 			if(_isSimpleSwitch || !ScheduleCopies.IsInThisBuild()) {
 				return;
@@ -26,11 +27,11 @@ namespace OpenPmsDental {
 			CancellationToken cancellationToken=_cancellationTokenSourceCopy.Token;
 			FormClosed+=(sender,e) => _cancellationTokenSourceCopy.Cancel();
 			try {
-				string ldapPath=DomainLogin.IsEnabled() ? PrefC.GetString(PrefName.DomainLoginPath) : "";
+				string? ldapPathKnown=!(_signInSource is SignInFromDatabase) ? null : DomainLogin.IsEnabled() ? PrefC.GetString(PrefName.DomainLoginPath) : "";
 				while(!cancellationToken.IsCancellationRequested) {
 					ScheduleCopy? scheduleCopy=await Task.Run(() => {
 						ScheduleCopy? scheduleCopyKept=ScheduleCopies.GetForLogOn();
-						_isSignInPossible=scheduleCopyKept==null || (ScheduleCopies.IsApiReady() && IsDomainThere(ldapPath));
+						_isSignInPossible=scheduleCopyKept==null || (ScheduleCopies.IsApiReady() && IsDomainThere(ldapPathKnown));
 						return _isSignInPossible ? null : scheduleCopyKept;
 					},cancellationToken);
 					if(cancellationToken.IsCancellationRequested || IsDisposed) {
@@ -48,11 +49,17 @@ namespace OpenPmsDental {
 			}
 		}
 
-		private static bool IsDomainThere(string ldapPath) {
-			if(ldapPath=="") {
-				return true;//people sign in without it
-			}
+		///<summary>ldapPathKnown null: the source of the sign-in says it, which can be the service. No answer from either is the same for whoever stands there: nobody can sign in.</summary>
+		private bool IsDomainThere(string? ldapPathKnown) {
 			try {
+				string ldapPath=ldapPathKnown??"";
+				if(ldapPathKnown==null) {
+					DomainLoginSettings domainLoginSettings=_signInSource.GetDomainSettings();
+					ldapPath=domainLoginSettings.IsUsable ? domainLoginSettings.LdapPath : "";
+				}
+				if(ldapPath=="") {
+					return true;//people sign in without it
+				}
 				return DomainLogin.GetDirectory().GetDomainObjectGuid(ldapPath)!="";
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//a directory throws many kinds

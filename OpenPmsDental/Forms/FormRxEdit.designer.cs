@@ -514,6 +514,7 @@ namespace OpenPmsDental {
 			this.Name = "FormRxEdit";
 			this.ShowInTaskbar = false;
 			this.Text = "Edit Rx";
+			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormRxEdit_FormClosing);
 			this.Load += new System.EventHandler(this.FormRxEdit_Load);
 			this.ResumeLayout(false);
 			this.PerformLayout();

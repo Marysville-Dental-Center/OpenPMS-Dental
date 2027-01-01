@@ -101,11 +101,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>deleteClaimWithProcedures with the claim's ETag read now (getClaim): the program's claim delete (its procedures back to estimates or
 		///removed, its transactions detached, the security log). context (CLAIMS-MOVE-11): ContextEditClaim for Edit Claim's Delete (a
 		///preauthorization's then needs ClaimView only); null for Send Claims' (ClaimDelete). Throws ApiException (409 with the program's words when
-		///refused).</summary>
-		public static void DeleteClaimWithProcedures(long claimNum,string? context=null) {
-			Dictionary<string,long> dictPath=PathClaim(claimNum);
-			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
-			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimWithProcedures) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,
+		///refused). eTagRead: the claim's ETag as the caller read it before it compared the claim; "" to read it now.</summary>
+		public static void DeleteClaimWithProcedures(long claimNum,string? context=null,string eTagRead="") {
+			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimWithProcedures) { PathValues=PathClaim(claimNum),IfMatch=eTagRead!="" ? eTagRead : GetClaimETag(claimNum),
 				Query=QueryContext(context) });
 		}
 

@@ -1,6 +1,8 @@
 # READS-INSPAY: insurance payments and deposits read through the API
 
-Status: built, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty). The database is still read, and the windows work as before but for the two [corrected bugs](#corrected-bugs-of-today).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: built, in version 1.0. Until then it was switched off, the database was read, and the windows worked as before but for the two [corrected bugs](#corrected-bugs-of-today).
 
 The windows for insurance payments and deposits read through [the OpenPMS API](../specs/api-reads.md) once their areas are switched on: the insurance payments with the area Claims, the deposits with the area Ledger. What was compared first is in [READS-RD6](READS-RD6.md) and [READS-DEPOSITS](READS-DEPOSITS.md).
 

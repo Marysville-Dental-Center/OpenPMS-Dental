@@ -15,8 +15,9 @@ namespace FeeTests {
 		private static string _skipReason;
 		private static int _counter;
 		private static readonly DateTime _date2025=new DateTime(2025,1,1);
-		private static readonly DateTime _date2027=new DateTime(2027,1,1);
-		private static readonly DateTime _date2028=new DateTime(2028,1,1);
+		//Later than today for as long as these tests are run: with 2027, a fee of January 1, 2027 is in effect from that day on.
+		private static readonly DateTime _date2097=new DateTime(2097,1,1);
+		private static readonly DateTime _date2098=new DateTime(2098,1,1);
 		private static readonly DateTime _date2099=new DateTime(2099,1,1);
 
 		[ClassInitialize]
@@ -99,9 +100,9 @@ namespace FeeTests {
 			FeeSched feeSched=NewFeeSched();
 			ProcedureCode procedureCode=NewCode();
 			Fee feeAlways=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,10,DateTime.MinValue);
-			Fee feeDated=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,11,_date2027);
+			Fee feeDated=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,11,_date2097);
 			Assert.AreEqual(DateTime.MinValue,Fees.GetOneByFeeNum(feeAlways.FeeNum).DateEffective);
-			Assert.AreEqual(_date2027,Fees.GetOneByFeeNum(feeDated.FeeNum).DateEffective);
+			Assert.AreEqual(_date2097,Fees.GetOneByFeeNum(feeDated.FeeNum).DateEffective);
 			Assert.AreEqual("0001-01-01",DataCore.GetScalar("SELECT DATE_FORMAT(DateEffective,'%Y-%m-%d') FROM fee WHERE FeeNum="+feeAlways.FeeNum));
 		}
 
@@ -153,21 +154,21 @@ namespace FeeTests {
 			FeeSched feeSched=NewFeeSched();
 			ProcedureCode procedureCode=NewCode();
 			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,100,DateTime.MinValue);
-			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,110,_date2027);//same key, other date: fine
-			AssertThrowsApplicationException(() => InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,120,_date2027));
+			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,110,_date2097);//same key, other date: fine
+			AssertThrowsApplicationException(() => InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,120,_date2097));
 			AssertThrowsApplicationException(() => InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,120,DateTime.MinValue));
 			List<Fee> listBatch=new List<Fee> {
-				new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=1,DateEffective=_date2028 },
-				new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=2,DateEffective=_date2028 },
+				new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=1,DateEffective=_date2098 },
+				new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=2,DateEffective=_date2098 },
 			};
 			AssertThrowsApplicationException(() => Fees.InsertMany(listBatch));
-			listBatch=new List<Fee> { new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=1,DateEffective=_date2027 } };
+			listBatch=new List<Fee> { new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=1,DateEffective=_date2097 } };
 			AssertThrowsApplicationException(() => Fees.InsertMany(listBatch));
 			Assert.AreEqual(2,Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0).Count);
 			//SynchList (Procedure Codes grid) refuses a duplicate too.
 			List<Fee> listFeesDb=Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0);
 			List<Fee> listFeesNew=listFeesDb.Select(x => x.Copy()).ToList();
-			listFeesNew.Add(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=3,DateEffective=_date2027 });
+			listFeesNew.Add(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=3,DateEffective=_date2097 });
 			AssertThrowsApplicationException(() => Fees.SynchList(listFeesNew,listFeesDb));
 		}
 
@@ -206,13 +207,13 @@ namespace FeeTests {
 				FeeSchedGroups.Insert(new FeeSchedGroup { Description="FeeTest group "+_counter,FeeSchedNum=feeSched.FeeSchedNum,
 					ClinicNums=clinicA.ClinicNum+","+clinicB.ClinicNum });
 				Fee feeBaseA=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,50,DateTime.MinValue,clinicA.ClinicNum);
-				Fee feeDatedA=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,70,_date2027,clinicA.ClinicNum);
-				CollectionAssert.AreEqual(new[] { "always|50.00","2027-01-01|70.00" },
+				Fee feeDatedA=InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,70,_date2097,clinicA.ClinicNum);
+				CollectionAssert.AreEqual(new[] { "always|50.00","2097-01-01|70.00" },
 					Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,clinicB.ClinicNum,0)).Select(x => x.Substring(x.IndexOf('|')+1)).ToArray());
 				//Updating the dated fee of clinic A changes only the dated fee of clinic B.
 				feeDatedA.Amount=75;
 				Fees.Update(feeDatedA);
-				CollectionAssert.AreEqual(new[] { "always|50.00","2027-01-01|75.00" },
+				CollectionAssert.AreEqual(new[] { "always|50.00","2097-01-01|75.00" },
 					Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,clinicB.ClinicNum,0)).Select(x => x.Substring(x.IndexOf('|')+1)).ToArray());
 				//Deleting it deletes only the dated fee of clinic B.
 				Fees.Delete(feeDatedA);
@@ -235,9 +236,9 @@ namespace FeeTests {
 			InsertFee(feeSchedFrom.FeeSchedNum,procedureCode.CodeNum,12,_date2025);//in effect today: this is what gets copied
 			InsertFee(feeSchedFrom.FeeSchedNum,procedureCode.CodeNum,99,_date2099);
 			InsertFee(feeSchedTo.FeeSchedNum,procedureCode.CodeNum,20,DateTime.MinValue);
-			InsertFee(feeSchedTo.FeeSchedNum,procedureCode.CodeNum,25,_date2028);
-			FeeScheds.CopyFeeSchedule(feeSchedFrom,0,0,feeSchedTo,null,0,_date2027);
-			CollectionAssert.AreEqual(new[] { "0|always|20.00","0|2027-01-01|12.00" },Describe(Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,0,0)));
+			InsertFee(feeSchedTo.FeeSchedNum,procedureCode.CodeNum,25,_date2098);
+			FeeScheds.CopyFeeSchedule(feeSchedFrom,0,0,feeSchedTo,null,0,_date2097);
+			CollectionAssert.AreEqual(new[] { "0|always|20.00","0|2097-01-01|12.00" },Describe(Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,0,0)));
 			//Without a date, everything of the "to" combination is replaced.
 			FeeScheds.CopyFeeSchedule(feeSchedFrom,0,0,feeSchedTo,null,0);
 			CollectionAssert.AreEqual(new[] { "0|always|12.00" },Describe(Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,0,0)));
@@ -256,10 +257,10 @@ namespace FeeTests {
 				FeeSchedGroups.Insert(new FeeSchedGroup { Description="FeeTest group "+_counter,FeeSchedNum=feeSchedTo.FeeSchedNum,
 					ClinicNums=clinicA.ClinicNum+","+clinicB.ClinicNum });
 				InsertFee(feeSchedFrom.FeeSchedNum,procedureCode.CodeNum,40,DateTime.MinValue);
-				FeeScheds.CopyFeeSchedule(feeSchedFrom,0,0,feeSchedTo,new List<long> { clinicA.ClinicNum,clinicB.ClinicNum },0,_date2027);
+				FeeScheds.CopyFeeSchedule(feeSchedFrom,0,0,feeSchedTo,new List<long> { clinicA.ClinicNum,clinicB.ClinicNum },0,_date2097);
 				Assert.AreEqual(1,Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,clinicA.ClinicNum,0).Count);
 				Assert.AreEqual(1,Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,clinicB.ClinicNum,0).Count);
-				Assert.AreEqual(_date2027,Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,clinicB.ClinicNum,0)[0].DateEffective);
+				Assert.AreEqual(_date2097,Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,clinicB.ClinicNum,0)[0].DateEffective);
 			}
 			finally {
 				Prefs.UpdateBool(PrefName.ShowFeeSchedGroups,isShowGroupsOld);
@@ -274,22 +275,22 @@ namespace FeeTests {
 			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,30,DateTime.MinValue);
 			List<string> listLines=new List<string> {
 				procedureCode.ProcCode+"\t40.00\tA\tB",
-				procedureCode.ProcCode+"\t45.00\tA\tB\t2028-01-01",
+				procedureCode.ProcCode+"\t45.00\tA\tB\t2098-01-01",
 				procedureCode.ProcCode+"\t41.00\tA\tB",//same code and date again: the first line wins
 				procedureCode2.ProcCode+"\t\tA\tB",//blank, nothing to delete
 				"NOSUCHCODE\t1.00\tA\tB",
 			};
-			int countChanged=Fees.ImportFees(listLines,feeSched.FeeSchedNum,0,0,_date2027);
+			int countChanged=Fees.ImportFees(listLines,feeSched.FeeSchedNum,0,0,_date2097);
 			Assert.AreEqual(2,countChanged);
-			CollectionAssert.AreEqual(new[] { "0|always|30.00","0|2027-01-01|40.00","0|2028-01-01|45.00" },
+			CollectionAssert.AreEqual(new[] { "0|always|30.00","0|2097-01-01|40.00","0|2098-01-01|45.00" },
 				Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0)));
 			//Importing again at the same date updates instead of inserting; a blank amount deletes only the row of that date.
 			countChanged=Fees.ImportFees(new List<string> { procedureCode.ProcCode+"\t42.00\tA\tB",procedureCode.ProcCode+"\t\tA\tB\t" },
-				feeSched.FeeSchedNum,0,0,_date2027);
+				feeSched.FeeSchedNum,0,0,_date2097);
 			Assert.AreEqual(1,countChanged);//the second line has the same code and date as the first
 			countChanged=Fees.ImportFees(new List<string> { procedureCode.ProcCode+"\t\tA\tB" },feeSched.FeeSchedNum,0,0,DateTime.MinValue);
 			Assert.AreEqual(1,countChanged);
-			CollectionAssert.AreEqual(new[] { "0|2027-01-01|42.00","0|2028-01-01|45.00" },Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0)));
+			CollectionAssert.AreEqual(new[] { "0|2097-01-01|42.00","0|2098-01-01|45.00" },Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0)));
 		}
 
 		[TestMethod]
@@ -301,17 +302,17 @@ namespace FeeTests {
 			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,100,DateTime.MinValue);
 			InsertFee(feeSched.FeeSchedNum,procedureCode2.CodeNum,200,DateTime.MinValue);
 			InsertFee(feeSched.FeeSchedNum,procedureCode3.CodeNum,-1,DateTime.MinValue);//blank override: left alone
-			List<Fee> listFeesSaved=Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,DateTime.Today),10,2,_date2027);
+			List<Fee> listFeesSaved=Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,DateTime.Today),10,2,_date2097);
 			Assert.AreEqual(2,listFeesSaved.Count);
-			CollectionAssert.AreEqual(new[] { "always|100.00","2027-01-01|110.00" },Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0)
+			CollectionAssert.AreEqual(new[] { "always|100.00","2097-01-01|110.00" },Describe(Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0)
 				.FindAll(x => x.CodeNum==procedureCode.CodeNum)).Select(x => x.Substring(x.IndexOf('|')+1)).ToArray());
-			//Again from the same base with another percent: the 2027 rows are updated, not duplicated.
-			Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,DateTime.Today),20,2,_date2027);
-			Assert.AreEqual(240,Fees.GetFee(procedureCode2.CodeNum,feeSched.FeeSchedNum,0,0,dateAsOf:_date2027).Amount);
+			//Again from the same base with another percent: the 2097 rows are updated, not duplicated.
+			Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,DateTime.Today),20,2,_date2097);
+			Assert.AreEqual(240,Fees.GetFee(procedureCode2.CodeNum,feeSched.FeeSchedNum,0,0,dateAsOf:_date2097).Amount);
 			Assert.AreEqual(5,Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0).Count);
-			//The base date picks the base rows: increasing the 2027 fees by 50% for 2028.
-			Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,_date2027),50,2,_date2028);
-			Assert.AreEqual(180,Fees.GetFee(procedureCode.CodeNum,feeSched.FeeSchedNum,0,0,dateAsOf:_date2028).Amount);
+			//The base date picks the base rows: increasing the 2097 fees by 50% for 2098.
+			Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,_date2097),50,2,_date2098);
+			Assert.AreEqual(180,Fees.GetFee(procedureCode.CodeNum,feeSched.FeeSchedNum,0,0,dateAsOf:_date2098).Amount);
 			//No new date: in place, as before.
 			Fees.SaveIncrease(Fees.GetListExactAsOf(feeSched.FeeSchedNum,0,0,DateTime.Today),5,2,DateTime.MinValue);
 			Assert.AreEqual(105,Fees.GetFee(procedureCode.CodeNum,feeSched.FeeSchedNum,0,0).Amount);
@@ -509,10 +510,10 @@ namespace FeeTests {
 			listFeesNew=listFeesDb.Select(x => x.Copy()).ToList();
 			listFeesNew.Add(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=procedureCode.CodeNum,Amount=60,DateEffective=DateTime.MinValue });
 			AssertThrowsApplicationException(() => Fees.SynchList(listFeesNew,listFeesDb));
-			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,70,_date2027);
+			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,70,_date2097);
 			listFeesDb=Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0);
 			listFeesNew=listFeesDb.Select(x => x.Copy()).ToList();
-			listFeesNew.Find(x => x.CodeNum==procedureCode.CodeNum && x.DateEffective==_date2027).DateEffective=DateTime.MinValue;
+			listFeesNew.Find(x => x.CodeNum==procedureCode.CodeNum && x.DateEffective==_date2097).DateEffective=DateTime.MinValue;
 			AssertThrowsApplicationException(() => Fees.SynchList(listFeesNew,listFeesDb));
 			Assert.AreEqual(2,Fees.GetListExactAllDates(feeSched.FeeSchedNum,0,0).FindAll(x => x.CodeNum==procedureCode.CodeNum).Count);
 		}
@@ -556,10 +557,10 @@ namespace FeeTests {
 			ProcedureCode procedureCode=NewCode();
 			ProcedureCode procedureCode2=NewCode();
 			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,100,DateTime.MinValue);
-			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,110,_date2027);
+			InsertFee(feeSched.FeeSchedNum,procedureCode.CodeNum,110,_date2097);
 			//A real duplicate (same key and date), only possible by writing SQL directly.
 			string insert="INSERT INTO fee (Amount,OldCode,FeeSched,UseDefaultFee,UseDefaultCov,CodeNum,ClinicNum,ProvNum,SecUserNumEntry,SecDateEntry,DateEffective) "
-				+"VALUES (7,'',"+feeSched.FeeSchedNum+",0,0,"+procedureCode2.CodeNum+",0,0,0,CURDATE(),'2027-01-01')";
+				+"VALUES (7,'',"+feeSched.FeeSchedNum+",0,0,"+procedureCode2.CodeNum+",0,0,0,CURDATE(),'2097-01-01')";
 			DataCore.NonQ(insert);
 			DataCore.NonQ(insert);
 			DatabaseMaintenances.FeeDeleteDuplicates(false,DbmMode.Fix);

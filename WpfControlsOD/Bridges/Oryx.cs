@@ -29,7 +29,7 @@ namespace OpenPmsDental.Bridges {
 					.FirstOrDefault();
 				UserOdPref passwordPref=UserOdPrefs.GetByUserFkeyAndFkeyType(Security.CurUser.UserNum,progOryx.ProgramNum,UserOdFkeyType.ProgramPassword)
 					.FirstOrDefault();
-				if((userNamePref==null || userNamePref.ValueString=="") && (passwordPref==null || passwordPref.ValueString=="")) {
+				if(string.IsNullOrEmpty(passwordPref?.ValueString)) {//also with a user name: an empty password is none (it was removed when the address changed)
 					//User hasn't entered credentials yet. Launch the office's Oryx page where the user can then log in.
 					ODFileUtils.ProcessStart(clientUrl);
 					return;
@@ -41,7 +41,7 @@ namespace OpenPmsDental.Bridges {
 					return;
 				}
 				var content=new {
-					username=userNamePref.ValueString,
+					username=userNamePref?.ValueString??"",
 					password=passwordPlain,
 					patientId=(pat!=null ? pat.PatNum.ToString() : ""),
 				};

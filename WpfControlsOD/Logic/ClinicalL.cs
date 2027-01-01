@@ -18,9 +18,9 @@ namespace OpenPmsDental {
 			return TrySave(() => HealthSaves.SaveRow(row,rowOld,isNew),row,rowOld);
 		}
 
-		///<summary>After the save of a window that closes was refused: whether it closes all the same, and its changes are lost.</summary>
-		public static bool IsClosedUnsaved() {
-			return MsgBox.Show(MsgBoxButtons.YesNo,Lans.g("Clinical","The changes were not saved. Close the window and lose them?"));
+		///<summary>After the save of a window that closes was refused: whether it closes all the same, and its changes are lost. window: its title, for LogOffL.IsClosedUnsaved.</summary>
+		public static bool IsClosedUnsaved(string window="") {
+			return LogOffL.IsClosedUnsaved(window,() => MsgBox.Show(MsgBoxButtons.YesNo,Lans.g("Clinical","The changes were not saved. Close the window and lose them?")));
 		}
 
 		///<summary>After a save of one of the area's lists. Saved through the API, which signals the other computers itself: this computer's lists alone are read again.

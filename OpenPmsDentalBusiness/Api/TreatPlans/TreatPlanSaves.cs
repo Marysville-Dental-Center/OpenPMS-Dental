@@ -69,16 +69,24 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		///<summary>Edit Treatment Plan's Save of an active or inactive plan: a new one (treatPlanOld null) or one the window read (treatPlanOld), with all its
 		///procedures, and Make Active. The plan's columns, and a new one's key, are set to what is stored. Throws ApiPreconditionFailedException when someone else
 		///changed what this save changes: nothing is saved then.</summary>
+		///<param name="listProcedures">All that are to be on the plan (TreatPlanProcedures.GetToSave): the others come off.</param>
 		///<param name="stored">The plan as it is stored now, with its ETag, when the caller has just read it. Null: read here.</param>
-		public static void SaveCurrent(TreatPlan treatPlan,TreatPlan? treatPlanOld,bool isMakingActive,List<Procedure> listProcedures,(TreatPlan treatPlan,string eTag)? stored=null) {
+		///<param name="listTreatPlansUnanswered">The plan as this window sent it before without an answer, once for each such save. It may be stored: that is no change of somebody else's, and is changed back with this one.</param>
+		public static void SaveCurrent(TreatPlan treatPlan,TreatPlan? treatPlanOld,bool isMakingActive,List<Procedure> listProcedures,(TreatPlan treatPlan,string eTag)? stored=null,
+			IReadOnlyCollection<TreatPlan>? listTreatPlansUnanswered=null)
+		{
+			List<TreatPlan> listTreatPlansOwn=(listTreatPlansUnanswered??Array.Empty<TreatPlan>()).ToList();//what can be stored without anybody else
+			if(treatPlanOld!=null) {
+				listTreatPlansOwn.Add(treatPlanOld);
+			}
 			JsonObject body=new JsonObject();
-			if(treatPlanOld==null || isMakingActive || treatPlan.Heading!=treatPlanOld.Heading) {
+			if(treatPlanOld==null || isMakingActive || listTreatPlansOwn.Exists(x => x.Heading!=treatPlan.Heading)) {
 				body["Heading"]=treatPlan.Heading;//with MakeActive always: the API would give a plan named by the program its new name again
 			}
-			if(treatPlanOld==null || treatPlan.Note!=treatPlanOld.Note) {
+			if(treatPlanOld==null || listTreatPlansOwn.Exists(x => x.Note!=treatPlan.Note)) {
 				body["Note"]=treatPlan.Note??"";
 			}
-			if(treatPlanOld==null || treatPlan.TPType!=treatPlanOld.TPType) {
+			if(treatPlanOld==null || listTreatPlansOwn.Exists(x => x.TPType!=treatPlan.TPType)) {
 				body["TPType"]=treatPlan.TPType.ToString();
 			}
 			if(isMakingActive) {
@@ -97,9 +105,10 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,body,treatPlanOld.TreatPlanNum,() => {
 					(TreatPlan treatPlanStored,string eTag)=stored??TreatPlanCalls.Read(treatPlanOld.TreatPlanNum);
 					//Only what is sent can take away what somebody else wrote: a text that nobody touched here is theirs, and is kept, as the program does it.
-					if(treatPlanStored.TPStatus!=treatPlanOld.TPStatus || (body.ContainsKey("Heading") && !IsOneOf(treatPlanStored.Heading,treatPlan.Heading,treatPlanOld.Heading))
-						|| (body.ContainsKey("Note") && !IsOneOf(treatPlanStored.Note,treatPlan.Note??"",treatPlanOld.Note))
-						|| (body.ContainsKey("TPType") && !IsOneOf(treatPlanStored.TPType,treatPlan.TPType,treatPlanOld.TPType)))
+					if(!listTreatPlansOwn.Exists(x => x.TPStatus==treatPlanStored.TPStatus)
+						|| (body.ContainsKey("Heading") && treatPlanStored.Heading!=treatPlan.Heading && !listTreatPlansOwn.Exists(x => x.Heading==treatPlanStored.Heading))
+						|| (body.ContainsKey("Note") && treatPlanStored.Note!=(treatPlan.Note??"") && !listTreatPlansOwn.Exists(x => x.Note==treatPlanStored.Note))
+						|| (body.ContainsKey("TPType") && treatPlanStored.TPType!=treatPlan.TPType && !listTreatPlansOwn.Exists(x => x.TPType==treatPlanStored.TPType)))
 					{
 						throw SetupListCalls.MakeChangedElsewhere(apiOperation,TreatPlanCalls.What);
 					}
@@ -108,16 +117,6 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			TakeStored(treatPlan,TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation));
 			ProcedureSaves.RefreshMultiVisits();//planned and inactive planned procedures can have changed places
-		}
-
-		///<summary>The procedures of a plan to save, from those the window has and the patient's planned ones as they are now. The program saved the window's, and its next audit
-		///took off what is no longer planned and put on the active plan what is on an appointment by now; the API refuses such a list, so it is done first.</summary>
-		public static List<Procedure> GetProceduresToSave(List<Procedure> listProceduresWindow,List<Procedure> listProceduresPlannedNow,bool isActive) {
-			return listProceduresPlannedNow.FindAll(x => listProceduresWindow.Any(y => y.ProcNum==x.ProcNum) || (isActive && (x.AptNum>0 || x.PlannedAptNum>0)));
-		}
-
-		private static bool IsOneOf<T>(T valueStored,T valueNew,T valueOld) {
-			return Equals(valueStored,valueOld) || Equals(valueStored,valueNew);
 		}
 
 		///<summary>Deletes a plan: an inactive one with its links to procedures, a saved one with its rows. One that is gone already is no failure. Throws
@@ -196,8 +195,9 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 
 		#region Saved plans
 		///<summary>Save TP: the rows as the module shows them, frozen into a new saved plan with this heading. treatPlanNumSource: the active or inactive plan they
-		///are shown of, from which the API takes the note and the type. Returns the new plan's key, which treatPlan gets with what is stored.</summary>
-		public static long SaveCopy(TreatPlan treatPlan,long treatPlanNumSource,List<ProcTP> listProcTPs) {
+		///are shown of, from which the API takes the note and the type. Returns the new plan's key, which treatPlan gets with what is stored. funcAskAgain: asked whether it is the same one as an earlier Save TP of the
+		///same procedures of this plan that got no answer, whatever its heading; null: nobody is, and it is another one.</summary>
+		public static long SaveCopy(TreatPlan treatPlan,long treatPlanNumSource,List<ProcTP> listProcTPs,Func<ApiQuestion,string?>? funcAskAgain=null) {
 			if(treatPlanNumSource<=0) {
 				throw new ArgumentException("The plan that is saved must be named.",nameof(treatPlanNumSource));
 			}
@@ -210,7 +210,12 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 				saveTreatPlanRequest.Rows=listProcTPs.Select(ToRowShown).ToList();
 			}
 			ApiOperation apiOperation=ApiOperations.SaveTreatPlan;
-			JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,ProcedureCalls.ToBody(saveTreatPlanRequest),treatPlanNumSource,isCreating:true).Value!;
+			ApiKeptEntry apiKeptEntry=new ApiKeptEntry(apiOperation.OperationId+" "+ProcedureCalls.ToText(treatPlanNumSource)+" "
+				+string.Join(",",listProcTPs.Select(x => x.ProcNumOrig).OrderBy(x => x).Select(ProcedureCalls.ToText)),new[] { 0m },
+				string.Format(Lans.g("EnteredAgain","Saving the treatment plan \"{0}\""),treatPlan.Heading),apiOperation,
+				textUnsure:Lans.g("EnteredAgain","If you aren't sure, choose Cancel and look at the list of treatment plans."));
+			JsonObject jsonObjectAnswer=TreatPlanCalls.Save<JsonObject>(treatPlan,apiOperation,ProcedureCalls.ToBody(saveTreatPlanRequest),treatPlanNumSource,isCreating:true,apiKeptEntry:apiKeptEntry,
+				funcAskAgain:funcAskAgain,funcIsThere:x => TreatPlanCalls.Read(TreatPlanCalls.ToPlan(x,apiOperation).TreatPlanNum).treatPlan.TreatPlanNum>0).Value!;//404 when it is gone
 			TakeStored(treatPlan,TreatPlanCalls.ToPlan(jsonObjectAnswer,apiOperation));
 			return treatPlan.TreatPlanNum;
 		}

@@ -106,8 +106,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>For a message that is told only once: when the name can't be read, for the server went away in between, the patient's number, by which staff find them. Never throws.</summary>
 		internal static string GetName(long patNum) {
-			return patNum==0 ? "" : FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
+			if(patNum==0) {
+				return "";
+			}
+			try {
+				return FuncGetNameOverride!=null ? FuncGetNameOverride(patNum) : Patients.GetLim(patNum).GetNameFL();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Card answers: the name of patient "+patNum+" could not be read: "+ex.GetType().Name);
+				return Lan.g(LAN,"patient number")+" "+patNum;
+			}
 		}
 
 		///<summary>What staff do with an approval that the API will never take: everything they need to enter it by hand.</summary>

@@ -1,6 +1,6 @@
 // API-READS, RD-2 (docs/port-notes/READS-RECALLS.md, sections 10 and 11): the receivers of postcards (listPatientsForMailing) and the patients to export (listPatientsForExport) through the OpenPMS API: what is
 // asked, and the answers made into the tables that the windows draw today.
-// Off in this build (ApiRouting.AreasReadInThisBuild).
+// By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

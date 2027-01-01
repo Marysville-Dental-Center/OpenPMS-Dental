@@ -221,6 +221,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join(" | ",listMessages));
 		}
 
+		///<summary>The check mark went, and with it the super family's balances when the statement was saved again, only because the answer had not come.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AStatementOfASuperFamily_StaysOne_WhenItsHeadsCannotBeRead() {
+			bool isChecked=false;
+			long patNumHead=0;
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit!.Server.FuncRaw;
+				rig.Kit.Server.FuncRaw=x => x.PathAndQuery.StartsWith("/api/v1/statements/",StringComparison.Ordinal)
+					? new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") } : funcRaw?.Invoke(x);
+				using FormStatementOptions formStatementOptions=new FormStatementOptions { StatementCur=_statement.Copy() };
+				rig.Show(formStatementOptions);
+				isChecked=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formStatementOptions,"checkSuperStatement").Checked;
+				patNumHead=WindowRig.Get<B.Patient>(formStatementOptions,"_patientSuperHead").PatNum;
+			});
+			Assert.IsTrue(listMessages.Count>0,"It is said.");
+			Assert.IsTrue(isChecked);
+			Assert.AreEqual(_statement.SuperFamily,patNumHead);
+		}
+
 		///<summary>Neither the text of the e-mail nor the CSV file asks the database anything. Without an answer it is said, and there is no file and no e-mail.</summary>
 		[TestMethod]
 		[Timeout(180000)]

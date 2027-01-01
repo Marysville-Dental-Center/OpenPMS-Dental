@@ -42,6 +42,7 @@ OpenPmsDental/Logic/PrefL.cs	OpenDentalService.exe	Names Open Dental's own Windo
 OpenPmsDental/Logic/PrefL.cs	OpenDentalServiceConfig.xml	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDental/Logic/PrefL.cs	Unable to install the OpenDentalService; Cannot find	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDental/Logic/SecurityL.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
+OpenPmsDental/Logic/StartAgainL.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Logic/VendorDirect/DropboxStartupCheck.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Main Modules/FormOpenDental.Designer.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Main Modules/FormOpenDental.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
@@ -221,17 +222,6 @@ OpenPmsDentalServer/ServerSettings.cs	/OpenDentalServer	Middle Tier URL path tha
 PasswordVaultWrapper/CredentialStore.cs	OpenDental Middle Tier:	Windows Credential Manager target name: a storage key; changing it loses saved credentials
 ServiceManager/FormMain.cs	 (Open Dental)	Marks a Windows service of Open Dental in ServiceManager's list; a correct reference to Open Dental
 ServiceManager/FormMain.resx	"OpenDent..." (Open Dental's, marked so)	ServiceManager's help text: the services of Open Dental that its list shows, marked " (Open Dental)"; a correct reference to Open Dental
-ServiceManager/FormServiceManage.cs	OpenDentalAPIService.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormServiceManage.cs	OpenDentalEConnector.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormServiceManage.cs	OpenDentalReplicationService.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormServiceManage.cs	OpenDentalService.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.Designer.cs	OpenDentalWebConfig.xml Settings	Generated settings name or the default Middle Tier URL path; identifiers
-ServiceManager/FormWebConfigSettings.cs	OpenDentalReplicationService.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.cs	OpenDentalReplicationServiceConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.cs	OpenDentalService.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.cs	OpenDentalServiceConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.cs	OpenDentalWebConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-ServiceManager/FormWebConfigSettings.cs	opendental	Database name: the default database is still called opendental
 SharedAssemblyInfo.cs	Jordan Sparks, D.M.D., Open Dental Software, Inc. and	GPL attribution and copyright notice (required)
 OpenPmsDentalBusiness/Api/ProgramLinks/DemandForceExport.cs	Open Dental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
 WpfControlsOD/Bridges/DexisIntegrator.cs	.FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text

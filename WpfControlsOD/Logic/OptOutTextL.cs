@@ -23,7 +23,7 @@ namespace OpenPmsDental {
 			if(FuncGetCapabilitiesOverride!=null) {
 				return OptOutTexts.IsServed(FuncGetCapabilitiesOverride());
 			}
-			return ApiConnection.GetAddress()!=null && OptOutTexts.IsServed(ApiConnection.GetCapabilities());
+			return OptOutTexts.IsServed(ApiConnection.GetCapabilities());
 		}
 
 		///<summary>State and Reason of the answer's OptOutText, null when it has none. Shows nothing when the text went or none was due. The save is done whatever this says.</summary>

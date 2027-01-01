@@ -284,13 +284,13 @@ namespace OpenPmsDentalBusiness{
 			table=Db.GetTable(command);
 			if(table.Rows.Count > 0) {
 				if(PrefC.HasClinicsEnabled) {
-					throw new ApplicationException(Lans.g("sheetDefs","SheetDef is in use by eClipboard. Not allowed to delete.")
+					throw new ApplicationException(Lans.g("sheetDefs","SheetDef is in use by the forms patients are asked to fill out. Not allowed to delete.")
 					+"\r\n"+string.Join(", ",table.Select()
 						.Select(x => Clinics.GetAbbr(PIn.Long(x["ClinicNum"].ToString())))
 						.Select(x => string.IsNullOrEmpty(x) ? "Default" : x)));
 				}
 				else {
-					throw new ApplicationException(Lans.g("sheetDefs","SheetDef is in use by eClipboard. Not allowed to delete."));
+					throw new ApplicationException(Lans.g("sheetDefs","SheetDef is in use by the forms patients are asked to fill out. Not allowed to delete."));
 				}
 				
 			}

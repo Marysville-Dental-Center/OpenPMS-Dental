@@ -44,6 +44,8 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> HashSetForbidden { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The next create or update of a job is refused with a 400 and these field errors.</summary>
 		public List<FieldError>? ListFieldErrorsNext { get; set; }
+		///<summary>What a preview of a job is refused with; null: it is answered.</summary>
+		public (int status,string code,string title)? RefusalOfPreview { get; set; }
 		///<summary>The second page of a run's items repeats the last row of the first (offset paging over a list that changed).</summary>
 		public bool IsItemsRepeated { get; set; }
 		///<summary>Every body the program sent, by "METHOD path".</summary>
@@ -223,6 +225,14 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A job of another kind in the place of this one.</summary>
+		public void SetJobType(long jobNum,string jobType) {
+			lock(_lock) {
+				_dictJobs[jobNum]["JobType"]=jobType;
+				_dictJobVersions[jobNum]++;
+			}
+		}
+
 		public JsonObject GetJobStored(long jobNum) {
 			lock(_lock) {
 				return (JsonObject)_dictJobs[jobNum].DeepClone();
@@ -363,6 +373,9 @@ namespace OpenPmsApi.Tests {
 			}
 			if(!_dictJobs.TryGetValue(jobNum,out JsonObject? jsonObjectJob)) {
 				return Problem(404,"not_found","No such job.");
+			}
+			if(action=="Preview" && RefusalOfPreview!=null) {
+				return Problem(RefusalOfPreview.Value.status,RefusalOfPreview.Value.code,RefusalOfPreview.Value.title);
 			}
 			if(action=="Preview") {
 				int offset=GetInt(dictQuery,"Offset",0);

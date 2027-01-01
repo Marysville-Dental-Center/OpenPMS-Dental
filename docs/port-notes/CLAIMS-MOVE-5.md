@@ -24,7 +24,7 @@ through it (`ClaimsSendRouted`):
 - **Claims to Send's Retry and Retry by Fax** call `retryClaim` (the failed parts sent again on the channel chosen, the claim marked sent with
   its security log) instead of the delivery retry and the program's own mark.
 - **Send Claims' Delete Claim** for a claim with no procedures calls `deleteClaimWithProcedures` with the claim's ETag, after the window's
-  checks and the preauthorization's EOBs; the API writes the security log.
+  checks and its question about a preauthorization's EOBs, which the API deletes with the claim; the API writes the security log.
 - **Receiving a claim as no payment** (`Claims.ReceiveAsNoPaymentIfNeeded`, the practice's auto-receive without assignment) writes nothing: it
   is the API's send and print to do it (gap G15, built in the follow-up below).
 - The switch adds `undoClaimSends` to the operations it requires (29).

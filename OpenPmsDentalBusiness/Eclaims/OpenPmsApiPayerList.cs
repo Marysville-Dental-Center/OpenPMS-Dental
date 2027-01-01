@@ -44,14 +44,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string MessagePickWhichId="This payer has more than one payer ID. Which one does the carrier use?";
 		public const string MessagePickFirst="Please select a payer first.";
 
-		///<summary>True when the OpenPMS API is the default dental clearinghouse and this computer has an API address (local facts, U8): the one
+		///<summary>True when the OpenPMS API is the default dental clearinghouse: the one
 		///payer list is then Clearinghouse Payers.</summary>
 		public static bool IsApiDentalClearinghouse() {
-			return IsApiDentalClearinghouse(Clearinghouses.GetDefaultDental()?.CommBridge,ApiConnection.GetAddress()!=null);
+			return IsApiDentalClearinghouse(Clearinghouses.GetDefaultDental()?.CommBridge);
 		}
 
-		public static bool IsApiDentalClearinghouse(EclaimsCommBridge? commBridgeDefaultDental,bool hasApiAddress) {
-			return hasApiAddress && commBridgeDefaultDental==EclaimsCommBridge.OpenPmsApi;
+		public static bool IsApiDentalClearinghouse(EclaimsCommBridge? commBridgeDefaultDental) {
+			return commBridgeDefaultDental==EclaimsCommBridge.OpenPmsApi;
 		}
 
 		///<summary>The window Setup > Family / Insurance > Payer IDs opens, and the list Insurance Plan's Search IDs picks from.</summary>

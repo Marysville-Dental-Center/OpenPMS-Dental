@@ -257,7 +257,7 @@ namespace OpenPmsDental {
 					Plugins.HookAddCode(this,"ContrChart.gridProg_CellDoubleClick_proc",procedure,formProcEditPrepare);
 				},isSaved => {
 					Plugins.HookAddCode(this,"ContrChart.gridProg_CellDoubleClick_proc2",procedure,formProcEditBeside);
-					RefreshIfShowing(patNumShown);
+					RefreshIfShowing(patNumShown,isSaved);
 				},listToothInitials:Pd.ListToothInitials);
 				return false;
 			}

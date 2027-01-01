@@ -205,6 +205,7 @@ namespace OpenPmsDental {
 			if(IsDisposed) {
 				return;
 			}
+			OpenPmsDentalBusiness.Api.ApiSaveScope.NoteSaved(_appointmentPeriodScreen?.Saved,isSaved);
 			if(isSaved && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
 				Routed_ShowPlacement(aptNum);
 			}
@@ -568,7 +569,9 @@ namespace OpenPmsDental {
 		}
 
 		private void contrApptPanel_ApptResized(object sender,UI.ApptEventArgs e) {
-			RefreshModuleDataPatient(e.Appt.PatNum);
+			if(!IsPatientShownKept(e.Appt.PatNum)) {//another length changes nothing of the patient
+				RefreshModuleDataPatient(e.Appt.PatNum);
+			}
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);
 			RefreshPeriod();
 			ODEvent.Fire(ODEventType.AppointmentEdited,e.Appt);
@@ -690,7 +693,14 @@ namespace OpenPmsDental {
 				return;
 			};
 			if(_patient==null || _patient.PatNum!=e.PatNumNew){//patient changed
-				RefreshModuleDataPatient(e.PatNumNew);//this clears selected appt because pt changed.
+				try {
+					RefreshModuleDataPatient(e.PatNumNew);//this clears selected appt because pt changed.
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException) {//no appointment is selected without its patient: Delete would work on it with nobody behind it
+					contrApptPanel.SelectedAptNum=-1;
+					RefreshModuleScreenButtonsRight();
+					throw;
+				}
 				contrApptPanel.SelectedAptNum=e.AptNumNew;//reselect appt
 				if(_patient.PatStatus==PatientStatus.Deleted && PatientL.ArchiveDeletedPatient(e.PatNumNew)) {
 					_patient.PatStatus=PatientStatus.Archived;
@@ -886,19 +896,23 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Those that the view shows, in the order of their time: for their routing slips.</summary>
+		private List<long> GetAptNumsInView() {
+			List<long> listOperatoryNums=contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
+			return contrApptPanel.TableAppointments.Select()
+				.Where(x => listOperatoryNums.Contains(PIn.Long(x["Op"].ToString())))
+				.Where(x => ControlApptPanel.IsOnDays(x,contrApptPanel.DateStart,contrApptPanel.DateEnd))//one on the pinboard is in the table too, whatever its day
+				.OrderBy(x => PIn.DateT(x["AptDateTime"].ToString()))
+				.Select(x => PIn.Long(x["AptNum"].ToString()))
+				.ToList();
+		}
+
 		private void toolBarPrint_Click() {
 			if(contrApptPanel.ListOpsVisible.Count==0 || contrApptPanel.ListDayOfWeeks.IsNullOrEmpty()) {//no ops visible.
 				MsgBox.Show(this,"There must be at least one operatory showing in order to Print Appointments.");
 				return;
 			}
-			List<long> listOperatoryNums=contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
-			//Have to order listApptNums sent to FormApptPrintSetup so that routing slips can be printed in chronological order.
-			List<long> listAptNums=contrApptPanel.TableAppointments.Select()
-				.Where(x => listOperatoryNums.Contains(PIn.Long(x["Op"].ToString())))
-				.OrderBy(x => PIn.DateT(x["AptDateTime"].ToString()))
-				.Select(x => PIn.Long(x["AptNum"].ToString()))
-				.ToList();
-			using FormApptPrintSetup formApptPrintSetup=new FormApptPrintSetup(listAptNums,contrApptPanel.DateSelected,contrApptPanel.IsWeeklyView);
+			using FormApptPrintSetup formApptPrintSetup=new FormApptPrintSetup(GetAptNumsInView(),contrApptPanel.DateSelected,contrApptPanel.IsWeeklyView);
 			formApptPrintSetup.ShowDialog();
 			if(formApptPrintSetup.DialogResult!=DialogResult.OK) {
 				return;
@@ -1034,6 +1048,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			ProcedureCode procedureCode=null;//Will not chart if it stays null.
+			bool? isMissed=null;
 			ApptBreakSelection apptBreakSelection=ApptBreakSelection.None;
 			bool hasBrokenProcs=AppointmentL.HasBrokenApptProcs();//When true, we show FormApptBreak.cs
 			if(hasBrokenProcs) {//If true, user cannot get here from right click 'Break Appointment' directly.
@@ -1046,6 +1061,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				procedureCode=formApptBreak.ProcedureCodeSelected;
+				isMissed=formApptBreak.IsMissed;
 				apptBreakSelection=formApptBreak.ApptBreakSelection_;
 			}
 			else if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Break appointment?")) {
@@ -1054,7 +1070,7 @@ namespace OpenPmsDental {
 			//This hook is specifically called after we know a valid appointment has been identified.
 			Plugins.HookAddCode(this, "ContrAppt.OnBreak_Click_validation_end",appointment);
 			if(AppointmentCalls.IsOn()) {
-				Routed_Break(appointment,patient,procedureCode,apptBreakSelection);
+				Routed_Break(appointment,patient,procedureCode,isMissed,apptBreakSelection);
 				return;
 			}
 			AppointmentL.BreakApptHelper(appointment,patient,procedureCode);
@@ -1092,7 +1108,6 @@ namespace OpenPmsDental {
 			if(ApptIsNull(appointment)) {
 				return;
 			}
-			Patient patient=Patients.GetPat(appointment.PatNum);
 			if(appointment.AptDateTime.Date>DateTime.Today) {
 				if(!PrefC.GetBool(PrefName.ApptAllowFutureComplete)){
 					MsgBox.Show(this,"Not allowed to set future appointments complete.");
@@ -1140,7 +1155,7 @@ namespace OpenPmsDental {
 			bool removeCompletedProcs=ProcedureL.DoRemoveCompletedProcs(appointment,listProcedures.FindAll(x => x.ProcStatus==ProcStat.C),out bool isProviderTold);
 			ApptStatus apptStatusOld=appointment.AptStatus;
 			if(ProceduresArea.IsOn()) {
-				if(!CompleteRouted(ref appointment,removeCompletedProcs,isProviderTold)) {
+				if(!CompleteRouted(appointment,removeCompletedProcs,isProviderTold)) {
 					return;
 				}
 			}
@@ -1158,9 +1173,9 @@ namespace OpenPmsDental {
 			if(!ProceduresArea.IsOn()) {//MA-ROUTE-PROC: else the sales tax, the aging and the signal are the API's
 				Procedures.AfterApptSetComplete(appointment.AptNum);//listProcedures were never updated: fetched from db
 				//Make sure dashboard still has latest info
-				StatementRunL.UpdateAging(this,new List<long> { patient.Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
+				StatementRunL.UpdateAging(this,new List<long> { Patients.GetPat(appointment.PatNum).Guarantor });//SP-STMT: updateAccountAging through the OpenPMS API.
 			}
-			ModuleSelected(appointment.PatNum);
+			ModuleSelected(appointment.PatNum,isPatientBehind:true);
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
 			Plugins.HookAddCode(this,"ContrAppt.OnComplete_Click_end",appointment,_patient);
 			if(!ProceduresArea.IsOn()) {
@@ -1170,7 +1185,7 @@ namespace OpenPmsDental {
 
 		///<summary>MA-ROUTE-PROC (docs/specs/api-procedures.md, 5.3): the appointment set complete through the OpenPMS API, and read again. False when it was refused, which
 		///the user has been told.</summary>
-		private bool CompleteRouted(ref Appointment appointment,bool removeCompletedProcs,bool isProviderTold) {
+		private bool CompleteRouted(Appointment appointment,bool removeCompletedProcs,bool isProviderTold) {
 			try {
 				List<string> listWarnings=AppointmentAnswer.GetWarningsUntold(Appointments.CompleteRouted(appointment,removeCompletedProcs),isProviderTold);
 				if(listWarnings.Count>0) {
@@ -1179,10 +1194,12 @@ namespace OpenPmsDental {
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
+				if(ex is OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {
+					RefreshPeriod();//or it is refused again: the schedule shows what was changed
+				}
 				return false;
 			}
-			appointment=Appointments.GetOneApt(appointment.AptNum)??appointment;
-			return true;
+			return true;//appointment is as the answer has it
 		}
 
 		private void butDelete_Click(bool showPrompt) {
@@ -1592,7 +1609,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			Appointment appointmentOld=appointment.Copy();
-			RefreshModuleDataPatient(appointment.PatNum);//This is to change _patCur.
+			if(AppointmentCalls.IsOn() && IsPatientShownKept(appointment.PatNum)) {//CLICKS: they were read as the appointment was chosen on the pinboard
+				_patient=GetPatientToMove(appointment);
+			}
+			else {
+				RefreshModuleDataPatient(appointment.PatNum);//This is to change _patCur.
+			}
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);//especially to change name showing in title bar
 			//e.Location is in ContrAppt coords
 			TimeSpan? timeSpanNew=contrApptPanel.YPosToTime(e.Location.Y-contrApptPanel.Top);//in contrApptPanel coords
@@ -2176,10 +2198,10 @@ namespace OpenPmsDental {
 			if(AppointmentL.DoPreventChangesToCompletedAppt(appointment,PreventChangesApptAction.Break)) {
 				return null;
 			}
-			ProcedureCode procedureCode=(ProcedureCode)menuItem.Tag;
+			(ProcedureCode procedureCode,bool isMissed)=((ProcedureCode,bool))menuItem.Tag;
 			Patient patient=Patients.GetPat(appointment.PatNum);
 			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: with where it goes, in one save
-				if(!AppointmentL.BreakRouted(appointment,patient,procedureCode,Routed_GetThen(appointment,apptBreakSelection))) {
+				if(!AppointmentL.BreakRouted(appointment,patient,procedureCode,Routed_GetThen(appointment,apptBreakSelection),isMissed:isMissed)) {
 					ModuleSelected(patient.PatNum);
 					return null;
 				}
@@ -2210,11 +2232,11 @@ namespace OpenPmsDental {
 				else {
 					item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Missed - Send to Unscheduled List"),null,menuBreakToUnsched_Click);
 				}
-				item.Tag=ProcedureCodes.GetProcCode("D9986");
+				item.Tag=(ProcedureCodes.GetProcCode("D9986"),true);
 				item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Missed - Copy To Pinboard"),null,menuBreakToPin_Click);
-				item.Tag=ProcedureCodes.GetProcCode("D9986");
+				item.Tag=(ProcedureCodes.GetProcCode("D9986"),true);
 				item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Missed - Leave on Appt Book"),null,menuBreak_Click);
-				item.Tag=ProcedureCodes.GetProcCode("D9986");
+				item.Tag=(ProcedureCodes.GetProcCode("D9986"),true);
 			}
 			if(brokenApptProcs.In(BrokenApptProcedure.Cancelled,BrokenApptProcedure.Both)) {				
 				if(toolStripMenuItem.DropDownItems.Count > 0) {
@@ -2226,11 +2248,11 @@ namespace OpenPmsDental {
 				else {
 					item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Cancelled - Send to Unscheduled List"),null,menuBreakToUnsched_Click);
 				}
-				item.Tag=ProcedureCodes.GetProcCode("D9987");
+				item.Tag=(ProcedureCodes.GetProcCode("D9987"),false);
 				item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Cancelled - Copy To Pinboard"),null,menuBreakToPin_Click);
-				item.Tag=ProcedureCodes.GetProcCode("D9987");
+				item.Tag=(ProcedureCodes.GetProcCode("D9987"),false);
 				item=toolStripMenuItem.DropDownItems.Add(Lan.g(this,"Cancelled - Leave on Appt Book"),null,menuBreak_Click);
-				item.Tag=ProcedureCodes.GetProcCode("D9987");
+				item.Tag=(ProcedureCodes.GetProcCode("D9987"),false);
 			}
 			toolStripMenuItem.Click-=menuApt_Click;//if there are items in DropDownItems, clicking on "Break Appointment" should not fire menuApt_Click, just expand menu
 			if(toolStripMenuItem.DropDownItems.Count==0) {
@@ -3441,6 +3463,7 @@ namespace OpenPmsDental {
 		public void RefreshModuleDataPatient(long patNum){
 			if(_patient!=null && _patient.PatNum!=patNum) {//if patient changed
 				contrApptPanel.SelectedAptNum=-1;
+				_patient=null;//first: without an answer below nobody is left here, and not the patient before, for whom an appointment would then be made
 			}
 			if(patNum==0) {
 				_patient=null;
@@ -4732,13 +4755,18 @@ namespace OpenPmsDental {
 			);
 		}
 
+		///<summary>Whose address stands on the card: of the appointment's clinic; of the patient's when somebody took the appointment off the schedule while its menu or the preview was open.</summary>
+		private long GetClinicNumOfCard() {
+			if(contrApptPanel.SelectedAptNum<=0) {
+				return 0;
+			}
+			DataRow dataRow=contrApptPanel.GetDataRowForSelected();
+			return dataRow==null ? _patient.ClinicNum : PIn.Long(dataRow["ClinicNum"].ToString());
+		}
+
 		private void pd2_PrintApptCard(object sender,PrintPageEventArgs ev) {
 			Graphics g=ev.Graphics;
-			long apptClinicNum=0;
-			if(contrApptPanel.SelectedAptNum>0){
-				apptClinicNum=PIn.Long(contrApptPanel.GetDataRowForSelected()["ClinicNum"].ToString());
-			}		
-			Clinic clinic=Clinics.GetClinic(apptClinicNum);
+			Clinic clinic=Clinics.GetClinic(GetClinicNumOfCard());
 			//Return Address--------------------------------------------------------------------------
 			string str="";
 			string phone="";
@@ -5260,7 +5288,7 @@ namespace OpenPmsDental {
 		public const string JobsSpacer="Jobs Spacer";
 		public const string Tasks="Tasks";
 		public const string TasksSpacer="Tasks Spacer";
-		public const string DeleteWebSchedAsapBlockout="Delete Web Schedule ASAP Blockout";
+		public const string DeleteWebSchedAsapBlockout="Delete Online Scheduling ASAP Blockout";
 		public const string EditBlockout="Edit Blockout";
 		public const string CutBlockout="Cut Blockout";
 		public const string CopyBlockout="Copy Blockout";

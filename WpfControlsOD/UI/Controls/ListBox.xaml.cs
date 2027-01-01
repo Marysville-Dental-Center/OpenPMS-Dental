@@ -97,10 +97,10 @@ adjustment.ObjNum=listObj.GetSelectedKey<ObjType>(x=>x.ObjNum);
 			//The selection bar is Accent while the list has keyboard focus (section 3.2).
 			IsKeyboardFocusWithinChanged+=(sender,e)=>SetColors();
 			PreviewKeyDown+=ListBox_PreviewKeyDown;
-			Unloaded+=ListBox_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 		}
 
-		private void ListBox_Unloaded(object sender, RoutedEventArgs e) {
+		private void CleanUp() {
 			if(scrollViewer.Template!=null) {
 				ScrollBar scrollBarVertical=(ScrollBar)scrollViewer.Template.FindName("PART_VerticalScrollBar",scrollViewer);
 				if(scrollBarVertical!=null) {

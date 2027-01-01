@@ -138,7 +138,6 @@ Provider.MedicaidID	FormRpStatement	own	the API draws the statements (getStateme
 Provider.MedicaidID	MessageParserMedLab	database	the start does not go on with a laboratory's messages until the API imports them
 Provider.MedicaidID	Providers	database	the start does not go on with a laboratory's messages until the API imports them
 Provider.MedicaidID	SheetFiller	own	the API draws the statements (getStatementPdf)
-Provider.MedicaidID	X837_4010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.MedicaidID	X837_5010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.MedicaidID	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	ClaimConnect	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
@@ -153,7 +152,6 @@ Provider.SSN	UserControlSetupWizProvider	own	listProviders (Providers.GetWhole)
 Provider.SSN	X12Sender	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	X12Validate	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	X270	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
-Provider.SSN	X837_4010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	X837_5010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	XConnect	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.SSN	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)

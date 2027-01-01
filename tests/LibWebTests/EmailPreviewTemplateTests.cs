@@ -138,7 +138,7 @@ namespace LibWebTests {
 			foreach(string field in new[] { "[NameF]","[LName]","[NameFL]","[Address]","[GuarantorNameF]","[GuarantorAddress]","[FamilyList]","[ReferredFromProvInitialNameF]" }) {
 				string plain=EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null);
 				StringAssert.Contains(plain,NAME,field);
-				string xhtml=MarkupEdit.TranslateToXhtml(EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null,EmailType.Html),isPreviewOnly:false,isEmail:true,canAggregate:false);
+				string xhtml=MarkupEdit.TranslateToXhtml(EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null,EmailType.Html),canAggregate:false);
 				Assert.IsFalse(xhtml.Contains("<b>") || xhtml.Contains("<img"),field+": "+xhtml);
 				StringAssert.Contains(System.Net.WebUtility.HtmlDecode(xhtml).Replace("\u200B",""),plain,field);
 				string html=EmailPreviewControl.ReplaceTemplateFields("x "+field+" x",pat,null,null,EmailType.RawHtml);

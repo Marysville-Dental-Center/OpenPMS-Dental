@@ -131,29 +131,26 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EbillCrud.Sync(listEbillsNew,listEbillsOld);
 		}
 
-		///<summary>SP-STMT: Sync through the OpenPMS API. A new row's EbillNum is set from the API's answer.</summary>
+		///<summary>SP-STMT: Sync through the OpenPMS API, one row after the other. A new row's EbillNum is set from the API's answer. listEbillsOld then has what is saved, also when a later row is refused: the same
+		///Save again goes on from there, and adds nothing twice.</summary>
 		private static bool SyncThroughApi(List<Ebill> listEbillsNew,List<Ebill> listEbillsOld) {
 			bool isChanged=false;
 			for(int i=0;i<listEbillsNew.Count;i++) {
 				Ebill ebillNew=listEbillsNew[i];
 				Ebill ebillOld=listEbillsOld.Find(x => x.EbillNum==ebillNew.EbillNum && ebillNew.EbillNum!=0);
 				if(ebillOld==null) {
-					Api.ApiStatements.CreateEbill(ebillNew);
+					Api.ApiStatements.CreateEbill(ebillNew,out ebillOld);
+					listEbillsOld.Add(ebillOld);
+					Api.ApiStatements.UpdateEbill(ebillNew,ebillOld);//what was changed in the window since a try that got no answer; nothing otherwise
 					isChanged=true;
 					continue;
 				}
-				if(ebillNew.ClientAcctNumber!=ebillOld.ClientAcctNumber || ebillNew.PracticeAddress!=ebillOld.PracticeAddress
-					|| ebillNew.RemitAddress!=ebillOld.RemitAddress || ebillNew.ClinicNum!=ebillOld.ClinicNum)
-				{
-					Api.ApiStatements.UpdateEbill(ebillNew);
-					isChanged=true;
-				}
+				isChanged|=Api.ApiStatements.UpdateEbill(ebillNew,ebillOld);
 			}
-			for(int i=0;i<listEbillsOld.Count;i++) {
-				if(!listEbillsNew.Exists(x => x.EbillNum==listEbillsOld[i].EbillNum)) {
-					Api.ApiStatements.DeleteEbill(listEbillsOld[i].EbillNum);
-					isChanged=true;
-				}
+			foreach(Ebill ebillDeleted in listEbillsOld.FindAll(x => !listEbillsNew.Exists(y => y.EbillNum==x.EbillNum))) {
+				Api.ApiStatements.DeleteEbill(ebillDeleted.EbillNum);
+				listEbillsOld.Remove(ebillDeleted);
+				isChanged=true;
 			}
 			return isChanged;
 		}

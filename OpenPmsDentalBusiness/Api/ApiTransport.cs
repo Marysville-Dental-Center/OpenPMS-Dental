@@ -699,6 +699,12 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(OperationCanceledException ex) when(cancellationTokenSource.IsCancellationRequested) {
 				throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"did not answer within "+(int)timeout.TotalSeconds+" seconds.",false,ex) { IsTimeUp=true };
 			}
+			catch(OperationCanceledException ex) {
+				//Neither the caller's nor this call's: the connection's own limit, its TLS handshake included (ApiTls.ConnectTimeout), which .NET tells as a cancelled task. The server's computer is switched
+				//off, or the network is gone. Nothing was sent (ClaimHandOver.IsNotReached), and it isn't tried again at once, as that would only wait as long again.
+				throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"no connection was made in time.",false,
+					new HttpRequestException(HttpRequestError.ConnectionError,"No connection was made in time.",ex));
+			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
 			bool isAnswerSecret=apiCall.IsAnswerSecret || apiOperation.IsAnswerSecret;
 			using(httpResponseMessage) {
@@ -760,6 +766,9 @@ namespace OpenPmsDentalBusiness.Api {
 				out bool isRetryable);
 			if(isRetryable) {
 				return new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"is not answering. "+ex.HttpRequestError,true,ex);
+			}
+			if(reason=="dns" && apiOperation.NeedsToken) {
+				message=ApiException.GetNotAvailableText();//the name was found at the sign-in, so the network is gone; before that it may be mistyped, which the text says then
 			}
 			return new ApiConnectionFailedException(message,reason,isRetryable,ex);
 		}
@@ -942,13 +951,20 @@ namespace OpenPmsDentalBusiness.Api {
 				apiException.ConfirmReason=GetConfirmReason(problem);
 				apiException.Clients=GetTexts(problem?.Clients,20,200);
 				apiException.CompanyName=CleanText(problem?.CompanyName,200);
+				apiException.CountUsers=Math.Max(0,problem?.Count??0);
 				apiException.AccountsSentBefore=(problem?.Accounts??new List<ProblemAccountsItem>()).Where(x => x!=null && x.PatNum>0).Take(5000).ToList();//as many as one request takes
+			}
+			if(status==409 && code==SecretsAgain.CODE_NEEDED) {
+				apiException.SecretsNeeded=SecretsAgain.GetNeeded(problem);
 			}
 			if(status==409 && code==PatientsArea.PatientEditRouted.CodeFutureAppointments) {
 				apiException.FutureAppointments=(problem?.Appointments??new List<ProblemAppointmentsItem>()).Where(x => x!=null && x.AptNum>0).Take(1000).ToList();
 			}
 			if(status==409 && code==PatientsArea.PatientEditRouted.CodeChartNumberTaken) {
 				apiException.TakenBy=RecordNameText.GetApiName(problem?.References?.FirstOrDefault(x => (string?)x?.Kind=="Patient" && x!.Withheld!=true)?.Name)??"";
+			}
+			if(ImagesArea.ImagesCalls.IsOnASheet(apiException)) {
+				apiException.NameOnASheet=RecordNameText.GetApiName(problem?.References?.FirstOrDefault(x => ((string?)x?.Kind=="Document" || (string?)x?.Kind=="Mount") && x!.Withheld!=true)?.Name)??"";
 			}
 			if(status==409 && code==ImagesArea.CaptureSaves.CodeMerged) {
 				ProblemReferencesItem? itemKept=problem?.References?.FirstOrDefault(x => (string?)x?.Kind=="Patient" && x!.Num>0);
@@ -1013,7 +1029,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///(readWorkflowFrequencyCheck; docs/specs/payer-history-frequencies.md 1.3: Edit Appointment shows the problem's detail). file_in_use: a file that is open
 		///somewhere; its title only says that it was not deleted. publish_running (publishReleasePart): whose publish of a release is in the way. not_set_up (a 503 of deleteOldSecurityLogs): whoever runs the server has to prepare it once. Shown at any status.</summary>
 		internal static readonly HashSet<string> CodesWithUserDetail=new HashSet<string>(StringComparer.Ordinal) { "claim_not_made",
-			"payer_history_off","nothing_to_read","file_in_use","not_set_up","eligibility_refused","publish_running" };
+			"payer_history_off","nothing_to_read","file_in_use","not_set_up","eligibility_refused","publish_running",Workflow.JobPreviews.CodeUnavailable };
 
 		///<summary>The sends whose refusals say why, or what to do, in their detail (IsSendDetailForUser).</summary>
 		private static readonly HashSet<string> _hashSetClaimSends=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.SendClaims.OperationId,ApiOperations.ResendClaim.OperationId,
@@ -1030,6 +1046,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///attachments, how a claim that waits for its seat goes, and the program's own refusals ("This carrier is marked to not receive e-claims."), whose title is "The claim cannot be sent" for all
 		///of them. Not when the problem lists each claim's missing data: those lines are shown (ClaimsSendRouted.GetRefusalText).</summary>
 		private static bool IsSendDetailForUser(string operationId,string code,Problem? problem) {
+			if(operationId==ApiOperations.SendClearinghouseDelivery.OperationId || operationId==ApiOperations.RetryClearinghouseDelivery.OperationId) {//Claims to Send
+				return code==ApiClaims.CodeAttachmentsIncomplete;
+			}
 			return _hashSetClaimSends.Contains(operationId) && (code==ApiClaims.CodeAlreadySent || code==ApiClaims.CodeClaimReceived || code==ApiClaims.CodeClaimNotWaiting || code==ApiClaims.CodeClaimSeatHeld || code==ApiClaims.CodeAttachmentsIncomplete
 				|| (code==ApiClaims.CodeClaimsInvalid && !(problem?.Errors?.Count>0)));
 		}
@@ -1061,6 +1080,7 @@ namespace OpenPmsDentalBusiness.Api {
 				|| ApiClaims.IsLegacyDetailForUser(apiOperation.OperationId,code)
 				|| Ledger.LedgerOperations.IsDetailForUser(apiOperation.OperationId)
 				|| (code==SetupLists.SetupListCalls.CodeConfirmRequired && apiOperation==ApiOperations.SaveProgramLink)//the fingerprint that the question is about
+				|| (code==ApiInUseException.CODE_IN_USE && apiOperation==ApiOperations.DeletePatFieldDef)//which items of its pick list patients have
 				|| ProgramLinks.PostcardCalls.IsDetailForUser(apiOperation.OperationId,code)
 				|| SecurityArea.SecurityOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}

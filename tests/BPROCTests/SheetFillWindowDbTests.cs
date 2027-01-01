@@ -13,6 +13,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using UnitTestsCore;
 
 namespace BPROCTests {
@@ -147,6 +149,44 @@ namespace BPROCTests {
 			Assert.AreEqual("Consent, renamed",Sheets.GetOne(sheet.SheetNum).Description,"It was saved.");
 			Assert.AreEqual(stored,Stored(sheet.SheetNum));
 			Assert.IsTrue(IsSignatureValid(sheet.SheetNum));
+		}
+
+		///<summary>The opening goes on without a picture that is not given: a signed sheet is locked, with both its boxes. At the kiosk the form doesn't open: a patient never signs what is not shown.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void APictureThatIsNotRead_LeavesASignedSheetLocked_AndClosesItAtTheKiosk(bool isInTerminal) {
+			Sheet sheet=NewSheet(isSigned:true);
+			SheetField sheetFieldImage=sheet.SheetFields.Single(x => x.FieldType==SheetFieldType.PatImage);
+			sheetFieldImage.FieldValue="12";
+			SheetFields.Update(sheetFieldImage);
+			string stored=Stored(sheet.SheetNum);
+			List<string> listTold=new List<string>();
+			Func<ApiArea,bool>? funcIsReadRouted=ApiRouting.FuncIsReadRoutedOverride;
+			WindowRig.Run(() => {
+				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=Sheets.GetSheet(sheet.SheetNum),IsInTerminal=isInTerminal };
+				Assert.AreNotEqual(IntPtr.Zero,formSheetFillEdit.Handle);
+				SetupListsL.ActionShowOverride=listTold.Add;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images;
+				ApiRows.FuncGetSessionOverride=() => throw new ApiException("getDocument",503,"store_unavailable","","Not given.");
+				try {
+					WindowRig.Call(formSheetFillEdit,"FormSheetFillEdit_Load");
+				}
+				finally {
+					ApiRows.FuncGetSessionOverride=null;
+					ApiRouting.FuncIsReadRoutedOverride=funcIsReadRouted;
+					SetupListsL.ActionShowOverride=null;
+				}
+				if(isInTerminal) {
+					Assert.AreEqual(DialogResult.Cancel,formSheetFillEdit.DialogResult);
+					return;
+				}
+				Assert.AreEqual(DialogResult.None,formSheetFillEdit.DialogResult);
+				Assert.IsFalse(PanelMain(formSheetFillEdit).Enabled,"Locked.");
+				Assert.AreEqual(2,WindowRig.Get<List<SignatureBoxWrapper>>(formSheetFillEdit,"_listSignatureBoxWrappers").Count);
+			});
+			Assert.AreEqual(isInTerminal ? "This form can't be shown right now. Please tell the front desk." : "A picture of this form could not be read.",string.Join(" | ",listTold));
+			Assert.AreEqual(stored,Stored(sheet.SheetNum));
 		}
 
 		///<summary>Bug 18.</summary>

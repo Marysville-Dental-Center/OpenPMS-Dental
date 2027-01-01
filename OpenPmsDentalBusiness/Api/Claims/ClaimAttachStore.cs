@@ -1,5 +1,5 @@
 // READS-RD6 (docs/port-notes/READS-RD6.md, section 19): the files of a claim's attachments through the OpenPMS API: uploadClaimAttach gives it a file and answers with the name under which the claim keeps it,
-// getClaimAttachFile answers with the file. The program opens no path of the server for them. Off in this build, where the attachments folder is used.
+// getClaimAttachFile answers with the file. The program opens no path of the server for them. With the area off, the attachments folder is used.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

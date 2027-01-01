@@ -446,8 +446,7 @@ Jordan is the only one allowed to edit this file.
 
 		///<summary>Gets the index at the specified point. Returns -1 if no index can be selected at that point. Pass in the y pos relative to this control. It can fall outside the control when dragging.</summary>
 		private int IndexFromPoint(Point point){
-			double offset=scrollViewer.VerticalOffset;//example 12 if scrolled down one line
-			Point pointRelativeToStack=new Point(point.X,point.Y+offset);//example, yRelativeToThis=5, so yRelativeToStack=17.
+			Point pointRelativeToStack=((UIElement)Content).TranslatePoint(point,stackPanel);//by the scroll bar, and by the 1 px border: without it the last pixel of the last row was no row
 			for(int i=0;i<stackPanel.Children.Count;i++){
 				Border border=(Border)stackPanel.Children[i];
 				Point pointRelativeToChild=stackPanel.TranslatePoint(pointRelativeToStack,border);

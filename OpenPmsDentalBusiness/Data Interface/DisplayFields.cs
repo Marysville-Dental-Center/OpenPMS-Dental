@@ -365,8 +365,7 @@ namespace OpenPmsDentalBusiness {
 				#endregion ProcedureGroupNote
 				#region TreatmentPlanModule
 				case DisplayFieldCategory.TreatmentPlanModule:
-					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first. Shown only when this computer
-					//has an OpenPMS API address; never printed.
+					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first; never printed.
 					listDisplayFields.Add(new DisplayField(InternalNames.TreatmentPlanModule.Predet,92,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Done",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Priority",50,displayFieldCategory));
@@ -850,8 +849,7 @@ namespace OpenPmsDentalBusiness {
 				#endregion ProcedureGroupNote
 				#region TreatmentPlanModule
 				case DisplayFieldCategory.TreatmentPlanModule:
-					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first. Shown only when this computer
-					//has an OpenPMS API address; never printed.
+					//PREDET-2 (docs/specs/predetermination-decision.md, section 2): the provider's predetermination decisions, first; never printed.
 					listDisplayFields.Add(new DisplayField(InternalNames.TreatmentPlanModule.Predet,92,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Done",50,displayFieldCategory));
 					listDisplayFields.Add(new DisplayField("Priority",50,displayFieldCategory));

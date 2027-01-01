@@ -1,5 +1,5 @@
 // The path of a file a record names: a document's, an EOB's, an amendment's, their thumbnails', the attachments of e-mails and claims, the images of sheets,
-// claim forms, the wiki and e-mails, letter templates, and the folder a patient's row names. Every read, export, copy, move and delete of these files gets
+// claim forms and e-mails, letter templates, and the folder a patient's row names. Every read, export, copy, move and delete of these files gets
 // its path here, for a folder and for cloud storage alike, so the stored name is checked before the file is used (docs/port-notes/IMG-NAMES.md). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -148,10 +148,9 @@ namespace OpenPmsDentalBusiness {
 			return path==null ? null : TryGetImagePathBelow(SheetUtil.GetClinicImagePath(fieldName),fieldName,"An image field of a sheet");
 		}
 
-		///<summary>An image of the wiki by the name in the page's text, or of an e-mail by the one in its body.</summary>
-		public static string? TryGetMarkupImagePath(string? imageName,bool isEmail) {
-			return isEmail ? TryGetImagePathBelow(ImageStore.GetEmailImagePath(),imageName,"An image of an e-mail")
-				: TryGetImagePathBelow(WikiPages.GetWikiPath(),imageName,"An image of a wiki page");
+		///<summary>An image of an e-mail by the name in its body.</summary>
+		public static string? TryGetMarkupImagePath(string? imageName) {
+			return TryGetImagePathBelow(ImageStore.GetEmailImagePath(),imageName,"An image of an e-mail");
 		}
 
 		public static string? TryGetLetterTemplatePath(LetterMerge letterMerge) {

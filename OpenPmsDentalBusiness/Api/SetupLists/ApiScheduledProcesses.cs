@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				FrequencyToRun=scheduledProcess.FrequencyToRun.ToString(),
 				TimeToRun=PracticeClock.ToApi(scheduledProcess.TimeToRun),
 			};
-			ApiScheduledProcess apiScheduledProcess=Send<ApiScheduledProcess>(new ApiCall(ApiOperations.CreateScheduledProcess) { Body=scheduledProcessCreate }).Value!;
+			ApiScheduledProcess apiScheduledProcess=Send<ApiScheduledProcess>(new ApiCall(ApiOperations.CreateScheduledProcess) { Body=scheduledProcessCreate },scheduledProcess).Value!;
 			scheduledProcess.ScheduledProcessNum=apiScheduledProcess.ScheduledProcessNum??0;
 			return scheduledProcess.ScheduledProcessNum;
 		}
@@ -97,9 +97,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				TimeToRun=PracticeClock.FromApi(apiScheduledProcess.TimeToRun) };
 		}
 
-		private static ApiResponse<T> Send<T>(ApiCall apiCall) where T:class {
+		private static ApiResponse<T> Send<T>(ApiCall apiCall,DbScheduledProcess? scheduledProcessNew=null) where T:class {
 			try {
-				return SetupListsApi.GetSession().Send<T>(apiCall);
+				return scheduledProcessNew==null ? SetupListsApi.GetSession().Send<T>(apiCall) : Rows.KeptCreates.Send<T>(SetupListsApi.GetSession(),scheduledProcessNew,apiCall);
 			}
 			catch(ApiException ex) when(ex.Code=="duplicate" || ex.FieldErrors.Any(x => x.Code=="duplicate")) {
 				throw new ApiException(ex.OperationId,ex.Status,ex.Code,ex.RequestId,TEXT_DUPLICATE,null,ex);

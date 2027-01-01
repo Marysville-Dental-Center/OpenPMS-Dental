@@ -177,8 +177,48 @@ namespace OpenPmsDental{
 			return dateTime;
 		}
 
+		///<summary>Without this, a mistyped date showed every appointment before or after the other one, and the messages went to all of them.</summary>
+		private bool AreDatesValid() {
+			if(textDateFrom.IsValid() && textDateTo.IsValid()) {
+				return true;
+			}
+			MsgBox.Show(this,"Please enter a valid date.");
+			return false;
+		}
+
+		///<summary>FillMain was refused: the list on the screen is not the one of the dates in the boxes, or lacks what was just sent or set.</summary>
+		private bool _isRefreshDue;
+		///<summary>The list on the screen begins with the practice's first appointment.</summary>
+		private bool _isWithoutFirstDate;
+
+		///<summary>For E-mail, Text and Postcards, which go to the whole list when nobody is selected: a confirmation of every earlier appointment is never meant. Those who are selected are meant, whatever the dates. Says
+		///what to do.</summary>
+		private bool IsListToSend() {
+			if(!AreDatesValid()) {
+				return false;
+			}
+			if(gridMain.SelectedIndices.Length>0) {
+				return true;
+			}
+			if(PIn.Date(textDateFrom.Text).Year<1880) {
+				MsgBox.Show(this,"Please enter a first date.");
+				return false;
+			}
+			if(_isRefreshDue || _isWithoutFirstDate) {//the date was corrected, and the list is still the one of before
+				MsgBox.Show(this,"Please press Refresh first.");
+				return false;
+			}
+			return true;
+		}
+
 		private void FillMain(){
+			if(!AreDatesValid()) {
+				_isRefreshDue=true;
+				return;//the list that is there stays
+			}
+			_isRefreshDue=false;
 			DateTime dateFrom=PIn.Date(textDateFrom.Text);
+			_isWithoutFirstDate=dateFrom.Year<1880;
 			DateTime dateTo=PIn.Date(textDateTo.Text);
 			long provNum=0;
 			if(comboProv.SelectedIndex!=0) {
@@ -527,7 +567,7 @@ namespace OpenPmsDental{
 
 		///<summary>Changes made to printing confirmation postcards need to be made in FormRecallList.butPostcards_Click() as well.</summary>
 		private void butPostcards_Click(object sender,System.EventArgs e) {
-			if(_apiList?.SayIfLoading()==true) {
+			if(_apiList?.SayIfLoading()==true || !IsListToSend()) {
 				return;
 			}
 			if(_tableAppointments.Rows.Count==0) {
@@ -559,18 +599,18 @@ namespace OpenPmsDental{
 			_patientsPrinted=0;
 			PaperSize paperSize;
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Default;
-			if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==1) {
+			if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==1) {
 				paperSize=new PaperSize("Postcard",500,700);
 				printoutOrientation=PrintoutOrientation.Landscape;
 			}
-			else if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==3) {
+			else if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==3) {
 				paperSize=new PaperSize("Postcard",850,1100);
 			}
 			else {//4
 				paperSize=new PaperSize("Postcard",850,1100);
 				printoutOrientation=PrintoutOrientation.Landscape;
 			}
-			int totalPages=((int)Math.Ceiling((double)_tableAddresses.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet)));
+			int totalPages=((int)Math.Ceiling((double)_tableAddresses.Rows.Count/(double)PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)));
 			Margins margins = new Margins(0,0,0,0);
 			bool isDialogOk=PrinterL.TryPreview(pdCards_PrintPage,
 				PrintedItem.Of(PrintedKind.ConfirmationPostcards),
@@ -654,7 +694,7 @@ namespace OpenPmsDental{
 
 		///<summary>raised for each page to be printed.</summary>
 		private void pdCards_PrintPage(object sender, PrintPageEventArgs ev){
-			int totalPages=(int)Math.Ceiling((double)_tableAddresses.Rows.Count/(double)PrefC.GetLong(PrefName.RecallPostcardsPerSheet));
+			int totalPages=(int)Math.Ceiling((double)_tableAddresses.Rows.Count/(double)PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet));
 			Graphics g=ev.Graphics;
 			int yAdjust=(int)(PrefC.GetDouble(PrefName.RecallAdjustDown)*100);
 			int xAdjust=(int)(PrefC.GetDouble(PrefName.RecallAdjustRight)*100);
@@ -746,11 +786,11 @@ namespace OpenPmsDental{
 						+_tableAddresses.Rows[_patientsPrinted]["Zip"].ToString()+"\r\n";
 				using Font fontAddress=new Font(FontFamily.GenericSansSerif,11);
 				g.DrawString(postcardMessage,fontAddress,Brushes.Black,xPos+320,yPos+240);
-				if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==1){
+				if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==1){
 					//Setting it to this value will cause it to break out of the while loop.
 					yPos=ev.PageBounds.Height-bottomPageMargin;
 				}
-				else if(PrefC.GetLong(PrefName.RecallPostcardsPerSheet)==3){
+				else if(PostcardSheets.GetPerSheet(PrefName.RecallPostcardsPerSheet)==3){
 					yPos+=366;
 				}
 				else{//4
@@ -774,6 +814,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butRefresh_Click(object sender, System.EventArgs e) {
+			if(!AreDatesValid()) {
+				return;
+			}
 			_apiList?.Forget();
 			FillMain();
 		}
@@ -849,7 +892,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)){
 				return;
 			}
-			if(_apiList?.SayIfLoading()==true) {
+			if(_apiList?.SayIfLoading()==true || !IsListToSend()) {
 				return;
 			}
 			if(gridMain.ListGridRows.Count==0) {
@@ -1079,7 +1122,7 @@ namespace OpenPmsDental{
 			long patNum;
 			string wirelessPhone;
 			YN YNtxtMsgOk;
-			if(_apiList?.SayIfLoading()==true) {
+			if(_apiList?.SayIfLoading()==true || !IsListToSend()) {
 				return;
 			}
 			if(gridMain.ListGridRows.Count==0) {
@@ -1254,7 +1297,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
-			if(_apiList?.SayIfLoading()==true) {
+			if(!AreDatesValid() || _apiList?.SayIfLoading()==true) {
 				return;
 			}
 			_pagesPrinted=0;

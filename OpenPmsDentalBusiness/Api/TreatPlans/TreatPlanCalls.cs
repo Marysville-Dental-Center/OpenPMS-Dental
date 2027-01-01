@@ -62,18 +62,26 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 		///again does nothing twice. treatPlanNum: the plan in the path, 0 for none. funcReadETag: reads the ETag of what is saved, and throws when someone else
 		///changed it since; called unless the same save is sent again. isCreating: a new record: the key of a try without an answer goes with it, also when it was
 		///changed since. actionComplete: puts into the body what is made anew each time (a PDF), so that it does not make the same save another one. apiSigner, apiSigner2: who signs, when it
-		///is not the signed-in user.</summary>
+		///is not the signed-in user.
+		///<para>apiKeptEntry, funcAskAgain: for something new that a click makes: staff are asked whether it is the same one as an earlier click that got no answer (EnteredAgain). When it is, that one is sent again word
+		///for word, and the question says when the content is another one now. funcIsThere: whether what it stored is there still.</para></summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject body,long treatPlanNum=0,Func<string>? funcReadETag=null,bool isCreating=false,
-			Action<JsonObject>? actionComplete=null,TimeSpan? timeout=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null) where T:class
+			Action<JsonObject>? actionComplete=null,TimeSpan? timeout=null,ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,ApiKeptEntry? apiKeptEntry=null,
+			Func<ApiQuestion,string?>? funcAskAgain=null,Func<T,bool>? funcIsThere=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			string signature=apiOperation.OperationId+" "+ProcedureCalls.ToText(treatPlanNum)+" "+body.ToJsonString()
 				+(apiSigner==null && apiSigner2==null ? "" : " "+ProcedureCalls.ToText(apiSigner?.UserNum??0)+" "+ProcedureCalls.ToText(apiSigner2?.UserNum??0));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
-			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
+			bool isOfEarlierClick=false;
+			if(apiKeptSave==null && apiKeptEntry!=null && funcAskAgain!=null) {
+				apiKeptSave=Ledger.EnteredAgain.Ask(apiSession,saved,apiKeptEntry,funcAskAgain,signature);
+				isOfEarlierClick=apiKeptSave!=null;
+			}
+			if(apiKeptSave==null || (apiKeptSave.Signature!=signature && !isOfEarlierClick)) {
 				string eTag=funcReadETag?.Invoke()??"";
 				actionComplete?.Invoke(body);
-				apiKeptSave=new ApiKeptSave(signature,eTag,body,isCreating ? apiKeptSave?.IdempotencyKey : null);
+				apiKeptSave=new ApiKeptSave(signature,eTag,body,isCreating ? apiKeptSave?.IdempotencyKey : null,entry:apiKeptEntry);
 			}
 			ApiCall apiCall=new ApiCall(apiOperation) { PathValues=treatPlanNum==0 ? null : SetupListCalls.Path("TreatPlanNum",treatPlanNum),Body=apiKeptSave.Body };
 			if(apiKeptSave.ETag!="") {
@@ -84,13 +92,37 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			ApiSigner.Put(apiCall,apiSigner,apiSigner2);
 			try {
-				ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+				ApiResponse<T> apiResponse;
+				try {
+					apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+				}
+				catch(ApiException ex) {
+					KeptCreates.NoteEntered(apiSession,apiKeptSave,ex);
+					throw;
+				}
+				if(isOfEarlierClick && funcIsThere!=null) {//the API answers its key as it did the first time, also when it was deleted since
+					try {
+						Ledger.MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value!));
+					}
+					catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeDeletedSince) {//the same click again is a new one
+						apiSession.KeptSaves.Forget(saved);
+						KeptCreates.NoteEntered(apiSession,apiKeptSave,null);
+						throw;
+					}
+				}
 				apiSession.KeptSaves.Forget(saved);
+				KeptCreates.NoteEntered(apiSession,apiKeptSave,null);
 				return apiResponse;
 			}
 			catch(ApiPreconditionFailedException ex) {//changed between the read and the save
 				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,What);
 			}
+		}
+
+		///<summary>Whether a save of this object got no answer: it may have been done. Opens no session and never throws.</summary>
+		public static bool IsUnanswered(object saved) {
+			ApiKeptSaves? apiKeptSaves=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().KeptSaves : ApiConnection.GetKeptSaves();
+			return apiKeptSaves?.IsUnanswered(saved)==true;
 		}
 		#endregion Calls
 

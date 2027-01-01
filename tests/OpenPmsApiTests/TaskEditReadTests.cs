@@ -8,7 +8,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Windows.Forms;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
@@ -110,6 +112,9 @@ namespace OpenPmsApi.Tests {
 				formTaskEdit.ShowInTaskbar=false;
 				formTaskEdit.Opacity=0;
 				formTaskEdit.Show(form);
+				for(int i=0;i<100 && CountAsked==0;i++) {//a busy computer sends the first question late, and nothing asked yet looks like settled
+					await Task.Delay(100);
+				}
 				await SettleAsync();
 				try {
 					await func(formTaskEdit);
@@ -168,7 +173,7 @@ namespace OpenPmsApi.Tests {
 					}
 				};
 				formTaskEdit.Show(form);
-				Assert.IsTrue(Get<Control>(formTaskEdit,"butRefresh").Enabled && Get<Control>(formTaskEdit,"labelTaskChanged").Enabled,"What says that the task could not be read, and Refresh, stay usable.");
+				Assert.IsTrue(Get<Control>(formTaskEdit,"butRefresh").Enabled && Get<Control>(formTaskEdit,"_screenNoticePanel").Enabled,"What says that the task could not be read, and Refresh, stay usable.");
 				Assert.IsFalse(Get<Control>(formTaskEdit,"butSave").Enabled);
 				await SettleAsync();
 				try {
@@ -178,6 +183,46 @@ namespace OpenPmsApi.Tests {
 					Assert.IsTrue(Get<Control>(formTaskEdit,"butSave").Enabled);
 				}
 				finally {
+					typeof(FormTaskEdit).GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
+					formTaskEdit.Dispose();
+				}
+			});
+		}
+
+		///<summary>Until the task was there the window showed its boxes, one of them with the designer's "line 1, line 2", and took no click without a word.</summary>
+		[TestMethod]
+		public void Opening_IsCovered_AndSaysThatItIsLoadingWhenItTakesLonger() {
+			Serve("Call","First");
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+			Func<RecordedRequest,FakeRawAnswer?> funcRaw=_kit.Server.FuncRaw!;
+			_kit.Server.FuncRaw=x => {
+				manualResetEventSlim.Wait(TimeSpan.FromSeconds(30));
+				return funcRaw(x);
+			};
+			ApiSendAsyncTests.RunInWindow(async form => {
+				FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(TASK)!;
+				formTaskEdit.ShowInTaskbar=false;
+				formTaskEdit.Opacity=0;
+				Assert.AreEqual("",GetText(formTaskEdit,"textObjectDesc"),"No text of the designer's.");
+				try {
+					formTaskEdit.Show(form);
+					ScreenNoticePanel screenNoticePanel=Get<ScreenNoticePanel>(formTaskEdit,"_screenNoticePanel");
+					Assert.AreEqual("True, Loading, ",screenNoticePanel.Visible+", "+screenNoticePanel.Kind+", "+screenNoticePanel.Text,"Empty at first: an answer in the usual time shows no text.");
+					Assert.AreEqual(formTaskEdit.PanelClient.ClientRectangle,screenNoticePanel.Bounds);
+					Assert.AreEqual(0,formTaskEdit.PanelClient.Controls.GetChildIndex(screenNoticePanel),"Above everything.");
+					for(int i=0;i<200 && screenNoticePanel.Text=="";i++) {
+						await Task.Delay(50);
+					}
+					Assert.AreEqual("Loading, Loading...",screenNoticePanel.Kind+", "+screenNoticePanel.Text);
+					manualResetEventSlim.Set();
+					for(int i=0;i<200 && screenNoticePanel.Visible;i++) {
+						await Task.Delay(50);
+					}
+					Assert.IsFalse(screenNoticePanel.Visible);
+					Assert.AreEqual("Call",GetText(formTaskEdit,"textDescript"));
+				}
+				finally {
+					manualResetEventSlim.Set();
 					typeof(FormTaskEdit).GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
 					formTaskEdit.Dispose();
 				}
@@ -238,15 +283,62 @@ namespace OpenPmsApi.Tests {
 				await Task.Delay(400);
 				Assert.IsTrue(Get<Control>(formTaskEdit,"butRefresh").Visible);
 				Assert.IsFalse(Get<Control>(formTaskEdit,"butSave").Enabled);
-				string text=GetText(formTaskEdit,"labelTaskChanged");
-				Assert.AreEqual("The task could not be read",text);
+				ScreenNoticePanel screenNoticePanel=Get<ScreenNoticePanel>(formTaskEdit,"_screenNoticePanel");
+				Assert.AreEqual("The task cannot be shown now.\r\nNo.\r\n\r\nOpen PMS keeps trying. The task shows here as soon as there is an answer.",screenNoticePanel.Text);
+				Control butRefresh=Get<Control>(formTaskEdit,"butRefresh");
+				Assert.IsTrue(screenNoticePanel.Visible && butRefresh.Enabled && butRefresh.Parent!.Controls.GetChildIndex(butRefresh)<butRefresh.Parent.Controls.GetChildIndex(screenNoticePanel),"Refresh is above the cover.");
+				Assert.IsFalse(Get<Control>(formTaskEdit,"labelTaskChanged").Visible);
 				_status=200;
 				Call(formTaskEdit,"butRefresh_Click",null,EventArgs.Empty);
 				await Task.Delay(1500);
 				await SettleAsync();
 				Assert.AreEqual("Synthetic",GetText(formTaskEdit,"textDescript"));
 				Assert.IsTrue(Get<Control>(formTaskEdit,"butSave").Enabled);
-				Assert.AreNotEqual(text,GetText(formTaskEdit,"labelTaskChanged"));
+				Assert.IsFalse(screenNoticePanel.Visible || butRefresh.Visible);
+				StringAssert.StartsWith(GetText(formTaskEdit,"labelTaskChanged"),"The task has been changed");
+			});
+		}
+
+		///<summary>A fault while the boxes are filled: the cover said "Loading..." for good, and the half filled boxes under it could be saved by keyboard.</summary>
+		[TestMethod]
+		public void FillingThatFails_IsSaid_AndNothingHalfFilledIsSaved() {
+			Serve("Call","First");
+			ApiSendAsyncTests.RunInWindow(async form => {
+				FormTaskEdit formTaskEdit=FormTaskEdit.CreateFor(TASK)!;
+				formTaskEdit.ShowInTaskbar=false;
+				formTaskEdit.Opacity=0;
+				int countThrown=0;
+				Control butSave=Get<Control>(formTaskEdit,"butSave");
+				butSave.EnabledChanged+=(sender,e) => {//as Save can be pressed again. Not in a text's change: Windows raises that, and WinForms shows an exception out of it by itself, where it is
+					if(butSave.Enabled) {
+						countThrown++;
+						throw new InvalidCastException("Synthetic");
+					}
+				};
+				try {
+					formTaskEdit.Show(form);
+					ScreenNoticePanel screenNoticePanel=Get<ScreenNoticePanel>(formTaskEdit,"_screenNoticePanel");
+					for(int i=0;i<200 && screenNoticePanel.Kind!=ScreenLoadNoticeKind.Failed;i++) {
+						await Task.Delay(50);
+					}
+					void AssertSaid() {
+						Assert.AreEqual("The task cannot be shown now.\r\n\r\nClose this window and open it again.",screenNoticePanel.Text);
+						Assert.IsTrue(screenNoticePanel.Visible);
+						Assert.IsFalse(butSave.Enabled || Get<Control>(formTaskEdit,"butRefresh").Visible);
+					}
+					AssertSaid();
+					Happens(formTaskEdit,"task.updated");
+					await SettleAsync();
+					AssertSaid();//it is not filled a second time
+					formTaskEdit.Close();
+					await SettleAsync();
+					Assert.AreEqual("",string.Join(", ",TakeAsked().Where(x => !x.StartsWith("GET ",StringComparison.Ordinal))),"Nothing is stored.");
+					Assert.AreEqual(1,countThrown);
+				}
+				finally {
+					typeof(FormTaskEdit).GetField("_isAbort",FLAGS)!.SetValue(formTaskEdit,true);
+					formTaskEdit.Dispose();
+				}
 			});
 		}
 

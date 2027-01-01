@@ -82,14 +82,14 @@ namespace OpenPmsDentalBusiness {
 			return Crud.InsFilingCodeSubtypeCrud.Insert(insFilingCodeSubtype);
 		}
 
-		///<summary></summary>
-		public static void Update(InsFilingCodeSubtype insFilingCodeSubtype) {
+		///<summary>insFilingCodeSubtypeOld: as the window read it. Through the OpenPMS API only what differs from it is saved, and ApiFieldsChangedException when somebody else changed the same since.</summary>
+		public static void Update(InsFilingCodeSubtype insFilingCodeSubtype,InsFilingCodeSubtype insFilingCodeSubtypeOld) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeSubtype);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),insFilingCodeSubtype,insFilingCodeSubtypeOld);
 				return;
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.Rows<InsFilingCodeSubtype>().Update(insFilingCodeSubtype);
+				Api.Rows.ChangedFields.SaveRow(insFilingCodeSubtype,insFilingCodeSubtypeOld,"subtype");
 				return;
 			}
 			Crud.InsFilingCodeSubtypeCrud.Update(insFilingCodeSubtype);

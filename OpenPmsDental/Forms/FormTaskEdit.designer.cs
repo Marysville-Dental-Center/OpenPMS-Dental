@@ -645,7 +645,6 @@ namespace OpenPmsDental {
 			this.textObjectDesc.ReadOnly = true;
 			this.textObjectDesc.Size = new System.Drawing.Size(302, 34);
 			this.textObjectDesc.TabIndex = 0;
-			this.textObjectDesc.Text = "line 1\r\nline 2";
 			// 
 			// labelObjectDesc
 			// 

@@ -1,7 +1,9 @@
 # Users, permissions, providers, clinics and the security log onto the OpenPMS API (M-K): inventory and design
 
-Status (2026-12-25): inventory and design. Served today: [5.1](#51-served-used-as-they-are). The whole area but the Central Manager's push is specified (`07fadf5`) and routed in the program, switched off
-([7.6](#76-as-built-the-first-half), [7.7](#77-as-built-the-second-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too. The service has yet to serve it.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0. Inventory and design (2026-12-25). Served then: [5.1](#51-served-used-as-they-are). The whole area but the Central Manager's push is specified (`07fadf5`) and routed in the program
+([7.6](#76-as-built-the-first-half), [7.7](#77-as-built-the-second-half), [port note](../port-notes/MA-ROUTE-SECURITY.md)); the preferences and the merge of providers are routed too.
 Read against the program at `894ce6a36`, the specification at `ddf94331e` and the service at `3fd7900fc`. It details track M-K of the [migration plan](api-migration.md). Three parts of the track have documents of their
 own: the two tables of grants ([fork-rows.md](fork-rows.md)), the preferences ([api-preferences.md](api-preferences.md)) and the program's own settings (`forksetting`, [setup lists, part 2](api-setup-lists-2.md), 3.14).
 
@@ -424,7 +426,7 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 
 1. *Before the release:* two administrators have each logged on with their own password or Windows account; at least one has a password of the program, for a day on which the directory does not answer. Database
    Maintenance names no user without a password and none restricted to clinics without a clinic. Whoever administers the database server knows
-   [the statement that gives an administrator a password](../admin/installing.md#users-and-passwords).
+   [the statement that gives an administrator a password](../admin/installing.md#users-and-windows-accounts).
 2. *The API first:* the service lists the feature `SecurityArea` by its version, as it does the other areas'. The rights its database account needs for these tables come with the same install, before the service starts. With
    an older service the program says so at a save, and signing in goes on as before.
 3. *The switch changes no row.* The tables, the grants and the stored form of a password stay as they are; only who writes them changes. Whoever could sign in and had a right has it after the update.
@@ -435,8 +437,7 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 ([api-reads.md](api-reads.md#11-order-and-packages)). The service of the version before goes back with it: the new
 one does its work only on a database that has the step. If only the API fails, going back is not needed: everyone still signs in and works in what does not need it.
 
-**The way back in**, when no administrator can log on, is the statement in the installing guide, run on the database server by whoever administers it; the user must then change the password. It works without the API and
-without the program. Beside it there will be **`restore-admin <UserName>`**, a command of the API's program on its server and never an operation of the API (owner, 2026-12-24): a new start password, shown in that terminal only and in no
+**The way back in**, when no administrator can log on, was a statement in the installing guide, run on the database server by whoever administers it; it went with the release that keeps no passwords. In its place there is **`restore-admin <UserName>`**, a command of the API's program on its server and never an operation of the API (owner, 2026-12-24): a new start password, shown in that terminal only and in no
 log, which must be changed at the first sign-in, and Security Admin if nobody has it. Once everybody signs in with a Windows account, it links such an account instead ([8.5](api-reads.md#85-the-first-sign-in-and-the-day-of-the-change)). It writes under the lock `security`, with a line in the Audit Trail. At start the program says
 `There are no users with the SecurityAdmin permission.  Call support.` and closes; the guide's section gets that case too.
 

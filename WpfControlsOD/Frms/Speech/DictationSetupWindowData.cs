@@ -64,13 +64,10 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The OpenPMS API of this computer, the signed-in user, the practice's records and this computer's settings; null without an API
-		///address. The caller adds the microphones, the recorder and the buttons.</summary>
-		public static DictationSetupWindowData? ForThisComputer() {
-			ApiSettingsWindowData? apiSettingsWindowData=ApiSettingsWindowData.ForThisComputer();
-			if(apiSettingsWindowData==null) {
-				return null;
-			}
+		///<summary>The OpenPMS API of this computer, the signed-in user, the practice's records and this computer's settings.
+		///The caller adds the microphones, the recorder and the buttons.</summary>
+		public static DictationSetupWindowData ForThisComputer() {
+			ApiSettingsWindowData apiSettingsWindowData=ApiSettingsWindowData.ForThisComputer();
 			long userNum=Security.CurUser?.UserNum??0;
 			long generationSignIn=ApiConnection.GetGenerationSignIn();//a save still on its way at a log off is never made as the next user
 			DictationSetupWindowData dictationSetupWindowData=new DictationSetupWindowData();

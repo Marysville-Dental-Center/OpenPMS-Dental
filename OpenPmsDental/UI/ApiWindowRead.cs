@@ -50,7 +50,7 @@ namespace OpenPmsDental.UI {
 			}
 			listControlsCovered.ForEach(x => x.Enabled=true);
 			screenNoticePanel.SetNotice(ScreenLoadNoticeKind.None,"");
-			actionFill(data);
+			OpeningWindow.Fill(form,() => actionFill(data),() => listControlsCovered.ForEach(x => x.Enabled=false));
 		}
 
 		private static void Invoke(Form form,Action action) {

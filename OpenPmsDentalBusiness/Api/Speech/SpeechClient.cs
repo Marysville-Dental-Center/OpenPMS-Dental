@@ -226,7 +226,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 		///<summary>Records what the patient answered to the text of this version, under the signed-in user. 409 CodeConsentTextChanged: the text was changed
 		///since, so nothing is recorded and the new one is shown.</summary>
 		public SpeechConsent RecordConsent(long patNum,bool isAgreed,int consentTextVersion) {
-			return _funcSession().Send<SpeechConsent>(new ApiCall(ApiOperations.RecordSpeechConsent) {
+			return Rows.KeptCreates.Send<SpeechConsent>(_funcSession(),new object(),new ApiCall(ApiOperations.RecordSpeechConsent) {
 				Body=new SpeechConsentCreate { PatNum=patNum,Agreed=isAgreed,ConsentTextVersion=consentTextVersion } }).Value!;
 		}
 		#endregion A patient's answers on recording a visit

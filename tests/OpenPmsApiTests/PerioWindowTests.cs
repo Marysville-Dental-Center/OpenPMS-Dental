@@ -319,6 +319,27 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A colleague has marked a tooth in the same exam, and nothing told this window yet: Skip Teeth here leaves theirs, and shows it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ATooth_ThatAColleagueMarkedAsSkipped_StaysSo() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				JsonObject jsonObjectExam=rig.Practice!.GetExam(_perioExamNumNew);
+				rig.Kit.Lists.Serve(ApiOperations.SetPerioExamSkippedTeeth,call => {
+					rig.Practice.Change();
+					jsonObjectExam["SkippedTeeth"]=call.Body["ToothNums"]!.DeepClone();
+					return jsonObjectExam.DeepClone();
+				},_ => null!);
+				CollectionAssert.AreEquivalent(new[] { 1,16 },rig.Grid.GetSkippedTeeth());
+				jsonObjectExam["SkippedTeeth"]=new JsonArray(1,16,30);
+				WindowRig.Get<System.Collections.ArrayList>(rig.Grid,"selectedTeeth").Add(5);
+				rig.Grid.ToggleSkip(_perioExamNumNew);
+				Assert.AreEqual("[1,5,16,30]",JsonNode.Parse(rig.Kit.Server.GetRequests().Last(x => x.Method=="PUT").Body)!["ToothNums"]!.ToJsonString());
+				CollectionAssert.AreEquivalent(new[] { 1,5,16,30 },rig.Grid.GetSkippedTeeth());
+			});
+		}
+
 		///<summary>Without what is worked out only when an exam is chosen, both ways: the counts, and where on the tooth a cell is.</summary>
 		private static string WithoutCounts(string text) => string.Join("\n",text.Split('\n').Where(x => !new[] { "textCount","IsFacial","ProbingPosition","ToothNum" }.Any(y => x.StartsWith(y,StringComparison.Ordinal))));
 
@@ -567,7 +588,10 @@ namespace OpenPmsApi.Tests {
 		///<summary>TYPED-TEXT: the program logs off by itself: no message stands on the screen, the window closes, and the user reads the text at the next sign-in.</summary>
 		[TestMethod]
 		[Timeout(180000)]
-		public void AtAForcedLogOff_TheWindowClosesWithoutAQuestion_AndTheNoteWaitsForItsUser() {
+		[DataRow("refused")]
+		[DataRow("lost")]
+		public void AtAForcedLogOff_TheWindowClosesWithoutAQuestion_AndTheNoteWaitsForItsUser(string answer) {
+			int countSaves=0;
 			List<string> listTold=new List<string>();
 			PatientNoteL.ActionShowOverride=listTold.Add;
 			try {
@@ -575,7 +599,14 @@ namespace OpenPmsApi.Tests {
 					using Rig rig=new Rig(isApi:true);
 					rig.Kit.AddDocument(ApiRowTables.Get<B.PerioExam>(),ApiRowTables.Get<B.PerioExam>().Update!,GetExamNew());
 					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
-					rig.Kit.Server.FuncRaw=x => RefuseExam(x,funcRaw);
+					rig.Kit.Server.FuncRaw=x => {
+						if(x.Method=="GET" || !x.PathAndQuery.EndsWith("/perioexams/"+_perioExamNumNew,StringComparison.Ordinal)) {
+							return funcRaw?.Invoke(x);//the save reads the exam first: without an answer to that, no save would go out, and neither row would try what it is about
+						}
+						Interlocked.Increment(ref countSaves);
+						return answer=="lost" ? new FakeRawAnswer { IsAnswerLost=true } : new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+							Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now.\",\"status\":403,\"code\":\"permission_denied\"}") };
+					};
 					rig.Note.Text="Typed before the log-off.";
 					PatientNoteL.IsLogOffForced=true;
 					rig.Window.Close();
@@ -584,8 +615,44 @@ namespace OpenPmsApi.Tests {
 					PatientNoteL.TellWaiting();
 				});
 				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+				Assert.IsTrue(countSaves>0,"The save itself went out.");
 				StringAssert.Contains(listTold.Single(),"Typed before the log-off.");
+				Assert.AreEqual(answer=="lost",listTold[0].Contains("This note may have been saved, or not."),listTold[0]);
+				Assert.AreEqual(answer!="lost",listTold[0].Contains("This note was not saved:"),listTold[0]);
 				StringAssert.Contains(listTold.Single(),_patient.GetNameLF());
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
+		///<summary>TYPED-TEXT: the last readings at the program's own log-off: refused they were not saved, and without an answer they may have been.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow("refused")]
+		[DataRow("lost")]
+		public void AtAForcedLogOff_TheLastReadingsAreTold_ToTheirUser(string answer) {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				List<string> listMessages=WindowRig.Run(() => {
+					using Rig rig=new Rig(isApi:true);
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
+					rig.Kit.Server.FuncRaw=x => x.Method=="GET" || !x.PathAndQuery.EndsWith("/perioexams/"+_perioExamNumNew+"/Measures",StringComparison.Ordinal) ? funcRaw?.Invoke(x)
+						: answer=="lost" ? new FakeRawAnswer { IsAnswerLost=true } : new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+							Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now.\",\"status\":403,\"code\":\"permission_denied\"}") };
+					rig.Grid.ButtonPressedNumber(4);
+					Assert.IsTrue(rig.Grid.HasUnsavedReadings);
+					PatientNoteL.IsLogOffForced=true;
+					rig.Window.Close();
+					Assert.IsFalse(rig.Window.Visible);
+					PatientNoteL.TellWaiting();
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listTold.Single(),_patient.GetNameLF());
+				Assert.AreEqual(answer=="lost",listTold[0].Contains("The last readings of this exam may have been saved, or not."),listTold[0]);
+				Assert.AreEqual(answer!="lost",listTold[0].Contains("The last readings of this exam were not saved:"),listTold[0]);
 			}
 			finally {
 				PatientNoteL.ActionShowOverride=null;
@@ -660,6 +727,23 @@ namespace OpenPmsApi.Tests {
 					Assert.IsFalse(rig.Window.Visible);
 				}
 			});
+		}
+
+		///<summary>The exams have come, and the list of providers that their filling needs does not. The window always saves as it closes: not what was never shown.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheFillingGetsNoAnswer_TheWindowCloses_AndSavesNothing() {
+			List<Exception> listSaid=new List<Exception>();
+			WindowRig.Run(() => {
+				Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);//of this thread, which ends with the test
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				using Rig rig=new Rig(isApi:true,actionBefore:x => x.HoldReads=holdReads,isWaited:false);
+				using ListsAway listsAway=new ListsAway(B.InvalidType.Providers,nameof(B.Providers));
+				holdReads.Set();
+				Rig.WaitUntil(() => rig.Window.IsDisposed,"the end of the window");
+				Assert.AreEqual("",string.Join(", ",rig.TakeCalls().Where(x => !x.StartsWith("GET",StringComparison.Ordinal))));
+			});
+			Assert.AreEqual(503,((ApiException)listSaid.Single()).Status);
 		}
 
 		///<summary>The worn Perio button was pressed for this window: the press ends with it.</summary>

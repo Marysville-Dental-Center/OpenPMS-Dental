@@ -65,7 +65,7 @@ namespace ImagingDeviceManager.Helper32 {
 		private const byte PIXELS_DIB=2;
 		///<summary>Upper bounds of what a reader accepts, so a broken message is refused before a large allocation.</summary>
 		private const int LIST_MAX=100000;
-		private const int ARRAY_MAX=1<<30;
+		private const int ARRAY_MAX=(int)Imaging.ImageSizeLimit.MaxBytes+1024*1024;//the largest image, with its padding, header and palette
 
 		#region Framing
 		public static byte[] Write(Action<BinaryWriter> actionWrite) {
@@ -249,6 +249,7 @@ namespace ImagingDeviceManager.Helper32 {
 			WriteString(writer,options.ConfigPath);
 			writer.Write(options.RefusedDisableWait.Ticks);
 			writer.Write(options.TickMilliseconds);
+			writer.Write(options.NotAnsweringAfter.Ticks);
 			writer.Write(options.IsSourceNameExact);
 			WriteNullableUShort(writer,options.DisplayItem);
 		}
@@ -282,6 +283,7 @@ namespace ImagingDeviceManager.Helper32 {
 			options.ConfigPath=ReadString(reader);
 			options.RefusedDisableWait=TimeSpan.FromTicks(reader.ReadInt64());
 			options.TickMilliseconds=reader.ReadInt32();
+			options.NotAnsweringAfter=TimeSpan.FromTicks(reader.ReadInt64());
 			options.IsSourceNameExact=reader.ReadBoolean();
 			options.DisplayItem=ReadNullableUShort(reader);
 			return options;
@@ -438,6 +440,7 @@ namespace ImagingDeviceManager.Helper32 {
 			writer.Write(status.IsSafeDisableInEffect);
 			WriteString(writer,status.LayoutUnusableText);
 			WriteNullableUShort(writer,status.DeviceEvent);
+			WriteNullableBool(writer,status.IsAnswering);
 		}
 
 		public static TwainCaptureStatus ReadStatus(BinaryReader reader) {
@@ -448,6 +451,7 @@ namespace ImagingDeviceManager.Helper32 {
 				IsSafeDisableInEffect=reader.ReadBoolean(),
 				LayoutUnusableText=ReadString(reader),
 				DeviceEvent=ReadNullableUShort(reader),
+				IsAnswering=ReadNullableBool(reader),
 			};
 		}
 
@@ -526,6 +530,8 @@ namespace ImagingDeviceManager.Helper32 {
 			writer.Write(image.BitDepthInEffect);
 			WriteString(writer,image.BitDepthReason);
 			writer.Write(image.IsDeliveredAs8BitIn16BitEnable);
+			writer.Write(image.CountRowsMissing);
+			WriteString(writer,image.IncompleteText);
 			writer.Write((int)image.ByteOrder16);
 			writer.Write((int)image.TransferMechanism);
 			WriteString(writer,image.SourceName);
@@ -588,6 +594,8 @@ namespace ImagingDeviceManager.Helper32 {
 			image.BitDepthInEffect=reader.ReadInt32();
 			image.BitDepthReason=ReadString(reader);
 			image.IsDeliveredAs8BitIn16BitEnable=reader.ReadBoolean();
+			image.CountRowsMissing=reader.ReadInt32();
+			image.IncompleteText=ReadString(reader);
 			image.ByteOrder16=(TwainByteOrder)reader.ReadInt32();
 			image.TransferMechanism=(TwainTransferMechanism)reader.ReadInt32();
 			image.SourceName=ReadString(reader);

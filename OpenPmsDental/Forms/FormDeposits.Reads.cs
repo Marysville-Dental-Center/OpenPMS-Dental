@@ -1,4 +1,4 @@
-// READS-INSPAY (docs/port-notes/READS-INSPAY.md): the list of deposits read through the OpenPMS API (getDepositList). Off in this build, where the database is read.
+// READS-INSPAY (docs/port-notes/READS-INSPAY.md): the list of deposits read through the OpenPMS API (getDepositList). With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;

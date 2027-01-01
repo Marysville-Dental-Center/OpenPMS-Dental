@@ -56,30 +56,29 @@ namespace OpenPmsApi.Tests {
 		#region Preferences
 		[TestMethod]
 		public void ClaimSnapshotText_OffAndTheTriggersTheProgramTakes() {
-			Assert.AreEqual(DataJobs.TextSnapshotsOff,DataJobs.GetClaimSnapshotText(false,ClaimSnapshotTrigger.Service,true,null));
-			Assert.AreEqual(DataJobs.TextSnapshotsClaimCreate,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.ClaimCreate,true,null),
+			Assert.AreEqual(DataJobs.TextSnapshotsOff,DataJobs.GetClaimSnapshotText(false,ClaimSnapshotTrigger.Service,null));
+			Assert.AreEqual(DataJobs.TextSnapshotsClaimCreate,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.ClaimCreate,null),
 				"the program takes it; the API is not asked");
-			Assert.AreEqual(DataJobs.TextSnapshotsInsPayment,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.InsPayment,false,null));
+			Assert.AreEqual(DataJobs.TextSnapshotsInsPayment,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.InsPayment,null));
 		}
 
 		[TestMethod]
 		public void ClaimSnapshotText_ServiceInEachCase() {
-			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextNoAddress,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,false,null));
-			Assert.AreEqual(DataJobs.TextSnapshotsReading,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,null));
+			Assert.AreEqual(DataJobs.TextSnapshotsReading,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,null));
 			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextNotReached,
-				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,Read(null,false)));
+				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,Read(null,false)));
 			Assert.AreEqual(DataJobs.TextSnapshotsNotServed,
-				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,Read(Capabilities(DataJobs.FeatureHieExport),false)),"an older API");
+				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,Read(Capabilities(DataJobs.FeatureHieExport),false)),"an older API");
 			SystemCapabilities systemCapabilities=Capabilities(DataJobs.FeatureClaimSnapshot);
 			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextLastRunInSetup,
-				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,Read(systemCapabilities,false)),"no Workflow Setup");
+				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,Read(systemCapabilities,false)),"no Workflow Setup");
 			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextSnapshotNoJob,
-				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,Read(systemCapabilities,true)));
-			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextJobPaused,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,
+				DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,Read(systemCapabilities,true)));
+			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextJobPaused,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,
 				Read(systemCapabilities,true,Job(DataJobs.JobTypeClaimSnapshot,isEnabled:false))));
-			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextNotRunYet,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,
+			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+DataJobs.TextNotRunYet,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,
 				Read(systemCapabilities,true,Job(DataJobs.JobTypeClaimSnapshot))));
-			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+LastRun(),DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,
+			Assert.AreEqual(DataJobs.TextSnapshotsServed+" "+LastRun(),DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,
 				Read(systemCapabilities,true,Job(DataJobs.JobTypeClaimSnapshot,dateTimeLastRun:_dateTimeLastRun))));
 		}
 		#endregion Preferences
@@ -87,16 +86,15 @@ namespace OpenPmsApi.Tests {
 		#region HIE Setup
 		[TestMethod]
 		public void HieText_TheSettingShownAndItsJob() {
-			Assert.AreEqual(DataJobs.TextHieOff,DataJobs.GetHieText(false,1,true,null));
-			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextNoAddress,DataJobs.GetHieText(true,1,false,null));
-			Assert.AreEqual(DataJobs.TextHieReading,DataJobs.GetHieText(true,1,true,null));
-			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextNotReached,DataJobs.GetHieText(true,1,true,Read(null,false)));
-			Assert.AreEqual(DataJobs.TextHieNotServed,DataJobs.GetHieText(true,1,true,Read(Capabilities(),false)));
+			Assert.AreEqual(DataJobs.TextHieOff,DataJobs.GetHieText(false,1,null));
+			Assert.AreEqual(DataJobs.TextHieReading,DataJobs.GetHieText(true,1,null));
+			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextNotReached,DataJobs.GetHieText(true,1,Read(null,false)));
+			Assert.AreEqual(DataJobs.TextHieNotServed,DataJobs.GetHieText(true,1,Read(Capabilities(),false)));
 			SystemCapabilities systemCapabilities=Capabilities(DataJobs.FeatureHieExport);
-			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextHieNewSetting,DataJobs.GetHieText(true,0,true,Read(systemCapabilities,true)),"not saved yet");
+			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextHieNewSetting,DataJobs.GetHieText(true,0,Read(systemCapabilities,true)),"not saved yet");
 			DataJobsRead dataJobsRead=Read(systemCapabilities,true,Job(DataJobs.JobTypeHieExport,hieClinicNum:2,dateTimeLastRun:_dateTimeLastRun));
-			Assert.AreEqual(DataJobs.TextHieServed+" "+LastRun(),DataJobs.GetHieText(true,2,true,dataJobsRead));
-			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextHieNoJob,DataJobs.GetHieText(true,3,true,dataJobsRead),"another setting's job is not this one");
+			Assert.AreEqual(DataJobs.TextHieServed+" "+LastRun(),DataJobs.GetHieText(true,2,dataJobsRead));
+			Assert.AreEqual(DataJobs.TextHieServed+" "+DataJobs.TextHieNoJob,DataJobs.GetHieText(true,3,dataJobsRead),"another setting's job is not this one");
 			Assert.IsTrue(DataJobs.TextHieServed.Contains("every 5 minutes for an hour"));
 		}
 
@@ -227,7 +225,7 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(dataJobsRead.IsJobRead);
 			Assert.AreEqual(0,dataJobsRead.ListJobs.Count);
 			Assert.AreEqual(0,CountJobListings(workflowHarness));
-			Assert.AreEqual(DataJobs.TextSnapshotsNotServed,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,true,dataJobsRead));
+			Assert.AreEqual(DataJobs.TextSnapshotsNotServed,DataJobs.GetClaimSnapshotText(true,ClaimSnapshotTrigger.Service,dataJobsRead));
 		}
 
 		[TestMethod]
@@ -239,13 +237,13 @@ namespace OpenPmsApi.Tests {
 				new HieFolderToCheck { ClinicName="North",PathExportCCD=@"\\files.example.com\HieExport" },
 				new HieFolderToCheck { ClinicName="South",PathExportCCD="" },
 			};
-			HieFolderCheckResult hieFolderCheckResult=DataJobs.CheckFolders(listFolders,true,() => workflowHarness.Session,() => workflowHarness.Capabilities);
+			HieFolderCheckResult hieFolderCheckResult=DataJobs.CheckFolders(listFolders,() => workflowHarness.Session,() => workflowHarness.Capabilities);
 			Assert.AreEqual(0,hieFolderCheckResult.ListProblems.Count);
 			Assert.AreEqual("",DataJobs.GetSaveQuestion(hieFolderCheckResult),"a usable folder saves at once");
 			CollectionAssert.AreEqual(new[] { @"\\files.example.com\HieExport" },workflowHarness.Server.Workflow.ListHieFoldersChecked,
 				"POST /workflow/hieexport/CheckFolder once for the folder both settings share");
 			workflowHarness.Server.Workflow.HieFolderAnswer=new WorkflowHieExportFolder { Usable=false,Reason="NotShared" };
-			hieFolderCheckResult=DataJobs.CheckFolders(listFolders,true,() => workflowHarness.Session,() => workflowHarness.Capabilities);
+			hieFolderCheckResult=DataJobs.CheckFolders(listFolders,() => workflowHarness.Session,() => workflowHarness.Capabilities);
 			CollectionAssert.AreEqual(new[] {
 				"Headquarters: The folder is not on a share the OpenPMS API reaches. Use a shared folder on its server.",
 				"North: The folder is not on a share the OpenPMS API reaches. Use a shared folder on its server." },hieFolderCheckResult.ListProblems);
@@ -254,21 +252,18 @@ namespace OpenPmsApi.Tests {
 				&& x.Item2.Contains("\"PathExportCCD\"")),"the body is WorkflowHieExportFolderCheck");
 			//Without the Setup permission at the API: said, not thrown.
 			workflowHarness.Server.Workflow.HashSetForbidden.Add("checkHieExportFolder");
-			hieFolderCheckResult=DataJobs.CheckFolders(listFolders.Take(1),true,() => workflowHarness.Session,() => workflowHarness.Capabilities);
+			hieFolderCheckResult=DataJobs.CheckFolders(listFolders.Take(1),() => workflowHarness.Session,() => workflowHarness.Capabilities);
 			Assert.AreEqual("Headquarters: Checking the folder needs the Setup permission in the OpenPMS API.",hieFolderCheckResult.ListProblems.Single());
 		}
 
 		[TestMethod]
-		public void CheckFolders_NothingCheckedWithoutAnAddressOrTheFeature_AndAnUnreachableApiIsAsked() {
+		public void CheckFolders_NothingCheckedWithoutTheFeature_AndAnUnreachableApiIsAsked() {
 			using WorkflowHarness workflowHarness=new WorkflowHarness();
 			List<HieFolderToCheck> listFolders=new List<HieFolderToCheck> { new HieFolderToCheck { PathExportCCD=@"\\files.example.com\HieExport" } };
-			HieFolderCheckResult hieFolderCheckResult=DataJobs.CheckFolders(listFolders,false,() => throw new InvalidOperationException("not called"),
-				() => throw new InvalidOperationException("not called"));
-			Assert.AreEqual("",DataJobs.GetSaveQuestion(hieFolderCheckResult),"no address: saved, the window's line says why");
-			hieFolderCheckResult=DataJobs.CheckFolders(listFolders,true,() => workflowHarness.Session,() => workflowHarness.Capabilities);
+			HieFolderCheckResult hieFolderCheckResult=DataJobs.CheckFolders(listFolders,() => workflowHarness.Session,() => workflowHarness.Capabilities);
 			Assert.AreEqual("",DataJobs.GetSaveQuestion(hieFolderCheckResult),"an older API: nothing to ask it");
 			Assert.AreEqual(0,workflowHarness.Server.Workflow.ListHieFoldersChecked.Count);
-			hieFolderCheckResult=DataJobs.CheckFolders(listFolders,true,() => workflowHarness.Session,() => null);
+			hieFolderCheckResult=DataJobs.CheckFolders(listFolders,() => workflowHarness.Session,() => null);
 			Assert.IsTrue(hieFolderCheckResult.IsAskBeforeSave);
 			StringAssert.Contains(DataJobs.GetSaveQuestion(hieFolderCheckResult),"could not be reached");
 		}

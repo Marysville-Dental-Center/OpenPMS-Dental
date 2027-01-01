@@ -1,6 +1,8 @@
 # READS-SIGNALS: events in place of the refresh signals
 
-A refresh signal is a row in `signalod` that says what changed; every program asks for new ones every few seconds. With everything read through the OpenPMS API its events say the same at once, so the program asks for no signal and writes none. Built and **switched off:** it is on where the lists in memory are read through the API (`EventSignals.IsOn`), which no area is in this build. What each signal says and which event takes its place: [READS-TASKS, part 2](READS-TASKS.md#part-2-the-signals-without-a-row), and the lists in memory in [READS-L2 and L4](READS-L2-L4.md).
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+A refresh signal is a row in `signalod` that says what changed; every program asks for new ones every few seconds. With everything read through the OpenPMS API its events say the same at once, so the program asks for no signal and writes none. Built: it is on where the lists in memory are read through the API (`EventSignals.IsOn`), as they are since version 1.0. What each signal says and which event takes its place: [READS-TASKS, part 2](READS-TASKS.md#part-2-the-signals-without-a-row), and the lists in memory in [READS-L2 and L4](READS-L2-L4.md).
 
 ## Where it is
 

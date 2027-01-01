@@ -25,21 +25,31 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#region Lab cases
 		///<summary>Saves the lab case. labCaseOld: as the window loaded it, or last saved it; null for one that is not stored. listLabCaseProducts: null when the window does
 		///not show the products, which then stay as they are. labCaseStored: its version, as the window read or last saved it, for a save without a read before; it gets the new one.
-		///The number is put into labCase. Returns the products as stored.</summary>
-		public static List<LabCaseProduct> SaveCase(LabCase labCase,LabCase? labCaseOld,List<LabCaseProduct>? listLabCaseProducts,LabCaseStored? labCaseStored=null) {
-			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(labCase,
-				ToRow(ApiRowTables.Get<LabCase>(),labCase,false).ToJsonString()+ToProducts(listLabCaseProducts??new List<LabCaseProduct>()).ToJsonString(),"lab case",
-				ApiOperations.SaveLabCase,jsonObjectStored => {
+		///listLabCaseProductsOld: the products as the window loaded them, or last saved them: changed here and by somebody else, the save is refused; changed by somebody else alone, theirs stay. Null for a
+		///case that is not stored. The number is put into labCase. Returns the products as stored.</summary>
+		public static List<LabCaseProduct> SaveCase(LabCase labCase,LabCase? labCaseOld,List<LabCaseProduct>? listLabCaseProducts,List<LabCaseProduct>? listLabCaseProductsOld,
+			LabCaseStored? labCaseStored=null)
+		{
+			string signature=ToRow(ApiRowTables.Get<LabCase>(),labCase,false).ToJsonString()+ToProducts(listLabCaseProducts??new List<LabCaseProduct>()).ToJsonString();
+			ApiResponse<JsonObject>? apiResponseKept=labCaseOld==null ? null : SetupListCalls.FinishKept<JsonObject>(labCase,signature,ApiOperations.SaveLabCase);
+			if(apiResponseKept!=null) {//this window's own try before
+				labCaseOld=(LabCase)ApiRowValues.FromJson(ApiRowTables.Get<LabCase>(),apiResponseKept.Value!,ApiOperations.SaveLabCase.OperationId);
+				listLabCaseProductsOld=ToRows<LabCaseProduct>(apiResponseKept.Value!,"Products",ApiOperations.SaveLabCase);
+				labCaseStored?.Take(apiResponseKept.Value!,apiResponseKept.ETag);
+			}
+			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(labCase,signature,"lab case",ApiOperations.SaveLabCase,jsonObjectStored => {
 					JsonObject body=ToRow(ApiRowTables.Get<LabCase>(),labCase,labCaseOld==null);
 					body["LabCaseNum"]=AppointmentCalls.ToKey(labCaseOld?.LabCaseNum??0);
-					body["Products"]=listLabCaseProducts!=null ? ToProducts(listLabCaseProducts) : KeepRows(jsonObjectStored,"Products","LabCaseProductNum");
+					body["Products"]=listLabCaseProducts!=null && !IsOthersKept(listLabCaseProducts,listLabCaseProductsOld,jsonObjectStored,"Products",ApiOperations.GetLabCaseWhole) ? ToProducts(listLabCaseProducts)
+						: KeepRows(jsonObjectStored,"Products","LabCaseProductNum");
 					return body;
 				});
 			if(labCaseOld!=null) {
 				setupListSave.OperationRead=ApiOperations.GetLabCaseWhole;
 				setupListSave.PathValues=AppointmentCalls.Path("LabCaseNum",labCaseOld.LabCaseNum);
 				setupListSave.IsPathOfReadOnly=true;
-				setupListSave.FuncIsAsLoaded=x => IsSame(ApiRowTables.Get<LabCase>(),labCaseOld,x,setupListSave.OperationRead.OperationId);
+				setupListSave.FuncIsAsLoaded=x => IsSame(ApiRowTables.Get<LabCase>(),labCaseOld,x,setupListSave.OperationRead.OperationId)
+					&& (listLabCaseProducts==null || !IsChangedByBoth(listLabCaseProducts,listLabCaseProductsOld,x,"Products",ApiOperations.GetLabCaseWhole));
 				setupListSave.ETagShown=labCaseStored?.ETag??"";
 				setupListSave.WholeShown=labCaseStored?.Whole;
 			}
@@ -56,6 +66,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				}
 			}
 			return listStored;
+		}
+
+		///<summary>Whether the stored products are those that the window showed when it saved: what was added in it has a number by now. False: somebody else's came with the save.</summary>
+		public static bool IsAsShown(List<LabCaseProduct> listShown,List<LabCaseProduct> listStored) {
+			ApiRowTable apiRowTable=ApiRowTables.Get<LabCaseProduct>();
+			return listShown.Count==listStored.Count && listStored.All(x => listShown.Exists(y => (y.LabCaseProductNum==x.LabCaseProductNum || y.LabCaseProductNum==0) && IsSameRow(apiRowTable,x,y)));
 		}
 
 		///<summary>Deletes the lab case with its products. Throws ApiInUseException while a lab slip is attached, or when it was sent electronically. labCaseStored: as in SaveCase.</summary>
@@ -85,11 +101,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		#endregion Lab cases
 
 		#region Laboratories
-		///<summary>Saves the laboratory with its turnaround times. laboratoryOld: as the window loaded it, null for a new one. The number is put into laboratory.</summary>
-		public static void SaveLaboratory(Laboratory laboratory,Laboratory? laboratoryOld,List<LabTurnaround> listLabTurnarounds) {
+		///<summary>Saves the laboratory with its turnaround times. laboratoryOld and listLabTurnaroundsOld: as the window loaded them, null for a new one. Times changed here and by somebody else: refused;
+		///by somebody else alone: theirs stay. The number is put into laboratory.</summary>
+		public static void SaveLaboratory(Laboratory laboratory,Laboratory? laboratoryOld,List<LabTurnaround> listLabTurnarounds,List<LabTurnaround>? listLabTurnaroundsOld) {
 			ApiRowTable apiRowTable=ApiRowTables.Get(typeof(Laboratory));
-			JsonArray ToTurnarounds() {
-				return new JsonArray(listLabTurnarounds.Select(x => {
+			JsonArray ToTurnarounds(List<LabTurnaround> listRows) {
+				return new JsonArray(listRows.Select(x => {
 					JsonObject jsonObject=ToRow(ApiRowTables.Get<LabTurnaround>(),x,false);
 					//One the window kept has its key; one added in it has none.
 					jsonObject["LabTurnaroundNum"]=AppointmentCalls.ToKey(x.LabTurnaroundNum);
@@ -98,13 +115,27 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			}
 			JsonObject body=ToRow(apiRowTable,laboratory,laboratoryOld==null);
 			body["LaboratoryNum"]=AppointmentCalls.ToKey(laboratoryOld?.LaboratoryNum??0);
-			body["Turnarounds"]=ToTurnarounds();
-			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(laboratory,body.ToJsonString(),"laboratory",ApiOperations.SaveLaboratory,x => body);
+			body["Turnarounds"]=ToTurnarounds(listLabTurnarounds);
+			string signature=body.ToJsonString();
+			ApiResponse<JsonObject>? apiResponseKept=laboratoryOld==null ? null : SetupListCalls.FinishKept<JsonObject>(laboratory,signature,ApiOperations.SaveLaboratory);
+			if(apiResponseKept!=null) {//this window's own try before
+				laboratoryOld=(Laboratory)ApiRowValues.FromJson(apiRowTable,apiResponseKept.Value!,ApiOperations.SaveLaboratory.OperationId);
+				listLabTurnaroundsOld=ToRows<LabTurnaround>(apiResponseKept.Value!,"Turnarounds",ApiOperations.SaveLaboratory);
+			}
+			SetupListSave<JsonObject> setupListSave=new SetupListSave<JsonObject>(laboratory,signature,"laboratory",ApiOperations.SaveLaboratory,jsonObjectStored => {
+				if(!IsOthersKept(listLabTurnarounds,listLabTurnaroundsOld,jsonObjectStored,"Turnarounds",ApiOperations.GetLaboratoryWhole)) {
+					return body;
+				}
+				JsonObject bodyKeeping=body.DeepClone().AsObject();
+				bodyKeeping["Turnarounds"]=ToTurnarounds(ToRows<LabTurnaround>(jsonObjectStored!,"Turnarounds",ApiOperations.GetLaboratoryWhole));
+				return bodyKeeping;
+			});
 			if(laboratoryOld!=null) {
 				setupListSave.OperationRead=ApiOperations.GetLaboratoryWhole;
 				setupListSave.PathValues=AppointmentCalls.Path("LaboratoryNum",laboratoryOld.LaboratoryNum);
 				setupListSave.IsPathOfReadOnly=true;
-				setupListSave.FuncIsAsLoaded=x => IsSame(apiRowTable,laboratoryOld,x,setupListSave.OperationRead.OperationId);
+				setupListSave.FuncIsAsLoaded=x => IsSame(apiRowTable,laboratoryOld,x,setupListSave.OperationRead.OperationId)
+					&& !IsChangedByBoth(listLabTurnarounds,listLabTurnaroundsOld,x,"Turnarounds",ApiOperations.GetLaboratoryWhole);
 			}
 			laboratory.LaboratoryNum=GetKey(SetupListCalls.Save(setupListSave)!.Value!,"LaboratoryNum",ApiOperations.SaveLaboratory.OperationId);
 		}
@@ -128,6 +159,38 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		private static bool IsSame(ApiRowTable apiRowTable,TableBase row,JsonObject jsonObjectStored,string operationId) {
 			return apiRowTable.Fields.Where(x => !x.IsStamp && x.Column.Uses.HasFlag(ApiRowUse.Update)).All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,row),
 				ApiRowValues.FromAnswer(x,jsonObjectStored,operationId)));
+		}
+
+		///<summary>The rows below a record are one field: whether this window changed them and somebody else changed them to something else since it read them (listOld; null: not known, and not compared).</summary>
+		private static bool IsChangedByBoth<T>(List<T> listRows,List<T>? listOld,JsonObject jsonObjectStored,string name,ApiOperation apiOperation) where T:TableBase {
+			if(listOld==null || IsSameRows(listRows,listOld)) {
+				return false;
+			}
+			List<T> listStored=ToRows<T>(jsonObjectStored,name,apiOperation);
+			return !IsSameRows(listStored,listOld) && !IsSameRows(listStored,listRows);
+		}
+
+		///<summary>Whether somebody else alone changed the rows: they stay as they are stored.</summary>
+		private static bool IsOthersKept<T>(List<T> listRows,List<T>? listOld,JsonObject? jsonObjectStored,string name,ApiOperation apiOperation) where T:TableBase {
+			return listOld!=null && jsonObjectStored!=null && IsSameRows(listRows,listOld) && !IsSameRows(ToRows<T>(jsonObjectStored,name,apiOperation),listOld);
+		}
+
+		private static List<T> ToRows<T>(JsonObject jsonObject,string name,ApiOperation apiOperation) where T:TableBase {
+			return GetRows(jsonObject,name,apiOperation.OperationId).ConvertAll(x => (T)ApiRowValues.FromJson(ApiRowTables.Get<T>(),x,apiOperation.OperationId));
+		}
+
+		///<summary>The same rows by their keys, in any order. One without a key is new, so it is in no other list.</summary>
+		private static bool IsSameRows<T>(List<T> listRows1,List<T> listRows2) where T:TableBase {
+			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
+			long GetKeyOf(T row) {
+				return (long)apiRowTable.FieldKey.GetValue(row)!;
+			}
+			return listRows1.Count==listRows2.Count && listRows1.All(x => GetKeyOf(x)!=0 && listRows2.Exists(y => GetKeyOf(y)==GetKeyOf(x) && IsSameRow(apiRowTable,x,y)));
+		}
+
+		private static bool IsSameRow(ApiRowTable apiRowTable,TableBase row1,TableBase row2) {
+			return apiRowTable.Fields.Where(x => !x.IsStamp && x.Column.Name!=apiRowTable.Key && x.Column.Uses.HasFlag(ApiRowUse.Update))
+				.All(x => ApiRowValues.AreEqual(x,ApiRowValues.FromField(x,row1),ApiRowValues.FromField(x,row2)));
 		}
 
 		///<summary>The stored rows by their keys alone, which keeps each as it is.</summary>

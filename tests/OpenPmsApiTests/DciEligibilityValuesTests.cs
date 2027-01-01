@@ -87,6 +87,36 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(dciEligibilityValues.ProviderPrimary);
 		}
 
+		///<summary>A person without a birth date went out as born on 01/01/0001.</summary>
+		[TestMethod]
+		public void NoBirthDateInTheChart_IsRefused_AndSaysWhose() {
+			string GetProblem(long patNumSubscriber) {
+				try {
+					B.DciEligibilityValues.Read(5,patNumSubscriber).CheckBirthdates(patNumSubscriber==5);
+					return "";
+				}
+				catch(ODException ex) {
+					Assert.IsFalse(ex.Message.Contains("Example") || ex.Message.Contains("0001"),"No name and no date in the message.");
+					return ex.Message;
+				}
+			}
+			void ServeBoth(bool hasPatient,bool hasSubscriber) {
+				Serve(5,x => x.Birthdate=hasPatient ? new DateTime(1990,2,3) : DateTime.MinValue);
+				Serve(6,x => x.Birthdate=hasSubscriber ? new DateTime(1979,1,2) : DateTime.MinValue);
+			}
+			ServeBoth(true,true);
+			Assert.AreEqual("",GetProblem(6));
+			Assert.AreEqual("",GetProblem(0),"No subscriber.");
+			ServeBoth(true,false);
+			StringAssert.StartsWith(GetProblem(6),"The subscriber has no birth date in the chart.");
+			ServeBoth(false,true);
+			StringAssert.StartsWith(GetProblem(6),"The patient has no birth date in the chart.");
+			Assert.IsFalse(GetProblem(6).Contains("subscriber"));
+			ServeBoth(false,false);
+			StringAssert.StartsWith(GetProblem(6),"The patient has no birth date in the chart.\r\nThe subscriber has no birth date in the chart.");
+			Assert.IsFalse(GetProblem(5).Contains("subscriber"),"One person is named once.");
+		}
+
 		[TestMethod]
 		[DataRow(5L)]
 		[DataRow(6L)]

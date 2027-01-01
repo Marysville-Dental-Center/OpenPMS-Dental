@@ -1,7 +1,7 @@
 -- Permissions: add the forkgrouppermission table and move the program's own permission grants (PermType 10000 and up) into it, out of Open Dental's grouppermission table
 --
--- Fork migration step 2026121241 (package FORK-ROWS, docs/specs/fork-rows.md, section 2; owner, 2026-12-12: "Do the program's own permission
--- numbers and release rows still in Open Dental's tables"). The program keeps the grants of its own permissions (EnumPermType 10000 and up, the
+-- Fork migration step 2026121241 (package FORK-ROWS, docs/specs/fork-rows.md, section 2; decided).
+-- The program keeps the grants of its own permissions (EnumPermType 10000 and up, the
 -- program's range by FORK-ENUMS) in a table of its own instead of rows of its own in Open Dental's grouppermission table. This step creates the
 -- table (CREATE TABLE IF NOT EXISTS followed by the declaration of ForkPermissionTables, OpenPmsDentalBusiness/Misc/ForkMigrations/
 -- ForkPermissionTables.cs, character for character; a test holds the two together, and the schema verifier compares the table with that

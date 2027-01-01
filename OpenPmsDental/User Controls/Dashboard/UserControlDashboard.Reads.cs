@@ -1,4 +1,4 @@
-// READS-CLINICAL (docs/port-notes/READS-CLINICAL.md, section 10): the patient dashboard read through the OpenPMS API, in one answer for each layout that is open. Off in this build, where the database is read.
+// READS-CLINICAL (docs/port-notes/READS-CLINICAL.md, section 10): the patient dashboard read through the OpenPMS API, in one answer for each layout that is open. With the area off, the database is read.
 // It follows every change by itself, whatever module stands beside it. Nothing is asked for or drawn from a file on the window's thread: the answer goes to the dashboard's refresh thread, as what is read
 // from the database does.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.

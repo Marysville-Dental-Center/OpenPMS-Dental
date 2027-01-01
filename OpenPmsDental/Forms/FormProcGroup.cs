@@ -156,6 +156,8 @@ namespace OpenPmsDental{
 				butDelete.Enabled=false;
 				labelLocked.Visible=true;
 				butAppend.Visible=true;
+				//Adding to a locked note takes the note's own permission, as Append in the Chart's list: the OpenPMS API refuses it else, after it was typed.
+				butAppend.Enabled=Security.IsAuthorized(_permissionNote,_datePermission,true,true);
 				textNotes.ReadOnly=true;//just for visual cue.  No way to save changes, anyway.
 				textNotes.BackColor=SystemColors.Control;
 				butInvalidate.Visible=true;

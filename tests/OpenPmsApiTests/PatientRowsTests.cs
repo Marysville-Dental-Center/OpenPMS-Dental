@@ -88,6 +88,21 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Patients.GetLim(999999).PatNum,"a new row and no null, as from the database");
 		}
 
+		///<summary>It asked for the name as Merge Patients asks for who is merged: whoever may open Database Maintenance and not merge patients read "Not authorized for Patient Merge" there, and the box
+		///stayed empty.</summary>
+		[TestMethod]
+		public void DatabaseMaintenanceOfOnePatient_ReadsTheNameFromThePatient() {
+			ApiSendAsyncTests.RunInWindow(form => {
+				using OpenPmsDental.FormDatabaseMaintenancePat formDatabaseMaintenancePat=new OpenPmsDental.FormDatabaseMaintenancePat(_patNumChild);
+				TakeRequests();
+				typeof(OpenPmsDental.FormDatabaseMaintenancePat).GetMethod("UpdateTextPatient",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formDatabaseMaintenancePat,null);
+				Assert.AreEqual("Cal Sample",((System.Windows.Forms.Control)typeof(OpenPmsDental.FormDatabaseMaintenancePat).GetField("textPatient",BindingFlags.Instance|BindingFlags.NonPublic)!
+					.GetValue(formDatabaseMaintenancePat)!).Text);
+				CollectionAssert.AreEqual(new[] { "GET /patients/"+_patNumChild },TakeRequests());
+				return System.Threading.Tasks.Task.CompletedTask;
+			});
+		}
+
 		///<summary>So a question whether somebody still exists is one for the number: with null, the message about a deleted patient never came.</summary>
 		[TestMethod]
 		public void GetLim_IsNeverComparedWithNull() {

@@ -19,4 +19,9 @@ A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined,
 A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=27	PROC 49
 A provider's work goes to another provider	Signal	signalod			FKeyType=Undefined, IType=29	PROC 49
 The fee of an old row is changed	Value	procedurelog	ProcFee	33.33	33.333333333333336	PROC 50
+The fee of an old row is changed	Value	procedurelog	IcdVersion	10	0	PROC 69
+A crown on a claim has surfaces, and its claim note is changed	Value	procedurelog	Surf		MO	PROC 70
+A crown on a claim has surfaces, and its claim note is changed	Value	securitylog	LogText	*Surf changed from MO to *	*Procedure D2740*	PROC 70
+A crown on a claim has surfaces in an odd order, and its claim note is changed	Value	procedurelog	Surf		OMX	PROC 71
+A crown on a claim has surfaces in an odd order, and its claim note is changed	Value	securitylog	LogText	*Surf changed from OMX to *	*Procedure D2740*	PROC 71
 The second to sign a group note signs again with the E button	Added	securitylog			PermType=100, *Second signature by * cleared.*	PROC 62

@@ -394,6 +394,34 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("4711",userod.BadgeId);
 		}
 
+		///<summary>A user's own password for a program link (Oryx) comes without its value. The whole list could not be used then, and with it the Chart, the Account and much else did not open for that user.</summary>
+		[TestMethod]
+		public void AUsersPasswordForALink_ComesWithoutItsValue_AndTheirOtherSettingsAreRead() {
+			SetAllRows();
+			JsonArray jsonArrayRows=Fake.DictRows["UserOdPrefs"];
+			JsonObject jsonObjectPassword=jsonArrayRows[1]!.AsObject();
+			jsonArrayRows[0]!["FkeyType"]=nameof(B.UserOdFkeyType.TaskCollapse);
+			jsonArrayRows[2]!["FkeyType"]=nameof(B.UserOdFkeyType.ClinicLast);
+			jsonObjectPassword["FkeyType"]=nameof(B.UserOdFkeyType.ProgramPassword);
+			foreach(bool isNull in new[] { false,true }) {
+				jsonObjectPassword.Remove("ValueString");
+				if(isNull) {//as an older service said it
+					jsonObjectPassword["ValueString"]=null;
+				}
+				Fill(Read("UserOdPrefs"));
+				List<B.UserOdPref> listUserOdPrefs=B.UserOdPrefs.GetDeepCopy();
+				Assert.AreEqual(3,listUserOdPrefs.Count);
+				foreach(JsonObject jsonObject in jsonArrayRows.Select(x => x!.AsObject())) {
+					B.UserOdPref userOdPref=listUserOdPrefs.Single(x => x.UserOdPrefNum==(long)jsonObject["UserOdPrefNum"]!);
+					Assert.AreEqual((string?)jsonObject["ValueString"]??"",userOdPref.ValueString);
+					Assert.AreEqual(jsonObject!=jsonObjectPassword,userOdPref.IsValueTold());
+				}
+			}
+			//Any other setting without its value makes the answer unusable, as before.
+			jsonObjectPassword["FkeyType"]=nameof(B.UserOdFkeyType.TaskCollapse);
+			Assert.AreEqual("invalid_answer",Assert.Throws<ApiException>(() => Fill(Read("UserOdPrefs"))).Code);
+		}
+
 		[TestMethod]
 		public void APreferenceThatIsLeftOut_SaysWhy_AndIsNeitherMissingNorEmpty() {
 			SetAllRows();
@@ -516,7 +544,7 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"",null),"it could not be shown");
 				Assert.AreEqual(0,listBodies.Count);
 				Assert.IsTrue(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"","000111"),"somebody emptied the box");
-				Assert.AreEqual("{\"Items\":[{\"PrefName\":\"PracticeBankNumber\",\"ValueString\":\"\"}]}",listBodies.Single().ToJsonString());
+				Assert.AreEqual("{\"Items\":[{\"PrefName\":\"PracticeBankNumber\",\"ValueString\":\"\",\"ValueOld\":\"000111\"}]}",listBodies.Single().ToJsonString());
 				//A page of Preferences with a key that is not told: opened and saved, and nothing is sent; taken away, it goes
 				B.PrefEdits prefEdits=new B.PrefEdits();
 				prefEdits.StartRecording("Page");
@@ -551,6 +579,45 @@ namespace OpenPmsApi.Tests {
 			finally {
 				ApiRouting.FuncIsRoutedOverride=null;
 				ApiRows.FuncGetSessionOverride=null;
+				PreferenceSave.ActionReadAgainOverride=null;
+				PreferenceSave.FuncAnswerOverride=null;
+			}
+		}
+
+		///<summary>The Practice window with another bank number: what was shown goes along with it, or the API refuses the whole window. Changed back before Save, it is not sent.</summary>
+		[TestMethod]
+		public void TheBankNumber_IsSavedWithTheOneThatWasShown() {
+			SetAllRows();
+			Fill(Read());
+			List<JsonObject> listBodies=new List<JsonObject>();
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Preferences;
+			PreferenceSave.ActionReadAgainOverride=() => { };
+			PreferenceSave.FuncAnswerOverride=x => {
+				listBodies.Add(x);
+				return new PreferencesSaved { Changed=new List<PreferencesSavedChangedItem>() };
+			};
+			try {
+				foreach((string bankNumberShown,string bankNumberNew) in new[] { ("000111","000222"),("","000222"),("000111","") }) {
+					Fill(Read());//without the number again
+					listBodies.Clear();
+					Assert.IsTrue(PreferenceSave.Run(new PrefsShown(),new object(),() => {
+						PreferenceSave.SetText(nameof(B.PrefName.PracticeTitle),"Example Dental");
+						return PreferenceReads.Save(B.PrefName.PracticeBankNumber,bankNumberNew,bankNumberShown);
+					},null));
+					Assert.AreEqual("{\"PrefName\":\"PracticeBankNumber\",\"ValueString\":\""+bankNumberNew+"\",\"ValueOld\":\""+bankNumberShown+"\"}",listBodies.Single()["Items"]!.AsArray().Last()!.ToJsonString());
+					Assert.AreEqual(2,listBodies.Single()["Items"]!.AsArray().Count);
+				}
+				Fill(Read());
+				listBodies.Clear();
+				Assert.IsTrue(PreferenceSave.Run(new PrefsShown(),new object(),() => {
+					PreferenceSave.SetText(nameof(B.PrefName.PracticeTitle),"Example Dental Two");
+					PreferenceReads.Save(B.PrefName.PracticeBankNumber,"000222","000111");
+					return !PreferenceReads.Save(B.PrefName.PracticeBankNumber,"000111","000111");
+				},null));
+				Assert.AreEqual("PracticeTitle",(string?)listBodies.Single()["Items"]!.AsArray().Single()!["PrefName"]);
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
 				PreferenceSave.ActionReadAgainOverride=null;
 				PreferenceSave.FuncAnswerOverride=null;
 			}

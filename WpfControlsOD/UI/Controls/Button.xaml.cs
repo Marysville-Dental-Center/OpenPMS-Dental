@@ -90,7 +90,7 @@ How to use the Button control:
 			//CommandBinding commandBinding = new CommandBinding(MyRoutedCommand,MyRoutedCommandExecuted,MyRoutedCommandCanExecute);
 			//CommandBindings.Add(commandBinding);
 			IsEnabledChanged+=Button_IsEnabledChanged;
-			Unloaded+=Button_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 		}
 
 		[Category("OD")]
@@ -383,7 +383,7 @@ How to use the Button control:
 			SetColors();
 		}
 
-		private void Button_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			for(int i=0;i<gridImage.Children.Count;i++) {
 				if(gridImage.Children[i] is Image image) {
 					image.Source=null;

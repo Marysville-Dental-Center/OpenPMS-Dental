@@ -1,11 +1,11 @@
 # New database
 
-`init/new-database.sql` creates the database a new office starts from. Load it into an empty database and the program opens it: every table of the current schema (the Open Dental 26.2.0 schema and the fork's own, at the latest fork migration level), and the rows the program needs to start.
+`init/new-database.sql` creates the database a new office starts from. Load it into an empty database, and the practice's OpenPMS API server and through it the program can work with it: every table of the current schema (the Open Dental 26.2.0 schema and the fork's own, at the latest fork migration level), and the rows the program needs to start.
 
 What is in it:
 
 - preferences, definitions, user groups and their permissions, report rows, claim form layouts and the other default setup rows;
-- the user `Admin` with a blank password. The program logs `Admin` on automatically and asks for a new password straight away;
+- the user `Admin`, an administrator. Nobody signs in with a password of the program: the server links `Admin` to the Windows account of the first administrator (step 5 below);
 - two placeholder providers (`DOC` "Dentist" and `HYG` "Hygienist", with no license or ID numbers) and six operatories, to rename or replace;
 - every program link, all of them off and without button pictures (the vendors' logos are not included; a link can be given a picture in its setup);
 - the main window title and the software name (`MainWindowTitle` and `SoftwareName`) set to the product name, "Open PMS - Dental";
@@ -16,7 +16,9 @@ What is not in it: third-party copyrighted content (no CDT descriptors, no medic
 
 ## Create an office database
 
-1. Install MariaDB 10.11 on the database server, with MyISAM as the default storage engine (`default-storage-engine=MyISAM` in `my.ini`).
+**With the package of the OpenPMS API server you don't do this:** it makes the database and loads the new practice itself, and refuses one that it didn't make. Follow `docs/how-to/set-up-a-new-database.md` in the source repository. The steps here are for a server that is set up without it, and for tests.
+
+1. Install MariaDB 10.11 or 11.8 on the database server, with MyISAM as the default storage engine (`default-storage-engine=MyISAM` in `my.ini`).
 2. Create an empty database with the character set the tables use. In the `mariadb` (or `mysql`) client or in HeidiSQL's query tab:
 
    ```sql
@@ -28,8 +30,8 @@ What is not in it: third-party copyrighted content (no CDT descriptors, no medic
    - HeidiSQL: select the new database, then run the file with **File > Run SQL file**.
 
    It takes under a minute. The file never drops anything: loaded into a database that already has tables, it stops with "Table 'account' already exists" at its first `CREATE TABLE`.
-4. Point the program at the database. `OpenPmsDental.exe` reads `FreeDentalConfig.xml` from its own folder; setup writes it from its connection page (server, database, user), and the program never asks for the database or its password. To set or change the connection, run `OpenPmsDentalDbSettings.exe` in the program folder as an administrator: server (`host:port` for a port other than 3306), database, user, and, for a server over the network, the office CA certificate and the client certificate or the database password, which it stores on this computer with Windows DPAPI. A database server over the network must have TLS first: see `docs/admin/db-connection-security.md` in the source repository.
-5. Start the program. It logs on as `Admin` and asks for a password: set one. Then enter the practice's settings: practice name, address and phone (blank in the file), providers, operatories, fee schedules, the A to Z images folder (`DocPath`, `C:\OpenPmsImages\` until changed), and the procedure code descriptions.
+4. Connect the OpenPMS API server to the database, by its own guide. The program has no connection to the database: it works through that server, and setup asks for its address (`docs/how-to/set-up-the-openpms-api.md` in the source repository).
+5. On the server, link `Admin` to the first administrator's Windows account; then start the program and sign in with it (`docs/how-to/set-up-a-new-database.md`). Then enter the practice's settings: practice name, address and phone (blank in the file), providers, operatories, fee schedules, and the procedure code descriptions. The images lie in the folder that the OpenPMS API server is told.
 
 ## Regenerate the file
 

@@ -41,6 +41,10 @@ namespace WindowChecksTests {
 						return true;
 					}
 					checkResult.Fail("Unexpected message box at the start: "+Native.GetText(hwnd)+": "+text);
+					if(text.Contains("no address of the OpenPMS API")) {
+						programProcessStarted.Kill();//a build that works through the API only, without WinChkEnv.VARIABLE_DIRECT: no main window comes, however long this waits
+						return false;
+					}
 					if(text.Contains("database will now be updated")) {
 						Native.CancelDialog(hwnd);
 					}

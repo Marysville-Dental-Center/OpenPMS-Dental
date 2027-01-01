@@ -54,7 +54,7 @@ namespace OpenPmsApi.Tests {
 				Server.Comm=Comm;
 				Transport=ApiTestKit.CreateTransport(Server.Address,ListLog);
 				Session=ApiSession.Open(Transport,TimeProvider.System,UserNum,ApiAuthMethod.Password,"WS-EXAMPLE");
-				CrmSession=CrmSession.Check(true,UserNum,funcIsAuthorized??(x => true),() => Session,new ApiETags(),Log,() => UserNumSignedIn);
+				CrmSession=CrmSession.Check(UserNum,funcIsAuthorized??(x => true),() => Session,new ApiETags(),Log,() => UserNumSignedIn);
 				Reporter=new ApiPlacedCallReporter(CrmSession,() => ComputerNum,Log,Clock);
 				Lookup=new ApiCallerLookup(CrmSession,x => x!=9999,x => x==7 ? "frontdesk" : "",Log);
 			}

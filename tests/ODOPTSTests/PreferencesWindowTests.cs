@@ -479,6 +479,7 @@ namespace ODOPTSTests {
 			FormClosingEventArgs formClosingEventArgs=new FormClosingEventArgs(CloseReason.UserClosing,false);
 			AccessRig.Run(() => {
 				using FormTimeCardSetup formTimeCardSetup=new FormTimeCardSetup();
+				AccessRig.Call(formTimeCardSetup,"FormPayPeriods_Load",formTimeCardSetup,EventArgs.Empty);//one that was never filled checks and saves nothing
 				AccessRig.Get<Control>(formTimeCardSetup,"textADPCompanyCode").Text="too long";
 				AccessRig.Call(formTimeCardSetup,"FormPayPeriods_FormClosing",formTimeCardSetup,formClosingEventArgs);
 			});

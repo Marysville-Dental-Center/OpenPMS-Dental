@@ -170,7 +170,7 @@ using WpfControls.UI;
 			Loaded+=Grid_Loaded;
 			MouseWheel+=Grid_MouseWheel;
 			PreviewKeyDown+=Grid_PreviewKeyDown;
-			Unloaded+=Grid_Unloaded;
+			UiUnload.CleanUpWhenGone(this,CleanUp);
 		}
 		#endregion Constructor
 
@@ -1359,6 +1359,7 @@ using WpfControls.UI;
 				}
 				if(frameworkElement.Parent.GetType().IsSubclassOf(typeof(FrmODBase))){
 					FrmODBase frmODBase=(FrmODBase)frameworkElement.Parent;
+					frmODBase.PreviewKeyDown-=FrmODBase_PreviewKeyDown;//Loaded can come more than once
 					frmODBase.PreviewKeyDown+=FrmODBase_PreviewKeyDown;
 					return;
 				}
@@ -1369,7 +1370,7 @@ using WpfControls.UI;
 			}
 		}
 
-		private void Grid_Unloaded(object sender,RoutedEventArgs e) {
+		private void CleanUp() {
 			scrollH.Template=null;
 			scrollV.Template=null;
 			ContextMenu contextMenu=(ContextMenu)this.ContextMenu;
@@ -1678,8 +1679,16 @@ using WpfControls.UI;
 			}
 			//single click from here down
 			CellClick?.Invoke(this,gridClickEventArgs);
+			SelectMouseDownCell();
+		}
+
+		///<summary>After a left click on _mouseDownRow and _mouseDownCol, and after CellClick, which can have filled the grid with fewer rows.</summary>
+		private void SelectMouseDownCell() {
 			if(!AllowSelection) {
 				return;//clicks do not trigger selection of rows, but cell click event still gets fired
+			}
+			if(IsMouseDownCellGone()) {
+				return;
 			}
 			_isMouseDown=true;
 			switch(_selectionMode) {
@@ -1788,6 +1797,11 @@ using WpfControls.UI;
 			//e.Handled = true;
 		}
 
+		///<summary>True when the cell that was clicked is not there any more: the grid was filled anew since, with fewer rows or columns.</summary>
+		private bool IsMouseDownCellGone() {
+			return _mouseDownRow>=ListGridRows.Count || _mouseDownCol>=Columns.Count;
+		}
+
 		private void canvasMain_MouseLeftButtonUp(object sender,MouseButtonEventArgs e) {
 			_isMouseDown=false;
 		}
@@ -1814,8 +1828,12 @@ using WpfControls.UI;
 			if(!AllowSelection) {
 				return;//dragging does not change selection of rows
 			}
-			int row=CanvasPointToRow(point.Y);
-			if(row==-1 || row==_mouseDownRow) {
+			SelectDragged(CanvasPointToRow(point.Y));
+		}
+
+		///<summary>The mouse was dragged from _mouseDownRow to this row. Nothing is selected when the grid was filled anew meanwhile and the row where the drag began is gone.</summary>
+		private void SelectDragged(int row) {
+			if(row==-1 || row==_mouseDownRow || IsMouseDownCellGone()) {
 				return;
 			}
 			//because mouse might have moved faster than computer could keep up, we have to loop through all rows between
@@ -1824,7 +1842,7 @@ using WpfControls.UI;
 					_listSelectedIndices=new List<int>();
 				}
 				else {
-					_listSelectedIndices=new List<int>(_listSelectedIndicesWhenMouseDown);
+					_listSelectedIndices=_listSelectedIndicesWhenMouseDown.FindAll(x => x<ListGridRows.Count);
 				}
 			}
 			else {
@@ -1860,6 +1878,23 @@ using WpfControls.UI;
 		private void canvasView_MouseRightButtonUp(object sender,MouseButtonEventArgs e) {
 			if(!ContextMenuShows) {
 				this.ContextMenu=null;
+				return;
+			}
+			//Also for a click on a row, which comes here after canvasMain_MouseRightButtonUp.
+			Point point=e.GetPosition(canvasMain);
+			if(CanvasPointToRow(point.Y)<0 || CanvasPointToCol(point.X)<0) {
+				ClearContextMenuOfRow();
+			}
+		}
+
+		///<summary>A right click beside the rows: the menu that opens is that of the right click before. What belongs to that row goes.</summary>
+		private void ClearContextMenuOfRow() {
+			if(!(this.ContextMenu is ContextMenu contextMenu)) {
+				return;
+			}
+			RemoveMenuItemsOfRow(contextMenu);
+			foreach(MenuItem menuItem in contextMenu.GetMenuItems().Where(x => x.Tag?.ToString()=="copy" || x.Tag?.ToString()=="copyrows")) {
+				menuItem.IsEnabled=false;
 			}
 		}
 
@@ -1888,6 +1923,10 @@ using WpfControls.UI;
 			//select the row or cell, just like if they left clicked.
 			GridClickEventArgs gridClickEventArgs=new GridClickEventArgs(_mouseDownCol,_mouseDownRow,MouseButton.Right);
 			CellClick?.Invoke(this,gridClickEventArgs);
+			if(IsMouseDownCellGone()) {
+				e.Handled=true;//else the menu of the right click before opens, with that row's items
+				return;//CellClick filled the grid with fewer rows
+			}
 			if(AllowSelection) {
 				switch(_selectionMode) {
 					case GridSelectionMode.None:
@@ -1922,7 +1961,7 @@ using WpfControls.UI;
 				contextMenu=new ContextMenu();
 				ContextMenu=contextMenu;
 			}
-			RemoveProvidedMenuItems(contextMenu);
+			RemoveMenuItemsOfRow(contextMenu);
 			if(!ContextMenuShowDefaults) {
 				//Remove any default menu items in place when there is more than one grid sharing the same context menu
 				List<MenuItem> listMenuItemsRemove=contextMenu.GetMenuItems();
@@ -1969,20 +2008,15 @@ using WpfControls.UI;
 				menuItemCopyRows.IsEnabled = false;
 			}
 			//Link items----------------------------------------------------
-			for(int i=listMenuItems.Count-1;i>=0;i--) {//backward because removing
-				if(listMenuItems[i].Tag?.ToString()!="autolink"){
-					continue;
-				}
-				contextMenu.RemoveAt(i);
-			}
 			StringBuilder stringBuilder = new StringBuilder();
 			ListGridRows[_mouseDownRow].Cells.OfType<GridCell>().ToList().ForEach(x => stringBuilder.AppendLine(x.Text));
 			stringBuilder.AppendLine(ListGridRows[_mouseDownRow].Note);
 			List<MenuItem> listMenuItemsLinks=PopupHelper2.GetContextMenuItemLinks(stringBuilder.ToString(),RightClickLinks);
 			for(int i=0;i<listMenuItemsLinks.Count;i++){
 				if(i==0){
-					contextMenu.AddSeparator();
+					contextMenu.AddSeparator().Tag=TAG_LINK;
 				}
+				listMenuItemsLinks[i].Tag=TAG_LINK;
 				contextMenu.Add(listMenuItemsLinks[i]);
 			}
 			InsertProvidedMenuItems(contextMenu);
@@ -2002,6 +2036,19 @@ using WpfControls.UI;
 		private readonly List<Func<int,int,IEnumerable<MenuItem>>> _listMenuItemProviders=new List<Func<int,int,IEnumerable<MenuItem>>>();
 		///<summary>The items (and separators) put in the menu the last time it opened.</summary>
 		private readonly List<object> _listMenuItemsProvided=new List<object>();
+
+		///<summary>Marks what the menu has of a row's links, the line above them too. Not a list of the grid's own, since grids can share a menu.</summary>
+		private const string TAG_LINK="autolink";
+
+		///<summary>Everything of the row that was right-clicked before: its links (web address, folder, patient, task) and its calls.</summary>
+		private void RemoveMenuItemsOfRow(ContextMenu contextMenu) {
+			RemoveProvidedMenuItems(contextMenu);
+			for(int i=contextMenu.Items.Count-1;i>=0;i--) {//backward because removing
+				if(contextMenu.Items[i] is FrameworkElement frameworkElement && frameworkElement.Tag?.ToString()==TAG_LINK) {
+					contextMenu.RemoveAt(i);
+				}
+			}
+		}
 
 		private void RemoveProvidedMenuItems(ContextMenu contextMenu) {
 			foreach(object item in _listMenuItemsProvided) {

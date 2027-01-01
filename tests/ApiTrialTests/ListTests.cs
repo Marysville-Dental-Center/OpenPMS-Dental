@@ -195,6 +195,28 @@ namespace ApiTrialTests {
 			Assert.AreEqual(0,knownFaultsEmpty.GetGone("Tasks",new[] { "getTask 200 r1" }).Count,"No answer shows it: the values do.");
 		}
 
+		///<summary>What only the reads leave behind, or leave to the next save, is no difference with the reads on. One word more in it is one, and so is the other side.</summary>
+		[TestMethod]
+		public void WhatOnlyTheReadsWrite_IsOfReads_AndNothingElse() {
+			const string NOTE="PatNum=8000904, OrthoMonthsTreatOverride=-1, SecDateTEntry=2026-12-30 17:20:22, SecDateTEdit=2026-12-30 17:20:22";
+			const string OPENED="PermType=5, UserNum=6000002, LogDateTime=2026-12-30 17:13:48, PatNum=39800002, CompName=TRIAL-COMPUTER";
+			Assert.IsTrue(new Difference(DifferenceKind.Added,"securitylog","","","48800030","",OPENED).IsOfReads);
+			Assert.IsTrue(new Difference(DifferenceKind.Added,"patientnote","","8000904","",NOTE,"").IsOfReads);
+			Assert.IsTrue(new Difference(DifferenceKind.Value,"patient","ImageFolder","8000904","39800002","ExampleRobin8000904","").IsOfReads);
+			const string MISSING="Message [OK, Cancel]: Cannot send claim until missing/invalid data is fixed:\r\nBilling Prov FName,Billing Prov NPI";
+			Assert.IsTrue(new Difference(DifferenceKind.Said,"said","2","","",MISSING,MISSING.Replace(",Billing",", Billing")).IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Said,"said","2","","",MISSING,MISSING+", Clinic zip").IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Added,"securitylog","","7002508","",OPENED,"").IsOfReads,"The service left a line out.");
+			Assert.IsFalse(new Difference(DifferenceKind.Added,"securitylog","","","48800030","",OPENED+", LogText=A treatment plan was changed.").IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Added,"securitylog","","","48800030","",OPENED.Replace("PermType=5","PermType=38")).IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Added,"patientnote","","8000904","",NOTE+", Medical=Sample","").IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Added,"patientnote","","","8000904","",NOTE).IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Value,"patient","ImageFolder","8000904","39800002","ExampleRobin8000904","Other").IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Value,"patient","LName","8000904","39800002","Example","").IsOfReads);
+			Assert.IsTrue(new Difference(DifferenceKind.Value,"securitylog","LogSource","7002507","48800009","0","100").IsOfReads);
+			Assert.IsFalse(new Difference(DifferenceKind.Value,"securitylog","LogSource","7002507","48800009","0","23").IsOfReads);
+		}
+
 		///<summary>A fault explains only the differences it names, only in its action and only when it was met; one difference that nothing explains, and the action is not known.</summary>
 		[TestMethod]
 		public void AnAction_IsKnown_OnlyWhenEveryDifferenceIsExplained() {
@@ -394,6 +416,25 @@ namespace ApiTrialTests {
 			trialResult.Actions[1].DifferencesNotAllowed.Add(_difference);
 			StringAssert.Contains(trialResult.ToString(),"COUNTS changed something on both sides 1; on one side only 1; nothing, with a reason 1, without one 0; skipped 1 (1 needs a laboratory's account); unexplained 1; problems 0");
 			Assert.IsFalse(trialResult.IsGood);
+		}
+
+		///<summary>An action whose window lost what it needs does nothing on both sides, or only writes the place of the window: equal, and nothing is proven.</summary>
+		[TestMethod]
+		public void AnActionThatChangedNothingOnTheDirectSide_IsVoid() {
+			SortedDictionary<string,int> Rows(params string[] arrayTables) {
+				return new SortedDictionary<string,int>(arrayTables.ToDictionary(x => x,x => 1),StringComparer.Ordinal);
+			}
+			Assert.AreEqual("the direct side changed nothing",ActionResult.GetVoidReason(Rows(),false,false));
+			Assert.AreEqual("the direct side changed only computerpref, securitylog",ActionResult.GetVoidReason(Rows("securitylog","computerpref"),false,false));
+			Assert.AreEqual("",ActionResult.GetVoidReason(Rows("computerpref","patient"),false,false));
+			Assert.AreEqual("",ActionResult.GetVoidReason(Rows(),true,false),"A file is a change too.");
+			Assert.AreEqual("the direct side failed",ActionResult.GetVoidReason(Rows("patient"),false,true));
+			TrialResult trialResult=new TrialResult("PatientMerge",new[] { "patient" });
+			trialResult.Actions.Add(new ActionResult { Name="Merged",HasChangedBoth=true,RowsChangedDirect=Rows("patient"),TablesChanged=new List<string> { "patient" } });
+			Assert.IsFalse(trialResult.ToString().Contains("VOID",StringComparison.Ordinal));
+			StringAssert.Contains(trialResult.ToString(),"direct rows: patient 1");
+			trialResult.Actions.Add(new ActionResult { Name="Merged by nobody",VoidBecause="the direct side changed nothing" });
+			StringAssert.Contains(trialResult.ToString(),"  VOID 1, they prove nothing: Merged by nobody (the direct side changed nothing)");
 		}
 
 		///<summary>Two sides that are both the program itself are the same in every action: such a run is no pass, and the first line under the title says so.</summary>

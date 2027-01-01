@@ -57,8 +57,9 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiSignInSession.GetGenerationSignIn();
 		}
 
+		///<summary>Of the program, not of the thread that asks (Security.CurUser): no thread ends the session, or opens one, for somebody who isn't signed in.</summary>
 		private static long GetUserNumSignedIn() {
-			return Security.CurUser?.UserNum??0;
+			return Security.CurUserOfProgram?.UserNum??0;
 		}
 
 		///<summary>The session of a user who is no longer the one signed in: ended in the background, with what was kept of it.</summary>
@@ -218,7 +219,7 @@ namespace OpenPmsDentalBusiness.Api {
 			Userod? userod;
 			lock(_lock) {
 				ApiAddress? apiAddress=TransportOverride!=null ? null : GetAddress()??throw new ApiConfigurationException(MESSAGE_NO_ADDRESS);
-				userod=Security.CurUser;
+				userod=Security.CurUserOfProgram;
 				if(userod==null || userod.UserNum<=0) {
 					throw new ApiConfigurationException("No user is signed in.");
 				}
@@ -327,11 +328,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///named their default one would be refused.</summary>
 		public static long? GetClinicNum() {
 			long clinicNum=0;
+			Userod? userod=Security.CurUserOfProgram;
 			if(ApiRouting.IsReadOn()) {//the lists come through the session that this is asked for
-				clinicNum=Clinics.GetClinicNumChosen(Security.CurUser);
+				clinicNum=Clinics.GetClinicNumChosen(userod);
 				return clinicNum>0 ? (long?)clinicNum : null;
 			}
-			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(Security.CurUser) ? Clinics.GetClinicNumOf(Security.CurUser) : 0);
+			ODException.SwallowAnyException(() => clinicNum=PrefC.HasClinicsEnabled && !IsRestrictedWithoutClinic(userod) ? Clinics.GetClinicNumOf(userod) : 0);
 			return clinicNum>0 ? (long?)clinicNum : null;
 		}
 
@@ -347,13 +349,16 @@ namespace OpenPmsDentalBusiness.Api {
 			SecurityArea.UserSettings.EndSignIn();//MA-ROUTE-SECURITY: the user's own settings that are not sent yet; never throws
 			//PERF-FIX (2.4): the sign-in's queued recall syncs run in its session first, at most a call's time limit (at once with the API failing).
 			try {
-				RecallSyncs.EndSignIn(RecallSyncQueue.EndSignInLimit);
+				ApiWaitLimit.Wait(RecallSyncQueue.EndSignInLimit,x => RecallSyncs.EndSignIn(x));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("The queued recall syncs could not be finished before the sign-in ended: "+ex.GetType().Name);
 			}
-			PrintLogs.EndSignIn(SecurityArea.PrintLogQueue.EndSignInLimit);
-			AuditLines.EndSignIn(SecurityArea.PrintLogQueue.EndSignInLimit);
+			//Both queues at once, and at a log-off with a wait of their own beside its limit: a line that is not sent now is lost.
+			TimeSpan timeSpanLines=ApiWaitLimit.IsHeld ? ApiWaitLimit.OfLines : SecurityArea.PrintLogQueue.EndSignInLimit;
+			System.Threading.Tasks.Task taskPrintLogs=System.Threading.Tasks.Task.Run(() => PrintLogs.EndSignIn(timeSpanLines));
+			AuditLines.EndSignIn(timeSpanLines);
+			taskPrintLogs.Wait();//neither throws
 			ApiSession? apiSession=_apiSignInSession.EndSignIn(out ApiEventStream? apiEventStream);
 			apiEventStream?.Dispose();//API-EVENTS: the stream ends before its session (never waits)
 			ETags.Clear();

@@ -1,4 +1,4 @@
-// READS-INSPAY (docs/port-notes/READS-INSPAY.md): the list of insurance payments read through the OpenPMS API (listInsurancePayments). Off in this build, where the database is read.
+// READS-INSPAY (docs/port-notes/READS-INSPAY.md): the list of insurance payments read through the OpenPMS API (listInsurancePayments). With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

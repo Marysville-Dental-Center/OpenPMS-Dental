@@ -8,18 +8,27 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using ApiConfirmDeclinedException=OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException;
 using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimPayment=OpenPmsDentalBusiness.ClaimPayment;
 using Etrans=OpenPmsDentalBusiness.Etrans;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans835Edit {
+		private readonly EraNoteBegun _eraNoteBegun=new EraNoteBegun();
+
 		///<summary>False when the claims area is not served (the program's own close writes run). True when served: the close went through
-		///updateEtransNote, or its refusal was shown in the API's words.</summary>
+		///updateEtransNote, or its refusal was shown in the API's words. The note goes with it only when it was changed here (_isNoteToSave), and another one that somebody else wrote meanwhile is asked about.</summary>
 		private bool CloseRouted(out bool isRefused) {
 			isRefused=false;
 			try {
-				return ClaimsEraRouted.SaveNote(EtransCur,isEraWindowClosed:true);
+				bool isServed=false;
+				ChangedElsewhereL.Save(this,() => isServed=ClaimsEraRouted.CloseEraWindow(EtransCur.EtransNum,_isNoteToSave ? EtransCur.Note??"" : null,_eraNoteBegun),entered:EtransCur.Note??"");
+				return isServed;
+			}
+			catch(ApiConfirmDeclinedException) {//the user knows: the window stays open with what was typed
+				isRefused=true;
+				return true;
 			}
 			catch(ApiException ex) {
 				isRefused=true;
@@ -83,8 +92,12 @@ namespace OpenPmsDental {
 			string noteBefore=textNote.Text;
 			Cursor=Cursors.WaitCursor;
 			try {
-				string noteStored=(IsReadThroughApi ? EtransCur : Etranss.GetEtrans(EtransCur.EtransNum))?.Note??"";
-				autoProcessEraResponse=ClaimsEraRouted.AutoProcess(EtransCur.EtransNum,textNote.Text,noteStored);
+				autoProcessEraResponse=new AutoProcessEraResponse();
+				ChangedElsewhereL.Save(this,() => autoProcessEraResponse=ClaimsEraRouted.AutoProcess(EtransCur.EtransNum,textNote.Text,_eraNoteBegun),entered:textNote.Text);
+			}
+			catch(ApiConfirmDeclinedException) {//nothing was processed
+				Cursor=Cursors.Default;
+				return;
 			}
 			catch(ApiException ex) {
 				Cursor=Cursors.Default;
@@ -103,11 +116,12 @@ namespace OpenPmsDental {
 				textNote.Text=autoProcessEraResponse.Note;//The API wrote the ERA's note as the program's CreateEtransNote makes it.
 			}
 			EtransCur.Note=textNote.Text;
+			_eraNoteBegun.Take(textNote.Text);//it is stored
 			Cursor=Cursors.Default;
 			if(ClaimsEraRouted.GetStatus(autoProcessEraResponse,eraAutomationResult)==X835Status.Finalized) {
 				MessageBox.Show(automationResultMessage);
 				DialogResult=DialogResult.OK;
-				Close();//The close's note goes through updateEtransNote, as before
+				Close();
 				return;
 			}
 			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(automationResultMessage);

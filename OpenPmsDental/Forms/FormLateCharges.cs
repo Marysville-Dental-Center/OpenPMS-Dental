@@ -133,11 +133,11 @@ namespace OpenPmsDental {
 			if(Security.IsGlobalDateLock(EnumPermType.AdjustmentCreate,PIn.Date(textDateNewCharges.Text))) {
 				return true;
 			}
-			RoundDoubleFields();
-			if(AreRequiredFieldsBlank()) {
+			if(AreRequiredFieldsBlank()) {//before the amounts are rounded: a blank one would be 0.00 then, and with a blank minimum every account could get a charge of 0.00
 				MsgBox.Show(this,"All fields other than the percentage must be filled out and at least one Billing Type must be selected.");
 				return true;
 			}
+			RoundDoubleFields();
 			if(PIn.Date(textDateNewCharges.Text).Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
 				MsgBox.Show(this,"Adjustments cannot be made for future dates. Late charges were not made.");
 				return true;

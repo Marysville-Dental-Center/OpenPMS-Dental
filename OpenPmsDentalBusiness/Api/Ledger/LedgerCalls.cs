@@ -171,6 +171,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					try {
 						apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 					}
+					catch(ApiException ex) when(isCreating && funcIsThere!=null && isMaybeOld && apiKeptSave.IdempotencyKey==keySentBefore && ex.Status==404 && !ex.IsMaybeSaved) {
+						//The API looked for what this key has made, and it is gone. As for the answer below that names a deleted one: the key ends, and the same button is a new save.
+						apiSession.KeptSaves.Forget(saved);
+						Note(null);
+						throw MoneySaves.MakeDeletedSince(apiOperation);
+					}
 					catch(ApiException ex) {
 						Note(ex);
 						throw;

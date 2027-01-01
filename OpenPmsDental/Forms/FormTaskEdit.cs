@@ -860,7 +860,7 @@ namespace OpenPmsDental {
 			TaskObjectTypeGoTo=TaskCur.ObjectType;
 			KeyNumGoTo=TaskCur.KeyNum;
 			Close();
-			FormOpenDental.S_TaskGoTo(TaskObjectTypeGoTo,KeyNumGoTo);
+			SetupListsL.TrySave(() => FormOpenDental.S_TaskGoTo(TaskObjectTypeGoTo,KeyNumGoTo));//the task is saved and closed; why there was no going there is said
 		}
 
 		private void butChangeUser_Click(object sender,EventArgs e) {
@@ -1221,7 +1221,7 @@ namespace OpenPmsDental {
 			}
 			if(_taskEditScreen!=null) {//READS-TASKS B4: the newest answer is here
 				if(IsReadsWaiting) {
-					_taskEditScreen.Refresh();
+					Reads_AskAgain();
 				}
 				else {
 					Reads_Fill();
@@ -1600,7 +1600,8 @@ namespace OpenPmsDental {
 			if(_isAbort || IsReadsWaiting) {
 				return;
 			}
-			if(DialogResult!=DialogResult.OK && _listDefsTaskPriorities.Count>=1) {//X click. There's two DialogResult.Cancels in LoadTask() caused by _listDefsTaskPriorities.Count<1 already addressed.
+			//Null: Load stopped before it had them, and nobody has typed anything. A new task that has a row already is taken back below all the same.
+			if(DialogResult!=DialogResult.OK && _listDefsTaskPriorities!=null && _listDefsTaskPriorities.Count>=1) {//X click. There's two DialogResult.Cancels in LoadTask() caused by _listDefsTaskPriorities.Count<1 already addressed.
 				if(_formTaskNoteEdit!=null && !_formTaskNoteEdit.IsDisposed) {//This can only happen if the user closes the window using the X in the upper right and TaskNoteEdit is open.
 					MsgBox.Show(this,"One or more task note edit windows are open and must be closed.");
 					e.Cancel=true;

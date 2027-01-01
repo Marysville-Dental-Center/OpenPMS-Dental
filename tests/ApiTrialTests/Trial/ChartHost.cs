@@ -43,6 +43,7 @@ namespace ApiTrialTests {
 				}
 				controlChart.InitializeOnStartup();
 				controlChart.ModuleSelected(patNum);
+				WindowParts.WaitForReads();
 				action(controlChart);
 			}
 			finally {

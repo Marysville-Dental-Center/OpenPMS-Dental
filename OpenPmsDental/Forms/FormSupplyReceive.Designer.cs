@@ -118,6 +118,7 @@ namespace OpenPmsDental {
 			this.Name = "FormSupplyReceive";
 			this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
 			this.Text = "Receive Order";
+			this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.FormSupplyReceive_FormClosing);
 			this.Load += new System.EventHandler(this.FormSupplyReceive_Load);
 			this.ResumeLayout(false);
 			this.PerformLayout();

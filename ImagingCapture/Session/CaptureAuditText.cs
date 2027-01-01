@@ -93,10 +93,21 @@ namespace ImagingCapture.Session {
 				+"hold images.";
 		}
 
+		///<summary>The driver hangs: it may hold an exposure, and may never say how it ended.</summary>
+		public static string GetNotAnsweringWhat() {
+			return "the sensor software does not answer; it may still hold an image.";
+		}
+
 		///<summary>Extra images in single mode.</summary>
 		public static string GetExtraImagesWhat(int countExtra) {
 			return "the sensor software sent "+ToText(countExtra)+" more "+(countExtra==1 ? "image than expected; it is" : "images than expected; they are")
 				+" in unassigned captures.";
+		}
+
+		///<summary>An image whose rows did not all arrive: it is kept, and a part of the exposure is not.</summary>
+		public static string GetIncompleteWhat(int countRowsMissing,int height) {
+			return "an image arrived incomplete: "+(countRowsMissing<0 ? "an unknown number of rows, below the "+ToText(height)+" that came,"
+				: ToText(countRowsMissing)+" of its "+ToText(height)+" rows")+" are missing. It is kept.";
 		}
 
 		///<summary>A quarantine move: the file, and why.</summary>

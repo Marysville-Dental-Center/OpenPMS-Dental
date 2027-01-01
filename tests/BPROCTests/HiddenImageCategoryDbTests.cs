@@ -234,6 +234,23 @@ namespace BPROCTests {
 			Assert.AreEqual(_defAfter.DefNum,Documents.GetByNum(document.DocNum).DocCategory);
 		}
 
+		///<summary>Moving is what puts such an image or mount right; it stopped with an error before anything was saved.</summary>
+		[TestMethod]
+		public void OutOfACategoryThatNoLongerExists_AnImageAndAMountAreMoved() {
+			Document document=MakeImage(_defBefore);
+			Mount mount=MakeMount(_defBefore);
+			DataCore.NonQ("UPDATE document SET DocCategory=987654 WHERE DocNum="+POut.Long(document.DocNum));
+			DataCore.NonQ("UPDATE mount SET DocCategory=987654 WHERE MountNum="+POut.Long(mount.MountNum));
+			List<string> listMessages=OnModule(x => {
+				x.ModuleSelected(_patient.PatNum);
+				WindowRig.CallWith(x,"imageSelector_DraggedToCategory",new DragEventArgsOD { DocNum=document.DocNum,DefNumNew=_defAfter.DefNum });
+				WindowRig.CallWith(x,"imageSelector_DraggedToCategory",new DragEventArgsOD { MountNum=mount.MountNum,DefNumNew=_defAfter.DefNum });
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			Assert.AreEqual(_defAfter.DefNum,Documents.GetByNum(document.DocNum).DocCategory);
+			Assert.AreEqual(_defAfter.DefNum.ToString(),DataCore.GetScalar("SELECT DocCategory FROM mount WHERE MountNum="+POut.Long(mount.MountNum)));
+		}
+
 		[TestMethod]
 		public void AGroupIntoAMount_OfHiddenImages_OffersAVisibleCategory() {
 			List<Document> listDocuments=new List<Document> { MakeImage(_defHidden),MakeImage(_defHidden) };

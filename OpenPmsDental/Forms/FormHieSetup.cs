@@ -18,8 +18,6 @@ namespace OpenPmsDental {
 		private List<HieClinic> _listHieClinics;
 		///<summary>As they were opened.</summary>
 		private List<HieClinic> _listHieClinicsOld;
-		///<summary>OS-DATA: this computer has an OpenPMS API address.</summary>
-		private bool _hasApiAddress;
 		///<summary>OS-DATA: the API's HIE export jobs, read off the UI thread at load; null while reading.</summary>
 		private DataJobsRead _dataJobsRead;
 		///<summary>OS-DATA: Save is asking the API about the folders.</summary>
@@ -39,7 +37,6 @@ namespace OpenPmsDental {
 				comboClinic.ClinicNumSelected=0;
 				_clinicNumPreviouslySelected=comboClinic.ClinicNumSelected;
 			}
-			_hasApiAddress=ApiConnection.GetAddress()!=null;
 			FillUIFromFields();
 			HieExport_Read();
 		}
@@ -69,14 +66,11 @@ namespace OpenPmsDental {
 		///<summary>OS-DATA: the line under the time for the setting shown (its Enabled box as it is now) and what was read.</summary>
 		private void ShowApiLine() {
 			HieClinic hieClinic=_listHieClinics.FirstOrDefault(x => x.ClinicNum==comboClinic.ClinicNumSelected);
-			labelApiExport.Text=DataJobs.GetHieText(checkEnabled.Checked,hieClinic?.HieClinicNum??0,_hasApiAddress,_dataJobsRead);
+			labelApiExport.Text=DataJobs.GetHieText(checkEnabled.Checked,hieClinic?.HieClinicNum??0,_dataJobsRead);
 		}
 
-		///<summary>OS-DATA: with an API address, reads the API's HIE export jobs off the UI thread; the window is usable meanwhile.</summary>
+		///<summary>OS-DATA: reads the API's HIE export jobs off the UI thread; the window is usable meanwhile.</summary>
 		private void HieExport_Read() {
-			if(!_hasApiAddress) {
-				return;
-			}
 			//The permissions are read here, on the UI thread: listing the jobs needs Workflow Setup.
 			bool isWorkflowSetup=Security.IsAuthorized(EnumPermType.WorkflowSetup,true);
 			bool isSecurityAdmin=Security.IsAuthorized(EnumPermType.SecurityAdmin,true);
@@ -174,11 +168,10 @@ namespace OpenPmsDental {
 				bool hasClinics=PrefC.HasClinicsEnabled;
 				List<HieFolderToCheck> listHieFolderToChecks=_listHieClinics.Where(x => x.IsEnabled && !string.IsNullOrWhiteSpace(x.PathExportCCD))
 					.Select(x => new HieFolderToCheck { ClinicName=GetClinicName(x.ClinicNum,hasClinics),PathExportCCD=x.PathExportCCD }).ToList();
-				bool hasApiAddress=_hasApiAddress;
 				_isSaving=true;
 				butSave.Enabled=false;
 				Cursor=Cursors.WaitCursor;
-				HieFolderCheckResult hieFolderCheckResult=await System.Threading.Tasks.Task.Run(() => DataJobs.CheckFolders(listHieFolderToChecks,hasApiAddress,
+				HieFolderCheckResult hieFolderCheckResult=await System.Threading.Tasks.Task.Run(() => DataJobs.CheckFolders(listHieFolderToChecks,
 					ApiConnection.GetSession,ApiConnection.GetCapabilities));
 				if(IsDisposed) {
 					return;

@@ -12,6 +12,10 @@ namespace OpenPmsDental {
 	public partial class FrmEFormFillEdit {
 		///<summary>Null while the area is off.</summary>
 		private EFormWindowSave? _eFormWindowSave;
+		///<summary>It was stored and signed when the window opened, so only Unlock lets its answers be changed.</summary>
+		private bool _isSignedAtOpen;
+		///<summary>Somebody pressed Unlock in this window.</summary>
+		private bool _isUnlockPressed;
 
 		///<summary>Asks before a save writes over what somebody else saved since the form was opened: another computer, or the patient on the website or the tablet.</summary>
 		private bool OkToSaveBecauseNoOtherEdits() {
@@ -40,7 +44,7 @@ namespace OpenPmsDental {
 			EFormCur.DateTimeShown=EFormCur.IsNew ? DateTime.Now : dateTimeShown;
 			List<FormBoxSave> listFormBoxSaves=ctrlEFormFill.GetSignatureBoxes()
 				.Select(x => new FormBoxSave(x.eFormField,keyText => FormSignatures.ToSent(x.signatureBoxWrapper,keyText))).ToList();
-			EFormSaveOptions eFormSaveOptions=new EFormSaveOptions { IsUnlocked=!ctrlEFormFill.IsReadOnly,IsMedicationNone=ctrlEFormFill.GetMedListIsNoneChecked() };
+			EFormSaveOptions eFormSaveOptions=new EFormSaveOptions { IsUnlocked=!ctrlEFormFill.IsReadOnly && (!_isSignedAtOpen || _isUnlockPressed),IsLocked=ctrlEFormFill.IsReadOnly,IsMedicationNone=ctrlEFormFill.GetMedListIsNoneChecked() };
 			bool isAutoImportDue=false;
 			bool isSaved=false;
 			try {
@@ -66,10 +70,9 @@ namespace OpenPmsDental {
 			if(!isAutoImportDue) {
 				return;
 			}
-			EFormImport.ImportAutoFields(EFormCur,out List<string> listNotImported);//logs its own changes
-			string notImported=EFormImport.GetNotImportedMessage(listNotImported);
-			if(notImported!="") {
-				MsgBox.Show(notImported);
+			EFormImportLater eFormImportLater=new EFormImportLater(EFormCur,Security.CurUser.UserNum);
+			if(!eFormImportLater.TryNow()) {
+				eFormImportLater.Start();//goes on when this window has closed
 			}
 		}
 	}

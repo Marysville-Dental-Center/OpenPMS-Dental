@@ -72,7 +72,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Tests only.</summary>
 		public static Func<ISignInSource>? FuncSourceOverride=null;
 
-		///<summary>The service answers once this build reads through it and people sign in with Windows accounts only: it knows no password. Both are off in this build.</summary>
+		///<summary>The service answers once this build reads through it and people sign in with Windows accounts only: it knows no password.</summary>
 		public static ISignInSource Get() {
 			return FuncSourceOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && Api.ApiLists.IsOn() ? _api : _database);
 		}

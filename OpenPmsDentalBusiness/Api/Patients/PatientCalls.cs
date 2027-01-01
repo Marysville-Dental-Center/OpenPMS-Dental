@@ -65,9 +65,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		#endregion Whether the area is routed
 
 		#region One request
-		///<summary>An operation that takes no If-Match. nullField: a required field that is sent as null, which says none.</summary>
+		///<summary>An operation that takes no If-Match. nullField: a required field that is sent as null, which says none. isEachPressAnother: the same again means one step more, also after no answer came.</summary>
 		public static T Post<T>(ApiOperation apiOperation,object? body=null,string pathName="",long key=0,TimeSpan? timeout=null,bool isBackground=false,
-			string nullField="") where T:class
+			string nullField="",bool isEachPressAnother=false) where T:class
 		{
 			ApiCall apiCall=new ApiCall(apiOperation) { Body=body,IsBackground=isBackground,NullFields=nullField=="" ? null : new[] { nullField } };
 			if(pathName!="") {
@@ -76,7 +76,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(timeout!=null) {
 				apiCall.Timeout=timeout;
 			}
-			return SetupListCalls.Send<T>(apiCall).Value!;
+			if(isEachPressAnother) {
+				return SetupListCalls.Send<T>(apiCall).Value!;
+			}
+			return KeptCreates.Send<T>(SetupListCalls.GetSession(),new object(),apiCall).Value!;//the same again as the next save after no answer came is done once, as InsuranceCalls.Post does it
 		}
 
 		///<summary>The same for a patient, whose number is in the path.</summary>

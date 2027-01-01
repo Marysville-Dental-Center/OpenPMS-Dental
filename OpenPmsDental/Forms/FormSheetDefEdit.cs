@@ -1415,7 +1415,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			AddNewSheetFieldDef(formSheetFieldImage.SheetFieldDefCur);
-			LoadImageOne(formSheetFieldImage.SheetFieldDefCur);
+			if(!TryReadPicture(() => LoadImageOne(formSheetFieldImage.SheetFieldDefCur))) {
+				SetupListsL.Tell(Lan.g(this,"A picture of this sheet could not be read. Its place is empty."));
+			}
 			FillFieldList();
 			panelMain.Invalidate();
 		}
@@ -2599,12 +2601,29 @@ namespace OpenPmsDental {
 
 		///<summary>Just during load.</summary>
 		private void LoadImages() {
-			SheetPictures.Load(SheetDef_);
+			TryReadPicture(() => SheetPictures.Load(SheetDef_));//all at once; one that is missing then is asked for by itself below
+			bool isEachRead=true;
 			for(int i=0;i<SheetDef_.SheetFieldDefs.Count();i++) {
 				if(SheetDef_.SheetFieldDefs[i].FieldType!=SheetFieldType.Image){
 					continue;
 				}
-				LoadImageOne(SheetDef_.SheetFieldDefs[i]);
+				SheetFieldDef sheetFieldDef=SheetDef_.SheetFieldDefs[i];
+				isEachRead&=TryReadPicture(() => LoadImageOne(sheetFieldDef));
+			}
+			if(!isEachRead) {
+				SetupListsL.Tell(Lan.g(this,"A picture of this sheet could not be read. Its place is empty."));
+			}
+		}
+
+		///<summary>False: the OpenPMS API cannot give this picture. The layout opens without it, so that it can be taken off or replaced. No answer at all closes the window (OpeningWindow).</summary>
+		private static bool TryReadPicture(Action action) {
+			try {
+				action();
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(ex.Code==OpenPmsDentalBusiness.Api.ApiTransport.CodeStoreUnavailable || (ex.Status>=400 && ex.Status<500 && ex.Status!=401)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Edit Sheet Def: a picture was not read: "+ex.ToLogLine());
+				return false;
 			}
 		}
 

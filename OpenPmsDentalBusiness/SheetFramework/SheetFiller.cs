@@ -585,7 +585,7 @@ namespace OpenPmsDentalBusiness {
 				List<InsPlan> listInsPlans=staticTextData.ListInsPlans;
 				if(!PatPlans.IsPatPlanListValid(listPatPlans,listInsSubs:listInsSubs,listInsPlans:listInsPlans)) {
 					//need to validate due to call to GetHistList below
-					listPatPlans=PatPlans.Refresh(patient.PatNum);
+					listPatPlans=PatPlans.RefreshRepaired(patient.PatNum);
 				}
 				int ordinal=PatPlans.GetOrdinal(PriSecMed.Primary,listPatPlans,listInsPlans,listInsSubs);
 				if(ordinal==0) { //No primary dental plan. See if they have a medical plan instead.
@@ -1895,6 +1895,9 @@ namespace OpenPmsDentalBusiness {
 		public static void FillFieldsForPatientTransferCEMT(Sheet sheet,Patient pat) {
 			Family fam=Patients.GetFamily(pat.PatNum);
 			List<PatPlan> patPlanList=PatPlans.Refresh(pat.PatNum);//Ordered by Ordinal
+			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
+				patPlanList=PatPlans.RefreshRepaired(pat.PatNum);
+			}
 			List<InsSub> subList=InsSubs.RefreshForFam(fam);
 			List<InsPlan> planList=InsPlans.RefreshForSubList(subList);
 			InsPlan insplan1=null;
@@ -2195,7 +2198,7 @@ namespace OpenPmsDentalBusiness {
 			Family fam=Patients.GetFamily(pat.PatNum);
 			List<PatPlan> patPlanList=PatPlans.Refresh(pat.PatNum);
 			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
-				patPlanList=PatPlans.Refresh(pat.PatNum);
+				patPlanList=PatPlans.RefreshRepaired(pat.PatNum);
 			}
 			List<InsSub> subList=InsSubs.RefreshForFam(fam);
 			List<InsPlan> planList=InsPlans.RefreshForSubList(subList);

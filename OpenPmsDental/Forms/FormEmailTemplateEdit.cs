@@ -5,6 +5,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -16,10 +17,14 @@ namespace OpenPmsDental {
 		public bool IsNew;
 		///<summary></summary>
 		public EmailTemplate EmailTemplateCur;
+		///<summary>LOST-CHANGES: the template as it was read, or last saved here.</summary>
+		private EmailTemplate _emailTemplateOld;
 		private List<EmailAttach> _listEmailAttachesDisplayed;
 		private List<EmailAttach> _listEmailAttachesOld=new List<EmailAttach>();
 		private bool _hasTextChanged;
 		private bool _isRaw;
+		///<summary>The template is stored, also when one of its files was refused afterwards.</summary>
+		private bool _isStored;
 
 		///<summary>The fully translated HTML text with the master template, as it would show in a web browser.</summary>
 		private string _htmlDocument;
@@ -37,9 +42,15 @@ namespace OpenPmsDental {
 			_textLimits.Set<EmailTemplate>(textDescription,nameof(EmailTemplate.Description));
 			Lan.F(this);
 			webViewHtml.LinkClicked+=webViewHtml_LinkClicked;
+			FormClosing+=(sender,e) => {
+				if(_isStored) {
+					DialogResult=DialogResult.OK;//the lists behind have to show it, also when the window is closed without Save
+				}
+			};
 		}
 
 		private void FormEmailTemplateEdit_Load(object sender, System.EventArgs e) {
+			_emailTemplateOld=EmailTemplateCur.Copy();
 			gridAttachments.ContextMenuStrip=contextMenuAttachments;
 			gridAttachments.DoAddGridItemsToContextMenuStrip=true;
 			textSubject.Text=EmailTemplateCur.Subject;
@@ -223,7 +234,7 @@ namespace OpenPmsDental {
 					}
 					else {
 						//handle aggregation of the full document text with the template ourselves so we can display properly but only save the html string. 
-						htmlText=MarkupEdit.TranslateToXhtml(textBodyText.Text,isPreviewOnly:false,hasWikiPageTitles:false,isEmail:true,canAggregate:false);
+						htmlText=MarkupEdit.TranslateToXhtml(textBodyText.Text,canAggregate:false);
 						_htmlDocument=PrefC.GetString(PrefName.EmailMasterTemplate).Replace("@@@body@@@",htmlText);
 					}
 					_hasTextChanged=false;
@@ -237,7 +248,7 @@ namespace OpenPmsDental {
 					textBodyText.Visible=false;
 					webViewHtml.Visible=true;
 					//The office's own template: its images come from the email images folder or the web, as they will for the recipient.
-					webViewHtml.NavigateToHtml(_htmlDocument,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders(isEmail:true));
+					webViewHtml.NavigateToHtml(_htmlDocument,isRemoteContentAllowed:true,listFoldersAllowed:MarkupEdit.GetImageFolders());
 					webViewHtml.BringToFront();
 				}
 				catch(Exception ex) {
@@ -277,16 +288,24 @@ namespace OpenPmsDental {
 					EmailTemplateCur.TemplateType=EmailType.RawHtml;
 				}
 			}
-			if(IsNew){
-				EmailTemplates.Insert(EmailTemplateCur);
+			bool isSaved=SetupListsL.TrySave(() => {
+				if(IsNew) {
+					EmailTemplates.Insert(EmailTemplateCur);
+					IsNew=false;//when a file is refused below, the same Save again adds no second one
+				}
+				else {
+					ChangedElsewhereL.Save(this,() => EmailTemplates.Update(EmailTemplateCur,_emailTemplateOld));
+				}
+				_isStored=true;
+				SetupListRefusal.CopyColumns(EmailTemplateCur,_emailTemplateOld);
+				for(int i=0;i<_listEmailAttachesDisplayed.Count;i++) {
+					_listEmailAttachesDisplayed[i].EmailTemplateNum=EmailTemplateCur.EmailTemplateNum;
+				}
+				EmailAttaches.SyncOfTemplate(EmailTemplateCur.EmailTemplateNum,_listEmailAttachesDisplayed,_listEmailAttachesOld);
+			},EmailTemplateCur,_emailTemplateOld);//refused, the list behind has what is stored
+			if(!isSaved) {
+				return;
 			}
-			else{
-				EmailTemplates.Update(EmailTemplateCur);
-			}
-			for(int i=0;i<_listEmailAttachesDisplayed.Count;i++) {
-				_listEmailAttachesDisplayed[i].EmailTemplateNum=EmailTemplateCur.EmailTemplateNum;
-			}
-			EmailAttaches.SyncOfTemplate(EmailTemplateCur.EmailTemplateNum,_listEmailAttachesDisplayed,_listEmailAttachesOld);
 			DialogResult=DialogResult.OK;
 		}
 

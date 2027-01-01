@@ -19,6 +19,9 @@ namespace ApiTrialTests.Reads {
 				Cases=x => GetEmployees(x).SelectMany(employeeNum => GetPeriods(x).SelectMany(period => new[] { false,true }.Select(isBreaks => new ReadCase(
 					"EmployeeNum "+employeeNum+", "+period.start.ToString("yyyy-MM-dd")+(isBreaks ? ", the breaks" : ""),() => ShowCard(TimeClockReads.GetTimeCard(employeeNum,period.start,period.stop,isBreaks))) {
 						Rules=GetRulesOfCard() }))) };
+			yield return new ReadTrial("The note of a pay period, before it is saved") { Covers=new[] { "TimeClockReads.GetPayPeriodNote" },Operations=new[] { ApiOperations.GetClockEventTimecard },
+				Cases=x => GetEmployees(x).SelectMany(employeeNum => GetPeriods(x).Select(period => new ReadCase("EmployeeNum "+employeeNum+", "+period.start.ToString("yyyy-MM-dd"),
+					() => new { Note=TimeClockReads.GetPayPeriodNote(employeeNum,new PayPeriod { DateStart=period.start,DateStop=period.stop }) }))) };
 			yield return new ReadTrial("What Calc Daily checks of a time card") { Covers=new[] { "TimeClockReads.GetWorkAndBreaks" },Operations=new[] { ApiOperations.GetClockEventTimecard },
 				Cases=x => GetEmployees(x).SelectMany(employeeNum => GetPeriods(x).Append((start:x.Now.Date,stop:x.Now.Date.AddDays(-1))).Select(period => new ReadCase(
 					"EmployeeNum "+employeeNum+", "+period.start.ToString("yyyy-MM-dd")+" to "+period.stop.ToString("yyyy-MM-dd"),() => TimeClockReads.GetWorkAndBreaks(employeeNum,period.start,period.stop)) {

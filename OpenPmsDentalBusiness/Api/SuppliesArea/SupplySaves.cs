@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 		public const string FeatureSuppliesArea="SuppliesArea";
 
 		///<summary>A supply is made by saveSupply, an order's item by addSupplyOrderItems (their creates are not served).</summary>
-		public static IReadOnlyList<string> OperationIds { get; }=new[] { ApiOperations.SaveSupply,ApiRowTables.Get<Supply>().Get!,ApiRowTables.Get<Supply>().Update!,
+		public static IReadOnlyList<string> OperationIds { get; }=new[] { ApiOperations.SaveSupply,ApiOperations.GetSupplyStock,ApiRowTables.Get<Supply>().Get!,ApiRowTables.Get<Supply>().Update!,
 			ApiRowTables.Get<Supply>().Delete!,ApiOperations.MoveSupplies,ApiOperations.SetSupplyOnHand,ApiOperations.AdjustSupplyStock,ApiOperations.ReceiveSupplies,
 			ApiOperations.RepairSupplyStock,ApiOperations.ConfirmSupplyMaterials,ApiOperations.ReplaceSupplyProcCodes,ApiOperations.CreateSupplyOrders,ApiOperations.AddSupplyOrderItems,
 			ApiRowTables.Get<SupplyOrderItem>().Get!,ApiRowTables.Get<SupplyOrderItem>().Update!,ApiRowTables.Get<SupplyOrderItem>().Delete!,ApiOperations.SaveSupplyCountLine,
@@ -53,25 +53,80 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 		#region Supplies and suppliers
 		///<summary>Edit Supply's Save: the supply with its stock, its tracking settings and its place in one save. supplyOld: as the window loaded it, null for a new one.
 		///levelOnHand: what was typed, for a new supply its opening stock; null to leave the stock alone. supplyNumBefore: the supply a new one comes before, 0 for last. supply
-		///then has its key.</summary>
-		public static void Save(Supply supply,Supply? supplyOld,float? levelOnHand,SupplySetting supplySetting,long supplyNumBefore) {
+		///then has its key. supplySettingOld: the settings as the window loaded them. Only those that were changed here are sent, and one that somebody else changed since to something else refuses the
+		///save: the ETag is the supply's alone.</summary>
+		public static void Save(Supply supply,Supply? supplyOld,float? levelOnHand,SupplySetting supplySetting,SupplySetting? supplySettingOld,long supplyNumBefore) {
 			ApiRowTable apiRowTable=ApiRowTables.Get<Supply>();
 			bool isNew=supplyOld==null;
-			//The API keeps the places, also of one that is hidden or shown again; a supply never changes its supplier.
-			JsonObject jsonObjectBody=ToBody(apiRowTable,supply,supplyOld,isNew ? ApiRowUse.Create : ApiRowUse.Update,nameof(Supply.ItemOrder));
-			jsonObjectBody["Settings"]=new JsonObject { ["ReorderLevel"]=ToQty(supplySetting.ReorderLevel),["IsLotTracked"]=supplySetting.IsLotTracked,["IsImplant"]=supplySetting.IsImplant };
-			if(levelOnHand!=null) {
-				jsonObjectBody["LevelOnHand"]=ToQty(levelOnHand.Value);
+			(JsonObject body,JsonObject settings,JsonObject? settingsOld) MakeBody() {
+				//The API keeps the places, also of one that is hidden or shown again; a supply never changes its supplier.
+				JsonObject jsonObjectBody=ToBody(apiRowTable,supply,supplyOld,isNew ? ApiRowUse.Create : ApiRowUse.Update,nameof(Supply.ItemOrder));
+				JsonObject jsonObjectSettings=ToSettings(supplySetting);
+				JsonObject? jsonObjectSettingsOld=isNew || supplySettingOld==null ? null : ToSettings(supplySettingOld);
+				if(jsonObjectSettingsOld!=null) {
+					foreach(string name in jsonObjectSettingsOld.Select(x => x.Key).Where(x => ChangedFields.IsSame(jsonObjectSettings[x],jsonObjectSettingsOld[x])).ToList()) {
+						jsonObjectSettings.Remove(name);
+					}
+				}
+				if(jsonObjectSettings.Count>0) {
+					jsonObjectBody["Settings"]=jsonObjectSettings.DeepClone();
+				}
+				if(levelOnHand!=null) {
+					jsonObjectBody["LevelOnHand"]=ToQty(levelOnHand.Value);
+				}
+				if(isNew) {
+					jsonObjectBody["InsertBefore"]=SetupListCalls.ToKey(supplyNumBefore);
+				}
+				else {
+					jsonObjectBody["SupplyNum"]=supply.SupplyNum;
+				}
+				return (jsonObjectBody,jsonObjectSettings,jsonObjectSettingsOld);
 			}
-			if(isNew) {
-				jsonObjectBody["InsertBefore"]=SetupListCalls.ToKey(supplyNumBefore);
+			(JsonObject body,JsonObject settings,JsonObject? settingsOld) save=MakeBody();
+			bool isSame=false;
+			JsonObject? jsonObjectKept=isNew ? null : FinishKept(supply,save.body,out isSame);
+			if(jsonObjectKept!=null) {//this window's own try before, whose answer never came: what it stored is no change of somebody else's
+				if(isSame) {
+					return;
+				}
+				supplyOld=(Supply)ApiRowValues.FromJson(apiRowTable,jsonObjectKept["Supply"] as JsonObject??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.SaveSupply.OperationId,"Supply"),
+					ApiOperations.SaveSupply.OperationId);
+				supplySettingOld=SupplyReads.ToSetting(jsonObjectKept["Settings"] as JsonObject,supply.SupplyNum);
+				save=MakeBody();
 			}
-			else {
-				jsonObjectBody["SupplyNum"]=supply.SupplyNum;
-			}
-			SupplySaved supplySaved=SupplyCalls.Area.Save<SupplySaved>(supply,ApiOperations.SaveSupply,jsonObjectBody,
-				funcReadETag:isNew ? (Func<string>?)null : () => SupplyCalls.Area.ReadETag(supply,supplyOld,"supply"),isCreating:isNew,what:"supply").Value!;
+			SupplySaved supplySaved=SupplyCalls.Area.Save<SupplySaved>(supply,ApiOperations.SaveSupply,save.body,
+				funcReadETag:isNew ? (Func<string>?)null : () => {
+					string eTag=SupplyCalls.Area.ReadETag(supply,supplyOld,"supply");
+					if(save.settingsOld!=null && save.settings.Count>0) {
+						CheckSettings(supply.SupplyNum,save.settings,save.settingsOld);
+					}
+					return eTag;
+				},isCreating:isNew,what:"supply").Value!;
 			supply.SupplyNum=supplySaved.Supply.SupplyNum??0;
+		}
+
+		///<summary>The answer to an earlier try of this supply's save that got none; null when there is no such, or when it was refused and did nothing. isSame: it was this save.</summary>
+		private static JsonObject? FinishKept(Supply supply,JsonObject jsonObjectBody,out bool isSame) {
+			try {
+				return SupplyCalls.Area.FinishKept<JsonObject>(supply,ApiOperations.SaveSupply,null,jsonObjectBody,out isSame)?.Value;
+			}
+			catch(ApiException ex) when(SetupListCalls.IsRefused(ex)) {
+				ApiLog.Write("LOST-CHANGES: a save without an answer was refused when it was sent again: "+ex.ToLogLine());
+				isSame=false;
+				return null;
+			}
+		}
+
+		private static JsonObject ToSettings(SupplySetting supplySetting) {
+			return new JsonObject { ["ReorderLevel"]=ToQty(supplySetting.ReorderLevel),["IsLotTracked"]=supplySetting.IsLotTracked,["IsImplant"]=supplySetting.IsImplant };
+		}
+
+		///<summary>Throws when a setting of jsonObjectSettings, which is about to be saved, is stored as neither what the window loaded nor what it is to be.</summary>
+		private static void CheckSettings(long supplyNum,JsonObject jsonObjectSettings,JsonObject jsonObjectSettingsOld) {
+			JsonObject jsonObjectStored=ToSettings(SupplyReads.ReadSetting(supplyNum));
+			if(jsonObjectSettings.Any(x => !ChangedFields.IsSame(jsonObjectStored[x.Key],jsonObjectSettingsOld[x.Key]) && !ChangedFields.IsSame(jsonObjectStored[x.Key],x.Value))) {
+				throw SetupListCalls.MakeChangedElsewhere(ApiOperations.SaveSupply,"supply");
+			}
 		}
 
 		///<summary>The columns the operation takes: of a new row all, else those that differ from the old one.</summary>
@@ -158,10 +213,17 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 				Direction=isUp ? "Up" : "Down" });
 		}
 
-		///<summary>The default materials of a code, whole and in their order.</summary>
-		public static void ReplaceMaterials(long codeNum,List<SupplyProcCode> listSupplyProcCodes) {
-			SupplyCalls.Area.Save<SupplyProcCodesSaved>(listSupplyProcCodes,ApiOperations.ReplaceSupplyProcCodes,new ReplaceSupplyProcCodesRequest { CodeNum=codeNum,
-				Items=listSupplyProcCodes.Select(x => new ReplaceSupplyProcCodesRequestItemsItem { SupplyNum=x.SupplyNum,Quantity=ToQty(x.Quantity) }).ToList() });
+		///<summary>The default materials of a code, whole and in their order, merged with what somebody else changed since the window showed listShown. After "Yes" that list has what was taken over.
+		///funcReadStored: the code's materials as they are stored now.</summary>
+		public static void ReplaceMaterials(long codeNum,List<SupplyProcCode> listSupplyProcCodes,List<SupplyProcCode> listShown,Func<List<SupplyProcCode>> funcReadStored) {
+			JsonObject ToBody(List<SupplyProcCode> list) => new JsonObject { [nameof(ReplaceSupplyProcCodesRequest.CodeNum)]=codeNum,
+				[nameof(ReplaceSupplyProcCodesRequest.Items)]=new JsonArray(list.Select(x => (JsonNode?)new JsonObject { [nameof(SupplyProcCode.SupplyNum)]=x.SupplyNum,
+					[nameof(SupplyProcCode.Quantity)]=ToQty(x.Quantity) }).ToArray()) };
+			ChangedWhole.Save(ApiOperations.ReplaceSupplyProcCodes,"code",ToBody(listSupplyProcCodes),ToBody(listShown),() => ToBody(funcReadStored()),
+				x => SupplyCalls.Area.Save<SupplyProcCodesSaved>(listSupplyProcCodes,ApiOperations.ReplaceSupplyProcCodes,x),(name,value) => {
+				listShown.Clear();
+				listShown.AddRange(value!.AsArray().Select(x => new SupplyProcCode { CodeNum=codeNum,SupplyNum=(long)x![nameof(SupplyProcCode.SupplyNum)]!,Quantity=(double)(decimal)x[nameof(SupplyProcCode.Quantity)]! }));
+			});
 		}
 		#endregion Supplies and suppliers
 

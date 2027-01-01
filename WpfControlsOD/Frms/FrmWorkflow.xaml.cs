@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using Task=System.Threading.Tasks.Task;
 using System.Windows;
 using System.Windows.Input;
@@ -40,6 +41,17 @@ namespace OpenPmsDental {
 		private HashSet<string> _hashSetKeysHistory=new HashSet<string>(StringComparer.Ordinal);
 		private bool _isHistoryMore;
 		private bool _isBusy;
+		///<summary>How many reads and changes RunAsync has begun.</summary>
+		private long _countReads;
+		///<summary>A tab was shown, or Refresh clicked, while something else was being read: it is read next.</summary>
+		private bool _isRefreshWaiting;
+		///<summary>The tabs that the user has no permission for (WorkflowEntry.GetTabsMissingText), in the status line whenever it has nothing else to say.</summary>
+		private string _textTabsMissing="";
+		private bool _isStatusDefault;
+		private bool _isStatusDanger;
+		///<summary>The status line holds the word of the last save in Settings, which goes with the next change (ClearStatusOfSave).</summary>
+		private bool _isStatusOfSave;
+		private readonly CancellationTokenSource _cancellationTokenSourceRuns=new CancellationTokenSource();
 		private DispatcherTimer? _dispatcherTimer;
 		private const string SectionSettings="Alert task";
 		private const string SectionCalendar="Quiet hours";
@@ -171,6 +183,8 @@ namespace OpenPmsDental {
 			}
 			comboCalendarClinic.SelectedIndex=0;
 			ShowPatient();
+			_textTabsMissing=WorkflowEntry.GetTabsMissingText(workflowAccess,_workflowWindowContext.Part);
+			ShowStatus("",isDanger:false);
 			_isWorkflowShown=true;
 			SelectTab(TabInitial);
 			if(_workflowWindowContext.RefreshInterval>TimeSpan.Zero) {
@@ -223,16 +237,55 @@ namespace OpenPmsDental {
 		}
 
 		private void tabControl_SelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e) {
-			if(e.Source!=tabControl || !_workflowWindowContext.IsLoadAutomatic) {
+			if(e.Source!=tabControl || !_workflowWindowContext.IsLoadAutomatic || !_isWorkflowShown) {//the first tab is selected by itself before the window's own is
 				return;
 			}
 			RefreshSelected();
 		}
 
+		///<summary>What stands in the status line while there is nothing else to say: why Preview is grey for the job that is selected, else that there are more jobs, else the tabs that the user has no
+		///permission for.</summary>
+		private string GetStatusDefault() {
+			if(GetSelectedTab()==WorkflowTab.Jobs) {
+				if(!IsPreviewOffered() && _workflowWindowContext.Access.CanPreviewJobs) {
+					return JobPreviews.TextNotOffered;
+				}
+				if(_workflowJobsData.IsMore) {
+					return "More jobs than shown.";
+				}
+			}
+			return _textTabsMissing;
+		}
+
+		///<summary>True also while no job is selected: the click then says to select one.</summary>
+		private bool IsPreviewOffered() {
+			WorkflowJob? workflowJob=gridJobs.SelectedTag<WorkflowJob>();
+			return workflowJob==null || JobPreviews.IsOffered(workflowJob.JobType);
+		}
+
+		private void SetPreviewEnabled() {
+			butJobPreview.IsEnabled=_workflowWindowContext.Access.CanPreviewJobs && IsPreviewOffered();
+		}
+
 		///<summary>Shows a line in the status bar: grey, or in the danger colour for a failure.</summary>
 		public void ShowStatus(string text,bool isDanger) {
-			labelStatus.Text=text;
+			_isStatusDefault=text=="";
+			_isStatusDanger=isDanger;
+			_isStatusOfSave=false;
+			labelStatus.Text=_isStatusDefault ? GetStatusDefault() : text;
 			labelStatus.ColorText=UiTheme.GetColorWpf(isDanger ? EnumUiColor.Danger : EnumUiColor.TextSecondary);
+		}
+
+		///<summary>What a save in Settings came to, until something is changed, refused or saved after it.</summary>
+		private void ShowStatusOfSave(string text) {
+			ShowStatus(text,isDanger:false);
+			_isStatusOfSave=true;
+		}
+
+		private void ClearStatusOfSave() {
+			if(_isStatusOfSave) {//a read that goes on and a failure stay in the line
+				ShowStatus("",isDanger:false);
+			}
 		}
 
 		///<summary>Runs a call on a background thread (the loader made there on first use) and shows its result here. A failure goes to the status line.
@@ -242,6 +295,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			_isBusy=true;
+			_countReads++;
 			ShowStatus(textBusy,isDanger:false);
 			try {
 				WorkflowLoader? workflowLoader=_workflowLoader;
@@ -251,8 +305,11 @@ namespace OpenPmsDental {
 					return Tuple.Create(workflowLoaderUsed,funcLoad(workflowLoaderUsed));
 				});
 				_workflowLoader=tuple.Item1;
-				actionShow(tuple.Item2);
 				ShowStatus("",isDanger:false);
+				actionShow(tuple.Item2);
+				if(_isStatusDefault) {//else it has said something about what it shows, which stays
+					ShowStatus("",isDanger:false);//by what is shown and selected now
+				}
 				return true;
 			}
 			catch(ApiException ex) {
@@ -266,10 +323,27 @@ namespace OpenPmsDental {
 			}
 			finally {
 				_isBusy=false;
+				if(_isRefreshWaiting && !_cancellationTokenSourceRuns.IsCancellationRequested) {
+					_isRefreshWaiting=false;
+					_=Dispatcher.InvokeAsync(RefreshSelected,DispatcherPriority.Background);//after what the caller does next
+				}
 			}
 		}
 
+		///<summary>For a click that changes something: RunAsync would drop it while something is being read. True: staff were told, and nothing is done.</summary>
+		private bool IsStillReading() {
+			if(!_isBusy) {
+				return false;
+			}
+			MsgBox.Show(this,"The window is still reading, so nothing was done. Please try again in a moment.");
+			return true;
+		}
+
 		private async void RefreshSelected() {
+			if(_isBusy) {
+				_isRefreshWaiting=true;
+				return;
+			}
 			try {
 				switch(GetSelectedTab()) {
 					case WorkflowTab.Jobs:
@@ -309,16 +383,24 @@ namespace OpenPmsDental {
 		public void ShowJobs(WorkflowJobsData workflowJobsData) {
 			_workflowJobsData=workflowJobsData;
 			SetJobChoices(workflowJobsData);
+			long jobNumSelected=gridJobs.SelectedTag<WorkflowJob>()?.JobNum??0;
 			WorkflowGridFill.Fill(gridJobs,WorkflowView.GetJobs(workflowJobsData.ListJobs,workflowJobsData.GetJobTypes(),_workflowWindowContext.Time,
 				_workflowWindowContext.FuncClinicName),isAppend:false);
-			if(workflowJobsData.IsMore) {
-				ShowStatus("More jobs than shown.",isDanger:false);
+			int indexSelected=workflowJobsData.ListJobs.FindIndex(x => x.JobNum==jobNumSelected);
+			if(indexSelected>=0) {
+				gridJobs.SetSelected(indexSelected,true);//it fills by itself while a run goes on
 			}
+			SetPreviewEnabled();
 			if(_jobNumToEdit>0 && _workflowWindowContext.IsLoadAutomatic) {
 				//ALERTS-ONE: an alert's Open for its job; after this read has ended (RunAsync is still busy here).
 				long jobNum=_jobNumToEdit;
 				_jobNumToEdit=0;
 				Dispatcher.InvokeAsync(async () => {
+					if(_isBusy) {//with a click that came before: after the next read
+						_jobNumToEdit=jobNum;
+						_isRefreshWaiting=true;
+						return;
+					}
 					try {
 						await EditJobAsync(jobNum);
 					}
@@ -493,6 +575,7 @@ namespace OpenPmsDental {
 			double width=Math.Max(400,(panelSettings.ActualWidth>0 ? panelSettings.ActualWidth : 852));
 			_workflowFormPanelSettings=new WorkflowFormPanel(workflowForm,_workflowWindowContext,panelSettings,width,labelSettingsHint,!canEdit,
 				_workflowSettingsCatalog);
+			_workflowFormPanelSettings.Changed+=(sender,e) => ClearStatusOfSave();
 			butSettingsSave.IsEnabled=canEdit;
 			labelSettingsNote.Text=canEdit ? "" : _workflowSettingsCatalog!=null ? "Changing these needs the permission each one names." : "Changing these needs Workflow Setup.";
 		}
@@ -511,6 +594,7 @@ namespace OpenPmsDental {
 
 		private void FrmWorkflow_FormClosed(object? sender,EventArgs e) {
 			_dispatcherTimer?.Stop();
+			_cancellationTokenSourceRuns.Cancel();
 		}
 
 		private void FrmWorkflow_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -553,6 +637,13 @@ namespace OpenPmsDental {
 			return new WorkflowJobType { JobType=jobType,Title=jobType,Availability="",Triggers=new List<string> { "Schedule","Event","Manual" } };
 		}
 
+		private void gridJobs_SelectionCommitted(object? sender,EventArgs e) {
+			SetPreviewEnabled();
+			if(_isStatusDefault || (!IsPreviewOffered() && !_isBusy && !_isStatusDanger)) {//a read that goes on and a failure stay in the line
+				ShowStatus("",isDanger:false);
+			}
+		}
+
 		private void gridJobs_CellDoubleClick(object sender,GridClickEventArgs e) {
 			butJobEdit_Click(sender,EventArgs.Empty);
 		}
@@ -564,7 +655,7 @@ namespace OpenPmsDental {
 					_workflowJobsData.ListJobs);
 				FrmWorkflowGrid frmWorkflowGrid=new FrmWorkflowGrid("Add a job: pick its kind",workflowGrid);
 				frmWorkflowGrid.IsPick=true;
-				frmWorkflowGrid.TextTop="A new job is saved off. Preview it, then turn it on.";
+				frmWorkflowGrid.TextTop="A new job is saved off. Look at it once more, then turn it on.";
 				frmWorkflowGrid.FuncWhyNotPick=x => WorkflowView.CanAdd((WorkflowJobType)x!,_workflowJobsData.ListJobs) ? ""
 					: "This kind of job allows one job, and there is one already.";
 				if(!frmWorkflowGrid.ShowDialog()) {
@@ -612,7 +703,7 @@ namespace OpenPmsDental {
 				};
 				if(frmWorkflowForm.ShowDialog()) {
 					await RunAsync(x => x.LoadJobs(),ShowJobs);
-					ShowStatus("The job was saved off. Preview it, then turn it on.",isDanger:false);
+					ShowStatus(JobPreviews.IsOffered(workflowJobType.JobType) ? "The job was saved off. Preview it, then turn it on." : "The job was saved off. Turn it on when it is right.",isDanger:false);
 				}
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
@@ -685,8 +776,8 @@ namespace OpenPmsDental {
 						return WorkflowView.GetMessage(ex,"job",workflowForm);
 					}
 				};
-				if(workflowAccess.CanPreviewJobs) {
-					frmWorkflowForm.ActionExtra=jsonObjectResult => ShowPreview(jobNum,WorkflowView.Clean(workflowJob.Name,100),jsonObjectResult["Settings"] as JsonObject);
+				if(workflowAccess.CanPreviewJobs && JobPreviews.IsOffered(workflowJob.JobType)) {
+					frmWorkflowForm.ActionExtra=jsonObjectResult => ShowPreview(workflowJob,jsonObjectResult["Settings"] as JsonObject);
 				}
 				if(frmWorkflowForm.ShowDialog()) {
 					await RunAsync(x => x.LoadJobs(),ShowJobs);
@@ -721,6 +812,9 @@ namespace OpenPmsDental {
 
 		private async Task SetEnabledAsync(long jobNum,bool isEnabled) {
 			string message="";
+			if(IsStillReading()) {
+				return;
+			}
 			await RunAsync(x => {
 				try {
 					x.Api.SetJobEnabled(jobNum,isEnabled);
@@ -740,13 +834,32 @@ namespace OpenPmsDental {
 			if(workflowJob==null) {
 				return;
 			}
-			ShowPreview(workflowJob.JobNum,WorkflowView.Clean(workflowJob.Name,100),null);
+			ShowPreview(workflowJob,null);
 		}
 
 		///<summary>What the job would do now (one page; Show more for the next), in a window of its own.</summary>
-		private async void ShowPreview(long jobNum,string name,JsonObject? jsonObjectSettings) {
+		private async void ShowPreview(WorkflowJob workflowJob,JsonObject? jsonObjectSettings) {
+			if(!JobPreviews.IsOffered(workflowJob.JobType)) {//whoever asks: nothing is sent to the API
+				MsgBox.Show(this,JobPreviews.TextNotOffered);
+				return;
+			}
+			long jobNum=workflowJob.JobNum;
+			string name=WorkflowView.Clean(workflowJob.Name,100);
 			WorkflowPreview? workflowPreview=null;
-			if(!await RunAsync(x => x.Api.PreviewJob(jobNum,jsonObjectSettings,true,0),x => workflowPreview=x,"Previewing...") || workflowPreview==null) {
+			string refusal="";
+			bool isRead=await RunAsync(x => {
+				try {
+					return x.Api.PreviewJob(jobNum,jsonObjectSettings,true,0);
+				}
+				catch(ApiException ex) when(ex.Status>=400 && ex.Status<500) {//the API's own words
+					refusal=WorkflowView.GetMessage(ex,"job");
+					return null;
+				}
+			},x => workflowPreview=x,"Previewing...");
+			if(refusal!="") {
+				MsgBox.Show(this,refusal);
+			}
+			if(!isRead || workflowPreview==null) {
 				return;
 			}
 			try {
@@ -785,21 +898,86 @@ namespace OpenPmsDental {
 			FrmWorkflowForm frmWorkflowForm=new FrmWorkflowForm("Run now: "+WorkflowView.Clean(workflowJob.Name,100),workflowForm,_workflowWindowContext,false);
 			frmWorkflowForm.FuncConfirm=(x,y) => MsgBox.Show(this,MsgBoxButtons.YesNo,"Run this job now? It sends and files what a scheduled run would, under "
 				+"the same rules (quiet hours, consent, the send switch).");
+			WorkflowRun? workflowRun=null;
 			frmWorkflowForm.FuncSave=(jsonObjectResult,jsonObjectChanges) => {
 				try {
 					string note=jsonObjectResult["Note"] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text??"" : "";
-					workflowLoader.Api.RunJob(jobNum,note);
+					workflowRun=workflowLoader.Api.RunJob(jobNum,note);
 					return "";
 				}
 				catch(ApiException ex) {
 					return WorkflowView.GetMessage(ex,"job");
 				}
 			};
-			if(!frmWorkflowForm.ShowDialog()) {
+			if(!frmWorkflowForm.ShowDialog() || workflowRun==null) {
 				return;
 			}
-			await RunAsync(x => x.LoadJobs(),ShowJobs);
-			ShowStatus("The run is queued; see it on the Runs tab.",isDanger:false);
+			try {
+				await FollowRunAsync(workflowLoader,workflowRun,WorkflowView.Clean(workflowJob.Name,100));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				ApiLog.Write("Workflow: following a run failed: "+ex.GetType().Name);
+				ShowStatus(TEXT_NOT_FOLLOWED,isDanger:false);
+			}
+		}
+
+		private const string TEXT_NOT_FOLLOWED="The run was started, but how it goes can't be read now. Click Refresh to see the job's last run.";
+		///<summary>Reads that may fail in a row, as the API is started anew or the network is away for a moment.</summary>
+		private const int READ_FAILURES_ALLOWED=3;
+
+		///<summary>After Run now: the job's row shows by itself how the run goes, until it has ended or the window is closed. nameJob: as staff read it.</summary>
+		public async Task FollowRunAsync(WorkflowLoader workflowLoader,WorkflowRun workflowRun,string nameJob) {
+			long runNum=workflowRun.RunNum;
+			string stateShown="";
+			int countFailures=0;
+			ShowStatus(GetRunText(workflowRun,nameJob),isDanger:false);
+			while(!_cancellationTokenSourceRuns.IsCancellationRequested) {
+				if(!_workflowWindowContext.FuncIsInactive()) {//asking would keep the session alive
+					long countReads=_countReads;
+					try {
+						//Not RunAsync: what the user clicks meanwhile must not find the window busy with this.
+						(WorkflowRun workflowRunNow,WorkflowJobsData? workflowJobsData)=await Task.Run(() => {
+							WorkflowRun workflowRunRead=workflowLoader.Api.GetRun(runNum);
+							return (workflowRunRead,workflowRunRead.State==stateShown ? null : workflowLoader.LoadJobs());
+						});
+						countFailures=0;
+						if(_cancellationTokenSourceRuns.IsCancellationRequested) {
+							return;
+						}
+						if(workflowJobsData!=null && !_isBusy && countReads==_countReads) {//else what was read or done meanwhile is newer than this list: at the next look
+							ShowJobs(workflowJobsData);
+							stateShown=workflowRunNow.State;
+							ShowStatus(GetRunText(workflowRunNow,nameJob),isDanger:stateShown=="Failed");
+						}
+						if(WorkflowView.IsEnded(workflowRunNow) && workflowRunNow.State==stateShown) {
+							return;
+						}
+					}
+					catch(Exception ex) when(ex is ApiException || ex is InvalidOperationException || ex is System.Text.Json.JsonException) {
+						ApiLog.Write("Workflow: run "+runNum.ToString(CultureInfo.InvariantCulture)+" or its job could not be read: "+ex.GetType().Name);
+						if(++countFailures>READ_FAILURES_ALLOWED) {
+							ShowStatus(TEXT_NOT_FOLLOWED,isDanger:false);
+							return;
+						}
+					}
+				}
+				try {
+					await Task.Delay(_workflowWindowContext.RunFollowInterval,_cancellationTokenSourceRuns.Token);
+				}
+				catch(OperationCanceledException) {
+					return;
+				}
+			}
+		}
+
+		private static string GetRunText(WorkflowRun workflowRun,string nameJob) {
+			if(workflowRun.State=="Queued") {
+				return "The run of "+nameJob+" is queued. Last run shows by itself how it goes.";
+			}
+			if(!WorkflowView.IsEnded(workflowRun)) {
+				return nameJob+" is running.";
+			}
+			return "The run of "+nameJob+" has ended: "+WorkflowView.Words(workflowRun.State)+". The Manage module's Workflow shows what it did.";
 		}
 
 		private async void butJobDelete_Click(object? sender,EventArgs e) {
@@ -812,6 +990,9 @@ namespace OpenPmsDental {
 			}
 			long jobNum=workflowJob.JobNum;
 			string message="";
+			if(IsStillReading()) {
+				return;
+			}
 			await RunAsync(x => {
 				try {
 					x.Api.DeleteJob(jobNum);
@@ -954,6 +1135,9 @@ namespace OpenPmsDental {
 			}
 			long templateNum=workflowTemplate.TemplateNum;
 			string message="";
+			if(IsStillReading()) {
+				return;
+			}
 			await RunAsync(x => {
 				try {
 					x.Api.DeleteTemplate(templateNum);
@@ -971,6 +1155,7 @@ namespace OpenPmsDental {
 
 		#region Settings
 		private void listSections_SelectionChangeCommitted(object? sender,EventArgs e) {
+			ClearStatusOfSave();//it was said of the other section
 			ShowSection(listSections.SelectedItem as string??SectionSettings);
 		}
 
@@ -982,6 +1167,7 @@ namespace OpenPmsDental {
 			if(_workflowFormPanelSettings==null || _workflowLoader==null || _workflowSettingsData==null) {
 				return;
 			}
+			ClearStatusOfSave();
 			_workflowFormPanelSettings.ReadInto();
 			WorkflowForm workflowForm=_workflowFormPanelSettings.Form;
 			string section=_sectionShown;
@@ -997,7 +1183,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(jsonObjectChanges.Count==0) {
-				ShowStatus("Nothing was changed.",isDanger:false);
+				ShowStatusOfSave("Nothing was changed.");
 				return;
 			}
 			if(section==SectionSending && jsonObjectChanges["Enabled"] is JsonValue jsonValueEnabled && jsonValueEnabled.TryGetValue(out bool isEnabled) && !isEnabled) {
@@ -1014,6 +1200,10 @@ namespace OpenPmsDental {
 			long? clinicNum=_workflowSettingsData.ClinicNum;
 			string message="";
 			string what=section==SectionCalendar ? "quiet hours" : section==SectionSending ? "sending switch" : "workflow setting";
+			if(IsStillReading()) {
+				return;
+			}
+			bool isSaved=false;
 			await RunAsync(x => {
 				try {
 					switch(section) {
@@ -1027,6 +1217,7 @@ namespace OpenPmsDental {
 							x.Api.UpdateSettings(jsonObjectChanges,listEntries);
 							break;
 					}
+					isSaved=true;
 				}
 				catch(ApiException ex) when(workflowSettingsCatalog!=null) {
 					message=workflowSettingsCatalog.Editor.GetSaveProblem(ex);
@@ -1040,7 +1231,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,message);
 				return;
 			}
-			ShowStatus("Saved.",isDanger:false);
+			if(!isSaved) {//the line says why
+				return;
+			}
+			ShowStatusOfSave("Saved.");
 		}
 		#endregion Settings
 
@@ -1108,6 +1302,9 @@ namespace OpenPmsDental {
 			}
 			long runNum=workflowRun.RunNum;
 			string message="";
+			if(IsStillReading()) {
+				return;
+			}
 			await RunAsync(x => {
 				try {
 					x.Api.CancelRun(runNum);

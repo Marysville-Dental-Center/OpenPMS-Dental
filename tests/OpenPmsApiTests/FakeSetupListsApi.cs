@@ -61,6 +61,10 @@ namespace OpenPmsApi.Tests {
 		public int CountAnswersToLose { get; set; }
 		///<summary>The next write is refused with this, before anything is done.</summary>
 		public Refusal? RefusalNext { get; set; }
+		///<summary>Refuses the next save that comes with a key it had before, once, instead of the kept answer: the API can look for what that key has made.</summary>
+		public Refusal? RefusalNextKept { get; set; }
+		///<summary>As RefusalNextKept, with an answer: what is left now of what that key has made.</summary>
+		public JsonObject? AnswerNextKept { get; set; }
 		///<summary>As RefusalNext, for the next read.</summary>
 		public Refusal? RefusalNextRead { get; set; }
 		///<summary>As the service does for a save with a password's hash: the hash is no part of what a repeated request is compared by, so another one gets the first answer.</summary>
@@ -130,11 +134,21 @@ namespace OpenPmsApi.Tests {
 						if(answerKept.request!=request) {
 							throw new Refusal(422,"idempotency_mismatch","This Idempotency-Key was used for another request");
 						}
+						if(RefusalNextKept!=null) {
+							Refusal refusalKept=RefusalNextKept;
+							RefusalNextKept=null;
+							throw refusalKept;
+						}
+						if(AnswerNextKept!=null) {
+							JsonObject jsonObjectNow=AnswerNextKept;
+							AnswerNextKept=null;
+							return LoseOrAnswer(200,jsonObjectNow.ToJsonString(),"",true);
+						}
 						return LoseOrAnswer(answerKept.status,answerKept.body,answerKept.eTag,true);
 					}
 					Action? action=ActionBeforeWrite;
 					ActionBeforeWrite=null;
-					action?.Invoke();
+					FakeApiServer.RunInTheProgram(action);
 					if(RefusalNext!=null) {
 						Refusal refusal=RefusalNext;
 						RefusalNext=null;

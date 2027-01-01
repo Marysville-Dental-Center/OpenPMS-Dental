@@ -195,7 +195,7 @@ namespace EhrTests {
 			Assert.IsFalse(Regex.IsMatch(CSharpSource.Read(source).CodeWithoutComments,"Enum\\.Parse\\(typeof\\(EhrNotPerformedItem\\)"));
 			//The edit window: an "other" row (or no item) is shown read-only, with no save (Delete stays, EHR-7-R); no item index -1 reaches the switch.
 			string sourceEdit=TestPaths.ReadSource(PATH_NOT_PERFORMED_EDIT);
-			string load=CSharpSource.GetBlock(sourceEdit,"private void FormEhrNotPerformedEdit_Load(");
+			string load=CSharpSource.GetBlock(sourceEdit,"private void FillWindow()");
 			StringAssert.Contains(load,"if(IsReadOnly || !Enum.IsDefined(typeof(EhrNotPerformedItem),SelectedItemIndex)) {");
 			StringAssert.Contains(load,"FillReadOnly();");
 			StringAssert.Contains(load,"CqmDataEntry.GetNotPerformedCodes(itemNotPerformed)");
@@ -221,7 +221,7 @@ namespace EhrTests {
 			StringAssert.Contains(readOnly,"butSave.Enabled=false;");
 			Assert.IsFalse(Regex.IsMatch(CSharpSource.Read(sourceEdit).CodeWithoutComments,@"butDelete\.Enabled\s*=\s*false"),"Nothing disables Delete.");
 			//The read-only case returns right after FillReadOnly, so nothing after it disables Delete again.
-			string load=CSharpSource.GetBlock(sourceEdit,"private void FormEhrNotPerformedEdit_Load(").Replace("\r\n","\n");//Either line ending
+			string load=CSharpSource.GetBlock(sourceEdit,"private void FillWindow()").Replace("\r\n","\n");//Either line ending
 			StringAssert.Contains(load,"FillReadOnly();\n\t\t\t\treturn;");
 			string delete=CSharpSource.GetBlock(sourceEdit,"private void butDelete_Click(");
 			StringAssert.Contains(delete,"EhrNotPerformeds.Delete(EhrNotPerfCur.EhrNotPerformedNum);");

@@ -20,6 +20,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 	public enum WorkflowFieldKind {
 		///<summary>One line of text.</summary>
 		Text,
+		///<summary>A colour as #rrggbb: a settings catalog's text with the format Color (x-opms-text-format), typed or picked.</summary>
+		Color,
 		///<summary>Several lines of text (maxLength over 255).</summary>
 		TextMultiline,
 		///<summary>A whole number.</summary>
@@ -510,7 +512,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 		private static void SetStringKind(WorkflowField workflowField,JsonObject jsonObjectSchema,string name) {
 			string format=GetString(jsonObjectSchema["format"]);
-			if(format=="date-time") {
+			if(GetString(jsonObjectSchema[WorkflowSettingsCatalog.TextFormatKeyword])==ApiSettingColor.FormatName) {
+				workflowField.Kind=WorkflowFieldKind.Color;
+			}
+			else if(format=="date-time") {
 				workflowField.Kind=WorkflowFieldKind.DateTime;
 			}
 			else if(format=="date") {
@@ -682,6 +687,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				if((workflowField.Kind==WorkflowFieldKind.ProcedureCodeGroups || workflowField.Kind==WorkflowFieldKind.ReferenceList) && !workflowField.IsChanged) {
 					continue;//SEAT-DATE-3: the code groups or records not edited: kept exactly as they came
 				}
+				if(workflowField.Kind==WorkflowFieldKind.Color && !workflowField.IsChanged) {
+					continue;//kept as it came, also where it is not a colour
+				}
 				string problem=TryGetNode(workflowField,out JsonNode? jsonNode,out bool isEmpty);
 				if(problem!="") {
 					listProblems.Add(workflowField.Title+": "+problem);
@@ -770,6 +778,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return TryGetList(workflowField,out jsonNode);
 			}
 			if(text=="") {
+				if(workflowField.Kind==WorkflowFieldKind.Color && !workflowField.IsNullable) {
+					return ApiSettingColor.Problem;
+				}
 				isEmpty=true;
 				return "";
 			}
@@ -821,6 +832,13 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "not one of the choices.";
 					}
 					jsonNode=JsonValue.Create(text);
+					return "";
+				case WorkflowFieldKind.Color:
+					string? color=ApiSettingColor.Normalize(text,GetString(GetAt(_jsonObjectValue,workflowField.Segments)));
+					if(color==null) {
+						return ApiSettingColor.Problem;
+					}
+					jsonNode=JsonValue.Create(color);
 					return "";
 				case WorkflowFieldKind.Duration:
 					string? duration=NormalizeDuration(text);
@@ -925,6 +943,16 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				jsonObjectCur=jsonNode as JsonObject;
 			}
 			return false;
+		}
+
+		private static JsonNode? GetAt(JsonObject jsonObject,IReadOnlyList<string> listSegments) {
+			JsonNode? jsonNode=jsonObject;
+			foreach(string segment in listSegments) {
+				if(!(jsonNode is JsonObject jsonObjectCur) || !jsonObjectCur.TryGetPropertyValue(segment,out jsonNode)) {
+					return null;
+				}
+			}
+			return jsonNode;
 		}
 
 		private static void SetAt(JsonObject jsonObject,IReadOnlyList<string> listSegments,JsonNode? jsonNode,bool isRemove) {

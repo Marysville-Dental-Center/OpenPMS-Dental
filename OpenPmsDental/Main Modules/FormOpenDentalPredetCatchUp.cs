@@ -10,10 +10,10 @@ using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {
-		///<summary>Starts the catch-up of this sign-in: one run on a worker thread (never the UI thread). Nothing when this computer has no API address
-		///or no one is signed in. Stopped with the other threads at log off (it also stops between patients once the user signed out).</summary>
+		///<summary>Starts the catch-up of this sign-in: one run on a worker thread (never the UI thread). Nothing when no one
+		///is signed in. Stopped with the other threads at log off (it also stops between patients once the user signed out).</summary>
 		private void BeginPredetCatchUpThread() {
-			if(ApiConnection.GetAddress()==null || Security.CurUser==null || IsThreadAlreadyRunning(FormODThreadNames.PredetCatchUp)) {
+			if(Security.CurUser==null || IsThreadAlreadyRunning(FormODThreadNames.PredetCatchUp)) {
 				return;
 			}
 			ODThread odThread=new ODThread((o) => {

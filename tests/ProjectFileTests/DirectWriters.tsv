@@ -74,10 +74,6 @@ M-A	site	3	0
 M-A	stateabbr	3	0
 M-A	toolbutitem	2	2
 M-A	userquery	2	0
-M-A	wikilistheaderwidth	2	7
-M-A	wikilisthist	1	1
-M-A	wikipage	10	1
-M-A	wikipagehist	2	3
 M-A	zipcode	2	0
 M-B	codegroup	6	0
 M-B	orthocase	3	1
@@ -331,7 +327,7 @@ M-K	userclinic	4	2
 M-K	usergroup	3	3
 M-K	usergroupattach	5	1
 M-K	userod	8	6
-M-K	userodpref	7	5
+M-K	userodpref	7	4
 M-L	account	3	1
 M-L	accountingautopay	1	1
 M-L	clockevent	2	4

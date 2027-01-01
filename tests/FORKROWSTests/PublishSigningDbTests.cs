@@ -25,6 +25,7 @@ namespace FORKROWSTests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			SignedReleasesOnly.FuncIsOnOverride=null;
 			foreach(string folder in _listFolders) {
 				try {
 					Directory.Delete(folder,true);
@@ -91,7 +92,7 @@ namespace FORKROWSTests {
 				ReleaseDownloadResult releaseDownloadResult=ForkReleases.DownloadAndVerify(folderDownload);
 				Assert.IsTrue(releaseDownloadResult.IsOk,"A practice without a key goes on as before. "+string.Join(" ",releaseDownloadResult.ListProblems));
 				Assert.IsFalse(File.Exists(pathSignature));
-				SignedReleasesOnly.FuncIsOnOverride=null;
+				SignedReleasesOnly.FuncIsOnOverride=() => false;
 				using ECDsa ecdsa=ECDsa.Create(ECCurve.NamedCurves.nistP256);
 				PublishKeyRow(ecdsa);
 				ForkReleases.Publish(folder,Identity(folder),"SERVER1",new DateTime(2026,12,13,9,40,0,DateTimeKind.Utc),Signer(ecdsa));
@@ -145,8 +146,9 @@ namespace FORKROWSTests {
 			Assert.AreEqual("0",ForkRowsDb.Scalar("SELECT COUNT(*) FROM forkreleasepart WHERE PartType=4"),"No old signature beside a new manifest.");
 		}
 
+		///<summary>With signed releases only, as in this build, nobody is asked: a release that this computer can't sign isn't published.</summary>
 		[TestMethod]
-		public void Publish_WhenSigningFails_PublishesNothing_UnlessSomeoneAgrees() {
+		public void Publish_WhenSigningFails_PublishesNothing_AgreedOnlyWhileUnsignedOnesGoIn() {
 			using ECDsa ecdsa=ECDsa.Create(ECCurve.NamedCurves.nistP256);
 			PublishKeyRow(ecdsa);
 			string folderOld=NewFolder();
@@ -163,6 +165,13 @@ namespace FORKROWSTests {
 				+"FROM forkreleasepart"),"Nothing was replaced.");
 			List<string> listQuestions=new List<string>();
 			releasePublishSignerFailing.FuncConfirmUnsigned=question => { listQuestions.Add(question); return true; };
+			Assert.ThrowsExactly<ReleaseSigningException>(() => ForkReleases.Publish(folder,Identity(folder),"SERVER1",DateTime.UtcNow,releasePublishSignerFailing));
+			Assert.ThrowsExactly<ReleaseSigningException>(() => ForkReleases.Publish(folder,Identity(folder),"WORKSTATION2",DateTime.UtcNow,Signer(ecdsa,isThisComputer:false)),
+				"Another computer holds the key.");
+			Assert.AreEqual(0,listQuestions.Count);
+			Assert.AreEqual(partsBefore,ForkRowsDb.Scalar("SELECT GROUP_CONCAT(ForkReleasePartNum,':',PartType,':',MD5(RawBase64) ORDER BY ForkReleasePartNum) "
+				+"FROM forkreleasepart"),"Nothing was replaced.");
+			SignedReleasesOnly.FuncIsOnOverride=() => false;
 			ReleaseManifest releaseManifest=ForkReleases.Publish(folder,Identity(folder),"SERVER1",DateTime.UtcNow,releasePublishSignerFailing);
 			Assert.IsFalse(releaseManifest.IsSigned);
 			Assert.AreEqual(1,listQuestions.Count);

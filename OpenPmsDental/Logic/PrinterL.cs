@@ -163,7 +163,25 @@ namespace OpenPmsDental {
 			if(isRemotePrint){
 				return printout.TryPrintNoUI();
 			}
-			return printout.TryPrint();
+			return TryPrintOrTell(printout);
+		}
+
+		///<summary>Prints on the printer that is set already.</summary>
+		public static bool TryPrintOrTell(ODprintout printout) {
+			if(printout.TryPrint()) {
+				return true;
+			}
+			TellNotPrinted(printout.ErrorEx);
+			return false;
+		}
+
+		///<summary>ODprintout keeps every error to itself. When the OpenPMS API did not give what the page needs, nothing came out of the printer, and nobody was told.</summary>
+		public static void TellNotPrinted(Exception ex) {
+			if(!(ex is OpenPmsDentalBusiness.Api.ApiException apiException)) {
+				return;
+			}
+			OpenPmsDentalBusiness.Api.ApiLog.Write("Not printed: "+apiException.ToLogLine());
+			SetupListsL.Tell(Lan.g("PrinterL","It was not printed.")+"\r\n\r\n"+SetupListsL.GetText(apiException));
 		}
 		
 		///<summary>Attempts to preview (FormPrintPreview) a PrintDocument that has some added functionality.  All printing in Open Dental should use this method (or an ODprintout object) for printing.</summary>

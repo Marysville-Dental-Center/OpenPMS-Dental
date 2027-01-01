@@ -33,6 +33,7 @@ namespace OpenPmsDental {
 	public partial class CtrlCrm:UserControl {
 		///<summary>The layout grid's numbers (UI-12): padding, a field's height and its row pitch, a label's gap before its field, a button's height.</summary>
 		private const double Pad=8;
+		private const double WIDTH_WIDE=1300;
 		private const double FieldHeight=23;
 		private const double Pitch=27;
 		private const double LabelGap=6;
@@ -91,6 +92,7 @@ namespace OpenPmsDental {
 		private readonly CrmGridFit _crmGridFitClosed;
 		private readonly CrmGridFit _crmGridFitContacts;
 		private readonly List<CommVoicemail> _listVoicemails=new List<CommVoicemail>();
+		private readonly ScreenLoadNotice _screenLoadNotice;
 
 		public CtrlCrm() {
 			InitializeComponent();
@@ -114,6 +116,9 @@ namespace OpenPmsDental {
 			textBoxNote.PreviewKeyDown+=Box_PreviewKeyDown;
 			comboBoxWhy.PreviewKeyDown+=Box_PreviewKeyDown;
 			IsVisibleChanged+=(sender,e) => StartOrStopLivePoll();
+			SizeChanged+=(sender,e) => SetWidthsBySize(e.PreviousSize.Width>=WIDTH_WIDE);
+			textNotice.Foreground=UiTheme.GetBrushWpf(EnumUiColor.Text);
+			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,x => Dispatcher.BeginInvoke(x),ShowNotice);
 		}
 
 		///<summary>Sets the sign-in's CRM (a new one at every sign-in): the filters, the columns, the strips, the permissions. Reads nothing.</summary>
@@ -170,6 +175,7 @@ namespace OpenPmsDental {
 			SetPermissions();
 			LayOutInbox();
 			LayOutContacts();
+			StartOrStopLivePoll();//the module can be on the screen already, waiting for this
 		}
 
 		#region Fill
@@ -353,15 +359,12 @@ namespace OpenPmsDental {
 
 		///<summary>TOOLBAR-ROWS (docs/specs/toolbar-rows.md; owner, 2026-12-20: no button alone on a row): the banner takes a row above the tabs only while
 		///it says something; otherwise the tab strip is the first row. Refresh stands at the strip's right end, as tall as the strip lets it be, and the
-		///tab headers keep clear of it (they wrap before it, as the strip wraps at its edge). While the module shows why the CRM is not there, Refresh is
-		///under that text instead (butUnavailableRefresh).</summary>
+		///tab headers keep clear of it (they wrap before it, as the strip wraps at its edge).</summary>
 		private void LayOutTop() {
-			bool isUnavailable=IsUnavailableShown;
-			bool isBanner=labelBanner.Text!="" && !isUnavailable;
+			bool isBanner=labelBanner.Text!="";
 			labelBanner.Visible=isBanner;
 			double yTabs=isBanner ? Pad+ButtonHeight+Pad : Pad;
 			tabControl.Margin=new Thickness(Pad,yTabs,Pad,Pad);
-			butRefresh.Visible=!isUnavailable;
 			tabControl.ApplyTemplate();
 			FrameworkElement? headerPanel=tabControl.Template?.FindName("headerPanel",tabControl) as FrameworkElement;
 			double heightStrip=StripHeightTabsDefault;
@@ -377,6 +380,7 @@ namespace OpenPmsDental {
 			double heightButton=Math.Min(ButtonHeight,Math.Max(18,heightRow-2));
 			butRefresh.Height=heightButton;
 			butRefresh.Margin=new Thickness(0,yTabs+Math.Floor((heightRow-heightButton)/2),Pad+RefreshInsetRight,0);
+			borderNotice.Margin=new Thickness(0,_isContentGone ? yTabs+heightStrip : 0,0,0);
 		}
 
 		private void tabControl_SizeChanged(object sender,SizeChangedEventArgs e) {
@@ -480,6 +484,15 @@ namespace OpenPmsDental {
 			if(_crmUi==null || _crmUi.IsPreview) {
 				return;
 			}
+			CrmUi crmUi=_crmUi;
+			object tabRead=tabControl.SelectedItem;
+			if(IsNothingRead) {
+				if(_crmUiReadingFirst==crmUi) {
+					return;//one is on its way; when another tab was chosen meanwhile, that one is read after it
+				}
+				_crmUiReadingFirst=crmUi;
+				_screenLoadNotice.Tell(ScreenLoadState.Loading);
+			}
 			try {
 				if(tabControl.SelectedItem==tabInbox) {
 					await ReadInboxAsync(isFromTimer:false,offset:null);
@@ -498,7 +511,54 @@ namespace OpenPmsDental {
 				}
 			}
 			catch(Exception ex) when(ex is ApiException || ex is ArgumentException) {
+				if(crmUi!=_crmUi) {//somebody else signed in meanwhile
+					return;
+				}
+				if(IsNothingRead) {
+					if(tabControl.SelectedItem==tabRead) {
+						_screenLoadNotice.Tell(ScreenLoadState.Failed,CrmEntry.GetNoAnswerText(ex));
+						ActionFirstListFailed?.Invoke();
+					}
+					return;
+				}
 				ShowBanner(CrmUi.GetMessage(ex));
+			}
+			finally {
+				if(_crmUiReadingFirst==crmUi) {
+					_crmUiReadingFirst=null;
+					if(crmUi==_crmUi && IsNothingRead && tabControl.SelectedItem!=tabRead) {
+						RefreshShown();
+					}
+				}
+			}
+		}
+
+		///<summary>The first list got no answer: it is asked for again soon, not at the CRM's usual interval. Set by the main window's CRM.</summary>
+		public Action? ActionFirstListFailed { get; set; }
+
+		///<summary>The sign-in whose first list is on its way.</summary>
+		private CrmUi? _crmUiReadingFirst;
+
+		///<summary>No list of this sign-in's CRM is there yet: the notice stands in its place.</summary>
+		public bool IsNothingRead { get; private set; }=true;
+
+		///<summary>tabRead: of which tab. When another one was chosen while the first list was on its way, that one has nothing yet.</summary>
+		private void ListIsRead(object tabRead) {
+			if(IsNothingRead && tabControl.SelectedItem!=tabRead) {
+				return;
+			}
+			IsNothingRead=false;
+			_screenLoadNotice.Tell(ScreenLoadState.Shown);
+		}
+
+		///<summary>The refresh at the CRM's interval, while the module is on the screen: the first list again when there was no answer, else the inbox.</summary>
+		public void RefreshFromTimer() {
+			if(IsNothingRead) {
+				RefreshShown();
+				return;
+			}
+			if(IsInboxShown) {
+				RefreshInboxFromTimer();
 			}
 		}
 
@@ -516,7 +576,8 @@ namespace OpenPmsDental {
 		private void FillColumns() {
 			gridLive.BeginUpdate();
 			gridLive.Columns.Clear();
-			gridLive.Columns.Add(new GridColumn("Caller",330));
+			gridLive.Columns.Add(new GridColumn("Caller",200));
+			gridLive.Columns.Add(new GridColumn("Caller ID",150));
 			gridLive.Columns.Add(new GridColumn("State",120));
 			gridLive.Columns.Add(new GridColumn("Time",70));
 			gridLive.EndUpdate();
@@ -524,6 +585,7 @@ namespace OpenPmsDental {
 			gridClosed.Columns.Clear();
 			//Every column shows at the module's default size (1100 wide at 100%): How is the fill column (CrmGridFit).
 			gridClosed.Columns.Add(new GridColumn("Contact",150));
+			gridClosed.Columns.Add(new GridColumn("Caller ID",120));
 			gridClosed.Columns.Add(new GridColumn("Was",140));
 			gridClosed.Columns.Add(new GridColumn("Closed",100));
 			gridClosed.Columns.Add(new GridColumn("How",200) { IsWidthDynamic=true });
@@ -537,7 +599,8 @@ namespace OpenPmsDental {
 			gridCalls.Columns.Add(new GridColumn("Started",130));
 			gridCalls.Columns.Add(new GridColumn("In/Out",50));
 			gridCalls.Columns.Add(new GridColumn("Number",115) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
-			gridCalls.Columns.Add(new GridColumn("Caller",200) { IsWidthDynamic=true });
+			gridCalls.Columns.Add(new GridColumn("Caller",150) { IsWidthDynamic=true });
+			gridCalls.Columns.Add(new GridColumn("Caller ID",130));
 			gridCalls.Columns.Add(new GridColumn("Outcome",170));
 			gridCalls.Columns.Add(new GridColumn("Duration",65));
 			gridCalls.Columns.Add(new GridColumn("Answered by",100));
@@ -564,45 +627,78 @@ namespace OpenPmsDental {
 			gridSync.EndUpdate();
 		}
 
+		///<summary>The module has the room for columns that hold their usual texts whole; at its usual size (1100 wide) some are cut, so that every column shows.</summary>
+		private bool IsWide() {
+			return (ActualWidth>0 ? ActualWidth : Width)>=WIDTH_WIDE;
+		}
+
+		///<summary>By the column's heading: at the module's usual size, and from WIDTH_WIDE on.</summary>
+		private static readonly Dictionary<string,(int usual,int wide)> _dictWidthsInbox=new Dictionary<string,(int,int)> {
+			{ "Contact",(104,150) },{ "Phone",(86,92) },{ "Caller ID",(106,120) },{ "Status",(126,160) },{ "Reached",(135,136) },
+			{ "Booked",(88,96) },{ "Why",(118,136) },{ "Waiting",(112,114) },{ "Since",(94,102) } };
+		private static readonly Dictionary<string,(int usual,int wide)> _dictWidthsContacts=new Dictionary<string,(int,int)> {
+			{ "Contact",(100,150) },{ "Phone",(86,92) },{ "Caller ID",(100,120) },{ "Status",(126,160) },{ "Reached",(130,136) },
+			{ "Booked",(90,96) },{ "Assigned",(58,64) },{ "Follow-up",(112,122) },{ "Last heard from",(94,102) },{ "In the inbox",(80,110) } };
+
+		private IReadOnlyDictionary<string,int> GetWidths(Dictionary<string,(int usual,int wide)> dictWidths) {
+			bool isWide=IsWide();
+			return dictWidths.ToDictionary(x => x.Key,x => isWide ? x.Value.wide : x.Value.usual);
+		}
+
+		///<summary>The window was made wider or narrower: only the widths change, nothing is read.</summary>
+		private void SetWidthsBySize(bool wasWide) {
+			if(IsWide()==wasWide) {
+				return;
+			}
+			_crmGridFitInbox.SetWidths(GetWidths(_dictWidthsInbox));
+			_crmGridFitContacts.SetWidths(GetWidths(_dictWidthsContacts));
+		}
+
 		///<summary>Needs attention's columns in the website's order (12.3); Reached and Booked when the server sends them. Wider than a narrow module:
 		///fixed widths and a horizontal scroll bar, never a squeezed column.</summary>
 		private void FillInboxColumns(bool hasFacts) {
+			IReadOnlyDictionary<string,int> dictWidths=GetWidths(_dictWidthsInbox);
+			int GetWidth(string heading) => dictWidths[heading];
 			gridInbox.BeginUpdate();
 			gridInbox.Columns.Clear();
 			//Every column shows at the module's default size (1100 wide at 100%), Waiting and Since above all: the fixed columns are as wide as their
 			//usual content and Latest is the fill column, a longer text cut with an ellipsis and whole in its tool tip (CrmGridFit).
-			gridInbox.Columns.Add(new GridColumn("Contact",140));
-			gridInbox.Columns.Add(new GridColumn("Phone",92) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
-			gridInbox.Columns.Add(new GridColumn("Status",150));
+			gridInbox.Columns.Add(new GridColumn("Contact",GetWidth("Contact")));
+			gridInbox.Columns.Add(new GridColumn("Phone",GetWidth("Phone")) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
+			gridInbox.Columns.Add(new GridColumn("Caller ID",GetWidth("Caller ID")));
+			gridInbox.Columns.Add(new GridColumn("Status",GetWidth("Status")));
 			if(hasFacts) {
-				gridInbox.Columns.Add(new GridColumn("Reached",135));
-				gridInbox.Columns.Add(new GridColumn("Booked",95));
+				gridInbox.Columns.Add(new GridColumn("Reached",GetWidth("Reached")));
+				gridInbox.Columns.Add(new GridColumn("Booked",GetWidth("Booked")));
 			}
-			gridInbox.Columns.Add(new GridColumn("Why",126));
+			gridInbox.Columns.Add(new GridColumn("Why",GetWidth("Why")));
 			gridInbox.Columns.Add(new GridColumn("Latest",80) { IsWidthDynamic=true });
-			gridInbox.Columns.Add(new GridColumn("Waiting",112));
-			gridInbox.Columns.Add(new GridColumn("Since",100));
+			gridInbox.Columns.Add(new GridColumn("Waiting",GetWidth("Waiting")));
+			gridInbox.Columns.Add(new GridColumn("Since",GetWidth("Since")));
 			gridInbox.EndUpdate();
 		}
 
 		///<summary>The contact tabs' columns in the website's order (12.4); Reached and Booked when the server sends them; In the inbox (CRM-1's Open
 		///items) last.</summary>
 		private void FillContactColumns(bool hasFacts) {
+			IReadOnlyDictionary<string,int> dictWidths=GetWidths(_dictWidthsContacts);
+			int GetWidth(string heading) => dictWidths[heading];
 			gridContacts.BeginUpdate();
 			gridContacts.Columns.Clear();
 			//Every column shows at the module's default size: Heard of us is the fill column (CrmGridFit).
-			gridContacts.Columns.Add(new GridColumn("Contact",125));
-			gridContacts.Columns.Add(new GridColumn("Phone",92) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
+			gridContacts.Columns.Add(new GridColumn("Contact",GetWidth("Contact")));
+			gridContacts.Columns.Add(new GridColumn("Phone",GetWidth("Phone")) { IsPhoneNumber=true });//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the row's menu when the softphone is on
+			gridContacts.Columns.Add(new GridColumn("Caller ID",GetWidth("Caller ID")));
 			gridContacts.Columns.Add(new GridColumn("Heard of us",80) { IsWidthDynamic=true });
-			gridContacts.Columns.Add(new GridColumn("Status",140));
+			gridContacts.Columns.Add(new GridColumn("Status",GetWidth("Status")));
 			if(hasFacts) {
-				gridContacts.Columns.Add(new GridColumn("Reached",136));
-				gridContacts.Columns.Add(new GridColumn("Booked",92));
+				gridContacts.Columns.Add(new GridColumn("Reached",GetWidth("Reached")));
+				gridContacts.Columns.Add(new GridColumn("Booked",GetWidth("Booked")));
 			}
-			gridContacts.Columns.Add(new GridColumn("Assigned",62));
-			gridContacts.Columns.Add(new GridColumn("Follow-up",118));
-			gridContacts.Columns.Add(new GridColumn("Last heard from",100));
-			gridContacts.Columns.Add(new GridColumn("In the inbox",100));
+			gridContacts.Columns.Add(new GridColumn("Assigned",GetWidth("Assigned")));
+			gridContacts.Columns.Add(new GridColumn("Follow-up",GetWidth("Follow-up")));
+			gridContacts.Columns.Add(new GridColumn("Last heard from",GetWidth("Last heard from")));
+			gridContacts.Columns.Add(new GridColumn("In the inbox",GetWidth("In the inbox")));
 			gridContacts.EndUpdate();
 		}
 
@@ -621,6 +717,7 @@ namespace OpenPmsDental {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(CrmInboxRows.ContactText(commContact));
 				gridRow.Cells.Add(CrmInboxRows.PhoneText(commContact));
+				gridRow.Cells.Add(CrmInboxRows.CallerIdText(commContact));
 				string source=CommFormat.Clean(commContact.ReferralSource,100).Trim();
 				gridRow.Cells.Add(source!="" && commContact.IsReferralSourceListed==false ? source+" (not on the practice's list)" : source);
 				gridRow.Cells.Add(CommFormat.StatusText(commContact));
@@ -703,6 +800,7 @@ namespace OpenPmsDental {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(commInboxGridRow.Name);
 				gridRow.Cells.Add(commInboxGridRow.Phone);
+				gridRow.Cells.Add(commInboxGridRow.CallerId);
 				gridRow.Cells.Add(commInboxGridRow.Status);
 				if(hasFacts) {
 					gridRow.Cells.Add(commInboxGridRow.Reached);
@@ -759,6 +857,7 @@ namespace OpenPmsDental {
 			foreach(CrmClosedRow crmClosedRow in _listClosedRows) {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(crmClosedRow.Contact);
+				gridRow.Cells.Add(crmClosedRow.CallerId);
 				gridRow.Cells.Add(crmClosedRow.Was);
 				gridRow.Cells.Add(CommFormat.CompactDateTimeText(crmClosedRow.Item.DateTimeResolved??crmClosedRow.Item.DateTimeLastEvent,_crmUi.Session.TimeZone,
 					_crmUi.TimeProvider.GetUtcNow()));
@@ -832,6 +931,7 @@ namespace OpenPmsDental {
 				foreach(CrmLiveRow crmLiveRow in CrmLiveCalls.Rows(commLiveCallList!)) {
 					GridRow gridRow=new GridRow();
 					gridRow.Cells.Add(crmLiveRow.Caller);
+					gridRow.Cells.Add(crmLiveRow.CallerId);
 					gridRow.Cells.Add(crmLiveRow.State);
 					gridRow.Cells.Add(crmLiveRow.Time);
 					gridRow.Tag=crmLiveRow;
@@ -895,7 +995,7 @@ namespace OpenPmsDental {
 			_toolBarButtonNotAFit.SetTogglePushed(_crmInboxBox==CrmInboxBox.NotAFit);
 		}
 
-		///<summary>Shows calls (also called by the gallery). The Caller column: the caller ID name and the program's patient when linked (11.2).</summary>
+		///<summary>Shows calls (also called by the gallery). Caller says who it is, Caller ID what the phone company sends (docs/specs/no-api-question.md, section 3).</summary>
 		public void ShowCalls(List<CommCall> listCalls,bool isAppend) {
 			if(!isAppend) {
 				_listCalls.Clear();
@@ -909,7 +1009,8 @@ namespace OpenPmsDental {
 				gridRow.Cells.Add(CommFormat.DateTimeText(commCall.DateTimeStart,_crmUi!.Session.TimeZone));
 				gridRow.Cells.Add(CommFormat.DirectionText(commCall.Direction));
 				gridRow.Cells.Add(CommFormat.FormatPhone(commCall.Phone));
-				gridRow.Cells.Add(CallerText(CommExtras.GetContactName(commCall),commCall.CallerName,commCall.PatNum));
+				gridRow.Cells.Add(CallerText(CommExtras.GetContactName(commCall),commCall.PatNum));
+				gridRow.Cells.Add(CrmInboxRows.CallerIdText(commCall.CallerName));
 				gridRow.Cells.Add(commCall.State=="Ended" ? CommFormat.OutcomeText(commCall.Outcome) : commCall.State);
 				gridRow.Cells.Add(CommFormat.DurationText(commCall.Duration));
 				gridRow.Cells.Add(commCall.AnsweredByUserNum>0 ? _crmUi.FuncUserName(commCall.AnsweredByUserNum!.Value) : "");
@@ -932,7 +1033,7 @@ namespace OpenPmsDental {
 				GridRow gridRow=new GridRow();
 				gridRow.Cells.Add(CommFormat.DateTimeText(commVoicemail.DateTimeLeft,_crmUi!.Session.TimeZone));
 				gridRow.Cells.Add(CommFormat.FormatPhone(commVoicemail.Phone));
-				gridRow.Cells.Add(CallerText(CommExtras.GetContactName(commVoicemail),null,commVoicemail.PatNum));
+				gridRow.Cells.Add(CallerText(CommExtras.GetContactName(commVoicemail),commVoicemail.PatNum));
 				gridRow.Cells.Add(commVoicemail.Mailbox??"");
 				gridRow.Cells.Add(CommFormat.DurationText(commVoicemail.Duration));
 				gridRow.Cells.Add((commVoicemail.HeardByUserNums??new List<long>()).Contains(_crmUi.Session.UserNum) ? "Yes" : "");
@@ -967,18 +1068,12 @@ namespace OpenPmsDental {
 			labelSyncEmpty.Text=CrmSyncRows.Empty;
 		}
 
-		///<summary>The Caller column: the call's contact name when the server gives one (crm.md 11.8), else the program's patient and the caller ID
-		///name.</summary>
-		private string CallerText(string contactName,string? callerName,long? patNum) {
+		///<summary>The Caller column: the call's contact name when the server gives one (crm.md 11.8), else the program's patient; "" for neither, the number has a column of its own.</summary>
+		private string CallerText(string contactName,long? patNum) {
 			if(contactName!="") {
 				return contactName;
 			}
-			string patient=patNum>0 ? _crmUi!.FuncPatientName(patNum!.Value) : "";
-			string caller=string.IsNullOrWhiteSpace(callerName) ? "" : callerName!.Trim();
-			if(patient!="" && caller!="") {
-				return patient+" ("+caller+")";
-			}
-			return patient!="" ? patient : caller;
+			return patNum>0 ? _crmUi!.FuncPatientName(patNum.Value) : "";
 		}
 		#endregion Columns and rows
 
@@ -1112,21 +1207,6 @@ namespace OpenPmsDental {
 			Thickness thicknessPadding=label.textBlock.Padding;
 			//A label's slack, as the layout grid's fit allows for a font drawn a little wider on screen (right-aligned: the slack is before the text).
 			return Math.Ceiling(textBlock.DesiredSize.Width+thicknessMargin.Left+thicknessMargin.Right+thicknessPadding.Left+thicknessPadding.Right)+LabelGap*2;
-		}
-
-		///<summary>The height a wrapping label's text needs at the width, in the label's own font.</summary>
-		private static double WrappedHeight(WpfControls.UI.Label label,double width) {
-			System.Windows.Controls.TextBlock textBlock=new System.Windows.Controls.TextBlock {
-				Text=label.Text,
-				FontFamily=label.textBlock.FontFamily,
-				FontSize=label.textBlock.FontSize,
-				FontWeight=label.textBlock.FontWeight,
-				TextWrapping=TextWrapping.Wrap,
-			};
-			Thickness thicknessMargin=label.textBlock.Margin;
-			Thickness thicknessPadding=label.textBlock.Padding;
-			textBlock.Measure(new Size(Math.Max(1,width-thicknessMargin.Left-thicknessMargin.Right-thicknessPadding.Left-thicknessPadding.Right),double.PositiveInfinity));
-			return textBlock.DesiredSize.Height+thicknessMargin.Top+thicknessMargin.Bottom+thicknessPadding.Top+thicknessPadding.Bottom;
 		}
 
 		///<summary>The toolbar's width for its buttons shown.</summary>
@@ -1277,9 +1357,11 @@ namespace OpenPmsDental {
 		}
 
 		private async System.Threading.Tasks.Task ReadContactsAsync(int offset) {
+			object tabRead=tabControl.SelectedItem;
 			CrmContactFilters crmContactFilters=ReadFilters();
 			string problem=CrmContactQuery.GetProblem(crmContactFilters);
 			if(problem!="") {
+				ListIsRead(tabRead);
 				MsgBox.Show(problem);
 				return;
 			}
@@ -1287,8 +1369,12 @@ namespace OpenPmsDental {
 			CrmUi crmUi=_crmUi!;
 			(CommContactList commContactList,CommPracticeSettings? commSettings)=await CrmUi.RunAsync(this,() => (crmUi.Client.ListContacts(commContactQuery),
 				crmUi.GetSettingsCached()));
+			if(crmUi!=_crmUi) {//somebody else signed in meanwhile
+				return;
+			}
 			if(commContactList.Items.Count==0 && offset>0) {
 				_crmPagerContacts.Read(offset,0,"");
+				ListIsRead(tabRead);
 				MsgBox.Show("There are no more contacts.");
 				butContactsNext.IsEnabled=false;
 				return;
@@ -1297,6 +1383,7 @@ namespace OpenPmsDental {
 			ShowContacts(commContactList.Items,offset);
 			FillSourceCombo(commSettings);
 			FillSortCombo();
+			ListIsRead(tabRead);
 		}
 
 		///<summary>Reads the inbox view shown (and the settings with its colours, and On a call now). isFromTimer: the refresh's interval, which waits
@@ -1311,6 +1398,8 @@ namespace OpenPmsDental {
 			}
 			_isRefreshWaiting=false;
 			_isLoadingInbox=true;
+			object tabRead=tabControl.SelectedItem;
+			CrmUi crmUi=_crmUi!;
 			try {
 				bool isClosed=_isClosedView;
 				CrmPager crmPager=isClosed ? _crmPagerClosed : _crmPagerInbox;
@@ -1323,7 +1412,6 @@ namespace OpenPmsDental {
 					Sort=radioWaiting.Checked ? "Waiting" : "Newest",
 					Offset=offsetRead,
 				};
-				CrmUi crmUi=_crmUi!;
 				Dictionary<long,CommCall> dictCallsKnown=new Dictionary<long,CommCall>(_dictClosingCalls);
 				Dictionary<long,CommText> dictTextsKnown=new Dictionary<long,CommText>(_dictClosingTexts);
 				bool canReadText=crmUi.Session.Permissions.CanReadText;
@@ -1377,6 +1465,9 @@ namespace OpenPmsDental {
 					_dictClosingTexts[keyValuePair.Key]=keyValuePair.Value;
 				}
 				crmPager.Read(offsetRead,inboxRead.List.Items.Count,inboxRead.List.Next);
+				if(crmUi!=_crmUi) {
+					return;//somebody else signed in while reading
+				}
 				if(isClosed!=_isClosedView) {
 					return;//the view changed while reading
 				}
@@ -1389,9 +1480,13 @@ namespace OpenPmsDental {
 				else {
 					ShowInbox(inboxRead.List.Items,inboxRead.List.ServerDateTime,indexAfterAction);
 				}
+				ListIsRead(tabRead);
 			}
 			finally {
 				_isLoadingInbox=false;
+				if(IsNothingRead && _crmUi!=null && crmUi!=_crmUi && IsInboxShown) {
+					RefreshShown();//what the one who signed in meanwhile asked for did not go out while this was read
+				}
 			}
 		}
 
@@ -1410,13 +1505,19 @@ namespace OpenPmsDental {
 		}
 
 		private async System.Threading.Tasks.Task ReadSyncAsync() {
+			object tabRead=tabControl.SelectedItem;
 			CrmUi crmUi=_crmUi!;
 			GetCommStatusResponse getCommStatusResponse=await CrmUi.RunAsync(this,() => crmUi.Client.GetStatus());
+			if(crmUi!=_crmUi) {//somebody else signed in meanwhile
+				return;
+			}
 			ShowSync(getCommStatusResponse);
+			ListIsRead(tabRead);
 		}
 
 		private CommCallQuery? GetCallQuery(TextVDate textFrom,TextVDate textTo,int offset) {
 			if(!textFrom.IsValid() || !textTo.IsValid()) {
+				ListIsRead(tabControl.SelectedItem);
 				MsgBox.Show("Fix the date that is not valid.");
 				return null;
 			}
@@ -1429,22 +1530,34 @@ namespace OpenPmsDental {
 		}
 
 		private async System.Threading.Tasks.Task ReadCallsAsync(bool isMore) {
+			object tabRead=tabControl.SelectedItem;
 			CommCallQuery? commCallQuery=GetCallQuery(textCallsFrom,textCallsTo,isMore ? _listCalls.Count : 0);
 			if(commCallQuery==null) {
 				return;
 			}
 			commCallQuery.Direction=comboDirection.GetSelected<string>();
-			CommCallList commCallList=await CrmUi.RunAsync(this,() => _crmUi!.Client.ListCalls(commCallQuery));
+			CrmUi crmUi=_crmUi!;
+			CommCallList commCallList=await CrmUi.RunAsync(this,() => crmUi.Client.ListCalls(commCallQuery));
+			if(crmUi!=_crmUi) {//somebody else signed in meanwhile
+				return;
+			}
 			ShowCalls(commCallList.Items,isMore);
+			ListIsRead(tabRead);
 		}
 
 		private async System.Threading.Tasks.Task ReadVoicemailsAsync(bool isMore) {
+			object tabRead=tabControl.SelectedItem;
 			CommCallQuery? commCallQuery=GetCallQuery(textVmFrom,textVmTo,isMore ? _listVoicemails.Count : 0);
 			if(commCallQuery==null) {
 				return;
 			}
-			CommVoicemailList commVoicemailList=await CrmUi.RunAsync(this,() => _crmUi!.Client.ListVoicemails(commCallQuery));
+			CrmUi crmUi=_crmUi!;
+			CommVoicemailList commVoicemailList=await CrmUi.RunAsync(this,() => crmUi.Client.ListVoicemails(commCallQuery));
+			if(crmUi!=_crmUi) {//somebody else signed in meanwhile
+				return;
+			}
 			ShowVoicemails(commVoicemailList.Items,isMore);
+			ListIsRead(tabRead);
 		}
 		#endregion Reading
 
@@ -1506,45 +1619,60 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object? sender,EventArgs e) {
-			if(IsUnavailableShown) {
-				ActionRecheck?.Invoke();//UI-ORG-1: the empty state's Refresh asks the OpenPMS API again
+			if(_crmUi==null) {
+				ActionRecheck?.Invoke();
 				return;
 			}
 			RefreshShown();
 		}
 
-		///<summary>UI-ORG-1 (ui-organization.md #9, U8): looks again while the module shows why the CRM is not there; set by the main window.</summary>
+		///<summary>UI-ORG-1 (ui-organization.md #9, U8): asks again while the module shows why the CRM is not there; set by the main window.</summary>
 		public Action? ActionRecheck { get; set; }
 
-		///<summary>Whether the module shows its empty state instead of its tabs.</summary>
-		public bool IsUnavailableShown {
+		///<summary>What stands over the content now (also for the tests).</summary>
+		public ScreenLoadNoticeKind NoticeKind {
 			get {
-				return gridUnavailable.Visibility==Visibility.Visible;
+				return _screenLoadNotice.Kind;
 			}
 		}
 
-		///<summary>UI-ORG-1 (#9, U8): the module is there from sign-in whenever this computer has an OpenPMS API address; until the CRM is there for the
-		///user (the check not back yet, the API not answering, the CRM not served) it says why, in its body, with what to do, as the Workflow window's empty
-		///state does; Refresh looks again. "" shows the tabs.</summary>
-		public void ShowUnavailable(string text) {
-			bool isUnavailable=text!="";
-			tabControl.Visibility=isUnavailable ? Visibility.Collapsed : Visibility.Visible;
-			gridUnavailable.Visibility=isUnavailable ? Visibility.Visible : Visibility.Collapsed;
-			if(!isUnavailable) {
-				LayOutTop();
+		///<summary>NO-API-QUESTION (docs/specs/no-api-question.md, section 2): what the check after the sign-in says (CrmEntry): loading, why the CRM cannot be shown, or it is there. The same notice as in the other
+		///modules. The notice goes when the first list is there.</summary>
+		public void ShowLoadState(ScreenLoadState screenLoadState,string textFailed="") {
+			if(screenLoadState==ScreenLoadState.Shown) {
+				if(_crmUi==null || _crmUi.IsPreview || !IsNothingRead) {
+					_screenLoadNotice.Tell(ScreenLoadState.Shown);
+					return;
+				}
+				if(IsVisible) {
+					RefreshShown();
+				}
 				return;
 			}
 			labelBanner.Text="";
 			linkSyncStatus.Visible=false;
 			LayOutTop();
-			labelUnavailableTitle.Text=CrmEntry.Title;
-			labelUnavailableTitle.IsBold=true;
-			labelUnavailable.Text=text;
-			labelUnavailable.IsWrap=true;
-			//TOOLBAR-ROWS: Refresh right under the text, which says to click it.
-			labelUnavailable.Height=Math.Max(FieldHeight,Math.Ceiling(WrappedHeight(labelUnavailable,gridUnavailable.Width))+4);
-			butUnavailableRefresh.Margin=new Thickness(0,labelUnavailable.Margin.Top+labelUnavailable.Height+Pad,0,0);
-			gridUnavailable.Height=butUnavailableRefresh.Margin.Top+ButtonHeight;
+			_screenLoadNotice.Tell(screenLoadState,textFailed);
+		}
+
+		///<summary>The notice stands in the place of the content, under the tabs; else over everything, to take the clicks.</summary>
+		private bool _isContentGone;
+
+		private void ShowNotice(ScreenLoadNoticeKind screenLoadNoticeKind,string text) {
+			//Waiting: the content stays, and the notice over it takes the clicks. Before the sign-in's CRM is there, there is nothing that could stay.
+			bool isContentGone=screenLoadNoticeKind==ScreenLoadNoticeKind.Loading || screenLoadNoticeKind==ScreenLoadNoticeKind.Failed
+				|| (screenLoadNoticeKind==ScreenLoadNoticeKind.Waiting && IsNothingRead);
+			//The tabs stand there, and none can be chosen, as the other modules' toolbars; but when one list got no answer, another may.
+			tabControl.IsEnabled=!isContentGone || (screenLoadNoticeKind==ScreenLoadNoticeKind.Failed && _crmUi!=null);
+			foreach(TabPage tabPage in tabControl.Items.OfType<TabPage>()) {
+				if(tabPage.Content is UIElement uIElement) {
+					uIElement.Visibility=isContentGone ? Visibility.Collapsed : Visibility.Visible;
+				}
+			}
+			_isContentGone=isContentGone;
+			LayOutTop();
+			textNotice.Text=text;
+			borderNotice.Visibility=screenLoadNoticeKind==ScreenLoadNoticeKind.None ? Visibility.Collapsed : Visibility.Visible;
 		}
 
 		private void butAddNumber_Click(object? sender,EventArgs e) {
@@ -2011,6 +2139,7 @@ namespace OpenPmsDental {
 			_listInboxRows.Clear();
 			_listClosedRows.Clear();
 			_dictClosingCalls.Clear();
+			IsNothingRead=true;
 			_commLiveCallList=null;
 			_commInboxGridRowBox=null;
 			_crmInboxBox=CrmInboxBox.None;
@@ -2026,6 +2155,14 @@ namespace OpenPmsDental {
 			labelBanner.Text="";
 			LayOutTop();
 			tabInbox.Header="Inbox";
+			//The next user begins on the Inbox, with nothing of the user before: no search, no words of an empty list. _crmUi is null, so nothing is read.
+			tabControl.SelectedItem=tabInbox;
+			_crmContactFilters.Clear();
+			textSearch.Text="";
+			checkFollowUpDue.Checked=false;
+			foreach(WpfControls.UI.Label label in new[] { labelInboxEmpty,labelInboxEmptyDetail,labelContactsEmpty,labelContactsEmptyDetail }) {
+				label.Text="";
+			}
 		}
 		#endregion Buttons
 	}

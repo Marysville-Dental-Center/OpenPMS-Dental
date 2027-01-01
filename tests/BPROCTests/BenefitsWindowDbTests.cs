@@ -69,6 +69,51 @@ namespace BPROCTests {
 			Assert.AreEqual(expected,string.Join("\n",listBenefits.OrderBy(x => x.BenefitNum)));
 		}
 
+		///<summary>ALT+S with the amount still being typed in the list: the benefit kept the old one.</summary>
+		[TestMethod]
+		public void TheAmountTypedLast_IsSaved_WithAltS() {
+			List<Benefit> listBenefits=new List<Benefit> { Create(1,InsBenefitType.Limitations,EbenefitCategory.Crowns,800,benefitCoverageLevel:BenefitCoverageLevel.Individual) };
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormInsBenefits formInsBenefits=new FormInsBenefits(PLAN_NUM,0) { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,ListBenefits=listBenefits,Note="" };
+				formInsBenefits.Show();
+				OpenPmsDental.UI.CheckBox checkSimplified=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formInsBenefits,"checkSimplified");
+				if(checkSimplified.Checked) {
+					checkSimplified.Checked=false;
+					WindowRig.Call(formInsBenefits,"checkSimplified_Click");
+				}
+				OpenPmsDental.UI.GridOD gridBenefits=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsBenefits,"gridBenefits");
+				int row=gridBenefits.ListGridRows.ToList().FindIndex(x => x.Cells[5].Text.StartsWith("8"));
+				WindowRig.PressAlt(WindowRig.TypeInCell(gridBenefits,5,row,"900"),'s');
+				dialogResult=formInsBenefits.DialogResult;
+			});
+			Assert.AreEqual("",string.Join(" | ",listTexts));
+			Assert.AreEqual(DialogResult.OK,dialogResult);
+			Assert.AreEqual(900,listBenefits.Single().MonetaryAmt,0.001);
+		}
+
+		///<summary>The same for a substitution code of the plan.</summary>
+		[TestMethod]
+		public void TheSubstitutionCodeTypedLast_IsSaved_WithAltS() {
+			foreach(string procCode in new[] { "D2740","D2751","D8080" }) {
+				ProcedureCodeT.CreateProcCode(procCode);
+			}
+			Cache.Refresh(InvalidType.ProcCodes);
+			long codeNum=ProcedureCodes.GetCodeNum("D2740");
+			List<SubstitutionLink>? listSubstitutionLinks=null;
+			List<string> listTexts=WindowRig.Run(() => {
+				using FormInsPlanSubstitution formInsPlanSubstitution=new FormInsPlanSubstitution(new InsPlan { PlanNum=PLAN_NUM }) { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false,
+					ListSubstitutionLinksOriginal=new List<SubstitutionLink> { new SubstitutionLink { PlanNum=PLAN_NUM,CodeNum=codeNum,SubstitutionCode="D2751" } } };
+				formInsPlanSubstitution.Show();
+				OpenPmsDental.UI.GridOD gridMain=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsPlanSubstitution,"gridMain");
+				int row=gridMain.ListGridRows.ToList().FindIndex(x => x.Cells[0].Text=="D2740");
+				WindowRig.PressAlt(WindowRig.TypeInCell(gridMain,3,row,"D8080"),'s');
+				listSubstitutionLinks=formInsPlanSubstitution.ListSubstitutionLinks;
+			});
+			Assert.IsNotNull(listSubstitutionLinks,string.Join(" | ",listTexts));
+			Assert.AreEqual("D8080",listSubstitutionLinks.Single(x => x.CodeNum==codeNum).SubstitutionCode);
+		}
+
 		///<summary>The simplified view's box is in months. One year was saved as 12 years.</summary>
 		[TestMethod]
 		public void AWaitingPeriodInYears_StaysAsLong() {

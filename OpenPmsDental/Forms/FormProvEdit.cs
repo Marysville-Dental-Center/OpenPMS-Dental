@@ -84,6 +84,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormProvEdit_Load(object sender, System.EventArgs e) {
+			//Half filled, Save would store what the boxes that were never filled say: a person, no billing override.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			bool isSchoolUser=!PrefC.GetBool(PrefName.EasyHideDentalSchools) && (ProviderCur.SchoolClassNum!=0 || ProviderCur.IsInstructor);
 			IsSavedByApi=isSchoolUser ? SecurityCalls.IsOnForPasswords() : SecurityCalls.IsOn();
 			if(IsSavedByApi) {
@@ -286,7 +293,7 @@ namespace OpenPmsDental{
 				this.DisableAllExcept();
 				//Make the cancel button the only thing the user can click on.
 			}
-			ReleaseDefaults_Load();//SREL-2: the Online Scheduling tab, with an OpenPMS API address
+			ReleaseDefaults_Load();//SREL-2: the Online Scheduling tab
 			if(PrefC.HasClinicsEnabled) {
 				_listProviderClinicLinks=ProviderClinicLinks.GetForProvider(ProviderCur.ProvNum);
 				//If there are no ProviderClinicLinks, then the provider is associated to all clinics.

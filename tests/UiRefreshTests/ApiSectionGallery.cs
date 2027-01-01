@@ -13,7 +13,7 @@ namespace UiRefreshTests {
 	public static class ApiSectionGallery {
 		public const string WINDOW_TOOL="OpenPmsDentalDbSettings.FormDbSettings";
 		public const string WINDOW_ABOUT="OpenPmsDental.FormAbout";
-		///<summary>The states, as the gallery lists them: no API address (password mode); tested and working; the server's certificate refused; the
+		///<summary>The states, as the gallery lists them: no API address and no certificate, in a file that still has a database; tested and working; the server's certificate refused; the
 		///API up but its database down; About with the API's summary.</summary>
 		public static readonly string[] ArrayStates=new string[] { WINDOW_TOOL+"#api-none",WINDOW_TOOL+"#api-ok",WINDOW_TOOL+"#api-refused",
 			WINDOW_TOOL+"#api-degraded",WINDOW_ABOUT+"#api",WINDOW_TOOL+"#ca-file",WINDOW_TOOL+"#ca-grouppolicy",WINDOW_TOOL+"#ca-none" };
@@ -43,14 +43,10 @@ namespace UiRefreshTests {
 				return null;
 			}
 			Form formTool=root.FindForm()??(Form)root;
-			SetText(formTool,"_textServer","db.example.com");
-			SetText(formTool,"_textDatabase","opendental");
-			SetText(formTool,"_textUser","opms_app");
 			bool isCertificate=state!="api-none";
-			((RadioButton)GetField(formTool,"_radioCertificate")).Checked=isCertificate;
-			((RadioButton)GetField(formTool,"_radioPassword")).Checked=!isCertificate;
 			SetText(formTool,"_labelCaCurrent",CaFileLine);
-			SetText(formTool,"_labelCertificateCurrent",isCertificate ? "Now: CN=workstations.example.com, expires 11/29/2027." : "Now: none.");
+			SetText(formTool,"_labelCertificateCurrent",isCertificate ? "Now: CN=workstations.example.com, expires 11/29/2027." : "Now: none. The OpenPMS API needs one.");
+			SetText(formTool,"_labelDatabase",isCertificate ? "" : (string)formTool.GetType().GetField("TEXT_DATABASE",BindingFlags.Static|BindingFlags.Public).GetValue(null));
 			if(state.StartsWith("ca-",StringComparison.Ordinal)) {
 				//CA-GPO: Use Group Policy is enabled only with a file set and a Group Policy root.
 				Button butCaGroupPolicy=(Button)GetField(formTool,"_butCaGroupPolicy");
@@ -75,7 +71,7 @@ namespace UiRefreshTests {
 			}
 			if(state=="api-none") {
 				SetText(formTool,"_textApiAddress","");
-				SetText(formTool,"_textApiCertificate","None: the OpenPMS API needs the client certificate (Client credential above), not a database password.");
+				SetText(formTool,"_textApiCertificate","This computer has no client certificate (ClientCertThumbprint). The OpenPMS API knows a computer by it.");
 				return root;
 			}
 			SetText(formTool,"_textApiAddress","pms.example.com:8443");

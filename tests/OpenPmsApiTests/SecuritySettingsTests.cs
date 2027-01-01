@@ -54,6 +54,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("0",UserOdPrefs.GetFirstOrDefault(x => x.UserNum==8).ValueString);
 		}
 
+		///<summary>The tooth chart kept the setting of whoever was signed in first. Read through the API, the list in memory is the signed-in user's alone, so the next user's was never seen until the program was started
+		///again.</summary>
+		[TestMethod]
+		public void TheToothChartsColors_AreThoseOfWhoeverIsSignedInNow() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.ReferenceData;
+			Userod userodWas=Security.CurUser;
+			try {
+				SecurityKit.SetSettings(Make(UserOdFkeyType.TaskCollapse,"0",num:11));
+				Assert.IsFalse(OpenPmsDental.ToothChartPainter.HasToothColorUserPref());
+				Security.CurUser=new Userod { UserNum=8,UserName="Example 2" };
+				SecurityKit.SetSettings(Make(UserOdFkeyType.ToothChartUsesDiffColorByProv,userNum:8,num:12));
+				Assert.IsTrue(OpenPmsDental.ToothChartPainter.HasToothColorUserPref());
+			}
+			finally {
+				Security.CurUser=userodWas;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void ADraggedDivider_IsOneValue() {
 			for(int i=0;i<5;i++) {
@@ -256,6 +275,25 @@ namespace OpenPmsApi.Tests {
 			UserSettings.SendWaiting();
 			_kit.AssertRequests(PATH);
 			Assert.IsFalse(SecurityCalls.IsSignalSentByApi(),"The program wrote users itself, and has not told them yet.");
+		}
+
+		///<summary>Changed as a user logged off, after their session had ended: it is not sent once somebody else is signed in, for the API would save it as that user's.</summary>
+		[TestMethod]
+		public void WhatWaitsOfTheUserBefore_IsNeverSentForTheNextOne() {
+			Userod userod=Security.CurUser;
+			try {
+				UserOdPrefs.Insert(Make(UserOdFkeyType.TaskCollapse,"1"));
+				foreach(Userod? userodNext in new[] { null,new Userod { UserNum=8,UserName="Next" } }) {
+					Security.CurUser=userodNext;
+					UserSettings.SendWaiting();
+					_kit.AssertRequests();
+				}
+				UserSettings.EndSignIn();//of the next one
+				_kit.AssertRequests();
+			}
+			finally {
+				Security.CurUser=userod;
+			}
 		}
 
 		[TestMethod]

@@ -1,7 +1,7 @@
 -- Patient Services Setup for the user groups with Setup
 --
--- Fork migration step 2026120701 (package API-SET, docs/specs/api-practice-settings.md, section 6; owner, 2026-12-07: "One: Patient Services
--- Setup", granted to "Groups that hold Setup"). Open PMS has no eServices: the new fork-only permission Patient Services Setup
+-- Fork migration step 2026120701 (package API-SET, docs/specs/api-practice-settings.md, section 6; decided).
+-- Open PMS has no eServices: the new fork-only permission Patient Services Setup
 -- (PatientServicesSetup, 10206) guards saving the settings and rules of what patients do on their own (online booking, the forms they owe, the
 -- patient app), which the OpenPMS API checks in place of eServices Setup. This step gives it to every user group that has Setup (8), as the
 -- Image Adjust Presets grant does, so whoever sets up the practice today can set these too. Only missing rows are inserted (FKey 0, NewerDate

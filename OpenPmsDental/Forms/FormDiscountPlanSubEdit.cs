@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 		public long PatNum;
 		///<summary>The discount sub being edited. Will be null when dropped.</summary>
 		public DiscountPlanSub DiscountPlanSubCur;
+		///<summary>As the window read it, for the save through the API; null for a new one.</summary>
+		private DiscountPlanSub _discountPlanSubRead;
 
 		public FormDiscountPlanSubEdit() {
 			InitializeComponent();
@@ -31,6 +33,7 @@ namespace OpenPmsDental {
 			if(DiscountPlanSubCur!=null) {
 				DiscountPlanCur=DiscountPlans.GetPlan(DiscountPlanSubCur.DiscountPlanNum);
 				PatNum=DiscountPlanSubCur.PatNum;
+				_discountPlanSubRead=DiscountPlanSubCur.Copy();
 				FillForm();
 				return;
 			}
@@ -140,7 +143,7 @@ namespace OpenPmsDental {
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
 				DiscountPlanSubCur.PatNum=PatNum;
 				string planNote=DiscountPlanCur.PlanNote==textPlanNote.Text ? null : textPlanNote.Text;
-				if(!InsuranceL.TrySave(() => DiscountPlanCalls.SaveSub(DiscountPlanSubCur,planNote))) {
+				if(!InsuranceL.TrySave(() => DiscountPlanCalls.SaveSub(DiscountPlanSubCur,planNote,_discountPlanSubRead,DiscountPlanCur.PlanNote))) {
 					return;
 				}
 				DiscountPlanCur.PlanNote=textPlanNote.Text;

@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 		private List<GroupPermission> _listGroupPermissions;
 		///<summary>A list of all DashboardWidget permissions filled when the window loaded. Not safe to manipulate. Used to synchronize when leaving the window.</summary>
 		private List<GroupPermission> _listGroupPermissionsOld;
+		///<summary>The lists were read. Else there is nothing to save as the window closes.</summary>
+		private bool _isRead;
 		///<summary>The index of the Allowed column in gridCustom.</summary>
 		private int _colAllowed;
 		/// <summary>Set to true when a change is made to a sheetDef.</summary>
@@ -27,6 +29,13 @@ namespace OpenPmsDental {
 		}
 		
 		private void FormDashboardSetup_Load(object sender,EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			InitializeOnStartup();
 			FillGridInternal();
 			FillGridCustom();
@@ -361,8 +370,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FormDashboardWidgetSetup_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			bool isPermissionsChanged=false;
-			if(!SecurityAreaL.TrySaveClosing(() => isPermissionsChanged=GroupPermissions.Sync(_listGroupPermissions,_listGroupPermissionsOld))) {//MA-ROUTE-SECURITY
+			if(!SecurityAreaL.TrySaveClosing(() => isPermissionsChanged=GroupPermissions.Sync(_listGroupPermissions,_listGroupPermissionsOld),Text)) {//MA-ROUTE-SECURITY
 				e.Cancel=true;
 				return;
 			}

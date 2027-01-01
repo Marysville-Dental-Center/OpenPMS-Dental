@@ -16,7 +16,18 @@ namespace OpenPmsDental {
 	public partial class FrmInsFilingCodeSubtypeEdit:FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		///<summary>Null once it was deleted here.</summary>
-		public InsFilingCodeSubtype InsFilingCodeSubtypeCur;
+		public InsFilingCodeSubtype InsFilingCodeSubtypeCur {
+			get {
+				return _insFilingCodeSubtype;
+			}
+			set {
+				_insFilingCodeSubtype=value;
+				_insFilingCodeSubtypeOld=value==null ? null : SetupListsL.Copy(value);
+			}
+		}
+		private InsFilingCodeSubtype _insFilingCodeSubtype;
+		///<summary>As the window got it, for its save.</summary>
+		private InsFilingCodeSubtype _insFilingCodeSubtypeOld;
 
 		///<summary></summary>
 		public FrmInsFilingCodeSubtypeEdit()
@@ -54,12 +65,12 @@ namespace OpenPmsDental {
 			InsFilingCodeSubtypeCur=null;
 		}
 
-		///<summary>Stores what was changed in the window, after it closed with OK. There is nothing to store of a subtype that was deleted: the OpenPMS API answers that it is not found.</summary>
+		///<summary>Stores what was changed in the window. There is nothing to store of a subtype that was deleted: the OpenPMS API answers that it is not found.</summary>
 		public void UpdateSubtype() {
 			if(InsFilingCodeSubtypeCur==null) {
 				return;
 			}
-			InsFilingCodeSubtypes.Update(InsFilingCodeSubtypeCur);
+			InsFilingCodeSubtypes.Update(InsFilingCodeSubtypeCur,_insFilingCodeSubtypeOld);
 		}
 
 		private void FrmInsFilingcodeSubtypeEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -77,6 +88,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			InsFilingCodeSubtypeCur.Descript=textDescription.Text;
+			if(!InsFilingCodeSubtypeCur.IsNew) {//a new one is stored by Edit Filing Code, which may have to store the code first
+				try {
+					if(!ChangedElsewhereL.TrySave(null,UpdateSubtype)) {
+						return;
+					}
+				}
+				catch(Exception ex) {
+					MessageBox.Show(InsuranceCalls.GetUserText(ex));
+					return;
+				}
+			}
 			IsDialogOK=true;
 		}
 

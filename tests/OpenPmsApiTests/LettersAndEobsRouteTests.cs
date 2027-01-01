@@ -163,6 +163,37 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>An edit was tried again only when the letter was saved in the word processor once more, or at the next start of the program.</summary>
+		[TestMethod]
+		public void AnEditWhileTheServerIsAway_IsSentAgainByItself_AndSaidOnce() {
+			EditLetter(chartLetterEditSession => {
+				System.Collections.Concurrent.ConcurrentQueue<B.ChartLetterVersionEventArgs> queueTold=new System.Collections.Concurrent.ConcurrentQueue<B.ChartLetterVersionEventArgs>();
+				chartLetterEditSession.VersionSaved+=(sender,e) => queueTold.Enqueue(e);
+				bool isAway=true;
+				_kit.Server.FuncRaw=x => {
+					if(!isAway) {
+						return null;
+					}
+					return new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") };
+				};
+				try {
+					chartLetterEditSession.StartWatching(debounceMs:100,retryMs:200);
+					File.WriteAllText(chartLetterEditSession.WorkingFilePath,"Edited while the server is away");
+					Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => !queueTold.IsEmpty,TimeSpan.FromSeconds(60)));
+					System.Threading.Thread.Sleep(1500);//several more tries
+					B.ChartLetterVersionEventArgs told=queueTold.Single();
+					Assert.IsTrue(told.IsTriedAgain && told.Error is ApiException);
+					isAway=false;
+					Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => queueTold.Count==2,TimeSpan.FromSeconds(60)),"Nobody saved the letter in the editor again.");
+					Assert.AreEqual(72,queueTold.Last().DocumentNew.DocNum);
+					Assert.IsFalse(queueTold.Last().IsTriedAgain);
+				}
+				finally {
+					_kit.Server.FuncRaw=null;
+				}
+			});
+		}
+
 		[TestMethod]
 		public void AnOpenerWhoMayNoLonger_IsRefused_TheEditIsKept_AndStaffAreToldWhere() {
 			EditLetter(chartLetterEditSession => {

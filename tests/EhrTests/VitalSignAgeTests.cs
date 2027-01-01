@@ -179,7 +179,8 @@ namespace EhrTests {
 		public void VitalSignWindow_TakesTheAgeFromTheBusinessLayersHelper() {
 			string source=TestPaths.ReadSource(@"OpenPmsDental\Forms\FormVitalsignEdit2014.cs");
 			Assert.IsFalse(source.Contains("AgeBeforeJanFirst"),"The age before January 1 is gone.");
-			Assert.AreEqual(2,source.Split(new[] { "AgeOnDateTaken=Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate," },StringSplitOptions.None).Length-1,
+			StringAssert.Contains(source,"return Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate,date);");
+			Assert.AreEqual(2,source.Split(new[] { "AgeOnDateTaken=GetAgeOnDay(" },StringSplitOptions.None).Length-1,
 				"On load and when the date changes, with the window's rule for a missing birth date (EHR-7-R).");
 			Assert.IsFalse(source.Contains("Vitalsigns.GetAgeOnDateTaken("),"The window takes no age that leaves a patient without a birth date unclassed.");
 			StringAssert.Contains(source,"if(Vitalsigns.IsBMIPercentileAge(AgeOnDateTaken)) {");

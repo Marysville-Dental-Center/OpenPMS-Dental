@@ -1,5 +1,5 @@
 // READS-DEPOSITS, part 2 (docs/port-notes/READS-DEPOSITS.md, section 6): one ERA read through the OpenPMS API (getEraEdit), which reads the payer's message and says what is entered. The window is
-// there at once and follows the events: a claim that a colleague enters is marked by itself. Off in this build, where the database is read. The window is filled by the same code either way.
+// there at once and follows the events: a claim that a colleague enters is marked by itself. With the area off, the database is read. The window is filled by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -120,8 +120,9 @@ namespace OpenPmsDental {
 				});
 				return;
 			}
-			if(textNote.Text==(EtransCur.Note??"")) {//else somebody types here: that stays, and is saved
+			if(!_eraNoteBegun.IsChanged(textNote.Text)) {//else somebody types here: that stays, with what it was begun from, and is saved
 				textNote.Text=eraRead.Etrans.Note;
+				_eraNoteBegun.Take(eraRead.Etrans.Note);
 			}
 			EtransCur=eraRead.Etrans.Copy();
 			Reads_ShowClaims();
@@ -158,7 +159,11 @@ namespace OpenPmsDental {
 		#region Work with a claim
 		///<summary>Of a claim that is not matched, or whose match was undone: a claim that somebody picks. Null: none.</summary>
 		private Claim? GetClaimMatched(Hx835_Claim hx835_Claim) {
-			return IsReadThroughApi ? hx835_Claim.StateOfApi?.Claim : hx835_Claim.GetClaimFromDb();
+			if(!IsReadThroughApi) {
+				return hx835_Claim.GetClaimFromDb();
+			}
+			Claim? claim=hx835_Claim.StateOfApi?.Claim;
+			return claim?.ClaimNum==hx835_Claim.ClaimNum ? claim : null;//else detached or matched with another claim a moment ago, and the ERA is not read again yet
 		}
 
 		///<summary>Find Claim Match: the claims that the API finds for these, which are detached, in their order; 0 for none. Null: it could not be asked, which was said.</summary>

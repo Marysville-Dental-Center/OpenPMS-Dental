@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness{
 			List<OIDInternal> listOIDInternalsOld=listOIDInternals.Select(x => x.Copy()).ToList();
 			ApplyRootToList(listOIDInternals,root,overwriteChildren);
 			if(ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld);
+				EhrSetupSaves.SaveOids(listOIDInternals,listOIDInternalsOld,GetAll);
 				return;
 			}
 			for(int i=0;i<listOIDInternals.Count;i++) {

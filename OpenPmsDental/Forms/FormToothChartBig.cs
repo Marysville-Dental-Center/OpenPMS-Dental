@@ -12,6 +12,7 @@ namespace OpenPmsDental {
 		private bool _showBySelectedTeeth;
 		public List<ToothInitial> ListToothInitials;
 		private ToothChartRelay _toothChartRelay;
+		private ContextMenuStrip _contextMenuStripView;
 		public List<DataRow> ListDataRowsProcs;
 		public List<Appointment> ListAppointments;
 		public Patient PatientCur;
@@ -38,6 +39,8 @@ namespace OpenPmsDental {
 			ToothChartRelay.ApplyComputerSettings(toothChartWrapper);
 			FillToothChart();
 			//toothChart.Refresh();
+			_contextMenuStripView=new ContextMenuStrip();
+			new UI.ToothChartViewBar(toothChartWrapper,LayoutManager,this,_contextMenuStripView);//VIEW-DRAG: as in the Chart module; a window of its own, with a view of its own
 		}
 
 		private void FormToothChartingBig_ResizeEnd(object sender,EventArgs e) {
@@ -94,6 +97,7 @@ namespace OpenPmsDental {
 		private void FormToothChartingBig_FormClosed(object sender,FormClosedEventArgs e) {
 			//This helps ensure that the tooth chart wrapper is properly disposed of.
 			//This step is necessary so that graphics memory does not fill up.
+			_contextMenuStripView?.Dispose();
 			Dispose();
 		}
 	}

@@ -98,9 +98,10 @@ namespace RegistryTests {
 			//Main Toolbar: deleting an e-mail right after Email Send, beside it: neither needs the other.
 			AssertFollows(listOrder,EnumPermType.EmailSend,EnumPermType.EmailMessageDelete);
 			StringAssert.Contains(toolbar,"node2=SetNode(EnumPermType.EmailMessageDelete);\r\n\t\t\t\tnode.Nodes.Add(node2);".Replace("\r\n",NewLineOf(source)));
-			//Main Menu > eServices: workflow setup right after eServices Setup.
-			AssertFollows(listOrder,EnumPermType.EServicesSetup,EnumPermType.WorkflowSetup);
-			StringAssert.Contains(GetRegion(source,"eServices"),"EnumPermType.WorkflowSetup");
+			//Main Menu > Workflow. That of Open Dental's hosted services is not shown: nothing asks for it.
+			AssertFollows(listOrder,EnumPermType.Zoom,EnumPermType.WorkflowSetup);
+			StringAssert.Contains(GetRegion(source,"Workflow"),"EnumPermType.WorkflowSetup");
+			Assert.IsFalse(listOrder.Contains(EnumPermType.EServicesSetup.ToString()));
 			//Main Menu > Reports: the drill-down right after User Query Admin.
 			AssertFollows(listOrder,EnumPermType.UserQueryAdmin,EnumPermType.AnalyticsDrillDown);
 			StringAssert.Contains(GetRegion(source,"Reports"),"EnumPermType.AnalyticsDrillDown");

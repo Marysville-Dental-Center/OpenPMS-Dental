@@ -65,13 +65,14 @@ namespace OpenPmsDental {
 			sheetPrintingJob.PrintBatch(sheetBatch);
 		}
 
-		///<summary>Performs validation on each Rx before printing.  If one of the given Rx does not pass validation, then the entire batch is aborted, because it is easy for user to fix errors.</summary>
+		///<summary>Performs validation on each Rx before printing.  If one of the given Rx does not pass validation, then the entire batch is aborted, because it is easy for user to fix errors.
+		///False when nothing came out of the printer, too.</summary>
 		public static bool PrintMultiRx(List<RxPat> listRxs) {
 			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob();
 			return sheetPrintingJob.PrintMultiRx(listRxs);
 		}
 
-		///<summary>Performs validation on the given Rx before printing.  Returns false if validation failed.</summary>
+		///<summary>Performs validation on the given Rx before printing.  Returns false if validation failed or nothing came out of the printer.</summary>
 		public static bool PrintRx(Sheet sheet,RxPat rx,bool isRemotePrint=false,long printerNumOverride=0){
 			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob{IsRemotePrintingJob=isRemotePrint,PrinterNumOverride=printerNumOverride};
 			return sheetPrintingJob.PrintRx(sheet,rx);

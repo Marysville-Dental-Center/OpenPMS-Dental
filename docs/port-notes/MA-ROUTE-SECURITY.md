@@ -1,10 +1,12 @@
-# Port note: MA-ROUTE-SECURITY, users, permissions, providers and clinics through the OpenPMS API, switched off
+# Port note: MA-ROUTE-SECURITY, users, permissions, providers and clinics through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-security-practice.md](../specs/api-security-practice.md), with its [operations](../specs/api-security-operations.md), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own.
 Specification: OpenPMS-Dental-API, `fa5e3f7` for the **first half** (users, passwords, user groups, permissions, a dental school's groups, a user's own settings) and `07fadf5` for the **second** (providers, clinics and their
 preferences, old Audit Trail entries, SSH host keys, replication servers, the maintenance checks).
 
-**The program is unchanged:** `ApiArea.Security` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on last of all areas, whole
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Security` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It was switched on last of all areas, whole
 ([the design](../specs/api-security-practice.md#43-nobody-is-locked-out), "The first switch-on").
 
 Routed, a save makes no direct write, tells no other computer and writes no line in the Audit Trail that the API writes. A refusal is shown in the program's words and the window stays open with what was typed.
@@ -98,7 +100,6 @@ A password that must be changed, while the API is away or refuses it: the user i
 | `AdminWithoutPassword` | above | stays |
 | `Hl7Messages` | a provider that a message of another program names, made or renamed by the service that reads the messages | with [HL7's own move](../specs/api-hl7.md) |
 | `LabBridge` | the Glidewell bridge's account of a provider, one column that no save of the API takes | with that bridge's own design |
-| `Wiki` | users' home pages when a page is renamed or archived | with the wiki ([it is removed](../specs/wiki-removal.md)) |
 
 Never changed by anyone: `securitylog`, `dbmlog` and `entrylog`. With the area on, `DatesNoZeros` names the dates of zeros in them and leaves them. `AuditTrailDeleteDuplicateApptCreate` counts and deletes nothing, area on or off.
 

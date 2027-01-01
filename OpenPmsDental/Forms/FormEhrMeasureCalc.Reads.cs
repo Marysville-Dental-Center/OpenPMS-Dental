@@ -1,5 +1,5 @@
 // READS-EHR, part 7 (docs/port-notes/READS-EHR.md): the OpenPMS API has no operation for the calculation of the measures. Where the window reads through the API it opens, says so in the place of the calculation's
-// progress, and asks nothing: no work table is made. Off in this build, where the database answers.
+// progress, and asks nothing: no work table is made. With the area off, the database answers.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using OpenPmsDentalBusiness;

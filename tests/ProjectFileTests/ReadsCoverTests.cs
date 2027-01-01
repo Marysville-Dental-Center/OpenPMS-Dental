@@ -17,8 +17,9 @@ namespace ProjectFileTests {
 		///<summary>File, conditions before the state is passed on, and why the cover goes all the same. Before a line is added or changed: open the window through the stand-in of the OpenPMS API, and see that
 		///nothing covers it once the answer is there.</summary>
 		private static readonly (string file,string conditions,string why)[] _arrayKnown={
-			("ApiDialog.cs","IsFilled || _isFilling",BY_ITSELF),
-			("CoveredWindowReads.cs","IsFilled",BY_ITSELF),
+			("ApiDialog.cs","IsFilled || _isFilling || _isFillFailed",BY_ITSELF),
+			("CoveredWindowReads.cs","IsFilled || _isFillFailed",BY_ITSELF),
+			("CtrlCrm.xaml.cs","_crmUi==null || _crmUi.IsPreview || !IsNothingRead; IsVisible","the first list that is read tells the state itself (ListIsRead); it is asked for as soon as the module is on the screen"),
 			("FormAdjust.Reads.cs","!_isAskedFor","only the same method sets it back, after it has passed the state on"),
 			("FormApptEdit.Reads.cs","_isFilled || _isFilling",BY_ITSELF),
 			("FormClaimEdit.Reads.cs","_isFilled",BY_FOLLOWER),
@@ -67,6 +68,24 @@ namespace ProjectFileTests {
 			Assert.IsTrue(count>=20,"Methods that pass the state on: "+count);
 			Assert.AreEqual(string.Join("\n",_arrayKnown.Select(x => x.file+": "+x.conditions).OrderBy(x => x,StringComparer.Ordinal)),string.Join("\n",listFound.OrderBy(x => x,StringComparer.Ordinal)),
 				"A condition decides whether what covers a window is told the state. The drawing comes before the state: is the condition still right after it? See the list in this file.");
+		}
+
+		///<summary>HALF-FILLED: a window that is filled when its answer has come can need another one for it. Filled half-way, it closes and stores nothing (OpeningWindow.Fill).</summary>
+		[TestMethod]
+		public void EachWindowThatIsFilledLater_ClosesWhenTheFillingGetsNoAnswer() {
+			string[] arrayOwnWay={ "FormEtrans835Edit.Reads.cs","CtrlCrm.xaml.cs" };//covered again, and the next answer begins anew
+			Dictionary<string,string> dictTexts=ReadSources().GroupBy(x => x.name).ToDictionary(x => x.Key,x => string.Join("\n",x.Select(y => y.text)));
+			string[] arrayFiles=_arrayKnown.Select(x => x.file).Except(arrayOwnWay).Concat(new[] { "ApiWindowRead.cs","FormPatientEdit.Reads.cs","FormTaskEdit.Reads.cs" }).ToArray();
+			Assert.AreEqual("",string.Join(", ",arrayFiles.Where(x => !dictTexts[x].Contains("OpeningWindow.Fill(",StringComparison.Ordinal))));
+			//These delete what is stored already when a new one is closed with Cancel. Closed by itself, a claim, a payment or a patient would be gone without a word of the user.
+			string[] arrayDeleting={ "FormClaimEdit.Reads.cs","FormClaimPayBatch.Reads.cs","FormPatientEdit.Reads.cs" };
+			Assert.AreEqual("",string.Join(", ",arrayDeleting.Where(x => !Regex.IsMatch(dictTexts[x],@"if\((IsFromClaim && )?IsNew\) \{\s*fill\(\);\s*\}\s*else \{\s*OpeningWindow\.Fill\("))));
+		}
+
+		///<summary>A window that closes itself later can be gone by then, taken away by the log-off: BeginInvoke throws without its handle. OpeningWindow.CloseLater looks first.</summary>
+		[TestMethod]
+		public void NoWindowClosesItselfLater_WithoutLookingWhetherItIsThere() {
+			Assert.AreEqual("OpeningWindow.cs",string.Join(", ",ReadSources().SelectMany(x => Regex.Matches(x.text,@"\bBeginInvoke\((?:new Action\(|\((?:System\.)?Action\))?(?:\w+\.)?Close\b").Select(y => x.name))));
 		}
 
 		///<summary>Leave tells no state: who leaves a question while it loads takes the notice away too.</summary>

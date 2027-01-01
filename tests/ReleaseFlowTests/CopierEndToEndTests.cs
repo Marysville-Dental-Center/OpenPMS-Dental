@@ -3,7 +3,8 @@
 // folder ending in a backslash, quoted by .NET as for ShellExecute) and the line of releases 0.1 to 0.3.1, and copies a verified release into
 // a synthetic program folder. It stops a process that runs from that folder and leaves one of the same name in another folder running (F3).
 // The copier runs on a desktop of its own (never the person's screen), as the invoker (__COMPAT_LAYER=RunAsInvoker, so no consent prompt),
-// with its temp folder inside the test's folder. Every folder is under the temp folder; no database; nothing is clicked.
+// with its temp folder inside the test's folder; the copy that it checks is in Windows' own SystemTemp, which takes an administrator. Every other folder is under the temp folder; no database;
+// nothing is clicked.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections;
@@ -13,6 +14,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -37,7 +39,42 @@ namespace ReleaseFlowTests {
 			RunScenario(isLegacyLine:true);
 		}
 
-		private static void RunScenario(bool isLegacyLine) {
+		///<summary>The copy that is checked and then installed lies where only an administrator can change it (docs/specs/update-through-api.md, section 5). Without an administrator the copier says so
+		///and copies nothing. The program always starts it as one.</summary>
+		[TestMethod]
+		public void RealCopier_WithoutAnAdministrator_CopiesNothing() {
+			if(IsAdministrator()) {
+				Assert.Inconclusive("This test run has the rights of an administrator: the two tests above say what happens then.");
+			}
+			RunScenario(isLegacyLine:false,isAdministrator:false);
+		}
+
+		///<summary>What these tests start ends with the test process also when that is stopped from outside, where no finally runs.</summary>
+		[TestMethod]
+		public void WhatIsStarted_IsInTheJobThatEndsWithThisProcess() {
+			string folder=TestPaths.NewTempFolder("copier_job");
+			Process process=StartWaiter(folder);
+			try {
+				Assert.IsTrue(EndsWithThisProcess.Has(process.Handle));
+				Assert.IsFalse(EndsWithThisProcess.Has(Process.GetCurrentProcess().Handle),"The test process itself is not in it.");
+			}
+			finally {
+				StopQuietly(process);
+			}
+		}
+
+		private static bool IsAdministrator() {
+			using WindowsIdentity windowsIdentity=WindowsIdentity.GetCurrent();
+			return new WindowsPrincipal(windowsIdentity).IsInRole(WindowsBuiltInRole.Administrator);
+		}
+
+		private static void RunScenario(bool isLegacyLine,bool isAdministrator=true) {
+			if(isAdministrator && !IsAdministrator()) {
+				Assert.Inconclusive("The copier needs the rights of an administrator to install a release. Run this test in an elevated window.");
+			}
+			if(isAdministrator && SignedReleasesOnly.ReadTrustedKey()!=null) {
+				Assert.Inconclusive("This computer trusts a release key, so the copier doesn't install this test's release, which nobody signed.");
+			}
 			string configuration=Path.GetFileName(Path.GetDirectoryName(typeof(CopierEndToEndTests).Assembly.Location));
 			string folderCopierBuild=Path.Combine(TestPaths.RepoRoot,"UpdateFileCopier","bin",configuration);
 			string folderProgramBuild=Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","bin",configuration);
@@ -83,7 +120,13 @@ namespace ReleaseFlowTests {
 					arguments=CopierCommandLineTests.GetCommandLineArguments(ForkReleases.GetFileCopierStartInfo(pathCopier,listArguments));
 					Assert.AreEqual(9,CopierCommandLineTests.SplitAsWindows(arguments).Length);
 				}
-				HiddenDesktopRun hiddenDesktopRun=HiddenDesktopRun.Run(pathCopier,arguments,folderCopier,folderTemp,TimeSpan.FromSeconds(90));
+				HiddenDesktopRun hiddenDesktopRun=HiddenDesktopRun.Run(pathCopier,arguments,folderCopier,folderTemp,TimeSpan.FromSeconds(isAdministrator ? 90 : 15));
+				if(!isAdministrator) {
+					StringAssert.Contains(hiddenDesktopRun.WindowTexts,"Nothing was copied.");
+					Assert.AreNotEqual("synthetic program new",File.ReadAllText(Path.Combine(folderInstall,"OpenPmsDental.dll")));
+					Assert.IsFalse(File.Exists(Path.Combine(folderInstall,ReleaseManifest.FILE_NAME)));
+					return;
+				}
 				Assert.IsFalse(hiddenDesktopRun.IsTimedOut,"The copier did not finish. Its windows: "+hiddenDesktopRun.WindowTexts);
 				Assert.AreEqual(0,hiddenDesktopRun.ExitCode,"Its windows: "+hiddenDesktopRun.WindowTexts);
 				Assert.AreEqual("synthetic program new",File.ReadAllText(Path.Combine(folderInstall,"OpenPmsDental.dll")),"The new release's file.");
@@ -129,6 +172,7 @@ namespace ReleaseFlowTests {
 			processStartInfo.CreateNoWindow=true;
 			processStartInfo.RedirectStandardOutput=true;
 			Process process=Process.Start(processStartInfo);
+			EndsWithThisProcess.Add(process.Handle);
 			process.BeginOutputReadLine();
 			return process;
 		}
@@ -155,6 +199,58 @@ namespace ReleaseFlowTests {
 		}
 	}
 
+	///<summary>A process that is added here ends with this test process, however that ends. A run that is stopped from outside gets to no finally, and its copier went on for hours. A job object whose only handle
+	///this process holds until its end: Windows closes it then, and ends what is in it (KILL_ON_JOB_CLOSE).</summary>
+	internal static class EndsWithThisProcess {
+		private const int JOB_OBJECT_EXTENDED_LIMIT_INFORMATION=9;
+		private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE=0x00002000;
+		private static readonly IntPtr _intPtrJob=Create();
+
+		[StructLayout(LayoutKind.Sequential)]
+		private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
+			public long PerProcessUserTimeLimit,PerJobUserTimeLimit;
+			public uint LimitFlags;
+			public UIntPtr MinimumWorkingSetSize,MaximumWorkingSetSize;
+			public uint ActiveProcessLimit;
+			public UIntPtr Affinity;
+			public uint PriorityClass,SchedulingClass;
+			public ulong ReadOperationCount,WriteOperationCount,OtherOperationCount,ReadTransferCount,WriteTransferCount,OtherTransferCount;
+			public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemoryUsed,PeakJobMemoryUsed;
+		}
+
+		[DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode)]
+		private static extern IntPtr CreateJobObject(IntPtr lpJobAttributes,string lpName);
+		[DllImport("kernel32.dll",SetLastError=true)]
+		private static extern bool SetInformationJobObject(IntPtr hJob,int infoClass,ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION lpInfo,int cbInfoLength);
+		[DllImport("kernel32.dll",SetLastError=true)]
+		private static extern bool AssignProcessToJobObject(IntPtr hJob,IntPtr hProcess);
+		[DllImport("kernel32.dll",SetLastError=true)]
+		private static extern bool IsProcessInJob(IntPtr hProcess,IntPtr hJob,out bool isInJob);
+
+		private static IntPtr Create() {
+			IntPtr intPtrJob=CreateJobObject(IntPtr.Zero,null);
+			if(intPtrJob==IntPtr.Zero) {
+				throw new Win32Exception(Marshal.GetLastWin32Error(),"CreateJobObject");
+			}
+			JOBOBJECT_EXTENDED_LIMIT_INFORMATION info=new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+			info.LimitFlags=JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+			if(!SetInformationJobObject(intPtrJob,JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,ref info,Marshal.SizeOf(typeof(JOBOBJECT_EXTENDED_LIMIT_INFORMATION)))) {
+				throw new Win32Exception(Marshal.GetLastWin32Error(),"SetInformationJobObject");
+			}
+			return intPtrJob;
+		}
+
+		public static void Add(IntPtr hProcess) {
+			if(!AssignProcessToJobObject(_intPtrJob,hProcess)) {
+				throw new Win32Exception(Marshal.GetLastWin32Error(),"AssignProcessToJobObject");
+			}
+		}
+
+		public static bool Has(IntPtr hProcess) {
+			return IsProcessInJob(hProcess,_intPtrJob,out bool isInJob) && isInJob;
+		}
+	}
+
 	///<summary>Runs a program on a new desktop of its own (CreateDesktop, then CreateProcess with lpDesktop), so its windows never reach the
 	///person's screen, with __COMPAT_LAYER=RunAsInvoker (no consent prompt for a requireAdministrator manifest) and TEMP and TMP set to the given
 	///folder. Waits for it to end; on a timeout it reads the texts of the program's windows (WM_GETTEXT) and ends it. Sends no input.</summary>
@@ -165,6 +261,7 @@ namespace ReleaseFlowTests {
 
 		private const uint GENERIC_ALL=0x10000000;
 		private const uint CREATE_UNICODE_ENVIRONMENT=0x00000400;
+		private const uint CREATE_SUSPENDED=0x00000004;
 		private const uint WAIT_TIMEOUT=0x00000102;
 		private const uint WM_GETTEXT=0x000D;
 		private const uint SMTO_ABORTIFHUNG=0x0002;
@@ -209,6 +306,8 @@ namespace ReleaseFlowTests {
 		[DllImport("kernel32.dll",SetLastError=true)]
 		private static extern bool GetExitCodeProcess(IntPtr hProcess,out int lpExitCode);
 		[DllImport("kernel32.dll",SetLastError=true)]
+		private static extern uint ResumeThread(IntPtr hThread);
+		[DllImport("kernel32.dll",SetLastError=true)]
 		private static extern bool TerminateProcess(IntPtr hProcess,uint uExitCode);
 		[DllImport("kernel32.dll",SetLastError=true)]
 		private static extern bool CloseHandle(IntPtr hObject);
@@ -228,12 +327,20 @@ namespace ReleaseFlowTests {
 				startupInfo.cb=Marshal.SizeOf(typeof(STARTUPINFO));
 				startupInfo.lpDesktop=desktopName;
 				StringBuilder stringBuilderCommand=new StringBuilder("\""+pathExe+"\" "+arguments);
-				if(!CreateProcess(pathExe,stringBuilderCommand,IntPtr.Zero,IntPtr.Zero,false,CREATE_UNICODE_ENVIRONMENT,intPtrEnvironment,folderWorking,
+				if(!CreateProcess(pathExe,stringBuilderCommand,IntPtr.Zero,IntPtr.Zero,false,CREATE_UNICODE_ENVIRONMENT|CREATE_SUSPENDED,intPtrEnvironment,folderWorking,
 					ref startupInfo,out PROCESS_INFORMATION processInformation))
 				{
 					throw new Win32Exception(Marshal.GetLastWin32Error(),"CreateProcess "+pathExe);
 				}
 				try {
+					try {
+						EndsWithThisProcess.Add(processInformation.hProcess);
+					}
+					catch(Win32Exception) {
+						TerminateProcess(processInformation.hProcess,1);//it has not begun
+						throw;
+					}
+					ResumeThread(processInformation.hThread);
 					if(WaitForSingleObject(processInformation.hProcess,(uint)timeSpanTimeout.TotalMilliseconds)==WAIT_TIMEOUT) {
 						hiddenDesktopRun.IsTimedOut=true;
 						hiddenDesktopRun.WindowTexts=ReadWindowTexts(intPtrDesktop,(uint)processInformation.dwProcessId);

@@ -77,7 +77,10 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),listNew,listOld);
 			}
 			if(Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
-				Api.Clinical.OrthoSaves.SaveTabs(listNew,listOld);
+				Api.Clinical.OrthoSaves.SaveTabs(listNew,listOld,() => {
+					RefreshCache();
+					return GetDeepCopy();
+				});
 				return true;
 			}
 			return Crud.OrthoChartTabCrud.Sync(listNew,listOld);

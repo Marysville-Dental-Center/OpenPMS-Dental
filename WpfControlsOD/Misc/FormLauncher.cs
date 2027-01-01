@@ -37,38 +37,38 @@ Complex example showing both setting fields and getting results:
 				long patNum=formLauncher.GetField<long>("PatNum");
 
 Example non-modal:
-			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormWiki);
+			FormLauncher formLauncher=new FormLauncher(EnumFormName.FormVideo);
 			formLauncher.Show();
 
 Complex example of non-modal
-			(class level in order to re-use) FormLauncher _formLauncherWiki;
-			if(_formLauncherWiki is null){
-				_formLauncherWiki=new FormLauncher(EnumFormName.FormWiki);//even better: do this in ctor so you don't have to use an "if".
+			(class level in order to re-use) FormLauncher _formLauncherVideo;
+			if(_formLauncherVideo is null){
+				_formLauncherVideo=new FormLauncher(EnumFormName.FormVideo);//even better: do this in ctor so you don't have to use an "if".
 			}
-			if(_formLauncherWiki.IsNullOrDisposed()){
-				_formLauncherWiki.Show();
+			if(_formLauncherVideo.IsNullOrDisposed()){
+				_formLauncherVideo.Show();
 			}
 			else{
-				_formLauncherWiki.RestoreAndFront();
+				_formLauncherVideo.RestoreAndFront();
 			}
 
 Setting fields:
 			//This is usually done before showing the form.
 			//Works for either modal or non-modal.
 			//For non-modal Show(), this can also be done after showing the form.
-			_formLauncherWiki.SetField("MyFieldName",newVal);
+			_formLauncherVideo.SetField("MyFieldName",newVal);
 Getting fields:
 			//Always done after showing the form.
 			//Works for modal and non-modal
-			int intVal=_formLauncherWiki.GetField<int>("MyFieldName");
+			int intVal=_formLauncherVideo.GetField<int>("MyFieldName");
 Calling methods:
 			//This can only be done for non-modal Show().
-			int intResult=_formLauncherWiki.MethodGetObject<int>("TestGetInt","parameter1","parameter2");
-			_formLauncherWiki.MethodGetVoid("DoSomething",25,"etc");
+			int intResult=_formLauncherVideo.MethodGetObject<int>("TestGetInt","parameter1","parameter2");
+			_formLauncherVideo.MethodGetVoid("DoSomething",25,"etc");
 Properties:
 			(not yet implemented until we need it)
 Events:
-			_formLauncherWiki.SetEvent("FormClosed",FormWiki_FormClosed);
+			_formLauncherVideo.SetEvent("FormClosed",FormVideo_FormClosed);
 			//To allow the simple syntax, we have many overloads for SetEvent.
 			//There's no limit, so we can freely add more overloads as needed.
 			//But you will frequently run across events that use types from OD.

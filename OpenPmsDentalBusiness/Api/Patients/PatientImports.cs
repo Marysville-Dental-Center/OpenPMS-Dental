@@ -104,6 +104,40 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return patientFormImported;
 		}
 
+		///<summary>The answer to another request with the key of an earlier one. It does not say that the earlier one is stored: it can be running still, or was cut off.</summary>
+		public const string CodeOtherRequest="idempotency_mismatch";
+
+		///<summary>Of the columns that row changes of rowOld: those that rowNow has as row, and those that it has as rowOld still.</summary>
+		public static (List<string> listAsRow,List<string> listAsRowOld) CompareWithChart(TableBase row,TableBase rowOld,TableBase rowNow) {
+			List<string> listAsRow=new List<string>();
+			List<string> listAsRowOld=new List<string>();
+			foreach(ApiRowField apiRowField in PatientCalls.GetChanged(ApiRowTables.Get(row.GetType()),row,rowOld)) {
+				object? valueNow=ApiRowValues.FromField(apiRowField,rowNow);
+				if(ApiRowValues.AreEqual(apiRowField,valueNow,ApiRowValues.FromField(apiRowField,row))) {
+					listAsRow.Add(apiRowField.Column.Name);
+				}
+				else if(ApiRowValues.AreEqual(apiRowField,valueNow,ApiRowValues.FromField(apiRowField,rowOld))) {
+					listAsRowOld.Add(apiRowField.Column.Name);
+				}
+			}
+			return (listAsRow,listAsRowOld);
+		}
+
+		///<summary>For an import that is tried again after no answer came. row: what the first try asked for, which rowOld was before it. Each changed column that somebody has entered since, as rowNow says, is set back
+		///to rowOld's, so that it is no change any more. Returns their names.</summary>
+		public static List<string> LeaveEnteredSince(TableBase row,TableBase rowOld,TableBase rowNow) {
+			List<string> listEntered=new List<string>();
+			foreach(ApiRowField apiRowField in PatientCalls.GetChanged(ApiRowTables.Get(row.GetType()),row,rowOld)) {
+				object? valueNow=ApiRowValues.FromField(apiRowField,rowNow);
+				if(ApiRowValues.AreEqual(apiRowField,valueNow,ApiRowValues.FromField(apiRowField,rowOld)) || ApiRowValues.AreEqual(apiRowField,valueNow,ApiRowValues.FromField(apiRowField,row))) {
+					continue;
+				}
+				apiRowField.FieldInfo.SetValue(row,apiRowField.FieldInfo.GetValue(rowOld));
+				listEntered.Add(apiRowField.Column.Name);
+			}
+			return listEntered;
+		}
+
 		///<summary>READS-SETUP: the form counts as imported, with its line in the Audit Trail. After everything that the import saves, also when that was nothing. Throws ApiException.</summary>
 		public static void MarkImported(long patNum,PatientFormSource patientFormSource,long formNum) {
 			PatientCalls.IsRouted();//throws when the API cannot be used

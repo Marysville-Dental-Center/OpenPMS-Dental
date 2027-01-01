@@ -56,7 +56,7 @@ namespace OpenPmsDental {
 				FuncIsCovered=() => IsHandleCreated && !NativeMethods.IsWindowEnabled(Handle),
 				ActionSetTriplets=x => checkThree.Checked=x,
 				ActionCreateExam=CreateExamByVoice,
-				ActionSaveSkipped=contrPerio.ActionSaveSkipped,
+				FuncSaveSkipped=contrPerio.FuncSaveSkipped,
 			};
 			_perioVoiceSession=_dictationHost.CreatePerioSession(_voiceChart,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 			_perioVoicePanel=new PerioVoicePanel(panelVoice,new[] { butVoiceUndo,butVoiceBack,butVoiceRepeat,butVoiceNextTooth,butVoicePause },butVoiceFirst,butVoiceSecond,
@@ -472,7 +472,7 @@ namespace OpenPmsDental {
 			}
 			_isCloseWhenRead=false;
 			if(_perioVoiceSession.EndText=="" && _perioVoiceSession.NoticeText=="" && _perioVoiceSession.Marks.Count<=_countMarksAtClose) {
-				BeginInvoke(new Action(Close));//after the session is done with its end
+				OpeningWindow.CloseLater(this);//after the session is done with its end
 				return;
 			}
 			if(_perioVoiceSession.EndText=="") {

@@ -237,13 +237,13 @@ namespace OpenPmsApi.Tests {
 					if(isEdit) {
 						using FormRxDefEdit formRxDefEdit=new FormRxDefEdit(RxDefs.GetOne(num));
 						WindowRig.Call(formRxDefEdit,"FillAlerts");
-						object listBox=WindowRig.Get<object>(formRxDefEdit,"listAlerts");
-						return listBox.GetType().GetProperty("Items")!.GetValue(listBox) is object items ? items.GetType().GetProperty("Count")!.GetValue(items)!.ToString()! : "";
+						OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(formRxDefEdit,"listAlerts");
+						return string.Join("|",Enumerable.Range(0,listBox.Items.Count).Select(x => listBox.Items.GetTextShowingAt(x)));//the place in the list says which alert a double-click opens
 					}
 					RxAlertL.DisplayAlerts(num,num);//the message is closed by the rig: not "Yes"
 					return "";
 				},typeof(AllergyDef));
-				AssertOnce(arrayAnswers.Take(isEdit ? 4 : 2).ToArray(),isEdit ? "1" : "",isEdit ? "2" : "","AllergyDef 1");
+				AssertOnce(arrayAnswers.Take(isEdit ? 4 : 2).ToArray(),isEdit ? "Sample dust" : "",isEdit ? "Sample dust|Sample latex|(allergy deleted)" : "","AllergyDef 1");
 				if(!isEdit) {//the names come with the alerts
 					Assert.AreEqual("AllergyDef 0,AllergyDef 0",string.Join(",",arrayAnswers.Skip(2).Select(x => x.counts.Single())));
 				}
@@ -262,6 +262,22 @@ namespace OpenPmsApi.Tests {
 					StringAssert.Contains(message,name);
 				}
 			}
+		}
+
+		///<summary>The alert of an allergy that is gone opens, and says so. One of each kind has a name in the list, also one that is about nothing any more, as the maintenance leaves it.</summary>
+		[TestMethod]
+		public void PrescriptionAlert_OfAnAllergyThatIsGone_Opens() {
+			List<string> listMessages=WindowRig.Run(() => {
+				RxDef rxDef=RxDefs.GetOne(PATIENT_MANY);
+				RxAlert rxAlert=RxAlerts.Refresh(PATIENT_MANY).Single(x => x.AllergyDefNum==999);
+				using FormRxAlertEdit formRxAlertEdit=new FormRxAlertEdit(rxAlert,rxDef,new OpenPmsDentalBusiness.Api.SetupLists.RxDefEdit(rxDef));
+				WindowRig.Call(formRxAlertEdit,"FormRxAlertEdit_Load");
+				Assert.AreEqual("(allergy deleted)",WindowRig.Get<System.Windows.Forms.TextBox>(formRxAlertEdit,"textName").Text);
+				foreach((RxAlert alert,string name) in new[] { (new RxAlert(),"(nothing chosen)"),(new RxAlert { DiseaseDefNum=999 },"(problem deleted)"),(new RxAlert { MedicationNum=999 },"(medication deleted)") }) {
+					Assert.AreEqual(name,FormRxDefEdit.GetAlertName(alert,new List<AllergyDef>()));
+				}
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
 		[TestMethod]

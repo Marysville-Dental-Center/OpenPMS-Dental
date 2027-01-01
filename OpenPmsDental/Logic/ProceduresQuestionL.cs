@@ -20,6 +20,9 @@ namespace OpenPmsDental {
 				if(apiQuestion.Code==ProcedureCalls.CodeNoteMerge) {
 					return null;//the window shows Procedure Note Merge itself
 				}
+				if(apiQuestion.Code==OpenPmsDentalBusiness.Api.Ledger.EnteredAgain.CodeEnteredAgain) {
+					return ClaimsApiQuestionL.AskLabels(apiQuestion);//as Payment asks it
+				}
 				if(apiQuestion.Code!=ProcedureCalls.CodeAutoCode || apiQuestion.CodeNum==0) {
 					return MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.YesNo)==DialogResult.Yes ? ProcedureCalls.Yes : ProcedureCalls.No;
 				}
@@ -73,7 +76,7 @@ namespace OpenPmsDental {
 		///<summary>Shows a refusal; nothing for a save the user stopped.</summary>
 		public static void ShowRefusal(IWin32Window? owner,ApiException apiException) {
 			string text=ProcedureCalls.GetUserText(apiException);
-			if(text!="") {
+			if(text!="" && !LogOffL.IsToldLater(text)) {
 				MessageBox.Show(owner,text);
 			}
 		}

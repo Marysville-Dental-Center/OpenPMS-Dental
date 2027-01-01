@@ -1,7 +1,9 @@
 # READS-CHART: the Chart and the windows opened from it, read through the API
 
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
 What the Chart module, Edit Procedure, Group Note and Perio show today, and what one answer of the service must carry for each of them, for the package of the clinical screens (RD-5) of [reading through the OpenPMS API](../specs/api-reads.md#154-the-measure).
-It is switched off, as all reading through the API is.
+It came with version 1.0, as all reading through the API.
 
 ## The build
 

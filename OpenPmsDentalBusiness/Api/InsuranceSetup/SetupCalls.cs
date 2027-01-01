@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -14,15 +15,125 @@ using DbClearinghouse=OpenPmsDentalBusiness.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	public static class DiscountPlanCalls {
+		private const string LAN="FormDiscountPlanSubEdit";
+
 		///<summary>The patient's discount plan, new or changed, with the discounts of their planned procedures and the kind of their treatment plans. planNote: the
-		///plan's own note, null when it was not changed. The key is put into the row.</summary>
-		public static void SaveSub(DiscountPlanSub discountPlanSub,string? planNote) {
+		///plan's own note, null when it was not changed. The key is put into the row. discountPlanSubRead: as the window read it, null for a new one; planNoteRead: the note of the plan that it shows. The API takes
+		///no version for this save, so the stored one is read just before it (MergeSub): a moment stays between the two.</summary>
+		public static void SaveSub(DiscountPlanSub discountPlanSub,string? planNote,DiscountPlanSub? discountPlanSubRead=null,string? planNoteRead=null) {
 			DiscountPlanSub discountPlanSubSaved=InsuranceCalls.FromJson<DiscountPlanSub>(InsuranceCalls.Save<JsonObject>(discountPlanSub,ApiOperations.SaveDiscountPlanSub,
-				new SaveDiscountPlanSubRequest { PatNum=discountPlanSub.PatNum,DiscountPlanNum=discountPlanSub.DiscountPlanNum,DateEffective=InsuranceCalls.ToDay(
-					discountPlanSub.DateEffective),DateTerm=InsuranceCalls.ToDay(discountPlanSub.DateTerm),SubNote=discountPlanSub.SubNote??"",PlanNote=planNote },""),
+				ToRequest(discountPlanSub,planNote),"",funcToSend:(body,unanswered) => {
+					if(discountPlanSubRead==null) {
+						CheckNoneYet(discountPlanSub.PatNum,ToRequest(unanswered?.sent));
+						return body;
+					}
+					return MergeSub(discountPlanSub,planNote,discountPlanSubRead,planNoteRead,body,ToRequest(unanswered?.given),ToRequest(unanswered?.sent));
+				}),
 				ApiOperations.SaveDiscountPlanSub);
 			discountPlanSub.DiscountSubNum=discountPlanSubSaved.DiscountSubNum;
+			//As it is stored now, with what stayed somebody else's: the Family module shows this row.
+			discountPlanSub.DiscountPlanNum=discountPlanSubSaved.DiscountPlanNum;
+			discountPlanSub.DateEffective=discountPlanSubSaved.DateEffective;
+			discountPlanSub.DateTerm=discountPlanSubSaved.DateTerm;
+			discountPlanSub.SubNote=discountPlanSubSaved.SubNote;
 			discountPlanSub.IsNew=false;
+		}
+
+		private static SaveDiscountPlanSubRequest ToRequest(DiscountPlanSub discountPlanSub,string? planNote) {
+			return new SaveDiscountPlanSubRequest { PatNum=discountPlanSub.PatNum,DiscountPlanNum=discountPlanSub.DiscountPlanNum,DateEffective=InsuranceCalls.ToDay(
+				discountPlanSub.DateEffective),DateTerm=InsuranceCalls.ToDay(discountPlanSub.DateTerm),SubNote=discountPlanSub.SubNote??"",PlanNote=planNote };
+		}
+
+		private static SaveDiscountPlanSubRequest? ToRequest(JsonObject? body) {
+			return body?.Deserialize<SaveDiscountPlanSubRequest>(ApiJson.Options);
+		}
+
+		///<summary>Before a new one: the API changes the one that the patient has, so the plan that somebody else gave them meanwhile would be written over. requestUnanswered: what this window sent before without an
+		///answer: when it is stored, it is this window's own.</summary>
+		private static void CheckNoneYet(long patNum,SaveDiscountPlanSubRequest? requestUnanswered) {
+			string ToAllText(SaveDiscountPlanSubRequest request) => InsuranceCalls.ToText(request.DiscountPlanNum)+" "+ToTextOfDates(request)+" "+ToTextOfNote(request.SubNote);
+			if(ApiRows.List(new DiscountPlanSubFilter { PatNum=patNum }).All(x => requestUnanswered!=null && ToAllText(ToRequest(x,null))==ToAllText(requestUnanswered))) {
+				return;
+			}
+			throw ApiPreconditionFailedException.WithMessage(ApiOperations.SaveDiscountPlanSub.OperationId,"changed_elsewhere","",
+				Lans.g(LAN,"Somebody else gave this patient a discount plan while this window was open, so nothing was saved. Close the window to see it."));
+		}
+
+		///<summary>What is sent: the plan, its dates and the patient's note each by itself, the two dates as one. What only somebody else changed since the window read it goes as it is stored now. Throws
+		///ApiPreconditionFailedException, with nothing sent, when both changed the same to different values, or when it is gone. requestSent: what this window sent before without an answer, and requestGiven what it had
+		///then: what is stored as it was sent is this window's own only when it was changed here, else it was taken over from somebody else.</summary>
+		private static JsonObject MergeSub(DiscountPlanSub discountPlanSub,string? planNote,DiscountPlanSub discountPlanSubRead,string? planNoteRead,JsonObject body,
+			SaveDiscountPlanSubRequest? requestGiven,SaveDiscountPlanSubRequest? requestSent)
+		{
+			ApiOperation apiOperation=ApiOperations.SaveDiscountPlanSub;
+			const string WHAT="discount plan";
+			DiscountPlanSubWhole discountPlanSubWhole;
+			try {
+				discountPlanSubWhole=DiscountPlanSubReads.Get(discountPlanSubRead.DiscountSubNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				throw ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,"changed_elsewhere",ex.RequestId,
+					Lans.g(LAN,"Somebody else took this patient off the discount plan while this window was open, so nothing was saved. Close the window."));
+			}
+			DiscountPlanSub discountPlanSubStored=discountPlanSubWhole.DiscountPlanSub;
+			SaveDiscountPlanSubRequest requestStored=ToRequest(discountPlanSubStored,null);
+			SaveDiscountPlanSubRequest requestRead=ToRequest(discountPlanSubRead,null);
+			SaveDiscountPlanSubRequest requestMine=ToRequest(discountPlanSub,planNote);
+			List<string> listChanged=new List<string>();
+			string textPlanNow=Lans.g(LAN,"Discount Plan")+(discountPlanSubWhole.DiscountPlan==null ? "" : ": "+string.Format(Lans.g(LAN,"{0} now"),discountPlanSubWhole.DiscountPlan.Description));
+			//True when it goes as it is stored now.
+			bool IsTheirs(Func<SaveDiscountPlanSubRequest,string> funcGet,string textChanged) {
+				string stored=funcGet(requestStored);
+				bool isSentFromHere=requestGiven!=null && requestSent!=null && stored==funcGet(requestSent) && funcGet(requestGiven)!=funcGet(requestRead);
+				if(stored==funcGet(requestRead) || stored==funcGet(requestMine) || isSentFromHere) {
+					return false;
+				}
+				if(funcGet(requestMine)==funcGet(requestRead)) {
+					return true;
+				}
+				listChanged.Add(textChanged);
+				return false;
+			}
+			bool isPlanTheirs=IsTheirs(x => InsuranceCalls.ToText(x.DiscountPlanNum),textPlanNow);
+			bool areDatesTheirs=IsTheirs(ToTextOfDates,Lans.g(LAN,"Effective Dates")+": "+string.Format(Lans.g(LAN,"{0} now, {1} in this window"),ToTextOfDates(requestStored),ToTextOfDates(requestMine)));
+			bool isNoteTheirs=IsTheirs(x => ToTextOfNote(x.SubNote),Lans.g(LAN,"Subscriber Note"));
+			if(planNote!=null && isPlanTheirs) {//the note was typed for the plan that the window shows
+				listChanged.Add(textPlanNow);
+			}
+			else if(planNote!=null) {
+				string noteStored=ToTextOfNote((discountPlanSubStored.DiscountPlanNum==discountPlanSub.DiscountPlanNum ? discountPlanSubWhole.DiscountPlan : ApiRows.Get<DiscountPlan>(discountPlanSub.DiscountPlanNum))?.PlanNote);
+				bool isNoteAsKnown=noteStored==ToTextOfNote(planNoteRead) || noteStored==ToTextOfNote(planNote) || (requestSent?.PlanNote!=null && noteStored==ToTextOfNote(requestSent.PlanNote));
+				if(!isNoteAsKnown) {
+					listChanged.Add(Lans.g(LAN,"Plan Note"));
+				}
+			}
+			if(listChanged.Count>0) {
+				throw SetupListCalls.MakeChangedElsewhere(apiOperation,WHAT,listChanged);
+			}
+			if(!isPlanTheirs && !areDatesTheirs && !isNoteTheirs) {
+				return body;
+			}
+			if(isPlanTheirs) {
+				requestMine.DiscountPlanNum=requestStored.DiscountPlanNum;
+			}
+			if(areDatesTheirs) {
+				requestMine.DateEffective=requestStored.DateEffective;
+				requestMine.DateTerm=requestStored.DateTerm;
+			}
+			if(isNoteTheirs) {
+				requestMine.SubNote=requestStored.SubNote;
+			}
+			return InsuranceCalls.ToBody(requestMine);
+		}
+
+		///<summary>As the window has them: from, and to when there is an end.</summary>
+		private static string ToTextOfDates(SaveDiscountPlanSubRequest request) {
+			string ToShown(DateOnly? date) => date==null ? Lans.g(LAN,"none") : date.Value.ToString("d",CultureInfo.CurrentCulture);
+			return ToShown(request.DateEffective)+" - "+ToShown(request.DateTerm);
+		}
+
+		private static string ToTextOfNote(string? note) {
+			return (note??"").Replace("\r\n","\n").TrimEnd();
 		}
 
 		///<summary>Takes the patient off the plan. isNoteKept: the subscriber's note, when there is one, becomes a commlog; subNote: the note as it is typed in the window,
@@ -397,15 +508,39 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	}
 
 	public static class InsuranceListCalls {
-		///<summary>Saves the blue book's settings and its rules in their order. Returns the number of plans that got an out of network schedule.</summary>
-		public static long SaveBlueBook(object saved,BlueBookSettings blueBookSettings,IEnumerable<InsBlueBookRule> enumerableRules) {
-			return InsuranceCalls.Save<InsBlueBookSaved>(saved,ApiOperations.SaveInsBlueBookRules,new SaveInsBlueBookRulesRequest {
-				Rules=enumerableRules.Select(x => new SaveInsBlueBookRulesRequestRulesItem { InsBlueBookRuleNum=x.InsBlueBookRuleNum,LimitType=x.LimitType.ToString(),
-					LimitValue=x.LimitValue }).ToList(),
-				AllowedFeeSchedsAutomate=blueBookSettings.AllowedFeeSchedsAutomate.ToString(),InsBlueBookUcrFeePercent=blueBookSettings.UcrFeePercent,
-				InsBlueBookUsePlanNumOverride=blueBookSettings.IsPlanNumUsed,InsBlueBookAllowedFeeMethod=blueBookSettings.AllowedFeeMethod,
-				InsBlueBookAnonShareEnable=blueBookSettings.AnonShareEnable.ToString(),GenerateAllowedFeeScheds=blueBookSettings.IsGenerating },"",
-				timeout:InsuranceCalls.TimeoutMany).PlanCount??0;
+		///<summary>The blue book's settings and its rules in their order, as they are saved. A window keeps this of what it showed.</summary>
+		public static JsonObject ToBody(BlueBookSettings blueBookSettings,IEnumerable<InsBlueBookRule> enumerableRules) {
+			return new JsonObject {
+				[nameof(SaveInsBlueBookRulesRequest.Rules)]=new JsonArray(enumerableRules.Select(x => (JsonNode?)new JsonObject {
+					[nameof(InsBlueBookRule.InsBlueBookRuleNum)]=x.InsBlueBookRuleNum,[nameof(InsBlueBookRule.LimitType)]=x.LimitType.ToString(),[nameof(InsBlueBookRule.LimitValue)]=x.LimitValue }).ToArray()),
+				[nameof(SaveInsBlueBookRulesRequest.AllowedFeeSchedsAutomate)]=blueBookSettings.AllowedFeeSchedsAutomate.ToString(),
+				[nameof(SaveInsBlueBookRulesRequest.InsBlueBookUcrFeePercent)]=blueBookSettings.UcrFeePercent,
+				[nameof(SaveInsBlueBookRulesRequest.InsBlueBookUsePlanNumOverride)]=blueBookSettings.IsPlanNumUsed,
+				[nameof(SaveInsBlueBookRulesRequest.InsBlueBookAllowedFeeMethod)]=blueBookSettings.AllowedFeeMethod,
+				[nameof(SaveInsBlueBookRulesRequest.InsBlueBookAnonShareEnable)]=blueBookSettings.AnonShareEnable.ToString(),
+				[nameof(SaveInsBlueBookRulesRequest.GenerateAllowedFeeScheds)]=blueBookSettings.IsGenerating };
+		}
+
+		///<summary>As the preferences in memory have them.</summary>
+		public static BlueBookSettings GetBlueBookSettings() {
+			return new BlueBookSettings { AllowedFeeSchedsAutomate=(AllowedFeeSchedsAutomate)PrefC.GetInt(PrefName.AllowedFeeSchedsAutomate),UcrFeePercent=PrefC.GetInt(PrefName.InsBlueBookUcrFeePercent),
+				IsPlanNumUsed=PrefC.GetBool(PrefName.InsBlueBookUsePlanNumOverride),AllowedFeeMethod=PrefC.GetInt(PrefName.InsBlueBookAllowedFeeMethod),
+				AnonShareEnable=PrefC.GetEnum<InsBlueBookAnonShareEnable>(PrefName.InsBlueBookAnonShareEnable) };
+		}
+
+		///<summary>What is stored now, read again.</summary>
+		public static JsonObject ReadBlueBook() {
+			Prefs.RefreshCache();
+			return ToBody(GetBlueBookSettings(),InsBlueBookRules.GetAll().OrderBy(x => x.ItemOrder));
+		}
+
+		///<summary>Saves the blue book's settings and its rules in their order. bodyShown: the same as the window opened it (ToBody); what somebody else changed beside it stays. funcReadStored: ReadBlueBook.
+		///Returns the number of plans that got an out of network schedule.</summary>
+		public static long SaveBlueBook(object saved,BlueBookSettings blueBookSettings,IEnumerable<InsBlueBookRule> enumerableRules,JsonObject bodyShown,Func<JsonObject> funcReadStored) {
+			long countPlans=0;
+			ChangedWhole.Save(ApiOperations.SaveInsBlueBookRules,"blue book",ToBody(blueBookSettings,enumerableRules),bodyShown,funcReadStored,
+				x => countPlans=InsuranceCalls.Save<InsBlueBookSaved>(saved,ApiOperations.SaveInsBlueBookRules,x,"",timeout:InsuranceCalls.TimeoutMany).PlanCount??0);
+			return countPlans;
 		}
 
 		///<summary>Two categories trade their places; a category's place is its index in the list.</summary>

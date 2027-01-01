@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace WindowChecksTests.InProc {
 	public static partial class InProcChecks {
@@ -333,7 +334,9 @@ namespace WindowChecksTests.InProc {
 					Cache.Refresh(InvalidType.Employees);
 				});
 			}
-			checkResult.Expect(Count("SELECT COUNT(*) FROM employee")==0 && Count("SELECT COUNT(*) FROM payperiod")==0,"Undo: the employee and the pay period are gone");
+			//These two by their numbers: the sample dump (SampleDumpTool) has employees of its own.
+			checkResult.Expect(Count("SELECT COUNT(*) FROM employee WHERE EmployeeNum="+POut.Long(employee.EmployeeNum))==0
+				&& Count("SELECT COUNT(*) FROM payperiod WHERE PayPeriodNum="+POut.Long(payPeriod.PayPeriodNum))==0,"Undo: the employee and the pay period are gone");
 		}
 
 		public static void CheckC9(Ui ui,CheckResult checkResult) {
@@ -380,14 +383,14 @@ namespace WindowChecksTests.InProc {
 		}
 
 		public static void CheckC12(Ui ui,CheckResult checkResult) {
-			Ui.Opened opened=OpenMenu(ui,"Setup","Sheets");
+			Ui.Opened opened=OpenMenu(ui,"Setup","Forms and Notes","Sheets");
 			if(InspectWindow(ui,checkResult,opened,"FormSheetDefs",null,close:false)) {
 				int countInternal=ui.Invoke(() => GridRows(FindControl(ui,opened.Hwnd,"grid1",true)).Count);
 				checkResult.Expect(countInternal>10,"The internal sheets are listed ("+countInternal+")");
 				checkResult.AddShot(ui.Shot(opened.Hwnd,"C12-sheets.png"),"Sheets");
 				checkResult.Expect(ui.Close(opened.Hwnd),"Sheets closes");
 			}
-			Ui.Opened openedEForms=OpenMenu(ui,"Setup","eForms");
+			Ui.Opened openedEForms=OpenMenu(ui,"Setup","Forms and Notes","eForms");
 			if(!InspectWindow(ui,checkResult,openedEForms,"FrmEFormDefs",null,close:false)) {
 				return;
 			}
@@ -411,8 +414,9 @@ namespace WindowChecksTests.InProc {
 
 		public static void CheckC13(Ui ui,CheckResult checkResult) {
 			//On the test database no payment program link is enabled, so the window refuses with a message first; that is recorded, then PayConnect
-			//is enabled in the copy (the flag only, by the business layer) so the window and its grid can be checked, and disabled again. Opening the
-			//window charges nothing; Send is never pressed.
+			//is enabled in the copy (the flag only, by the business layer), and disabled again. The window shows the list of the OpenPMS API, which runs
+			//the recurring charges: on a computer without an API address, as here, it says so and closes. With an address the window and its grid are
+			//checked. Opening the window charges nothing; Send is never pressed.
 			Ui.Opened openedMessage=ui.Open("Tools > CC Recurring Charges (no payment link enabled)",() => GetMenuItem("Tools","CC Recurring Charges").PerformClick(),
 				allowMessage:true);
 			if(openedMessage.IsOpen && Native.IsDialogClass(openedMessage.Hwnd)) {
@@ -428,7 +432,17 @@ namespace WindowChecksTests.InProc {
 			Program program=Programs.GetCur(ProgramName.PayConnect);
 			SetProgramEnabled(ui,program,true);
 			try {
-				Ui.Opened opened=OpenMenu(ui,"Tools","CC Recurring Charges");
+				Ui.Opened opened=ui.Open("Tools > CC Recurring Charges (PayConnect enabled)",() => GetMenuItem("Tools","CC Recurring Charges").PerformClick(),
+					allowMessage:true);
+				if(opened.IsOpen && Native.IsDialogClass(opened.Hwnd)) {
+					string text=Native.GetDialogMessage(opened.Hwnd);
+					checkResult.Expect(text.Contains("The OpenPMS API cannot be used from this computer"),
+						"Without the OpenPMS API the program says that recurring charges cannot be run from this computer",text);
+					ui.Close(opened.Hwnd);
+					opened.Posted.Wait();
+					ui.CloseStrayWindows(checkResult);
+					return;
+				}
 				if(!InspectWindow(ui,checkResult,opened,"FormCreditRecurringCharges",null,close:false)) {
 					return;
 				}

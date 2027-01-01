@@ -47,20 +47,20 @@ namespace BSHELLTests {
 				controlCrm.ActionRecheck=() => countRecheck++;
 				controlCrm.SetInboxCount("3");
 				controlCrm.ShowBanner("The CRM is behind.",isSyncProblem:true);
-				controlCrm.ShowUnavailable("The OpenPMS API is not answering.");
+				controlCrm.ShowLoadState(ScreenLoadState.Failed,"The OpenPMS API is not answering.");
 				controlCrm.SetWriteEnabled();
-				controlCrm.RefreshInboxFromTimer();
+				controlCrm.RefreshFromTimer();
 				Assert.IsFalse(controlCrm.IsInboxShown);
 				Assert.IsNull(controlCrm.CtrlCrmIfBuilt,"Nothing set builds it.");
 				CtrlCrm ctrlCrm=controlCrm.EnsureBuilt();
 				Assert.AreSame(ctrlCrm,controlCrm.CtrlCrmIfBuilt);
 				Assert.AreSame(ctrlCrm,controlCrm.EnsureBuilt(),"Built once.");
 				Assert.AreEqual(1,controlCrm.Controls.Count);
-				Assert.IsTrue(ctrlCrm.IsUnavailableShown,"The empty state set before it was built.");
+				Assert.AreEqual(ScreenLoadNoticeKind.Failed,ctrlCrm.NoticeKind,"What was said before it was built.");
 				ctrlCrm.ActionRecheck();
 				Assert.AreEqual(1,countRecheck,"Refresh's action set before it was built.");
-				controlCrm.ShowUnavailable("");
-				Assert.IsFalse(ctrlCrm.IsUnavailableShown,"Once built, the calls go to it.");
+				controlCrm.ShowLoadState(ScreenLoadState.Shown);
+				Assert.AreEqual(ScreenLoadNoticeKind.None,ctrlCrm.NoticeKind,"Once built, the calls go to it.");
 			});
 		}
 		#endregion CRM module

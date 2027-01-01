@@ -111,6 +111,7 @@
 			this.butClearSelectedMovements = new OpenPmsDental.UI.Button();
 			this.butClearAllMovements = new OpenPmsDental.UI.Button();
 			this.label16 = new System.Windows.Forms.Label();
+			this.labelMovementsOrView = new System.Windows.Forms.Label();
 			this.groupBox4 = new OpenPmsDental.UI.GroupBox();
 			this.butTipBplus = new OpenPmsDental.UI.Button();
 			this.butTipBminus = new OpenPmsDental.UI.Button();
@@ -1042,6 +1043,7 @@
 			// 
 			this.tabMovements.Controls.Add(this.groupBox9);
 			this.tabMovements.Controls.Add(this.label16);
+			this.tabMovements.Controls.Add(this.labelMovementsOrView);
 			this.tabMovements.Controls.Add(this.groupBox4);
 			this.tabMovements.Controls.Add(this.groupBox3);
 			this.tabMovements.Controls.Add(this.butApplyMovements);
@@ -1078,6 +1080,14 @@
 			this.butClearAllMovements.TabIndex = 32;
 			this.butClearAllMovements.Text = "All Teeth";
 			this.butClearAllMovements.Click += new System.EventHandler(this.butClearAllMovements_Click);
+			// 
+			// labelMovementsOrView
+			// 
+			this.labelMovementsOrView.Location = new System.Drawing.Point(252, 125);
+			this.labelMovementsOrView.Name = "labelMovementsOrView";
+			this.labelMovementsOrView.Size = new System.Drawing.Size(265, 36);
+			this.labelMovementsOrView.TabIndex = 35;
+			this.labelMovementsOrView.Text = "These move the tooth itself. For the view only, drag the chart with the right button.";
 			// 
 			// label16
 			// 
@@ -2799,6 +2809,7 @@
 		private OpenPmsDental.UI.Button butShiftOplus;
 		private OpenPmsDental.UI.Button butShiftMplus;
 		private System.Windows.Forms.Label label16;
+		private System.Windows.Forms.Label labelMovementsOrView;
 		private OpenPmsDental.UI.Button butApplyMovements;
 		private OpenPmsDental.UI.Button butTipBminus;
 		private OpenPmsDental.UI.Button butTipMminus;

@@ -1,5 +1,5 @@
 // READS-PAYMENTS, piece P6 (docs/port-notes/READS-PAYMENTS.md, section 4): the window of a payment read through the OpenPMS API: one answer with the payment and its splits, what is owed without them, the invoices,
-// the cards, the plans, the deposit and the accounting. The window puts the splits on its screen on the charges itself. Off in this build, where the database is read.
+// the cards, the plans, the deposit and the accounting. The window puts the splits on its screen on the charges itself. With the area off, the database is read.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -168,10 +168,34 @@ namespace OpenPmsDental {
 				return Procedures.GetManyProc(listProcNums,false);
 			}
 			List<Procedure> listProcedures=new List<Procedure>();
-			if(listProcNums.Count>0) {
-				LedgerL.TrySave(this,() => listProcedures=ApiRows.GetMany<Procedure>(listProcNums));
+			if(listProcNums.Count==0 || (_isShownQuietly && LedgerL.IsUnfinished(_payment))) {//the server has just not answered: asked now, staff would wait once more
+				return listProcedures;
+			}
+			Action actionRead=() => listProcedures=ApiRows.GetMany<Procedure>(listProcNums);
+			if(!_isShownQuietly) {
+				LedgerL.TrySave(this,actionRead);
+				return listProcedures;
+			}
+			try {
+				actionRead();
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("The procedures of the splits that a payment's save has added: "+ex.ToLogLine());
 			}
 			return listProcedures;
+		}
+
+		private bool _isShownQuietly;
+
+		///<summary>The splits that a save has added which was refused or got no answer, with their total. Staff have just read why: nothing more is said, and the code of a procedure that is not known here comes later.</summary>
+		private void Reads_ShowSplitsAdded() {
+			_isShownQuietly=true;
+			try {
+				FillGridSplits();
+			}
+			finally {
+				_isShownQuietly=false;
+			}
 		}
 
 		///<summary>So that the grid does not ask for it.</summary>

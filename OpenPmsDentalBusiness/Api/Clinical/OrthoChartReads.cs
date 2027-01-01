@@ -1,5 +1,5 @@
 // READS-ORTHO, part 1 (docs/port-notes/READS-ORTHO.md, part 9 for the design): what the Ortho Chart shows, from one answer (getOrthoChartWindow): the rows with their cells, who holds the chart, the patient's status
-// and custom fields, and the figures of the treatment. Taking the chart and beginning a day bring the same. Off in this build (ApiRouting.AreasReadInThisBuild).
+// and custom fields, and the figures of the treatment. Taking the chart and beginning a day bring the same. By the switch of the area (ApiRouting.AreasReadInThisBuild).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

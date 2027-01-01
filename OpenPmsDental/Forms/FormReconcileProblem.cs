@@ -24,6 +24,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormReconcileProblem_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			for(int i=0;i<ListDiseasesNew.Count;i++) {
 				ListDiseasesNew[i].PatNum=_patient.PatNum;
 			}

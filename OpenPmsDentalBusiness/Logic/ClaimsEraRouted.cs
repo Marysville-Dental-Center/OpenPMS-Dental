@@ -6,10 +6,39 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
+using ApiFieldsChangedException=OpenPmsDentalBusiness.Api.Rows.ApiFieldsChangedException;
 
 namespace OpenPmsDentalBusiness {
+	///<summary>What the typing in the ERA window's note was begun from, on the window's thread.</summary>
+	public sealed class EraNoteBegun {
+		private string _note="";
+		///<summary>Sent by this window without an answer: it may be stored, and is no colleague's then.</summary>
+		private readonly List<string> _listUnanswered=new List<string>();
+
+		///<summary>The window has this one now as it is stored: loaded, saved, or a colleague's that the user has seen.</summary>
+		public void Take(string? note) {
+			_note=note??"";
+			_listUnanswered.Clear();
+		}
+
+		public void NoteUnanswered(string note) {
+			_listUnanswered.Add(note);
+		}
+
+		///<summary>Whether the window has another note to save. After a save without an answer always: which one is stored is not known.</summary>
+		public bool IsChanged(string? noteInWindow) {
+			return _listUnanswered.Count>0 || !ClaimsEraRouted.IsSameNote(noteInWindow,_note);
+		}
+
+		///<summary>Whether nobody else wrote the stored one since.</summary>
+		public bool IsOwn(string? noteStored) {
+			return ClaimsEraRouted.IsSameNote(noteStored,_note) || _listUnanswered.Exists(x => ClaimsEraRouted.IsSameNote(noteStored,x));
+		}
+	}
+
 	public static class ClaimsEraRouted {
 		///<summary>With the claims area served, the transaction's note saved through updateEtransNote (with isEraWindowClosed, also what the ERA
 		///window's close writes: the acknowledgement code, the ERA's summary, the security log); true then. False when not served: the program's own
@@ -22,6 +51,53 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		///<summary>The ERA window closes. note: null when it was not changed in the window: then none is sent, and one that somebody else has written since the window loaded its own stays. Else as SaveEraNote.
+		///False when the claims area is not served: the program's own writes run.</summary>
+		public static bool CloseEraWindow(long etransNum,string? note,EraNoteBegun eraNoteBegun) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				return false;
+			}
+			if(note!=null) {
+				SaveEraNote(etransNum,note,eraNoteBegun,isEraWindowClosed:true);
+				return true;
+			}
+			//The API asks for the note also when only the closing is to be logged: it gets the one that is stored, never the window's older one. Once the oldest service this program works with takes
+			//EraWindowClosed alone (the specification has it so, without Note and If-Match), that one request comes in here for the two.
+			try {
+				SendStoredNote(etransNum);
+			}
+			catch(ApiPreconditionFailedException) {//written by somebody else between the two requests
+				SendStoredNote(etransNum);
+			}
+			return true;
+		}
+
+		///<summary>Whether a note says the same: a text box can have other line ends than what is stored.</summary>
+		public static bool IsSameNote(string? note,string? noteOther) {
+			return (note??"").Replace("\r","")==(noteOther??"").Replace("\r","");
+		}
+
+		private static void SendStoredNote(long etransNum) {
+			(string noteStored,string eTag)=ApiClaims.GetEtransNote(etransNum);
+			ApiClaims.UpdateEtransNote(etransNum,noteStored,isEraWindowClosed:true,eTag);
+		}
+
+		///<summary>Saves the note that was changed in the ERA window. Throws ApiFieldsChangedException when somebody else has written another one than what the change was begun from.</summary>
+		private static void SaveEraNote(long etransNum,string note,EraNoteBegun eraNoteBegun,bool isEraWindowClosed) {
+			(string noteStored,string eTag)=ApiClaims.GetEtransNote(etransNum);
+			if(!eraNoteBegun.IsOwn(noteStored) && !IsSameNote(noteStored,note)) {
+				throw new ApiFieldsChangedException(ApiOperations.UpdateEtransNote,"note",new[] { KeyValuePair.Create("Note",(JsonNode?)JsonValue.Create(noteStored)) },() => eraNoteBegun.Take(noteStored));
+			}
+			try {
+				ApiClaims.UpdateEtransNote(etransNum,note,isEraWindowClosed,eTag);
+			}
+			catch(ApiException ex) when(ex.IsMaybeDone) {
+				eraNoteBegun.NoteUnanswered(note);
+				throw;
+			}
+			eraNoteBegun.Take(note);
+		}
+
 		///<summary>G16: the identifier a claim picked by hand takes from the ERA claim, as FormEtrans835Edit.ClaimSelectionHelper sets it (its
 		///tracking number, when not empty or 0); null otherwise.</summary>
 		public static string? GetClaimIdentifierPicked(string? claimTrackingNumber) {
@@ -31,11 +107,11 @@ namespace OpenPmsDentalBusiness {
 			return claimTrackingNumber;
 		}
 
-		///<summary>G19: the ERA window's Auto Process through autoProcessEra. The window's note, when it differs from the stored one, is saved first
-		///(updateEtransNote), since the API builds the ERA's note from the stored one. Throws ApiException (409 with the program's words).</summary>
-		public static AutoProcessEraResponse AutoProcess(long etransNum,string noteInWindow,string noteStored) {
-			if((noteInWindow??"")!=(noteStored??"")) {
-				ApiClaims.UpdateEtransNote(etransNum,noteInWindow??"",isEraWindowClosed:false);
+		///<summary>G19: the ERA window's Auto Process through autoProcessEra. The window's note, when it was changed there, is saved first
+		///(updateEtransNote), since the API builds the ERA's note from the stored one. Throws ApiException (409 with the program's words), and as SaveEraNote.</summary>
+		public static AutoProcessEraResponse AutoProcess(long etransNum,string noteInWindow,EraNoteBegun eraNoteBegun) {
+			if(eraNoteBegun.IsChanged(noteInWindow)) {
+				SaveEraNote(etransNum,noteInWindow??"",eraNoteBegun,isEraWindowClosed:false);
 			}
 			return ApiClaims.AutoProcessEra(etransNum);
 		}

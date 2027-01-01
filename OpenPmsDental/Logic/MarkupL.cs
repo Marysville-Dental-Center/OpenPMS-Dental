@@ -11,7 +11,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	///<summary>Used for wiki and HTML email editing.</summary>
+	///<summary>Used for HTML email editing.</summary>
 	public class MarkupL {
 		private static string _lanThis="MarkupEdit";
 
@@ -31,7 +31,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Validates content, and keywords.  isForSaving can be false if just validating for refresh.</summary>
-		public static bool ValidateMarkup(ODcodeBox codeBox,bool isForSaving,bool showMsgBox=true,bool isEmail=false) {
+		public static bool ValidateMarkup(ODcodeBox codeBox,bool isForSaving,bool showMsgBox=true) {
 			MatchCollection matchCollection;
 			//xml validation----------------------------------------------------------------------------------------------------
 			string str=codeBox.Text;
@@ -51,18 +51,7 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			if(!isEmail) {//We are allowing any XHTML markup in emails.
-				try{
-				//we do it this way to skip checking the main node itself since it's a dummy node.
-					MarkupEdit.ValidateNodes(xmlDocument.DocumentElement.ChildNodes);
-				}
-				catch(Exception ex){
-					if(showMsgBox) {
-						MessageBox.Show(ex.Message);
-					}
-				return false;
-				}
-			}
+			//We are allowing any XHTML markup in emails.
 			//Cannot have CR within tag definition---------------------------------------------------------------------------------
 			//(?<!&) means only match strings that do not start with an '&'. This is so we can continue to use '&' as an escape character for '<'.
 			//<.*?> means anything as short as possible that is contained inside a tag
@@ -76,58 +65,22 @@ namespace OpenPmsDental {
 					return false;
 				}
 			}
-			//wiki image validation-----------------------------------------------------------------------------------------------------
-			if(!isEmail) {
-				matchCollection=Regex.Matches(codeBox.Text,@"\[\[(img:).*?\]\]");// [[img:myimage.jpg]]
-				if(matchCollection.Count>0 && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
-					if(showMsgBox) {
-						MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[0].Index)+" - "
-							+Lans.g(_lanThis,"Cannot use images in wiki if storing images in database."));
-					}
-					return false;
-				}
-				if(isForSaving) {
-					for(int i=0;i<matchCollection.Count;i++) {
-						string imageNameWiki=matchCollection[i].Value.Substring(6).Trim(']');
-						string problem=GetImageProblem(imageNameWiki,isEmail:false);
-						if(problem!=null) {
-							if(showMsgBox) {
-								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
-							}
-							return false;
-						}
-					}
-				}
-			}
 			//Email image validation----------------------------------------------------------------------------------------------
-			if(isEmail) {
+			if(isForSaving) {
 				matchCollection=Regex.Matches(codeBox.Text,@"\[\[(img:).*?\]\]");
-				if(isForSaving) {
-					for(int i = 0;i < matchCollection.Count;i++) {
-						string imageName=matchCollection[i].Value.Substring(6).Trim(']');
-						//Don't validate URL links.
-						if(MiscUtils.IsValidHttpUri(imageName)) {
-							continue;
-						}
-						string problem=GetImageProblem(imageName,isEmail:true);
-						if(problem!=null) {
-							if(showMsgBox) {
-								MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
-							}
-							return false;
-						}
+				for(int i=0;i<matchCollection.Count;i++) {
+					string imageName=matchCollection[i].Value.Substring(6).Trim(']');
+					//Don't validate URL links.
+					if(MiscUtils.IsValidHttpUri(imageName)) {
+						continue;
 					}
-				}
-			}
-			//List validation-----------------------------------------------------------------------------------------------------
-			matchCollection=Regex.Matches(codeBox.Text,@"\[\[(list:).*?\]\]");// [[list:CustomList]]
-			for(int m=0;m<matchCollection.Count && !isEmail;m++){//in an e-mail it is text like any other: there are no lists any more, and nobody is asked for one
-				if(!WikiLists.CheckExists(matchCollection[m].Value.Substring(7).Trim(']'))) {
-					if(showMsgBox) {
-						MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[m].Index)+" - "
-							+Lans.g(_lanThis,"Wiki list does not exist in database:")+" "+matchCollection[m].Value.Substring(7).Trim(']'));
+					string problem=GetImageProblem(imageName);
+					if(problem!=null) {
+						if(showMsgBox) {
+							MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
+						}
+						return false;
 					}
-					return false;
 				}
 			}
 			//spacing around bullets-----------------------------------------------------------------------------------------------
@@ -258,10 +211,10 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Null when the picture is there, else why a text that names it can't be saved.</summary>
-		private static string GetImageProblem(string name,bool isEmail) {
+		private static string GetImageProblem(string name) {
 			string named=name;
 			try {
-				if(MarkupPictures.IsThere(name,isEmail,out named)) {
+				if(MarkupPictures.IsThere(name,out named)) {
 					return null;
 				}
 			}

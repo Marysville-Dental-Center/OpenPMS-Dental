@@ -20,6 +20,7 @@ namespace OpenPmsDental {
 		private readonly List<string> _listAnswered=new List<string>();
 
 		private bool SaveRouted(bool isClosing) {
+			_isCancelUnanswered=false;
 			bool isNew=_payPlan.PayPlanNum==0;
 			PayPlanToSave payPlanToSave=new PayPlanToSave(_payPlan,isNew ? null : _payPlanOld) {
 				ListCharges=_listPayPlanCharges,
@@ -63,13 +64,33 @@ namespace OpenPmsDental {
 		///<summary>The window closes without a save. A new plan that was stored to be printed or signed goes, with its adjustments. False to stay open.</summary>
 		private bool CloseRouted() {
 			bool isUnfinished=LedgerCalls.IsUnfinished(_payPlan);
-			if(!LedgerL.IsCloseConfirmed(this,isUnfinished,_patient?.GetNameLF()??"")) {
+			//After a delete without an answer the question about the last save would say to press Save, which stores the plan that is to go.
+			if((!_isCancelUnanswered || PatientNoteL.IsLogOffForced) && !LedgerL.IsCloseConfirmed(this,isUnfinished,_patient?.GetNameLF()??"")) {
 				return false;
 			}
 			if(isUnfinished && PatientNoteL.IsLogOffForced) {
 				return true;//nobody was asked: what may be there stays, and its user is told
 			}
-			return !IsNew || _payPlan.PayPlanNum==0 || LedgerL.TrySave(this,() => PayPlanSaves.Delete(_payPlan,_payPlanOld,isCanceled:true));
+			return !IsNew || _payPlan.PayPlanNum==0 || DeleteCancelled();
+		}
+
+		///<summary>The delete of a new plan that is cancelled got no answer, and nothing was saved since.</summary>
+		private bool _isCancelUnanswered;
+
+		///<summary>The new plan that Sign and Print has stored. Without an answer, or refused, it stays on the account, and the user says whether the window closes: before, nobody could leave it while the server
+		///was away.</summary>
+		private bool DeleteCancelled() {
+			try {
+				PayPlanSaves.Delete(_payPlan,_payPlanOld,isCanceled:true);
+				return true;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				_isCancelUnanswered=ex.IsMaybeDone;
+				string stays=ex.IsMaybeDone ? Lan.g(this,"It may still be on the account. Look there before you enter it again.") : Lan.g(this,"It stays on the account until somebody deletes it there.");
+				string text=(ex.IsMaybeDone ? Lan.g(this,"This new payment plan was stored when it was printed, and it is not known whether it was deleted now:")
+					: Lan.g(this,"This new payment plan was stored when it was printed, and it was not deleted now:"))+"\r\n"+LedgerCalls.GetUserText(ex)+"\r\n\r\n"+stays;
+				return LedgerL.AskClose(this,text+" "+Lan.g(this,"Close the window all the same?"),_patient?.GetNameLF()??"",text);
+			}
 		}
 	}
 }

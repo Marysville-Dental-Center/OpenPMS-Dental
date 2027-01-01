@@ -253,12 +253,12 @@ UnscheduledList||Unscheduled appointment list printed";
 			Assert.AreEqual("",string.Join(", ",listMissing));
 		}
 
-		///<summary>A window made from another one's copy also copied its line. A kind belongs to one window, but for a claim, an image and the cards' receipts.</summary>
+		///<summary>A window made from another one's copy also copied its line. A kind belongs to one window, but for a claim, an image, a signed treatment plan (Sign TP, and the stored PDF that Print TP opens) and the cards' receipts.</summary>
 		[TestMethod]
 		public void AKind_BelongsToOneWindow() {
 			List<string> listTwice=GetSources().Where(x => x.path!="PrintedItem.cs" && x.path!="PrintLog.cs")
 				.SelectMany(x => Regex.Matches(x.source,@"PrintedKind\.(\w+)").Select(y => (kind:y.Groups[1].Value,x.path))).Distinct()
-				.GroupBy(x => x.kind).Where(x => x.Count()>1 && x.Key!="Claim" && x.Key!="Image" && !x.Key.EndsWith("Receipt")).Select(x => x.Key+": "+string.Join(", ",x.Select(y => y.path))).ToList();
+				.GroupBy(x => x.kind).Where(x => x.Count()>1 && x.Key!="Claim" && x.Key!="Image" && x.Key!="SignedTreatPlan" && !x.Key.EndsWith("Receipt")).Select(x => x.Key+": "+string.Join(", ",x.Select(y => y.path))).ToList();
 			Assert.AreEqual("",string.Join("\r\n",listTwice));
 		}
 

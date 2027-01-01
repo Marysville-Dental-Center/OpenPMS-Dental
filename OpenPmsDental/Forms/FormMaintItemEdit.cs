@@ -57,7 +57,7 @@ namespace OpenPmsDental {
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Maintenance through the OpenPMS API, which cannot be used now.
 				MessageBox.Show(this,ex.Message);
-				BeginInvoke(new Action(Close));
+				OpeningWindow.CloseLater(this);
 			}
 		}
 
@@ -80,7 +80,7 @@ namespace OpenPmsDental {
 				if(maintItemWindowData==null) {
 					IsDeletedElsewhere=true;
 					MsgBox.Show(this,"This item was deleted by another user.");
-					BeginInvoke(new Action(Close));
+					OpeningWindow.CloseLater(this);
 					return;
 				}
 				if(maintItemWindowData.MaintItem!=null) {//through the API: as it is stored now, for the save names its state

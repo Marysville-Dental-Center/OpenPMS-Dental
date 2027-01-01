@@ -25,8 +25,8 @@ namespace OpenPmsDental {
 		///</summary>
 		public static void Prompt(Form? owner,List<long> listProcNums) {
 			long userProvNum=Security.CurUser?.ProvNum??0;
-			if(userProvNum<=0 || listProcNums.Count==0 || ApiConnection.GetAddress()==null) {
-				return;//a user linked to no provider is asked nothing; the API not set up: nothing to ask
+			if(userProvNum<=0 || listProcNums.Count==0) {
+				return;//a user linked to no provider is asked nothing
 			}
 			_=PromptAsync(owner,listProcNums.ToList(),userProvNum);
 		}

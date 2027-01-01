@@ -37,6 +37,8 @@ Only used once in Imaging module.
 		#endregion Fields - Public
 
 		#region Fields -Private
+		///<summary>The list left its window, and its rows let go of their content: they are made again when it comes back.</summary>
+		private bool _areRowsEmptied;
 		private ContextMenu contextMenu;
 		private Cursor _cursorDrag;
 		private DispatcherTimer _dispatcherTimerTreeClick;
@@ -115,6 +117,7 @@ Only used once in Imaging module.
 			_toolTip=new ToolTip();
 			_toolTip.SetControlAndAction(this,ToolTipSetString);
 			Unloaded+=ImageSelector_Unloaded;
+			Loaded+=ImageSelector_Loaded;
 			_pictureLoader=new PictureLoader<BitmapImage>(new DispatcherSynchronizationContext(Dispatcher));
 			IsKeyboardFocusWithinChanged+=(sender,e) => SetColors();//the selection bar: Accent with focus, SelectionBarNoFocus without
 		}
@@ -483,7 +486,9 @@ Only used once in Imaging module.
 			if(border is null){
 				return;
 			}
-			System.Windows.Controls.Grid grid=(System.Windows.Controls.Grid)border.Child;
+			if(!(border.Child is System.Windows.Controls.Grid grid)){
+				return;//the list was taken out of its window; the row is made again when it comes back
+			}
 			Image image=(Image)grid.Children.Cast<FrameworkElement>().FirstOrDefault(x=>x.GetType()==typeof(Image));
 			if(image is null){
 				return;
@@ -855,7 +860,7 @@ Only used once in Imaging module.
 			stackPanel.Children.Add(wrapPanel);
 		}
 
-		///<summary>Supply a border item within this control.  Returns idx within _listNodeObjTags. Never -1.</summary>
+		///<summary>Supply a border item within this control.  Returns idx within _listNodeObjTags. -1 for a row of an older list: SetData has the new list before the rows are made again.</summary>
 		private int IndexFromBorder(Border border){
 			NodeObjTag nodeObjTag=border.Tag as NodeObjTag;
 			if(nodeObjTag is null){
@@ -1047,48 +1052,52 @@ Only used once in Imaging module.
 
 		///<summary>Does a hit test to determine if over text that is too long to fit.  If so, creates appropriate tooltip text.</summary>
 		private void ToolTipSetString(FrameworkElement frameworkElement,Point point) {
-			int idx=IndexFromPoint(point);
-			//scrollViewer.VerticalOffset>0
-			Border border=BorderFromPoint(point);
-			if(border is null){
-				_toolTip.SetString(this,"");
-				return;
+			_toolTip.SetString(this,GetToolTipText(BorderFromPoint(point)));
+		}
+
+		///<summary>The text of the row when it is too long to fit, else "". Also "" for a row that has no content (its Child was taken away) or is not in the list any more.</summary>
+		private string GetToolTipText(Border border) {
+			if(border is null || !(border.Child is System.Windows.Controls.Grid grid)){
+				return "";
 			}
+			int idx=IndexFromBorder(border);
 			if(idx==-1){
-				_toolTip.SetString(this,"");
-				return;
+				return "";
 			}
 			if(!_listNodeObjTags[idx].NodeType.In(EnumImageNodeType.Document,EnumImageNodeType.Mount)){
-				_toolTip.SetString(this,"");
-				return;
+				return "";
 			}
+			TextBlock textBlock;
+			double width;
 			if(_listNodeObjTags[idx].IsThumbnail){
-				System.Windows.Controls.Grid grid2=(System.Windows.Controls.Grid)border.Child;
-				TextBlock textBlockDesc=(TextBlock)grid2.Children.Cast<FrameworkElement>().FirstOrDefault(x=>x.Name=="textBlockDesc");
-				if(textBlockDesc.ActualWidth <= grid2.ActualWidth){
-					_toolTip.SetString(this,"");
-					return;
-				}
-				_toolTip.SetString(this,textBlockDesc.Text);
-				return;
+				textBlock=grid.Children.OfType<TextBlock>().FirstOrDefault(x => x.Name=="textBlockDesc");
+				width=grid.ActualWidth;
 			}
-			//from here down is not thumbnail
-			System.Windows.Controls.Grid grid=(System.Windows.Controls.Grid)border.Child;
-			TextBlock textBlock=(TextBlock)grid.Children.Cast<FrameworkElement>().FirstOrDefault(x=>x.GetType()==typeof(TextBlock));
-			if(textBlock.ActualWidth <= grid.ColumnDefinitions[1].ActualWidth){
-				_toolTip.SetString(this,"");
-				return;
+			else{
+				textBlock=grid.Children.OfType<TextBlock>().FirstOrDefault();
+				width=grid.ColumnDefinitions.Count>1 ? grid.ColumnDefinitions[1].ActualWidth : grid.ActualWidth;
 			}
-			_toolTip.SetString(this,textBlock.Text);//,point);
+			if(textBlock is null || textBlock.ActualWidth<=width){
+				return "";
+			}
+			return textBlock.Text;
 		}
 		#endregion Methods private
 
 		#region Methods private EventHandlers
+		///<summary>A row that was taken off the list lets go of its content. One that still stands in it keeps it: when Windows announces a changed theme (WM_THEMECHANGED),
+		///WPF unloads the content of every UserControl and loads it again at once, and this list stays on the screen. Its rows were empty from then on, still at their height, and the next
+		///move of the mouse over one failed.</summary>
 		private void Border_Unloaded(object sender,RoutedEventArgs e) {
 			Border border=(Border)sender;
-			if(border.Child!=null) {
-				border.Child=null;
+			DependencyObject parent=border.Parent;
+			if(parent is WrapPanel wrapPanel) {//thumbnails
+				parent=wrapPanel.Parent;
 			}
+			if(parent==stackPanel) {
+				return;
+			}
+			border.Child=null;
 		}
 
 		private void butCollapse_Click(object sender, EventArgs e){
@@ -1101,13 +1110,39 @@ Only used once in Imaging module.
 			SaveExpandedPrefAll(true);
 		}
 
+		///<summary>The whole list leaves its window, usually for good: the rows let go of their content.</summary>
 		private void ImageSelector_Unloaded(object sender,RoutedEventArgs e) {
-			if(scrollViewer.Template!=null) {
-				ScrollBar scrollBarVertical=(ScrollBar)scrollViewer.Template.FindName("PART_VerticalScrollBar",scrollViewer);
-				if(scrollBarVertical!=null) {
-					scrollBarVertical.Template=null;
+			ScrollBar scrollBarVertical=GetScrollBarVertical();
+			if(scrollBarVertical!=null) {
+				scrollBarVertical.Template=null;
+			}
+			for(int i=0;i<stackPanel.Children.Count;i++) {
+				if(stackPanel.Children[i] is Border border) {
+					border.Child=null;
+				}
+				if(stackPanel.Children[i] is WrapPanel wrapPanel) {
+					foreach(Border borderW in wrapPanel.Children.OfType<Border>()) {
+						borderW.Child=null;
+					}
 				}
 			}
+			_listThumbnails.Clear();
+			_pictureLoader.Cancel();
+			_areRowsEmptied=true;
+		}
+
+		///<summary>The list is back in a window after it had left one: the scroll bar and the rows as they were.</summary>
+		private void ImageSelector_Loaded(object sender,RoutedEventArgs e) {
+			if(!_areRowsEmptied) {
+				return;//the first time
+			}
+			_areRowsEmptied=false;
+			GetScrollBarVertical()?.ClearValue(TemplateProperty);
+			ComputeRows();
+		}
+
+		private ScrollBar GetScrollBarVertical() {
+			return scrollViewer.Template?.FindName("PART_VerticalScrollBar",scrollViewer) as ScrollBar;
 		}
 
 		private void Item_DragEnter(object sender, DragEventArgs e){
@@ -1123,6 +1158,7 @@ Only used once in Imaging module.
 			if(_hasDraggedOutsideTheTree) {
 				//Ignore the edge case where the drag started here in the image selector.
 				_hasDraggedOutsideTheTree=false;
+				e.Effects=DragDropEffects.None;//nothing left the program
 				return;
 			}
 			int idxItem=IndexFromBorder((Border)sender);
@@ -1180,6 +1216,9 @@ Only used once in Imaging module.
 				return;
 			}
 			int idx=IndexFromBorder(border);
+			if(idx==-1){
+				return;//a row of the list before
+			}
 			bool isDoubleClick=e.ClickCount==2;
 			if(isDoubleClick){
 				_dispatcherTimerTreeClick.IsEnabled=false;
@@ -1192,8 +1231,7 @@ Only used once in Imaging module.
 			base.OnMouseDown(e);//I think this is old
 			//from here down, clicked on a valid row
 			//Expand/Collapse============================================================================================
-			if(_listNodeObjTags[idx].NodeType==EnumImageNodeType.Category){
-				System.Windows.Controls.Grid grid=(System.Windows.Controls.Grid)border.Child;
+			if(_listNodeObjTags[idx].NodeType==EnumImageNodeType.Category && border.Child is System.Windows.Controls.Grid grid){
 				//categories have a grid with 3 columns
 				double x=e.GetPosition(border).X;
 				bool isFirstCol=x<=grid.ColumnDefinitions[0].ActualWidth;
@@ -1331,6 +1369,9 @@ Only used once in Imaging module.
 				return;
 			}
 			int idx=IndexFromBorder(border);
+			if(idx==-1){
+				return;//a row of the list before
+			}
 			if(_nodeObjTagSelected==null 
 				|| _nodeObjTagSelected.NodeType==EnumImageNodeType.None
 				|| _nodeObjTagSelected.NodeType==EnumImageNodeType.Category)
@@ -1350,25 +1391,35 @@ Only used once in Imaging module.
 				return;
 			}
 			_isDragPendingMsgBox=true;
+			NodeObjTag nodeObjTagDragged=_nodeObjTagSelected;
 			if(!CanFileInto(defNumNew) || !OpenPmsDental.MsgBox.Show(this,OpenPmsDental.MsgBoxButtons.YesNo,"Move to different category?")){
 				_isDragPendingMsgBox=false;
 				return;
 			}
 			_isDragPendingMsgBox=false;
-			if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Document){
+			if(!nodeObjTagDragged.IsMatching(_nodeObjTagSelected)){
+				return;//the list was filled anew while the question was open, and the question was not about what is selected now
+			}
+			RaiseDraggedToCategory(defNumNew);
+		}
+
+		///<summary>The selected image or mount goes into this category.</summary>
+		private void RaiseDraggedToCategory(long defNumNew){
+			NodeObjTag nodeObjTagDragged=_nodeObjTagSelected;//DraggedToCategory fills the list anew, and what was dragged can be gone from it
+			if(nodeObjTagDragged.NodeType==EnumImageNodeType.Document){
 				DragEventArgsOD dragEventArgs=new DragEventArgsOD();
-				dragEventArgs.DocNum=_nodeObjTagSelected.DocNum;
+				dragEventArgs.DocNum=nodeObjTagDragged.DocNum;
 				dragEventArgs.DefNumNew=defNumNew;
 				//We leave the current item selected.  It will be reselected automatically, based on type and key, and also refreshed.
 				DraggedToCategory?.Invoke(this,dragEventArgs);
-				SetSelected(EnumImageNodeType.Document,_nodeObjTagSelected.DocNum);
+				SetSelected(EnumImageNodeType.Document,nodeObjTagDragged.DocNum);
 			}
-			if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Mount){
+			if(nodeObjTagDragged.NodeType==EnumImageNodeType.Mount){
 				DragEventArgsOD dragEventArgs=new DragEventArgsOD();
-				dragEventArgs.MountNum=_nodeObjTagSelected.MountNum;
+				dragEventArgs.MountNum=nodeObjTagDragged.MountNum;
 				dragEventArgs.DefNumNew=defNumNew;
 				DraggedToCategory?.Invoke(this,dragEventArgs);
-				SetSelected(EnumImageNodeType.Mount,_nodeObjTagSelected.MountNum);
+				SetSelected(EnumImageNodeType.Mount,nodeObjTagDragged.MountNum);
 			}
 		}
 
@@ -1389,6 +1440,11 @@ Only used once in Imaging module.
 			if(!_isLeftMouseDownDragging){
 				return;
 			}
+			if(_nodeObjTagSelected is null){//the list was filled anew without a selection since the mouse went down
+				Cursor=Cursors.Arrow;
+				_isLeftMouseDownDragging=false;
+				return;
+			}
 			if(Mouse.LeftButton!=MouseButtonState.Pressed){
 				//So _isLeftMouseDownDragging is supposedly true, but the mouse button is not down.
 				//This can happen when a dialog comes up when user clicks on an item in this control.
@@ -1407,6 +1463,9 @@ Only used once in Imaging module.
 			_isLeftMouseDownDragging=false;
 			_hasDraggedOutsideTheTree=true;
 			if(PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
+				return;
+			}
+			if(_nodeObjTagSelected.NodeType==EnumImageNodeType.Document && !IsDragOutAllowed()) {//a mount can't be dragged out by anybody
 				return;
 			}
 			string[] stringArray=new string[0];
@@ -1440,8 +1499,33 @@ Only used once in Imaging module.
 			DataObject dataObject=new DataObject();
 			dataObject.SetData(DataFormats.FileDrop,stringArray);
 			FrameworkElement frameworkElement=sender as FrameworkElement;
-			DragDrop.DoDragDrop(frameworkElement,dataObject, DragDropEffects.Copy);
+			long docNumDragged=_nodeObjTagSelected.DocNum;
+			if(DragDrop.DoDragDrop(frameworkElement,dataObject, DragDropEffects.Copy)!=DragDropEffects.None) {//else it was let go where nobody takes it
+				_actionDraggedOut(docNumDragged,_patient==null ? 0 : _patient.PatNum);
+			}
 		}
+
+		///<summary>An image dragged out of the program is a file somewhere else afterwards, as with Export: the same permission. Without it a message says which one is missing, once for a drag.</summary>
+		private bool IsDragOutAllowed() {
+			if(Security.IsAuthorized(EnumPermType.ImageExport,_nodeObjTagSelected.DateCreated,suppressMessage:true,suppressLockDateMessage:true)) {
+				return true;
+			}
+			_ignoreMouseMove=true;//as in Item_MouseLeftButtonUp
+			Mouse.Capture(null);//the mouse belongs to the message now
+			_ignoreMouseMove=false;
+			_isDragPendingMsgBox=true;
+			try {
+				Security.IsAuthorized(EnumPermType.ImageExport,_nodeObjTagSelected.DateCreated);
+			}
+			finally {
+				_isDragPendingMsgBox=false;
+			}
+			return false;
+		}
+
+		///<summary>The line of the audit trail, as Export has one. A field for the tests.</summary>
+		private Action<long,long> _actionDraggedOut=(docNum,patNum) => OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImageExported",DocNum=docNum },
+			() => SecurityLogs.MakeLogEntry(EnumPermType.ImageExport,patNum,"Image dragged out of the Images module",docNum,DateTime.MinValue));
 
 		///<summary>IMG-VIEW2: the pressed single image moves with the pointer: past the drag distance it is a drag, reported at every move; the
 		///pointer shows whether the place under it takes the image. The button let go somewhere else (a dialog took the mouse up) gives up.</summary>
@@ -1494,6 +1578,9 @@ Only used once in Imaging module.
 		private void Item_MouseRightButtonDown(object sender, MouseButtonEventArgs e){
 			Border border=(Border)sender;
 			int idx=IndexFromBorder(border);
+			if(idx==-1){
+				return;//a row of the list before
+			}
 			if(_listNodeObjTags[idx].NodeType==EnumImageNodeType.Category){
 				return;
 			}

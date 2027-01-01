@@ -4,7 +4,7 @@
 // printer) were drawn in a 32 px box and their neighbours without one in a 24 px box. Now every icon of the slot has the box of section 3.5
 // (UiTheme.GetIconDesignSize) and a missing design is scaled by the Fluent keylines (UiIcons.GetPlacement), so every icon's ink is within 1 px
 // of its size class in the strip's box (its design's extent scaled by the keylines). Also: the heading letters take the cap height of B and I,
-// and the wiki's Rename draws Fluent Rename A. No window is shown, no database.
+// and Rename draws Fluent Rename A. No window is shown, no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -73,7 +73,6 @@ namespace UiRefreshTests.Toolbars {
 			List<KeyValuePair<string,EnumIcons[]>> listStrips=GetStrips();
 			Assert.IsTrue(listStrips.Count>=30,"Strips found: "+listStrips.Count);
 			Assert.IsTrue(listStrips.Any(x => x.Key=="FormEmailEdit.ArrayIconsImageList"));
-			Assert.IsTrue(listStrips.Any(x => x.Key=="FormWiki.ArrayIconsImageList"));
 			Assert.IsTrue(listStrips.Any(x => x.Key=="FormClaimsSend.ArrayIconsImageList"));
 		}
 
@@ -152,7 +151,7 @@ namespace UiRefreshTests.Toolbars {
 		}
 
 		///<summary>The faults of the lead's audit, by name, at 100, 150 and 200% of the toolbar slot: the editors' Copy, Paste and Save as Draft are no
-		///larger than Cut, the printer is no larger than its neighbours in the wiki (List) and the claims window (Preview, New document), and those
+		///larger than Cut, the printer is no larger than its neighbours in lists (List) and the claims window (Preview, New document), and those
 		///document icons are no smaller than the printer, within 1 px (sizes of the drawn figures, GetExtentClass).</summary>
 		[TestMethod]
 		public void AuditedIcons_HaveTheirNeighboursSize_At100_150_200() {
@@ -280,11 +279,10 @@ namespace UiRefreshTests.Toolbars {
 			Assert.AreEqual(0,listFaults.Count,string.Join("\r\n",listFaults));
 		}
 
-		///<summary>The wiki's Rename (index 6 of its list; the lead's audit: the split box of Fluent Rename was hard to read) draws Fluent Rename A, a
-		///name with a text cursor, at every size; the list keeps its order.</summary>
+		///<summary>Rename (the lead's audit: the split box of Fluent Rename was hard to read) draws Fluent Rename A, a
+		///name with a text cursor, at every size.</summary>
 		[TestMethod]
-		public void WikiRename_IsRenameA() {
-			Assert.AreEqual(EnumIcons.Rename,FormWiki.ArrayIconsImageList[6]);
+		public void Rename_IsRenameA() {
 			IconDesign[] arrayDesigns=IconLibrary.GetDesigns(EnumIcons.Rename);
 			CollectionAssert.AreEqual(new[] { 16,20,24 },arrayDesigns.Select(x => x.Size).ToArray());
 			Assert.IsTrue(arrayDesigns.All(x => x.FileName.StartsWith("rename_a_")),string.Join(",",arrayDesigns.Select(x => x.FileName)));

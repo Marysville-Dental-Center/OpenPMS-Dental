@@ -88,8 +88,8 @@ namespace OpenPmsDentalBusiness {
 			get { return FuncIsWindowsAccountsOnlyOverride?.Invoke()??(IsWindowsAccountsOnlyOfRelease && Api.ApiRouting.AreasReadInThisBuildOverride==null); }
 		}
 
-		///<summary>The one switch for all of it, off in this build: the release that makes the change turns it on.</summary>
-		public static bool IsWindowsAccountsOnlyOfRelease => false;
+		///<summary>The one switch for all of it, on in this build.</summary>
+		public static bool IsWindowsAccountsOnlyOfRelease => true;
 
 		///<summary>Tests only.</summary>
 		public static Func<bool> FuncIsWindowsAccountsOnlyOverride=null;
@@ -234,30 +234,71 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The users whom program start signs in without asking, by UserNum: those linked to the Windows user who runs the program (GetStartupDomainUser), when the domain says that this account is
-		///active (SIGNIN-1; docs/specs/api-reads.md, 8.1). Empty for the log-on window. Throws when the domain cannot be reached. windowsUserName: Environment.UserName.</summary>
-		public static SerializableDictionary<long,string> GetStartupUsers(string domainUserFromCmd,string windowsUserName,IDomainDirectory directory=null) {
+		///active (SIGNIN-1; docs/specs/api-reads.md, 8.1). Empty for the log-on window. Throws when the domain cannot be reached. windowsUserName: Environment.UserName. actionTellWhy: gets, for the log, which step
+		///ended it and why whenever nobody is given, also before it throws: states and kinds of exceptions, never a name.</summary>
+		public static SerializableDictionary<long,string> GetStartupUsers(string domainUserFromCmd,string windowsUserName,IDomainDirectory directory=null,Action<string> actionTellWhy=null) {
 			Meth.NoCheckMiddleTierRole();
-			IDomainDirectory domainDirectory=GetDirectory(directory);
-			ISignInSource signInSource=SignInSource.Get();
-			string ldapPath=signInSource.GetDomainSettings().LdapPath;
-			string distinguishedName=domainDirectory.GetDistinguishedName(ldapPath);
-			string domainGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
-			//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
-			string domainGuidPref=signInSource.TakeDomainGuid(domainGuid);
-			string domainUser=GetStartupDomainUser(domainUserFromCmd,windowsUserName,distinguishedName,domainDirectory.GetDefaultNamingContext(),domainGuid,domainGuidPref);
-			if(domainUser=="") {
-				return new SerializableDictionary<long,string>();
-			}
-			SerializableDictionary<long,string> dictUserNamesByNum=signInSource.GetUsersOfAccount(domainUser).ToSerializableDictionary(x => x.UserNum,x => x.UserName);
-			if(dictUserNamesByNum.Count==0) {
+			string step="the practice's domain settings";
+			try {
+				IDomainDirectory domainDirectory=GetDirectory(directory);
+				ISignInSource signInSource=SignInSource.Get();
+				string ldapPath=signInSource.GetDomainSettings().LdapPath;
+				step="the name of the domain at the login path";
+				string distinguishedName=domainDirectory.GetDistinguishedName(ldapPath);
+				step="the identifier of the domain at the login path";
+				string domainGuid=domainDirectory.GetDomainObjectGuid(ldapPath);
+				step="the stored identifier of the domain";
+				//Domain login may have been set up before the domain's ObjectGuid was recorded: it is then stored once a user with SecurityAdmin is signed in.
+				string domainGuidPref=signInSource.TakeDomainGuid(domainGuid);
+				step="the domain of the Windows user";
+				string defaultNamingContext=domainDirectory.GetDefaultNamingContext();
+				string domainUser=GetStartupDomainUser(domainUserFromCmd,windowsUserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref);
+				if(domainUser=="") {
+					actionTellWhy?.Invoke(GetWhyNoStartupDomainUser(domainUserFromCmd,windowsUserName,distinguishedName,defaultNamingContext,domainGuid,domainGuidPref));
+					return new SerializableDictionary<long,string>();
+				}
+				step="the users of the Windows account";
+				SerializableDictionary<long,string> dictUserNamesByNum=signInSource.GetUsersOfAccount(domainUser).ToSerializableDictionary(x => x.UserNum,x => x.UserName);
+				if(dictUserNamesByNum.Count==0) {
+					actionTellWhy?.Invoke("the Windows account is linked to no user");
+					return dictUserNamesByNum;
+				}
+				step="the state of the Windows account";
+				DirectoryAccountState directoryAccountState=WindowsAccountCheck.GetState(domainDirectory,ldapPath,windowsUserName,out string problem);
+				if(directoryAccountState!=DirectoryAccountState.Active) {
+					actionTellWhy?.Invoke(step+" is "+directoryAccountState+(problem=="" ? "" : ": "+problem));
+					Logger.LogToPath("Domain Login: the Windows user is not signed in, the account is not active: "+directoryAccountState,LogPath.Startup,LogPhase.Unspecified);
+					return new SerializableDictionary<long,string>();
+				}
 				return dictUserNamesByNum;
 			}
-			DirectoryAccountState directoryAccountState=WindowsAccountCheck.GetState(domainDirectory,ldapPath,windowsUserName);
-			if(directoryAccountState!=DirectoryAccountState.Active) {
-				Logger.LogToPath("Domain Login: the Windows user is not signed in, the account is not active: "+directoryAccountState,LogPath.Startup,LogPhase.Unspecified);
-				return new SerializableDictionary<long,string>();
+			catch(Exception ex) {
+				actionTellWhy?.Invoke(step+" could not be read: "+WindowsAccountCheck.GetKind(ex));
+				throw;
 			}
-			return dictUserNamesByNum;
+		}
+
+		///<summary>For the log: which rule of GetStartupDomainUser gave "". No name and no identifier.</summary>
+		private static string GetWhyNoStartupDomainUser(string domainUserFromCmd,string windowsUserName,string distinguishedName,string defaultNamingContext,string domainGuid,string domainGuidPref) {
+			if(string.IsNullOrEmpty(windowsUserName)) {
+				return "Windows gives no name of the user who runs the program";
+			}
+			if(string.IsNullOrEmpty(domainGuid)) {
+				return "the domain at the login path gives no identifier";
+			}
+			if(GetDomainOfName(defaultNamingContext)=="") {
+				return "the domain of the Windows user is not known";
+			}
+			if(GetDomainOfName(distinguishedName)=="") {
+				return "the login path gives no name of a domain";
+			}
+			if(GetDomainOfName(distinguishedName)!=GetDomainOfName(defaultNamingContext)) {
+				return "the login path is of another domain than the Windows user";
+			}
+			if(!string.IsNullOrEmpty(domainUserFromCmd)) {
+				return "the command line names another Windows account";
+			}
+			return "the stored identifier of the domain is "+(string.IsNullOrEmpty(domainGuidPref) ? "blank" : "another one than the domain's");
 		}
 
 		///<summary>The domain in a distinguished name: "OU=Staff,DC=Example,DC=local" gives "example.local". Empty when it names none.</summary>
@@ -324,7 +365,8 @@ namespace OpenPmsDentalBusiness {
 			//A blank password can be an anonymous bind, which some domains accept. Never treat that as a log on.
 			if(account=="" || string.IsNullOrEmpty(password)) {
 				result.Status=DomainSwitchStatus.InvalidCredentials;
-				result.Message=Lans.g("DomainLogin","Enter a domain user name and password.");
+				result.Message=!IsWindowsAccountsOnly ? Lans.g("DomainLogin","Enter a domain user name and password.")
+					: account=="" ? Lans.g("DomainLogin","Type your Windows account and its password.") : Lans.g("DomainLogin","Type your Windows password.");
 				return result;
 			}
 			IDomainDirectory domainDirectory=GetDirectory(directory);

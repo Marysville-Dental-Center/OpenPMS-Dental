@@ -15,6 +15,8 @@ namespace OpenPmsDental{
 	public partial class FormApptViews : FormODBase {
 		///<summary>MA-ROUTE-PREFS: the settings as this window showed them.</summary>
 		private readonly PrefsShown _prefsShown=new PrefsShown();
+		///<summary>The lists were read and every box shows what is stored. Else nothing is saved as the window closes: a box that was never filled is no choice.</summary>
+		private bool _isRead;
 		private bool _changed;
 		private List<ApptView> _listApptViews;
 
@@ -30,6 +32,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormApptViews_Load(object sender, System.EventArgs e) {
+			_isRead=TaskSideWindows.TryRead(this,FillWindow);
+			if(!_isRead) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			comboClinic.ClinicNumSelected=Clinics.ClinicNum;
 			FillViewList();
 			if(PrefC.GetInt(PrefName.AppointmentTimeIncrement)==5){
@@ -219,6 +228,9 @@ namespace OpenPmsDental{
 		}
 
 		private void FormApptViews_FormClosing(object sender,FormClosingEventArgs e) {
+			if(!_isRead) {
+				return;
+			}
 			int newIncrement=15;
 			if(radioFive.Checked) {
 				newIncrement=5;
@@ -230,7 +242,7 @@ namespace OpenPmsDental{
 				if(Prefs.UpdateInt(PrefName.AppointmentTimeIncrement,newIncrement)){
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
-			})) {
+			},Text)) {
 				e.Cancel=true;
 				return;
 			}

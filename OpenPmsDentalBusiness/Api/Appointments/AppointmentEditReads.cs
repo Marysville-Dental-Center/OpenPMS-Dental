@@ -122,6 +122,13 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>The subscriptions of the patient's coverage whose plan is gone: the coverage is not in the answer, and they are to be repaired.</summary>
 		public IReadOnlyList<long> ListInsSubNumsToRepair { get; }
 
+		///<summary>Reads the window's answer once more, now: for a window that is about to save. Throws ApiException.</summary>
+		public static AppointmentEditData ReadAgain(AppointmentEditQuestion appointmentEditQuestion) {
+			ApiCall apiCall=appointmentEditQuestion.MakeCall();
+			apiCall.IsReread=true;
+			return new AppointmentEditData(appointmentEditQuestion,AppointmentCalls.Send<JsonObject>(apiCall).Value!);
+		}
+
 		///<summary>Throws ApiException when a part that was asked for is missing or cannot be read.</summary>
 		public AppointmentEditData(AppointmentEditQuestion appointmentEditQuestion,JsonObject jsonObject) {
 			Question=appointmentEditQuestion;

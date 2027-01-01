@@ -77,7 +77,7 @@ None: each bug that was fixed showed itself on the old code.
 
 ## Left, for the owner
 
-- What is stored already: card tokens in older Audit Trail lines (`securitylog`) and in `xwebresponse.PayNote`, patients' names in older payment lines. Nothing was counted or changed.
+- What is stored already stays as it was written (owner, 2026-12-30).
   Answered on 2026-12-23: the tokens go, the names stay ([ANS-LEDGER](ANS-LEDGER.md)).
 - The date of a void was still the original payment's (api-ledger.md, question 1). Answered on 2026-12-23: the day of the void ([ANS-LEDGER](ANS-LEDGER.md)).
 

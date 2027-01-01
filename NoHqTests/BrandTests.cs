@@ -70,6 +70,17 @@ namespace NoHqTests {
 				+"is not the program naming itself, list it with its reason in NoHqTests\\Data\\brand-kept.tsv:\r\n"+string.Join("\r\n",listNotKept));
 		}
 
+		///<summary>Open Dental's hosted services are not in this program, so no text speaks of them by name. Left out: the history of database versions, file names on disk, the names of enums for the API, the reasons of reserved values and the actions of the
+		///eService log, which nobody is shown, the stored names of an alert category and of a display field, a log's folder, and the source of an old audit trail entry.</summary>
+		[TestMethod]
+		public void NoText_NamesEServices_OrOneOfThem() {
+			Regex regex=new Regex(@"(?<![A-Za-z])e-?services?(?![A-Za-z\\])|(?<![A-Za-z])e-?conne(?:ctor|ction)|sign-?up portal|(?<![A-Za-z])(?:web ?sched(?:ule)?|eclipb(?:oa|ao)rd)(?![A-Za-z])",RegexOptions.IgnoreCase);
+			List<BrandHit> listHits=FindBrandHits(RemovedAssembliesTests.GetRepositoryRoot(),regex)
+				.Where(x => !Path.GetFileName(x.File).StartsWith("ConvertDatabases") && x.File!="CodeBase/Utilities/ServicesHelper.cs" && !x.File.EndsWith(".g.cs") && !x.File.EndsWith("/TableTypes/EServiceLog.cs") && !x.File.EndsWith("/AlertCategories.cs")
+					&& !x.Text.StartsWith("Raised by ") && x.Text!="eClipboard is an Open Dental hosted service." && x.Text!="WebSched" && x.Text!="EClipboard" && !(x.File.EndsWith("/SecurityLog.cs") && x.Text=="eClipboard")).ToList();
+			Assert.AreEqual("",string.Join("\r\n",listHits),"Say what it does, for example online scheduling or text messages.");
+		}
+
 		[TestMethod]
 		public void EveryKeptRow_IsStillInTheSource() {
 			string pathRoot=RemovedAssembliesTests.GetRepositoryRoot();
@@ -239,7 +250,10 @@ namespace NoHqTests {
 		}
 
 		///<summary>Every literal of the shipped sources that names the brand, with its repository-relative path ('/' separators) and line.</summary>
-		public static List<BrandHit> FindBrandHits(string pathRoot) {
+		public static List<BrandHit> FindBrandHits(string pathRoot) => FindBrandHits(pathRoot,_regexBrand);
+
+		///<summary>As above, of another name.</summary>
+		private static List<BrandHit> FindBrandHits(string pathRoot,Regex regex) {
 			List<BrandHit> listHits=new List<BrandHit>();
 			foreach(string path in GetSourceFiles(pathRoot)) {
 				string pathRelative=path.Substring(pathRoot.Length).TrimStart('\\','/').Replace('\\','/');
@@ -269,7 +283,7 @@ namespace NoHqTests {
 				}
 				int[] arrayLineStarts=GetLineStarts(text);
 				for(int i=0;i<listLiterals.Count;i++) {
-					if(_regexBrand.IsMatch(listLiterals[i].Value)) {
+					if(regex.IsMatch(listLiterals[i].Value)) {
 						listHits.Add(new BrandHit { File=pathRelative,Line=GetLine(arrayLineStarts,listLiterals[i].Key),Text=listLiterals[i].Value });
 					}
 				}

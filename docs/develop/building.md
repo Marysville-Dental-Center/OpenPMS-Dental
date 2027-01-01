@@ -3,6 +3,8 @@
 The full build reference: prerequisites, the source, the build, the solution layout, and a development copy with its own database. The short version is in the [README](../../README.md#building). Setting up a new computer step by step: [new-computer.md](new-computer.md).
 
 
+The source builds and its tests run without the OpenPMS API server: the tests use a stand-in. **To sign in to the program you need a server,** which has an installer of its own.
+
 ## Prerequisites
 
 - Windows 11, 64-bit
@@ -123,19 +125,19 @@ The full build of `OpenDental.Local.slnf` (Debug, x64, `-m`, analyzers on, 16 lo
 - **`OpenDental.Local.slnf`** loads the program and its libraries, services and tools, the adoption and synthetic-data tools under `tools/`, and every test project under `tests/`. The older or standalone projects listed under [Repository layout](repository-layout.md) are not in it. `OpenDental.sln` lists the same projects, so either one builds the same set. The build scripts read the filter, so add a new project to both.
 - **`Directory.Build.targets`** gives the test projects their binding redirects, keeps the Microsoft Testing Platform's telemetry extension out of every output folder and applies the MSTest analyzer levels of `tests/MSTest.globalconfig` (the test projects use MSTest 4 from its NuGet packages since S4-1 of the .NET 10 move, `docs/port-notes/S4-1.md`). Every project is built from source: a missing project fails the build, and nothing is swapped for a DLL in `Required dlls/`.
 - **`Directory.Build.props`** and **`tests/Directory.Build.props`** hold the settings of the SDK-style projects only (flat `bin\Debug\` and `bin\Release\` output, x64 on .NET 10 and the helper x86, lock files, no generated assembly info); the classic projects ignore them. **`Directory.Packages.props`** names the version of every NuGet package (central package management); a project's `PackageReference` names none. **`global.json`** pins the .NET SDK, **`nuget.config`** the offline package folder. `tools\Get-ProjectBaseline.ps1` records what each project compiles, embeds and outputs, and compares that with the record in `tools/project-baseline/` taken before the change of project format.
-- **Version numbers:** `SharedAssemblyInfo.cs` in the repository root gives every shipped assembly its product name, copyright and release version (`0.0`). Each project's `AssemblyVersion` stays on its own line; for `OpenPmsDental.exe` and `OpenPmsDentalBusiness.dll` that is the compatibility version `24.3.63.0`, which the database checks use ([docs/develop/release-process.md](release-process.md)).
+- **Version numbers:** `SharedAssemblyInfo.cs` in the repository root gives every shipped assembly its product name, copyright and release version (`1.0.4`). Each project's `AssemblyVersion` stays on its own line; for `OpenPmsDental.exe` and `OpenPmsDentalBusiness.dll` that is the compatibility version `24.3.63.0`, which the database checks use ([docs/develop/release-process.md](release-process.md)).
 - **We don't merge from upstream.** Open Dental's public source stops at 24.3.63; later features are re-implemented from public documentation ([docs/specs/decoupling-plan.md](../specs/decoupling-plan.md)).
 - **`.gitignore`** ignores build output (`bin/`, `obj/`, `packages/`, `.vs/`). The `ConversionFiles` already tracked under `OpenPmsDental/bin/Debug` remain tracked.
 
 ## Running a development copy
 
-`OpenPmsDental.exe` needs a MariaDB database with its schema. `tools/New-DevDatabase.ps1` builds a development database from files in this repository, so you don't need Open Dental's installer or trial version. It is for development only: its seed is Open Dental's demo database, and its only user has a blank password. An office starts from [db/README.md](../../db/README.md) instead.
+`OpenPmsDental.exe` has no connection to a database, a Debug build neither: it needs an OpenPMS API server, and that server needs a MariaDB database with the program's schema. `tools/New-DevDatabase.ps1` builds such a development database from files in this repository, so you don't need Open Dental's installer or trial version. It is for development only: its seed is Open Dental's demo database, with one user, `Admin`. An office starts from [db/README.md](../../db/README.md) instead.
 
 ### The database server for development
 
 We test with MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password. Those are the script's defaults. Use the server settings of [Installing in an office](../admin/installing.md#database-server):
 
-- `sql_mode=` (blank). The convert scripts need it. If the server is stricter, the tool runs `SET GLOBAL sql_mode=''` and warns, the same thing `OpenPmsDental.exe` does at startup.
+- `sql_mode=` (blank). The convert scripts need it. If the server is stricter, the tool runs `SET GLOBAL sql_mode=''` and warns, as `OpenPmsDental.exe` did before version 1.0.
 - `default-storage-engine=MyISAM`. The seed tables are MyISAM, and the convert scripts create new tables in the server's default engine. With another default the database ends up with mixed engines, and the tool warns.
 
 ### Create the dev database
@@ -156,7 +158,7 @@ powershell -ExecutionPolicy Bypass -File tools\New-DevDatabase.ps1 -WithSampleDa
 6. With `-WithSampleData`, adds a few fictional providers, operatories, patients, schedules and appointments.
 7. Checks the result: `DataBaseVersion` and `ProgramVersion` match the program version, no conversion is left half-done, and every table and column declared by the code's table types exists. HQ-only tables are skipped.
 
-It takes about a minute. The database starts as the seed's fictional demo practice, with two providers and six operatories. The only user is **`Admin`, with a blank password**. Without patients the program opens as `Admin` by itself. With `-WithSampleData` the first log-on asks for a password: choose `Admin`, leave the box empty, and type a new one.
+It takes about a minute. The database starts as the seed's fictional demo practice, with two providers and six operatories. The only user is **`Admin`**. Nobody signs in with a password of Open PMS, so to sign in, a user has to be [linked to a Windows account](../how-to/link-users-to-windows-accounts.md) of a domain, and the program needs an OpenPMS API server on this database. Without them the program stops at the log-on window. The tests need neither: they sign in by themselves and use a stand-in for the server.
 
 The tool talks only to the database server. It sends all .NET web requests to a dead local proxy, so if anything tries to call out over HTTP, the tool lists the addresses and exits with code 3. By default it refuses servers other than `localhost`/`127.0.0.1`. `-Force` refuses to drop a database that holds more than 200 patients.
 
@@ -173,12 +175,10 @@ The tool talks only to the database server. It sends all .NET web requests to a 
 
 `Get-Help .\tools\New-DevDatabase.ps1 -Full` lists every option.
 
-### Point OpenPmsDental.exe at it
+### Start OpenPmsDental.exe
 
-`OpenPmsDental.exe` reads its connection from `FreeDentalConfig.xml` in its own folder, `OpenPmsDental\bin\Debug\`. Use one of these:
+1. Connect an OpenPMS API server to the database.
+2. Run `OpenPmsDentalDbSettings.exe` from `OpenPmsDental\bin\Debug\` as an administrator, and give it the server's address, a client certificate that the server knows, and the CA ([how](../how-to/set-up-the-openpms-api.md#later-or-to-test-it)). They go into `FreeDentalConfig.xml` in that folder.
+3. Start `OpenPmsDental\bin\Debug\OpenPmsDental.exe`. When it stops: [what it says, and what cures it](../admin/when-a-computer-does-not-connect.md).
 
-- Run the script with `-WriteConfig`. Add `-VerifyOnly` to only write the config for an existing database.
-- Copy `tools/FreeDentalConfig.dev.xml` to `OpenPmsDental\bin\Debug\FreeDentalConfig.xml` and set `<Database>` if you used `-Name`.
-- Pass the connection on the command line: `OpenPmsDental.exe ServerName=127.0.0.1 DatabaseName=opendental_dev MySqlUser=root`.
-
-Then build the solution (see [Build](#build)), start `OpenPmsDental\bin\Debug\OpenPmsDental.exe`, and log on as `Admin` (above).
+**A database connection in `FreeDentalConfig.xml`** (`-WriteConfig`; `tools/FreeDentalConfig.dev.xml`), or one on the command line (`ServerName=`, `DatabaseName=`, `MySqlUser=`), is not read by the program any more. It is for the tools that still work with a database. The tests need neither a server nor this file.

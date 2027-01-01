@@ -26,6 +26,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			[typeof(Provider)]=new[] { nameof(Provider.SSN),nameof(Provider.Birthdate),nameof(Provider.HourlyProdGoalAmt),nameof(Provider.MedicaidID) },
 			[typeof(Referral)]=new[] { nameof(Referral.SSN) },
 			[typeof(Screen)]=new[] { nameof(Screen.Birthdate) },
+			[typeof(UserOdPref)]=new[] { nameof(UserOdPref.ValueString) },//only a password: _dictKindsSayingSo
 			[typeof(Userod)]=new[] { nameof(Userod.PasswordIsStrong),nameof(Userod.DateTFail),nameof(Userod.FailedAttempts),nameof(Userod.DomainUser),nameof(Userod.IsPasswordResetRequired),
 				nameof(Userod.DateTLastLogin) },
 		};
@@ -34,6 +35,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///value is read as it is, whatever they say: they are stored columns too.</summary>
 		private static readonly Dictionary<Type,string[]> _dictColumnsSayingSo=new Dictionary<Type,string[]> {
 			[typeof(ProgramProperty)]=new[] { nameof(ProgramProperty.IsMasked),nameof(ProgramProperty.IsHighSecurity) },
+		};
+
+		///<summary>The same for classes whose rows say it by their kind: the column of the kind, and the kind that comes without its value.</summary>
+		private static readonly Dictionary<Type,(string column,string kind)> _dictKindsSayingSo=new Dictionary<Type,(string column,string kind)> {
+			[typeof(UserOdPref)]=(nameof(UserOdPref.FkeyType),nameof(UserOdFkeyType.ProgramPassword)),//a user's own password for a program link: stored, and never answered
 		};
 
 		///<summary>Enums that an old row can hold a number without a name for, and that the answer then leaves out, where other tables' are null. That is known: the program's row has the enum's 0, as null gives it.</summary>
@@ -57,11 +63,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public static bool IsLeftOut(ApiRowField apiRowField,JsonObject jsonObjectAnswer) {
 			//A text that is null: only a value that is not given is; an empty one is "".
 			return (!jsonObjectAnswer.TryGetPropertyValue(apiRowField.Column.Name,out JsonNode? jsonNode) || (jsonNode==null && apiRowField.Column.Kind==ApiRowKind.Text)) && GetColumns(apiRowField.FieldInfo.DeclaringType!).Contains(apiRowField.Column.Name,StringComparer.Ordinal)
-				&& (!_dictColumnsSayingSo.TryGetValue(apiRowField.FieldInfo.DeclaringType!,out string[]? arraySayingSo) || arraySayingSo.Any(x => IsTrue(jsonObjectAnswer[x])));
+				&& (!_dictColumnsSayingSo.TryGetValue(apiRowField.FieldInfo.DeclaringType!,out string[]? arraySayingSo) || arraySayingSo.Any(x => IsTrue(jsonObjectAnswer[x])))
+				&& (!_dictKindsSayingSo.TryGetValue(apiRowField.FieldInfo.DeclaringType!,out (string column,string kind) sayingSo) || IsText(jsonObjectAnswer[sayingSo.column],sayingSo.kind));
 		}
 
 		private static bool IsTrue(JsonNode? jsonNode) {
 			return jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out bool isTrue) && isTrue;
+		}
+
+		private static bool IsText(JsonNode? jsonNode,string text) {
+			return jsonNode is JsonValue jsonValue && jsonValue.TryGetValue(out string? value) && value==text;
 		}
 
 		///<summary>Whether this column, missing in an answer, means that the row holds a number without a name.</summary>

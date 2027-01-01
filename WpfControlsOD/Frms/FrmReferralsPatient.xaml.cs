@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 	public partial class FrmReferralsPatient : FrmODBase {
 		public long PatNum;
 		private List<RefAttach> _listRefAttaches;
+		///<summary>The last new one whose save was refused or got no answer; null when there is none. The same one is sent again (SaveNew).</summary>
+		private RefAttach _refAttachNotSaved;
 		///<summary>What the list shows beside the attachments, and what a new one takes from the patient.</summary>
 		private PatientReferralsParts _patientReferralsParts;
 		///<summary>READS-EDITPAT: null while the window reads the database.</summary>
@@ -217,11 +219,28 @@ namespace OpenPmsDental {
 			refattach.RefDate=DateTime.Today;
 			refattach.IsTransitionOfCare=frmReferralSelect.ReferralSelected.IsDoctor;
 			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
-			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+			refattach=SaveNew(refattach);
+			if(refattach==null) {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred From "+Referrals.GetNameFL(refattach.ReferralNum));
 			RefreshGrid(refattach.RefAttachNum);
+		}
+
+		///<summary>Returns the attachment that is saved now, null when none is, which was said. A save without an answer may have been carried out: when the user adds the same referral again, the
+		///attachment of the first time is sent, which the OpenPMS API knows again, so the patient has it once.</summary>
+		private RefAttach SaveNew(RefAttach refAttach) {
+			if(_refAttachNotSaved!=null && _refAttachNotSaved.ReferralNum==refAttach.ReferralNum && _refAttachNotSaved.RefType==refAttach.RefType && _refAttachNotSaved.PatNum==refAttach.PatNum
+				&& _refAttachNotSaved.ProcNum==refAttach.ProcNum && _refAttachNotSaved.RefDate==refAttach.RefDate)
+			{
+				refAttach=_refAttachNotSaved;
+			}
+			_refAttachNotSaved=refAttach;
+			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refAttach))) {
+				return null;
+			}
+			_refAttachNotSaved=null;
+			return refAttach;
 		}
 
 		private void sendSummaryOfCare(Referral referral, long refAttachNum) {
@@ -298,7 +317,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			emailMessage.MsgType=EmailMessageSource.WebMail;
-			EmailMessages.Insert(emailMessage);//Insert mail into DB for patient portal
+			if(!SetupListsL.TrySave(() => EmailMessages.Insert(emailMessage))) {//for the patient portal
+				Cursor=Cursors.Arrow;
+				return;//not sent, so not counted as provided below
+			}
 			EhrMeasureEvent ehrMeasureEvent=new EhrMeasureEvent();
 			ehrMeasureEvent.DateTEvent=DateTime.Now;
 			ehrMeasureEvent.EventType=EhrMeasureEventType.SummaryOfCareProvidedToDr;
@@ -317,8 +339,8 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogCancel) {
 				return;
 			}
-			RefAttach refattach=MakeReferredTo(frmReferralSelect.ReferralSelected);
-			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+			RefAttach refattach=SaveNew(MakeReferredTo(frmReferralSelect.ReferralSelected));
+			if(refattach==null) {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred To "+Referrals.GetNameFL(refattach.ReferralNum));
@@ -407,7 +429,8 @@ namespace OpenPmsDental {
 			refattach.RefDate=DateTime.Today;
 			refattach.IsTransitionOfCare=false;
 			refattach.ItemOrder=_listRefAttaches.Select(x=>x.ItemOrder+1).OrderByDescending(x=>x).FirstOrDefault();//Max+1 or 0
-			if(!SetupListsL.TrySave(() => RefAttaches.Insert(refattach))) {
+			refattach=SaveNew(refattach);
+			if(refattach==null) {
 				return;
 			}
 			RefAttaches.MakeAddLogEntry(PatNum,"Referred (custom) "+Referrals.GetNameFL(refattach.ReferralNum));

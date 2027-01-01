@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-IMAGES, documents, mounts and captures through the OpenPMS API, switched off
+# Port note: MA-ROUTE-IMAGES, documents, mounts and captures through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.2 says how it was built), part of the [migration plan](../specs/api-migration.md). A feature of the fork's own. The other half of the same area, sheets,
 eForms, letters and EOBs, is [MA-ROUTE-FORMS](MA-ROUTE-FORMS.md). Specification: OpenPMS-Dental-API `24fecf4`. The API does not serve these operations yet: the specification alone says what they do.
-**The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. The two halves are one area and are switched on together. Changed with the
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Images` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. The two halves are one area and were switched on together. Changed with the
 area off too: bugs 70 to 74 and 76 ([section 9](../specs/api-images-forms.md#9-bugs-found)), and a slot that is larger than its mount stays at the mount's edge when it is dragged, in both layout windows.
 
 Routed, a gesture is one save: the file, the rows, the findings of an image analysis that move with the image, and the line in the security log, all or nothing. The program writes none of these tables and no file of an

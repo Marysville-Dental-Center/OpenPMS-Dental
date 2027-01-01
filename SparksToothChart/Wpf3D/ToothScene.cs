@@ -155,7 +155,7 @@ namespace SparksToothChart.Wpf3D {
 	///<summary>One tooth group drawn in the 3D layer: which mesh (the model of a tooth ID and the index of the group in its ToothGraphic.Groups,
 	///the key of ToothMeshCache), with which colour, specular value and model transform, and with which winding. Immutable.</summary>
 	public sealed class ToothSceneItem3D {
-		///<summary>The model's tooth ID: 1-32, A-T or "implant"; or, since TC-6, a shape of ToothSceneShapes (ToothSceneShapes.Box).</summary>
+		///<summary>The model's tooth ID: 1-32, A-T or "implant", with ToothGraphic.PREFIX_TONGUE_SIDE for the front row seen from the tongue; or, since TC-6, a shape of ToothSceneShapes (ToothSceneShapes.Box).</summary>
 		public readonly string ToothId;
 		///<summary>The index of the group in the model's ToothGraphic.Groups.</summary>
 		public readonly int GroupIndex;
@@ -271,6 +271,15 @@ namespace SparksToothChart.Wpf3D {
 				listOriented.Add(arrayPoints);
 			}
 			return new ToothSceneItem2D(ChartItem2DKind.Polygons,Color.FromArgb(255,color),listOriented,null,null,Point.Empty,0,source);
+		}
+
+		///<summary>The same item so many pixels to the right and down.</summary>
+		public ToothSceneItem2D Move(int x,int y) {
+			List<PointF[]> listPolygons=new List<PointF[]>();
+			foreach(PointF[] arrayPoints in Polygons) {
+				listPolygons.Add(Array.ConvertAll(arrayPoints,point => new PointF(point.X+x,point.Y+y)));
+			}
+			return new ToothSceneItem2D(Kind,Color,listPolygons,Text,Font,new Point(Origin.X+x,Origin.Y+y),WidthPixels,Source);
 		}
 
 		public static ToothSceneItem2D CreateText(string text,Color color,ChartFont font,Point origin,int widthPixels,string source) {
@@ -493,6 +502,27 @@ namespace SparksToothChart.Wpf3D {
 			float yScreen;
 			ProjectDirectX(transform,x,y,z,out xScreen,out yScreen);
 			return new PointF(xScreen+0.5f,yScreen+0.5f);
+		}
+
+		///<summary>VIEW-DRAG: what this scene's image shows in the rectangle, as a scene of its own: the same pixels there.</summary>
+		public ToothScene GetPart(Rectangle rectangle) {
+			float mmPerPixel=WidthProjection/Size.Width;
+			float x=((Size.Width-rectangle.Width)/2f-rectangle.X)*mmPerPixel;
+			float y=(rectangle.Y-(Size.Height-rectangle.Height)/2f)*mmPerPixel;
+			ChartMatrix matrixMove=ChartMatrix.Translation(x,y,0);
+			List<ToothSceneItem2D> listItems2D=new List<ToothSceneItem2D>();
+			foreach(ToothSceneItem2D item in Items2D) {
+				listItems2D.Add(item.Move(-rectangle.X,-rectangle.Y));
+			}
+			return new ToothScene(rectangle.Size,ColorBackground,IsPerio,rectangle.Width*mmPerPixel,rectangle.Height*mmPerPixel,MoveItems(Items3D,matrixMove),listItems2D,MoveItems(Items3DUnder,matrixMove));
+		}
+
+		private static List<ToothSceneItem3D> MoveItems(ReadOnlyCollection<ToothSceneItem3D> listItems,ChartMatrix matrixMove) {
+			List<ToothSceneItem3D> listMoved=new List<ToothSceneItem3D>();
+			foreach(ToothSceneItem3D item in listItems) {
+				listMoved.Add(new ToothSceneItem3D(item.ToothId,item.GroupIndex,item.GroupType,item.Color,item.Specular,item.Transform*matrixMove,item.Source,item.IsFlat));
+			}
+			return listMoved;
 		}
 
 		///<summary>True when other's 3D layer would give the same pixels: same size, background, light and the same 3D items (opaque and beneath) in

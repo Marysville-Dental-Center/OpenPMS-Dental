@@ -727,6 +727,52 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The procedure has come, and the list of providers that its filling needs does not. Without an answer the window closes. Refused, it stays as before, but covered, and no key reaches Save.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(503)]
+		[DataRow(403)]
+		public void TheFillingStopsHalfWay_ItCountsAsNotFilled_AndClosesWithoutAnAnswer(int status) {
+			List<Exception> listSaid=new List<Exception>();
+			WindowRig.Run(() => {
+				Application.ThreadException+=(sender,e) => listSaid.Add(e.Exception);//of this thread, which ends with the test
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				using Rig rig=new Rig(isApi:true);
+				rig.Practice!.HoldReads=holdReads;
+				using FormProcEdit formProcEdit=rig.OpenEdit(_procNumSigned,isWaited:false);
+				using ListsAway listsAway=new ListsAway(status,B.InvalidType.Providers,nameof(B.Providers));
+				holdReads.Set();
+				Rig.WaitUntil(() => listSaid.Count>0,"what is said");
+				Rig.Pump(300);
+				Assert.AreEqual(status==503,formProcEdit.IsDisposed,"Closed.");
+				Assert.IsTrue(IsWaiting(formProcEdit),"It counts as not filled.");
+				Assert.IsFalse(Get<Control>(formProcEdit,"butSave").Enabled);
+				Assert.AreEqual("",string.Join(", ",rig.TakeCalls().Where(x => !x.StartsWith("GET",StringComparison.Ordinal))));
+			});
+			Assert.AreEqual(status,((ApiException)listSaid[0]).Status);
+		}
+
+		///<summary>The list of referrals is not given: without an answer, or refused to this user. The box stayed empty in silence, and Save stored that there is no ordering referral. The window opens as before, says
+		///it, and Save keeps the number.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(0)]
+		[DataRow(503)]
+		[DataRow(403)]
+		public void TheOrderingReferral_ThatCannotBeRead_StaysAsItIs(int status) {
+			long referralNum=Crud.ReferralCrud.Insert(new B.Referral { LName="Sampleton",FName="Orders" });
+			B.Cache.ClearCaches(B.InvalidType.Referral);
+			WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.Practice!.GetEdit(_procNumSigned)["Procedure"]!["OrderingReferralNum"]=referralNum;
+				using ListsAway? listsAway=status==0 ? null : new ListsAway(status,B.InvalidType.Referral,nameof(B.Referrals));
+				using FormProcEdit formProcEdit=rig.OpenEdit(_procNumSigned);
+				StringAssert.Contains(Get<Control>(formProcEdit,"textOrderingProviderOverride").Text,status==0 ? "Sampleton" : "cannot be shown now");
+				Assert.AreEqual(referralNum,Get<B.Referral>(formProcEdit,"_referralOrdering").ReferralNum);
+				Assert.IsTrue(Get<Control>(formProcEdit,"butSave").Enabled);
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void AProcedureThatIsGone_IsSaid_AndTheWindowCloses() {

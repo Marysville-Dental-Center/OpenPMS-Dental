@@ -33,13 +33,18 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>Saves the definition. passwordTyped: the SFTP password when it was typed, "" to clear it, null to keep the stored one. A built-in one
-		///that is not enabled any more loses its row, and its key becomes 0.</summary>
-		public void Save(string? passwordTyped) {
-			JsonObject jsonObject=MakeBody(_hL7Def);
-			if(passwordTyped!=null) {
-				jsonObject[nameof(HL7DefSave.SftpPassword)]=passwordTyped;
-			}
-			_hL7Def.HL7DefNum=SetupListsApi.SaveWhole(Whole,this,jsonObject,_jsonObjectOld,isDeletedByIt:_hL7Def.IsInternal && !_hL7Def.IsEnabled);
+		///that is not enabled any more loses its row, and its key becomes 0. funcAskSecrets: asks for the password when the server is changed (SecretsAgain.Save).</summary>
+		public void Save(string? passwordTyped,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets=null) {
+			_hL7Def.HL7DefNum=SecretsAgain.Save(dictTyped => {
+				JsonObject jsonObject=MakeBody(_hL7Def);
+				if(passwordTyped!=null) {
+					jsonObject[nameof(HL7DefSave.SftpPassword)]=passwordTyped;
+				}
+				if(dictTyped.TryGetValue(nameof(HL7DefSave.SftpPassword),out string? passwordAgain)) {
+					jsonObject[nameof(HL7DefSave.SftpPassword)]=passwordAgain;
+				}
+				return SetupListsApi.SaveWhole(Whole,this,jsonObject,_jsonObjectOld,isDeletedByIt:_hL7Def.IsInternal && !_hL7Def.IsEnabled);
+			},funcAskSecrets);
 		}
 
 		///<summary>Adds a definition with its whole tree, for Copy and Duplicate: none of its rows has a key yet, whatever the original's are.</summary>

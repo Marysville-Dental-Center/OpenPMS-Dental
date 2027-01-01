@@ -4,6 +4,7 @@ using System.Collections;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -101,7 +102,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormClearinghouseEdit_Load(object sender,System.EventArgs e) {
-			comboFormat.Items.AddEnums<ElectronicClaimFormat>();
+			comboFormat.Items.AddListEnum(Enum.GetValues(typeof(ElectronicClaimFormat)).Cast<ElectronicClaimFormat>().Where(x => x!=ElectronicClaimFormat.x837D_4010));
 			//CH-API: by value, because the values are not contiguous (OpenPmsApi is 111); the list keeps every name, OpenPMS API first.
 			foreach(EclaimsCommBridge commBridge in OpenPmsApiClearinghouse.GetCommBridgeOrder()) {
 				string translatedCommBridgeName=commBridge==EclaimsCommBridge.OpenPmsApi ? "OpenPMS API" : Lan.g("enumEclaimsCommBridge",commBridge.ToString());
@@ -204,7 +205,7 @@ namespace OpenPmsDental{
 			FillPasswordStored();
 			textExportPath.Text=ClearinghouseCur.ExportPath;
 			textResponsePath.Text=ClearinghouseCur.ResponsePath;
-			ODException.SwallowAnyException(() => { comboFormat.SelectedIndex=(int)ClearinghouseCur.Eformat; });
+			ODException.SwallowAnyException(() => { SetFormat(ClearinghouseCur.Eformat); });
 			ODException.SwallowAnyException(() => { comboCommBridge.SetSelectedEnum(ClearinghouseCur.CommBridge); });
 			if(ClearinghouseCur.SenderTIN==""){
 				radioSenderOD.Checked=true;
@@ -461,7 +462,7 @@ namespace OpenPmsDental{
 			}
 			if(comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi) {
 				//CH-API: 5010 claims only; and the hidden login, password, folders and program are kept empty (no credentials for the API here).
-				if(!OpenPmsApiClearinghouse.IsFormatAllowed((ElectronicClaimFormat)comboFormat.SelectedIndex)) {
+				if(!OpenPmsApiClearinghouse.IsFormatAllowed(GetFormat())) {
 					MessageBox.Show(Lan.g(this,OpenPmsApiClearinghouse.MessageFormat));
 					return false;
 				}
@@ -495,7 +496,7 @@ namespace OpenPmsDental{
 				ClearinghouseHq.Password=ClearinghouseCalls.GetPasswordEntered(textPassword.Text,ClearinghouseHqOld.Password,null,isClinic:false,_isPasswordCleared);
 				ClearinghouseHq.ExportPath=textExportPath.Text;
 				ClearinghouseHq.ResponsePath=textResponsePath.Text;
-				ClearinghouseHq.Eformat=(ElectronicClaimFormat)(comboFormat.SelectedIndex);
+				ClearinghouseHq.Eformat=GetFormat();
 				ClearinghouseHq.CommBridge=comboCommBridge.GetSelected<EclaimsCommBridge>();
 				ClearinghouseHq.ModemPort=PIn.Byte(textModemPort.Text);
 				ClearinghouseHq.ClientProgram=textClientProgram.Text;
@@ -589,8 +590,25 @@ namespace OpenPmsDental{
 			return true;
 		}
 
+		///<summary>By its value, not by its place: 4010 is not in the list.</summary>
+		private ElectronicClaimFormat GetFormat() {
+			return comboFormat.SelectedIndex<0 ? ElectronicClaimFormat.None : comboFormat.GetSelected<ElectronicClaimFormat>();
+		}
+
+		///<summary>One that is still set to 4010 shows it, and nothing of the list is chosen: it is saved only with another format.</summary>
+		private void SetFormat(ElectronicClaimFormat electronicClaimFormat) {
+			comboFormat.SetSelectedKey<ElectronicClaimFormat>((long)electronicClaimFormat,x => (long)x,
+				x => x==(long)ElectronicClaimFormat.x837D_4010 ? Lan.g(this,ClaimFormat4010.TextShown) : x.ToString());
+		}
+
 		private bool ValidateFields() {
-			if(comboFormat.SelectedIndex==-1) {
+			if(comboFormat.SelectedIndex==-1 && ClaimFormat4010.IsUsedBy(ClearinghouseCur)) {
+				if(ClinicNum==0) {//for a clinic the format can't be changed: it is the practice's
+					MsgBox.Show(this,ClaimFormat4010.TextChooseAnother);
+					return false;
+				}
+			}
+			else if(comboFormat.SelectedIndex==-1) {
 				MsgBox.Show(this,"Invalid Format.");
 				return false;
 			}
@@ -603,9 +621,7 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Description cannot be blank.");//HQ
 					return false;
 				}
-				if(comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_4010 //HQ
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_5010_dental
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837_5010_med_inst) {
+				if(GetFormat().In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {//HQ
 					if(textISA02.Text.Length>10) {
 						MsgBox.Show(this,"ISA02 must be 10 characters or less.");
 						return false;
@@ -656,7 +672,7 @@ namespace OpenPmsDental{
 						MsgBox.Show(this,"Segment terminator must be a valid 2 digit hexadecimal number or blank.");
 						return false;
 					}
-					if(comboFormat.SelectedIndex==0) {//HQ
+					if(GetFormat()==ElectronicClaimFormat.None) {//HQ
 						if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Format not selected. Claims will not send. Continue anyway?")) {
 							return false;
 						}
@@ -666,10 +682,7 @@ namespace OpenPmsDental{
 			//X12-SENDER (lead fix at the merge): upstream refused a Sender TIN for Emdeon (ISA08 0135WCH00), because Emdeon took Open Dental Inc
 			//as the submitter. The practice is always the sender now, either through its billing provider (blank Sender TIN) or through the
 			//submitter ID Emdeon gives it (entered below), so both are allowed. Emdeon may need the practice registered as its submitter first.
-			if(comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_4010
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_5010_dental
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837_5010_med_inst)
-			{//Clinic
+			if(GetFormat().In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {//Clinic
 				if(radioSenderBelow.Checked) {
 					if(textSenderTIN.Text.Length<2) {
 						MsgBox.Show(this,"Sender TIN is required.");
@@ -773,7 +786,7 @@ namespace OpenPmsDental{
 		///</summary>
 		private void ApplyOpenPmsApiSetup() {
 			Clearinghouse clearinghouse=new Clearinghouse();
-			clearinghouse.Eformat=comboFormat.SelectedIndex<0 ? ElectronicClaimFormat.None : (ElectronicClaimFormat)comboFormat.SelectedIndex;
+			clearinghouse.Eformat=GetFormat();
 			clearinghouse.ISA05=textISA05.Text;
 			clearinghouse.SenderTIN=radioSenderOD.Checked ? "" : textSenderTIN.Text;
 			clearinghouse.SenderName=textSenderName.Text;
@@ -784,7 +797,7 @@ namespace OpenPmsDental{
 			textISA08.Text=clearinghouse.ISA08;
 			textGS03.Text=clearinghouse.GS03;
 			textISA15.Text=clearinghouse.ISA15;
-			comboFormat.SelectedIndex=(int)clearinghouse.Eformat;
+			SetFormat(clearinghouse.Eformat);
 			if(clearinghouse.SenderTIN=="") {
 				radioSenderOD.Checked=true;
 				radioSenderBelow.Checked=false;
@@ -796,10 +809,7 @@ namespace OpenPmsDental{
 
 		private void comboFormat_SelectedIndexChanged(object sender,EventArgs e) {
 			//Phone number cannot include punctuation when one of these formats is selected.
-			if(comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_4010
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837D_5010_dental
-				|| comboFormat.SelectedIndex==(int)ElectronicClaimFormat.x837_5010_med_inst)
-			{
+			if(GetFormat().In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {
 				textSenderTelephone.IsFormattingEnabled=false;
 			}
 			else {

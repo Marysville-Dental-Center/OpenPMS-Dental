@@ -95,6 +95,12 @@ namespace SparksToothChart {
 		None,
 		///<summary>The lingual Class V (LINGUAL-V, docs/specs/lingual-class-v.md): the band at the lingual gum line, the mirror of V. Not in the
 		///tooth models: ToothGraphic carves it from the enamel when the tooth is made. Painted for the surface L5; painted with the enamel.</summary>
-		LV
+		LV,
+		///<summary>The part of L that lies in the lingual Class V band. Painted for L and for L5.</summary>
+		LLV,
+		///<summary>Only on anterior teeth and lower first premolars. The part of M that lies in the lingual Class V band. Painted for M and for L5.</summary>
+		MLV,
+		///<summary>Only on anterior teeth and lower first premolars. The part of D that lies in the lingual Class V band. Painted for D and for L5.</summary>
+		DLV
 	}
 }

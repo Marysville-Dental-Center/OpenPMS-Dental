@@ -491,7 +491,8 @@ namespace ApiTrialTests.Actions {
 				ArrangeLabs(x);
 				EhrLabImages.Insert(new EhrLabImage { EhrLabNum=x.Keys["order"],DocNum=-1 });
 				x.Keys["document"]=AddDocument(x);
-			},x => x.Say("Saved",ClinicalL.TrySave(() => EhrLabImages.InsertAllForLabNum(x.Keys["order"],false,new List<long> { x.Keys["document"] })))),
+			},x => x.Say("Saved",ClinicalL.TrySave(() => EhrLabImages.InsertAllForLabNum(x.Keys["order"],false,new List<long> { x.Keys["document"] },
+				EhrLabImages.IsWaitingForImages(x.Keys["order"]),EhrLabImages.Refresh(x.Keys["order"]).ConvertAll(y => y.DocNum))))),
 			new TrialAction("A lab message brings a new order",ArrangeLabs,x => ImportLab(x,"patient","C3","F3","95")),
 			new TrialAction("A lab message brings newer results of an order",ArrangeLabs,x => ImportLab(x,"patient","A7","F7","101")),
 			new TrialAction("A lab message moves an order to another patient",x => {

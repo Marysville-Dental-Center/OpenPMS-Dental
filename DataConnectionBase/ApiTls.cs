@@ -55,7 +55,7 @@ namespace DataConnectionBase {
 			problem="";
 			string thumbprintNormal=DbConnectionConfig.NormalizeThumbprint(thumbprint);
 			if(thumbprintNormal=="") {
-				problem="This computer has no client certificate for the database (ClientCertThumbprint), and the OpenPMS API uses the same one.";
+				problem="This computer has no client certificate (ClientCertThumbprint). The OpenPMS API knows a computer by it.";
 				return null;
 			}
 			X509Certificate2 x509Certificate2Found=null;
@@ -421,13 +421,16 @@ namespace DataConnectionBase {
 				if(listReasons.Count==0) {
 					listReasons.Add("its chain cannot be built");
 				}
-				return "The server's certificate "+string.Join(", and ",listReasons)+".";
+				return "The server's certificate "+string.Join(", and ",listReasons)+"."
+					+(listReasons.Contains(REASON_DATES) ? " This computer's clock says "+x509Chain.ChainPolicy.VerificationTime.ToString("g")+": if that is wrong, set it right and try again." : "");
 			}
 		}
 
+		private const string REASON_DATES="has expired or is not valid yet";
+
 		private static string GetReason(X509ChainStatusFlags x509ChainStatusFlags) {
 			if((x509ChainStatusFlags&(X509ChainStatusFlags.NotTimeValid|X509ChainStatusFlags.NotTimeNested))!=0) {
-				return "has expired or is not valid yet";
+				return REASON_DATES;
 			}
 			if((x509ChainStatusFlags&(X509ChainStatusFlags.UntrustedRoot|X509ChainStatusFlags.PartialChain))!=0) {
 				return "is not issued by the office CA";

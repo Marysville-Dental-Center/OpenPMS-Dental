@@ -44,7 +44,7 @@ namespace ImagingCapture.Session {
 			}
 			AddQuarantined(path);
 			Document document=new Document { DocNum=--_docNumWaiting,PatNum=PatNum,DocCategory=request.DocCategory,DateCreated=image.ReceivedAt,ProvNum=request.ProvNum,
-				Description=labelExtra??"",FileName="",ImgType=ImageType.Radiograph };
+				Description=RadiographSavePlanner.GetDescription(labelExtra,image)??"",FileName="",ImgType=ImageType.Radiograph };
 			_dictWaiting[request.CaptureKey]=document;
 			bool isExtra=!IsSingleTarget && idxTarget==-1;
 			if(isExtra) {
@@ -72,10 +72,10 @@ namespace ImagingCapture.Session {
 				_mountSlots.SetPlaced(idxTarget,document);
 				AdvanceTarget();
 			}
-			SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.WaitingToBeSaved);
-			NoticeText=CaptureSessionText.WaitingNotice;
+			SetIndicator(CaptureIndicatorState.Saved,CaptureSessionText.WaitingToBeSaved+(image.IsIncomplete ? CaptureSessionText.SavedIncomplete : ""));
+			NoticeText=(RadiographSavePlanner.GetIncompleteWarning(image,request.Target.GetLabel())+" "+CaptureSessionText.WaitingNotice).Trim();
 			Log("Waiting to be saved ("+request.Target.GetLabel()+"): "+path);
-			PlaySound(CaptureSound.Saved);
+			PlaySound(image.IsIncomplete ? CaptureSound.NotReceived : CaptureSound.Saved);
 			return true;
 		}
 

@@ -579,6 +579,7 @@ namespace OpenPmsDental{
 			List<ProgramProperty> listProgramPropertiesAltered=_listProgramProperties.FindAll(x => IsHighSecurity(x) && IsAltered(x));
 			if(!ProgramProperties.TryEncryptXChargeAuthKeys(_listProgramProperties)) {
 				MsgBox.Show(this,"The Auth Key could not be encrypted, so nothing was saved. Try again.");
+				ProgramProperties.DecryptXChargeAuthKeys(_listProgramProperties);//those before it are encrypted already
 				return;
 			}
 			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {
@@ -605,6 +606,7 @@ namespace OpenPmsDental{
 				}
 			});
 			if(!isSaved) {
+				ProgramProperties.DecryptXChargeAuthKeys(_listProgramProperties);//plain again while the window stays open, as Load has them
 				return;
 			}
 			#endregion Save

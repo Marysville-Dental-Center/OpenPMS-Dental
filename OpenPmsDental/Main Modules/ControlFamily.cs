@@ -58,9 +58,7 @@ namespace OpenPmsDental{
 		#endregion Fields - Private
 
 		#region Fields - Public
-		///<summary>API-2 (docs/specs/openpms-api-mode.md, 3.7.1): whether the patient grid's right-click offers Workflow history (the OpenPMS API serves
-		///workflow and the user may see a patient's history), and what it opens. Set by the main window.</summary>
-		public Func<bool> FuncIsWorkflowHistoryShown=() => false;
+		///<summary>API-2 (docs/specs/openpms-api-mode.md, 3.7.1): what the patient grid's right-click Workflow history opens. Set by the main window.</summary>
 		public Action<long> ActionWorkflowHistory=patNum => { };
 		#endregion Fields - Public
 
@@ -100,6 +98,9 @@ namespace OpenPmsDental{
 
 		private void gridPat_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			if(Plugins.HookMethod(this,"ContrFamily.gridPat_CellDoubleClick",_patient)) {
+				return;
+			}
+			if(_patient==null) {//nobody, or the next one is on the way
 				return;
 			}
 			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
@@ -272,7 +273,9 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers - GridFamily
 		private void gridFamily_CellClick(object sender,ODGridClickEventArgs e) {
-			SelectPatientHere(gridFamily.SelectedTag<Patient>());
+			Patient patient=gridFamily.SelectedTag<Patient>();
+			_patNumFamilyClicked=patient.PatNum;
+			SelectPatientHere(patient);
 		}
 
 		private void gridFamily_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -377,8 +380,13 @@ namespace OpenPmsDental{
 			}
 			_listInsSubs=InsSubs.RefreshForFam(_family);
 			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);//this is only here in case, if in FormModuleSetup, the InsDefaultCobRule is changed and cob changed for all plans.
-			InsSub insSub=_listInsSubs.Find(x => x.InsSubNum==patPlan.InsSubNum);
+			InsSub insSub=InsSubs.GetSub(patPlan.InsSubNum,_listInsSubs);//by itself when it is not among those of the family
 			InsPlan insPlan=InsPlans.GetPlan(insSub.PlanNum,_listInsPlans);
+			if(insSub.InsSubNum==0 || insPlan==null) {//the coverage names a subscription or a plan that is gone
+				Cursor=Cursors.Default;
+				MsgBox.Show(this,"Insurance plan for this patient no longer exists.  Refresh the module.");
+				return;
+			}
 			string insHistPref=(string)((GridOD)sender).ListGridRows[e.Row].Tag;
 			if(string.IsNullOrEmpty(insHistPref)) {
 				Cursor=Cursors.Default;
@@ -391,7 +399,7 @@ namespace OpenPmsDental{
 								UpdateConflictingOrdinals(patPlan,listPatPlans);
 							}
 						}
-						RefreshIfShowing(patNumShown);
+						RefreshIfShowing(patNumShown,isSaved);
 					});
 					return;
 				}
@@ -666,7 +674,7 @@ namespace OpenPmsDental{
 				toolBarMain.Buttons.Add(toolBarButton);
 			}
 			if(CrmCommunicationAvailable) {
-				//CRM-1 (docs/specs/crm.md, 11.2): the patient's calls, texts and notes from the OpenPMS API, beside the commlog; only while the CRM is there.
+				//CRM-1 (docs/specs/crm.md, 11.2): the patient's calls, texts and notes from the OpenPMS API, beside the commlog.
 				toolBarMain.Buttons.Add(new ODToolBarButton(ODToolBarButtonStyle.Separator));
 				toolBarMain.Buttons.Add(new ODToolBarButton(Lan.g(this,"Communication"),EnumIcons.Call,
 					Lan.g(this,"The patient's calls, texts and notes in the CRM"),"CrmCommunication"));
@@ -675,13 +683,9 @@ namespace OpenPmsDental{
 			toolBarMain.Invalidate();
 			Plugins.HookAddCode(this,"ContrFamily.LayoutToolBar_end",_patient);
 			UpdateToolbarButtons();
-			if(toolBarMain.Buttons["CrmCommunication"]!=null) {
-				toolBarMain.Buttons["CrmCommunication"].Enabled=_patient!=null;
-			}
 		}
 
-		///<summary>CRM-1: whether the CRM is available for the signed-in user (the main window's CrmHost sets it); the Communication button shows only then.
-		///</summary>
+		///<summary>CRM-1: whether the Communication button is there: always, but for a practice of basic modules only (the main window sets it).</summary>
 		public bool CrmCommunicationAvailable { get; set; }
 
 		///<summary>CRM-1: opens the patient's Communication window (the main window sets it).</summary>
@@ -740,7 +744,7 @@ namespace OpenPmsDental{
 		#endregion Methods - Public
 
 		#region Methods - Private - GridPatient
-		///<summary>API-2 (3.7.1): the patient grid's right-click Workflow history, once per menu, shown only while FuncIsWorkflowHistoryShown says so.</summary>
+		///<summary>API-2 (3.7.1): the patient grid's right-click Workflow history, once per menu, for a patient.</summary>
 		private void AddWorkflowHistoryMenuItem() {
 			if(gridPat.ContextMenuStrip==null || !gridPat.DoAddGridItemsToContextMenuStrip) {
 				gridPat.ContextMenuStrip=new ContextMenuStrip();
@@ -760,7 +764,7 @@ namespace OpenPmsDental{
 				}
 			};
 			contextMenu.Items.Add(menuItemWorkflowHistory);
-			contextMenu.Opening+=(sender,e) => menuItemWorkflowHistory.Visible=_patient!=null && FuncIsWorkflowHistoryShown();
+			contextMenu.Opening+=(sender,e) => menuItemWorkflowHistory.Visible=_patient!=null;
 		}
 
 		///<summary>Disposes a right-click menu that a grid no longer uses, after the current message: the menu can be replaced from a click on one of
@@ -2036,7 +2040,9 @@ namespace OpenPmsDental{
 				return;
 			}
 			Patient patientSuperHead=Patients.GetPat(_patient.SuperFamily);
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Would you like to disband and remove all members in the super family of "+patientSuperHead.GetNameFL()+"?")) {
+			string question=patientSuperHead==null ? Lan.g(this,"The head of this super family no longer exists.  Would you like to disband it and remove all its members?")
+				: "Would you like to disband and remove all members in the super family of "+patientSuperHead.GetNameFL()+"?";
+			if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)) {
 				return;
 			}
 			SetupListsL.TrySave(() => Patients.DisbandSuperFamilyOf(_patient));
@@ -2192,7 +2198,7 @@ namespace OpenPmsDental{
 			for(int i=0;i<_listPatPlans.Count;i++) {
 				insSub=InsSubs.GetSub(_listPatPlans[i].InsSubNum,_listInsSubs);
 				listInsSubs.Add(insSub);
-				listInsPlans.Add(InsPlans.GetPlan(insSub.PlanNum,_listInsPlans));
+				listInsPlans.Add(InsPlans.GetPlan(insSub.PlanNum,_listInsPlans)??new InsPlan { GroupName="",GroupNum="" });//gone: its column is blank, and the rest of the module comes
 			}
 			gridIns.BeginUpdate();
 			gridIns.Columns.Clear();
@@ -2234,7 +2240,7 @@ namespace OpenPmsDental{
 			row=new GridRow();
 			row.Cells.Add(Lan.g("TableCoverage","Subscriber ID"));
 			for(int i=0;i<_listPatPlans.Count;i++) {
-				row.Cells.Add(listInsSubs[i].SubscriberID);
+				row.Cells.Add(listInsSubs[i].SubscriberID??"");
 			}
 			row.ColorBackG=listDefs[(int)DefCatMiscColors.FamilyModuleCoverage].ItemColor;
 			gridIns.ListGridRows.Add(row);
@@ -2278,7 +2284,7 @@ namespace OpenPmsDental{
 			row=new GridRow();
 			row.Cells.Add(Lan.g("TableCoverage","Carrier"));
 			for(int i=0;i<_listPatPlans.Count;i++) {
-				row.Cells.Add(_loadData.GetCarrierName(listInsPlans[i]));
+				row.Cells.Add(_loadData.GetCarrierName(listInsPlans[i])??"");
 			}
 			gridIns.ListGridRows.Add(row);
 			//group name
@@ -2834,8 +2840,7 @@ namespace OpenPmsDental{
 					row.Cells.Add("");
 				}
 				else {
-					Def defSpecialty=Defs.GetDef(DefCat.ClinicSpecialty,defLink.DefNum,listDefs);//DefNum will be valid
-					row.Cells.Add(defSpecialty.ItemName);
+					row.Cells.Add(Defs.GetDef(DefCat.ClinicSpecialty,defLink.DefNum,listDefs)?.ItemName??"");//?.: an old link can name a specialty that is gone
 				}
 				row.Tag=_loadData.ListPatientsClones[i];
 				//If we are about to add the clone that is currently selected, save the index of said patient so that we can select them after the update.
@@ -3102,6 +3107,9 @@ namespace OpenPmsDental{
 
 		///<summary>Enables toolbar buttons if a patient is selected, otherwise disables them. Also sets visibilities of various panels in the insurance area.</summary>
 		private void UpdateToolbarButtons() {
+			if(toolBarMain.Buttons["CrmCommunication"]!=null) {
+				toolBarMain.Buttons["CrmCommunication"].Enabled=_patient!=null;
+			}
 			if(_patient!=null) {//if there is a patient
 				//ToolBarMain.Buttons["Recall"].Enabled=true;
 				toolBarMain.Buttons["Add"].Enabled=true;
@@ -3137,6 +3145,10 @@ namespace OpenPmsDental{
 				if(_patient.SuperFamily==0 || toolBarMain.Buttons["AddSuper"]==null) {
 					splitContainerSuperClones.Panel1Collapsed=true;
 					splitContainerSuperClones.Panel1.Hide();
+					if(toolBarMain.Buttons["RemoveSuper"]!=null && toolBarMain.Buttons["DisbandSuper"]!=null) {//there is none to leave or to disband
+						toolBarMain.Buttons["RemoveSuper"].Enabled=false;
+						toolBarMain.Buttons["DisbandSuper"].Enabled=false;
+					}
 				}
 				else {
 					splitContainerSuperClones.Panel1Collapsed=false;
@@ -3269,6 +3281,9 @@ namespace OpenPmsDental{
 		///<summary>Edit Patient for the module's patient: beside the program (one window per patient), else blocking as before. On save the main
 		///window's title and patient button refresh, and the module when it still shows the patient.</summary>
 		private void ShowPatientEditBeside() {
+			if(_patient==null) {//nobody, or the next one is on the way
+				return;
+			}
 			bool isReadByWindow=PatientEditReads.IsOn();//READS-EDITPAT: it needs to know only who it is
 			Patient patientToEdit=isReadByWindow ? _patient : GetPatientWhole();
 			Family familyToEdit=isReadByWindow ? _family : GetFamilyWhole();
@@ -3286,12 +3301,14 @@ namespace OpenPmsDental{
 			}
 			long patNumShown=_patient.PatNum;
 			BesideProgramWindows.ShowPatientEdit(PatientWindowsOpen,FindForm(),patientToEdit,familyToEdit,patientSaved => {
-				BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown));
+				BesideProgramWindows.AfterPatientEdit(this,patNumShown,patientSaved,() => RefreshIfShowing(patNumShown,patientSaved!=null ? true : (bool?)null));
 			});
 		}
 
-		private void RefreshIfShowing(long patNum) {
+		///<param name="isSaved">What the window has saved is asked for at once, and also what it may have saved (null).</param>
+		private void RefreshIfShowing(long patNum,bool? isSaved=null) {
 			if(!IsDisposed && Visible && _patient!=null && _patient.PatNum==patNum) {
+				ApiSaveScope.NoteSaved(_apiScreenFamily?.Saved,isSaved);
 				ModuleSelected(patNum);
 			}
 		}

@@ -26,6 +26,8 @@ namespace ImagingCapture.Session {
 		public const string Disabled="Disabled.";
 		///<summary>Design 7.12 "Extra images in single mode".</summary>
 		public const string ExtraImages="The sensor software sent more images than expected; they are in unassigned captures.";
+		///<summary>After "Saved to ..." for an image whose rows did not all arrive.</summary>
+		public const string SavedIncomplete="; the image is incomplete";
 		///<summary>Design 7.12 "Save fails": the red strip starts with this.</summary>
 		///<summary>MA-ROUTE-IMAGES: the OpenPMS API could not be reached; the image is on this computer and is saved by itself.</summary>
 		public const string WaitingToBeSaved="Waiting to be saved";

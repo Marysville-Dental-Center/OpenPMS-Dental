@@ -29,6 +29,9 @@ A difference that stays. `tests/ApiTrialTests/Allowed/Email.tsv` names these row
 | 17 | An old message with `NULL` in an address or the subject, or with a date of zeros, is saved (`updateEmailMessage`) | The whole row was written: `NULL` became an empty text, and `0000-00-00` became `0001-01-01` | They stay as they are. Both are read alike (as [PROC 43](MA-ROUTE-PROC.md)) | DECISION (lead, 2026-12-29) |
 
 A message whose sending failed without such a doubt can be changed and saved, as before; it stays one that failed until it is sent.
+When it was a Direct message (its `FailReason` begins with "SentDirect failed with error:", or Direct Messaging was just tried in the window), an ordinary Send asks first, with No as its default:
+it would go unencrypted (`FormEmailMessageEdit.IsUnencryptedAllowed`). A draft gets that reason right before its Direct send ("SentDirect failed with error: It was not sent."), because a send that the service refuses, or that gets no answer, records nothing: so it is known when it is
+opened again, and so is the new message that is made from one. The send that goes empties it.
 
 The practice's layout around a message to a patient (the owner's decision of 2026-12-14) and the kind of an attached file, which the program always called unknown, are no rows here: the comparison
 takes them away, when the layout says all that the message says.

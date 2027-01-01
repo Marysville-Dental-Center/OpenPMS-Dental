@@ -99,9 +99,6 @@ namespace S3aM1Tests {
 			{ @"OpenPmsDental\Forms\FormScreenGroupEdit.designer.cs",new[] {
 				new ExpectedMenu("patContextMenu",null,"Unknown ->patContextMenuItem_Click","Allowed ->patContextMenuItem_Click","NoPermission ->patContextMenuItem_Click","Refused ->patContextMenuItem_Click","Absent ->patContextMenuItem_Click","Behavior ->patContextMenuItem_Click","Other ->patContextMenuItem_Click"),
 			} },
-			{ @"OpenPmsDental\Forms\FormWiki.designer.cs",new[] {
-				new ExpectedMenu("menuHomeDropDown",null,"Save As Home Page ->menuItemHomePageSave_Click"),
-			} },
 			{ @"OpenPmsDental\ReportingForRdl\FormReportCustom.designer.cs",new[] {
 				new ExpectedMenu("menuScrollMode",null,"Continuous ->menuItemContinuous_Click","Continuous Facing ->menuItemContinuousFacing_Click","Facing ->menuItemFacing_Click","Single Page ->menuItemSinglePage_Click"),
 			} },
@@ -178,7 +175,7 @@ namespace S3aM1Tests {
 
 		[TestMethod]
 		public void DesignerMenus_AreToolStripMenus_WithTheItemsOfTheWinFormsMenus() {
-			Assert.AreEqual(24,DictExpected.Count,"Every designer file with a WinForms menu on main (FormMedical's designer has none).");
+			Assert.AreEqual(23,DictExpected.Count,"Every designer file with a WinForms menu on main (FormMedical's designer has none), but the wiki's, which is gone.");
 			foreach(KeyValuePair<string,ExpectedMenu[]> keyValuePair in DictExpected) {
 				string designer=ReadFile(keyValuePair.Key);
 				Assert.IsFalse(Regex.IsMatch(designer,@"System\.Windows\.Forms\.(ContextMenu|MenuItem|MainMenu)\b(?!Strip)"),keyValuePair.Key+": no WinForms menu type.");
@@ -222,7 +219,7 @@ namespace S3aM1Tests {
 		[TestMethod]
 		public void ToolbarDropDowns_UseContextMenuStripDropDown() {
 			foreach(string file in new[] { @"OpenPmsDental\Forms\FormCareCreditWeb.cs",@"OpenPmsDental\Forms\FormClaimsSend.cs",@"OpenPmsDental\Forms\FormEmailEdit.cs",
-				@"OpenPmsDental\Forms\FormEmailMessageEdit.cs",@"OpenPmsDental\Forms\FormErx.cs",@"OpenPmsDental\Forms\FormWebView.cs",@"OpenPmsDental\Forms\FormWiki.cs",
+				@"OpenPmsDental\Forms\FormEmailMessageEdit.cs",@"OpenPmsDental\Forms\FormErx.cs",@"OpenPmsDental\Forms\FormWebView.cs",
 				@"OpenPmsDental\Logic\ProgramL.cs" })
 			{
 				string code=ReadFile(file);

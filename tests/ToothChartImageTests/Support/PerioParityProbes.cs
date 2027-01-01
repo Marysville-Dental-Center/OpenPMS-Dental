@@ -148,7 +148,14 @@ namespace ToothChartImageTests {
 			if(group==null) {
 				return;
 			}
-			PointF? pointCentre=GetVisibleCentre(scene,toothGraphic,toothGraphic.Groups.IndexOf(group),world);
+			//The lingual Class V band took the lower part of L into a group of its own (ToothGraphic.CarveLingualClassV). The probe stays at the middle of the whole surface: the middle of the rest is in the groove of some
+			//molars, where the two charts shade differently, and DirectX's recordings know nothing of the band.
+			List<int> listGroups=new List<int> { toothGraphic.Groups.IndexOf(group) };
+			ToothGroup groupShared=groupType==ToothGroupType.L ? toothGraphic.GetGroup(ToothGroupType.LLV) : null;
+			if(groupShared!=null) {
+				listGroups.Add(toothGraphic.Groups.IndexOf(groupShared));
+			}
+			PointF? pointCentre=GetVisibleCentre(scene,toothGraphic,world,listGroups);
 			if(pointCentre==null) {
 				return;
 			}
@@ -179,7 +186,7 @@ namespace ToothChartImageTests {
 			}
 		}
 
-		///<summary>A site's probing bar (its middle, when it is at least 1 mm long), its bleeding and suppuration droplets (their middles) and its
+		///<summary>A site's probing bar (its middle, when it is at least 1 mm long), its bleeding and suppuration droplets (a place that the larger marks of today share with DirectX's droplets) and its
 		///furcation mark (grade 3: the middle of the filled triangle; grades 2 and 3: the middle of its base).</summary>
 		private static void AddSitePoints(List<PerioProbePoint> listPoints,ToothScene scene,ToothChartData tcData,ChartMatrix world,int intTooth,PerioSurf perioSurf,
 			bool isMaxillary,string toothId)
@@ -195,9 +202,13 @@ namespace ToothChartImageTests {
 				if(pointDroplet.X==0 && pointDroplet.Y==0) {
 					continue;
 				}
-				//The droplet's middle: 0.27 mm above its centre point, below it on the mandible (the droplet is flipped there).
-				float yMiddle=pointDroplet.Y+(isMaxillary?0.27f:-0.27f);
-				Add(listPoints,isBleeding?"bleeding":"suppuration",site,scene.ProjectToImage(world,pointDroplet.X,yMiddle,0),0);
+				//PERIO-MARKS: the marks are larger than DirectX's droplets, which lay 0.3 mm left (bleeding) and right (suppuration) of the site, and the
+				//suppuration is a ring: the probe is a place within both, at the height of the droplet's widest part.
+				PointF pointOther=tcData.GetBleedingOrSuppuration(intTooth,perioSurf,!isBleeding);
+				float xSite=pointOther.X==0 && pointOther.Y==0 ? pointDroplet.X : (pointDroplet.X+pointOther.X)/2f;
+				bool isBoth=pointOther.X!=0 || pointOther.Y!=0;
+				float xFromSite=isBleeding ? (isBoth?-0.4f:-0.2f) : (isBoth?0.2f:0.45f);
+				Add(listPoints,isBleeding?"bleeding":"suppuration",site,scene.ProjectToImage(world,xSite+xFromSite,pointDroplet.Y,0),0);
 			}
 			int furcationValue=tcData.GetFurcationValue(intTooth,perioSurf);
 			if(furcationValue>=2 && furcationValue<=3) {
@@ -230,8 +241,8 @@ namespace ToothChartImageTests {
 		///filled furcation 3.</summary>
 		private static void AddLegendPoints(List<PerioProbePoint> listPoints,ToothScene scene,ToothChartData tcData,float baseY) {
 			ChartMatrix world=ChartMatrix.Translation(-60f,baseY-63f,0);
-			Add(listPoints,"legend","bleeding",scene.ProjectToImage(world,18f,-1.5f+0.27f,0),0);
-			Add(listPoints,"legend","suppuration",scene.ProjectToImage(world,18f,-4f-1.5f+0.27f,0),0);
+			Add(listPoints,"legend","bleeding",scene.ProjectToImage(world,18.2f,-1.5f,0),0);
+			Add(listPoints,"legend","suppuration",scene.ProjectToImage(world,18f,-4f-1.5f,0),0);
 			Add(listPoints,"legend","probing",scene.ProjectToImage(world,18.3f,-8f-1.5f,0),0);
 			Add(listPoints,"legend","probing red",scene.ProjectToImage(world,19.3f,-8f-1.5f,0),0);
 			ChartMatrix worldLines=ChartMatrix.Translation(35f,0,0)*world;
@@ -258,7 +269,11 @@ namespace ToothChartImageTests {
 		///(the lingual rows) reverses the winding, so there a triangle faces the camera when its transformed geometric normal points away from it, as the
 		///WPF chart's reversed index list draws it (plan 5.2). Null when none does.</summary>
 		public static PointF? GetVisibleCentre(ToothScene scene,ToothGraphic toothGraphic,int indexGroup,ChartMatrix world) {
-			int[] arrayTriangles=ToothMeshWinding.GetWoundTriangles(toothGraphic,indexGroup);
+			return GetVisibleCentre(scene,toothGraphic,world,new List<int> { indexGroup });
+		}
+
+		private static PointF? GetVisibleCentre(ToothScene scene,ToothGraphic toothGraphic,ChartMatrix world,List<int> listGroups) {
+			int[] arrayTriangles=listGroups.SelectMany(x => ToothMeshWinding.GetWoundTriangles(toothGraphic,x)).ToArray();
 			double sign=world.Determinant3x3<0?-1:1;
 			double sumArea=0;
 			double sumX=0;

@@ -29,6 +29,13 @@ namespace OpenPmsDental {
 		}
 
 		private void FormLabPanelEdit_Load(object sender,EventArgs e) {
+			//Stopped half-way, the boxes were empty, and Save would store them so.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			textRawMsg.Text=PanelCur.RawMessage;
 			Patient pat=Patients.GetLim(PanelCur.PatNum);
 			textName.Text=pat.GetNameFL();

@@ -15,6 +15,8 @@ namespace OpenPmsDental{
 		///<summary></summary>
 		public bool IsNew;
 		private CovSpan _covSpan;
+		///<summary>As the window read it, for its save.</summary>
+		private CovSpan _covSpanOld;
 
 		///<summary></summary>
 		public FormInsSpanEdit(CovSpan covSpan){
@@ -23,6 +25,7 @@ namespace OpenPmsDental{
 			_textLimits.Set<CovSpan>(textFrom,nameof(CovSpan.FromCode));
 			_textLimits.Set<CovSpan>(textTo,nameof(CovSpan.ToCode));
 			_covSpan=covSpan.Copy();
+			_covSpanOld=covSpan.Copy();
 			Lan.F(this);
 		}
 
@@ -50,8 +53,8 @@ namespace OpenPmsDental{
 				if(IsNew) {
 					CovSpans.Insert(_covSpan);
 				}
-				else {
-					CovSpans.Update(_covSpan);
+				else if(!ChangedElsewhereL.TrySave(this,() => CovSpans.Update(_covSpan,_covSpanOld))) {
+					return;
 				}
 			}
 			catch(ApplicationException ex){

@@ -466,9 +466,11 @@ namespace ApiTrialTests.Actions {
 			if(isFamily) {
 				typeof(ControlAccount).GetMethod("ModuleSelected",BindingFlags.Instance|BindingFlags.NonPublic,null,new[] { typeof(long),typeof(bool) },null)!
 					.Invoke(controlAccount,new object[] { trialContext.Keys["patient"],true });
+				WindowParts.WaitForReads();
 			}
 			else {
 				controlAccount.ModuleSelected(trialContext.Keys["patient"]);
+				WindowParts.WaitForReads();
 			}
 			WaitForAging(controlAccount);
 			action(controlAccount);

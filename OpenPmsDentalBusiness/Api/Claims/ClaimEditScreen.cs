@@ -18,6 +18,12 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		private ClaimEditData? _claimEditDataKept;
 		///<summary>A save went out since BeginSaves, so what is kept is of after it.</summary>
 		private bool _isAfterSave;
+		///<summary>What was drawn when the window's last save went out: while Shown is still that, the claim on the screen is older than the save. An answer is drawn only when the window's click has ended.</summary>
+		private ClaimEditData? _claimEditDataBeforeSave;
+		///<summary>What that save brought, or what was read after it. Null: nothing yet.</summary>
+		private ClaimEditData? _claimEditDataOfSave;
+		///<summary>How much this program had written when that came. What is written afterwards, also by a print or a send, which this screen is not told of, can have changed the claim.</summary>
+		private long _countWritesOfSave;
 
 		///<param name="actionDraw">It must not save or show a message: what comes after the drawing goes through WhenShown.</param>
 		///<param name="actionState">As of ApiScreen.</param>
@@ -31,6 +37,17 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>The newest answer that was drawn; null before the first.</summary>
 		public ClaimEditData? Shown => _apiScreen.Shown;
 
+		///<summary>The claim as the window knows it last: the one drawn, or what the window's own save brought when that is not drawn yet. Null: a save went out since, and nothing came with it, or this program has
+		///written something else after it.</summary>
+		public ClaimEditData? Newest {
+			get {
+				ClaimEditData? claimEditDataShown=Shown;
+				lock(_lock) {
+					return claimEditDataShown!=null && claimEditDataShown==_claimEditDataBeforeSave ? (IsNothingWrittenSince() ? _claimEditDataOfSave : null) : claimEditDataShown;
+				}
+			}
+		}
+
 		public void Ask(bool isAnew=false) {
 			_apiScreen.Ask(new ClaimEditQuestion(_claimNum),isAnew);
 		}
@@ -41,28 +58,34 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 
 		///<summary>For the saves made from the window, and in the dialogs over it. Null, which using takes, before the session is open and inside another one of this window.
-		///isAsShown (CLICKS): the claim before the save is the one shown, and is not read again. The save goes with its version, so a claim changed since is refused, and read then.</summary>
+		///isAsShown (CLICKS): the claim before the save is the newest that the window has, and is not read again. The save goes with its version, so a claim changed since is refused, and read then. Never one from
+		///before a save of the window's own, such as the payment that Save has just stored: what that changed would look like somebody else's change.</summary>
 		public ApiSaveScope? BeginSaves(bool isAsShown=false) {
 			if(ApiSaveScope.GetScreen<ClaimEditScreen>()==this) {
 				return null;//one write inside another of this window
 			}
 			Forget();
-			if(isAsShown && Shown!=null) {
-				Keep(Shown);
+			if(isAsShown && Newest is ClaimEditData claimEditDataNewest) {
+				Keep(claimEditDataNewest);
 			}
 			return ApiSaveScope.For(_apiScreen.Saved==null ? null : this);
 		}
 
-		///<summary>The claim as it is now: what the last save brought, the first time after it; else it is asked for, and waited for. Null: it does not exist any more. Throws ApiException.</summary>
+		///<summary>The claim as it is now: what the last save brought, the first time after it and while this program has written nothing since; else it is asked for, and waited for. Null: it does not exist any
+		///more. Throws ApiException.</summary>
 		public ClaimEditData? GetNow() {
 			lock(_lock) {
-				ClaimEditData? claimEditData=_isAfterSave ? _claimEditDataKept : null;
+				ClaimEditData? claimEditData=_isAfterSave && IsNothingWrittenSince() ? _claimEditDataKept : null;
 				Forget();
 				if(claimEditData!=null) {
 					return claimEditData;
 				}
 			}
 			return ClaimReads.Read(_claimNum);
+		}
+
+		private bool IsNothingWrittenSince() {
+			return _countWritesOfSave==DataConnectionBase.ProgramWrites.Count;
 		}
 
 		internal void Forget() {
@@ -81,8 +104,13 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 
 		internal void Keep(ClaimEditData claimEditData) {
 			lock(_lock) {
-				if(claimEditData.Question.ClaimNum==_claimNum) {
-					_claimEditDataKept=claimEditData;
+				if(claimEditData.Question.ClaimNum!=_claimNum) {
+					return;
+				}
+				_claimEditDataKept=claimEditData;
+				if(_isAfterSave) {
+					_claimEditDataOfSave=claimEditData;
+					_countWritesOfSave=DataConnectionBase.ProgramWrites.Count;
 				}
 			}
 		}
@@ -92,6 +120,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			lock(_lock) {
 				if(_threadIdSave==Environment.CurrentManagedThreadId) {//else it is a read in the background
 					_claimEditDataKept=claimEditData;
+					_claimEditDataOfSave=claimEditData;
+					_countWritesOfSave=DataConnectionBase.ProgramWrites.Count;
 				}
 			}
 			return claimEditData;
@@ -103,9 +133,12 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 
 		ApiFreshnessCall IApiSavedScreen.BeginSave(bool isScreenNamed) {
+			ClaimEditData? claimEditDataShown=Shown;
 			lock(_lock) {
 				_claimEditDataKept=null;
 				_isAfterSave=true;
+				_claimEditDataBeforeSave=claimEditDataShown;
+				_claimEditDataOfSave=null;
 			}
 			return (_apiScreen.Saved??throw new InvalidOperationException("The claim's window was closed.")).BeginSave(isScreenNamed);
 		}

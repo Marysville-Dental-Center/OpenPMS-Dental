@@ -251,7 +251,7 @@ namespace OpenPmsApi.Tests {
 					Serve("autoProcessEra",new AutoProcessEraResponse());
 					return amount => {
 						try {
-							B.ClaimsEraRouted.AutoProcess(900,"","");
+							B.ClaimsEraRouted.AutoProcess(900,"",new B.EraNoteBegun());
 							return "";
 						}
 						catch(ApiException ex) {
@@ -681,6 +681,85 @@ namespace OpenPmsApi.Tests {
 				Delete();
 				StringAssert.Contains(Save(),"it has been deleted since then. Nothing was saved now.");
 				Assert.AreEqual("",Save());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		///<summary>A claim that waits, with a total payment that was spread over its procedures: the ERA's first payment takes the transfer's rows away. Read through the API, the window's row of a transfer doesn't say that it is
+		///one: after a lost answer it was missed, and staff read that the payment was deleted since and had to be entered again, though all of it was there.</summary>
+		[TestMethod]
+		public void AnEraForAClaimWithTransfers_WhoseAnswerIsLost_IsThere_AndIsNotMissed() {
+			foreach(bool isDeleted in new[] { false,true }) {
+				_listRows.Clear();
+				_listRows.Add(new B.ClaimProc { ClaimProcNum=701,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.NotReceived });
+				_listRows.Add(new B.ClaimProc { ClaimProcNum=702,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=40,IsTransfer=true });
+				int countDoneBefore=_countDone;
+				Serve("receiveEraClaim",new ApiEmpty());
+				B.EraClaimPayRouted eraClaimPayRouted=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=isDeleted ? 7 : 6,ClaimNum=81 };
+				string Save() {
+					B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=701,ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Received,InsPayAmt=100 },
+						new B.ClaimProc { ClaimProcNum=702,ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=40 } },false,x => null,out string errorText);
+					return errorText;
+				}
+				_countToLose=2;
+				Assert.AreNotEqual("",Save());
+				lock(_lock) {
+					_listRows.RemoveAll(x => x.ClaimProcNum==702);
+				}
+				if(isDeleted) {
+					Delete();
+					StringAssert.Contains(Save(),"it has been deleted since then. Nothing was saved now.");
+				}
+				else {
+					Assert.AreEqual("",Save());
+				}
+				Assert.AreEqual(countDoneBefore+1,_countDone);
+			}
+		}
+
+		///<summary>The claim has an older payment of 100, and its rows can't be read before the ERA's: it was sent all the same, and after a lost answer the older one was taken for it, though it had been deleted.
+		///A reading that is refused for good keeps no payment back.</summary>
+		[TestMethod]
+		public void AnEraWhoseClaimCantBeReadBefore_IsNotSent_AndTheNextPressIs() {
+			int statusRead=503;
+			Func<long,List<B.ClaimProc>> funcReadWas=B.ClaimsEditRouted.FuncReadClaimProcsOverride!;
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=x => statusRead==200 ? funcReadWas(x) : throw (statusRead==0 ? new ApiUnavailableException("listClaimProcs","No answer.")
+				: new ApiException("listClaimProcs",statusRead,"not_now","","Not now."));
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			try {
+				_listRows.Add(new B.ClaimProc { ClaimProcNum=702,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=100 });
+				Serve("receiveEraClaim",new ApiEmpty());
+				List<string> listAsked=new List<string>();
+				B.EraClaimPayRouted eraClaimPayRouted=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=5,ClaimNum=81,IsSupplemental=true };
+				string Save() {
+					B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,new List<B.ClaimProc> { new B.ClaimProc { ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=100,TagOD="row-1" } },false,x => null,
+						out string errorText,funcAskAgain:x => {
+							listAsked.Add(x);
+							return false;
+						});
+					return errorText;
+				}
+				foreach(int status in new[] { 503,0 }) {
+					statusRead=status;
+					string text=Save();
+					StringAssert.StartsWith(text,"The claim could not be read just now, so nothing was saved.",status.ToString());
+					Assert.AreEqual(0,listAsked.Count,"Nothing was sent, so nothing can be unfinished.");
+					Assert.AreEqual(0,_countDone);
+				}
+				statusRead=200;
+				_countToLose=2;
+				Save();
+				Assert.AreEqual(1,listAsked.Count);
+				Delete();
+				StringAssert.Contains(Save(),"it has been deleted since then. Nothing was saved now.");
+				Assert.AreEqual("",Save());
+				Assert.AreEqual(2,_countDone);
+				statusRead=403;
+				eraClaimPayRouted=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=6,ClaimNum=81,IsSupplemental=true };
+				Assert.AreEqual("",Save());
+				Assert.AreEqual(3,_countDone);
 			}
 			finally {
 				ApiRouting.FuncIsReadRoutedOverride=null;

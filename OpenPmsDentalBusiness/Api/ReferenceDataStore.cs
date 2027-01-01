@@ -130,7 +130,6 @@ namespace OpenPmsDentalBusiness.Api {
 			["EhrSummaryCcds"]="a patient's summary of care",
 			["LimitedBetaFeatures"]="nobody asks it anything",
 			["UserQueries"]="saved queries end with reading through the API",
-			["WikiListHeaderWidths"]="the wiki is no longer in the program",
 		};
 
 		///<summary>Beside those of ApiLeftOut, which need a right.</summary>
@@ -142,8 +141,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The columns that no list in the file may have a value in.</summary>
 		public static HashSet<string> GetColumnsForbidden() {
 			HashSet<string> hashSetColumns=new HashSet<string>(_hashSetColumnsForbidden,StringComparer.OrdinalIgnoreCase);
-			//A preference's value is left out of single rows, by their name (IsSecretSetting), never of the list.
-			hashSetColumns.UnionWith(ApiLeftOut.Types.Where(x => x!=typeof(Pref)).SelectMany(ApiLeftOut.GetColumns));
+			//A preference's value is left out of single rows, by their name (IsSecretSetting), never of the list. A user's settings, whose value has the same name, are not kept at all (LeftOut).
+			hashSetColumns.UnionWith(ApiLeftOut.Types.Where(x => x!=typeof(Pref) && x!=typeof(UserOdPref)).SelectMany(ApiLeftOut.GetColumns));
 			return hashSetColumns;
 		}
 

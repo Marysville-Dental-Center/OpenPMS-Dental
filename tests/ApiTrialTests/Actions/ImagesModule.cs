@@ -28,10 +28,14 @@ namespace ApiTrialTests.Actions {
 			form.Controls.Add(controlImageDisplay);
 			_=form.Handle;
 			controlImageDisplay.CreateControl();
-			if(nodeType==EnumImageNodeType.Document) {
+			NodeTypeAndKey nodeTypeAndKey=new NodeTypeAndKey(nodeType,key);
+			if(ControlImageDisplay.IsReadThroughApi && (nodeType==EnumImageNodeType.Document || nodeType==EnumImageNodeType.Mount)) {
+				AskAsTheModule(controlImageDisplay,nodeTypeAndKey);
+			}
+			else if(nodeType==EnumImageNodeType.Document) {
 				controlImageDisplay.SetDocumentShowing(0,Documents.GetByNum(key));
 			}
-			controlImageDisplay.SelectTreeNode2(new NodeTypeAndKey(nodeType,key));
+			controlImageDisplay.SelectTreeNode2(nodeTypeAndKey);
 			WaitForPictures(controlImageDisplay);
 			ShowDrawings(controlImageDisplay);
 			controlImageDisplay.ZoomSliderValue=100;
@@ -39,9 +43,23 @@ namespace ApiTrialTests.Actions {
 			Settle();
 		}
 
+		///<summary>With the reads on, a display shows nothing that it did not ask for: SelectTreeNode2 then returns at once, and what is drawn on it afterwards is drawn on nothing.</summary>
+		private static void AskAsTheModule(ControlImageDisplay controlImageDisplay,NodeTypeAndKey nodeTypeAndKey) {
+			bool isThere=false;
+			string textGone="";
+			controlImageDisplay.EventViewGone+=(sender,text) => textGone=text;
+			controlImageDisplay.AskView(nodeTypeAndKey,0);//no list here, so no category of it
+			controlImageDisplay.WhenViewCurrent(() => isThere=true);
+			WindowParts.WaitForReads(() => isThere || textGone!="");
+			if(!isThere || !controlImageDisplay.SetShownFromView()) {
+				throw new InvalidOperationException("The image is not shown: "+(textGone=="" ? "no answer" : textGone));
+			}
+		}
+
 		///<summary>The pictures come in the background, and until the last one is there the program keeps every button off that works on them (SPEED step 3). An action calls the buttons
 		///itself, so it waits as staff do.</summary>
 		private static void WaitForPictures(ControlImageDisplay controlImageDisplay) {
+			WindowParts.WaitForReads();//what is known of the picture comes before the picture
 			DateTime dateTimeEnd=DateTime.Now.AddSeconds(60);
 			while(controlImageDisplay.IsLoadingPictures) {
 				if(DateTime.Now>dateTimeEnd) {
@@ -87,12 +105,26 @@ namespace ApiTrialTests.Actions {
 			_=form.Handle;
 			controlImages.InitializeOnStartup();
 			controlImages.ModuleSelected(trialContext.Keys["patient"]);
+			WindowParts.WaitForReads();
 			if(nodeType!=EnumImageNodeType.None) {
-				controlImages.SelectTreeNode1(new NodeTypeAndKey(nodeType,key));
+				Select(controlImages,new NodeTypeAndKey(nodeType,key));
 			}
 			action(controlImages);
 			Settle();
 			controlImages.ModuleUnselected();
+		}
+
+		///<summary>Chosen in the list, and shown: with the reads on it is there only once its answer is.</summary>
+		public static void Select(ControlImages controlImages,NodeTypeAndKey nodeTypeAndKey) {
+			controlImages.SelectTreeNode1(nodeTypeAndKey);
+			if(!ControlImageDisplay.IsReadThroughApi) {
+				return;
+			}
+			MethodInfo methodInfo=typeof(ControlImages).GetMethod("WhenSelected",BindingFlags.Instance|BindingFlags.NonPublic)
+				??throw new MissingMethodException(nameof(ControlImages),"WhenSelected");
+			bool isThere=false;
+			methodInfo.Invoke(controlImages,new object[] { (Action)(() => isThere=true) });
+			WindowParts.WaitForReads(() => isThere);
 		}
 
 		public static void InModuleMount(TrialContext trialContext,Action<ControlImages> action) {

@@ -44,6 +44,36 @@ namespace OpenPmsDental {
 		private AppointmentEditData? _appointmentEditDataWaiting;
 		private List<Commlog> _listCommlogsOlder=new List<Commlog>();
 		private readonly HashSet<long> _hashSetInsSubNumsRepaired=new HashSet<long>();
+		///<summary>The event stream says at least this often that it lives. An answer that nobody vouched for in that time is read again before Save.</summary>
+		private static readonly TimeSpan _timeSpanVouched=TimeSpan.FromSeconds(15);
+		///<summary>By number, whether each procedure is stored on this appointment, as of the last answer or of the window's own last save.</summary>
+		private Dictionary<long,bool> _dictProcsStored=new Dictionary<long,bool>();
+		///<summary>Opened in Edit Procedure from this window since the last answer, and changed there.</summary>
+		private readonly HashSet<long> _hashSetProcNumsOwn=new HashSet<long>();
+		///<summary>What others did with the procedures while the window was open, taken into the grid already, and neither told nor saved yet.</summary>
+		private List<Procedure> _listProcsAddedElsewhere=new List<Procedure>();
+		private List<Procedure> _listProcsRemovedElsewhere=new List<Procedure>();
+		private List<Procedure> _listProcsGone=new List<Procedure>();
+		///<summary>By number, each procedure as the user of this window knows it: as it was first shown, as this window changed it, or as they were told.</summary>
+		private readonly Dictionary<long,Procedure> _dictProcsKnown=new Dictionary<long,Procedure>();
+		///<summary>What the window's own save may have changed (the provider, the fee, the status): the next answer has it, and it is no news.</summary>
+		private readonly HashSet<long> _hashSetProcNumsOwnSave=new HashSet<long>();
+		///<summary>Read at the start of this save: the one before it, which got no answer, is not stored.</summary>
+		private bool _isUnansweredNotStored;
+		///<summary>When the procedures were last read for a save (Environment.TickCount64).</summary>
+		private long _tickReadForSave;
+		///<summary>The user can answer questions and fill in the broken procedure between the start of a save and its sending: longer than this, and the procedures are looked at once more.</summary>
+		private const int MS_READ_FOR_SAVE=2000;
+		///<summary>The last save was refused: something may have changed that no event has told yet.</summary>
+		private bool _isSaveRefused;
+		///<summary>The procedures of a save that may have been done, though no answer came, and the appointment as it was to be: what is stored like that is this window's own change, not somebody else's. Null for none.
+		///</summary>
+		private HashSet<long>? _hashSetProcNumsInDoubt;
+		private Appointment? _appointmentInDoubt;
+		///<summary>The description of the appointment's procedures as of the last answer or of the window's own last save. Null: not read.</summary>
+		private string? _procDescriptRead;
+		///<summary>Read just before a save, ahead of the window's own reading: an answer asked for earlier can still come, and is not drawn.</summary>
+		private bool _isReadAhead;
 
 		#region Opening
 		///<summary>Before the controls have handles: later each one, and each one in it, tells Windows by itself that it is disabled, and draws itself again (CLICKS).</summary>
@@ -130,6 +160,16 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			if(_isReadAhead) {
+				Reads_Invoke(() => {//whether it is the newest is known once it is drawn
+					if(IsDisposed || !_isReadAhead || appointmentEditData!=_apiScreen!.Shown || !_apiScreen.IsCurrent) {
+						return;//a newer one is on its way
+					}
+					_isReadAhead=false;
+					Reads_Draw(appointmentEditData);
+				});
+				return;
+			}
 			Reads_Take(appointmentEditData);
 		}
 
@@ -145,17 +185,25 @@ namespace OpenPmsDental {
 				_appointmentEditData=appointmentEditData;
 				if(appointmentEditData.Appointment!=null) {
 					_appointment=appointmentEditData.Appointment;
+					_procDescriptRead=_appointment.ProcDescript;
 				}
-				//each control draws itself again for each value, and when it is enabled: here all of them once
-				using(Reads_IsAskedWhileFilling() ? null : new DrawPause(butSave.Parent!)) {
-					_listControlsCovered.ForEach(x => x.Enabled=true);
-					_listControlsCovered.Clear();
-					if(!Fill()) {
-						return;
+				OpeningWindow.Fill(this,() => {
+					//each control draws itself again for each value, and when it is enabled: here all of them once
+					using(Reads_IsAskedWhileFilling() ? null : new DrawPause(butSave.Parent!)) {
+						_listControlsCovered.ForEach(x => x.Enabled=true);
+						_listControlsCovered.Clear();
+						if(!Fill()) {
+							return;
+						}
+						_isFilled=true;
+						Reads_KeepStoredProcedures();
+						_listProceduresForAppointment.ForEach(x => _dictProcsKnown[x.ProcNum]=x.Copy());
+						_screenLoadNotice!.Tell(ScreenLoadState.Shown);
+						_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
 					}
-					_isFilled=true;
-					_screenLoadNotice!.Tell(ScreenLoadState.Shown);
-					_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.None,"");
+				},() => Reads_Disable(butSave.Parent!));
+				if(!_isFilled) {
+					return;//it said why, and closes
 				}
 			}
 			finally {
@@ -249,11 +297,11 @@ namespace OpenPmsDental {
 			}
 			_appointmentEditDataWaiting=null;
 			if(!IsDisposed && appointmentEditData==_apiScreen!.Shown) {
-				Reads_Take(appointmentEditData);
+				Reads_Draw(appointmentEditData);
 			}
 		}
 
-		///<summary>Everything but what is typed, chosen or ticked.</summary>
+		///<summary>Everything but what is typed, chosen or ticked; the ticks follow what others did with a procedure that the user left as it was (AppointmentProceduresMerge).</summary>
 		private void Reads_Take(AppointmentEditData appointmentEditData) {
 			ApptEdit.LoadData loadData=appointmentEditData.LoadData;
 			loadData.ListClaimProcHists=_loadData.ListClaimProcHists;
@@ -262,15 +310,24 @@ namespace OpenPmsDental {
 			if(!_isCoverageRead) {
 				_patient=appointmentEditData.Patient;
 			}
+			Reads_KeepKnownProcedures(appointmentEditData);
 			if(appointmentEditData.Appointment!=null && appointmentEditData.Appointment.AptNum==_appointment.AptNum) {
 				_appointment.ProcDescript=_appointmentOld.ProcDescript=appointmentEditData.Appointment.ProcDescript;
 				_appointment.ProcsColored=_appointmentOld.ProcsColored=appointmentEditData.Appointment.ProcsColored;
+				_procDescriptRead=appointmentEditData.Appointment.ProcDescript;
 				//Another change of it is somebody else's: the window's save then goes with the old version, and is told.
-				if(_appointmentStored!=null && AppointmentEditData.IsSameButProcedures(_appointmentStored,appointmentEditData.Appointment)) {
+				if(_appointmentStored!=null && (AppointmentEditData.IsSameButProcedures(_appointmentStored,appointmentEditData.Appointment)
+					|| (_appointmentInDoubt!=null && AppointmentEditData.IsSameButProcedures(_appointmentInDoubt,appointmentEditData.Appointment))))
+				{
 					_appointmentStored=appointmentEditData.Appointment.Copy();
 					_appointmentStored.ETagShown=appointmentEditData.Appointment.ETagShown;
 				}
 			}
+			foreach(Procedure procedure in loadData.ListProceduresForAppointment.Where(x => _hashSetProcNumsInDoubt!=null && _hashSetProcNumsInDoubt.Contains(x.ProcNum)==Reads_IsOnAppointment(x))) {
+				_dictProcsStored[procedure.ProcNum]=Reads_IsOnAppointment(procedure);//as the save without an answer was to leave it
+			}
+			AppointmentProceduresMerge appointmentProceduresMerge=new AppointmentProceduresMerge(_dictProcsStored,_listProceduresForAppointment,loadData.ListProceduresForAppointment,Reads_IsOnAppointment,
+				gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet(),_hashSetProcNumsOwn);
 			_listProceduresForAppointment=loadData.ListProceduresForAppointment;
 			_listProcPortions=loadData.ListProcPortions;
 			_listAppointments=loadData.ListAppointments;
@@ -284,6 +341,7 @@ namespace OpenPmsDental {
 			}
 			Reads_FillComms();
 			FillProcedures();
+			Reads_TakeMerge(appointmentProceduresMerge);
 			if(_isPatternToCalculate) {
 				_isPatternToCalculate=false;
 				CalculatePatternFromProcs();
@@ -291,6 +349,267 @@ namespace OpenPmsDental {
 			FillPatient();
 			CalcEstPatientPortion();
 		}
+
+		#region Procedures that others changed
+		private bool Reads_IsOnAppointment(Procedure procedure) {
+			return _appointment.AptNum>0 && (_isPlanned ? procedure.PlannedAptNum : procedure.AptNum)==_appointment.AptNum;
+		}
+
+		///<summary>After an answer and after the window's own save: _listProceduresForAppointment is as stored.</summary>
+		private void Reads_KeepStoredProcedures() {
+			_dictProcsStored=_listProceduresForAppointment.GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => Reads_IsOnAppointment(x.First()));
+			_hashSetProcNumsOwn.Clear();
+		}
+
+		///<summary>Of an answer that is being taken: what is new in the grid, and what this window changed itself, the user knows. Anything else that is another now stays news until they are told.</summary>
+		private void Reads_KeepKnownProcedures(AppointmentEditData appointmentEditData) {
+			//A save that got no answer is stored, by its status or by all of its values: a status or a provider that it chose is the procedures' too.
+			bool isInDoubtStored=_appointmentInDoubt!=null && _hashSetProcNumsInDoubt!=null && appointmentEditData.Appointment!=null
+				&& ((_appointmentStored!=null && _appointmentInDoubt.AptStatus!=_appointmentStored.AptStatus && _appointmentInDoubt.AptStatus==appointmentEditData.Appointment.AptStatus)
+					|| AppointmentEditData.IsSameButProcedures(_appointmentInDoubt,appointmentEditData.Appointment));
+			bool isAllOfInDoubt=isInDoubtStored && (_appointmentStored==null || _appointmentInDoubt!.AptStatus!=_appointmentStored.AptStatus || _appointmentInDoubt.ProvNum!=_appointmentStored.ProvNum
+				|| _appointmentInDoubt.ProvHyg!=_appointmentStored.ProvHyg);
+			foreach(Procedure procedure in appointmentEditData.LoadData.ListProceduresForAppointment) {
+				bool isOfInDoubt=isInDoubtStored && _hashSetProcNumsInDoubt!.Contains(procedure.ProcNum) && (isAllOfInDoubt || !(_dictProcsStored.TryGetValue(procedure.ProcNum,out bool isOn) && isOn));
+				if(isOfInDoubt || _hashSetProcNumsOwn.Contains(procedure.ProcNum) || _hashSetProcNumsOwnSave.Contains(procedure.ProcNum) || !_dictProcsKnown.ContainsKey(procedure.ProcNum)) {
+					_dictProcsKnown[procedure.ProcNum]=procedure.Copy();
+				}
+			}
+			_hashSetProcNumsOwnSave.Clear();
+		}
+
+		///<summary>Of those that are ticked and still there, what is another now than the user knows it.</summary>
+		private List<ProcedureChangedElsewhere> Reads_GetChanged(IEnumerable<Procedure> enumerableProceduresNow) {
+			HashSet<long> hashSetTicked=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet();
+			return enumerableProceduresNow.Where(x => hashSetTicked.Contains(x.ProcNum) && _dictProcsKnown.ContainsKey(x.ProcNum) && !_hashSetProcNumsOwn.Contains(x.ProcNum))
+				.Select(x => ProcedureChangedElsewhere.Compare(_dictProcsKnown[x.ProcNum],x)).OfType<ProcedureChangedElsewhere>().ToList();
+		}
+
+		///<summary>The grid has the new rows, ticked as before.</summary>
+		private void Reads_TakeMerge(AppointmentProceduresMerge appointmentProceduresMerge) {
+			Reads_KeepStoredProcedures();
+			void Tick(List<Procedure> listProcedures,bool isTicked) {
+				HashSet<long> hashSetProcNums=listProcedures.Select(x => x.ProcNum).ToHashSet();
+				for(int i=0;i<gridProc.ListGridRows.Count;i++) {
+					if(hashSetProcNums.Contains(((Procedure)gridProc.ListGridRows[i].Tag).ProcNum)) {
+						gridProc.SetSelected(i,isTicked);
+					}
+				}
+			}
+			Tick(appointmentProceduresMerge.Added,true);
+			Tick(appointmentProceduresMerge.Removed,false);
+			_listProcNumsAttachedStart.AddRange(appointmentProceduresMerge.Added.Select(x => x.ProcNum).Except(_listProcNumsAttachedStart).ToList());//not scheduled by this window: no automation for them
+			void Remember(List<Procedure> listTo,List<Procedure> listOpposite,List<Procedure> listProcedures) {
+				foreach(Procedure procedure in listProcedures) {
+					if(listOpposite.RemoveAll(x => x.ProcNum==procedure.ProcNum)==0) {//else it is as it was
+						listTo.Add(procedure);
+					}
+				}
+			}
+			Remember(_listProcsAddedElsewhere,_listProcsRemovedElsewhere,appointmentProceduresMerge.Added);
+			Remember(_listProcsRemovedElsewhere,_listProcsAddedElsewhere,appointmentProceduresMerge.Removed);
+			foreach(Procedure procedure in appointmentProceduresMerge.Gone) {
+				_listProcsAddedElsewhere.RemoveAll(x => x.ProcNum==procedure.ProcNum);
+				_listProcsGone.Add(procedure);
+			}
+			if(appointmentProceduresMerge.Added.Count+appointmentProceduresMerge.Removed.Count+appointmentProceduresMerge.Gone.Count>0 && _appointmentStored!=null
+				&& contrApptProvSlider.Pattern!=_appointmentStored.Pattern)
+			{
+				_isPatternToCalculate=true;//the length worked out in this window goes by all of them; one that nobody changed here stays as it is stored
+			}
+		}
+
+		///<summary>Nothing was told since the answer, and the event stream lives.</summary>
+		private bool Reads_IsCurrent() {
+			return !_isSaveRefused && !_isChangedElsewhere && _apiScreen!.IsCurrent && _apiScreen.ShownAsOf is ApiShownAsOf apiShownAsOf && !apiShownAsOf.IsUnanswered
+				&& DateTimeOffset.Now-apiShownAsOf.DateTime<_timeSpanVouched;
+		}
+
+		///<summary>Whether this save completes the visit or breaks it. It then goes by nothing that the user has not seen.</summary>
+		private bool Reads_IsToBeSeen() {
+			ApptStatus apptStatus=GetApptStatusSelected();
+			return apptStatus==ApptStatus.Complete || (apptStatus==ApptStatus.Broken && _appointmentOld.AptStatus!=ApptStatus.Broken)
+				|| (apptStatus==ApptStatus.UnschedList && _appointmentOld.AptStatus==ApptStatus.Scheduled && PrefC.GetBool(PrefName.BrokenApptRequiredOnMove));
+		}
+
+		///<summary>What is stored now. False when there is no answer, which the user has been told. appointmentEditData is null when the appointment is gone: the save says so.</summary>
+		private bool Reads_TryReadForSave(out AppointmentEditData? appointmentEditData) {
+			AppointmentEditQuestion appointmentEditQuestion=_apiScreen!.Question!;
+			AppointmentEditData? appointmentEditDataRead=null;
+			bool isAnswered=ApiListWindow.TryRead(this,() => {
+				try {
+					appointmentEditDataRead=AppointmentEditData.ReadAgain(appointmentEditQuestion);
+				}
+				catch(ApiException ex) when(ex.Status==404) {
+					ApiLog.Write("Edit Appointment: it was not there any more before the save: "+ex.ToLogLine());
+				}
+			});
+			appointmentEditData=appointmentEditDataRead;
+			_tickReadForSave=Environment.TickCount64;
+			return isAnswered;
+		}
+
+		private void Reads_TakeAhead(AppointmentEditData? appointmentEditData) {
+			_isSaveRefused=false;
+			if(appointmentEditData!=null) {
+				_isReadAhead=true;
+				_appointmentEditDataWaiting=null;//older
+				Reads_Take(appointmentEditData);
+			}
+		}
+
+		///<summary>At the start of each save of the window: what others did with its procedures meanwhile is read and taken over. False, having said why, when nothing is saved now: there is no answer, or the save would
+		///complete the visit or break it, with procedures that the user has not seen so. For such a save they are always read; for another one when something may have changed.</summary>
+		private bool Reads_TakeProceduresBeforeSave() {
+			bool isUnanswered=AppointmentEdits.IsUnanswered(_appointment);
+			_isUnansweredNotStored=false;
+			//A save without an answer goes once more, word for word (AppointmentEdits.Save). When it never arrived it is done only then: is it one that completes or breaks, what changed since is told before, and it does
+			//not go when something else is wanted now.
+			bool isToBeSeen=Reads_IsToBeSeen() || (isUnanswered && _appointmentInDoubt!=null && _appointmentStored!=null && _appointmentInDoubt.AptStatus!=_appointmentStored.AptStatus
+				&& _appointmentInDoubt.AptStatus.In(ApptStatus.Complete,ApptStatus.Broken,ApptStatus.UnschedList));
+			//Else not after a save that got no answer: that request goes before anything is read. A new appointment without a number is not found by what is read.
+			if(isUnanswered ? isToBeSeen && _appointment.AptNum>0 : isToBeSeen || !Reads_IsCurrent()) {
+				if(!Reads_TryReadForSave(out AppointmentEditData? appointmentEditData)) {
+					return false;//nobody knows what became of the save before, and it is said that there is no answer: nothing goes
+				}
+				_isUnansweredNotStored=_appointmentInDoubt!=null && _appointmentStored!=null && appointmentEditData?.Appointment!=null
+					&& AppointmentEdits.IsNotStored(_appointment,_appointmentStored,_appointmentInDoubt,appointmentEditData.Appointment);
+				Reads_TakeAhead(appointmentEditData);
+			}
+			if(isToBeSeen) {
+				return !Reads_TellChanges(isUnanswered && !_isUnansweredNotStored);
+			}
+			if(_listProcsGone.Count>0) {
+				string gone=Reads_GetTextOfGone();
+				_listProcsGone=new List<Procedure>();
+				MessageBox.Show(this,Lan.g(this,"The procedures of this appointment were changed in another window or on another computer while it was open here.")+"\r\n\r\n"+gone);
+			}
+			return true;//anything else is kept until the window closes: this save can still be refused, and the next one complete the visit
+		}
+
+		///<summary>Just before a save that completes the visit or breaks it is sent: the user may have answered questions, or filled in the broken procedure, for minutes since the procedures were read. False when nothing is
+		///saved now, which they have been told: the window shows what is stored, and _appointment is as it was before (appointmentBefore).</summary>
+		private bool Reads_IsStillAsSeen(Appointment appointmentBefore) {
+			if(!IsReadThroughApi || !Reads_IsToBeSeen() || Environment.TickCount64-_tickReadForSave<MS_READ_FOR_SAVE || AppointmentEdits.IsUnanswered(_appointment)) {
+				return true;
+			}
+			if(!Reads_TryReadForSave(out AppointmentEditData? appointmentEditData)) {
+				AppointmentSaves.CopyInto(_appointment,appointmentBefore);
+				return false;
+			}
+			if(appointmentEditData==null) {
+				return true;
+			}
+			List<Procedure> listProceduresNow=appointmentEditData.LoadData.ListProceduresForAppointment;
+			AppointmentProceduresMerge appointmentProceduresMerge=new AppointmentProceduresMerge(_dictProcsStored,_listProceduresForAppointment,listProceduresNow,Reads_IsOnAppointment,
+				gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet(),_hashSetProcNumsOwn);
+			if(!appointmentProceduresMerge.IsAnything && Reads_GetChanged(listProceduresNow).Count==0) {
+				return true;
+			}
+			AppointmentSaves.CopyInto(_appointment,appointmentBefore);
+			Reads_TakeAhead(appointmentEditData);
+			Reads_TellChanges(isUnanswered:false);
+			return false;
+		}
+
+		///<summary>Names each procedure that others changed since the user saw it, with what happened to it, and says that nothing is saved yet. The window shows them so already. False when there is none.</summary>
+		private bool Reads_TellChanges(bool isUnanswered) {
+			HashSet<long> hashSetTicked=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet();
+			List<string> listLines=new List<string>();
+			//What the user ticked or unticked themselves since, they know.
+			listLines.AddRange(_listProcsRemovedElsewhere.Where(x => !hashSetTicked.Contains(x.ProcNum)).Select(x => Reads_GetProcedureText(x)+": "+Lan.g(this,"was taken off this appointment")));
+			if(_listProcsGone.Count>0) {
+				listLines.Add(Reads_GetTextOfGone());
+			}
+			listLines.AddRange(_listProcsAddedElsewhere.Where(x => hashSetTicked.Contains(x.ProcNum)).Select(x => Reads_GetProcedureText(x)+": "+Lan.g(this,"was put on this appointment")));
+			HashSet<long> hashSetAdded=_listProcsAddedElsewhere.Select(x => x.ProcNum).ToHashSet();
+			listLines.AddRange(Reads_GetChanged(_listProceduresForAppointment).Where(x => !hashSetAdded.Contains(x.Now.ProcNum)).Select(Reads_GetTextOfChange));
+			Reads_ForgetChangesElsewhere();
+			if(listLines.Count==0) {
+				return false;
+			}
+			MessageBox.Show(this,Lan.g(this,"The procedures of this appointment were changed in another window or on another computer while it was open here.")+"\r\n\r\n"+string.Join("\r\n",listLines)+"\r\n\r\n"
+				+(isUnanswered ? Lan.g(this,"Your last save got no answer, and may be stored. Please look at the procedures, and save again.")
+					: Lan.g(this,"Nothing was saved yet. Please look at the procedures, and save again.")));
+			return true;
+		}
+
+		private string Reads_GetTextOfGone() {
+			return string.Join("\r\n",_listProcsGone.Select(x => Reads_GetProcedureText(x)+": "+Lan.g(this,"was deleted, or is on another appointment now, and is taken off this one")));
+		}
+
+		private string Reads_GetTextOfChange(ProcedureChangedElsewhere procedureChangedElsewhere) {
+			Procedure procedureBefore=procedureChangedElsewhere.Before;
+			Procedure procedureNow=procedureChangedElsewhere.Now;
+			string GetNowAndBefore(string now,string before) {
+				return now+" ("+Lan.g(this,"before:")+" "+before+")";
+			}
+			List<string> listChanges=new List<string>();
+			if(procedureChangedElsewhere.IsWorkChanged) {
+				string GetWork(Procedure procedure) => Reads_GetProcedureText(procedure)+(string.IsNullOrEmpty(procedure.Surf) ? "" : " "+procedure.Surf)
+					+(string.IsNullOrEmpty(procedure.ToothRange) ? "" : " "+Tooth.DisplayRange(procedure.ToothRange));
+				listChanges.Add(Lan.g(this,"is now")+" "+GetWork(procedureNow));
+			}
+			if(procedureChangedElsewhere.IsStatusChanged) {
+				listChanges.Add(procedureNow.ProcStatus==ProcStat.C ? Lan.g(this,"was set complete")
+					: Lan.g(this,"status")+" "+GetNowAndBefore(Lan.g("enumProcStat",procedureNow.ProcStatus.GetDescription()),Lan.g("enumProcStat",procedureBefore.ProcStatus.GetDescription())));
+			}
+			if(procedureChangedElsewhere.IsFeeChanged) {
+				listChanges.Add(Lan.g(this,"fee")+" "+GetNowAndBefore(procedureNow.ProcFeeTotal.ToStringNetFx("n"),procedureBefore.ProcFeeTotal.ToStringNetFx("n")));
+			}
+			if(procedureChangedElsewhere.IsDiscountChanged) {
+				listChanges.Add(Lan.g(this,"discount")+" "+GetNowAndBefore(procedureNow.Discount.ToStringNetFx("n"),procedureBefore.Discount.ToStringNetFx("n")));
+			}
+			if(procedureChangedElsewhere.IsProviderChanged) {
+				listChanges.Add(Lan.g(this,"provider")+" "+GetNowAndBefore(Providers.GetAbbr(procedureNow.ProvNum,includeHidden:true),Providers.GetAbbr(procedureBefore.ProvNum,includeHidden:true)));
+			}
+			return Reads_GetProcedureText(procedureBefore)+": "+string.Join(", ",listChanges);
+		}
+
+		///<summary>They were told, or the window closes.</summary>
+		private void Reads_ForgetChangesElsewhere() {
+			_listProcsGone=new List<Procedure>();
+			_listProcsAddedElsewhere=new List<Procedure>();
+			_listProcsRemovedElsewhere=new List<Procedure>();
+			_listProceduresForAppointment.ForEach(x => _dictProcsKnown[x.ProcNum]=x.Copy());
+		}
+
+		private string Reads_GetProcedureText(Procedure procedure) {
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(procedure.CodeNum);
+			return procedureCode.ProcCode+(string.IsNullOrEmpty(procedure.ToothNum) ? "" : " #"+Tooth.Display(procedure.ToothNum))+" "+procedureCode.Descript;
+		}
+
+		///<summary>A save of the window failed: everything is looked at once more before the next. _appointment is as it was to be saved. One before it, which had no answer, can be stored all the same: then the window
+		///goes by that (appointmentBefore: what _appointment is put back to).</summary>
+		private void Reads_NoteSaveFailed(ApiException apiException,AppointmentEditSave appointmentEditSave,Appointment appointmentBefore) {
+			_isSaveRefused=true;
+			if(appointmentEditSave.IsUnansweredGivenUp) {
+				_hashSetProcNumsInDoubt=null;
+				_appointmentInDoubt=null;
+			}
+			if(appointmentEditSave.ProcNumsStored!=null) {
+				_appointmentStored=appointmentEditSave.AppointmentStored;
+				appointmentBefore.AptDateTime=_appointmentStored!.AptDateTime;
+				appointmentBefore.Op=_appointmentStored.Op;
+				if(IsReadThroughApi) {
+					_procDescriptRead=_appointmentStored.ProcDescript;
+				}
+				foreach(long procNum in _dictProcsStored.Keys.ToList()) {
+					_dictProcsStored[procNum]=appointmentEditSave.ProcNumsStored.Contains(procNum);
+				}
+				if(appointmentEditSave.StatusOfStoredBreak!=null) {
+					_apptStatusBreakStored=appointmentEditSave.StatusOfStoredBreak;
+					_breakTypeStored=appointmentEditSave.BreakTypeStored;
+				}
+				_hashSetProcNumsInDoubt=null;
+				_appointmentInDoubt=null;
+			}
+			if(apiException.IsMaybeDone) {
+				_hashSetProcNumsInDoubt=appointmentEditSave.ProcNums.ToHashSet();
+				_appointmentInDoubt=_appointment.Copy();
+			}
+		}
+		#endregion Procedures that others changed
 
 		///<summary>Whether another program knows the appointment from a message. The answer says it; asked for only when that is "no" and a message may have gone out since.</summary>
 		private bool Reads_WasHL7MessageSent() {
@@ -314,10 +633,18 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>What the window's own save did with the procedures. They are not asked for again: with a window that closes nobody needs them, and with one that stays the answer has them.</summary>
-		private void Reads_AfterSave(AppointmentPlacedResult appointmentPlacedResult,bool isClosing) {
+		///<param name="appointmentStoredBefore">As it was stored before this save, as far as the window knew; null for a new one.</param>
+		private void Reads_AfterSave(AppointmentPlacedResult appointmentPlacedResult,bool isClosing,Appointment? appointmentStoredBefore) {
+			//Another status or provider of the appointment is that of its procedures too, and the provider can bring another fee.
+			bool isAllChanged=appointmentStoredBefore==null || appointmentStoredBefore.AptStatus!=_appointment.AptStatus || appointmentStoredBefore.ProvNum!=_appointment.ProvNum
+				|| appointmentStoredBefore.ProvHyg!=_appointment.ProvHyg;
 			HashSet<long> hashSetProcNumsTicked=gridProc.SelectedTags<Procedure>().Select(x => x.ProcNum).ToHashSet();
 			foreach(Procedure procedure in _listProceduresForAppointment) {
 				bool isTicked=hashSetProcNumsTicked.Contains(procedure.ProcNum);
+				bool isChangedBySave=appointmentPlacedResult.ProcNumsCompleted.Contains(procedure.ProcNum) || (isTicked && (isAllChanged || !Reads_IsOnAppointment(procedure)));
+				if(isChangedBySave && _dictProcsKnown.TryGetValue(procedure.ProcNum,out Procedure? procedureKnown) && ProcedureChangedElsewhere.Compare(procedureKnown,procedure)==null) {
+					_hashSetProcNumsOwnSave.Add(procedure.ProcNum);//else somebody changed it before, and the user has not been told yet
+				}
 				if(_isPlanned) {
 					procedure.PlannedAptNum=isTicked ? _appointment.AptNum : procedure.PlannedAptNum==_appointment.AptNum ? 0 : procedure.PlannedAptNum;
 				}
@@ -327,6 +654,10 @@ namespace OpenPmsDental {
 				if(appointmentPlacedResult.ProcNumsCompleted.Contains(procedure.ProcNum)) {
 					procedure.ProcStatus=ProcStat.C;
 				}
+			}
+			Reads_KeepStoredProcedures();
+			if(isClosing) {
+				Reads_ForgetChangesElsewhere();//a save that keeps the window open tells nothing: what others changed is still told before the visit is completed
 			}
 			if(!isClosing && appointmentPlacedResult.Appointment!=null) {
 				_apiScreen!.Ask(AppointmentEditQuestion.ForStored(_appointment.AptNum));//another question once it is stored; otherwise it costs no call
@@ -412,10 +743,13 @@ namespace OpenPmsDental {
 		///<summary>Add: the API works out what a new procedure's fee is, and the window of the procedure reads the coverage itself: nothing of it is asked for here.</summary>
 		private static bool IsFeeOfAddFromApi => IsReadThroughApi && AppointmentCalls.IsOn() && ProcedureReads.IsOn();
 
-		private void Reads_AddProc(long codeNum) {
+		///<summary>False when the window did not open, which was said.</summary>
+		private bool Reads_AddProc(long codeNum) {
 			if(Reads_ComposeProc(codeNum) is (Procedure procedure,Family family)) {
 				Routed_AddProc(procedure,family);
+				return true;
 			}
+			return false;
 		}
 
 		///<summary>A new procedure with its fee, and the family for its window. Null, having said why, without a fee: no window then that would show 0.</summary>

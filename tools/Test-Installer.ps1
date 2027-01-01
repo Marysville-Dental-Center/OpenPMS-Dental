@@ -49,16 +49,19 @@ WHAT IT CHANGES ON THIS PC while it runs, and what it puts back:
 - the Windows Defender Firewall rule "Open PMS - Dental softphone" that setup adds for each test folder's OpenPmsDental.exe: each
   uninstall deletes it, which the script checks; whatever an uninstall leaves, the script deletes at the end. A rule for another folder's
   program (an installation already on the PC) is never touched: setup and the script both go by the rule's name and the program's path.
+- the updater service (OpenPmsDentalUpdater): never installed by a test install, as its install step refuses a folder outside Program Files.
+  But up to 1.0 every uninstall took away the service and the release key this computer trusts, whichever folder they belonged to. So with a
+  setup up to 1.0 the script refuses a PC that has the service; with a later one the last check is that the service is there as before.
 - scenario A starts the installed connection settings tool (OpenPmsDentalDbSettings.exe, its window, without arguments, so it connects to
   nothing), reads which files the process loaded and closes it.
 - the setup and uninstall logs in -OutDir (default: an install-test folder next to the setup), which it keeps.
 Setup installs no shortcut and no Visual C++ runtime (/PREREQS=skip): /NOICONS skips the Start menu entry, and /MERGETASKS="!desktopicon"
 turns the desktop task off explicitly, because setup would otherwise take the task choice of an installation already on the PC (the
 task's 'unchecked' default applies only when there is none) and so overwrite, then uninstall, its desktop shortcut. The script never starts the
-program (the setup has no [Run] entry) and never connects to a database: scenarios A, B and C give a database server on this computer,
-for which a silent setup runs no connection settings tool, and the tool of scenario D stops before it connects.
+program (the setup has no [Run] entry) and never connects to a database: scenarios A, B and C give no address of the
+OpenPMS API, so nothing is asked over the network, and the tool of scenario D stops before it connects.
 
-A. Fresh install with the connection page's values on the command line (/DBSERVER=localhost:3307, /DBNAME, /DBUSER) and /NOICONS:
+A. Fresh install with the switches of a script for a version before (/DBSERVER=localhost:3307, /DBNAME, /DBUSER) and /NOICONS:
    - the program folder holds exactly the staging folder (same files, same SHA-256), FreeDentalConfig.xml and the uninstall folder, and the
      staging folder holds exactly Build-Release's list (tools\Build-Release.ps1 -ListFiles: the program part, the runtime part, Helper32\);
    - the program's own runtime: the installed connection settings tool, started with /PREREQS=skip and no .NET installed by setup, runs on
@@ -67,20 +70,21 @@ A. Fresh install with the connection page's values on the command line (/DBSERVE
      there after the uninstall (a shared file);
    - the 32-bit TWAINDSM.dll is in the 32-bit system folder (x86, version 2.5.1.0 or later, signed by the TWAIN Working Group) and stays
      there after the uninstall (a shared file);
-   - FreeDentalConfig.xml has the given values, no password and NoShowOnStartup False, and setup added no access rule to it: it keeps
+   - FreeDentalConfig.xml has no server, database, user or password and NoShowOnStartup False, and setup added no access rule to it: it keeps
      the folder's rights, so BUILTIN\Users get no modify right from setup (only an administrator changes the connection settings, with
      the connection settings tool, docs/specs/db-connection-security.md);
-   - a server on this computer, silent, needs no connection settings tool: the setup log has no run of it, and setup exits 0;
+   - the three switches are ignored, which the setup log says; no value is given, so a silent setup runs no connection settings tool, leaves
+     the settings for later and exits 0;
    - no uninstaller file at the top level, no new or changed Start menu or desktop shortcut (all users or this user);
    - the all-users uninstall entry (64-bit view) names this folder and the setup's version; there is no per-user entry;
    - the Event Log source key, with its message file;
    then the silent uninstall: the folder, the uninstall entry and the Event Log source key ([Registry] Flags: uninsdeletekey) are gone.
-B. Reinstall over an installation: FreeDentalConfig.xml (a server on this computer) is kept as it is, and the upgrade runs the tool's
-   /check only, which passes. Files a self-update added, a Logger folder and an A to Z images folder are put into the program folder; the
+B. Reinstall over an installation whose settings are those of a version before (a database, no OpenPMS API): the upgrade runs the tool's
+   /check only, which says what is missing; the silent setup keeps FreeDentalConfig.xml as it is and ends with exit code 10. Files a self-update added, a Logger folder and an A to Z images folder are put into the program folder; the
    uninstall removes everything except the A to Z folder, and the uninstall entry and the Event Log source key.
 C. A folder that already holds other files is refused, nothing is written into it, and no uninstall entry or Event Log source is left.
-D. A database server over the network (/DBSERVER=dbserver.example.test:3307) without the office CA: setup runs the connection settings
-   tool /silent, the tool refuses (exit code 5, the office CA is missing) before it changes anything, and the silent setup ends with exit
+D. An address of the OpenPMS API (/APIADDRESS=pms.example.test:8443) without the office CA and a certificate: setup runs the connection settings
+   tool /silent, the tool refuses (exit code 5, or 2 where Group Policy gives the office CA) before it changes or asks anything, and the silent setup ends with exit
    code 10. The files are installed, FreeDentalConfig.xml is the one setup wrote, and the tool added nothing to the program folder. Then
    the uninstall, as in A.
 
@@ -125,6 +129,7 @@ $SoftphoneFirewallRule='Open PMS - Dental softphone'
 $EventLogKey='HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\Application\OpenPMS-Dental'
 $EventMessageFile='%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\EventLogMessages.dll'
 $DbSettingsExe='OpenPmsDentalDbSettings.exe'
+$UpdaterServiceKey='HKLM:\SYSTEM\CurrentControlSet\Services\OpenPmsDentalUpdater'
 #The 64-bit TWAIN data source manager the setup installs into the 64-bit system folder ([Files] of the .iss), and its shared-file count.
 $TwainDsmPath=Join-Path ([Environment]::SystemDirectory) 'TWAINDSM.dll'
 $TwainDsmMinimumVersion=[version]'2.5.1.0'
@@ -135,7 +140,7 @@ $TwainDsm32Path=Join-Path ([Environment]::GetFolderPath('SystemX86')) 'TWAINDSM.
 $SharedDllsKey32='HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\SharedDLLs'
 #The count's name: the file's path as a 32-bit process sees it ({sys} with the 32bit flag; Inno Setup's sharedfile documentation).
 $TwainDsm32CountName=Join-Path ([Environment]::SystemDirectory) 'TWAINDSM.dll'
-$NetworkServer='dbserver.example.test:3307'
+$ApiAddress='pms.example.test:8443'
 $ShortcutFolders=@('CommonPrograms','CommonDesktopDirectory','Programs','Desktop') | ForEach-Object { [Environment]::GetFolderPath($_) }
 $script:Failures=New-Object 'System.Collections.Generic.List[string]'
 $script:Passes=0
@@ -341,15 +346,14 @@ function Test-ProgramFolder([string]$dir){
 	Check (@(Get-ChildItem -LiteralPath $dir -Filter 'unins*' -File).Count -eq 0) 'no uninstaller file at the top level'
 }
 
-#FreeDentalConfig.xml as setup writes it: the given values, no password, and the folder's rights.
-function Test-SetupConfig([string]$dir,[string]$server){
+#FreeDentalConfig.xml as setup writes it: nothing set, and the folder's rights.
+function Test-SetupConfig([string]$dir){
 	$configPath=Join-Path $dir 'FreeDentalConfig.xml'
 	if(-not (Test-Path -LiteralPath $configPath)){ Check $false 'FreeDentalConfig.xml exists'; return }
 	[xml]$config=[System.IO.File]::ReadAllText($configPath)
 	$connection=$config.ConnectionSettings.DatabaseConnection
-	Check ($connection.ComputerName -eq $server) "config ComputerName $server (was $($connection.ComputerName))"
-	Check ($connection.Database -eq 'opms_test') "config Database opms_test (was $($connection.Database))"
-	Check ($connection.User -eq 'opms_user') "config User opms_user (was $($connection.User))"
+	Check (($connection.ComputerName -eq '') -and ($connection.Database -eq '') -and ($connection.User -eq '')) "config has no server, database or user (was $($connection.ComputerName) $($connection.Database) $($connection.User))"
+	Check ($null -eq $config.ConnectionSettings.OpenPmsApi) 'config has no address of the OpenPMS API'
 	Check (($connection.Password -eq '') -and ($connection.MySQLPassHash -eq '')) 'config has no password'
 	$names=@($connection.ChildNodes | ForEach-Object { $_.Name })
 	Check (@($names | Where-Object { @('MySQLPassDpapi','SslCa','ClientCertThumbprint') -contains $_ }).Count -eq 0) "config has no stored password, office CA or client certificate (elements: $($names -join ', '))"
@@ -456,6 +460,12 @@ $shortcutsBefore=Get-Shortcuts
 if(-not $OutDir){ $OutDir=Join-Path (Split-Path -Parent $Setup) 'install-test' }
 $ExpectedVersion=''
 if((Split-Path -Leaf $Setup) -match '^OpenPmsDental-(.+)-Setup\.exe$'){ $ExpectedVersion=$Matches[1] }
+#Up to 1.0 the uninstall deletes the updater service and its trusted key even when they are another folder's.
+$updaterServiceBefore="$(Get-RegValue $UpdaterServiceKey 'ImagePath')"
+$versionSetup=$null
+if($updaterServiceBefore -and -not ([version]::TryParse($ExpectedVersion,[ref]$versionSetup) -and $versionSetup -gt [version]'1.0')){
+	Stop-Unchanged "This PC has the updater service ($updaterServiceBefore), and the uninstall of this setup ($ExpectedVersion) would delete it. Run the test on a PC without an installation."
+}
 #endregion
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -475,14 +485,14 @@ $stagingMap=Get-FileMap $Staging
 $releaseList=Get-ReleaseList
 
 try {
-	#region A. Fresh install, a database server on this computer
-	Write-Host 'A. Fresh install for all users, a database server on this computer'
+	#region A. Fresh install, the switches of a version before
+	Write-Host 'A. Fresh install for all users, with the switches of a version before'
 	$dirA=New-TestFolder 'a'
 	$exit=Invoke-Setup $dirA (Join-Path $OutDir 'a-install.log') @('/DBSERVER=localhost:3307','/DBNAME=opms_test','/DBUSER=opms_user')
 	Check ($exit -eq 0) "setup exit code 0 (was $exit)"
 	Test-StagingIsTheReleaseList
 	Test-ProgramFolder $dirA
-	Test-SetupConfig $dirA 'localhost:3307'
+	Test-SetupConfig $dirA
 	Test-Installed $dirA
 	Test-TwainDsm 'after the install'
 	Test-TwainDsm32 'after the install'
@@ -490,7 +500,9 @@ try {
 	$logA=Read-Log (Join-Path $OutDir 'a-install.log')
 	Check ($logA -match 'Installation process succeeded') 'the setup log says the installation succeeded'
 	Check ($logA -match 'Wrote FreeDentalConfig\.xml') 'the setup log records the config file'
-	Check ($logA -notmatch "Running $([regex]::Escape($DbSettingsExe))") 'a silent setup for a server on this computer runs no connection settings tool'
+	Check ($logA -notmatch "Running $([regex]::Escape($DbSettingsExe))") 'a silent setup without values runs no connection settings tool'
+	Check ($logA -match '/DBSERVER=, /DBNAME= and /DBUSER= are ignored') 'the setup log says the database switches are ignored'
+	Check ($logA -match 'No connection settings were given') 'the setup log says the settings are still to be made'
 	$exit=Invoke-Uninstall $dirA (Join-Path $OutDir 'a-uninstall.log')
 	Check ($exit -eq 0) "uninstall exit code 0 (was $exit)"
 	Check (-not (Test-Path -LiteralPath $dirA)) 'the program folder is gone after the uninstall'
@@ -502,21 +514,21 @@ try {
 	#region B. Reinstall, self-update files, A to Z folder
 	Write-Host 'B. Reinstall over an installation, then uninstall with files the self-update added'
 	$dirB=New-TestFolder 'b'
-	$exit=Invoke-Setup $dirB (Join-Path $OutDir 'b-install-1.log') @('/DBSERVER=127.0.0.1','/DBNAME=opms_first','/DBUSER=first_user')
+	$exit=Invoke-Setup $dirB (Join-Path $OutDir 'b-install-1.log') @()
 	Check ($exit -eq 0) "first setup exit code 0 (was $exit)"
 	$configB=Join-Path $dirB 'FreeDentalConfig.xml'
-	#A server on this computer, so the upgrade's /check passes without an office CA. The second setup below passes a network name on the
-	#command line on purpose: an upgrade keeps this config and takes no page value, which the checks prove.
+	#The settings of a version before: a database on this computer, no OpenPMS API and no certificate, so the upgrade's /check says what is
+	#missing. Without values nothing is changed, which the checks prove.
 	$saved='<?xml version="1.0" encoding="utf-8"?><ConnectionSettings><DatabaseConnection><ComputerName>localhost</ComputerName><Database>saved_db</Database><User>saved_user</User><Password></Password><MySQLPassHash></MySQLPassHash><NoShowOnStartup>True</NoShowOnStartup></DatabaseConnection><DatabaseType>MySql</DatabaseType><UseDynamicMode>False</UseDynamicMode></ConnectionSettings>'
 	if(Test-Path -LiteralPath $dirB){ [System.IO.File]::WriteAllText($configB,$saved) }
-	$exit=Invoke-Setup $dirB (Join-Path $OutDir 'b-install-2.log') @('/DBSERVER=second.example.test','/DBNAME=opms_second','/DBUSER=second_user')
-	Check ($exit -eq 0) "second setup exit code 0 (was $exit)"
+	$exit=Invoke-Setup $dirB (Join-Path $OutDir 'b-install-2.log') @()
+	Check ($exit -eq 10) "second setup exit code 10, the settings lack what this version needs (was $exit)"
 	Check ((Test-Path -LiteralPath $configB) -and ([System.IO.File]::ReadAllText($configB) -eq $saved)) 'a reinstall keeps FreeDentalConfig.xml as it is'
 	$logB=Read-Log (Join-Path $OutDir 'b-install-2.log')
 	Check ($logB -match 'FreeDentalConfig\.xml exists already and is kept as it is') 'the setup log says the config file is kept'
 	Check ($logB -match "Running $([regex]::Escape($DbSettingsExe)) /check") 'the upgrade runs the connection settings tool''s /check'
-	Check ($logB -match "$([regex]::Escape($DbSettingsExe)) exit code 0") 'the /check of the kept settings passes'
-	Check ($logB -notmatch "Running $([regex]::Escape($DbSettingsExe)) /server=") 'the upgrade passes none of the connection page''s values to the tool'
+	Check ($logB -match "$([regex]::Escape($DbSettingsExe)) exit=5 There is no address of the OpenPMS API\.") 'the /check of the kept settings says what is missing'
+	Check ($logB -notmatch "Running $([regex]::Escape($DbSettingsExe)) /(apiaddress|removedatabase)") 'the upgrade changes nothing in the settings'
 	Test-Installed $dirB
 	if(Test-Path -LiteralPath $dirB){
 		[System.IO.File]::WriteAllText((Join-Path $dirB 'AddedBySelfUpdate.dll'),'synthetic')
@@ -539,7 +551,7 @@ try {
 	$dirC=New-TestFolder 'c'
 	New-Item -ItemType Directory -Path $dirC | Out-Null
 	[System.IO.File]::WriteAllText((Join-Path $dirC 'other.txt'),'synthetic')
-	$exit=Invoke-Setup $dirC (Join-Path $OutDir 'c-install.log') @('/DBSERVER=localhost')
+	$exit=Invoke-Setup $dirC (Join-Path $OutDir 'c-install.log') @()
 	Check ($exit -ne 0) "setup refuses the folder (exit code $exit)"
 	$leftC=@(Get-ChildItem -LiteralPath $dirC -Force | ForEach-Object { $_.Name })
 	Check (($leftC.Count -eq 1) -and ($leftC[0] -eq 'other.txt')) "nothing written into it (holds: $($leftC -join ', '))"
@@ -547,22 +559,22 @@ try {
 	Check (-not (Test-Path $EventLogKey)) 'no Event Log source key'
 	#endregion
 
-	#region D. A server over the network without the office CA: the tool runs /silent and fails, setup ends with 10
-	Write-Host 'D. A database server over the network without the office CA: the connection settings tool fails, setup exit code 10'
+	#region D. An address without the office CA and a certificate: the tool runs /silent and fails, setup ends with 10
+	Write-Host 'D. An address of the OpenPMS API without the certificates: the connection settings tool fails, setup exit code 10'
 	$dirD=New-TestFolder 'd'
 	$dbSettingsBefore=Get-Pids ([System.IO.Path]::GetFileNameWithoutExtension($DbSettingsExe))
-	$exit=Invoke-Setup $dirD (Join-Path $OutDir 'd-install.log') @("/DBSERVER=$NetworkServer",'/DBNAME=opms_test','/DBUSER=opms_user')
+	$exit=Invoke-Setup $dirD (Join-Path $OutDir 'd-install.log') @("/APIADDRESS=$ApiAddress")
 	Check ($exit -eq 10) "setup exit code 10, the connection settings step did not finish (was $exit)"
 	Test-ProgramFolder $dirD
-	Test-SetupConfig $dirD $NetworkServer
+	Test-SetupConfig $dirD
 	Test-Installed $dirD
 	$logD=Read-Log (Join-Path $OutDir 'd-install.log')
 	Check ($logD -match 'Installation process succeeded') 'the setup log says the installation succeeded'
 	#Inno Setup's AddQuotes quotes a value only when it has a space.
-	$toolLine="Running $DbSettingsExe /server=$NetworkServer /database=opms_test /user=opms_user /silent"
+	$toolLine="Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /silent /test"
 	Check ($logD.Contains($toolLine)) "setup ran the tool silently with the page's values ($toolLine)"
-	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit=5 A database server over the network \($([regex]::Escape($NetworkServer))\) needs (the office CA|a client certificate)") 'the tool''s result line: exit 5, the office CA (or, where Group Policy gives it, the client certificate) is missing'
-	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit code 5") 'the setup log has the tool''s exit code 5'
+	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit=(5 The OpenPMS API's server is checked against the office CA|2 No client certificate)") 'the tool''s result line: exit 5, the office CA is missing (or, where Group Policy gives it, exit 2, the client certificate)'
+	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit code [52]") 'the setup log has the tool''s exit code'
 	Check ($logD -match 'Setup exit code 10: the connection settings were not completed') 'the setup log says why it ends with 10'
 	$dbSettingsNow=Get-Pids ([System.IO.Path]::GetFileNameWithoutExtension($DbSettingsExe))
 	Check (@($dbSettingsNow | Where-Object { $dbSettingsBefore -notcontains $_ }).Count -eq 0) 'the connection settings tool has ended'
@@ -639,6 +651,8 @@ Check ($changed.Count -eq 0) "at the end every Start menu and desktop shortcut o
 #An installation of v0.0 in the 32-bit view is a separate installation for the 64-bit setup: its uninstall entry is as before.
 $uninstall32End=Save-HklmKey $UninstallKey32
 Check ((($null -eq $savedUninstall32) -and ($null -eq $uninstall32End)) -or (($null -ne $savedUninstall32) -and ($null -ne $uninstall32End) -and (($savedUninstall32 | ForEach-Object { "$($_[0])=$($_[1])" }) -join '|') -eq (($uninstall32End | ForEach-Object { "$($_[0])=$($_[1])" }) -join '|'))) 'the 32-bit view''s uninstall entry (an installation of v0.0) is as before the test'
+$updaterServiceEnd="$(Get-RegValue $UpdaterServiceKey 'ImagePath')"
+Check ($updaterServiceEnd -eq $updaterServiceBefore) "the updater service is as before the test (before: '$updaterServiceBefore'; now: '$updaterServiceEnd')"
 $exitCode=0
 if($script:Failures.Count -gt 0){ $exitCode=1 }
 Write-Host ("{0} checks passed, {1} failed. Logs: {2}" -f $script:Passes,$script:Failures.Count,$OutDir)

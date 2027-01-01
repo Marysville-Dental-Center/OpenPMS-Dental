@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness {
 			Family family=Patients.GetFamily(eForm.PatNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(eForm.PatNum);
 			if(!PatPlans.IsPatPlanListValid(listPatPlans)) {
-				listPatPlans=PatPlans.Refresh(eForm.PatNum);
+				listPatPlans=PatPlans.RefreshRepaired(eForm.PatNum);
 			}
 			Patient patient=family.GetPatient(eForm.PatNum);
 			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);

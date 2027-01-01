@@ -568,15 +568,6 @@ OpenPmsDental/Forms/FormVideo.designer.cs	labelInfo	175,351	347,18
 OpenPmsDental/Forms/FormVideo.designer.cs	.			530,380
 OpenPmsDental/Forms/FormWebBrowserPrefs.designer.cs	webView	12,8	360,157	
 OpenPmsDental/Forms/FormWebBrowserPrefs.designer.cs	.			384,211
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	label1	8,8	36,23	
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	textLink	50,8	559,23	
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	butBrowse	615,8	23,23	
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	butOK	563,94	75,24	
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	labelReadOnlyCopy	50,35	588,34	
-OpenPmsDental/Forms/FormWikiFileFolder.designer.cs	.			646,126
-OpenPmsDental/Forms/FormWikiLists.designer.cs	listWikiLists	8,8	203,518	
-OpenPmsDental/Forms/FormWikiLists.designer.cs	butAdd	219,8	75,24	
-OpenPmsDental/Forms/FormWikiLists.designer.cs	.			302,534
 OpenPmsDental/Main Modules/FormCommandLinePassOff.Designer.cs	.			284,264
 OpenPmsDental/ReportingForRdl/Allocators/FormProgressViewer.designer.cs	butOK	0,105	75,23	
 OpenPmsDental/ReportingForRdl/Allocators/FormProgressViewer.designer.cs	lblMessages	0,0	409,122	

@@ -879,7 +879,7 @@ namespace UnitTests.RecurringCharges_Tests {
 			List<RecurringChargeData> listCharges=charger.FillCharges(new List<Clinic> {}).FindAll(x => x.RecurringCharge.PatNum==pat.PatNum);
 			RecurringChargeData recCharge=listCharges.FirstOrDefault(x => x.RecurringCharge.PatNum==pat.PatNum);
 			charger.CreatePayment(pat,recCharge,"",recCharge.RecurringCharge.ChargeAmt,"");
-			Payment payment=Payments.Refresh(pat.PatNum).FirstOrDefault(x => x.PayDate.Date==recCharge.RecurringChargeDate);
+			Payment payment=Payments.Refresh(pat.PatNum).FirstOrDefault(x => x.RecurringChargeDate.Date==recCharge.RecurringChargeDate.Date);
 			List<PaySplit> listSplits=PaySplits.GetForPayment(payment.PayNum);
 			pat=Patients.GetPat(pat.PatNum);
 			Assert.AreEqual(2,listSplits.Count);
@@ -905,7 +905,7 @@ namespace UnitTests.RecurringCharges_Tests {
 			List<RecurringChargeData> listCharges=charger.FillCharges(new List<Clinic> {}).FindAll(x => x.RecurringCharge.PatNum==pat.PatNum);
 			RecurringChargeData recCharge=listCharges.FirstOrDefault(x => x.RecurringCharge.PatNum==pat.PatNum);
 			charger.CreatePayment(pat,recCharge,"",recCharge.RecurringCharge.ChargeAmt,"");
-			Payment payment=Payments.Refresh(pat.PatNum).FirstOrDefault(x => x.PayDate.Date==recCharge.RecurringChargeDate);
+			Payment payment=Payments.Refresh(pat.PatNum).FirstOrDefault(x => x.RecurringChargeDate.Date==recCharge.RecurringChargeDate.Date);
 			List<PaySplit> listSplits=PaySplits.GetForPayment(payment.PayNum);
 			pat=Patients.GetPat(pat.PatNum);
 			Assert.AreEqual(2,listSplits.Count);

@@ -331,7 +331,7 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),userNum,userOdFkeyType,valueString);
 				return;
 			}
-			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: for every user only a wiki page that is archived deletes it, with the page (setup lists)
+			if(SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY
 				UserSettings.DeleteWhere(userNum,x => x.FkeyType==userOdFkeyType && x.ValueString==valueString);
 				return;
 			}

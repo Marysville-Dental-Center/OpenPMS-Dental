@@ -1,7 +1,7 @@
 # HL7-GUARD: HL7 messages stop where the OpenPMS API saves the records
 
-Step 1 of [api-hl7.md](../specs/api-hl7.md#5-steps) (owner, 2026-12-23: practices with HL7 stay on the version before; all others go ahead). It has no effect while no area the messages write is in
-`ApiRouting.AreasInThisBuild`, as today: nothing is read, asked or refused. The one place that decides is `Hl7InterfaceGuard` (`OpenPmsDentalBusiness/Api`).
+Step 1 of [api-hl7.md](../specs/api-hl7.md#5-steps) (owner, 2026-12-23: practices with HL7 stay on the version before; all others go ahead). It acts once an area that the messages write is in
+`ApiRouting.AreasInThisBuild`, as since version 1.0; before that nothing was read, asked or refused. The one place that decides is `Hl7InterfaceGuard` (`OpenPmsDentalBusiness/Api`).
 
 | Where | With such an area in the build |
 |---|---|

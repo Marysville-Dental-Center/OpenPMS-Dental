@@ -187,7 +187,7 @@ namespace ImagingDeviceManager.Journal {
 		private static void WriteReplacing(string path,string text) {
 			string pathTemp=path+".tmp";
 			try {
-				File.WriteAllText(pathTemp,text,new UTF8Encoding(false));
+				CaptureFiles.WriteToDisk(pathTemp,text);
 				if(File.Exists(path)) {
 					File.Replace(pathTemp,path,null);
 				}

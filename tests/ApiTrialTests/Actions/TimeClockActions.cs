@@ -452,6 +452,7 @@ namespace ApiTrialTests.Actions {
 			using ControlManage controlManage=new ControlManage();
 			controlManage.InitializeOnStartup();
 			controlManage.ModuleSelected(0);
+			WindowParts.WaitForReads();
 			int index=Get<GridOD>(controlManage,"gridEmp").ListGridRows.FindIndex(x => ((Employee)x.Tag).EmployeeNum==trialContext.Keys["employee"]);
 			Press(controlManage,"SelectEmpI",index,true);
 			if(timeClockStatus!=null) {

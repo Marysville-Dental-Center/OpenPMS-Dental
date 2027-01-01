@@ -49,8 +49,6 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TextOwnSchedule="The OpenPMS API runs Ins Verify Batch on its own schedule (Setup > Manage > Workflow).";
 		public const string TextNotApi="Open PMS does not run Ins Verify Batch itself. With the OpenPMS API as the eligibility clearinghouse, the API "
 			+"runs it.";
-		public const string TextNoAddress="The OpenPMS API runs Ins Verify Batch. This computer has no OpenPMS API address, so its schedule and last run "
-			+"are not shown here.";
 		public const string TextNotReached="The OpenPMS API runs Ins Verify Batch. It could not be reached, so its schedule and last run are not shown here.";
 		public const string TextReading="Reading the OpenPMS API's insurance check...";
 		public const string TextLastRunInSetup="Workflow Setup shows its last run.";
@@ -68,10 +66,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		///<summary>What Scheduled Processes shows about Ins Verify Batch (SP-RECALL: RecallSyncSchedule says the rest). isApiEligibility: the OpenPMS
-		///API is the default eligibility clearinghouse; hasAddress: this computer has an API address; systemCapabilities: as read (null: not reached);
+		///API is the default eligibility clearinghouse; systemCapabilities: as read (null: not reached);
 		///job: the InsuranceCheck job (null: none, or not read); listRows: the window's rows; isJobRead: the user may list the jobs and they were read.
 		///Local facts only when the API is not the eligibility clearinghouse.</summary>
-		public static InsuranceCheckScheduleView GetView(bool isApiEligibility,bool hasAddress,SystemCapabilities? systemCapabilities,WorkflowJob? job,
+		public static InsuranceCheckScheduleView GetView(bool isApiEligibility,SystemCapabilities? systemCapabilities,WorkflowJob? job,
 			IEnumerable<ScheduledProcess> listRows,bool isJobRead)
 		{
 			InsuranceCheckScheduleView insuranceCheckScheduleView=new InsuranceCheckScheduleView();
@@ -80,10 +78,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				return insuranceCheckScheduleView;
 			}
 			List<string> listLines=new List<string>();
-			if(!hasAddress) {
-				listLines.Add(TextNoAddress);
-			}
-			else if(systemCapabilities==null) {
+			if(systemCapabilities==null) {
 				listLines.Add(TextNotReached);
 			}
 			else if(!IsServed(systemCapabilities)) {

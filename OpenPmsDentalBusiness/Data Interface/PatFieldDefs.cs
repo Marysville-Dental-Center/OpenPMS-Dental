@@ -141,6 +141,9 @@ namespace OpenPmsDentalBusiness {
 				try {//with its pick list and its fielddeflink rows
 					Api.SetupLists.SetupListsApi.DeleteWhole(Api.SetupLists.PatFieldDefEdit.Whole,patFieldDef.PatFieldDefNum);
 				}
+				catch(Api.ApiInUseException ex) when(ex.UsedBy.Count==0 && ex.UserDetail!="") {//items of its pick list are in use: the API names them, and no patients
+					throw new ApplicationException(ex.Message+"\r\n"+ex.UserDetail);
+				}
 				catch(Api.ApiInUseException ex) {
 					throw new ApplicationException(Lans.g("PatFieldDef","Not allowed to delete. Already in use by ")+ex.Count.ToString()
 						+" "+Lans.g("PatFieldDef","patients, including")+" \r\n"+Api.SetupLists.SetupListsApi.GetNames(ex,6));

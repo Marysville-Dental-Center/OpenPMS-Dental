@@ -56,27 +56,31 @@ namespace OpenPmsDental {
 			return patient??new Patient { PatNum=patNum,LName="",FName="",MiddleI="",Preferred="" };
 		}
 
-		///<summary>Null when it is gone, or cannot be read, which is said.</summary>
-		private PayPlan? GetPayPlan(long payPlanNum) {
+		///<summary>payPlan: null when it is gone. False: it cannot be read, which is said.</summary>
+		private bool TryGetPayPlan(long payPlanNum,out PayPlan? payPlan) {
 			if(Facts==null) {
-				return PayPlans.GetOne(payPlanNum);
+				payPlan=PayPlans.GetOne(payPlanNum);
+				return true;
 			}
-			PayPlan? payPlan=null;
-			LedgerL.TrySave(this,() => payPlan=Facts.GetPayPlan(payPlanNum));
-			return payPlan;
+			PayPlan? payPlanRead=null;
+			bool isRead=LedgerL.TrySave(this,() => payPlanRead=Facts.GetPayPlan(payPlanNum));
+			payPlan=payPlanRead;
+			return isRead;
 		}
 
-		private List<PayPlan> GetPayPlansForProduction() {
-			List<PayPlan> listPayPlans=new List<PayPlan>();
+		///<summary>Null when they cannot be read, which is said: that is not none.</summary>
+		private List<PayPlan>? GetPayPlansForProduction() {
+			List<PayPlan>? listPayPlans=null;
 			LedgerL.TrySave(this,() => listPayPlans=Facts!.GetPayPlansForProduction(_procedure?.ProcNum??0,_adjustment?.AdjNum??0,_procedure?.PatNum??_adjustment?.PatNum??0));
 			return listPayPlans;
 		}
 
-		private List<PayPlanCharge> GetChargesDue(PayPlan payPlan) {
+		///<summary>Null when they cannot be read, which is said: that is not none.</summary>
+		private List<PayPlanCharge>? GetChargesDue(PayPlan payPlan) {
 			if(Facts==null) {
 				return PayPlanCharges.GetDueForPayPlan(payPlan,payPlan.Guarantor);
 			}
-			List<PayPlanCharge> listPayPlanCharges=new List<PayPlanCharge>();
+			List<PayPlanCharge>? listPayPlanCharges=null;
 			LedgerL.TrySave(this,() => listPayPlanCharges=Facts.GetChargesDue(payPlan));
 			return listPayPlanCharges;
 		}

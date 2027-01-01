@@ -140,7 +140,8 @@ namespace OpenPmsApi.Tests {
 			public MedicalPractice(PatientsKit patientsKit):base(patientsKit.Server) {
 				History=MakeHistory();
 				patientsKit.Lists.Serve(ApiOperations.SaveMedicalHistory,call => new JsonObject { ["MedsNotRecorded"]=false,["EhrMeasureEventNum"]=null,["PatientETag"]="\"p\"",["PatientNoteETag"]="\"n\"" });
-				patientsKit.Lists.Serve(ApiOperations.GetPatient,call => new JsonObject { ["PatNum"]=PATNUM,["MedUrgNote"]=History["Patient"]!["MedUrgNote"]!.DeepClone() });
+				patientsKit.Lists.Serve(ApiOperations.GetPatient,call => new JsonObject { ["PatNum"]=PATNUM,["MedUrgNote"]=History["Patient"]!["MedUrgNote"]!.DeepClone(),
+					["SmokingSnoMed"]=History["Patient"]!["SmokingSnoMed"]?.DeepClone() });
 				patientsKit.Lists.Serve(ApiOperations.GetPatientNote,call => History["PatientNote"]!.DeepClone());
 				patientsKit.Lists.Serve(ApiRowTables.Get<B.EhrMeasureEvent>().Create!,call => {
 					Change();

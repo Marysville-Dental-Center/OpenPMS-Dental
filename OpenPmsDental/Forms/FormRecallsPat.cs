@@ -228,8 +228,11 @@ namespace OpenPmsDental {
 					recall.PatNum=PatNum;
 					recall.RecallInterval=RecallTypes.GetInterval(PrefC.GetLong(PrefName.RecallTypeSpecialPerio));
 					recall.RecallTypeNum=PrefC.GetLong(PrefName.RecallTypeSpecialPerio);
-					Recalls.Insert(recall);
+					Recalls.Insert(recall,ClaimsApiQuestionL.Ask);
 				}
+			}
+			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {
+				//Cancel at the question whether it is the same one as before: the list shows what is there
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the API cannot be used now, or it refused the switch
 				MessageBox.Show(this,ex.Message);

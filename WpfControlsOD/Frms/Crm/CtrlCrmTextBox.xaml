@@ -16,13 +16,13 @@
 		<ui:TextBox x:Name="textMessage" Width="584" Height="42" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsMultiline="True" />
 		<ui:Label x:Name="labelReason" Width="480" Height="42" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" IsWrap="True" />
 		<ui:LinkLabel x:Name="linkOpenChart" Width="80" Height="23" Margin="500,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Open chart" LinkStart="0" LinkLength="10" VAlign="Center" LinkClicked="linkOpenChart_LinkClicked" />
+		<ui:Button x:Name="butSend" Width="90" Height="24" Margin="502,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Send te_xt" Click="butSend_Click" />
 		<ui:Button x:Name="butPicture" Width="80" Height="24" Margin="8,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="P_icture..." Click="butPicture_Click" />
 		<ui:PictureBox x:Name="pictureBoxPreview" Width="24" Height="24" Margin="96,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Stretch="Fit" />
 		<ui:Label x:Name="labelPicture" Width="60" Height="24" Margin="126,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 		<ui:Button x:Name="butRemovePicture" Width="64" Height="24" Margin="190,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Remove" Click="butRemovePicture_Click" />
 		<ui:Label x:Name="labelCounter" Width="200" Height="24" Margin="300,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" HAlign="Right" VAlign="Center" />
-		<ui:Button x:Name="butSend" Width="90" Height="24" Margin="502,75,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Send te_xt" Click="butSend_Click" />
-		<ui:Label x:Name="labelHint" Width="440" Height="34" Margin="8,103,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" IsWrap="True" />
+		<ui:Label x:Name="labelHint" Width="440" Height="34" Margin="8,103,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" IsWrap="True" VAlign="Center" />
 		<ui:LinkLabel x:Name="linkOptOut" Width="140" Height="23" Margin="452,103,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Asked not to be texted?" LinkStart="0" LinkLength="23" VAlign="Center" LinkClicked="linkOptOut_LinkClicked" />
 		<ui:Label x:Name="labelOptOutAsk" Width="110" Height="23" Margin="8,141,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="How did they ask?" HAlign="Right" VAlign="Center" />
 		<ui:TextBox x:Name="textOptOutHow" Width="300" Height="23" Margin="124,141,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" MaxLength="255" />

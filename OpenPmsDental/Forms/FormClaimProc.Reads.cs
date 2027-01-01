@@ -1,4 +1,4 @@
-// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Edit Claim Procedure read through the OpenPMS API. Off in this build, where the database is read. Two questions go out together when it opens: what it shows
+// READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Edit Claim Procedure read through the OpenPMS API. With the area off, the database is read. Two questions go out together when it opens: what it shows
 // beside its row, and the row's estimate as it is now, which the program always worked out again there. After that only the estimate is asked for, when something typed changes it. What is typed stays.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -55,17 +55,20 @@ namespace OpenPmsDental {
 			ClaimProcEditQuestion claimProcEditQuestion=new ClaimProcEditQuestion(_claimProc);
 			_apiScreenClaimProc=new ApiScreen<ClaimProcEditQuestion,ClaimProcEditData>(new ApiScreenSurroundings { ActionInvoke=Reads_Invoke },"Edit Claim Procedure",
 				(x,y) => new ClaimProcEditData(x,y),Reads_Draw,Reads_StateChanged);
-			FormClosed+=(sender,e) => {
-				_numEstimate++;//nobody waits for it any more
-				_apiScreenClaimProc.Dispose();
-				_screenLoadNoticeReads.Dispose();
-			};
+			FormClosed+=(sender,e) => Reads_End();
+			Disposed+=(sender,e) => Reads_End();//a window that was never closed would ask again, for nobody
 			_apiScreenClaimProc.Ask(claimProcEditQuestion);
 			_apiScreenClaimProc.WhenShown(Reads_Fill);
 			if(IsEstimated()) {
 				Estimate_Ask();
 			}
 			return true;
+		}
+
+		private void Reads_End() {
+			_numEstimate++;//nobody waits for it any more
+			_apiScreenClaimProc!.Dispose();
+			_screenLoadNoticeReads!.Dispose();
 		}
 
 		private void Reads_Invoke(Action action) {
@@ -89,14 +92,19 @@ namespace OpenPmsDental {
 			if(IsDisposed || _isFilled || _claimProcEditData==null) {
 				return;
 			}
-			_isFilled=true;
-			_listControlsWaiting.ForEach(x => x.Enabled=true);
-			_listControlsWaiting.Clear();
-			SelectNextControl(null,forward:true,tabStopOnly:true,nested:true,wrap:true);//none has the cursor since they were disabled
-			InitializeRow();
-			if(DialogResult==DialogResult.None && _claimProcEstimateEarly!=null) {
-				Estimate_Show(_claimProcEstimateEarly);
-			}
+			OpeningWindow.Fill(this,() => {
+				_isFilled=true;
+				_listControlsWaiting.ForEach(x => x.Enabled=true);
+				SelectNextControl(null,forward:true,tabStopOnly:true,nested:true,wrap:true);//none has the cursor since they were disabled
+				InitializeRow();
+				if(DialogResult==DialogResult.None && _claimProcEstimateEarly!=null) {
+					Estimate_Show(_claimProcEstimateEarly);
+				}
+				_listControlsWaiting.Clear();
+			},() => {
+				_isFilled=false;
+				_listControlsWaiting.ForEach(x => x.Enabled=false);
+			});
 			_claimProcEstimateEarly=null;
 		}
 

@@ -92,11 +92,23 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The type's triggers become exactly these. SP-RECALL: through the OpenPMS API (setRecallTypeTriggers, one transaction), which writes
 		///the refresh signal. Directly only for a test on a database (ApiRouting.FuncIsRoutedOverride).</summary>
 		public static void SetForType(long recallTypeNum,List<RecallTrigger> triggerList) {
+			SetForType(recallTypeNum,triggerList,null);
+		}
+
+		///<summary>The same for a window that showed triggerListShown (null: a new type): through the OpenPMS API a trigger that somebody else added or took out meanwhile stays so.</summary>
+		public static void SetForType(long recallTypeNum,List<RecallTrigger> triggerList,List<RecallTrigger> triggerListShown) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallTypeNum,triggerList);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallTypeNum,triggerList,triggerListShown);
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Recalls)) {
+				if(triggerListShown!=null) {
+					Api.ApiRecalls.SetTriggers(recallTypeNum,triggerList.Select(x => x.CodeNum),triggerListShown.Select(x => x.CodeNum),() => {
+						RefreshCache();
+						return GetForType(recallTypeNum).Select(x => x.CodeNum);
+					});
+					return;
+				}
 				Api.ApiRecalls.SetTriggers(recallTypeNum,triggerList.Select(x => x.CodeNum));
 				return;
 			}

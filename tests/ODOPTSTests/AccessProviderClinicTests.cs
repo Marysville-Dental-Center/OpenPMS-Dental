@@ -772,7 +772,7 @@ namespace ODOPTSTests {
 			Security.CurUser=AccessRig.NewUser("Synthetic-9",null,isAdmin ? AccessRig.NewGroup(EnumPermType.Setup,EnumPermType.SecurityAdmin) : AccessRig.NewGroup(EnumPermType.Setup));
 			AccessRig.Run(() => {
 				using FormDashboardWidgetSetup formDashboardWidgetSetup=new FormDashboardWidgetSetup();
-				AccessRig.Call(formDashboardWidgetSetup,"InitializeOnStartup");
+				AccessRig.Call(formDashboardWidgetSetup,"FormDashboardSetup_Load");
 				AccessRig.Get<OpenPmsDental.UI.ComboBox>(formDashboardWidgetSetup,"comboUserGroup").SetSelectedKey<UserGroup>(userGroupNum,x => x.UserGroupNum);
 				AccessRig.Call(formDashboardWidgetSetup,"FillGridCustom",true,true);
 				if(method!="") {

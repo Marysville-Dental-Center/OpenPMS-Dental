@@ -575,8 +575,6 @@ OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkArchive
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkEmailMessage
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkSecurityLog
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkTaskHist
-OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkWikiListHist
-OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkWikiPageHist
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	label3
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	checkExcludeImages
 OpenPmsDental/Forms/FormBackup.designer.cs	OpenPmsDental.FormBackup	label1

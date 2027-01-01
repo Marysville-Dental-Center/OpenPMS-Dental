@@ -289,10 +289,6 @@ namespace UiRefreshTests {
 				MenuItemOD menuItemFamIns=new MenuItemOD("Family / Insurance");
 				menuOD.Add(menuItemFamIns);
 				typeof(FormOpenDental).GetMethod("LayoutSubMenuFamIns",FLAGS)!.Invoke(formOpenDental,new object[] { menuItemFamIns });
-				//RefreshMenuFrontDesk on a computer with an OpenPMS API address (the field is not on main).
-				if(typeof(FormOpenDental).GetField("_menuItemPredeterminations",FLAGS)?.GetValue(formOpenDental) is MenuItemOD menuItemPredeterminations) {
-					menuItemPredeterminations.Available=true;
-				}
 				menuOD.EndUpdate();
 				menuOD.LayoutDropDown(menuItemFamIns);//laid out as its opening lays it out (PERF-FIX)
 				ToolStripDropDown dropDown=menuItemFamIns.DropDown;

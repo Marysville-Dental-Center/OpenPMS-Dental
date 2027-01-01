@@ -1,5 +1,5 @@
 // OS-VENDOR (docs/specs/od-service-jobs-api.md, section 5): the program's way to the OpenPMS API's program links (Podium, CareCredit, PaySimple,
-// Transworld). A call runs off the UI thread behind a progress window; a refusal, the API down, no API address or the program link not served is
+// Transworld). A call runs off the UI thread behind a progress window; a refusal, the API down or the program link not served is
 // told to the user, and the caller gets nothing back. There is no other way to these vendors (the program's own calls are gone).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -11,14 +11,8 @@ using OpenPmsDentalBusiness.Api.ProgramLinks;
 
 namespace OpenPmsDental {
 	public static class ProgramLinksL {
-		public const string MessageNoAddress="This computer has no OpenPMS API address (the connection settings tool, OpenPMS API), and the program "
-			+"link's outside calls go through the OpenPMS API.";
-
-		///<summary>A client for this sign-in's session, or null when this computer has no OpenPMS API address.</summary>
-		public static ProgramLinksClient? CreateClient() {
-			if(ApiConnection.GetAddress()==null) {
-				return null;
-			}
+		///<summary>A client for this sign-in's session.</summary>
+		public static ProgramLinksClient CreateClient() {
 			return new ProgramLinksClient(ApiConnection.GetSession,ApiConnection.GetCapabilities);
 		}
 
@@ -28,31 +22,26 @@ namespace OpenPmsDental {
 		{
 			result=default!;
 			error="";
-			ProgramLinksClient? programLinksClient=CreateClient();
-			if(programLinksClient==null) {
-				error=MessageNoAddress;
+			ProgramLinksClient programLinksClient=CreateClient();
+			T resultRun=default!;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ShowCancelButton=false;
+			progressWin.StartingMessage=waitMessage;
+			progressWin.ActionMain=() => {
+				resultRun=func(programLinksClient);
+			};
+			try {
+				progressWin.ShowDialog();
+				result=resultRun;
+				return true;
 			}
-			else {
-				T resultRun=default!;
-				ProgressWin progressWin=new ProgressWin();
-				progressWin.ShowCancelButton=false;
-				progressWin.StartingMessage=waitMessage;
-				progressWin.ActionMain=() => {
-					resultRun=func(programLinksClient);
-				};
-				try {
-					progressWin.ShowDialog();
-					result=resultRun;
-					return true;
-				}
-				catch(ProgramLinkNotServedException ex) {
-					error=ex.Message;
-				}
-				catch(ApiException ex) {
-					ApiLog.Write(action+": "+ex.ToLogLine());
-					error=ProgramLinkRules.GetRefusalText(ex,action);
-					actionFailed?.Invoke(ex);
-				}
+			catch(ProgramLinkNotServedException ex) {
+				error=ex.Message;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write(action+": "+ex.ToLogLine());
+				error=ProgramLinkRules.GetRefusalText(ex,action);
+				actionFailed?.Invoke(ex);
 			}
 			if(!isQuiet) {
 				MsgBox.Show(error);
@@ -63,10 +52,7 @@ namespace OpenPmsDental {
 		///<summary>Reads the program link as the API serves it on a worker thread, for a setup window's credential states and status line. Never
 		///throws: the link, or null with the reason ("" when it was read).</summary>
 		public static System.Threading.Tasks.Task<(SystemProgramLink? link,string error)> ReadLinkAsync(ProgramLinkPart programLinkPart,long programNum) {
-			ProgramLinksClient? programLinksClient=CreateClient();
-			if(programLinksClient==null) {
-				return System.Threading.Tasks.Task.FromResult<(SystemProgramLink?,string)>((null,MessageNoAddress));
-			}
+			ProgramLinksClient programLinksClient=CreateClient();
 			return System.Threading.Tasks.Task.Run<(SystemProgramLink?,string)>(() => {
 				try {
 					return (programLinksClient.GetLink(programLinkPart,programNum),"");

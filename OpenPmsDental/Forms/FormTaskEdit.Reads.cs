@@ -1,6 +1,6 @@
 // READS-TASKS, piece B4 (docs/port-notes/READS-TASKS.md, section 2 and part 6): Edit Task read through the OpenPMS API: one question for a task, whoever opens it, which then follows the events. What
-// somebody types is never filled in again: the window says that the task has changed and offers Refresh, as before. Off in this build, where the database is read. The fields are filled by the same code
-// either way (LoadTask).
+// somebody types is never filled in again: the window says that the task has changed and offers Refresh, as before. With the area off, the database is read. The fields are filled by the same code
+// either way (LoadTask). Until the task is there the window is covered, as Edit Appointment and Edit Claim are, and says that it is loading, or why nothing came.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.TasksArea;
@@ -22,10 +23,14 @@ namespace OpenPmsDental {
 		private TaskListTreeRow? _taskListTreeRowOfNew;
 		private readonly List<Control> _listControlsWaiting=new List<Control>();
 		private Action? _actionWhenShown;
-		private string _textTaskChanged="";
+		private ScreenLoadNotice? _screenLoadNotice;
+		private ScreenNoticePanel? _screenNoticePanel;
+		private bool _isFilled;
+		///<summary>The filling stopped half-way. It is not tried again: some of it would be there twice (as CoveredWindowReads).</summary>
+		private bool _isFillFailed;
 
-		///<summary>The window is open and its task has not come yet.</summary>
-		private bool IsReadsWaiting => _taskEditScreen!=null && _taskEditScreen.Answer==null;
+		///<summary>The window is open and does not show its task yet.</summary>
+		private bool IsReadsWaiting => _taskEditScreen!=null && !_isFilled;
 
 		///<summary>For a task by its number; null when it no longer exists. Read through the OpenPMS API, the window finds that out itself and says it.</summary>
 		public static FormTaskEdit? CreateFor(long taskNum) {
@@ -53,13 +58,13 @@ namespace OpenPmsDental {
 			base.SetVisibleCore(value);
 		}
 
-		///<summary>Those that are enabled, until the task is there; not what says that it could not be read, and Refresh. Until Load the controls are the window's own, then they are in PanelClient.</summary>
+		///<summary>Those that are enabled, until the task is there; not Refresh, which asks again when nothing came. Until Load the controls are the window's own, then they are in PanelClient.</summary>
 		private void Reads_Disable(Control controlParent) {
 			foreach(Control control in controlParent.Controls.Cast<Control>().ToList()) {
 				if(control==PanelClient) {
 					Reads_Disable(control);
 				}
-				else if(control.Enabled && control!=labelTaskChanged && control!=butRefresh && control!=PanelBorders) {
+				else if(control.Enabled && control!=butRefresh && control!=PanelBorders && control!=_screenNoticePanel) {
 					control.Enabled=false;
 					_listControlsWaiting.Add(control);
 				}
@@ -71,9 +76,18 @@ namespace OpenPmsDental {
 			if(!IsReadHere) {
 				return false;
 			}
-			_textTaskChanged=labelTaskChanged.Text;
 			textTaskNum.Text=TaskCur.TaskNum.ToString();
 			Reads_Disable(PanelClient);//what is not disabled yet
+			_screenNoticePanel=new ScreenNoticePanel(LayoutManager,_ => PanelClient.ClientRectangle) { Bounds=PanelClient.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
+			LayoutManager.Add(_screenNoticePanel,PanelClient);
+			_screenNoticePanel.SetNotice(ScreenLoadNoticeKind.Loading,"");//an empty window, not one with empty boxes
+			_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,x => BeginInvoke(x),(screenLoadNoticeKind,text) => {
+				if(screenLoadNoticeKind!=ScreenLoadNoticeKind.Waiting) {
+					_screenNoticePanel.SetNotice(screenLoadNoticeKind,text);
+				}
+			},Lan.g(this,"Loading..."));
+			Disposed+=(sender,e) => _screenLoadNotice.Dispose();
+			_screenLoadNotice.Tell(ScreenLoadState.Loading);
 			_taskEditScreen=new TaskEditScreen(TaskCur.TaskNum,Security.CurUser.UserNum,Reads_Draw,Reads_TellNoAnswer,x => BeginInvoke(x),TimeProvider.System);
 			_taskEditScreen.Start();
 			return true;
@@ -81,6 +95,13 @@ namespace OpenPmsDental {
 
 		private void Reads_Close() {
 			_taskEditScreen?.Dispose();
+			_screenLoadNotice?.Dispose();
+		}
+
+		///<summary>Somebody clicked Refresh, and nothing has come yet.</summary>
+		private void Reads_AskAgain() {
+			_screenLoadNotice!.Tell(ScreenLoadState.Loading);
+			_taskEditScreen!.Refresh();
 		}
 		#endregion What is asked
 
@@ -89,15 +110,34 @@ namespace OpenPmsDental {
 			if(IsDisposed) {
 				return;
 			}
-			if(_listControlsWaiting.Count>0) {
-				using(new DrawPause(PanelClient)) {
-					_listControlsWaiting.ForEach(x => x.Enabled=true);
-					_listControlsWaiting.Clear();
-					labelTaskChanged.Text=_textTaskChanged;
-					Reads_Fill();
-					gridMain.ScrollToEnd();
+			if(_isFillFailed) {
+				return;
+			}
+			if(!_isFilled) {
+				try {
+					OpeningWindow.Fill(this,() => {
+						using(new DrawPause(PanelClient)) {
+							_listControlsWaiting.ForEach(x => x.Enabled=true);
+							_listControlsWaiting.Clear();
+							Reads_Fill();
+							gridMain.ScrollToEnd();
+							_screenLoadNotice!.Tell(ScreenLoadState.Shown);
+							_isFilled=true;
+						}
+					},() => {
+						_isAbort=true;
+						Reads_Disable(this);
+					});
 				}
-				if(IsDisposed || DialogResult!=DialogResult.None) {
+				catch(Exception) {//half of it is there, under the cover: no key may reach Save, and the window's closing has nothing to save
+					_isFillFailed=true;
+					Reads_Disable(PanelClient);
+					_screenLoadNotice!.Dispose();
+					butRefresh.Visible=false;
+					_screenNoticePanel!.SetNotice(ScreenLoadNoticeKind.Failed,Lan.g(this,"The task cannot be shown now.")+"\r\n\r\n"+Lan.g("CoveredWindowReads","Close this window and open it again."));
+					throw;
+				}
+				if(!_isFilled || IsDisposed || DialogResult!=DialogResult.None) {
 					return;//it said why, and closes
 				}
 				_actionWhenShown?.Invoke();
@@ -129,7 +169,7 @@ namespace OpenPmsDental {
 			labelTaskChanged.Visible=false;
 		}
 
-		private void Reads_TellNoAnswer(bool isGone) {
+		private void Reads_TellNoAnswer(bool isGone,Exception? exception) {
 			if(IsDisposed || _isTaskDeleted) {
 				return;
 			}
@@ -139,15 +179,17 @@ namespace OpenPmsDental {
 			}
 			if(isGone) {
 				_isAbort=true;
+				_screenLoadNotice!.Dispose();
 				MsgBox.Show(this,"The task no longer exists.");
 				DialogResult=DialogResult.Cancel;
 				Close();
 				return;
 			}
-			if(IsReadsWaiting) {//else what is shown stays, and it is asked for again by itself
-				labelTaskChanged.Text=Lan.g(this,"The task could not be read");
-				labelTaskChanged.Visible=true;
+			if(IsReadsWaiting && !_isFillFailed) {//else what is shown stays, and it is asked for again by itself
+				_screenLoadNotice!.Tell(ScreenLoadState.Failed,Lan.g(this,"The task cannot be shown now.")+"\r\n"+ApiException.GetNoticeText(exception)+"\r\n\r\n"
+					+Lan.g(this,"Open PMS keeps trying. The task shows here as soon as there is an answer."));
 				butRefresh.Visible=true;
+				butRefresh.BringToFront();
 			}
 		}
 		#endregion What came

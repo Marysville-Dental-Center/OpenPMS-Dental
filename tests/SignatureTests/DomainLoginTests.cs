@@ -194,6 +194,36 @@ namespace SignatureTests {
 			Assert.AreEqual(DirectoryAccountState.NoAnswer,WindowsAccountCheck.GetState(512,null,0,dateTimeNow));
 		}
 
+		///<summary>A large number as the directory gives it: Windows' own object with two halves, each with a sign. No directory is asked.</summary>
+		private static object ToLargeNumber(long number) {
+			Type type=Type.GetTypeFromProgID("LargeInteger",true);
+			object largeNumber=Activator.CreateInstance(type);
+			type.InvokeMember("HighPart",System.Reflection.BindingFlags.SetProperty,null,largeNumber,new object[] { unchecked((int)(number>>32)) });
+			type.InvokeMember("LowPart",System.Reflection.BindingFlags.SetProperty,null,largeNumber,new object[] { unchecked((int)number) });
+			return largeNumber;
+		}
+
+		///<summary>SIGNIN-1: the lower half of "never", and of every other time, is below 0. The cast of it threw, the state was NoAnswer, and nobody whose account never expires was signed in without asking.</summary>
+		[TestMethod]
+		public void ALargeNumberOfTheDirectory_IsReadFromItsTwoHalves() {
+			DateTime dateTimeNow=new DateTime(2030,1,15,12,0,0,DateTimeKind.Utc);
+			long now=dateTimeNow.ToFileTimeUtc();
+			long laterLowNegative=((now>>32)+1<<32) | 0x80000000L;//later than now, the lower half's highest bit set
+			long laterLowPositive=((now>>32)+1<<32) | 0x7FFFFFFFL;
+			foreach(long number in new[] { 0L,1L,long.MaxValue,laterLowNegative,laterLowPositive,laterLowNegative-(2L<<32),laterLowPositive-(2L<<32),0xFFFFFFFFL,0x80000000L,1L<<32,-1L,-(1L<<32),long.MinValue }) {
+				Assert.AreEqual(number,ActiveDirectoryDomainDirectory.ToLong(ToLargeNumber(number)),number.ToString("X16"));
+				Assert.AreEqual(number,ActiveDirectoryDomainDirectory.ToLong(number),"As the list of all accounts gets it: one number.");
+			}
+			Assert.AreEqual(0,ActiveDirectoryDomainDirectory.ToLong(null));
+			DirectoryAccountState StateOf(long accountExpires) => WindowsAccountCheck.GetState(512,0,ActiveDirectoryDomainDirectory.ToLong(ToLargeNumber(accountExpires)),dateTimeNow);
+			Assert.AreEqual(DirectoryAccountState.Active,StateOf(long.MaxValue),"never");
+			Assert.AreEqual(DirectoryAccountState.Active,StateOf(0),"never, the other way it is written");
+			Assert.AreEqual(DirectoryAccountState.Active,StateOf(laterLowNegative));
+			Assert.AreEqual(DirectoryAccountState.Active,StateOf(laterLowPositive));
+			Assert.AreEqual(DirectoryAccountState.Off,StateOf(laterLowNegative-(2L<<32)));
+			Assert.AreEqual(DirectoryAccountState.Off,StateOf(laterLowPositive-(2L<<32)));
+		}
+
 		[TestMethod]
 		public void ANameInAFilter_IsNoOperator() {
 			Assert.AreEqual("jsmith",WindowsAccountCheck.EscapeForFilter("jsmith"));

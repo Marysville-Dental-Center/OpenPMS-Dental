@@ -28,6 +28,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEhrAptObsEdit_Load(object sender,EventArgs e) {
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {//a box that was never filled is no choice: nothing is saved of it
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_appt=Appointments.GetOneApt(_ehrAptObsCur.AptNum);
 			comboObservationQuestion.Items.Clear();
 			string[] arrayQuestionNames=Enum.GetNames(typeof(EhrAptObsIdentifier));

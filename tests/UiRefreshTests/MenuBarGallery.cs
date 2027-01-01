@@ -146,10 +146,6 @@ namespace UiRefreshTests {
 				menuOD.Add(menuItemAppts);
 				typeof(OpenPmsDental.FormOpenDental).GetMethod("LayoutSubMenuAppts",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
 					.Invoke(formOpenDental,new object[] { menuItemAppts });
-				//RefreshMenuFrontDesk on a computer with an OpenPMS API address.
-				MenuItemOD menuItemOnlineScheduling=(MenuItemOD)typeof(OpenPmsDental.FormOpenDental).GetField("_menuItemOnlineScheduling",
-					System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(formOpenDental)!;
-				menuItemOnlineScheduling.Available=true;
 				menuOD.EndUpdate();
 				menuOD.LayoutDropDown(menuItemAppts);//laid out as its opening lays it out (PERF-FIX)
 				ToolStripDropDown dropDown=menuItemAppts.DropDown;

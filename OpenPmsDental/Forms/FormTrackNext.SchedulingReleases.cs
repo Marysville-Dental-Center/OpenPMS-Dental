@@ -1,4 +1,4 @@
-﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): the Planned Appointment Tracker's Released filter on a computer with an OpenPMS API address.
+﻿// SREL-1 (docs/specs/scheduling-releases.md, section 4): the Planned Appointment Tracker's Released filter.
 // Ticked, the list keeps the planned appointments with an open release (options all taken first, then waiting, then open), and the Notes column gives
 // the release instead. The releases are read from the API on Refresh; scheduling a row works as before, and the API closes the release.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
@@ -20,15 +20,7 @@ namespace OpenPmsDental {
 		///<summary>The open release of each listed planned appointment, by AptNum, while Released is ticked; null otherwise.</summary>
 		private Dictionary<long,SchedulingRelease>? _dictReleases;
 
-		///<summary>At Load: the Released box under Refresh, with an API address.</summary>
-		private void SchedulingReleases_MakeFilter() {
-			if(!UserControlSchedulingRelease.IsShown()) {
-				return;
-			}
-			SchedulingReleases_AddFilter();
-		}
-
-		///<summary>Adds the box (also the gallery's call).</summary>
+		///<summary>At Load: the Released box under Refresh (also the gallery's call).</summary>
 		private void SchedulingReleases_AddFilter() {
 			_checkReleased=new UI.CheckBox();
 			_checkReleased.Name="checkReleased";

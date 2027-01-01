@@ -1,5 +1,5 @@
 // READS-TASKS, piece B6 (docs/port-notes/READS-TASKS.md, section 5 and part 6): the user's alerts in the main window when they are read through the OpenPMS API (MyAlertReads), and the figure in the Reports
-// menu. Off in this build, where CheckAlerts asks the database.
+// menu. With the area off, CheckAlerts asks the database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

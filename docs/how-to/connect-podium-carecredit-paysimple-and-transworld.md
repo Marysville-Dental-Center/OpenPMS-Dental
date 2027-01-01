@@ -2,8 +2,7 @@
 
 The OpenPMS API does these vendors' work for the practice: it sends Podium's review invitations, opens CareCredit's pages and checks
 their results, checks PaySimple's ACH payments, and sends Transworld the placements and account updates. Their passwords and keys are kept
-in the API only. Each link is off until the practice turns it on. Before you start, the program must be connected to the API
-([Set up the OpenPMS API](set-up-the-openpms-api.md)).
+in the API only. Each link is off until the practice turns it on.
 
 Open each one from **Setup > Program Links** (double-click the link). Entering a credential needs the Manage High Security Program
 Properties permission.
@@ -29,8 +28,8 @@ Properties permission.
 
 ## PaySimple
 
-1. Enter each clinic's user name and key and click **Test**, then **Save**. The program keeps its own copy for charges at the desk; the API
-   gets one for the ACH checks.
+1. Enter each clinic's **Username** and **Key** and click **Test connection**, then **Save**. The key is kept on the server and not shown again. The server uses it for the
+   charges and for the ACH checks.
 2. **Check ACH statuses now** asks the API to check every unsettled ACH payment; its summary appears when the check ends. A returned
    payment raises an alert in **Alerts** that opens the payment.
 
@@ -40,16 +39,9 @@ Properties permission.
 
 1. Choose the clinic and fill in the services, the SFTP address, port and username, and the client IDs.
 2. Type the **Password** and click **Test connection**. The test uses the saved settings, so save a changed address first.
+   The window can ask for the password again when you save.
 3. Set the **Send time** and **Repeat Every**: the API sends the account updates then. Tick **Enabled** and click **Save**.
 
-The A/R Manager's **Send** and **Update Status** go through the API too. If the API does not offer a link yet, its actions say the API
-must be updated.
-
-## Name the program in HL7 messages
-
-![HL7 Defs with the sending application](../screenshots/howto-hl7-sending-application.png)
-
-HL7 messages name **Open PMS** as their sending application. If an interface expects another name, change **Sending application** in
-**Setup > Advanced Setup > HL7** and click **Save** (up to 20 characters, none of `| ^ ~ \ &`).
+The A/R Manager's **Send** and **Update TSI** go through the API too.
 
 Reference: [od-service-jobs-api.md](../specs/od-service-jobs-api.md), section 5; port note [OS-VENDOR](../port-notes/OS-VENDOR.md).

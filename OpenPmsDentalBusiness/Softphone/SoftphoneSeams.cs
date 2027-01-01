@@ -137,7 +137,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 
 	///<summary>Where the dial prefix comes from (CRM-3c): the OpenPMS API's record of this workstation's softphone.</summary>
 	public enum SoftphoneDialPrefixState {
-		///<summary>This computer does not use the OpenPMS API.</summary>
+		///<summary>Not asked yet.</summary>
 		NoApi,
 		///<summary>The API has no softphone record for this workstation (404).</summary>
 		NoRecord,
@@ -178,7 +178,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 		Task<SoftphoneDialPrefix> SaveAsync(string prefix,string eTag,CancellationToken cancellationToken);
 	}
 
-	///<summary>Without the OpenPMS API: no prefix; numbers are dialled as stored.</summary>
+	///<summary>Until the program gives the OpenPMS API's: no prefix; numbers are dialled as stored.</summary>
 	public sealed class NoSoftphoneDialPrefixStore:ISoftphoneDialPrefixStore {
 		public Task<SoftphoneDialPrefix> ReadAsync(CancellationToken cancellationToken) {
 			return Task.FromResult(new SoftphoneDialPrefix(SoftphoneDialPrefixState.NoApi));

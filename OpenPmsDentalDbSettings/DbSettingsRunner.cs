@@ -35,6 +35,9 @@ namespace OpenPmsDentalDbSettings {
 		///<summary>True when the request comes from the window: messages then name its fields and buttons, not the secrets file or /prompt.
 		///</summary>
 		public bool IsWindow;
+		///<summary>NO-DB-PAGES (docs/specs/connection-settings-without-database.md): the save keeps this computer's certificate and the office CA only, and takes the old database connection out of the
+		///file. True for every request of the window and of the switches.</summary>
+		public bool IsDatabaseRemoved;
 		///<summary>API-0b: the OpenPMS API address the window opens with (/apiaddress=, normalized; "" for /apioff); null shows the file's. Saved only by
 		///the window's Save (DbSettingsApi.SaveAddress), never by Apply.</summary>
 		public string ApiAddress;
@@ -44,6 +47,8 @@ namespace OpenPmsDentalDbSettings {
 	public class DbSettingsResult {
 		public int ExitCode;
 		public string Message="";
+		///<summary>With EXIT_OK: the users of this computer may not be able to use the certificate's key; the message says so (Apply).</summary>
+		public bool IsKeyUnreadable;
 
 		public DbSettingsResult(int exitCode,string message) {
 			ExitCode=exitCode;
@@ -66,6 +71,12 @@ namespace OpenPmsDentalDbSettings {
 		public const int EXIT_TEST_FAILED=4;
 		public const int EXIT_REFUSED=5;
 		public const int EXIT_CANCELLED=6;
+		///<summary>PUBLIC-INSTALL: /replaces=: this version may not take the place of the installed one. Setup looks for this number in the log.</summary>
+		public const int EXIT_NOT_REPLACED=7;
+		///<summary>PUBLIC-INSTALL, /connect: done, but ordinary users may not be able to use the certificate's key. Any other remark comes with EXIT_OK.</summary>
+		public const int EXIT_KEY_UNREADABLE=8;
+		///<summary>/connect: this computer is connected with the server of another authority; nothing was changed.</summary>
+		public const int EXIT_OTHER_SERVER=9;
 		///<summary>The tests only: called right before ApplyOrThrow resets the rights of the saved FreeDentalConfig.xml (ResetConfigFileRights);
 		///an IOException there is rights that cannot be reset, after the settings were saved. Null in the tool.</summary>
 		internal static Action ActionBeforeConfigFileRightsResetForTests;
@@ -132,6 +143,7 @@ namespace OpenPmsDentalDbSettings {
 			dbSettingsRequest.PfxFile=dbSettingsArgs.PfxFile;
 			dbSettingsRequest.Thumbprint=dbSettingsArgs.Thumbprint;
 			dbSettingsRequest.ApiAddress=dbSettingsArgs.IsApiOff ? "" : dbSettingsArgs.ApiAddress;
+			dbSettingsRequest.IsDatabaseRemoved=true;
 			if(dbSettingsSecrets!=null) {
 				dbSettingsRequest.PfxPassword=dbSettingsSecrets.PfxPassword;
 				dbSettingsRequest.DbPassword=dbSettingsSecrets.DbPassword;
@@ -141,6 +153,9 @@ namespace OpenPmsDentalDbSettings {
 
 		///<summary>The mode the request ends in: its own, or that of the current settings (certificate when they have a thumbprint).</summary>
 		public static DbSettingsAuth ResolveAuth(DbSettingsRequest dbSettingsRequest,DbConnectionConfig dbConnectionConfigCurrent) {
+			if(dbSettingsRequest.IsDatabaseRemoved) {
+				return DbSettingsAuth.Certificate;
+			}
 			if(dbSettingsRequest.Auth!=DbSettingsAuth.Unchanged) {
 				return dbSettingsRequest.Auth;
 			}
@@ -154,7 +169,12 @@ namespace OpenPmsDentalDbSettings {
 		///in the program; tests pass their own). Checks everything first, then changes things. Never throws: the result has the exit code.</summary>
 		public static DbSettingsResult Apply(DbSettingsRequest dbSettingsRequest,string configPath,string caCopyPath) {
 			try {
+				bool hasDatabase=dbSettingsRequest.IsDatabaseRemoved && HasDatabase(configPath);
 				string warning=ApplyOrThrow(dbSettingsRequest,configPath,caCopyPath,out DbConnectionConfig dbConnectionConfigNew);
+				if(dbSettingsRequest.IsDatabaseRemoved) {
+					return new DbSettingsResult(EXIT_OK,AppendSentence("Saved this computer's certificate and the office CA for the OpenPMS API."
+						+(hasDatabase ? " The old database connection was taken out of "+ProgramNames.ConfigFileName+"." : ""),warning)) { IsKeyUnreadable=warning.Contains(ClientCertificateStore.USERS_MAY_NOT_USE_KEY) };
+				}
 				string message="Saved the connection settings for the database "+dbConnectionConfigNew.Database+" on "+dbConnectionConfigNew.ServerName
 					+(dbConnectionConfigNew.IsCertificateMode ? " (client certificate)." : " (password).");
 				if(warning!="") {
@@ -171,19 +191,44 @@ namespace OpenPmsDentalDbSettings {
 			}
 		}
 
+		///<summary>NO-DB-PAGES: whether the file at configPath still has a database connection of a version before: a server, a database, a user, a password in any form, or a connection string. False when
+		///it cannot be read.</summary>
+		public static bool HasDatabase(string configPath) {
+			try {
+				if(!File.Exists(configPath) || new FileInfo(configPath).Length==0) {
+					return false;
+				}
+				System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+				xmlDocument.Load(configPath);
+				System.Xml.XPath.XPathNavigator xPathNavigator=xmlDocument.CreateNavigator();
+				if(!string.IsNullOrWhiteSpace(DbConnectionConfig.ReadConnectionStringElement(xPathNavigator))) {
+					return true;
+				}
+				DbConnectionConfig dbConnectionConfig=DbConnectionConfig.FromNavigator(xPathNavigator);
+				return dbConnectionConfig!=null && (dbConnectionConfig.ServerName!="" || dbConnectionConfig.Database!="" || dbConnectionConfig.User!="" || dbConnectionConfig.HasLegacyPassword
+					|| dbConnectionConfig.PasswordDpapi!="");
+			}
+			catch(Exception ex) when(ex is System.Xml.XmlException || ex is IOException || ex is UnauthorizedAccessException) {
+				return false;
+			}
+		}
+
 		private static string ApplyOrThrow(DbSettingsRequest dbSettingsRequest,string configPath,string caCopyPath,
 			out DbConnectionConfig dbConnectionConfigNew)
 		{
 			DbConnectionConfig dbConnectionConfigCurrent=ReadCurrent(configPath);
 			dbConnectionConfigNew=new DbConnectionConfig();
-			dbConnectionConfigNew.ServerName=(dbSettingsRequest.Server??dbConnectionConfigCurrent.ServerName).Trim();
-			dbConnectionConfigNew.Database=(dbSettingsRequest.Database??dbConnectionConfigCurrent.Database).Trim();
-			dbConnectionConfigNew.User=(dbSettingsRequest.User??dbConnectionConfigCurrent.User).Trim();
 			dbConnectionConfigNew.NoShowOnStartup=dbConnectionConfigCurrent.NoShowOnStartup;
-			DbSettingsArgs.CheckValue("The server",dbConnectionConfigNew.ServerName,isDatabase:false,isServer:true);
-			DbSettingsArgs.CheckValue("The database",dbConnectionConfigNew.Database,isDatabase:true,isServer:false);
-			DbSettingsArgs.CheckValue("The user",dbConnectionConfigNew.User,isDatabase:false,isServer:false);
-			bool isLoopback=DbConnectionSecurity.IsLoopbackServer(dbConnectionConfigNew.ServerName);
+			bool isLoopback=false;
+			if(!dbSettingsRequest.IsDatabaseRemoved) {//else server, database and user stay empty, and so does the password
+				dbConnectionConfigNew.ServerName=(dbSettingsRequest.Server??dbConnectionConfigCurrent.ServerName).Trim();
+				dbConnectionConfigNew.Database=(dbSettingsRequest.Database??dbConnectionConfigCurrent.Database).Trim();
+				dbConnectionConfigNew.User=(dbSettingsRequest.User??dbConnectionConfigCurrent.User).Trim();
+				DbSettingsArgs.CheckValue("The server",dbConnectionConfigNew.ServerName,isDatabase:false,isServer:true);
+				DbSettingsArgs.CheckValue("The database",dbConnectionConfigNew.Database,isDatabase:true,isServer:false);
+				DbSettingsArgs.CheckValue("The user",dbConnectionConfigNew.User,isDatabase:false,isServer:false);
+				isLoopback=DbConnectionSecurity.IsLoopbackServer(dbConnectionConfigNew.ServerName);
+			}
 			#region Check everything
 			List<X509Certificate2> listCaCertificates=null;
 			if(!string.IsNullOrWhiteSpace(dbSettingsRequest.CaFile)) {
@@ -196,8 +241,15 @@ namespace OpenPmsDentalDbSettings {
 			else {
 				dbConnectionConfigNew.SslCa=dbConnectionConfigCurrent.SslCa;
 			}
+			if(dbSettingsRequest.IsDatabaseRemoved && listCaCertificates==null) {
+				ApiTls.LoadOfficeCa(dbConnectionConfigNew.SslCa,out string problemCa);
+				if(problemCa!="") {
+					throw new DbSettingsException(EXIT_REFUSED,"The OpenPMS API's server is checked against the office CA. "+EndSentence(problemCa)+" "+Hint(dbSettingsRequest,"Give a CA certificate file (/ca=), or have Group "
+						+"Policy put the root certificate on this computer (/ca=grouppolicy).","Choose its file (Office CA certificate: Browse...), or have Group Policy put the root certificate on this computer."));
+				}
+			}
 			//CA-GPO: without a CA file, the office CA is the root certificates Group Policy gives this computer.
-			if(!isLoopback && string.IsNullOrWhiteSpace(dbConnectionConfigNew.SslCa) && !OfficeCaGroupPolicy.HasRoots()) {
+			else if(!isLoopback && string.IsNullOrWhiteSpace(dbConnectionConfigNew.SslCa) && !OfficeCaGroupPolicy.HasRoots()) {
 				throw new DbSettingsException(EXIT_REFUSED,"A database server over the network ("+dbConnectionConfigNew.ServerName+") needs the office "
 					+"CA: a CA certificate file "+Hint(dbSettingsRequest,"(/ca=)","(Office CA certificate: Browse...)")+", or a root certificate that "
 					+"Group Policy puts in this computer's Trusted Root Certification Authorities.");
@@ -231,7 +283,8 @@ namespace OpenPmsDentalDbSettings {
 					string thumbprint=DbConnectionConfig.NormalizeThumbprint(dbSettingsRequest.Thumbprint??dbConnectionConfigCurrent.ClientCertThumbprint);
 					if(thumbprint=="") {
 						throw new DbSettingsException(EXIT_BAD_VALUE,"No client certificate: "+Hint(dbSettingsRequest,"import a .pfx (/pfx=) or name one in "
-							+"the computer's store (/thumbprint=).","import a .pfx with Import .pfx..., or choose Database password."));
+							+"the computer's store (/thumbprint=).",dbSettingsRequest.IsDatabaseRemoved ? "import a .pfx with Import .pfx.... The OpenPMS API knows this computer by it."
+							: "import a .pfx with Import .pfx..., or choose Database password."));
 					}
 					X509Certificate2 x509Certificate2=ClientCertificateStore.FindInStore(thumbprint);
 					if(x509Certificate2==null) {
@@ -263,16 +316,18 @@ namespace OpenPmsDentalDbSettings {
 						+"Import .pfx..., or type the database password in the Password field)."));
 				}
 			}
-			//The rule, as the program will apply it. The CA copy does not exist yet; the rule checks the file the copy is made from.
-			string sslCaToCheck=dbConnectionConfigNew.SslCa;
-			if(listCaCertificates!=null) {
-				sslCaToCheck=dbSettingsRequest.CaFile.Trim();
-			}
-			string connectionString=DataConnection.BuildSimpleConnectionString(DatabaseType.MySql,dbConnectionConfigNew.ServerName,
-				dbConnectionConfigNew.Database,dbConnectionConfigNew.User,password,sslCaToCheck,dbConnectionConfigNew.ClientCertThumbprint);
-			List<string> listMissing=DbConnectionSecurity.GetMissing(connectionString);
-			if(listMissing.Count>0) {
-				throw new DbSettingsException(EXIT_REFUSED,DbConnectionSecurity.GetRefusalMessage(dbConnectionConfigNew.ServerName,listMissing));
+			if(!dbSettingsRequest.IsDatabaseRemoved) {
+				//The rule, as the program will apply it. The CA copy does not exist yet; the rule checks the file the copy is made from.
+				string sslCaToCheck=dbConnectionConfigNew.SslCa;
+				if(listCaCertificates!=null) {
+					sslCaToCheck=dbSettingsRequest.CaFile.Trim();
+				}
+				string connectionString=DataConnection.BuildSimpleConnectionString(DatabaseType.MySql,dbConnectionConfigNew.ServerName,
+					dbConnectionConfigNew.Database,dbConnectionConfigNew.User,password,sslCaToCheck,dbConnectionConfigNew.ClientCertThumbprint);
+				List<string> listMissing=DbConnectionSecurity.GetMissing(connectionString);
+				if(listMissing.Count>0) {
+					throw new DbSettingsException(EXIT_REFUSED,DbConnectionSecurity.GetRefusalMessage(dbConnectionConfigNew.ServerName,listMissing));
+				}
 			}
 			#endregion Check everything
 			#region Change things

@@ -35,6 +35,13 @@ namespace OpenPmsDental{
 		}
 
 		private void FormDiseaseDefEdit_Load(object sender,EventArgs e) {
+			//Half filled, Save would show a hidden problem again.
+			if(!TaskSideWindows.TryRead(this,FillWindow)) {
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		private void FillWindow() {
 			_icd9Code=DiseaseDefCur.ICD9Code;
 			_icd10Code=DiseaseDefCur.Icd10Code;
 			_snomedCode=DiseaseDefCur.SnomedCode;

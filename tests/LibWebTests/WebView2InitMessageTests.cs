@@ -117,11 +117,11 @@ namespace LibWebTests {
 				Assert.IsFalse(OpenWindow("Error loading window.",ref countSetups));
 				Assert.AreEqual(1,messages.Count,messages.ToString());
 				StringAssert.Contains(messages.ListMessages[0],"This message shows once until the program is started again.");
-				//A wiki page after that: Init holds its message back, as before.
-				using(ODWebView2 odWebView2Wiki=new ODWebView2()) {
-					odWebView2Wiki.NavigateToHtml(HtmlPage.BuildText("wiki"));
+				//Another page after that: Init holds its message back, as before.
+				using(ODWebView2 odWebView2Page=new ODWebView2()) {
+					odWebView2Page.NavigateToHtml(HtmlPage.BuildText("page"));
 				}
-				Assert.AreEqual(1,messages.Count,"The wiki says nothing again: "+messages);
+				Assert.AreEqual(1,messages.Count,"It says nothing again: "+messages);
 				//A payment window the user opens later: Init holds its message back, so the window shows it, once.
 				Assert.IsFalse(OpenWindow("Error initializing window.",ref countSetups));
 				Assert.AreEqual(2,messages.Count,messages.ToString());

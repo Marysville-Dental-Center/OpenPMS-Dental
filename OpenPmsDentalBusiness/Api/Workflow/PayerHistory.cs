@@ -81,14 +81,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				&& ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,Feature) && ApiRouting.IsServed(systemCapabilities,OperationIds);
 		}
 
-		///<summary>IsServed for this computer: an API address and the capabilities this sign-in's session read. Sends nothing, never throws: for a
+		///<summary>IsServed for this sign-in, from the capabilities its session read. Sends nothing, never throws: for a
 		///window's layout.</summary>
 		public static bool IsServedKept() {
 			if(FuncIsServedOverride!=null) {
 				return FuncIsServedOverride();
-			}
-			if(ApiConnection.GetAddress()==null) {
-				return false;
 			}
 			return IsServed(ApiConnection.GetCapabilities());
 		}

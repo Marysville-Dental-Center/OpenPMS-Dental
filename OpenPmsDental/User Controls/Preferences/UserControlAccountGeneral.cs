@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 	public partial class UserControlAccountGeneral:UserControl,IPrefsPage {
 
 		#region Fields - Private
+		///<summary>The aging run time was left with something that is no time.</summary>
+		private bool _isAgingTimeMistyped;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -45,9 +47,8 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers Sync
 		private void TextAgingServiceTimeDue_Validating(object sender,CancelEventArgs e) {
 			DateTime timeAgingRun=DateTime.MinValue;//only time component is used
-			if(!string.IsNullOrWhiteSpace(textAgingServiceTimeDue.Text)
-				&& !DateTime.TryParse(textAgingServiceTimeDue.Text,out timeAgingRun)) 
-			{
+			_isAgingTimeMistyped=!string.IsNullOrWhiteSpace(textAgingServiceTimeDue.Text) && !DateTime.TryParse(textAgingServiceTimeDue.Text,out timeAgingRun);
+			if(_isAgingTimeMistyped) {
 				MsgBox.Show(this,"Automated Aging Run Time must be blank or a valid time of day.");
 				return;
 			}
@@ -121,7 +122,7 @@ namespace OpenPmsDental {
 		public void FillSynced(){
 			PrefValSync prefValSync=ListPrefValSyncs.Find(x=>x.PrefName_==PrefName.AgingServiceTimeDue);
 			DateTime dateAgingServiceTimeDue=PIn.DateT(prefValSync.PrefVal);
-			if(dateAgingServiceTimeDue!=DateTime.MinValue) {
+			if(dateAgingServiceTimeDue!=DateTime.MinValue && !_isAgingTimeMistyped) {//else it stays to be corrected, and Save refuses it
 				textAgingServiceTimeDue.Text=dateAgingServiceTimeDue.ToShortTimeString();
 			}
 		}

@@ -152,7 +152,7 @@ default layout as a PDF, to compare the API's statement engine with; the test ch
 ## For an office
 
 Update the OpenPMS API to the release that serves the statements area and Merge Patients first, then the computers
-([set up the OpenPMS API](../how-to/set-up-the-openpms-api.md#parts-of-the-program-that-use-the-api)). The API takes the e-statement
+([set up the OpenPMS API](../how-to/set-up-the-openpms-api.md)). The API takes the e-statement
 sign-ins into its key store at its deploy and empties the columns; nothing to enter again. How-to: [send statements and age accounts](../how-to/send-statements-and-age-accounts.md).
 
 ## Gallery

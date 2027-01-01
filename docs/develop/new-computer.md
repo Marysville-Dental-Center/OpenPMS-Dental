@@ -40,9 +40,10 @@ default-storage-engine=MyISAM
 max_allowed_packet=40M
 table_open_cache=12000
 table_definition_cache=20000
+max_connections=600
 ```
 
-The last two are for the tests: each has databases of its own with some 400 tables, and with MariaDB's default of 2,000 open tables two or three runs at once open the same tables again and again, five to twenty times slower. `SHOW GLOBAL STATUS LIKE 'Opened_tables'` tells: it should hardly rise during a run. Not higher than half of `SELECT @@open_files_limit` less some thousands: the tables are MyISAM, each open one is two files, and at the limit tests fail with "Too many open files".
+The last three are for the tests. MariaDB allows 151 connections; a complete run and the comparisons with a trial service want more ("Too many connections"). The two caches: each test has databases of its own with some 400 tables, and with MariaDB's default of 2,000 open tables two or three runs at once open the same tables again and again, five to twenty times slower. `SHOW GLOBAL STATUS LIKE 'Opened_tables'` tells: it should hardly rise during a run. Not higher than half of `SELECT @@open_files_limit` less some thousands: the tables are MyISAM, each open one is two files, and at the limit tests fail with "Too many open files".
 
 The installer also makes a rule in the Windows firewall that lets others in. It isn't needed; switch it off, so that it does no harm if `bind-address` is ever lost:
 
@@ -87,7 +88,7 @@ git -C ..\OpenPMS-Dental-2 submodule update --init
 
 - **A screen at 125% or 150%** is a good thing to have: some faults show only there. The tests themselves run as at 100% ([testing.md](testing.md#how-they-run)); one that is started another way can fail where it measures a text.
 - **16 GB of memory** are enough for the program. With the API's service in WSL beside it they are tight: WSL takes up to half of them. Build one thing at a time, and don't build while a large test run is going.
-- **Tests that watch the time** (the schedule's in `OpenPmsApiTests`) can fail while the computer is busy. Repeat such a test alone before it counts.
+- **Tests that watch the time** (the schedule's in `OpenPmsApiTests`) can fail while the computer is busy. Repeat such a test alone before it counts ([red-tests.md](red-tests.md)).
 - **One test is red on a new computer:** `SourceArchive_CarriesTheSourceOfTheSetupsTwainDsm` (`ReleaseFlowTests`) wants the source of the setup's TWAIN DSM, `twain-dsm-2.5.1.zip`, which only a release needs. Its message says where it belongs.
 - **Line ends:** most C# files are CRLF with a byte order mark, a few have both kinds. `sed -i` of Git Bash takes the CR away, without a word. Change such files with an editor or a script that works on bytes, and look at `git diff --stat` before a commit.
 - **Windows and MariaDB's names:** a database server on Linux tells upper and lower case of table names apart, the one on Windows doesn't. A query that works here can fail there; `SqlTableCaseTests` finds it.

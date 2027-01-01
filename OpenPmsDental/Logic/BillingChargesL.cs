@@ -1,6 +1,6 @@
 // OS-BILLING (docs/specs/od-service-jobs-api.md, section 7): the program's way to the billing runs in the OpenPMS API (BillingChargesClient) and
-// the card processors' credentials (BillingCredentials). A call runs off the UI thread behind a progress window; a refusal, the API down, no API
-// address or the feature not listed is told to the user and the caller gets nothing back. There is no fallback: the program no longer runs these
+// the card processors' credentials (BillingCredentials). A call runs off the UI thread behind a progress window; a refusal, the API down
+// or the feature not listed is told to the user and the caller gets nothing back. There is no fallback: the program no longer runs these
 // itself. BillingRunWatcher asks for a started run's progress on a timer until it ends.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -18,20 +18,14 @@ using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	public static class BillingChargesL {
-		///<summary>A client for this sign-in's session, or null when this computer has no OpenPMS API address.</summary>
-		public static BillingChargesClient? CreateClient() {
-			if(ApiConnection.GetAddress()==null) {
-				return null;
-			}
+		///<summary>A client for this sign-in's session.</summary>
+		public static BillingChargesClient CreateClient() {
 			return new BillingChargesClient(ApiConnection.GetSession,ApiConnection.GetCapabilities,ApiConnection.GetAddressText());
 		}
 
-		///<summary>Whether the API this computer signed in to lists the tool's feature (read when the session opened; false before, or with no address).
+		///<summary>Whether the API this computer signed in to lists the tool's feature (read when the session opened; false before).
 		///For notes in the windows only: a run asks the API itself.</summary>
 		public static bool IsServedHere(BillingChargeTool billingChargeTool) {
-			if(ApiConnection.GetAddress()==null) {
-				return false;
-			}
 			return BillingChargesClient.IsServed(ApiConnection.GetCapabilities(),billingChargeTool);
 		}
 
@@ -39,11 +33,7 @@ namespace OpenPmsDental {
 		///and returns false. actionRefused: gets the refusal, for a window that has to do something about it; null for none.</summary>
 		public static bool TryRun<T>(BillingChargeTool billingChargeTool,string waitMessage,Func<BillingChargesClient,T> func,out T result,Action<ApiException>? actionRefused=null) {
 			result=default!;
-			BillingChargesClient? billingChargesClient=CreateClient();
-			if(billingChargesClient==null) {
-				MsgBox.Show(BillingChargesClient.GetNoAddressMessage(billingChargeTool));
-				return false;
-			}
+			BillingChargesClient billingChargesClient=CreateClient();
 			T resultRun=default!;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.ShowCancelButton=false;
@@ -68,12 +58,7 @@ namespace OpenPmsDental {
 		///window. A plan that is not an open dynamic plan (409 not_open_dynamic) has none to issue and is passed over quietly; anything else that stops
 		///it is told, and the window opens with the charges the plan has.</summary>
 		public static void IssueDynamicPayPlanCharges(long payPlanNum) {
-			BillingChargesClient? billingChargesClient=CreateClient();
-			if(billingChargesClient==null) {
-				MsgBox.Show(BillingChargesClient.GetNoAddressMessage(BillingChargeTool.PayPlanCharges)+"\r\n"
-					+Lans.g("BillingChargesL","The plan opens with the charges it has."));
-				return;
-			}
+			BillingChargesClient billingChargesClient=CreateClient();
 			string idempotencyKey=BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeaturePayPlanCharges,payPlanNum.ToString(),
 				DateTimeOffset.UtcNow);
 			ProgressWin progressWin=new ProgressWin();
@@ -97,11 +82,8 @@ namespace OpenPmsDental {
 
 		///<summary>The same while the window is being read, off its thread and with no message of its own. Returns what staff are to be told; "" for nothing.</summary>
 		public static string IssueDynamicPayPlanChargesInBackground(long payPlanNum) {
-			BillingChargesClient? billingChargesClient=CreateClient();
+			BillingChargesClient billingChargesClient=CreateClient();
 			string textOpens="\r\n"+Lans.g("BillingChargesL","The plan opens with the charges it has.");
-			if(billingChargesClient==null) {
-				return BillingChargesClient.GetNoAddressMessage(BillingChargeTool.PayPlanCharges)+textOpens;
-			}
 			try {
 				billingChargesClient.IssueDynamicPayPlanCharges(payPlanNum,BillingChargesClient.MakeIdempotencyKey(BillingChargesClient.FeaturePayPlanCharges,payPlanNum.ToString(),DateTimeOffset.UtcNow));
 				return "";
@@ -117,10 +99,7 @@ namespace OpenPmsDental {
 		///behind a progress window; or, when they cannot be read, why, with the note the window shows in their place (no message box: the issue call
 		///as the window opens already says when the API is not answering).</summary>
 		public static PayPlanProjection ReadPayPlanProjection(OpenPmsDentalBusiness.PayPlan payPlan) {
-			BillingChargesClient? billingChargesClient=CreateClient();
-			if(billingChargesClient==null) {
-				return PayPlanProjections.MakeNoAddress();
-			}
+			BillingChargesClient billingChargesClient=CreateClient();
 			PayPlanProjection? payPlanProjection=null;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.ShowCancelButton=false;
@@ -155,14 +134,6 @@ namespace OpenPmsDental {
 			List<BillingCredentialChange> listChanges=BillingCredentials.GetChanges(dictBefore,dictAfter);
 			List<(long clinicNum,string name)> listNotKnown=BillingCredentials.GetNotKnown(dictBefore,dictAfter);
 			if(listChanges.Count==0 && listNotKnown.Count==0) {
-				return;
-			}
-			if(ApiConnection.GetAddress()==null) {
-				if(listChanges.Count==0) {
-					return;//no OpenPMS API: nothing is charged there
-				}
-				ApiLog.Write("OS-BILLING: program link "+programNum+" credentials changed on a computer with no OpenPMS API address; not sent.");
-				MsgBox.Show(BillingCredentials.GetNotSentText("this computer has no OpenPMS API address."));
 				return;
 			}
 			Exception? exception=null;
@@ -205,9 +176,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The OpenPMS API's test of the values typed in the window, for the line the window adds after its own test; "" when the API offers
-		///no test of this processor (or none yet, or this computer has no address).</summary>
+		///no test of this processor (or none yet).</summary>
 		public static string TestCredentials(ProgramName programName,long programNum,long clinicNum,IReadOnlyDictionary<string,string> dictValues) {
-			if(!BillingCredentials.IsTestOffered(programName) || ApiConnection.GetAddress()==null) {
+			if(!BillingCredentials.IsTestOffered(programName)) {
 				return "";
 			}
 			string text="";

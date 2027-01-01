@@ -233,7 +233,7 @@ namespace ApiTrialTests.Actions {
 
 		#region Rows
 		///<summary>With the entries of the list that staff choose from: the start has none.</summary>
-		private static void ArrangeUntracked(TrialContext trialContext) {
+		public static void ArrangeUntracked(TrialContext trialContext) {
 			ArrangeSent(trialContext);
 			for(int i=Defs.GetDefsForCategory(DefCat.ClaimCustomTracking,true).Count;i<2;i++) {
 				DefT.CreateDefinition(DefCat.ClaimCustomTracking,i==0 ? "Asked the payer" : "Payer answered");

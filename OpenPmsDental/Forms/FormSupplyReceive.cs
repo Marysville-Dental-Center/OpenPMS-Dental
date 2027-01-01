@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		///<summary>Set before showing.</summary>
 		public long SupplyOrderNum;
 		private List<ReceiveRow> _listReceiveRows=new List<ReceiveRow>();
+		///<summary>The quantity of the cell that was left last was not taken, which was said.</summary>
+		private bool _isQtyRefused;
 
 		private class ReceiveRow {
 			public SupplyOrderItem SupplyOrderItem;
@@ -104,6 +106,7 @@ namespace OpenPmsDental {
 			if(e.Row<0 || e.Row>=_listReceiveRows.Count) {
 				return;
 			}
+			_isQtyRefused=false;
 			ReceiveRow receiveRow=_listReceiveRows[e.Row];
 			string text=gridMain.ListGridRows[e.Row].Cells[e.Col].Text.Trim();
 			if(e.Col==4) {
@@ -111,10 +114,14 @@ namespace OpenPmsDental {
 					receiveRow.QtyNow=0;
 				}
 				else if(!double.TryParse(text,NumberStyles.Number,CultureInfo.CurrentCulture,out double qty) || qty<0) {
+					_isQtyRefused=true;
 					MsgBox.Show(this,"Please enter a quantity of 0 or more.");
 				}
 				else if(MaterialsUsedL.IsQtyAccepted(this,qty,Math.Max(MaterialsUsedL.QTY_ASK_STOCK,receiveRow.SupplyOrderItem.Qty))) {
 					receiveRow.QtyNow=Math.Round(qty,2);
+				}
+				else {
+					_isQtyRefused=true;
 				}
 			}
 			else if(e.Col==5) {
@@ -236,10 +243,25 @@ namespace OpenPmsDental {
 		}
 
 		private void butClose_Click(object sender,EventArgs e) {
-			if(_listReceiveRows.Any(x => x.QtyNow>0) && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Quantities entered here are not posted. Close anyway?")) {
-				return;
+			DialogResult=DialogResult.OK;//FormClosing asks
+		}
+
+		///<summary>Asks also when the window is closed with its X.</summary>
+		private void FormSupplyReceive_FormClosing(object sender,FormClosingEventArgs e) {
+			if(PatientNoteL.IsLogOffForced) {
+				return;//nobody is there to answer
 			}
-			DialogResult=DialogResult.OK;
+			if(gridMain.ContainsFocus) {
+				_isQtyRefused=false;
+				textScan.Focus();//so that a quantity whose cell was not left counts too
+				if(_isQtyRefused) {
+					e.Cancel=true;//the user was just told to enter it again
+					return;
+				}
+			}
+			if(_listReceiveRows.Any(x => x.QtyNow>0) && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"Quantities entered here are not posted. Close anyway?")) {
+				e.Cancel=true;
+			}
 		}
 	}
 }

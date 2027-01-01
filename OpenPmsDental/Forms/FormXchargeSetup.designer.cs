@@ -192,7 +192,7 @@ namespace OpenPmsDental {
 			this.checkWebPayEnabled.Name = "checkWebPayEnabled";
 			this.checkWebPayEnabled.Size = new System.Drawing.Size(256, 40);
 			this.checkWebPayEnabled.TabIndex = 7;
-			this.checkWebPayEnabled.Text = "Enable X-Web for Payment Portal payments";
+			this.checkWebPayEnabled.Text = "Enable X-Web for online payments";
 			this.checkWebPayEnabled.Click += new System.EventHandler(this.checkWebPayEnabled_Click);
 			// 
 			// textTerminalID

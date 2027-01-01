@@ -619,6 +619,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butDelete_Click(object sender, System.EventArgs e) {
+			//As the user sees it now: what somebody else changes while the question stands is drawn behind it.
+			ClaimPayment claimPaymentShown=_claimPayment.Copy();
+			List<ClaimPaySplit> listClaimPaySplitsShown=_listClaimsAttached.ToList();
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Delete this insurance check?")){
 				return;
 			}
@@ -629,14 +632,27 @@ namespace OpenPmsDental{
 				//this delete button already disabled if no permission
 			}
 			try{
-				ClaimPaymentsRouted.Delete(_claimPayment);//CLAIMS-MOVE-7: deleteClaimPayment with the claims area served
+				ClaimPaymentsRouted.DeleteShown(claimPaymentShown,listClaimPaySplitsShown);//CLAIMS-MOVE-7: deleteClaimPayment with the claims area served
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
+				if(ex.InnerException is OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {
+					ShowPaymentAnew();
+				}
 				return;
 			}
 			_isDeleting=true;
 			Close();
+		}
+
+		///<summary>Somebody else changed the payment or its claims.</summary>
+		private void ShowPaymentAnew() {
+			_isSaved=false;//nothing of this window's own brings it
+			if(!IsReadThroughApi) {
+				_claimPayment=ClaimPayments.GetOne(_claimPayment.ClaimPaymentNum)??_claimPayment;
+				FillClaimPayment();
+			}
+			FillGrids();
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {

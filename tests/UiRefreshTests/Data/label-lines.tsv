@@ -57,8 +57,6 @@ OpenPmsDental.FormSheetFieldPatImage	label2	150
 OpenPmsDental.FormTaskInboxSetup	label1	150
 OpenPmsDental.FormTaxAddress	label1	150
 OpenPmsDental.FormTerminalManager	label1	150
-OpenPmsDental.FormWikiListHeaders	label1	150
-OpenPmsDental.FormWikiListHeaders	label3	150
 OpenPmsDental.FormXchargeSetup	labelXwebDesc	150
 OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizEmployee	label8	150
 OpenPmsDental.User_Controls.SetupWizard.UserControlSetupWizOperatory	label4	150

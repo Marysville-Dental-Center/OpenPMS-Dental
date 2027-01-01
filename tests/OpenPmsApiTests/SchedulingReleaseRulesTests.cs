@@ -503,13 +503,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void Permission_PatientServicesSetup_AndTheTab_OnlyWithAnApiAddress() {
+		public void Permission_PatientServicesSetup() {
 			Assert.AreEqual("",SchedulingReleaseRulesLogic.GetPresetMissingPermission(x => x==EnumPermType.PatientServicesSetup));
 			Assert.AreEqual("Saving a provider's online scheduling defaults needs the permission Patient Services Setup.",
 				SchedulingReleaseRulesLogic.GetPresetMissingPermission(x => x==EnumPermType.Setup),"Setup alone is not enough.");
-			Assert.IsTrue(SchedulingReleaseRulesLogic.IsProviderTabShown(hasAddress:true,isDeleted:false));
-			Assert.IsFalse(SchedulingReleaseRulesLogic.IsProviderTabShown(hasAddress:false,isDeleted:false),"No API address: no tab.");
-			Assert.IsFalse(SchedulingReleaseRulesLogic.IsProviderTabShown(hasAddress:true,isDeleted:true));
 		}
 		#endregion A provider's defaults
 	}

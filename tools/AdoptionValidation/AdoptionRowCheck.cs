@@ -14,22 +14,15 @@ using Db=SyntheticData.Infrastructure.Db;
 namespace AdoptionValidation {
 	///<summary>Checks, row by row against the original it was copied from, the tables and columns where the report comparison
 	///(allowed-differences.adoption.json) can only allow whole-table or whole-column changes: preference, documentmisc, securitylog,
-	///displayreport, grouppermission, codegroup, toolbutitem, securityloghash and updatehistory, program (whose Enabled column the DXC Patient Credit
+	///displayreport, grouppermission, codegroup, toolbutitem and updatehistory, program (whose Enabled column the DXC Patient Credit
 	///Score step changes), the columns whose values the Open Dental 25.4 and 26.1 steps change, and the tables and columns those steps add. Adoption
 	///may only:
 	///- preference: add its markers and the fork migration's, add the 25.4 and 26.1 preferences the original lacks with their defaults (what
 	///  migration-preview lists), set DataBaseVersion and ProgramVersion to the sentinel, and blank preferences that held an address of Open Dental's
 	///  servers; no other row may change, and no row may go;
 	///- documentmisc: delete Open Dental's UpdateFiles and UpdateFilesSegment rows, and nothing else;
-	///- securitylog: add adoption's entry, and one for each note that step 2026122420 could not read; an existing entry of an imported form that holds a Social Security number has exactly the text fork step
-	///  2026122220 makes of the original's (AuditSsnPlan), and one of a credit card that holds a card token exactly the text step 2026122310 makes of it
-	///  (CardTokenPlan), and one of a saved card that holds a whole card number exactly the text step 2026122420 makes of it (CardNotePlan), their other columns as they were; no other row may
-	///  change, and none may go;
-	///- payment, creditcard and payconnectresponseweb: only the notes and receipts that hold a card's token or a whole card number change, to what step 2026122420 makes of them (CardNotePlan);
-	///- xwebresponse: only the note (PayNote) and the token (Alias) of the X-Web answers that deleted a card change, to what step 2026122310 makes of them (CardTokenPlan), and the notes with a whole card number, to what step
-	///  2026122420 makes of them (CardNotePlan);
-	///- securityloghash: exactly the hashes of those entries are gone; no other row may change, be added or go (the program no longer writes the
-	///  security log's hash, SECLOGHASH);
+	///- securitylog: add adoption's entry (and those of step 2026122510, below); no existing row may change, and none may go;
+	///- securityloghash, payment, creditcard, payconnectresponseweb and xwebresponse: nothing. What was stored stays as it was written;
 	///- displayreport: rename the rows that the fork migration's report rows step renames (ReportRows25_3.PlanRenames on the original's rows, what
 	///  migration-preview lists), InternalName only and only to this program's name for that report; and what the UDS+ report row step plans
 	///  (UdsPlusRowPlan): add the UDS+ row with the planned values and move the later Public Health rows down one place (ItemOrder only), or rename
@@ -58,7 +51,7 @@ namespace AdoptionValidation {
 	///- clearinghouse: what the OpenPMS API clearinghouse step plans (OpenPmsApiClearinghousePlan): one row added, with the step's values, when the
 	///  original has no clearinghouse of the API's connection, none otherwise; no row changes or goes. The preferences ClearinghouseDefaultDent and
 	///  ClearinghouseDefaultEligibility then name the practice's row of that connection;
-	///- claimpayment.Note: only NULL notes become empty strings, as many as migration-preview counts, and those with a card's token or number what step 2026122420 makes of them; insverify and insverifyhist.DateLastAssigned: every
+	///- claimpayment.Note: only NULL notes become empty strings, as many as migration-preview counts; insverify and insverifyhist.DateLastAssigned: every
 	///  value is the original date at midnight;
 	///- supplyledger, the inventory stock ledger (a table of this program, InventoryTables), the one table of this program adoption writes rows into:
 	///  exactly the opening balance rows the inventory step plans (InventoryPlan, what migration-preview lists), and no other row;
@@ -77,10 +70,9 @@ namespace AdoptionValidation {
 		///<summary>Preferences adoption and the fork migration add.</summary>
 		public static readonly string[] ArrayAddedPrefNames={ ForkVersions.PREF_FORK_ADOPTED_FROM,ForkVersions.PREF_OD_SCHEMA_COMPAT,
 			ForkVersions.PREF_FORK_SCHEMA_LEVEL,ForkVersions.PREF_FORK_PROGRAM_VERSION,ForkMigrationRunner.PrefNameApplied,ForkMigrationRunner.PrefNameInProgress };
-		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.
-		///securityloghash is one of them since AUDIT-SSN: its step deletes the hashes of the entries it changes.</summary>
+		///<summary>The tables allowed-differences.adoption.json may allow whole ("Kind": "*"): this check compares each row by row.</summary>
 		public static readonly string[] ArrayWholeTables={ "preference","documentmisc","securitylog","displayreport","grouppermission",
-			"securityloghash","codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE,ClinicSettingPlan.TABLE_CLINICPREF };
+			"codegroup",DxcCreditScorePlan.TABLE_TOOLBUTITEM,OpenPmsApiClearinghousePlan.TABLE_CLEARINGHOUSE,ClinicSettingPlan.TABLE_CLINICPREF };
 		///<summary>Step 2026122210 sets it to 1 where Open Dental's one-time task routine never ran.</summary>
 		private const string PREF_TASK_ROUTINE="TaskAncestorsAllSetInVersion55";
 		///<summary>Step 2026122410 sets it to 1 where Public Health is on and patients have sites (THREE-SETTINGS).</summary>
@@ -139,11 +131,6 @@ namespace AdoptionValidation {
 			public ProgramPropertyDescPlan.Plan PlanPropertyDescs;
 			///<summary>What the OpenPMS API clearinghouse step plans for the original.</summary>
 			public OpenPmsApiClearinghousePlan.Plan PlanApiClearinghouse;
-			///<summary>The Social Security numbers the audit trail step removes, as migration-preview counts them in the original.</summary>
-			public AuditSsnPlan.Plan PlanAuditSsn;
-			public CardTokenPlan.Plan PlanCardToken;
-			///<summary>What the step for card data in stored notes changes.</summary>
-			public CardNotePlan.Plan PlanCardNote;
 			///<summary>The settings of clinics that were stored without a clinic, which a step deletes.</summary>
 			public ClinicSettingPlan.Plan PlanClinicSetting;
 			///<summary>The programproperty rows the step renamed as planned (PropertyDesc only).</summary>
@@ -233,9 +220,6 @@ namespace AdoptionValidation {
 			result.PlanTrojan=TrojanExpressCollectPlan.Make(db,original);
 			result.PlanPropertyDescs=ProgramPropertyDescPlan.Make(db,original);
 			result.PlanApiClearinghouse=OpenPmsApiClearinghousePlan.Make(db,original);
-			result.PlanAuditSsn=AuditSsnPlan.Make(db,original);
-			result.PlanCardToken=CardTokenPlan.Make(db,original);
-			result.PlanCardNote=CardNotePlan.Make(db,original);
 			result.PlanClinicSetting=ClinicSettingPlan.Make(db,original);
 			result.PlanMaintGrants=MaintenanceGrantPlan.Make(db,original);
 			result.PlanImageAdjustGrants=ImageAdjustGrantPlan.Make(db,original);
@@ -244,9 +228,7 @@ namespace AdoptionValidation {
 			CheckPreferences(db,original,adopted,result);
 			CheckDocumentMisc(db,original,adopted,result);
 			CheckSecurityLog(db,original,adopted,result);
-			CheckSecurityLogHash(db,original,adopted,result);
-			CheckXWebResponse(db,original,adopted,result);
-			CheckCardNotes(db,original,adopted,result);
+			CheckTablesLeftAsTheyWere(db,original,adopted,result);
 			CheckClinicSettings(db,original,adopted,result);
 			CheckDisplayReport(db,original,adopted,result);
 			CheckGroupPermission(db,original,adopted,result);
@@ -392,18 +374,8 @@ namespace AdoptionValidation {
 		///<summary>Returns the SecurityLogNum of every row the copy has and the original does not.</summary>
 		private static List<long> CheckSecurityLog(Db db,string original,string adopted,Result result) {
 			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,"securitylog");
-			long countCardNumbers=result.PlanCardNote.Get("securitylog","LogText");
-			long countPlanned=result.PlanAuditSsn.CountEntries+result.PlanCardToken.CountEntries+countCardNumbers;
-			//The rows that are not what the steps make of the original's: another column changed, or LogText is anything but the text it leaves.
-			long countOther=0;
-			if(diff.CountChanged>0 || countPlanned>0) {
-				countOther=RowComparer.Compare(db,original,adopted,"securitylog",new[] { "LogText" }).CountChanged
-					+CardNotePlan.CountOther(db,original,adopted,"securitylog","LogText");
-			}
-			if(diff.CountOnlyFirst>0 || countOther>0 || diff.ListColumnsInOneOnly.Count>0) {
-				result.ListFailures.Add("Existing securitylog rows were removed or changed: "+diff.Describe()+(countPlanned==0 ? "" : "; fork step "
-					+AuditSsnPlan.STEP_LEVEL+" changes the text of "+result.PlanAuditSsn.CountEntries+" of them, only to remove a Social Security number, and step "
-					+CardTokenPlan.STEP_LEVEL+" of "+result.PlanCardToken.CountEntries+", only to remove a card token, and step "+CardNotePlan.STEP_LEVEL+" of "+countCardNumbers+", only to mask a card number"));
+			if(diff.CountOnlyFirst>0 || diff.CountChanged>0 || diff.ListColumnsInOneOnly.Count>0) {
+				result.ListFailures.Add("Existing securitylog rows were removed or changed: "+diff.Describe());
 			}
 			result.CountLogEntriesAdded=diff.CountOnlySecond;
 			if(diff.CountOnlySecond>RowComparer.MaxListed) {
@@ -415,7 +387,6 @@ namespace AdoptionValidation {
 				string logText=Convert.ToString(db.Scalar("SELECT LogText FROM `"+adopted+"`.securitylog WHERE SecurityLogNum="
 					+securityLogNum.ToString(CultureInfo.InvariantCulture)))??"";
 				string kind=logText.StartsWith(ArrayLogTexts[0],StringComparison.Ordinal) ? "adoption"
-					: CardNotePlan.IsEntryOfANoteLeft(logText) ? "for a note that step "+CardNotePlan.STEP_LEVEL+" could not read: look at it"
 					: ClinicSettingPlan.IsEntry(logText) ? KIND_CLINIC_SETTING : null;
 				if(kind==null) {
 					//The text is not printed: it could name a patient.
@@ -431,82 +402,24 @@ namespace AdoptionValidation {
 			}
 			result.ListLines.Add("securitylog: "+diff.CountOnlySecond+" entr"+(diff.CountOnlySecond==1 ? "y" : "ies")+" added ("
 				+string.Join(", ",listKinds.GroupBy(x => x).Select(x => x.Count()+" "+x.Key))+"); "
-				+(result.PlanAuditSsn.CountEntries==0 || countOther>0 ? "" : "the Social Security numbers removed from the "+result.PlanAuditSsn.CountEntries+" entr"
-					+(result.PlanAuditSsn.CountEntries==1 ? "y" : "ies")+" migration-preview counts, nothing else in them changed; ")
-				+(result.PlanCardToken.CountEntries==0 || countOther>0 ? "" : "the card tokens removed from the "+result.PlanCardToken.CountEntries+" entr"
-					+(result.PlanCardToken.CountEntries==1 ? "y" : "ies")+" migration-preview counts, nothing else in them changed; ")
-				+(countCardNumbers==0 || countOther>0 ? "" : "the card numbers masked in the "+countCardNumbers+" entr"+(countCardNumbers==1 ? "y" : "ies")+" migration-preview counts, nothing else in them changed; ")
-				+"no "+(countPlanned==0 ? "" : "other ")+"existing row changed or removed.");
+				+"no existing row changed or removed.");
 			return diff.ListOnlySecond;
 		}
 
-		///<summary>SECLOGHASH (docs/specs/remove-security-log-hash.md): the program no longer writes the security log's hash, so adoption leaves
-		///securityloghash as it was: no row added or changed, and none removed but the hashes of the entries whose Social Security number, card token or card
-		///number the audit trail steps remove (AuditSsnPlan, CardTokenPlan, CardNotePlan), which are all gone.</summary>
-		private static void CheckSecurityLogHash(Db db,string original,string adopted,Result result) {
-			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,"securityloghash");
-			long countPlanned=result.PlanAuditSsn.CountHashes+result.PlanCardToken.CountHashes+result.PlanCardNote.CountHashes;
-			if(countPlanned>0) {
-				long countPlannedGone=db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`.securityloghash h INNER JOIN `"+original+"`.securitylog a "
-					+"ON a.SecurityLogNum=h.SecurityLogNum LEFT JOIN `"+adopted+"`.securityloghash b ON b.SecurityLogHashNum=h.SecurityLogHashNum "
-					+"WHERE b.SecurityLogHashNum IS NULL AND ("+AuditSsnPlan.GetSqlIsChanged("a")+" OR "+CardTokenPlan.GetSqlIsChanged("a")
-					+" OR a.SecurityLogNum IN (SELECT `Id` FROM ("+CardNotePlan.GetSqlChanges(db,original,"securitylog","LogText")+") `Changed`))");
-				if(countPlannedGone==countPlanned && diff.CountOnlyFirst==countPlanned && diff.CountOnlySecond==0 && diff.CountChanged==0
-					&& diff.ListColumnsInOneOnly.Count==0)
-				{
-					result.ListLines.Add("securityloghash: the "+countPlanned+" hash row(s) of those entries deleted, as migration-preview counts; every other row "
-						+"identical (the program no longer writes it).");
-					return;
+		///<summary>The tables that adoption leaves as they are, row by row and with every text in them, and the reports of which allow no difference either.</summary>
+		public static readonly string[] ArrayTablesLeftAsTheyWere={ "securityloghash","payment","creditcard","payconnectresponseweb","xwebresponse" };
+
+		///<summary>The old hashes of the audit trail entries (the program no longer writes one, SECLOGHASH), and the notes and receipts of payments and saved cards with their copies in the answers of
+		///X-Web and PayConnect, are identical row by row: what was stored stays as it was written. (The notes of insurance payments: CheckValueChangingColumns.)</summary>
+		private static void CheckTablesLeftAsTheyWere(Db db,string original,string adopted,Result result) {
+			foreach(string table in ArrayTablesLeftAsTheyWere) {
+				RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,table);
+				if(diff.IsIdentical) {
+					result.ListLines.Add(table+": identical row by row.");
 				}
-				result.ListFailures.Add("securityloghash changed; adoption writes no hash rows and deletes only the "+countPlanned+" of the entries fork steps "
-					+AuditSsnPlan.STEP_LEVEL+", "+CardTokenPlan.STEP_LEVEL+" and "+CardNotePlan.STEP_LEVEL+" change ("+countPlannedGone+" of them are gone): "+diff.Describe());
-				return;
-			}
-			if(!diff.IsIdentical) {
-				result.ListFailures.Add("securityloghash changed; adoption writes no hash rows: "+diff.Describe());
-				return;
-			}
-			result.ListLines.Add("securityloghash: identical row by row (the program no longer writes it).");
-		}
-
-		///<summary>Step 2026122310 leaves the card's number, and nothing else of the card, in the note of the X-Web answers that deleted one, and takes its token out of their Alias where the card
-		///is gone. No other row or column changes.</summary>
-		private static void CheckXWebResponse(Db db,string original,string adopted,Result result) {
-			RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE);
-			long countPlanned=result.PlanCardToken.CountNotes;
-			long countAliases=result.PlanCardToken.CountAliases;
-			long countCardNumbers=result.PlanCardNote.Get(CardTokenPlan.TABLE_XWEBRESPONSE,CardTokenPlan.COLUMN_PAYNOTE);
-			long countOther=RowComparer.Compare(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE,new[] { CardTokenPlan.COLUMN_PAYNOTE,CardTokenPlan.COLUMN_ALIAS }).CountChanged
-				+db.ScalarLong("SELECT COUNT(*) FROM `"+original+"`."+CardTokenPlan.TABLE_XWEBRESPONSE+" a INNER JOIN `"+adopted+"`."+CardTokenPlan.TABLE_XWEBRESPONSE+" b "
-					+"ON a.XWebResponseNum=b.XWebResponseNum WHERE NOT (BINARY b.Alias <=> BINARY "+CardTokenPlan.GetSqlAliasAfter("a",original)+")")
-				+CardNotePlan.CountOther(db,original,adopted,CardTokenPlan.TABLE_XWEBRESPONSE,CardTokenPlan.COLUMN_PAYNOTE);
-			if(diff.CountOnlyFirst>0 || diff.CountOnlySecond>0 || countOther>0 || diff.ListColumnsInOneOnly.Count>0) {
-				result.ListFailures.Add("xwebresponse changed; fork step "+CardTokenPlan.STEP_LEVEL+" changes only the note of "+countPlanned+" X-Web answer(s) that deleted a card, and the "
-					+"token (Alias) of "+countAliases+", and step "+CardNotePlan.STEP_LEVEL+" masks a card number in "+countCardNumbers+" note(s): "
-					+diff.Describe());
-				return;
-			}
-			result.ListLines.Add("xwebresponse: "+(countPlanned==0 && countAliases==0 && countCardNumbers==0 ? "identical row by row." : "only the card's number left in the note of the "+countPlanned
-				+" answer(s) migration-preview counts, and no token in "+countAliases+"; card numbers masked in "+countCardNumbers+" note(s); no other row or column changed, none added or removed."));
-		}
-
-		///<summary>The tables of CardNotePlan in which nothing else changes.</summary>
-		private static readonly string[] ArrayCardNoteTables={ "payment","payconnectresponseweb","creditcard" };
-
-		///<summary>Step 2026122420 takes card tokens and whole card numbers out of the notes and receipts of payments, their copies in PayConnect's answers and the notes of saved cards. No other text,
-		///column or row changes. (The notes of insurance payments: CheckValueChangingColumns; X-Web's answers: CheckXWebResponse; the audit trail: CheckSecurityLog.)</summary>
-		private static void CheckCardNotes(Db db,string original,string adopted,Result result) {
-			foreach(IGrouping<string,(string Table,string Key,string Column,string Name)> group in CardNotePlan.ArrayColumns.Where(x => ArrayCardNoteTables.Contains(x.Table)).GroupBy(x => x.Table)) {
-				string[] arrayColumns=group.Select(x => x.Column).ToArray();
-				RowComparer.TableDiff diff=RowComparer.Compare(db,original,adopted,group.Key,arrayColumns);
-				long countOther=arrayColumns.Sum(x => CardNotePlan.CountOther(db,original,adopted,group.Key,x));
-				string planned=string.Join(" and ",group.Select(x => result.PlanCardNote.Get(x.Table,x.Column)+" "+x.Name));
-				if(!diff.IsIdentical || countOther>0) {
-					result.ListFailures.Add(group.Key+" changed; fork step "+CardNotePlan.STEP_LEVEL+" changes only "+planned+", only to remove a card's token or mask its number: "+diff.Describe()+"; "+countOther
-						+" text(s) are not what it makes of the original's.");
-					continue;
+				else {
+					result.ListFailures.Add(table+" changed; adoption leaves it as it was: "+diff.Describe());
 				}
-				result.ListLines.Add(group.Key+": card tokens and card numbers removed from "+planned+", as migration-preview counts; no other row or column changed, none added or removed.");
 			}
 		}
 
@@ -1395,11 +1308,11 @@ namespace AdoptionValidation {
 				string a="a.`"+column+"`";
 				string b="b.`"+column+"`";
 				if(item=="claimpayment.Note") {
-					long countOther=CardNotePlan.CountOther(db,original,adopted,table,column,"IFNULL(a.`"+column+"`,'')");
+					long countOther=db.ScalarLong("SELECT COUNT(*) "+join+" WHERE NOT (BINARY "+b+" <=> BINARY IFNULL("+a+",''))");
 					result.CountNotesBlanked=db.ScalarLong("SELECT COUNT(*) "+join+" WHERE "+a+" IS NULL AND BINARY "+b+"=''");
 					long countNullLeft=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.`"+table+"` WHERE `"+column+"` IS NULL");
 					if(countOther>0) {
-						result.ListFailures.Add(countOther+" claimpayment note(s) changed; the fork migration only makes a NULL note empty and takes a card's token or number out of a note (step "+CardNotePlan.STEP_LEVEL+").");
+						result.ListFailures.Add(countOther+" claimpayment note(s) changed; the fork migration only makes a NULL note empty.");
 					}
 					if(countNullLeft>0) {
 						result.ListFailures.Add(countNullLeft+" claimpayment note(s) are still NULL; the 26.1 column is NOT NULL.");
@@ -1409,7 +1322,7 @@ namespace AdoptionValidation {
 							+result.Plan26_1.CountClaimPaymentNotesNull+" in "+original+".");
 					}
 					listParts.Add(item+": "+result.CountNotesBlanked+" of the "+result.Plan26_1.CountClaimPaymentNotesNull+" NULL note(s) migration-preview counts now empty, "
-						+result.PlanCardNote.Get("claimpayment","Note")+" without a card's token or number, "+(countOther==0 ? "every other note unchanged" : countOther+" other note(s) changed (see the failures)"));
+						+(countOther==0 ? "every other note unchanged" : countOther+" other note(s) changed (see the failures)"));
 					continue;
 				}
 				long countRows=db.ScalarLong("SELECT COUNT(*) "+join);
@@ -1456,9 +1369,9 @@ namespace AdoptionValidation {
 				if(string.Equals(table,"forksetting",StringComparison.OrdinalIgnoreCase)) {
 					//CLAIMS-MOVE (docs/specs/claims-move-program.md, section 2): step 2026121651 writes the one row Legacy Open Dental claims, off
 					//(ClaimsLegacySetting), since the OpenPMS API reads a missing row as the program's. Step 2026122520 writes the time from which quarterly repeating charges
-					//are billed every three months, for the API too. Any other row is a failure.
+					//are billed every three months, for the API too. Step 2026123001 (THE-SWITCH) writes that the claims' data is the API's, whoever sends the claims. Any other row is a failure.
 					countRows=db.ScalarLong("SELECT COUNT(*) FROM `"+adopted+"`.`forksetting` WHERE NOT (SettingKey='"+ClaimsLegacySetting.KEY_LEGACY
-						+"' AND SettingValue='0') AND NOT (SettingKey='"+ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS+"' AND SettingValue REGEXP '^[0-9]{4}(-[0-9]{2}){2} [0-9]{2}(:[0-9]{2}){2}$')");
+						+"' AND SettingValue='0') AND NOT (SettingKey='"+ClaimsLegacySetting.KEY_SENDING_ONLY+"' AND SettingValue='1') AND NOT (SettingKey='"+ForkSettingKeys.REPEAT_CHARGE_QUARTERLY_THREE_MONTHS+"' AND SettingValue REGEXP '^[0-9]{4}(-[0-9]{2}){2} [0-9]{2}(:[0-9]{2}){2}$')");
 				}
 				if(countRows>0) {
 					if(isForkTable) {

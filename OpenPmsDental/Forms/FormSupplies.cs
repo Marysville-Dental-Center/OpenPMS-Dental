@@ -182,7 +182,7 @@ namespace OpenPmsDental {
 				}
 				//hidden:
 				row.Cells.Add(_listSupplies[i].IsHidden?"X":"");
-				//row.Tag=_listSupplies[i];
+				row.Tag=_listSupplies[i];
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
@@ -283,7 +283,7 @@ namespace OpenPmsDental {
 			formSupplyEdit.SupplyCur=_listSupplies[e.Row];
 			formSupplyEdit.SupplySettingLoaded=_suppliesToShow.GetSetting(_listSupplies[e.Row].SupplyNum);
 			formSupplyEdit.ShowDialog();
-			if(formSupplyEdit.DialogResult!=DialogResult.OK) {
+			if(formSupplyEdit.DialogResult!=DialogResult.OK && !formSupplyEdit.IsSaveRefused) {//refused: the message said to open it again, which must then show what is stored
 				return;	
 			}
 			FillGrid();
@@ -415,6 +415,10 @@ namespace OpenPmsDental {
 
 		private void timerFillGrid_Tick(object sender=null,EventArgs e=null) {
 			timerFillGrid.Stop();//Stop the timer, otherwise the timer tick will just fire this again.
+			if(gridMain.Controls.OfType<TextBoxBase>().Any()) {//the box of a cell is there while somebody types in it: what is typed would be lost
+				timerFillGrid.Start();
+				return;
+			}
 			FillGrid();
 		}
 		
@@ -436,18 +440,20 @@ namespace OpenPmsDental {
 				return;
 			}
 			Supply supply=_listSupplies[e.Row];//the list is read again below, and another supply can stand in this row then
+			string textOnHand=gridMain.ListGridRows[e.Row].Cells[6].Text;
+			string textOrder=gridMain.ListGridRows[e.Row].Cells[7].Text;
 			float onHandOld=supply.LevelOnHand;
-			float onHandNew=0;
-			try {
-				onHandNew=PIn.Float(gridMain.ListGridRows[e.Row].Cells[6].Text);
-			}
-			catch { }
 			int qtyOld=supply.OrderQty;
-			int qtyNew=0;
-			try {
-				qtyNew=PIn.Int(gridMain.ListGridRows[e.Row].Cells[7].Text);//0 if not valid input
+			if(!TypedNumberL.TryFloat(textOnHand,out float onHandNew)) {
+				FillGrid(false);//what is stored
+				TypedNumberL.TellNotSaved(textOnHand,isWhole:false);
+				return;
 			}
-			catch { }
+			if(!TypedNumberL.TryInt(textOrder,out int qtyNew)) {
+				FillGrid(false);
+				TypedNumberL.TellNotSaved(textOrder,isWhole:true);
+				return;
+			}
 			if(qtyOld==qtyNew){
 				FillGrid(false);//no refresh
 			}

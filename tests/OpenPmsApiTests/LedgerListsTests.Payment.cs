@@ -295,6 +295,41 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A payment that is typed without a split gets its splits from Save. When that save is refused or gets no answer, the same button is pressed again, as the message says: the splits and their total are
+		///on the screen then, and it goes through.</summary>
+		[TestMethod]
+		public void ASaveThatAddedTheSplits_IsPressedAgain_AfterARefusal_AndWithoutAnAnswer() {
+			foreach(bool isLost in new[] { false,true }) {
+				using Owed owed=new Owed();
+				using Rig rig=new Rig(isApi:true);
+				ServePayment(rig,owed,0);
+				List<string> listMessages=InWindow(() => MakePayment(owed,0,10),"FormPayment_Load",form => {
+					WaitUntil(() => GetDialog(form).IsFilled,"the window");
+					WindowRig.Get<List<PaySplit>>(form,"_listPaySplits").Clear();
+					WindowRig.Call(form,"FillGridSplits");
+					WindowRig.Get<PaymentEdit.LoadData>(form,"_loadData").ListProcsForSplits.Clear();//the procedures of the splits are not known here, and cannot be read now
+					rig.Practice.DictLists["/api/v1/procedurelogs"]=dictQuery => rig.Kit!.Api.Documents["/procedurelogs"].DeepClone().AsObject();
+					rig.Practice.IsDown=true;
+					if(isLost) {
+						rig.Kit!.Api.CountAnswersToLose=10;
+					}
+					else {
+						WindowRig.Get<Control>(form,"textDate").Text="";//refused after the splits were added
+					}
+					WindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,form.DialogResult);
+					Assert.AreEqual("10.00",WindowRig.Get<Control>(form,"textSplitTotal").Text,isLost.ToString());
+					Assert.IsTrue(WindowRig.Get<List<PaySplit>>(form,"_listPaySplits").Exists(x => x.ProcNum>0),"A split has a procedure.");
+					rig.Kit!.Api.CountAnswersToLose=0;
+					rig.Practice.IsDown=false;
+					WindowRig.Get<Control>(form,"textDate").Text=DateTime.Today.ToShortDateString();
+					WindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult,isLost.ToString());
+				});
+				Assert.AreEqual(1,listMessages.Count,"Told once why it was not saved, and nothing of the splits that are shown: "+string.Join("\n",listMessages));
+			}
+		}
+
 		///<summary>Closed before the answer came: nothing is voided, deleted or asked.</summary>
 		[TestMethod]
 		public void ClosingBeforeTheAnswer_AsksNothing() {
@@ -383,6 +418,61 @@ namespace OpenPmsApi.Tests {
 				AdjustmentEditTests.AssertSame(arrayLines);
 				Assert.IsTrue(arrayLines[1].Exists(x => x.StartsWith("Plan ") && !x.StartsWith("Plan 0")),"It is on the plan.");
 			}
+		}
+
+		///<summary>The API fails in the middle of a click. What could not be read was taken for none: a split went on its plan without the charge that is due, and off its plan without a word why.</summary>
+		[TestMethod]
+		public void ASplit_IsNotChangedByHalf_WhenItsPlanCannotBeRead() {
+			using Owed owed=new Owed();
+			owed.AddPlan();
+			long payNum=owed.AddPayment(15,payType:Defs.GetDefsForCategory(DefCat.PaymentTypes,true)[0].DefNum);
+			PaySplit paySplitFree=owed.AddSplit(payNum,15,0,_provNum);
+			using Rig rig=new Rig(isApi:true);
+			string pathDown="";
+			List<string> listStates=new List<string>();
+			List<string> listMessages=InWindow(() => {
+				ServePayment(rig,owed,payNum);
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit!.Server.FuncRaw;
+				rig.Kit.Server.FuncRaw=x => pathDown!="" && x.PathAndQuery.Contains(pathDown,StringComparison.Ordinal)
+					? new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"title\":\"Not now.\",\"status\":503}") } : funcRaw?.Invoke(x);
+				return MakePayment(owed,payNum);
+			},"FormPayment_Load",form => {
+				WaitUntil(() => GetDialog(form).IsFilled,"the window");
+				List<PaySplit> listPaySplits=WindowRig.Get<List<PaySplit>>(form,"_listPaySplits");
+				using FormPaySplitEdit formPaySplitEdit=new FormPaySplitEdit(Patients.GetFamily(owed.PatientCur.PatNum)) { ListPaySplits=listPaySplits,PaySplitCur=listPaySplits.Find(x => x.SplitNum==paySplitFree.SplitNum),
+					Facts=(PaySplitEditFacts?)Invoke(form,"Reads_GetSplitFacts") };
+				Assert.AreNotEqual(IntPtr.Zero,formPaySplitEdit.Handle);
+				WindowRig.Call(formPaySplitEdit,"FormPaySplitEdit_Load");
+				OpenPmsDental.UI.CheckBox checkPayPlan=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formPaySplitEdit,"checkPayPlan");
+				OpenPmsDental.UI.ComboBox comboUnearnedTypes=WindowRig.Get<OpenPmsDental.UI.ComboBox>(formPaySplitEdit,"comboUnearnedTypes");
+				void Note(string when) {
+					PaySplit paySplit=formPaySplitEdit.PaySplitCur;
+					listStates.Add(when+": "+(paySplit.PayPlanNum==0 ? "no plan" : "plan")+(paySplit.PayPlanChargeNum==0 ? "" : ", charge")+(checkPayPlan.Checked ? ", checked" : "")
+						+(paySplit.UnearnedType==0 && comboUnearnedTypes.SelectedIndex==0 ? "" : ", unearned"));
+				}
+				void ClickPlan() {
+					checkPayPlan.Checked=true;
+					WindowRig.Call(formPaySplitEdit,"checkPayPlan_Click");
+				}
+				pathDown="/payplans/";//the plan with its charges
+				ClickPlan();
+				Note("charges not read");
+				pathDown="";
+				ClickPlan();
+				Note("read");
+				Assert.IsTrue(comboUnearnedTypes.Items.Count>1);
+				pathDown="/payplans?";
+				comboUnearnedTypes.SelectedIndex=1;
+				WindowRig.Call(formPaySplitEdit,"comboUnearnedTypes_SelectionChangeCommitted");
+				Note("type chosen, plan not read");
+				typeof(FormPaySplitEdit).GetField("_procedure",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(formPaySplitEdit,owed.ProcedureNew);
+				Invoke(formPaySplitEdit,"KeepOrDetachPayPlanForProduction");
+				Note("procedure attached, plan not read");
+			});
+			Assert.AreEqual("charges not read: no plan | read: plan, charge, checked | type chosen, plan not read: plan, charge, checked | procedure attached, plan not read: no plan",string.Join(" | ",listStates),
+				string.Join(" | ",listMessages));
+			Assert.AreEqual(4,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[3],"so it was taken off");
 		}
 
 		///<summary>Whatever is chosen in the window is asked for once, for the next split too.</summary>

@@ -1,5 +1,5 @@
 // READS-RD6 (docs/port-notes/READS-RD6.md, part 2): Insurance Claims read through the OpenPMS API: one question for the claims that wait and one beside it for the history, which then follow the events: a claim
-// that a colleague sends leaves the list by itself. Off in this build, where the database is read. The grids are filled by the same code either way. Before claims are sent, printed or validated the list
+// that a colleague sends leaves the list by itself. With the area off, the database is read. The grids are filled by the same code either way. Before claims are sent, printed or validated the list
 // is asked for once more, and waited for; when it cannot be read, nothing is sent or printed.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable

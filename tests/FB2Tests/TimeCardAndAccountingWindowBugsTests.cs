@@ -402,6 +402,30 @@ namespace FB2Tests {
 		}
 		#endregion
 
+		#region An adjustment whose kind was deleted
+		///<summary>The time card didn't open, and the printed one wasn't made.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnAdjustmentOfADeletedKind_IsShown_OnTheScreenAndOnPaper() {
+			List<string> listMessages=Run(new[] { EnumPermType.TimecardsEditAll },() => {
+				NewPayPeriod(DateTime.Today.AddDays(-6),DateTime.Today.AddDays(7));
+				Employee employee=NewEmployee("Ida");
+				TimeAdjusts.Insert(new TimeAdjust { EmployeeNum=employee.EmployeeNum,TimeEntry=DateTime.Today,IsAuto=false,Note="",PtoDefNum=987654,PtoHours=TimeSpan.FromHours(8) });
+				FormTimeCard formTimeCard=new FormTimeCard(new List<Employee> { employee }) { EmployeeCur=employee };
+				Show(formTimeCard);
+				string GetTexts(OpenPmsDental.UI.GridOD grid) => string.Join("|",grid.ListGridRows.SelectMany(x => x.Cells).Select(x => x.Text));
+				StringAssert.Contains(GetTexts((OpenPmsDental.UI.GridOD)Find(formTimeCard,"gridMain")),"(deleted type)");
+				formTimeCard.Close();
+				FormTimeCardManage formTimeCardManage=new FormTimeCardManage(new List<Employee> { employee });
+				Show(formTimeCardManage);
+				using OpenPmsDental.UI.GridOD gridPrinted=(OpenPmsDental.UI.GridOD)typeof(FormTimeCardManage).GetMethod("GetGridForPrinting",FLAGS)!
+					.Invoke(formTimeCardManage,new object[] { TimeClockReads.GetTimeCard(employee.EmployeeNum,DateTime.Today.AddDays(-6),DateTime.Today.AddDays(7)) })!;
+				StringAssert.Contains(GetTexts(gridPrinted),"(deleted type)");
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join("|",listMessages));
+		}
+		#endregion
+
 		#region The printed time card of many rows
 		///<summary>What did not fit on the page was not printed, without a word.</summary>
 		[TestMethod]
@@ -685,6 +709,14 @@ namespace FB2Tests {
 				Assert.AreEqual("2",Scalar("SELECT COUNT(*) FROM journalentry WHERE TransactionNum="+transaction.TransactionNum));
 			});
 			CollectionAssert.AreEqual(new[] { "Debits and Credits must be equal." },listMessages);
+		}
+
+		///<summary>Time Card Manage, Export Grid: a note with a bare line break was written on two lines.</summary>
+		[TestMethod]
+		public void ExportGrid_ANoteStaysOnItsLine_WhicheverLineBreaksItHas() {
+			object? GetExportText(string text) => typeof(FormTimeCardManage).GetMethod("GetExportText",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { text });
+			Assert.AreEqual("Left early;  Dentist;  Back at 2;  End",GetExportText("Left\t early\r\nDentist\nBack at 2\rEnd"));
+			Assert.AreEqual("",GetExportText(""));
 		}
 
 		///<summary>RD-7: these windows ended in an error, so nobody could detach what is gone, or read the entry.</summary>

@@ -1,8 +1,10 @@
-# Port note: MA-ROUTE-FORMS, sheets, eForms, layouts, chart letters, EOBs and screenings through the OpenPMS API, switched off
+# Port note: MA-ROUTE-FORMS, sheets, eForms, layouts, chart letters, EOBs and screenings through the OpenPMS API
+
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
 
 Design: [api-images-forms.md](../specs/api-images-forms.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the
 fork's own. Specification: OpenPMS-Dental-API `fe8ef7e`. The API does not serve these operations yet: the specification alone says what they do.
-**The program is unchanged:** `ApiArea.Images` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is one area for the whole of images: documents, mounts and captures
+**When this was built, for 1.0, the program stayed as it was:** `ApiArea.Images` was not in `ApiRouting.AreasInThisBuild`, so every save below still ran the program's own code. It is one area for the whole of images: documents, mounts and captures
 add their operations to `ImagesOperations`, and it is switched on whole. Changed with the area off too: bugs 24, 60, 61 and 62 ([section 9](../specs/api-images-forms.md#9-bugs-found)) and who may delete the EOB of
 an insurance payment.
 
@@ -41,7 +43,8 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 
 - **A signature is valid after the save exactly where it is today.** The API is sent the pen strokes and seals them over the values as it stores them; a pad encrypts here, over the values in the order the API
   will store them, and its fingerprint goes with it. Tested both ways: signed by the program and saved through the API, signed through the API and shown by the program's own box.
-- **A signed form stays as it is to the letter.** Line ends a text box gives back as its own are no change. An unlocked form says so (`ClearSignatures`); in the kiosk that is never said.
+- **A signed form stays as it is to the letter.** Line ends a text box gives back as its own are no change. A form that was signed when its window opened says `ClearSignatures` only once Unlock was pressed in that window, never because its
+  answers happen to be enabled; without it the API refuses a changed answer (`signed`) and stores nothing. In the kiosk it is never said.
 - **Only what differs is sent.** An existing field goes by its number, which never changes.
 - **A save whose answer was lost** is finished first when Save is pressed again, so that no second form is made and what was typed since is saved.
 - **The eForm designer edits a draft.** New fields have numbers of the designer's own and translations stay in the window until Save.
@@ -63,9 +66,26 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 | Save | Written directly | If the other part fails |
 |---|---|---|
 | A referral letter kept as a PDF | before it: the PDF (`ImageStore.Import`, with the documents' half routed too) | refused: the PDF is deleted again. No answer: it is kept and used by the next try, unless the letter was changed |
-| The copy of a sheet or an eForm in Images | after it: the document | shown as today; the form is saved |
-| A new eForm with answers that import by themselves | after it: the chart, by the areas those belong to | shown as today |
+| The copy of a sheet or an eForm in Images | after it: the document | said, and made again when the user wants it ("What follows a save"); the form is saved |
+| A new eForm with answers that import by themselves | after it: the chart, by the areas those belong to | said, and tried again by itself for half an hour |
 | A screening from its sheet | after it: the procedures ticked | the user is told which ones are not in the chart |
+
+## What follows a save
+
+A form, a sheet or a payment plan is saved, and something after it fails. The record stays saved, and the window says so:
+
+- **The copy in the Imaging module** of a sheet, an eForm or a signed payment plan (`ImageCopyL`): the message says that the record is saved and its copy is not, with the reason, and asks whether to make the copy again. It is the same file with the
+  same date at each try, so a copy whose answer was lost is found and not doubled. In a kiosk nobody is asked; the failure is in the Audit Trail, as before.
+- **The answers of a new eForm that import by themselves** (`EFormImportLater`): when they can't be read or compared right after the save, the program tries again every half minute for half an hour, while it is open and the user is
+  still signed in from then: every call of a try is of that sign-in, and with its end the tries end, too. What an earlier try has done (the patient's fields, allergies and problems, each insurance) is not done
+  again: somebody may have corrected it in the chart. Of a try whose answer was lost nobody knows that, so the next one sends the same request with its key. A field of the patient that somebody has entered since stays
+  as it is. An API that then says `idempotency_mismatch` knows the first request, but not that it is stored: the chart tells that, and when it doesn't have the form's values, staff read that something may be missing. A
+  request that is still running (`idempotency_in_progress`) and a record that is just being saved (`record_busy`) are tried again, too. Before each try the form is read: when it was saved again or deleted since, the tries end, and the program says so. After the half
+  hour the form is imported with Import in Patient Forms, and the program says so.
+- **A chart letter saved in Word** while the server doesn't answer is sent again every minute as long as the program is open. It is said once. The edit is kept in its working copy, as before.
+- **A merged letter** that is saved in the Imaging module and can't be opened from there stays open in Word.
+
+Tests: `AfterSaveTests`, `FormImportReadTests` and `LettersAndEobsRouteTests` in `tests/OpenPmsApiTests`.
 
 ## Parity
 
@@ -78,6 +98,7 @@ number in the list below), or **CLOSE (program)**.
 | 2 | A layout, an eForm layout or a letter's properties someone else changed since the window opened | the last save wins | refused, with a message | OWNER ("Refuse with a message", the same day) |
 | 3 | A sheet or an eForm someone else saved between the question and the save | written over | refused, and the next save asks | OWNER, as 2 |
 | 4 | Audit Trail, every line | words in the computer's language | English | OWNER ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
+| 3a | A signed form, open and locked, that someone else changed and had signed again; then Save and Yes to the question | the old answers are written back, with the old signature | what is not locked (its description, note, date) is written; the answers and the new signature stay | BUG: the locked window changed none of them |
 | 5 | A sheet signed on another computer while it is filled in the kiosk | after the question the answers are written over, and the signature with them | refused: a signed sheet can only be signed in the kiosk | OWNER (2026-12-22, bug 19) |
 | 6 | An eForm's save | all answers deleted and inserted again | updated in place | BUG 15 |
 | 7 | Save of an exam sheet, Print and E-mail, with a change | no line in the Audit Trail | a line | BUG 21 |
@@ -161,7 +182,8 @@ nothing: the window stores the group as it opens already, and the program sends 
 
 **Served at `b716e25c`** and read against the program on 2026-12-25 (not run; `crates/api/src/routes/core/stored_files.rs`, `claims_pay.rs`): 1, 3, 7, and `attachEob` with `getEobFile`. The same: whose EOB it is, the date it has, the words in the
 Audit Trail, no permission of its own for the pre-authorization's, a file that is gone already is no failure, an amendment's earlier file goes after the new one has its place. The payment's EOBs go with it for who made it, for 24 hours or
-as long as they stay signed in; after that it is deleted like any other, and refused while it has EOBs.
+as long as they stay signed in; after that it is deleted like any other, and refused while it has EOBs. The refusal names the EOBs alone, so the program says itself that the time has passed, how long it is
+(`Workflow.ClaimPayments.CancelHours`, where the user may read it) and that the EOBs are to be deleted first (`ClaimPaymentsRouted.GetTextDeleteTimeOver`).
 
 ## Before the area is switched on
 

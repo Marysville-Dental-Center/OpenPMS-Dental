@@ -23,8 +23,6 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		Hl7Messages,
 		///<summary>The Glidewell bridge's account of a provider (provider.GlidewellAcctNum), one column that no save of the API takes, with the bridge's own window.</summary>
 		LabBridge,
-		///<summary>A wiki page renamed or archived, which is some users' home page. The wiki is not moved to the API: it is removed (docs/specs/wiki-removal.md).</summary>
-		Wiki,
 	}
 
 	public static class SecurityCalls {

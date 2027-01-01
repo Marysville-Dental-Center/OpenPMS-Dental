@@ -24,11 +24,26 @@ namespace OpenPmsDentalBusiness{
 			int calcH;
 			FontStyle fontstyle;
 			sheet.SheetFields=sheet.SheetFields.OrderBy(x => x.YPos).ThenBy(x => x.XPos).ToList();
-			SheetPictures.Load(sheet);
+			try {
+				SheetPictures.Load(sheet);
+			}
+			catch(Api.ApiException ex) when(SheetPictures.IsUnreadable(ex)) {
+				Api.ApiLog.Write("A sheet is laid out without one of its pictures: "+ex.ToLogLine());//each of the others is asked for by itself below
+			}
+			bool isSigned=SheetPictures.IsSigned(sheet);
 			foreach(SheetField field in sheet.SheetFields) {
-				StoredPracticeFile storedPracticeFile=SheetPictures.Find(field);
+				StoredPracticeFile storedPracticeFile;
+				try {
+					storedPracticeFile=SheetPictures.Find(field);
+				}
+				catch(Api.ApiException ex) when(SheetPictures.IsUnreadable(ex)) {
+					continue;//it is there: its place stays, and SheetDrawingJob.DrawFieldPicture says what the page gets
+				}
 				if(storedPracticeFile?.Bytes!=null) {
 					continue;
+				}
+				if(storedPracticeFile!=null && isSigned) {
+					continue;//its place stays for the word that it is missing
 				}
 				if(storedPracticeFile!=null) {
 					field.Height=0;//as below for a picture that isn't there
@@ -87,7 +102,7 @@ namespace OpenPmsDentalBusiness{
 					else if(field.FieldType==SheetFieldType.PatImage){
 						//don't adjust patImages to 0 height because we leave empty placeholders that user can edit.
 					}
-					else {//img doesn't exist or we do not have access to it.
+					else if(!isSigned) {//img doesn't exist or we do not have access to it.
 						field.Height=0;//Set height to zero so that it will not cause extra pages to print.
 					}
 				}

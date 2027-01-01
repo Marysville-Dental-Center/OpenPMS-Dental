@@ -386,19 +386,20 @@ namespace WindowChecksTests {
 						+"service name ("+service+")",server+" / "+database+" / "+service);
 					checkResult.Expect(Invoke(hwnd,"butStart"),"Start pressed");
 					string output="";
-					for(int i=0;i<40 && !output.Contains("Versions do not match");i++) {
+					//The service writes the database itself, and this build saves through the OpenPMS API, so it stops before the database (Hl7InterfaceGuard).
+					const string REASON="System.ApplicationException: The HL7 service does not run with this version";
+					for(int i=0;i<40 && !output.Contains(REASON);i++) {
 						Thread.Sleep(500);
 						output=Value(hwnd,"textOutput")??"";
 					}
 					File.WriteAllText(Path.Combine(WinChkEnv.OutFolder,"K8-output.txt"),output);
-					checkResult.Expect(output.Contains("System.ApplicationException: Versions do not match.  Db version:99.0.0.0.  Application version:24.3.63.0"),
-						"Output shows the version stop (System.ApplicationException: Versions do not match.  Db version:99.0.0.0.  Application version:24.3.63.0) "
-						+"and a stack trace (K8-output.txt)",output.Length>300 ? output.Substring(0,300) : output);
+					checkResult.Expect(output.Contains(REASON) && output.Contains("No message was taken or sent"),"Output says why the service does not run, that no message was "
+						+"taken or sent, and a stack trace (K8-output.txt)",output.Length>300 ? output.Substring(0,300) : output);
 					checkResult.Expect(!programProcess.HasExited,"No crash");
 					checkResult.AddShot(Shot.Window(hwnd,"K8.png"),"OpenPmsDentalHL7 Debug");
 					Close(programProcess,hwnd,checkResult,"OpenPmsDentalHL7");
 				}
-				checkResult.Note("The window writes 'Initialized' and the version message to the Application Event Log (source OpenPmsDentalHL7): not removable");
+				checkResult.Note("The window writes 'Initialized' and why it stops to the Application Event Log (source OpenPmsDentalHL7): not removable");
 			}
 			finally {
 				ConfigFiles.Delete(config);

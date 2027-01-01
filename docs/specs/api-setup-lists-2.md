@@ -1,7 +1,9 @@
 # Setup lists, part 2: inventory and design for the move to the OpenPMS API (track M-A, A2)
 
-Status (2026-12-22): **the program's side is built, switched off** ([port note MA-ROUTE-2](../port-notes/MA-ROUTE-2.md)): every table and save of this document but the wiki, which stays direct, and what section 7.1 lists. The practice database is still written
-by the program until a release switches the area on. The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
+**On since version 1.0.** Where this note says "switched off", "off in this build" or "in this build", it describes the program before that version.
+
+Status: in version 1.0; the program's side was built on 2026-12-22 ([port note MA-ROUTE-2](../port-notes/MA-ROUTE-2.md)): every table and save of this document but the wiki, which has [left the program](wiki-removal.md), and what section 7.1 lists.
+The bugs of section 9 are fixed, in the program or, where the entry says so, in the API that replaces its saving code (owner, 2026-12-22), and the API builds the fixed behaviour. The questions of section 10 are answered (owner, 2026-12-22): as recommended.
 
 Program links, HL7 setup, auto codes, procedure buttons, prescription templates, questionnaire, mount layouts, imaging devices, patient and appointment
 field definitions, message buttons, saved queries, scheduled processes, the wiki and the program's own settings (`forksetting`).

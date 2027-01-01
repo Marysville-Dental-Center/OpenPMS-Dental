@@ -26,7 +26,7 @@ namespace FORKSETTests {
 			CollectionAssert.AreEquivalent(new[] { PatientSelectedAudit.KEY_NAME,DxcPartnerIdentity.KEY_CLIENT,DxcPartnerIdentity.KEY_SERVICE_ID,
 				EhrValueSetImport.KEY_RELEASE,InventoryTracking.KEY_ENABLED,InventoryTracking.KEY_EXPIRY_ALERT_DAYS,RecallProphyPerioSwitch.KEY_NAME,
 				ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,RpProcNote.KEY_ALL_NO_NOTES,StatementAutoSend.KEY_SETUP_SAVED,TimeSyncCheck.KEY_NAME,
-				ToothChartExtractionGraphic.KEY_NAME,WikiStaticExport.KEY_EXPORT_PATH,WikiStaticExport.KEY_AUTO_EXPORT,StatementInserterBarcode.KEY_NAME },
+				ToothChartExtractionGraphic.KEY_NAME,ForkSettingKeys.KEY_WIKI_EXPORT_PATH,ForkSettingKeys.KEY_WIKI_AUTO_EXPORT,StatementInserterBarcode.KEY_NAME },
 				ForkSettingKeys.ListKeys.Select(x => x.Key).ToArray(),"Every owner's key is listed.");
 			//The CRM's two (FORKSET) keep the general rules: not listed.
 			Assert.IsNull(ForkSettingKeys.Find(CrmRefreshSetting.KEY_REFRESH_SECONDS));
@@ -45,7 +45,7 @@ namespace FORKSETTests {
 			Assert.AreEqual("Inventory expiry alert: 1 day to 30 days",
 				ForkSettings.GetChangeText(new ForkSettingChange(InventoryTracking.KEY_EXPIRY_ALERT_DAYS,"1","30")));
 			Assert.AreEqual("Wiki read-only copy, update after each save: On to Off",
-				ForkSettings.GetChangeText(new ForkSettingChange(WikiStaticExport.KEY_AUTO_EXPORT,"","0")),"Blank is on, as the owner reads it.");
+				ForkSettings.GetChangeText(new ForkSettingChange(ForkSettingKeys.KEY_WIKI_AUTO_EXPORT,"","0")),"Blank is on, as the owner reads it.");
 			Assert.AreEqual("Print inserter barcode on statements: Off to On",
 				ForkSettings.GetChangeText(new ForkSettingChange(StatementInserterBarcode.KEY_NAME,"0","1")));
 			Assert.AreEqual("DentalXChange partner client: changed",

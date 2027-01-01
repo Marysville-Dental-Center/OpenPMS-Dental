@@ -333,8 +333,14 @@ namespace OpenPmsApi.Tests {
 			AccountingSaves.SetLockDate(DateTime.MinValue);
 			ClinicalKit.AssertJson("{\"DateLock\":null}",_kit.GetBody());
 			_kit.Api.Serve(ApiOperations.SaveQuickBooksSetup,call => call.Body.DeepClone());
-			AccountingSaves.SaveQuickBooks(new object(),new QuickBooksSetup { CompanyFile="C:\\Books\\example.qbw",DepositAccounts=new List<string> { "Bank" } });
+			JsonObject MakeQuickBooks(string companyFile,params string[] arrayDeposits) => AccountingSaves.ToBody(new QuickBooksSetup { CompanyFile=companyFile,DepositAccounts=arrayDeposits.ToList() });
+			AccountingSaves.SaveQuickBooks(new object(),new QuickBooksSetup { CompanyFile="C:\\Books\\example.qbw",DepositAccounts=new List<string> { "Bank" } },MakeQuickBooks(""),() => MakeQuickBooks(""));
 			ClinicalKit.AssertJson("{\"CompanyFile\":\"C:\\\\Books\\\\example.qbw\",\"DepositAccounts\":[\"Bank\"],\"IncomeAccounts\":[],\"ClassRefsEnabled\":false,\"ClassRefs\":[]}",_kit.GetBody());
+			//an account that somebody else added stays; their company file is asked about when it was changed here too
+			AccountingSaves.SaveQuickBooks(new object(),new QuickBooksSetup { CompanyFile="A",DepositAccounts=new List<string> { "Bank","Card" } },MakeQuickBooks("A","Bank"),() => MakeQuickBooks("B","Bank","Safe"));
+			ClinicalKit.AssertJson("{\"CompanyFile\":\"B\",\"DepositAccounts\":[\"Bank\",\"Safe\",\"Card\"],\"IncomeAccounts\":[],\"ClassRefsEnabled\":false,\"ClassRefs\":[]}",_kit.GetBody());
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => AccountingSaves.SaveQuickBooks(new object(),new QuickBooksSetup { CompanyFile="C" },MakeQuickBooks("A"),() => MakeQuickBooks("B")));
+			Assert.AreEqual("CompanyFile",ex.Stored.Single().Key);
 		}
 
 		[TestMethod]

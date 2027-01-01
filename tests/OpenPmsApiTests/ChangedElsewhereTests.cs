@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -409,24 +410,106 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The note under a treatment plan
 
+		#region Setup
+		private static B.Dunning ReadDunning(ClinicalKit kit) {
+			JsonObject jsonObject=kit.Api.Documents["/dunnings/63"];
+			return new B.Dunning { DunningNum=63,DunMessage=(string)jsonObject["DunMessage"]!,BillingType=(int)jsonObject["BillingType"]!,AgeAccount=30,MessageBold="",EmailSubject="",EmailBody="",ClinicNum=0 };
+		}
+
+		[TestMethod]
+		public void Dunning_OnlyWhatChangedIsSaved_AndTheSameChangedElsewhereIsAskedAbout() {
+			using ClinicalKit kit=MakeKit(ApiArea.Statements);
+			kit.Api.Documents["/dunnings/63"]=new JsonObject { ["DunningNum"]=63,["DunMessage"]="Please pay.",["BillingType"]=4,["AgeAccount"]=30,["InsIsPending"]="Unknown",["MessageBold"]="",["EmailSubject"]="",
+				["EmailBody"]="",["DaysInAdvance"]=0,["ClinicNum"]=0,["IsSuperFamily"]=false,["EmailType"]="Regular" };
+			List<JsonObject> listBodies=ServeUpdate(kit.Api,ApiOperations.UpdateDunning,"/dunnings/63");
+			B.Dunning dunningOld=ReadDunning(kit);
+			B.Dunning dunning=dunningOld.Copy();
+			kit.Api.Documents["/dunnings/63"]["BillingType"]=6;
+			dunning.DunMessage="Please pay soon.";
+			B.Dunnings.Update(dunning,dunningOld);
+			Assert.AreEqual("{\"DunMessage\":\"Please pay soon.\"}",listBodies.Single().ToJsonString());
+			Assert.AreEqual(6,(int)kit.Api.Documents["/dunnings/63"]["BillingType"]!);
+			dunning.BillingType=5;
+			AssertConflict(() => B.Dunnings.Update(dunning,dunningOld),"BillingType");
+			Assert.AreEqual(1,listBodies.Count);
+		}
+
+		[TestMethod]
+		public void RecallType_OnlyWhatChangedIsSaved_AndTheSameChangedElsewhereIsAskedAbout() {
+			using ClinicalKit kit=MakeKit(ApiArea.Recalls);
+			JsonObject MakeInterval(int months) => new JsonObject { ["Years"]=0,["Months"]=months,["Weeks"]=0,["Days"]=0 };
+			kit.Api.Documents["/recalltypes/3"]=new JsonObject { ["RecallTypeNum"]=3,["Description"]="Prophy",["DefaultInterval"]=MakeInterval(6),["TimePattern"]="/XX/",["Procedures"]="D1110",["AppendToSpecial"]=false };
+			List<JsonObject> listBodies=ServeUpdate(kit.Api,ApiOperations.UpdateRecallType,"/recalltypes/3");
+			B.RecallType recallTypeOld=new B.RecallType { RecallTypeNum=3,Description="Prophy",DefaultInterval=new B.Interval(0,0,6,0),TimePattern="/XX/",Procedures="D1110" };
+			B.RecallType recallType=recallTypeOld.Copy();
+			kit.Api.Documents["/recalltypes/3"]["Procedures"]="D1110,D0120";
+			recallType.TimePattern="/XXX/";
+			B.RecallTypes.Update(recallType,recallTypeOld);
+			Assert.AreEqual("{\"TimePattern\":\"/XXX/\"}",listBodies.Single().ToJsonString());
+			Assert.AreEqual("D1110,D0120",(string)kit.Api.Documents["/recalltypes/3"]["Procedures"]!);
+			kit.Api.Documents["/recalltypes/3"]["DefaultInterval"]=MakeInterval(4);
+			recallType.DefaultInterval=new B.Interval(0,0,3,0);
+			AssertConflict(() => B.RecallTypes.Update(recallType,recallTypeOld),"DefaultInterval");
+			kit.Api.Documents["/recalltypes/3"]["DefaultInterval"]=MakeInterval(3);
+			B.RecallTypes.Update(recallType,recallTypeOld);
+			Assert.AreEqual(1,listBodies.Count,"Somebody chose the same.");
+		}
+
+		[TestMethod]
+		public void SupplyNeeded_TheTextOfSomebodyElse_IsAskedAbout() {
+			using ClinicalKit kit=MakeKit(ApiArea.Supplies);
+			B.SupplyNeeded supplyNeededOld=new B.SupplyNeeded { SupplyNeededNum=64,Description="Masks",DateAdded=new DateTime(2026,3,4) };
+			kit.Store(supplyNeededOld);
+			List<JsonObject> listBodies=ServeUpdate(kit.Api,ApiRowTables.Get<B.SupplyNeeded>().Update!,"/supplyneededs/64");
+			B.SupplyNeeded supplyNeeded=SetupListsL.Copy(supplyNeededOld);
+			kit.Api.Documents["/supplyneededs/64"]["Description"]="Masks, blue";
+			supplyNeeded.DateAdded=new DateTime(2026,3,5);
+			B.SupplyNeededs.Update(supplyNeeded,supplyNeededOld);
+			Assert.AreEqual("{\"DateAdded\":\"2026-03-05\"}",listBodies.Single().ToJsonString());
+			supplyNeeded.Description="Masks, 2 boxes";
+			AssertConflict(() => B.SupplyNeededs.Update(supplyNeeded,supplyNeededOld),"Description");
+		}
+		///<summary>The windows of single rows: what somebody else changed beside this window's change stays, and the same is asked about.</summary>
+		[TestMethod]
+		public void PlainRows_WhatSomebodyElseChanged_Stays_OrIsAskedAbout() {
+			void Check<T>(ApiArea apiArea,T row,Action<T> actionMine,string nameTheirs,JsonNode theirs,Action<T> actionMineToo,Action<T,T> actionUpdate) where T:B.TableBase {
+				using ClinicalKit kit=MakeKit(apiArea);
+				kit.Store(row);
+				string path=ClinicalKit.PathOf(row);
+				List<JsonObject> listBodies=ServeUpdate(kit.Api,ApiRowTables.Get<T>().Update!,path);
+				T rowNew=SetupListsL.Copy(row);
+				kit.Api.Documents[path][nameTheirs]=theirs;
+				actionMine(rowNew);
+				actionUpdate(rowNew,row);
+				Assert.AreEqual(1,listBodies.Count,typeof(T).Name);
+				Assert.IsFalse(listBodies[0].ContainsKey(nameTheirs),typeof(T).Name);
+				actionMineToo(rowNew);
+				AssertConflict(() => actionUpdate(rowNew,row),nameTheirs);
+				Assert.AreEqual(1,listBodies.Count,typeof(T).Name);
+			}
+			Check(ApiArea.Patients,new B.PayorType { PayorTypeNum=71,PatNum=5,DateStart=new DateTime(2026,3,2),SopCode="1",Note="" },x => x.Note="Mine","SopCode",JsonValue.Create("5")!,x => x.SopCode="9",B.PayorTypes.Update);
+			Check(ApiArea.Ledger,new B.PayTerminal { PayTerminalNum=72,Name="Front desk",TerminalID="T-1",CCIntegration="" },x => x.Name="Desk","TerminalID",JsonValue.Create("T-2")!,x => x.TerminalID="T-3",B.PayTerminals.Update);
+			Check(ApiArea.InsuranceSetup,new B.CovSpan { CovSpanNum=73,CovCatNum=3,FromCode="D0100",ToCode="D0999" },x => x.FromCode="D0120","ToCode",JsonValue.Create("D0998")!,x => x.ToCode="D0997",B.CovSpans.Update);
+			Check(ApiArea.Ledger,new B.PayPlanTemplate { PayPlanTemplateNum=74,PayPlanTemplateName="Monthly",Note="",NumberOfPayments=12 },x => x.NumberOfPayments=6,"PayPlanTemplateName",JsonValue.Create("Every month")!,
+				x => x.PayPlanTemplateName="Half a year",B.PayPlanTemplates.Update);
+		}
+		#endregion Setup
+
 		#region No new ones
 		///<summary>Who saves a row without the row as it was read: what somebody else changed since would be changed back. Right only for a row that was read just before, or a list that one person sets up. A new
 		///one takes the update with two rows, or ChangedFields.</summary>
 		private static readonly string[] _arrayFilesWithoutOldRow={
-			"Allergies.cs","AllergyDefs.cs","CoverageCalls.cs","CovCats.cs","CovSpans.cs","DiscountPlans.cs","DiseaseDefs.cs","Diseases.cs","DrawingSaves.cs","DrugManufacturers.cs","DrugUnits.cs","EduResources.cs",
+			"Allergies.cs","AllergyDefs.cs","CoverageCalls.cs","CovCats.cs","DiscountPlans.cs","DiseaseDefs.cs","Diseases.cs","DrawingSaves.cs","DrugManufacturers.cs","DrugUnits.cs","EduResources.cs",
 			"EhrAmendments.cs","EhrAptObses.cs","EhrCarePlans.cs","EhrMeasureEvents.cs","EhrNotPerformeds.cs","EhrProvKeys.cs","EhrTriggers.cs","ElectIDs.cs","Encounters.cs","FamilyHealths.cs","FeeSchedNotes.cs",
-			"FeeScheds.cs","Fees.cs","InsFilingCodeSubtypes.cs","InsFilingCodes.cs","InsPendings.cs","InstallmentPlans.cs","Interventions.cs","LabPanels.cs","LabResults.cs","MedicalOrders.cs","MedicationPats.cs",
-			"Medications.cs","OrthoHardwareSpecs.cs","OrthoHardwares.cs","OrthoRxs.cs","PayPeriods.cs","PayPlanTemplates.cs","PayTerminals.cs","PayorTypes.cs","Popups.cs","Questions.cs","Reactivations.cs",
-			"ReminderRules.cs","ReqStudents.cs","RxPats.cs","SchoolClasses.cs","SchoolCourses.cs","SupplyNeededs.cs","TimeCardRules.cs","ToothInitials.cs","VaccineDefs.cs",
+			"FeeScheds.cs","Fees.cs","InsFilingCodes.cs","InsPendings.cs","InstallmentPlans.cs","Interventions.cs","LabPanels.cs","LabResults.cs","MedicalOrders.cs","MedicationPats.cs",
+			"Medications.cs","OrthoHardwareSpecs.cs","OrthoHardwares.cs","OrthoRxs.cs","PayPeriods.cs","Popups.cs","Reactivations.cs",
+			"ReminderRules.cs","ReqStudents.cs","RxPats.cs","SchoolClasses.cs","SchoolCourses.cs","TimeCardRules.cs","ToothInitials.cs","VaccineDefs.cs",
 		};
 
 		[TestMethod]
 		public void NoNewSave_WithoutTheRowAsItWasRead() {
-			string root=FrontDeskTests.FindRoot();
 			List<string> listFound=new List<string>();
-			foreach(string path in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD" }.SelectMany(x => Directory.GetFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
-				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar)))
-			{
+			foreach(string path in GetSourceFiles()) {
 				string text=File.ReadAllText(path);
 				int count=Regex.Matches(text,@"(?<!\w)(ApiRows|Rows<\w+>\(\))\.Update\(\w+\)").Count;
 				for(int i=0;i<count;i++) {
@@ -436,6 +519,116 @@ namespace OpenPmsApi.Tests {
 					path+": a recall or a statement is saved with the row as it was read.");
 			}
 			CollectionAssert.AreEqual(_arrayFilesWithoutOldRow.OrderBy(x => x,StringComparer.Ordinal).ToList(),listFound.OrderBy(x => x,StringComparer.Ordinal).ToList(),
+				"Found:\r\n"+string.Join("\r\n",listFound.OrderBy(x => x,StringComparer.Ordinal)));
+		}
+		///<summary>The program's source files, without those that a tool writes.</summary>
+		private static IEnumerable<string> GetSourceFiles() {
+			string root=FrontDeskTests.FindRoot();
+			return new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD" }.SelectMany(x => Directory.GetFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
+				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && !x.EndsWith(".g.cs",StringComparison.Ordinal));
+		}
+
+		private static Dictionary<string,ApiOperation> GetOperations() {
+			return typeof(ApiOperations).GetFields(BindingFlags.Public|BindingFlags.Static).Where(x => x.FieldType==typeof(ApiOperation)).ToDictionary(x => x.Name,x => (ApiOperation)x.GetValue(null)!);
+		}
+
+		///<summary>Whether the request has a member for the value as it was read ("NoteOld"): the API compares then.</summary>
+		private static bool HasOld(Type? type,HashSet<Type> hashSetSeen) {
+			if(type==null || !hashSetSeen.Add(type)) {
+				return false;
+			}
+			if(type.IsGenericType) {
+				return type.GetGenericArguments().Any(x => HasOld(x,hashSetSeen));
+			}
+			return type.Namespace==typeof(ApiOperation).Namespace && type.GetProperties(BindingFlags.Public|BindingFlags.Instance).Any(x => x.Name.EndsWith("Old",StringComparison.Ordinal) || HasOld(x.PropertyType,hashSetSeen));
+		}
+
+		///<summary>The saves of a state (Set, Save, Replace, Update, Sync) that the API takes without a version and without the values as they were read: the last one wins, whatever was stored since the window
+		///opened. Each with the reason why nobody's work is lost.</summary>
+		private static readonly string[] _arraySavesWithoutVersion={
+			//Compared by the program just before it is sent, and what somebody else changed stays (ChangedWhole, or the save itself).
+			"ReplaceOrthoChartTabs","ReplaceSupplyProcCodes","SaveInsBlueBookRules","SaveOidInternals","SaveOrthoChartColumns","SaveQuickBooksSetup","SetAppointmentField","SetDefLinks","SetEhrLabImages",
+			"SetPayPeriodNote","SetProgramLinkHiddenClinics","SetRecallTypeTriggers","SaveDiscountPlanSub","SaveMedicalHistory","SaveProcedureNote","UpdateProcedureGroupNote",
+			//Only what was changed here goes, cell by cell or row by row.
+			"SaveAppointmentRequirements","SaveCdsPermissions","SaveFees","SaveOrthoChart","SaveProcedureInsuranceHistory","SetToothMarks",
+			//The message itself was saved just before, with the version of its opening.
+			"SetEmailMessageAttachments",
+			//One value for one record or for many, which the person chose just now.
+			"SetAccountingLockDate","SetAllInsPlans","SetAllInsSubsAssignBen","SetAppointmentType","SetAppointmentsPriority","SetDefaultCardProcedures",
+			"SetDentalSchoolUserGroup","SetEmailMessagePatient","SetEmailMessageRead","SetFamilyBillingType","SetInsPlanPreferences","SetLanguagePat","SetMedLabProvider","SetOrthoHardwaresHidden",
+			"SetPatientGuarantor","SetPatientStatus","SetPatientStatuses","SetPatientTrophyFolder","SetPendingSupplementalClaimProc","SetPlannedAppointmentsDone","SetProceduresCpoe",
+			"SetProviderColors","SetProviderErxEnabled","SetReactivationStatus","SetRecallStatuses","SetStatementProdsLateCharge","SetSupplyOnHand","SetTreatPlanPriorities","SetUserodBadgeId",
+			"SaveSupplyCountLine","UpdateClaimsCustomTracking","UpdateMaintenanceChecks","UpdateMultiVisitClaims","UpdateProcedures","UpdateRepeatChargeAmounts","UpdateStatements",
+			"UpdateTransworldAccountStatus",
+			//The order of a list: the last one is what was meant.
+			"SetChartViewOrder","SetClaimPaymentRowOrder","SetCreditCardOrder","SetDefinitionOrder",
+			//A user's own, or this computer's.
+			"ReplaceAlertSubs","SetOrthoChartLock","SetPrinter","SetUserApptView","SetUserOdPrefs",
+			//A drawing or a picture's look: the last one is what was meant.
+			"SaveImageAdjustments","SetSlotRotation",
+			//A password, a key or a number that a program gave: a new one replaces the old one.
+			"ReplaceReleaseKey","SetEbillCredentials","SetEmailAddressPassword","SetEmailOAuthClientSecret","SetErxGuids","SetOidExternal","SetPaySimpleCustomer","SetSystemProgramLinkCredentials",
+			"SetUserodPasswordHash",
+			//Something new, or a draft of one person.
+			"SaveChartLetterVersion","SaveScreenFromSheet","SaveTreatPlan",
+			//Read and worked out by a program in one go, no window has it open.
+			"ReplaceNullTexts","ReplacePatientRaces","SaveInsuranceHistoryClaimProcs","SetReplicationRanges","SyncAppointmentInsPlans","SyncErxPrescriptions",
+			"SyncPatientClones","UpdateAccountAging","UpdateFamiliesAging","UpdateOperatoryAppointmentProviders","UpdateTreatPlanFees",
+		};
+
+		///<summary>A new one: compare it (ChangedWhole.Save, as the default materials of a code do), or put it here with its reason.</summary>
+		[TestMethod]
+		public void NoNewSave_WithoutAVersion() {
+			HashSet<string> hashSetUsed=GetSourceFiles().Where(x => !x.EndsWith("Operations.cs",StringComparison.Ordinal) && !x.EndsWith("ProceduresArea.cs",StringComparison.Ordinal))//those are the lists of what an area needs
+				.SelectMany(x => Regex.Matches(File.ReadAllText(x),@"ApiOperations\.(\w+)").Select(y => y.Groups[1].Value)).ToHashSet();
+			List<string> listFound=GetOperations().Where(x => hashSetUsed.Contains(x.Key) && x.Value.Method!="GET" && !x.Value.IsReadsOnly && !x.Value.RequiresIfMatch
+				&& Regex.IsMatch(x.Key,"^(Set|Save|Replace|Update|Sync)[A-Z]") && !HasOld(x.Value.TypeRequest,new HashSet<Type>())).Select(x => x.Key).ToList();
+			Assert.AreEqual("",string.Join(" ",listFound.Except(_arraySavesWithoutVersion).OrderBy(x => x,StringComparer.Ordinal)),"New ones.");
+			Assert.AreEqual("",string.Join(" ",_arraySavesWithoutVersion.Except(listFound).OrderBy(x => x,StringComparer.Ordinal)),"No longer there, or the API compares them now.");
+		}
+
+		///<summary>Methods that read the version and send it with the save, and compare nothing: the version protects the moment between the two alone. Each with the reason why that is enough.</summary>
+		private static readonly string[] _arrayMethodsThatReadTheVersion={
+			//The caller compares what was read here with what its window showed (actionRead, funcReadETag).
+			"ApiClaims.Edit.SaveClaimProc","ApiClaims.Edit.UpdateClaimTracking","ApiClaims.Leftovers.UpdateClaimProc","ApiClaims.Money.SaveMoney",
+			//The version is the one that the window read when it opened.
+			"ApiWorkflow.UpdateCalendar","ApiWorkflow.UpdateJob","ApiWorkflow.UpdateSending","ApiWorkflow.UpdateTemplate","InsPlanEditCalls.Save","PatientEditRouted.Save",
+			//One value or one action, which the person chose just now.
+			"ApiClaims.Create.CancelNewClaim","ApiSetupRecords.UpdateAutoNoteCategory","CreditCardSaves.Move","EhrSaves.SaveAmendmentFile","PerioSaves.SetSkipped","ProcedureSaves.ClearNoBillIns",
+			"ProcedureSaves.Invalidate","TaskSaves.CloseNotes",
+			//A record that was made just before. No other one: NoNewSave_WithoutTheRowAsItWasRead.
+			"ApiRecalls.Update","ApiStatements.Update",
+		};
+
+		///<summary>The dunning message, the recall type and the note of an HL7 message were such ones: what somebody else had saved since the window opened was overwritten. A new one takes ChangedFields.Save.</summary>
+		[TestMethod]
+		public void NoNewSave_WithAVersionReadJustBefore_AndNothingCompared() {
+			HashSet<string> hashSetVersioned=GetOperations().Where(x => x.Value.RequiresIfMatch && !x.Key.StartsWith("Delete",StringComparison.Ordinal)).Select(x => x.Key).ToHashSet();
+			List<string> listFound=new List<string>();
+			foreach(string path in GetSourceFiles()) {
+				string text=File.ReadAllText(path);
+				if(!text.Contains("ApiOperations.",StringComparison.Ordinal)) {
+					continue;
+				}
+				string[] arrayLines=text.Replace("\r\n","\n").Split('\n');
+				for(int i=0;i<arrayLines.Length;i++) {
+					Match match=Regex.Match(arrayLines[i],@"^(\t{2,3})(?:public|private|internal|protected|static)[^;=]*?\b(\w+)(?:<[^<>(]*>)?\(");
+					if(!match.Success || arrayLines[i].TrimEnd().EndsWith(";",StringComparison.Ordinal)) {
+						continue;
+					}
+					int iStart=i;
+					while(i<arrayLines.Length-1 && arrayLines[i]!=match.Groups[1].Value+"}") {
+						i++;
+					}
+					string body=string.Join("\n",arrayLines.Skip(iStart).Take(i-iStart+1));
+					if(Regex.Matches(body,@"ApiOperations\.(\w+)").Any(x => hashSetVersioned.Contains(x.Groups[1].Value)) && Regex.IsMatch(body,@"\.ETag\b|ReadETag\w*\(")
+						&& Regex.IsMatch(body,@"ApiOperations\.Get\w+|ReadETag") && !Regex.IsMatch(body,@"\b\w*(?:Old|Shown|Opened|Loaded)\b|ChangedFields|ChangedElsewhere|ChangedWhole"))
+					{
+						listFound.Add(Path.GetFileNameWithoutExtension(path)+"."+match.Groups[2].Value);
+					}
+				}
+			}
+			CollectionAssert.AreEqual(_arrayMethodsThatReadTheVersion.OrderBy(x => x,StringComparer.Ordinal).ToList(),listFound.Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList(),
 				"Found:\r\n"+string.Join("\r\n",listFound.OrderBy(x => x,StringComparer.Ordinal)));
 		}
 		#endregion No new ones

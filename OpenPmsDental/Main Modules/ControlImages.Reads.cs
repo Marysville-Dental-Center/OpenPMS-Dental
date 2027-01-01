@@ -153,28 +153,8 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>A file of the automatic import while the next patient is on the way waits for them: it is that patient's, whom the title shows already. When another one is chosen before they are there,
-		///actionOther says so. True: one of the two runs later, and the caller returns.</summary>
-		private bool RunWhenPatientHere(Action action,Action actionOther) {
-			if(!IsHoldingCommands) {
-				return false;
-			}
-			long patNum=_apiScreenImages!.Question!.PatNum;
-			System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=100 };//not WhenShown: that is dropped when another patient is chosen
-			timer.Tick+=(sender,e) => {
-				if(!IsDisposed && IsHoldingCommands && _apiScreenImages.Question?.PatNum==patNum) {
-					return;
-				}
-				timer.Dispose();
-				if(!IsDisposed) {
-					(_patient?.PatNum==patNum ? action : actionOther)();
-				}
-			};
-			timer.Start();
-			return true;
-		}
-
 		private void ForgetPatient() {
+			ImportAutoEnd(FolderImport.TEXT_LEFT);
 			_familyCur=null;
 			_patient=null;
 			_patFolder="";
@@ -202,6 +182,7 @@ namespace OpenPmsDental {
 			_isImagesDrawing=true;
 			try {
 				if(imagesModuleData.Patient.PatStatus==PatientStatus.Deleted) {
+					ImportAutoEnd(FolderImport.TEXT_LEFT);
 					_familyCur=null;
 					_patient=null;
 					RefreshModuleScreen();
@@ -413,7 +394,7 @@ namespace OpenPmsDental {
 				SetDrawMode(EnumDrawMode.None);
 				_listFormImageFloats.ForEach(x => x.IsImageFloatSelected=false);
 				controlImageDisplay.ClearObjects();
-				controlImageDisplay.AskView(nodeTypeAndKey);
+				controlImageDisplay.AskView(nodeTypeAndKey,GetCategoryInList(nodeTypeAndKey));
 				DisableAllToolBarButtons(enablePrint:true);
 				SetPanelNoteVisibility();
 				_isAcquiring=false;
@@ -421,7 +402,7 @@ namespace OpenPmsDental {
 				LayoutControls();
 			}
 			else {
-				controlImageDisplay.AskView(nodeTypeAndKey);
+				controlImageDisplay.AskView(nodeTypeAndKey,GetCategoryInList(nodeTypeAndKey));
 			}
 			_controlImageDisplayChosen=controlImageDisplay;
 			controlImageDisplay.WhenViewCurrent(() => {
@@ -436,6 +417,12 @@ namespace OpenPmsDental {
 					_isSelectingNow=false;
 				}
 			});
+		}
+
+		///<summary>0 for one that is not in the list.</summary>
+		private long GetCategoryInList(NodeTypeAndKey nodeTypeAndKey) {
+			DataRow? dataRow=imageSelector.GetRow(nodeTypeAndKey.NodeType,nodeTypeAndKey.PriKey);
+			return dataRow==null ? 0 : PIn.Long(dataRow["DocCategory"].ToString());
 		}
 
 		///<summary>For what follows SelectTreeNode1 and works on the image or mount that it chose: at once, or when it is read through the OpenPMS API, once it is shown. Not at all when something else is

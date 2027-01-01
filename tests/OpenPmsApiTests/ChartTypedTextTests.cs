@@ -160,6 +160,44 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listTexts.Single(),_chartDb.Ben.GetNameLF());
 		}
 
+		///<summary>Its save at the log-off gets no answer, at the program's own (NoteRow_SaveUnasked) and at one by hand (NoteRow_Save): the user isn't told that it was not saved.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ANoteInItsRow_WhoseSaveGotNoAnswer_MayHaveBeenSaved(bool isLogOffForced) {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				List<string> listTexts=RunWithDraft((moduleRig,procNum) => {
+					Userod userod=Security.CurUser;
+					Func<ApiArea,bool>? funcIsRouted=ApiRouting.FuncIsRoutedOverride;
+					using(ProceduresApiKit proceduresApiKit=new ProceduresApiKit()) {
+						Security.CurUser=userod;
+						proceduresApiKit.Server.FuncRaw=x => x.Method=="GET" ? null : new FakeRawAnswer { IsAnswerLost=true };
+						PatientNoteL.IsLogOffForced=isLogOffForced;
+						moduleRig.Call("NoteRow_BeforePatientOrModuleChange",0L);
+					}
+					Security.CurUser=userod;
+					ApiRouting.FuncIsRoutedOverride=funcIsRouted;
+					Assert.AreEqual(TYPED,GetDrafts(moduleRig)[procNum]);
+					moduleRig.Module.UserLogOffCommited();
+					Assert.AreEqual(0,GetDrafts(moduleRig).Count);
+					Assert.AreEqual(0,moduleRig.Get<HashSet<long>>("_hashSetProcNumsMaybeSaved").Count);
+					PatientNoteL.IsLogOffForced=false;
+					PatientNoteL.TellWaiting();
+				});
+				Assert.AreEqual(isLogOffForced ? 0 : 1,listTexts.Count,"By hand the reason is said at once: "+string.Join(" | ",listTexts));
+				StringAssert.Contains(listTold.Single(),TYPED);
+				StringAssert.Contains(listTold[0],"This note may have been saved, or not.");
+				Assert.IsFalse(listTold[0].Contains("This note was not saved:",StringComparison.Ordinal),listTold[0]);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
 		///<summary>The program logs the user off by itself, with a colleague's note in the way: no window stands on the screen, and the text waits for the same user (PatientNoteL.TellWaiting).</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -176,6 +214,9 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(COLLEAGUE,ProcNotes.GetNewestForProc(procNum).Note);
 					Assert.AreEqual(0,GetDrafts(moduleRig).Count);
 					Assert.AreEqual(0,listTold.Count);
+					Assert.AreEqual("",moduleRig.Get<Control>("_textNoteRow").Text,"The hidden box is not gone with its user.");
+					Assert.AreEqual("",moduleRig.Get<Control>("_textNoteMeasure").Text);
+					Assert.AreEqual(0,moduleRig.Get<System.Collections.IDictionary>("_dictNoteLines").Count);
 					Userod userodOther=userod.Copy();
 					userodOther.UserNum=userod.UserNum+500;
 					Security.CurUser=userodOther;

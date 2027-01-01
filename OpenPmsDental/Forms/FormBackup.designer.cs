@@ -48,8 +48,6 @@
 			this.tabPageArchive = new OpenPmsDental.UI.TabPage();
 			this.checkOptimize = new OpenPmsDental.UI.CheckBox();
 			this.checkTaskHist = new OpenPmsDental.UI.CheckBox();
-			this.checkWikiPageHist = new OpenPmsDental.UI.CheckBox();
-			this.checkWikiListHist = new OpenPmsDental.UI.CheckBox();
 			this.labelSelectTables = new System.Windows.Forms.Label();
 			this.checkEmailMessage = new OpenPmsDental.UI.CheckBox();
 			this.checkSecurityLog = new OpenPmsDental.UI.CheckBox();
@@ -325,8 +323,6 @@
 			// 
 			this.tabPageArchive.Controls.Add(this.checkOptimize);
 			this.tabPageArchive.Controls.Add(this.checkTaskHist);
-			this.tabPageArchive.Controls.Add(this.checkWikiPageHist);
-			this.tabPageArchive.Controls.Add(this.checkWikiListHist);
 			this.tabPageArchive.Controls.Add(this.labelSelectTables);
 			this.tabPageArchive.Controls.Add(this.checkEmailMessage);
 			this.tabPageArchive.Controls.Add(this.checkSecurityLog);
@@ -361,22 +357,6 @@
 			this.checkTaskHist.Size = new System.Drawing.Size(68, 20);
 			this.checkTaskHist.TabIndex = 20;
 			this.checkTaskHist.Text = "TaskHist";
-			// 
-			// checkWikiPageHist
-			// 
-			this.checkWikiPageHist.Location = new System.Drawing.Point(131, 149);
-			this.checkWikiPageHist.Name = "checkWikiPageHist";
-			this.checkWikiPageHist.Size = new System.Drawing.Size(94, 20);
-			this.checkWikiPageHist.TabIndex = 19;
-			this.checkWikiPageHist.Text = "WikiPageHist";
-			// 
-			// checkWikiListHist
-			// 
-			this.checkWikiListHist.Location = new System.Drawing.Point(131, 125);
-			this.checkWikiListHist.Name = "checkWikiListHist";
-			this.checkWikiListHist.Size = new System.Drawing.Size(86, 20);
-			this.checkWikiListHist.TabIndex = 18;
-			this.checkWikiListHist.Text = "WikiListHist";
 			// 
 			// labelSelectTables
 			// 
@@ -610,8 +590,6 @@
 		private OpenPmsDental.UI.CheckBox checkEmailMessage;
 		private System.Windows.Forms.Label labelSelectTables;
 		private UI.CheckBox checkTaskHist;
-		private UI.CheckBox checkWikiPageHist;
-		private UI.CheckBox checkWikiListHist;
 		private UI.CheckBox checkOptimize;
 	}
 }

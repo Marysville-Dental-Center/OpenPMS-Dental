@@ -80,7 +80,7 @@ December 2026, on `main`:
   [privacy statement](docs/privacy.md); how to report a security problem: the [security policy](SECURITY.md).
 - **The UI refresh is done** ([docs/specs/ui-refresh-plan.md](docs/specs/ui-refresh-plan.md)), approved by the owner on 2026-11-24: new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
-Next: scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API (what `main` has since 0.5.3 is in the [release notes so far](docs/release-notes/next.md)). The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
+Next: scribing with a local speech-to-text model, and more of the program's data through the OpenPMS API (what `main` has since 0.5.3 is in the release notes of [1.0](docs/release-notes/v1.0.md), [1.0.1](docs/release-notes/v1.0.1.md), [1.0.2](docs/release-notes/v1.0.2.md) and [1.0.4](docs/release-notes/v1.0.4.md)). The full roadmap with the owner's decisions is [docs/roadmap.md](docs/roadmap.md).
 
 ## Building
 

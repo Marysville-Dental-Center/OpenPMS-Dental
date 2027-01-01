@@ -149,12 +149,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-						DrawFieldImage(field,null,gx);
-						break;
 					case SheetFieldType.PatImage:
-						using(SheetPictures.UsePatImages(sheet)) {
-							DrawFieldImage(field,null,gx);
-						}
+						DrawFieldPicture(field,sheet,null,gx);
 						break;
 					case SheetFieldType.Drawing:
 						DrawFieldDrawing(field,null,gx);
@@ -734,8 +730,36 @@ namespace OpenPmsDentalBusiness {
 			return odGrid.SheetPrintHeight;
 		}
 
+		///<summary>The picture of a field of sheet, or what stands in its place. Nobody can tell from a page that a picture is missing: 0.5.3 left the place blank, and so it stays for a logo of a statement or a
+		///letter. A patient's own picture that is gone or damaged, and any such from a signed form, leave a frame with a word. A file that the OpenPMS API cannot read now (locked) is as one that is gone where a
+		///blank place is right; else it throws, as no answer at all always does, and nothing is printed, filed or sent.</summary>
+		public void DrawFieldPicture(SheetField field,Sheet sheet,Graphics g,XGraphics gx) {
+			bool isPatImage=field.FieldType==SheetFieldType.PatImage;
+			if(field.Height==0 || field.Width==0) {
+				return;//it has no place: gone already when the sheet was laid out (SheetUtil.CalculateHeights)
+			}
+			bool isMissed=isPatImage ? !string.IsNullOrEmpty(field.FieldValue) : SheetPictures.IsSigned(sheet);
+			try {
+				using(isPatImage ? SheetPictures.UsePatImages(sheet) : null) {
+					if(DrawFieldImage(field,g,gx) || !isMissed) {
+						return;
+					}
+				}
+			}
+			catch(Api.ApiException ex) when(isMissed ? SheetPictures.IsDamaged(ex) : SheetPictures.IsUnreadable(ex)) {
+				Api.ApiLog.Write("A picture of a sheet was left out on the page: "+ex.ToLogLine());
+				if(!isMissed) {
+					return;
+				}
+			}
+			DrawFieldRectangle(field,g,gx,_yPosPrint);
+			SheetField sheetFieldText=new SheetField { FieldType=SheetFieldType.StaticText,FieldValue=Lans.g("Sheets","This picture is missing."),FontName="Arial",FontSize=8.25f,
+				XPos=field.XPos+2,YPos=field.YPos+2,Width=Math.Max(field.Width-4,1),Height=Math.Max(field.Height-4,1) };
+			DrawFieldText(sheetFieldText,sheet,g,gx,_yPosPrint);
+		}
+
 		///<summary>Draws the image to the graphics object passed in.  Can throw an OutOfMemoryException when printing that will have a message that should be displayed and the print job should be cancelled.</summary>
-		public void DrawFieldImage(SheetField field,Graphics g,XGraphics gx,Bitmap image=null) {
+		public bool DrawFieldImage(SheetField field,Graphics g,XGraphics gx,Bitmap image=null) {
 			Bitmap bmpOriginal=null;
 			ImageFormat bmpOriginalFormat=null;
 			Document patDoc=null;
@@ -750,7 +774,7 @@ namespace OpenPmsDentalBusiness {
 			else if(storedPracticeFile!=null) {
 				bmpOriginal=storedPracticeFile.OpenBitmap();
 				if(bmpOriginal==null) {
-					return;//not there, or no picture: blank, as in the program's own folder
+					return false;//not there, or no picture: blank, as in the program's own folder
 				}
 				bmpOriginalFormat=bmpOriginal.RawFormat;
 			}
@@ -760,7 +784,7 @@ namespace OpenPmsDentalBusiness {
 					case SheetFieldType.Image:
 						filePathAndName=StoredFiles.TryGetClinicSheetImagePath(field.FieldName);
 						if(filePathAndName==null) {
-							return;//as for an image that is not there
+							return false;//as for an image that is not there
 						}
 						break;
 					case SheetFieldType.PatImage:
@@ -773,7 +797,7 @@ namespace OpenPmsDentalBusiness {
 							long mountNum=PIn.Long(field.FieldValue.Substring(9));
 							bmpOriginal=MountHelper.GetBitmapOfMountFromDb(mountNum);
 							if(bmpOriginal==null) {
-								return;//the mount is gone: blank, as a missing image
+								return false;//the mount is gone: blank, as a missing image
 							}
 							bmpOriginalFormat=ImageFormat.Jpeg;
 							break;
@@ -781,7 +805,7 @@ namespace OpenPmsDentalBusiness {
 						if(ImageFiles.IsOn) {//READS-FORMS
 							(bmpOriginal,bmpOriginalFormat)=ImageFiles.GetBitmapForPaper(PIn.Long(field.FieldValue));
 							if(bmpOriginal==null) {
-								return;//the image or its file is gone, or it is no picture: blank, as below
+								return false;//the image or its file is gone, or it is no picture: blank, as below
 							}
 							isDone=true;
 							break;
@@ -791,7 +815,7 @@ namespace OpenPmsDentalBusiness {
 							//As the window that fills the sheet shows it: through its window, cropped and turned. Opened as a picture it left the field blank.
 							bmpOriginal=ImageHelper.GetBitmapOfDocumentFromDb(patDoc.DocNum);
 							if(bmpOriginal==null) {
-								return;//missing, or a format this version does not open: blank, as any other image that cannot be read
+								return false;//missing, or a format this version does not open: blank, as any other image that cannot be read
 							}
 							bmpOriginalFormat=ImageFormat.Jpeg;
 							filePathAndName=patDoc.FileName;
@@ -799,14 +823,14 @@ namespace OpenPmsDentalBusiness {
 						}
 						List<string> paths=Documents.GetPaths(new List<long> { patDoc.DocNum },ImageStore.GetPreferredAtoZpath());
 						if(paths.Count < 1 || paths[0]==null) {//No path was found so we cannot draw the image.
-							return;
+							return false;
 						}
 						filePathAndName=paths[0];
 						imageAdjustSettings=DocumentAdjusts.GetForDoc(patDoc.DocNum)?.ToSettings();
 						break;
 					default:
 						//not an image field
-						return;
+						return false;
 				}
 				#endregion
 				#region Load the image into bmpOriginal
@@ -829,7 +853,7 @@ namespace OpenPmsDentalBusiness {
 					}
 					byte[] byteArray=CloudStorage.Download(folder,fileName);
 					if(byteArray==null || byteArray.Length<2) {
-						return;
+						return false;
 					}
 					else {
 						using(MemoryStream stream=new MemoryStream(byteArray)) {
@@ -839,7 +863,7 @@ namespace OpenPmsDentalBusiness {
 							}
 							catch(Exception ex) {
 								ex.DoNothing();
-								return;//If the image is not an actual image file, leave the image field blank.
+								return false;//If the image is not an actual image file, leave the image field blank.
 							}
 						}
 					}
@@ -850,11 +874,11 @@ namespace OpenPmsDentalBusiness {
 						bmpOriginalFormat=bmpOriginal.RawFormat;
 					}
 					catch {
-						return;//If the image is not an actual image file, leave the image field blank.
+						return false;//If the image is not an actual image file, leave the image field blank.
 					}
 				}
 				else {
-					return;
+					return false;
 				}
 				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && !isDone && patDoc.DocNum!=0) {
 					Bitmap bmpCopy=ImageHelper.ApplyDocumentSettingsToImage(patDoc,bmpOriginal,ImageSettingFlags.ALL,imageAdjustSettings);
@@ -923,6 +947,7 @@ namespace OpenPmsDentalBusiness {
 				bmpOriginal.Dispose();
 				bmpOriginal=null;
 			}
+			return true;
 		}
 
 		public void DrawFieldLine(SheetField field,Graphics g,XGraphics gx) {
@@ -1651,12 +1676,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-						DrawFieldImage(field,g,gx);
-						break;
 					case SheetFieldType.PatImage:
-						using(SheetPictures.UsePatImages(parentSheet??sheet)) {
-							DrawFieldImage(field,g,gx);
-						}
+						DrawFieldPicture(field,parentSheet??sheet,g,gx);
 						break;
 					case SheetFieldType.Drawing:
 						DrawFieldDrawing(field,g,gx);

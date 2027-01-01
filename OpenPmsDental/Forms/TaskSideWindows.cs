@@ -21,14 +21,17 @@ namespace OpenPmsDental {
 			Tell(form,exception is ApiException apiException && apiException.Status==404 ? textGone : "This could not be read. Please try again.");
 		}
 
-		///<summary>Reads what a window shows, on the window's thread. False when the OpenPMS API gave no answer: it was said, and the caller leaves what is shown, or doesn't open.</summary>
-		internal static bool TryRead(Form form,Action action) {
+		///<summary>Reads what a window shows, on the window's thread. False when the OpenPMS API gave no answer: it was said, and the caller leaves what is shown, or doesn't open.
+		///isTold: the window said already, for a read before this one, that there is no answer.</summary>
+		internal static bool TryRead(Form form,Action action,bool isTold=false) {
 			try {
 				action();
 				return true;
 			}
 			catch(ApiException ex) {
-				TellNoAnswer(form,ex);
+				if(!isTold) {
+					TellNoAnswer(form,ex);
+				}
 				return false;
 			}
 		}

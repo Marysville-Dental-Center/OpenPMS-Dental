@@ -28,7 +28,7 @@ Design: [settings-made-to-work.md](../specs/settings-made-to-work.md), whose fou
   stored value stays.
 - **The service sends the text** at `9cc367a98` (`crates/api/src/routes/comm/opt_out_text.rs`; read on 2026-12-25, not run): each row of the design's table and its eight conditions hold, the words are those of the answer to a STOP, and every
   reason it gives has its words in `OptOutTexts`. The other two settings are saved by it and do nothing there, as designed.
-- **Waiting:** the service lists the feature with the release of the program that is ready for it, and the patients area is not switched on, so the box is greyed everywhere.
+- **Since version 1.0** the patients area is the OpenPMS API's. The box can be used where the practice's server lists the feature.
 
 ## Signed payment plans as PDF
 

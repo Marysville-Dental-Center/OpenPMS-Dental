@@ -40,6 +40,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return GetSession().Send<T>(apiCall);
 		}
 
+		///<summary>Something new. saved, isOfClick: KeptCreates.Send.</summary>
+		private static ApiResponse<T> SendNew<T>(object saved,ApiCall apiCall,bool isOfClick=false) where T:class {
+			return Rows.KeptCreates.Send<T>(GetSession(),saved,apiCall,isOfClick:isOfClick);
+		}
+
 		private static Dictionary<string,long> Path(string name,long value) {
 			return new Dictionary<string,long> { { name,value } };
 		}
@@ -428,7 +433,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>MaintItems.Insert: the new number, also set on the item.</summary>
 		public static long InsertItem(DbMaintItem maintItem) {
-			ApiResponse<MaintItem> apiResponse=Send<MaintItem>(new ApiCall(ApiOperations.CreateMaintItem) { Body=ToCreate(maintItem) });
+			ApiResponse<MaintItem> apiResponse=SendNew<MaintItem>(maintItem,new ApiCall(ApiOperations.CreateMaintItem) { Body=ToCreate(maintItem) });
 			MaintItem maintItemApi=apiResponse.Value!;
 			maintItem.MaintItemNum=maintItemApi.MaintItemNum??0;
 			maintItem.SecUserNumEntry=maintItemApi.SecUserNumEntry??0;
@@ -477,7 +482,7 @@ namespace OpenPmsDentalBusiness.Api {
 			};
 			ApiResponse<MaintItemSetup> apiResponse;
 			if(maintItemOld==null) {
-				apiResponse=Send<MaintItemSetup>(new ApiCall(ApiOperations.CreateMaintItemSetup) { Body=maintItemSetupRequest });
+				apiResponse=SendNew<MaintItemSetup>(maintItem,new ApiCall(ApiOperations.CreateMaintItemSetup) { Body=maintItemSetupRequest });
 			}
 			else {
 				apiResponse=SendIfMatch<MaintItemSetup>(new ApiCall(ApiOperations.SaveMaintItemSetup) { PathValues=Path("MaintItemNum",maintItem.MaintItemNum),
@@ -577,7 +582,7 @@ namespace OpenPmsDentalBusiness.Api {
 				CorrectiveActions=ToText(MaintValues.GetCorrectiveActionsToSave(isFlagged,maintRecord.CorrectiveActions)),
 				Values=listMaintRecordValues.Select((x,i) => ToCreate(x,i)).ToList(),
 			};
-			MaintRecord maintRecordApi=Send<MaintRecord>(new ApiCall(ApiOperations.CreateMaintRecord) { Body=maintRecordCreateRequest }).Value!;
+			MaintRecord maintRecordApi=SendNew<MaintRecord>(maintRecord,new ApiCall(ApiOperations.CreateMaintRecord) { Body=maintRecordCreateRequest },isOfClick:true).Value!;
 			DbMaintRecord maintRecordSaved=FromApi(maintRecordApi);
 			maintRecord.MaintRecordNum=maintRecordSaved.MaintRecordNum;
 			maintRecord.UserNum=maintRecordSaved.UserNum;

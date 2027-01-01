@@ -106,8 +106,8 @@ namespace SWMAPTests {
 				Assert.IsFalse(Enum.IsDefined(typeof(PrefName),name),name);
 			}
 			//Since FORKSET-2 they are settings of the program's own in forksetting; these were their preference rows.
-			CollectionAssert.AreEquivalent(new[] { ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,RpProcNote.KEY_ALL_NO_NOTES,WikiStaticExport.KEY_EXPORT_PATH,
-				WikiStaticExport.KEY_AUTO_EXPORT,StatementInserterBarcode.KEY_NAME }.Select(x => ForkSettingKeys.Find(x).PrefNameBefore).ToArray(),
+			CollectionAssert.AreEquivalent(new[] { ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS,RpProcNote.KEY_ALL_NO_NOTES,ForkSettingKeys.KEY_WIKI_EXPORT_PATH,
+				ForkSettingKeys.KEY_WIKI_AUTO_EXPORT,StatementInserterBarcode.KEY_NAME }.Select(x => ForkSettingKeys.Find(x).PrefNameBefore).ToArray(),
 				OdNames.ArrayKeptUnderOurNames);
 		}
 
