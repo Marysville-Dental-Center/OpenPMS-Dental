@@ -154,9 +154,17 @@ nav.top a.btn { color: #FFFFFF; }
 .hero-visual { position: relative; }
 .window { margin: 0; border-radius: 12px; overflow: hidden; background: #FFFFFF; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.25); }
 .window .bar { display: flex; gap: 6px; padding: 9px 12px; background: #E9EDF5; }
+.window .bar { align-items: center; }
+.window .bar span { margin-left: 6px; color: #3A455C; font-size: 13px; font-weight: 600; line-height: 1; }
+.hero-visual { align-self: start; }
+.hero-visual .window { width: 88%; }
+.hero-visual .window.web { margin: -44px 0 0 12%; position: relative; }
+.hero-visual .window a { color: inherit; text-decoration: none; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.hero p.lead a { color: #FFFFFF; }
 .window .bar i { width: 10px; height: 10px; border-radius: 50%; background: #C5CCDA; }
 .window img { display: block; width: 100%; height: auto; }
-.hero-visual .float { position: absolute; left: -40px; bottom: -56px; width: 36%; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.35); background: #FFFFFF; }
+.hero-visual .float { position: absolute; left: 0; bottom: -40px; width: 19%; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-lg); border: 1px solid rgba(255, 255, 255, 0.35); background: #FFFFFF; }
 .hero-visual .float img { display: block; width: 100%; height: auto; }
 
 /* Value strip */
@@ -382,24 +390,28 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   <div class="hero">
     <div class="wrap">
       <div class="hero-text">
-        <a class="pill" href="#whats-new"><b>New</b> Version 1.1 is out: January 2, 2027</a>
+        <div class="pills"><a class="pill" href="#whats-new"><b>New</b> Version 1.1 is out: January 2, 2027</a>
+        <a class="pill" href="web-app.html"><b>Beta</b> The web app: try it now</a></div>
         <h1>Dental practice management that is <span>free, open and yours</span></h1>
-        <p class="lead">Open PMS - Dental runs a dental practice on Windows: scheduling, charting, billing, insurance, imaging and reports. Grown from Open Dental's source code, rebuilt on 64-bit .NET 10, developed in the open, and it never phones home.</p>
+        <p class="lead">Open PMS - Dental runs a dental practice on Windows, <a href="web-app.html">and now in a browser too</a>: scheduling, charting, billing, insurance, imaging and reports. Grown from Open Dental's source code, rebuilt on 64-bit .NET 10, developed in the open, and it never phones home.</p>
         <div class="actions">
           <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1"><svg class="icon"><use href="#i-download"/></svg>Download 1.1</a>
+          <a class="btn ghost" href="web-app.html">See the web app</a>
           <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental"><svg class="icon"><use href="#i-github"/></svg>View the source</a>
         </div>
         <p class="lead" style="margin:20px 0 28px"><strong>For new practices today,</strong> with a Linux server of their own and a Windows domain. Open Dental's database fits too, but the tool that moves one over isn't finished yet.</p>
         <ul class="chips">
           <li>GNU AGPL v3 or later</li>
           <li>Windows 11, 64-bit</li>
+          <li>Chrome or Edge, in beta</li>
           <li>.NET 10, self-contained</li>
           <li>Your own Linux server</li>
         </ul>
       </div>
       <div class="hero-visual">
-        <figure class="window"><div class="bar"><i></i><i></i><i></i></div><img src="screenshots/appointments.png" width="1440" height="865" alt="The Appointments module: a day of appointments in three operatories, with the module bar on the left and the main toolbar on top"></figure>
-        <div class="float"><img src="screenshots/incoming-call.png" width="436" height="233" alt="The softphone's incoming-call notice naming the caller, with Open chart, Open contact, Answer and Decline"></div>
+        <figure class="window"><div class="bar"><i></i><i></i><i></i><span>The Windows program</span></div><img src="screenshots/appointments.png" width="1440" height="865" alt="The Appointments module: a day of appointments in three operatories, with the module bar on the left and the main toolbar on top"></figure>
+        <figure class="window web"><a href="web-app.html"><div class="bar"><i></i><i></i><i></i><span>The web app, in beta</span></div><img src="screenshots/web-schedule.png" width="2560" height="1600" alt="The web app's schedule of one day: six operatories with their visits, the waiting room, the pinboard, and the day in figures"></a></figure>
+        <div class="float"><a href="web-app.html"><img src="screenshots/web-overview-phone.png" width="780" height="1688" alt="The web app's page of an invented patient on a phone"></a></div>
       </div>
     </div>
   </div>
