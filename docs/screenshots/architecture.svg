@@ -91,7 +91,8 @@
 <text class="l" x="395" y="120" text-anchor="middle">TLS 1.3, with a</text>
 <text class="l" x="395" y="137" text-anchor="middle">certificate on both sides</text>
 <text class="l" x="395" y="172" text-anchor="middle">reads and saves</text>
-<text class="l" x="395" y="189" text-anchor="middle">everything</text>
+<text class="l" x="395" y="189" text-anchor="middle">everything,</text>
+<text class="l" x="395" y="206" text-anchor="middle">images too</text>
 <path class="link" d="M171 236 V334" marker-end="url(#arch-a)"/>
 <text class="l" x="180" y="262" text-anchor="start">Windows sign-in:</text>
 <text class="l" x="180" y="279" text-anchor="start">the password goes no further</text>
