@@ -111,9 +111,16 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>A request with every member, null ones as null: a whole save says each column, and null is no key or no date. The string columns are
-		///never null here.</summary>
+		///never null here. What the request says of how something was as it was read (ETags, NoteOld) is left out when nobody set it: an earlier server refuses a member that it does not know.</summary>
 		public static JsonObject ToBody(object request) {
-			return request as JsonObject??JsonSerializer.SerializeToNode(request,request.GetType(),_jsonSerializerOptionsNulls)!.AsObject();
+			if(request is JsonObject jsonObjectRequest) {
+				return jsonObjectRequest;
+			}
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(request,request.GetType(),_jsonSerializerOptionsNulls)!.AsObject();
+			foreach(string name in jsonObject.Where(x => x.Value==null && (x.Key=="ETags" || x.Key.EndsWith("Old",StringComparison.Ordinal))).Select(x => x.Key).ToList()) {
+				jsonObject.Remove(name);
+			}
+			return jsonObject;
 		}
 
 		///<summary>What a request says, for comparing two.</summary>

@@ -2,7 +2,7 @@
 // UseShellExecute is true by default on .NET Framework and false on .NET, and only the shell opens documents and URLs and asks for consent to a
 // program that needs elevation; so no code calls Process.Start(string...) outside CodeBase.ODFileUtils (ShellOpen and ProcessStart set it), and
 // every new Process()/new ProcessStartInfo( block sets UseShellExecute explicitly. A source scan of the C# projects of the solution filter
-// (shipped, plus RdlDesign, DocumentationBuilder and CentralManager), except the tests, the tools, the third-party sources, UnitTests,
+// (shipped, plus RdlDesign and DocumentationBuilder), except the tests, the tools, the third-party sources, UnitTests,
 // UnitTestsCore and xCrudGenerator, whose starts redirect output or never ship. It needs no build, database or network, and starts nothing.
 // S3a-2f tightened it: Diagnostics.Process.Start( and Process.Start as a method group are starts; a using that hides Process is refused;
 // target-typed new() of a Process or ProcessStartInfo is a construction; UseShellExecute counts only on the constructed object's own name or
@@ -57,7 +57,7 @@ namespace NoHqTests {
 			List<string> listFolders=GetScannedProjectFolders(pathRoot);
 			List<string> listNames=listFolders.Select(x => Path.GetFileName(x)).ToList();
 			foreach(string name in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CodeBase","RdlDesign","RdlViewer","DocumentationBuilder",
-				"CentralManager","UpdateFileCopier" })
+				"UpdateFileCopier" })
 			{
 				Assert.IsTrue(listNames.Contains(name),"The scan must include "+name+".");
 			}
@@ -1040,7 +1040,7 @@ namespace NoHqTests {
 		}
 
 		///<summary>The folders of the C# projects in the solution filter that ship or build shipped files, RdlDesign, DocumentationBuilder and
-		///CentralManager among them: not tests\, tools\, third-party\, the legacy UnitTests and UnitTestsCore, xCrudGenerator, or this project.</summary>
+		///among them: not tests\, tools\, third-party\, the legacy UnitTests and UnitTestsCore, xCrudGenerator, or this project.</summary>
 		private static List<string> GetScannedProjectFolders(string pathRoot) {
 			string pathSlnf=Directory.GetFiles(pathRoot,"*.slnf").Single();
 			List<string> listFolders=new List<string>();

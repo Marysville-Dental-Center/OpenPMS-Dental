@@ -53,8 +53,6 @@ namespace OpenPmsDentalBusiness{
 					return GetSheetFromResource(Properties.Resources.ReferralLetter);
 				case SheetInternalType.PatientRegistration:
 					return GetSheetFromResource(Properties.Resources.PatientRegistration);
-				case SheetInternalType.PatientTransferCEMT:
-					return GetSheetFromResource(Properties.Resources.PatientTransferCEMT);
 				case SheetInternalType.RoutingSlip:
 					return GetSheetFromResource(Properties.Resources.RoutingSlip);
 				case SheetInternalType.FinancialAgreement:

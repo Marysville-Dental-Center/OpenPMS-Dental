@@ -71,6 +71,47 @@ namespace SheetTests {
 			CollectionAssert.AreEquivalent(new[] { "Example allergy","(an allergy without a name in the list)" },text.Split(new[] { ", " },StringSplitOptions.None),text);
 		}
 
+		///<summary>What the patient wrote: a typed problem of an eForm, a box of a sheet and a text of a sheet. An exam sheet is the staff's, and what stands on a form that waits for the patient nobody has written yet.</summary>
+		private static void AddForms(long patNum) {
+			foreach((EnumEFormStatus eFormStatus,string typed) in new[] { (EnumEFormStatus.Filled,"Something, sleepy KNEE"),(EnumEFormStatus.ShowInEClipboard,"Internal remark") }) {
+				EForm eForm=new EForm { PatNum=patNum,Status=eFormStatus,Description="Synthetic",DateTimeShown=DateTime.Now,DateTEdited=DateTime.Now };
+				eForm.EFormNum=EForms.Insert(eForm);
+				EFormFields.Insert(new EFormField { EFormNum=eForm.EFormNum,PatNum=patNum,FieldType=EnumEFormFieldType.TextField,DbLink="problemsOther",ValueLabel="",ValueString=typed });
+			}
+			foreach((SheetTypeEnum sheetType,string box,string text) in new[] { (SheetTypeEnum.MedicalHistory,"Stiff elbow","Sore toe"),(SheetTypeEnum.ExamSheet,"Numb chin","Internal remark") }) {
+				long sheetNum=Sheets.Insert(new Sheet { PatNum=patNum,DateTimeSheet=DateTime.Now,SheetType=sheetType,Description="Synthetic",FontName="Arial",FontSize=9,Width=850,Height=1100,InternalNote="" });
+				foreach((SheetFieldType fieldType,string name,string value,string answer) in new[] { (SheetFieldType.CheckBox,"problem:"+box,"X","Y"),(SheetFieldType.CheckBox,"problem:Numb chin","X","N"),(SheetFieldType.InputField,"misc",text,"") }) {
+					SheetFields.Insert(new SheetField { SheetNum=sheetNum,FieldType=fieldType,FieldName=name,FieldValue=value,ReportableName="",FontName="Arial",FontSize=9,RadioButtonGroup="",RadioButtonValue=answer,
+						UiLabelMobile="",UiLabelMobileRadioButton="" });
+				}
+			}
+		}
+
+		///<summary>A letter, lab slip or consent said "Other" and not which. What staff wrote at an allergy or problem of its own name, or itself at a problem under "Other", stays in the chart.</summary>
+		[TestMethod]
+		public void PatientLetter_AnOther_HasThePatientsWords_AndNoNoteOfTheStaff() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			AllergyDef allergyDefOther=AllergyDefs.GetForName("Other")??AllergyDefT.CreateAllergyDef("Other");
+			AllergyDef allergyDef=AllergyDefT.CreateAllergyDef("Example pollen");
+			foreach((long allergyDefNum,string reaction,bool isActive) in new[] { (allergyDefOther.AllergyDefNum,"Walked\r\n kiwi ",true),(allergyDefOther.AllergyDefNum," ",true),
+				(allergyDefOther.AllergyDefNum,"Stopped wool",false),(allergyDef.AllergyDefNum,"Internal remark",true) })
+			{
+				Allergies.Insert(new Allergy { PatNum=patient.PatNum,AllergyDefNum=allergyDefNum,Reaction=reaction,StatusIsActive=isActive });
+			}
+			CollectionAssert.AreEquivalent(new[] { "Other (Walked kiwi)","Other","Example pollen" },FillLetter(patient,"[activeAllergies]").Split(new[] { ", " },StringSplitOptions.None));
+			foreach((string name,string note) in new[] { ("Other","Internal remark"),("Other","Sleepy knee"),("Other","stiff elbow "),("Other","Sore toe"),("Other","Numb chin"),("Example gout","Sleepy knee") }) {
+				DiseaseDef diseaseDef=DiseaseDefs.GetForName(name);
+				if(diseaseDef==null) {
+					diseaseDef=new DiseaseDef { DiseaseName=name,ICD9Code="",Icd10Code="",SnomedCode="" };
+					DiseaseDefs.Insert(diseaseDef);
+					DiseaseDefs.RefreshCache();
+				}
+				Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote=note,ProbStatus=ProblemStatus.Active });
+			}
+			AddForms(patient.PatNum);
+			CollectionAssert.AreEquivalent(new[] { "Other","Other (Sleepy knee)","Other (stiff elbow)","Other (Sore toe)","Other","Example gout" },FillLetter(patient,"[activeProblems]").Split(new[] { ", " },StringSplitOptions.None));
+		}
+
 		///<summary>A value that is the name of a field stays as it is: only the fields of the letter itself are filled in.</summary>
 		[TestMethod]
 		public void PatientLetter_ANameThatIsTheNameOfAField_StaysAsItIs() {

@@ -26,6 +26,8 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent()
 		{
+			this.labelAllergies = new System.Windows.Forms.Label();
+			this.textAllergies = new System.Windows.Forms.TextBox();
 			this.butSave = new OpenPmsDental.UI.Button();
 			this.textSig = new System.Windows.Forms.TextBox();
 			this.textDisp = new System.Windows.Forms.TextBox();
@@ -464,10 +466,34 @@ namespace OpenPmsDental {
 			this.comboClinic.TabIndex = 25;
 			this.comboClinic.SelectionChangeCommitted += new System.EventHandler(this.comboClinic_SelectionChangeCommitted);
 			// 
+			// labelAllergies
+			// 
+			this.labelAllergies.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left));
+			this.labelAllergies.Location = new System.Drawing.Point(402, 8);
+			this.labelAllergies.Name = "labelAllergies";
+			this.labelAllergies.Size = new System.Drawing.Size(227, 23);
+			this.labelAllergies.TabIndex = 290;
+			this.labelAllergies.Text = "Allergies";
+			this.labelAllergies.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// textAllergies
+			// 
+			this.textAllergies.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right));
+			this.textAllergies.Location = new System.Drawing.Point(402, 35);
+			this.textAllergies.Multiline = true;
+			this.textAllergies.Name = "textAllergies";
+			this.textAllergies.ReadOnly = true;
+			this.textAllergies.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textAllergies.Size = new System.Drawing.Size(227, 125);
+			this.textAllergies.TabIndex = 291;
+			this.textAllergies.TabStop = false;
+			// 
 			// FormRxEdit
 			// 
 			this.AcceptButton = this.butSave;
 			this.ClientSize = new System.Drawing.Size(637, 699);
+			this.Controls.Add(this.labelAllergies);
+			this.Controls.Add(this.textAllergies);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.comboClinic);
 			this.Controls.Add(this.butPrintPatInstructions);
@@ -522,6 +548,8 @@ namespace OpenPmsDental {
 		}
 		#endregion
 		private OpenPmsDental.UI.Button butSave;
+		private System.Windows.Forms.Label labelAllergies;
+		private System.Windows.Forms.TextBox textAllergies;
 		private System.Windows.Forms.TextBox textSig;
 		private System.Windows.Forms.TextBox textDisp;
 		private System.Windows.Forms.TextBox textRefills;

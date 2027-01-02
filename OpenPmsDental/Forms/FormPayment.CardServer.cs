@@ -68,6 +68,7 @@ namespace OpenPmsDental {
 			double amountApproved=(double)Math.Abs(cardTransaction.AmountApproved??cardTransaction.Amount??(decimal)amt);
 			if(prepaidAmount!=0) {//an insurer's card
 				_payment.IsCcCompleted=true;
+				ApprovalOfInsurer=new CardApproval(CreditCardSource.EdgeExpressCNP,name,(decimal)amountApproved,cardTransaction.TransactionID,0,0,false,transactionId,true,true);
 				RecordInsurersCard(payNote);
 				return true;
 			}

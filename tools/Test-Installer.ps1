@@ -571,7 +571,7 @@ try {
 	$logD=Read-Log (Join-Path $OutDir 'd-install.log')
 	Check ($logD -match 'Installation process succeeded') 'the setup log says the installation succeeded'
 	#Inno Setup's AddQuotes quotes a value only when it has a space.
-	$toolLine="Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /silent /test"
+	$toolLine="Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /keepold /silent /test"
 	Check ($logD.Contains($toolLine)) "setup ran the tool silently with the page's values ($toolLine)"
 	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit=(5 The OpenPMS API's server is checked against the office CA|2 No client certificate)") 'the tool''s result line: exit 5, the office CA is missing (or, where Group Policy gives it, exit 2, the client certificate)'
 	Check ($logD -match "$([regex]::Escape($DbSettingsExe)) exit code [52]") 'the setup log has the tool''s exit code'

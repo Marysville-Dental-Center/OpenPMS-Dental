@@ -58,7 +58,7 @@ Changing the IV derivation wouldn't break decryption, but every unchanged secret
 Secrets live in two kinds of places, and both have to decrypt:
 
 1. **The database**: program properties (bridge passwords, SFTP passwords, QuickBooks Online tokens, PDMP credentials), clearinghouse passwords, and preferences such as `ReportingServerMySqlPassHash`, `ReadOnlyServerMySqlPassHash`, `ArchivePassHash` and the eBill password. Every workstation, the middle tier server and the services must be able to decrypt them.
-2. **Local files and command lines**: `MySQLPassHash` in `FreeDentalConfig.xml`, the service configs (`OpenDentalServiceConfig.xml`, `OpenDentalWebConfig.xml`, the eConnector config), the CEMT connection store, and the obfuscated passwords that CEMT and the updater pass to `OpenPmsDental.exe` on the command line. These have to decrypt **before any database connection exists**.
+2. **Local files and command lines**: `MySQLPassHash` in `FreeDentalConfig.xml`, the service configs (`OpenDentalServiceConfig.xml`, `OpenDentalWebConfig.xml`, the eConnector config), and the obfuscated passwords that the updater passes to `OpenPmsDental.exe` on the command line. These have to decrypt **before any database connection exists**.
 
 We considered and rejected these options:
 

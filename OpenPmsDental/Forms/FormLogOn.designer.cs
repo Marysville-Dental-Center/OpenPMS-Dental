@@ -40,7 +40,6 @@ namespace OpenPmsDental {
 			this.label2 = new System.Windows.Forms.Label();
 			this.textPassword = new System.Windows.Forms.TextBox();
 			this.textUser = new System.Windows.Forms.TextBox();
-			this.checkShowCEMTUsers = new OpenPmsDental.UI.CheckBox();
 			this.labelFilterName = new System.Windows.Forms.Label();
 			this.textFilterName = new System.Windows.Forms.TextBox();
 			this.labelSwipeBadge = new System.Windows.Forms.Label();
@@ -101,16 +100,6 @@ namespace OpenPmsDental {
 			this.textUser.Size = new System.Drawing.Size(141, 20);
 			this.textUser.TabIndex = 8;
 			this.textUser.Visible = false;
-			// 
-			// checkShowCEMTUsers
-			// 
-			this.checkShowCEMTUsers.Location = new System.Drawing.Point(321, 82);
-			this.checkShowCEMTUsers.Name = "checkShowCEMTUsers";
-			this.checkShowCEMTUsers.Size = new System.Drawing.Size(119, 20);
-			this.checkShowCEMTUsers.TabIndex = 9;
-			this.checkShowCEMTUsers.Text = "Show CEMT users";
-			this.checkShowCEMTUsers.Visible = false;
-			this.checkShowCEMTUsers.CheckedChanged += new System.EventHandler(this.checkShowCEMTUsers_CheckedChanged);
 			// 
 			// labelFilterName
 			// 
@@ -177,7 +166,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.labelSwipeBadge);
 			this.Controls.Add(this.textFilterName);
 			this.Controls.Add(this.labelFilterName);
-			this.Controls.Add(this.checkShowCEMTUsers);
 			this.Controls.Add(this.textUser);
 			this.Controls.Add(this.textPassword);
 			this.Controls.Add(this.butOK);
@@ -201,7 +189,6 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label label2;
 		private System.Windows.Forms.TextBox textPassword;
 		private System.Windows.Forms.TextBox textUser;
-		private OpenPmsDental.UI.CheckBox checkShowCEMTUsers;
 		private System.Windows.Forms.Label labelFilterName;
 		private System.Windows.Forms.TextBox textFilterName;
 		private System.Windows.Forms.Label labelSwipeBadge;

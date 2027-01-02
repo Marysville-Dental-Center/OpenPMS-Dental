@@ -138,7 +138,7 @@ namespace OpenPmsApi.Tests {
 			argumentException=Assert.ThrowsExactly<ArgumentException>(() => client.ApiSession.Send<FrontdeskDevice>(apiCallBoth));
 			StringAssert.Contains(argumentException.Message,"both set and cleared");
 			Assert.AreEqual(0,fakeApiServer.GetRequests().Count(x => x.PathAndQuery.StartsWith("/api/v1/frontdesk/",StringComparison.Ordinal)),"Refused unsent.");
-			CollectionAssert.AreEqual(new[] { "ClinicNum" },ApiNullableFields.Get(typeof(UpdateFrontdeskDeviceRequest)).ToList());
+			CollectionAssert.AreEqual(new[] { "ClinicNum","PushAddress" },ApiNullableFields.Get(typeof(UpdateFrontdeskDeviceRequest)).ToList());
 		}
 
 		[TestMethod]

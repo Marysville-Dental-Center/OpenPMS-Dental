@@ -87,7 +87,7 @@ imports each report straight away, so nothing is left on disk:
 
 The automatic report retrieval (`ClaimReportReceiveInterval`, on the computer named in `ClaimReportComputerName`) uses the same branch, so
 nothing else changes. `Clearinghouses.RetrieveAndImport` then skips the folder import for this connection when no report folder is set (the
-setup window clears it), since the reports were imported as they came. The API's `clearinghouse.report.available` event could replace that timer later; not in this package.
+setup window clears it), since the reports were imported as they came. Since the API imports the reports of its clearinghouse itself, the timer fetches none of them; it runs for legacy Open Dental claims.
 
 ## 5. Eligibility
 

@@ -5,14 +5,10 @@ namespace UnitTestsCore {
 	public class UserGroupT {
 
 		///<summary>Inserts the new user group, refreshes the group cache and then returns UserGroupNum</summary>
-		public static long CreateUserGroup(string description,bool isCEMT=false) {
+		public static long CreateUserGroup(string description) {
 			UserGroup newGroup=new UserGroup();
 			newGroup.Description=description;
 			newGroup.UserGroupNum=UserGroups.Insert(newGroup);
-			if(isCEMT) {
-				newGroup.UserGroupNumCEMT=newGroup.UserGroupNum;
-			}
-			UserGroups.Update(newGroup);
 			UserGroups.RefreshCache();
 			return newGroup.UserGroupNum;
 		}

@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		#region What is hidden, and needed all the same
 		///<summary>Whether the API hides anything of a patient from this user.</summary>
-		private static bool IsSomethingHidden() {
+		internal static bool IsSomethingHidden() {
 			return !Security.IsAuthorized(EnumPermType.PatientDOBView,true) || !Security.IsAuthorized(EnumPermType.PatientSSNView,true);
 		}
 
@@ -137,11 +137,21 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The patient whole, for what is being printed. The pages of one print ask once (ApiClickMemory): each question is a line in the Audit Trail.</summary>
 		private static DbPatient? GetForPaper(long patNum) {
+			return GetWhole(patNum,isForPrint:true);
+		}
+
+		///<summary>The patient with the birth date, for a message to Canada's claim networks (docs/specs/canada-claims-program.md): patient itself when it was told. The API answers it only for a claim that waits to be
+		///sent there, or for a message that it has begun, so it is asked after the begin; and it enters that in the Audit Trail. Throws ApiException.</summary>
+		public static DbPatient GetForCanadianClaim(DbPatient patient) {
+			return patient.IsBirthdateTold ? patient : GetWhole(patient.PatNum,isForPrint:false)??patient;
+		}
+
+		private static DbPatient? GetWhole(long patNum,bool isForPrint) {
 			string operationId=ApiOperations.GetPatient.OperationId;
 			JsonObject jsonObject;
 			try {
 				jsonObject=ApiClickMemory.Send(SetupListCalls.GetSession(),new ApiCall(ApiOperations.GetPatient) { PathValues=SetupListCalls.Path(nameof(DbPatient.PatNum),patNum),
-					Query=new[] { new KeyValuePair<string,string>("ForPrint","true") } });
+					Query=new[] { new KeyValuePair<string,string>(isForPrint ? "ForPrint" : "ForClaim","true") } });
 			}
 			catch(ApiException ex) when(ex.Status==404 && ex.Code=="not_found") {
 				return null;
@@ -150,8 +160,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(patient.PatNum!=patNum) {
 				throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(DbPatient.PatNum));
 			}
-			if(!patient.IsBirthdateTold || patient.IsSsnMasked) {//a print has them whole
-				throw ApiRowValues.MakeInvalidAnswer(operationId,patient.IsSsnMasked ? nameof(DbPatient.SSN) : nameof(DbPatient.Birthdate));
+			if(!patient.IsBirthdateTold || isForPrint && patient.IsSsnMasked) {//a print has them whole; the Social Security number is in no message of Canada's
+				throw ApiRowValues.MakeInvalidAnswer(operationId,isForPrint && patient.IsSsnMasked ? nameof(DbPatient.SSN) : nameof(DbPatient.Birthdate));
 			}
 			return patient;
 		}

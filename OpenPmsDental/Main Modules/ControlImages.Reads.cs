@@ -11,6 +11,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDental.ImageShares;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -91,7 +92,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			ApiScreen<ImagesModuleQuestion,ImagesModuleData> apiScreen=GetImagesScreen();
-			ImagesModuleQuestion imagesModuleQuestion=new ImagesModuleQuestion(patNum);
+			ImagesModuleQuestion imagesModuleQuestion=new ImagesModuleQuestion(patNum,isWithShares:ImageShareCalls.IsServed());
 			bool isOpening=!imagesModuleQuestion.Equals(apiScreen.Question) || apiScreen.IsOfAnotherSignIn;
 			if(isOpening) {
 				ForgetPatient();//nothing works on the patient before any more, though the list stays for a moment
@@ -174,6 +175,7 @@ namespace OpenPmsDental {
 			_screenLoadNotice?.Tell(ScreenLoadState.Shown);
 			ForgetPatient();
 			RefreshModuleScreen();
+			DrawShares();
 		}
 
 		///<summary>An answer. It must not save or wait.</summary>
@@ -193,11 +195,13 @@ namespace OpenPmsDental {
 				_patFolder="";
 				if(isFirst) {
 					RefreshModuleScreen();
+					DrawShares();
 					return;
 				}
 				List<ControlImageDisplay> listDisplaysGone=GetDisplays().FindAll(x => x.PatientCur?.PatNum==_patient.PatNum && !x.DidLaunchFromChartModule && x.ViewShown!=null
 					&& imageSelector.GetRow(x.GetSelectedType(),x.GetSelectedPriKey())!=null);
 				FillImageSelector(keepSelection:true);
+				DrawShares();
 				foreach(ControlImageDisplay controlImageDisplay in listDisplaysGone.Where(x => imageSelector.GetRow(x.GetSelectedType(),x.GetSelectedPriKey())==null)) {
 					controlImageDisplay.SayGone(Lan.g(this,"This image is not in the patient's list any more: it was deleted, moved or put into a mount on another computer."));
 				}
@@ -314,7 +318,10 @@ namespace OpenPmsDental {
 
 		private void DrawList(DataTable table,bool keepSelection) {
 			List<Def> listDefsImageCats=Defs.GetDefsForCategory(DefCat.ImageCats,true);
-			string list=string.Join("\n",listDefsImageCats.Select(x => x.DefNum+"\t"+x.ItemName+"\t"+x.ItemValue))+"\n\n"+string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join("\t",x.ItemArray)));
+			ImageSharesShown? imageSharesShown=GetSharesShown();
+			imageSelector.FuncGetMark=(nodeType,priKey) => imageSharesShown?.GetMark(nodeType==EnumImageNodeType.Mount ? 0 : priKey,nodeType==EnumImageNodeType.Mount ? priKey : 0)??"";
+			string marks=imageSharesShown==null ? "" : string.Join(",",imageSharesShown.Data.Shares.Where(x => !x.IsEnded).Select(x => x.DocNum+" "+x.MountNum+" "+(x.Looks>0)));
+			string list=marks+"\n\n"+string.Join("\n",listDefsImageCats.Select(x => x.DefNum+"\t"+x.ItemName+"\t"+x.ItemValue))+"\n\n"+string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join("\t",x.ItemArray)));
 			if(_isImagesDrawing && list==_listShown) {
 				return;//what changed is not in the list: it stays as it is, with its pictures
 			}

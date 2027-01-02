@@ -269,7 +269,10 @@ namespace OpenPmsDental {
 		}
 
 		private static DocumentUseResult Print(Sheet sheet) {
-			SheetPrinting.Print(sheet);
+			if(!SheetTextCutL.MayGoOn(sheet,isPaper:true,isPdf:false)) {
+				return DocumentUseResult.NotUsed();
+			}
+			SheetPrinting.Print(sheet,isTextCutKnown:true);
 			return DocumentUseResult.Used("Sent to the printer, unless you cancelled it there.");
 		}
 
@@ -293,7 +296,7 @@ namespace OpenPmsDental {
 
 		///<summary>As a PDF in the category the user picks.</summary>
 		private static DocumentUseResult SaveToImages(Sheet sheet,long patNum,string description,Form? formOwner) {
-			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
+			if(!Security.IsAuthorized(EnumPermType.ImageCreate) || !SheetTextCutL.MayGoOn(sheet,isPaper:false,isPdf:true)) {
 				return DocumentUseResult.NotUsed();
 			}
 			using FormDefinitionPicker formDefinitionPicker=new FormDefinitionPicker(DefCat.ImageCats);

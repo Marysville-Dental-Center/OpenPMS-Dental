@@ -130,8 +130,8 @@ namespace BSERVERTests {
 			Assert.AreSame(list,filter.Filter("s",list,dateT0,dateT0,0),"With no look-back the list is returned as is.");
 		}
 
-		///<summary>One caller of Signalods.RefreshTimed against a simulated signalod table, checked the way FormOpenDental.GetAndProcessSignals
-		///checks the regular signals: the next check's time is the newest SigDateTime among the signals returned (after the look-back filter), and it
+		///<summary>One caller of Signalods.RefreshTimed against a simulated signalod table, checked as a program
+		///that asks every few seconds does: the next check's time is the newest SigDateTime among the signals returned (after the look-back filter), and it
 		///stays the same when none came back. A late signal therefore moves that time back.</summary>
 		private class SimulatedCaller {
 			private readonly SignalLookbackFilter _filter;

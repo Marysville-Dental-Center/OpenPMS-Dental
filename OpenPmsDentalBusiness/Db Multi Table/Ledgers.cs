@@ -520,7 +520,7 @@ namespace OpenPmsDentalBusiness{
 				+"WHERE ps.SplitAmt != 0 ";
 			if(doExcludeIncomeTransfers) {
 				command+="AND ("
-						+"payment.PayType>0 "//not income transfer
+						+"payment.PayType>0 OR ROUND(payment.PayAmt,2)!=0 "//not income transfer: one without a type that has an amount is money
 						+"OR ps.PayNum IN ( "
 							+"SELECT payment.PayNum "
 							+"FROM payment "

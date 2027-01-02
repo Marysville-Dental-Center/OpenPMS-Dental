@@ -36,4 +36,8 @@
     <!-- MA-ROUTE-LEDGER: the fake OpenPMS API, for the payment window with the ledger saved through it (CardRoutedTests). -->
     <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- One amount for a group of charges: the cases that the web program is held to as well. -->
+    <Content Include="Data\group-amount.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

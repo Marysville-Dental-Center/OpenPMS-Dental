@@ -236,7 +236,7 @@ namespace DbConnectionSecurityTests {
 
 		///<summary>The developer tools outside tests and tools that connect to the local test server through DevDbTls (docs/port-notes/DB-TLS.md
 		///section 3): never released, and not product projects (TheDevToolsThatCallDevDbTls_AreNotProductProjects). The side programs that are
-		///product projects (CentralManager, DatabaseIntegrityCheck) keep their connections as they are and never call DevDbTls.</summary>
+		///product projects (DatabaseIntegrityCheck) keep their connections as they are and never call DevDbTls.</summary>
 		private static readonly string[] _arrayDevToolFolders={ "DocumentationBuilder","xCrudGenerator" };
 
 		[TestMethod]
@@ -273,7 +273,7 @@ namespace DbConnectionSecurityTests {
 				Assert.AreEqual(1,arrayProjects.Length,folder);
 				Assert.IsFalse(File.ReadAllText(arrayProjects[0]).Contains("SharedAssemblyInfo.cs"),folder+" is not a product project.");
 			}
-			foreach(string folder in new[] { "CentralManager","DatabaseIntegrityCheck" }) {
+			foreach(string folder in new[] { "DatabaseIntegrityCheck" }) {
 				string[] arrayProjects=Directory.GetFiles(Path.Combine(root,folder),"*.csproj");
 				Assert.AreEqual(1,arrayProjects.Length,folder);
 				Assert.IsTrue(File.ReadAllText(arrayProjects[0]).Contains("SharedAssemblyInfo.cs"),
@@ -405,9 +405,6 @@ namespace DbConnectionSecurityTests {
 			new[] { @"tests\DbConnectionSecurityTests\PreferenceServerDatabaseTests.cs","NewMySqlConnection","connectionString" },
 			//The grants run's own helper: GetConnectionString passes DevDbTls.GetSslCa(SERVER) to BuildSimpleConnectionString.
 			new[] { @"tests\DbGrantsTests\GrantServer.cs","NewMySqlConnection","GetConnectionString(database,user,password)" },
-			//The Central Manager's own push into a second scratch database: the tool connects by itself (CentralConnectionHelper.SetCentralConnection, SetDbT without a CA), and
-			//the test runs the tool's code as it is.
-			new[] { @"tests\ODOPTSTests\CentralPushTests.cs","CentralConnection","ServerName=ScratchDb.Server" },
 			//xCrudGenerator's ConnectToDatabaseM: Open Dental's own server over the network, named in upstream code; the rule refuses it without
 			//this computer's office CA.
 			new[] { @"xCrudGenerator\CrudGenHelper.cs","SetDb","dbName,\"root\",\"\",\"\",\"\",DatabaseType.MySql" },

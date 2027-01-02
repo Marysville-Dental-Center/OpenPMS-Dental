@@ -44,7 +44,7 @@ The second and third run in the repository's folder. More: [building](docs/devel
 
 - [Set up a new practice](docs/how-to/set-up-a-new-database.md), from the server to the first sign-in, and [installing in an office](docs/admin/installing.md), the reference.
 - [How-to guides](docs/how-to/README.md) for staff and administrators.
-- [Roadmap and where it stands](docs/roadmap.md), and [what comes next](docs/release-notes/next.md).
+- [Roadmap and where it stands](docs/roadmap.md), and [what comes with 1.1](docs/release-notes/v1.1.md).
 - [Privacy statement](docs/privacy.md) and [how to report a security problem](SECURITY.md).
 - [All documents](docs/README.md), by who reads them.
 

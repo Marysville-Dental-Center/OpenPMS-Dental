@@ -20,7 +20,6 @@ UI-9a-6i	OpenPmsDentalBusiness/Misc	*
 UI-9a-6j	OpenPmsDentalGraph/Dashboard	*
 UI-9a-6k	SparksToothChart	*
 UI-9a-6l	OpenPmsDentalBusiness/UI	*
-UI-9a-7a	CentralManager	*
 UI-9a-7b	RdlDesign	*
 UI-9a-7c	ServiceManager	*
 UI-9a-7d	MySQLManager	*
@@ -44,5 +43,4 @@ UI-9b-4b	OpenPmsDental/Forms Reports	FormRpProcOverpaid*,FormRpDPPOvercharged*,F
 UI-9b-4c	OpenPmsDental/ReportingComplex	FormReportComplex*
 UI-9b-4d	OpenPmsDental/ReportingForRdl	FormReportCustom*,FormReportForRdl*
 UI-9b-4e	OpenPmsDental/UI	FormPrintPreview*
-UI-9b-4f	CentralManager	FormCentralSecurity*
 UI-9b-4g	UnitTests/UI Testing	Form4kTests*,FormTestAllControls*

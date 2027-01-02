@@ -379,6 +379,10 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				return;
 			}
+			if(!SheetTextCutL.MayGoOn(sheet,isPaper:false,isPdf:true,medLab:_medLab)) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			//create the file in the temp folder location, then import so it works when storing images in the db
 			string tempPath=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),_medLab.PatNum.ToString()+".pdf");
 			SheetPrinting.CreatePdf(sheet,tempPath,null,_medLab);
@@ -619,6 +623,7 @@ namespace OpenPmsDental {
 			}
 			int failedCount=0;
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfETag(OpenPmsDentalBusiness.Api.ApiOperations.DeleteMedLabReport,_medLabReportData?.ETag).Begin();
 				if(!ClinicalL.TrySave(() => failedCount=LabSaves.DeleteMedLabReport(_medLab.MedLabNum))) {
 					return;
 				}

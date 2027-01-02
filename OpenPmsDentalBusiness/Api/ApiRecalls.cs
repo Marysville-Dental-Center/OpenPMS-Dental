@@ -95,6 +95,15 @@ namespace OpenPmsDentalBusiness.Api {
 			return statusNow==PatientStatus.Patient && statusBefore!=PatientStatus.Patient;
 		}
 
+		///<summary>What staff read before they give many patients another status (Patient Status Setter). "" when no recall changes.</summary>
+		public static string GetNoteBeforeStatus(PatientStatus statusTo,PatientStatus statusBefore) {
+			if(!IsPatientStatusApplied(statusTo,statusBefore)) {
+				return "";
+			}
+			return statusTo==PatientStatus.Patient ? "Their recalls are turned on again, but the due dates that they had before do not come back."
+				: "Their recalls are turned off and lose their due dates, also those typed by hand. The dates do not come back when the patients become Patient again.";
+		}
+
 		public static bool IsDisablingStatus(PatientStatus patientStatus) {
 			switch(patientStatus) {
 				case PatientStatus.Archived:
@@ -371,9 +380,21 @@ namespace OpenPmsDentalBusiness.Api {
 				Body=new ApplyRecallTypeIntervalRequest { IntervalBefore=ToApi<Interval>(intervalBefore) } }).Value!.RecallsChanged;
 		}
 
-		///<summary>deleteRecallTypeRecalls (a type without triggers). Returns how many were deleted.</summary>
-		public static int DeleteRecallsOfType(long recallTypeNum) {
-			return Send<DeleteRecallTypeRecallsResponse>(new ApiCall(ApiOperations.DeleteRecallTypeRecalls) { PathValues=PathType(recallTypeNum) })
+		///<summary>deleteRecallTypeRecalls (a type without triggers). Returns how many were deleted. recallTypeShown: as the window opened it; when somebody has made another type of it since, nothing is deleted, where
+		///the API compares what was read.</summary>
+		public static int DeleteRecallsOfType(long recallTypeNum,DbRecallType? recallTypeShown=null) {
+			string? eTag=null;
+			if(recallTypeShown!=null && Rows.ChangedWhole.IsAsReadCompared()) {
+				ApiResponse<RecallType> apiResponseRead=Send<RecallType>(new ApiCall(ApiOperations.GetRecallType) { PathValues=PathType(recallTypeNum) });
+				DbRecallType recallType=ToDb(apiResponseRead.Value!);
+				if(recallType.Description!=recallTypeShown.Description || recallType.DefaultInterval.ToInt()!=recallTypeShown.DefaultInterval.ToInt() || recallType.TimePattern!=recallTypeShown.TimePattern
+					|| recallType.Procedures!=recallTypeShown.Procedures)
+				{
+					throw Rows.ApiRowAdapter<TableBase>.MakeChangedElsewhere(ApiOperations.DeleteRecallTypeRecalls,"recall type");
+				}
+				eTag=apiResponseRead.ETag;
+			}
+			return Send<DeleteRecallTypeRecallsResponse>(new ApiCall(ApiOperations.DeleteRecallTypeRecalls) { PathValues=PathType(recallTypeNum),IfMatch=eTag })
 				.Value!.RecallsDeleted;
 		}
 		#endregion Recall types and triggers

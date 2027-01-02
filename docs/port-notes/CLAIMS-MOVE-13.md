@@ -22,6 +22,9 @@ payment window):**
   state them; asked).
 - **S6:** Yes to "mark them all as received?" after By Procedure or Pay in Place writes the rows (and their labs) at once,
   `updateClaimProc` with `Context` `MarkAllReceived`, as the program writes them there; OK's own question keeps them for the save.
+- **What a payment doesn't send** can't be changed in the Claim Procedure window opened from it (`FormClaimProc.Payment.cs`, 2027-01-01). The payment's rows have no Percentage and no Patient Copay override, and an ERA's have no status and no
+  payment plan: what was typed there was lost without a word. They are read-only there, and the window says "Change this in Edit Claim, before the payment." A status that the payment can't give, such as Not Received, is refused when it is chosen.
+  `BPAYTests/PaymentRowFieldsTests` changes every field that the window lets a person change and compares what the payment sends; `UiRefreshTests/PaymentRowWindowTests` holds the words at 100% and 150%.
 - **The ERA window's rows** no longer send a row's `Status` or `PayPlanNum`, which `receiveEraClaim` and `splitEraClaim` refuse (400): the
   preview sets the status and the request's `InsPayPlanNum` the plan.
 

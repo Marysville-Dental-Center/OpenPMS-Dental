@@ -37,6 +37,8 @@ using System.Runtime.InteropServices;
 // CRASH-FOLDER: the check of the practice's folder for crash reports, with folders that are not asked.
 [assembly: InternalsVisibleTo("S0FTests")]
 [assembly: InternalsVisibleTo("ODOPTSTests")]
+// The releases of these tests are signed by nobody or by keys of their own, whatever key the computer trusts (SignedReleasesOnly.FuncTrustedKeyOverride).
+[assembly: InternalsVisibleTo("FORKROWSTests")]
 
 // Version information for an assembly consists of the following four values:
 //

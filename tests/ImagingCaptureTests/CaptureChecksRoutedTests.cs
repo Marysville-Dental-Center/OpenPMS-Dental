@@ -68,6 +68,21 @@ namespace ImagingCaptureTests {
 		}
 
 		[TestMethod]
+		public void ATestCapture_SaysNull_ForWhatItDoesNotKnow() {
+			string MakeText(string deviceSettingsHash,int? bitDepthInEffect,int? maxValue) => CaptureChecksRouted.ToBody(CaptureChecksRouted.ToItem(new CaptureVerificationRecord { ImagingDeviceNum=DEVICE,
+				SourceName="Sample Source",DriverIdentity=new TwainDriverIdentity("Sample Sensor",2,5,"build 7"),ImageSettingsHash=new string('d',64),DeviceSettingsHash=deviceSettingsHash,ComputerName="OPERATORY1",
+				DateTimeVerified=new DateTime(2026,3,4,9,30,0),BitsRequested=16,BitDepthInEffect=bitDepthInEffect,BitsDelivered=16,TransferMechanism="Memory",ByteOrderCheck="LooksRight",IsByteOrderConfirmed=true,
+				Polarity="Invert",PixelFlavor="Vanilla",IsPolarityConfirmed=true,MaxValue=maxValue }.ToLogText())!).ToJsonString();
+			string text=MakeText("",null,null);
+			foreach(string name in new[] { "DeviceSettingsHash","BitDepthInEffect","MaxValue" }) {
+				StringAssert.Contains(text,"\""+name+"\":null");
+			}
+			text=MakeText(new string('e',64),16,60000);
+			Assert.IsFalse(text.Contains("null"),text);
+			StringAssert.Contains(text,"\"MaxValue\":60000");
+		}
+
+		[TestMethod]
 		public void TheSharedSettingsOfADevice_SayTheSame() {
 			CaptureChecksDeviceSettingsSaved deviceSettingsSaved=new CaptureChecksDeviceSettingsSaved { ComputerName="OPERATORY1",DeviceSettingsHash=new string('a',64),LogDateTime=_dateTimeOffset,SecurityLogNum=9,
 				PerComputerKeys=new List<string> { "Source.Sensor.UsbDevice" },Values=new List<CaptureSettingValue> { new CaptureSettingValue { SettingKey="Bits",SettingValue="16" } } };

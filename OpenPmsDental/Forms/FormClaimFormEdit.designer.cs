@@ -54,6 +54,7 @@ namespace OpenPmsDental {
 			this.butFont = new OpenPmsDental.UI.Button();
 			this.butPrint = new OpenPmsDental.UI.Button();
 			this.checkPrintImages = new OpenPmsDental.UI.CheckBox();
+			this.checkSample = new OpenPmsDental.UI.CheckBox();
 			this.label3 = new System.Windows.Forms.Label();
 			this.label8 = new System.Windows.Forms.Label();
 			this.textOffsetX = new OpenPmsDental.ValidNum();
@@ -136,7 +137,7 @@ namespace OpenPmsDental {
 			this.listItems.Location = new System.Drawing.Point(8, 266);
 			this.listItems.Name = "listItems";
 			this.listItems.SelectionMode = OpenPmsDental.UI.SelectionMode.MultiExtended;
-			this.listItems.Size = new System.Drawing.Size(119, 237);
+			this.listItems.Size = new System.Drawing.Size(119, 211);
 			this.listItems.TabIndex = 8;
 			this.listItems.DoubleClick += new System.EventHandler(this.listItems_DoubleClick);
 			this.listItems.MouseUp += new System.Windows.Forms.MouseEventHandler(this.listItems_MouseUp);
@@ -300,6 +301,17 @@ namespace OpenPmsDental {
 			this.textOffsetY.Size = new System.Drawing.Size(65, 23);
 			this.textOffsetY.TabIndex = 31;
 			// 
+			// checkSample
+			// 
+			this.checkSample.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.checkSample.Location = new System.Drawing.Point(8, 485);
+			this.checkSample.Name = "checkSample";
+			this.checkSample.Size = new System.Drawing.Size(119, 18);
+			this.checkSample.TabIndex = 33;
+			this.checkSample.Text = "Sample Claim";
+			this.checkSample.Click += new System.EventHandler(this.checkSample_Click);
+			// 
 			// labelInternal
 			// 
 			this.labelInternal.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
@@ -360,6 +372,7 @@ namespace OpenPmsDental {
 			this.panelControls.Controls.Add(this.textDescription);
 			this.panelControls.Controls.Add(this.butAdd);
 			this.panelControls.Controls.Add(this.listItems);
+			this.panelControls.Controls.Add(this.checkSample);
 			this.panelControls.Controls.Add(this.textFormWidth);
 			this.panelControls.Controls.Add(this.textFormHeight);
 			this.panelControls.Controls.Add(this.label1);
@@ -448,6 +461,7 @@ namespace OpenPmsDental {
 		private ValidNum textFormHeight;
 		private ValidNum textFormWidth;
 		private OpenPmsDental.UI.CheckBox checkPrintImages;
+		private OpenPmsDental.UI.CheckBox checkSample;
 		private System.Windows.Forms.Label label3;
 		private System.Windows.Forms.Label label8;
 		private OpenPmsDental.ValidNum textOffsetX;

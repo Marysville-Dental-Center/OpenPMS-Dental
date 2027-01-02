@@ -1,5 +1,5 @@
 // UI-PLAIN (docs/port-notes/UI-PLAIN.md; the owner, 2026-11-22: "Overall make sure you modernize all element types"): the plain windows (a
-// System.Windows.Forms.Form that is not a FormODBase: the plain exes' windows, the Central Manager, the MySQL Manager, the database tools, the
+// System.Windows.Forms.Form that is not a FormODBase: the plain exes' windows, the MySQL Manager, the database tools, the
 // CRUD generator, the HL7 debug window, the service manager, the update file copier, the graph's dashboard dialogs, the CodeBase progress
 // windows and message box) in the look FormODBase gives the program's windows: the window background token (UiTheme.Surface, FormODBase's
 // BackColor) and every shared look FormODBase attaches to its controls (UiInputFrame.AttachTree: the inputs' frame, the radio buttons, the

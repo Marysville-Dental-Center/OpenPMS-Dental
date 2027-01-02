@@ -61,7 +61,7 @@ INSERT INTO grouppermission (GroupPermNum,NewerDate,NewerDays,UserGroupNum,PermT
   WITH RECURSIVE types AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM types WHERE n<@last_type)
   SELECT 6001000+n,'0001-01-01',0,6000004,n,0 FROM types WHERE n<>222 ORDER BY n;
 INSERT INTO forkgrouppermission (ForkGroupPermNum,NewerDate,NewerDays,UserGroupNum,PermType,FKey)
-  WITH types AS (SELECT 10000 AS n UNION ALL VALUES (10001),(10050),(10100),(10150),(10200),(10201),(10202),(10203),(10204),(10205),(10206),(10207))
+  WITH types AS (SELECT 10000 AS n UNION ALL VALUES (10001),(10050),(10100),(10150),(10200),(10201),(10202),(10203),(10204),(10205),(10206),(10207),(10208))
   SELECT 6000000+n,'0001-01-01',0,6000004,n,0 FROM types ORDER BY n;
 /* The front desk: what the regular users of a new database have, and what that group lacks for a day at the desk. The regular users themselves have no module, so
    nothing could be tried as one of them; that group stays as a new database has it. By number (EnumPermType): the modules 1-7; Schedules, blockouts 12 13 272 273; prescriptions

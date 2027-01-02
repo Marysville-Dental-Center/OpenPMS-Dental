@@ -31,7 +31,6 @@ namespace OpenPmsDental{
 			this.checkPasswordForceWeakToStrong = new OpenPmsDental.UI.CheckBox();
 			this.checkPasswordsStrongIncludeSpecial = new OpenPmsDental.UI.CheckBox();
 			this.checkDisableBackupReminder = new OpenPmsDental.UI.CheckBox();
-			this.labelGlobalDateLockDisabled = new System.Windows.Forms.Label();
 			this.checkUserNameManualEntry = new OpenPmsDental.UI.CheckBox();
 			this.textLogOffAfterMinutes = new System.Windows.Forms.TextBox();
 			this.label3 = new System.Windows.Forms.Label();
@@ -130,16 +129,6 @@ namespace OpenPmsDental{
 			this.checkDisableBackupReminder.TabIndex = 267;
 			this.checkDisableBackupReminder.Text = "Disable monthly backup reminder";
 			this.checkDisableBackupReminder.Click += new System.EventHandler(this.checkDisableBackupReminder_Click);
-			// 
-			// labelGlobalDateLockDisabled
-			// 
-			this.labelGlobalDateLockDisabled.Location = new System.Drawing.Point(24, 77);
-			this.labelGlobalDateLockDisabled.Name = "labelGlobalDateLockDisabled";
-			this.labelGlobalDateLockDisabled.Size = new System.Drawing.Size(322, 18);
-			this.labelGlobalDateLockDisabled.TabIndex = 266;
-			this.labelGlobalDateLockDisabled.Text = "(Disabled from Central Management Tool)";
-			this.labelGlobalDateLockDisabled.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.labelGlobalDateLockDisabled.Visible = false;
 			// 
 			// checkUserNameManualEntry
 			// 
@@ -270,7 +259,6 @@ namespace OpenPmsDental{
 			this.groupBox2.Controls.Add(this.butChange);
 			this.groupBox2.Controls.Add(this.label2);
 			this.groupBox2.Controls.Add(this.textDaysLock);
-			this.groupBox2.Controls.Add(this.labelGlobalDateLockDisabled);
 			this.groupBox2.Location = new System.Drawing.Point(8, 491);
 			this.groupBox2.Name = "groupBox2";
 			this.groupBox2.Size = new System.Drawing.Size(354, 103);
@@ -386,7 +374,6 @@ namespace OpenPmsDental{
 		private OpenPmsDental.UI.CheckBox checkPasswordForceWeakToStrong;
 		private OpenPmsDental.UI.CheckBox checkPasswordsStrongIncludeSpecial;
 		private OpenPmsDental.UI.CheckBox checkDisableBackupReminder;
-		private System.Windows.Forms.Label labelGlobalDateLockDisabled;
 		private OpenPmsDental.UI.CheckBox checkUserNameManualEntry;
 		private System.Windows.Forms.TextBox textLogOffAfterMinutes;
 		private System.Windows.Forms.Label label3;

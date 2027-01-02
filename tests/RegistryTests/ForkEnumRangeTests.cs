@@ -126,6 +126,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2, docs/specs/predetermination-decision.md, section 2
 			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);//API-SET, docs/specs/api-practice-settings.md, section 6
 			Assert.AreEqual(10207,(int)EnumPermType.EmailMessageDelete);//docs/specs/openpms-api-permissions.md
+			Assert.AreEqual(10208,(int)EnumPermType.ImageShare);//docs/specs/share-images.md
 			Assert.AreEqual(127,(int)AlertType.MaintenanceDueSoon);
 			Assert.AreEqual(126,(int)AlertType.MaintenanceOverdue);
 			Assert.AreEqual(119,(int)AlertType.InventoryLowStock);
@@ -152,14 +153,14 @@ namespace RegistryTests {
 			Assert.AreEqual(ForkEnums.FEATURE_IMAGING,ForkEnums.GetFeature(EnumPermType.ImageAdjustPresets));
 			foreach(EnumPermType permType in new[] { EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,EnumPermType.AnalyticsDrillDown,
 				EnumPermType.SpeechDictate,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup,
-				EnumPermType.EmailMessageDelete })
+				EnumPermType.EmailMessageDelete,EnumPermType.ImageShare })
 			{
 				Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(permType),permType.ToString());
 			}
 			//CH-API: the clearinghouse connection to the API, from the OpenPMS API's tinyint range.
 			Assert.AreEqual(ForkEnums.FEATURE_OPENPMS_API,ForkEnums.GetFeature(EclaimsCommBridge.OpenPmsApi));
 			Assert.AreEqual(111,(int)EclaimsCommBridge.OpenPmsApi);
-			Assert.AreEqual(27,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
+			Assert.AreEqual(28,GetForkValuesInCode().Count,"A new fork-only value goes into FORK-ENUMS.md and into this test.");
 		}
 
 		[TestMethod]

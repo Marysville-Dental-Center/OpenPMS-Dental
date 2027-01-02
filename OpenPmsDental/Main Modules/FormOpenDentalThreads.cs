@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 					Logger.LogActionIfOverTimeLimit("BeginCanadianItransCarrierThread",LogPath.Threads,() => BeginCanadianItransCarrierThread());
 					Logger.LogActionIfOverTimeLimit("BeginLogOffThread",LogPath.Threads,() => BeginLogOffThread());
 					Logger.LogActionIfOverTimeLimit("BeginUpdateFormTextThread",LogPath.Threads,() => BeginUpdateFormTextThread());
-					Logger.LogActionIfOverTimeLimit("BeginComputerHeartbeatThread",LogPath.Threads,() => BeginComputerHeartbeatThread());
+					Logger.LogActionIfOverTimeLimit("BeginLegacySendRecovery",LogPath.Threads,() => BeginLegacySendRecovery());
 					//OS-ALERTS (docs/specs/od-service-jobs-api.md, section 3): the clock check and the maintenance reminders are the OpenPMS API's alert
 					//checks (ClockCheck, MaintenanceReminders); their threads are gone, with no fallback here.
 					Logger.LogActionIfOverTimeLimit("CheckAlerts",LogPath.Threads,() => CheckAlerts(doRunOnThread: true));
@@ -108,8 +108,6 @@ namespace OpenPmsDental {
 					switch(threadName) {
 						//Do not kill these.
 						case FormODThreadNames.RegKeyIsForTesting:
-						case FormODThreadNames.ODServiceStarter:
-						case FormODThreadNames.ComputerHeartbeat:
 						case FormODThreadNames.RegistrationKeyIsDisabled:
 						case FormODThreadNames.CrashedTableMonitor:
 						case FormODThreadNames.DataConnectionLost:
@@ -250,9 +248,8 @@ namespace OpenPmsDental {
 				if(isTimeOfDayMode && !isFirstRunNow && !Clearinghouses.IsTimeToRetrieveReportsAutomatic()) {
 					return;
 				}
-				//Only run for the selected clinic, if clinics are enabled. API-EVENTS: the OpenPMS API clearinghouse is skipped while the event stream
-				//retrieves its reports (FormOpenDentalEvents); the timer stays its fallback.
-				Clearinghouses.RetrieveReportsAutomatic(false,IsClaimReportSkipped);
+				//Only run for the selected clinic, if clinics are enabled.
+				Clearinghouses.RetrieveReportsAutomatic(false);
 			});
 			odThread.AddExceptionHandler(ex => ex.DoNothing());
 			odThread.GroupName=FormODThreadNames.ClaimReport.GetDescription();
@@ -261,30 +258,11 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		#region ComputerHeartbeatThread
+		#region Legacy claims
 
-		private void BeginComputerHeartbeatThread() {
-			if(_workstationHeartbeat!=null) {
-				System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.RunInBackground));//as with the first heartbeat below
-				return;//READS-L5: sent since the program's start
-			}
-			if(IsThreadAlreadyRunning(FormODThreadNames.ComputerHeartbeat)) {
-				return;
-			}
-			ODThread threadCompHeartbeat=new ODThread(180000,o => {//Every three minutes
-				ODException.SwallowAnyException(() => {
-					Computers.UpdateHeartBeat(ODEnvironment.MachineName,false);
-					if(Security.CurUser!=null) {
-						ActiveInstances.Upsert(Security.CurUser.UserNum,Computers.GetCur().ComputerNum,Process.GetCurrentProcess().Id);
-					}
-				});
-				//LEGACY-SEND: what became of a claim's send that this computer could not tell the OpenPMS API: it stopped, or the API was away
-				ODException.SwallowAnyException(OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.RunInBackground);
-			});
-			threadCompHeartbeat.AddExceptionHandler((e) => e.DoNothing());
-			threadCompHeartbeat.GroupName=FormODThreadNames.ComputerHeartbeat.GetDescription();
-			threadCompHeartbeat.Name=FormODThreadNames.ComputerHeartbeat.GetDescription();
-			threadCompHeartbeat.Start();
+		///<summary>LEGACY-SEND: at sign-in, and with each heartbeat after it (StartWorkstation): what became of a claim's send that this computer could not tell the OpenPMS API, because it stopped or the API was away.</summary>
+		private void BeginLegacySendRecovery() {
+			System.Threading.Tasks.Task.Run(() => ODException.SwallowAnyException(OpenPmsDentalBusiness.Eclaims.LegacySendRecovery.RunInBackground));
 		}
 
 		#endregion
@@ -580,28 +558,7 @@ namespace OpenPmsDental {
 		}
 
 		#endregion
-		#region ODServiceStarterThread
-
-		///<summary>Spawns a thread that attempts to start this program's own services (ServicesHelper.GetServicesToStart). Open Dental's
-		///services, whose names start with ProgramNames.LegacyServicePrefix, are never started.</summary>
-		private void BeginODServiceStarterThread() {
-			if(IsThreadAlreadyRunning(FormODThreadNames.ODServiceStarter)) {
-				return;
-			}
-			ODThread odThread=new ODThread((o) => {
-				if(PrefC.GetString(PrefName.WebServiceServerName)!="" && ODEnvironment.IdIsThisComputer(PrefC.GetString(PrefName.WebServiceServerName))) {
-					//An InvalidOperationException can get thrown if services could not start.  E.g. current user is not running the program as an
-					//administrator.	We do not want to halt the startup sequence here.  If we want to notify customers of a downed service, there needs to
-					//be an additional monitoring service installed.
-					ServicesHelper.StartServices(ServicesHelper.GetServicesToStart());
-				}
-			});
-			//If the thread that attempts to start the services fails for any reason, silently fail.
-			odThread.AddExceptionHandler(ex => ex.DoNothing());
-			odThread.GroupName=FormODThreadNames.ODServiceStarter.GetDescription();
-			odThread.Name=FormODThreadNames.ODServiceStarter.GetDescription();
-			odThread.Start(true);
-		}
+		#region DashboardStarterThread
 
 		///<summary>Spawns a thread that attempts to start the Patient Dashboard.</summary>
 		private void BeginODDashboardStarterThread() {
@@ -750,6 +707,8 @@ namespace OpenPmsDental {
 			CanadianItransCarrier,
 			CheckAlerts,
 			ClaimReport,
+			///<summary>Not used. The heartbeat goes to the OpenPMS API from the program's start on (WorkstationHeartbeat). Kept so the later values keep their numbers.</summary>
+			[Obsolete]
 			ComputerHeartbeat,
 			CrashedTableMonitor,
 			DataConnectionLost,
@@ -763,6 +722,8 @@ namespace OpenPmsDental {
 			LogOff,
 			MiddleTierConnectionLost,
 			ODServiceMonitor,
+			///<summary>Not used. The program starts no Windows services: they start with Windows. Kept so the later values keep their numbers.</summary>
+			[Obsolete]
 			ODServiceStarter,
 			PlaySounds,
 			Podium,

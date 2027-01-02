@@ -77,6 +77,38 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(source,"if(!preAuthClaimResult.IsTickedToldToApi) {\n\t\t\t\t\t\tSecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patNum,\"Predetermination made by");
 		}
 
+		///<summary>A preauthorization that the program sends by itself: the claim identifier that Edit Claim's Save would put there is stored with that save's operation, and nothing else of the
+		///claim with it. One that the claim has stays. A refused save leaves it without one, and the check before the send says so.</summary>
+		[TestMethod]
+		public void FillClaimIdentifier_OnlyWhereThereIsNone_AndOnlyThat() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			B.Pref prefBefore=B.Prefs.GetOne(nameof(B.PrefName.ClaimIdPrefix));
+			B.Providers.FillCacheFromTable(B.Crud.ProviderCrud.ListToTable(new List<B.Provider>(),"Provider"));
+			try {
+				B.Prefs.UpdateValueForKey(new B.Pref { PrefNum=prefBefore.PrefNum,PrefName=prefBefore.PrefName,ValueString="[PatNum]/" });
+				B.Patient patient=new B.Patient { PatNum=7,LName="Sample",FName="Robin" };
+				B.Claim claim=new B.Claim { ClaimNum=81,PatNum=7,ClaimStatus="W",ClaimType="PreAuth",ClaimIdentifier="TYPED" };
+				B.PreAuthClaims.FillClaimIdentifier(claim,patient);
+				Assert.AreEqual(("TYPED",0),(claim.ClaimIdentifier,Fake.Calls.Count),"It has one.");
+				claim.ClaimIdentifier="";
+				Fake.AnswerProblem("saveClaimEdit",403,"forbidden","Not allowed.");
+				B.PreAuthClaims.FillClaimIdentifier(claim,patient);
+				Assert.AreEqual("",claim.ClaimIdentifier,"Refused: not stored.");
+				Fake.ForgetAnswers("saveClaimEdit");
+				Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"5\"");
+				Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+				B.PreAuthClaims.FillClaimIdentifier(claim,patient);
+				Assert.AreEqual("7/81",claim.ClaimIdentifier);
+				FakeClaimsApi.Call call=Fake.Calls.Last();
+				Assert.AreEqual(("saveClaimEdit","/claims/81/Save","\"5\""),(call.OperationId,call.Path,call.IfMatch));
+				Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse("{\"Claim\":{\"ClaimType\":\"PreAuth\"},\"ClaimIdentifier\":\"7/81\"}"),call.BodyJson),call.Body);
+			}
+			finally {
+				B.Prefs.UpdateValueForKey(prefBefore);
+				B.Providers.ClearCache();
+			}
+		}
+
 		[TestMethod]
 		public void MakeCreateRequest_TheProgramsChoices_OtherWithItsPlan_TheRestWithout() {
 			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=ApiClaims.MakeCreateRequest(7,new long[] { 31,0,32,31 },"Other",61,62,

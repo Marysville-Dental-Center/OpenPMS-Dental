@@ -1,0 +1,841 @@
+# The HL7 definitions that the program has built in, made by tools/hl7_definitions.py from its code. Not to be changed by hand.
+# D type, description | H column of hl7def, value in a new one | M message, structure, way, order | S segment, order, repeats, optional | F position, field | X position, fixed text
+D	eCWFull	eCW Full
+H	ModeTx	File
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	Show
+H	ShowAppts	0
+H	ShowAccount	1
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	ADT	ADT_A01	Incoming	0
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.PatNum
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+F	22	pat.FeeSched
+S	GT1	5	0	0
+F	2	guar.PatNum
+F	3	guar.nameLFM
+F	5	guar.addressCityStateZip
+F	6	guar.HmPhone
+F	7	guar.WkPhone
+F	8	guar.birthdateTime
+F	9	guar.Gender
+F	12	guar.SSN
+M	SIU	SIU_S12	Incoming	1
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.PatNum
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+F	22	pat.FeeSched
+S	SCH	1	0	0
+F	2	apt.AptNum
+F	7	apt.Note
+F	11	apt.lengthStartEnd
+S	AIG	4	0	1
+F	3	prov.provIdName
+S	PV1	3	0	1
+F	7	prov.provIdNameLFM
+M	ACK	ADT_A01	Incoming	2
+S	MSH	0	0	0
+F	8	messageType
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+M	DFT	DFT_P03	Outgoing	3
+S	MSH	0	0	0
+F	1	separators^~\&
+X	2	OD
+X	4	ECW
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.3
+S	EVN	1	0	0
+F	1	eventType
+F	2	dateTime.Now
+S	PID	2	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	3	0	0
+F	7	prov.provIdNameLFM
+F	19	apt.AptNum
+S	FT1	4	1	1
+F	1	sequenceNum
+F	4	proc.procDateTime
+F	5	proc.procDateTime
+X	6	CG
+X	10	1.0
+F	19	proc.DiagnosticCode
+F	20	prov.provIdNameLFM
+F	21	prov.provIdNameLFM
+F	22	proc.ProcFee
+F	25	proccode.ProcCode
+F	26	proc.toothSurfRange
+S	ZX1	5	0	0
+X	1	6
+X	2	PDF
+X	3	PATHOLOGY^Pathology Report^L
+F	4	pdfDescription
+F	5	pdfDataAsBase64
+M	ACK	ADT_A01	Outgoing	4
+S	MSH	0	0	0
+F	1	separators^~\&
+X	2	OD
+X	4	ECW
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.3
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+D	eCWStandalone	eCW Standalone
+H	ModeTx	File
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	ChangeAndAdd
+H	ShowAppts	1
+H	ShowAccount	1
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	ADT	ADT_A01	Incoming	0
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+F	22	pat.FeeSched
+S	GT1	5	0	0
+F	2	guar.ChartNumber
+F	3	guar.nameLFM
+F	5	guar.addressCityStateZip
+F	6	guar.HmPhone
+F	7	guar.WkPhone
+F	8	guar.birthdateTime
+F	9	guar.Gender
+F	12	guar.SSN
+D	eCWTight	eCW Tight
+H	ModeTx	File
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	Hide
+H	ShowAppts	0
+H	ShowAccount	0
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	ADT	ADT_A01	Incoming	0
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.PatNum
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+F	22	pat.FeeSched
+S	GT1	5	0	0
+F	2	guar.PatNum
+F	3	guar.nameLFM
+F	5	guar.addressCityStateZip
+F	6	guar.HmPhone
+F	7	guar.WkPhone
+F	8	guar.birthdateTime
+F	9	guar.Gender
+F	12	guar.SSN
+M	SIU	SIU_S12	Incoming	1
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.PatNum
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+F	22	pat.FeeSched
+S	SCH	1	0	0
+F	2	apt.AptNum
+F	7	apt.Note
+F	11	apt.lengthStartEnd
+S	AIG	4	0	1
+F	3	prov.provIdName
+S	PV1	3	0	1
+F	7	prov.provIdNameLFM
+M	ACK	ADT_A01	Incoming	2
+S	MSH	0	0	0
+F	8	messageType
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+M	DFT	DFT_P03	Outgoing	3
+S	MSH	0	0	0
+F	1	separators^~\&
+X	2	OD
+X	4	ECW
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.3
+S	EVN	1	0	0
+F	1	eventType
+F	2	dateTime.Now
+S	PID	2	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	3	0	0
+F	7	prov.provIdNameLFM
+F	19	apt.AptNum
+S	FT1	4	1	1
+F	1	sequenceNum
+F	4	proc.procDateTime
+F	5	proc.procDateTime
+X	6	CG
+X	10	1.0
+F	19	proc.DiagnosticCode
+F	20	prov.provIdNameLFM
+F	21	prov.provIdNameLFM
+F	22	proc.ProcFee
+F	25	proccode.ProcCode
+F	26	proc.toothSurfRange
+S	ZX1	5	0	0
+X	1	6
+X	2	PDF
+X	3	PATHOLOGY^Pathology Report^L
+F	4	pdfDescription
+F	5	pdfDataAsBase64
+M	ACK	ADT_A01	Outgoing	4
+S	MSH	0	0	0
+F	1	separators^~\&
+X	2	OD
+X	4	ECW
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.3
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+D	Centricity	Centricity
+H	ModeTx	File
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	ChangeAndAdd
+H	ShowAppts	1
+H	ShowAccount	1
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	DFT	DFT_P03	Outgoing	2
+S	MSH	0	0	0
+F	1	separators^~\&
+X	2	OD
+X	4	@Description
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.3
+X	15	NE
+S	EVN	1	0	0
+F	1	eventType
+F	2	dateTime.Now
+X	3	01
+S	PID	2	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	pat.PatNum
+S	PV1	3	0	0
+X	1	1
+X	2	O
+F	7	prov.provIdNameLFM
+F	19	apt.AptNum
+F	44	proc.procDateTime
+S	FT1	4	1	1
+F	1	sequenceNum
+F	2	proc.ProcNum
+F	4	proc.procDateTime
+F	5	proc.procDateTime
+X	6	CG
+X	10	1.0
+F	11	proc.ProcFee
+F	12	proc.ProcFee
+F	19	proc.DiagnosticCode
+F	21	prov.provIdNameLFM
+F	22	proc.ProcFee
+F	25	proccode.ProcCode
+F	26	proc.toothSurfRange
+D	HL7v2_6	HL7 version 2.6
+H	ModeTx	File
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	ChangeAndAdd
+H	ShowAppts	1
+H	ShowAccount	1
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	ACK	ADT_A01	Incoming	0
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+M	ADT	ADT_A01	Incoming	1
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	2	0	0
+F	2	pat.PatNum
+F	3	patientIds
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	3	0	0
+F	2	pat.GradeLevel
+F	3	pat.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+S	GT1	4	0	1
+F	2	guarIdList
+F	3	guar.nameLFM
+F	5	guar.addressCityStateZip
+F	6	guar.HmPhone
+F	7	guar.WkPhone
+F	8	guar.birthdateTime
+F	9	guar.Gender
+F	12	guar.SSN
+S	OBX	5	1	1
+F	3	medicationRxNorm
+S	AL1	6	1	1
+F	2	allergenType
+F	3	allergenRxNorm
+S	PR1	7	1	1
+F	3	proccode.ProcCode
+F	4	proc.Note
+F	5	proc.procDateTime
+F	6	proc.Status
+F	16	proc.toothSurfRange
+F	19	proc.uniqueId
+M	PPR	PPR_PC1	Incoming	2
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	PID	1	0	0
+F	2	pat.PatNum
+F	3	patientIds
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	2	0	1
+F	2	pat.GradeLevel
+F	3	pat.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+S	PRB	3	1	0
+F	1	problemAction
+F	2	dateTime.Now
+F	3	problemCode
+F	4	problemUniqueId
+F	7	problemStartDate
+F	9	problemStopDate
+M	SRM	SRM_S01	Incoming	3
+S	MSH	0	0	0
+F	8	messageType
+F	9	messageControlId
+S	ARQ	1	0	0
+F	1	apt.externalAptID
+F	2	apt.AptNum
+S	NTE	2	1	1
+F	3	apt.Note
+S	PID	3	0	0
+F	2	pat.PatNum
+F	3	patientIds
+F	4	pat.ChartNumber
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	4	0	1
+F	2	pat.GradeLevel
+F	3	pat.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+S	AIG	5	1	1
+F	3	prov.provIdName
+F	4	prov.provType
+F	14	apt.confirmStatus
+S	AIL	6	0	1
+F	3	apt.location
+F	12	apt.confirmStatus
+S	AIP	7	1	1
+F	3	prov.provIdNameLFM
+F	4	prov.provType
+F	12	apt.confirmStatus
+M	ACK	ADT_A01	Outgoing	4
+S	MSH	0	0	0
+F	1	separators^~\&
+F	2	sendingApp
+X	4	NamespaceID^UniversalID^UniversalIDType
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.6
+X	15	AL
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+M	ADT	ADT_A01	Outgoing	5
+S	MSH	0	0	0
+F	1	separators^~\&
+F	2	sendingApp
+X	4	NamespaceID^UniversalID^UniversalIDType
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.6
+X	15	AL
+S	EVN	1	0	0
+F	2	dateTime.Now
+X	4	01
+S	PID	2	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	patientIds
+F	4	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	3	0	0
+X	1	1
+X	2	O
+F	3	pat.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+S	IN1	4	1	1
+F	1	sequenceNum
+F	2	insplan.planNum
+F	3	carrier.ElectID
+F	4	carrier.CarrierName
+F	5	carrier.addressCityStateZip
+F	7	carrier.Phone
+F	8	insplan.GroupNum
+F	9	insplan.GroupName
+F	11	insplan.empName
+F	12	inssub.DateEffective
+F	13	inssub.DateTerm
+F	15	insplan.PlanType
+F	16	inssub.subscriberName
+F	17	patplan.subRelationToPat
+F	18	inssub.subBirthdate
+F	19	inssub.subAddrCityStateZip
+F	20	inssub.AssignBen
+F	21	insplan.cob
+F	22	patplan.Ordinal
+F	27	inssub.ReleaseInfo
+F	36	patplan.policyNum
+F	47	insplan.coverageType
+F	49	inssub.SubscriberID
+M	DFT	DFT_P03	Outgoing	6
+S	MSH	0	0	0
+F	1	separators^~\&
+F	2	sendingApp
+X	4	NamespaceID^UniversalID^UniversalIDType
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.6
+X	15	AL
+S	EVN	1	0	0
+F	2	dateTime.Now
+X	4	01
+S	PID	2	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	patientIds
+F	4	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	3	0	1
+X	1	1
+X	2	O
+F	3	apt.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+F	19	apt.AptNum
+F	44	proc.procDateTime
+S	FT1	4	1	1
+F	1	sequenceNum
+F	2	proc.ProcNum
+F	4	proc.procDateTime
+F	5	proc.procDateTime
+X	6	CG
+F	7	proc.ProcNum
+X	10	1.0
+F	11	proc.ProcFee
+F	12	proc.ProcFee
+F	16	proc.location
+F	19	proc.DiagnosticCode
+F	20	prov.provIdNameLFM
+F	21	prov.provIdNameLFM
+F	22	proc.ProcFee
+F	25	proccode.ProcCode
+F	26	proc.toothSurfRange
+S	IN1	5	1	1
+F	1	sequenceNum
+F	2	insplan.planNum
+F	3	carrier.ElectID
+F	4	carrier.CarrierName
+F	5	carrier.addressCityStateZip
+F	7	carrier.Phone
+F	8	insplan.GroupNum
+F	9	insplan.GroupName
+F	11	insplan.empName
+F	12	inssub.DateEffective
+F	13	inssub.DateTerm
+F	15	insplan.PlanType
+F	16	inssub.subscriberName
+F	17	patplan.subRelationToPat
+F	18	inssub.subBirthdate
+F	19	inssub.subAddrCityStateZip
+F	20	inssub.AssignBen
+F	21	insplan.cob
+F	22	patplan.Ordinal
+F	27	inssub.ReleaseInfo
+F	36	patplan.policyNum
+F	47	insplan.coverageType
+F	49	inssub.SubscriberID
+M	SIU	SIU_S12	Outgoing	7
+S	MSH	0	0	0
+F	1	separators^~\&
+F	2	sendingApp
+X	4	NamespaceID^UniversalID^UniversalIDType
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.6
+X	15	AL
+S	SCH	1	0	0
+F	1	apt.externalAptID
+F	2	apt.AptNum
+F	5	apt.operatory
+F	7	apt.Note
+F	8	apt.type
+F	16	apt.userOD
+F	20	apt.userOD
+F	25	apt.aptStatus
+S	TQ1	2	0	1
+X	1	1
+X	2	1
+F	6	apt.length
+F	7	apt.AptDateTime
+F	8	apt.endAptDateTime
+S	PID	3	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	patientIds
+F	4	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	4	0	1
+X	1	1
+X	2	O
+F	3	apt.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+F	19	apt.AptNum
+F	44	apt.AptDateTime
+S	RGS	5	0	0
+X	1	1
+F	2	segmentAction
+S	AIL	6	0	1
+X	1	1
+F	2	segmentAction
+F	3	apt.location
+F	12	apt.confirmStatus
+S	AIP	7	1	1
+F	1	sequenceNum
+F	2	segmentAction
+F	3	prov.provIdNameLFM
+F	4	prov.provType
+F	12	apt.confirmStatus
+M	SRR	SRR_S01	Outgoing	8
+S	MSH	0	0	0
+F	1	separators^~\&
+F	2	sendingApp
+X	4	NamespaceID^UniversalID^UniversalIDType
+F	6	dateTime.Now
+F	8	messageType
+F	9	messageControlId
+X	10	P
+X	11	2.6
+X	15	AL
+S	MSA	1	0	0
+F	1	ackCode
+F	2	messageControlId
+S	SCH	2	0	1
+F	1	apt.externalAptID
+F	2	apt.AptNum
+F	5	apt.operatory
+F	7	apt.Note
+F	8	apt.type
+F	16	apt.userOD
+F	20	apt.userOD
+F	25	apt.aptStatus
+S	NTE	2	1	1
+X	1	1
+F	3	apt.Note
+S	PID	3	0	0
+X	1	1
+F	2	pat.ChartNumber
+F	3	patientIds
+F	4	pat.PatNum
+F	5	pat.nameLFM
+F	7	pat.birthdateTime
+F	8	pat.Gender
+F	10	pat.Race
+F	11	pat.addressCityStateZip
+F	13	pat.HmPhone
+F	14	pat.WkPhone
+F	16	pat.Position
+F	19	pat.SSN
+S	PV1	4	0	1
+X	1	1
+X	2	O
+F	3	apt.location
+F	7	prov.provIdNameLFM
+F	11	pat.site
+F	18	pat.Urgency
+F	19	apt.AptNum
+F	44	apt.AptDateTime
+S	RGS	5	0	0
+X	1	1
+F	2	segmentAction
+S	AIL	6	0	1
+X	1	1
+F	2	segmentAction
+F	3	apt.location
+F	12	apt.confirmStatus
+S	AIP	7	1	1
+F	1	sequenceNum
+F	2	segmentAction
+F	3	prov.provIdNameLFM
+F	4	prov.provType
+F	12	apt.confirmStatus
+D	MedLabv2_3	MedLab HL7 v2.3
+H	ModeTx	Sftp
+H	FieldSeparator	|
+H	ComponentSeparator	^
+H	SubcomponentSeparator	&
+H	RepetitionSeparator	~
+H	EscapeCharacter	\
+H	ShowDemographics	ChangeAndAdd
+H	ShowAppts	1
+H	ShowAccount	1
+H	IsQuadAsToothNum	0
+H	HasLongDCodes	0
+H	IsProcApptEnforced	0
+M	ORU	ORU_R01	Incoming	0
+S	MSH	0	0	0
+F	2	sendingApp
+F	3	sendingFacility
+F	8	messageType
+F	9	messageControlId
+S	PID	1	0	0
+F	2	pat.PatNum
+F	3	labPatID
+F	4	altPatID
+F	5	pat.nameLFM
+F	7	patBirthdateAge
+F	8	pat.Gender
+F	18	accountNum
+F	19	pat.SSN
+S	NK1	2	0	1
+S	NTE	3	1	1
+F	3	patNote
+S	ORC	4	1	0
+F	2	specimenID
+F	3	specimenIDFiller
+F	12	orderingProv
+S	OBR	5	1	0
+F	2	specimenID
+F	3	specimenIDFiller
+F	4	obsTestID
+F	7	dateTimeCollected
+F	9	totalVolume
+F	11	specimenAction
+F	13	clinicalInfo
+F	14	dateTimeEntered
+F	16	orderingProv
+F	18	specimenIDAlt
+F	22	dateTimeReported
+F	24	facilityID
+F	25	resultStatus
+F	26	parentObsID
+F	29	parentObsTestID
+S	NTE	6	1	1
+F	3	labNote
+S	OBX	7	1	0
+F	2	obsValueType
+F	3	obsID
+F	4	obsIDSub
+F	5	obsValue
+F	6	obsUnits
+F	7	obsRefRange
+F	8	obsAbnormalFlag
+F	11	resultStatus
+F	14	dateTimeObs
+F	15	facilityID
+S	ZEF	8	1	1
+F	1	sequenceNum
+F	2	base64File
+S	NTE	9	1	1
+F	3	obsNote
+S	SPM	10	1	1
+F	2	specimenID
+F	14	specimenDescript
+F	17	dateTimeSpecimen
+S	ZPS	11	1	0
+F	2	facilityID
+F	3	facilityName
+F	4	facilityAddress
+F	5	facilityPhone
+F	7	facilityDirector

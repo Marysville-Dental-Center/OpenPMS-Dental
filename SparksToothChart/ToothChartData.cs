@@ -851,14 +851,7 @@ namespace SparksToothChart {
 				stopTooth=16;
 			}
 			LineSimple line=new LineSimple();
-			Vertex3f vertex;
-			int val1=-1;
-			int val2=-1;
-			int val3=-1;
 			int t=startTooth;
-			PerioSurf surf1;
-			PerioSurf surf2;
-			PerioSurf surf3;
 			while(t!=stopTooth){
 				if(!ListToothGraphics[t.ToString()].Visible && !ListToothGraphics[t.ToString()].IsImplant) {
 					//stop any existing line.
@@ -878,184 +871,35 @@ namespace SparksToothChart {
 					}
 					continue;
 				}
-				//We are considering 3 points per tooth.  Reinitialize for the new tooth.
-				val1=-1;
-				val2=-1;
-				val3=-1;
-				surf1=PerioSurf.None;
-				surf2=PerioSurf.None;
-				surf3=PerioSurf.None;
-				for(int i=0;i<ListPerioMeasure.Count;i++) {
-					if(ListPerioMeasure[i].IntTooth!=t) {
+				//Three points per tooth, from left to right as the chart shows them.
+				PerioMeasure perioMeasure=ListPerioMeasure.FindLast(x => x.IntTooth==t && x.SequenceType==sequenceType);
+				PerioMeasure perioMeasureGM=null;
+				if(sequenceType==PerioSequenceType.MGJ) {//drawn as the distance from the gingival margin, not from the CEJ
+					perioMeasureGM=ListPerioMeasure.Find(x => x.IntTooth==t && x.SequenceType==PerioSequenceType.GingMargin);
+				}
+				PerioSurf[] arraySurfs=isBuccal ? new[] { PerioSurf.DB,PerioSurf.B,PerioSurf.MB } : new[] { PerioSurf.DL,PerioSurf.L,PerioSurf.ML };
+				if(!ToothGraphic.IsRight(t.ToString())) {//UL and LL
+					Array.Reverse(arraySurfs);
+				}
+				foreach(PerioSurf surf in arraySurfs) {
+					int val=GetSiteValue(perioMeasure,surf);
+					if(val==-1) {//not measured: no point, whatever else is known of the site, and no line through it
+						if(line.Vertices.Count==1) {//if there is already one point, then clear it, because a line can't have one point.
+							line.Vertices.Clear();
+						}
+						if(line.Vertices.Count>1) {//if 2 or more points in the line, then add the line to the result.
+							retVal.Add(line);
+							line=new LineSimple();//and initialize a new line for future points.
+						}
 						continue;
 					}
-					if(ListPerioMeasure[i].SequenceType!=sequenceType) {
-						continue;
+					if(perioMeasureGM!=null) {
+						val+=PerioMeasures.AdjustGMVal(GetSiteValue(perioMeasureGM,surf));
 					}
-					//so we are now on the specific PerioMeasure for this sequence and tooth.  It contains 6 values, and we will use 3.
-					PerioMeasure pmGM=null;
-					//We need to draw MGJ as dist from GM, not CEJ
-					if(sequenceType==PerioSequenceType.MGJ) {//we only care about this if we are trying to calculate MGJ
-						for(int m=0;m<ListPerioMeasure.Count;m++) {
-							if(ListPerioMeasure[m].IntTooth==t
-								&& ListPerioMeasure[m].SequenceType==PerioSequenceType.GingMargin) 
-							{
-								pmGM=ListPerioMeasure[m];//get the GM for this same tooth.
-								break;
-							}
-						}
+					if(val!=-1) {//-1 is a place here, 1 mm above the normal line, and no longer a missing value. The margin is the only other type with values over 100.
+						val=PerioMeasures.AdjustGMVal(val);
 					}
-					if(isBuccal) {
-						if(ToothGraphic.IsRight(t.ToString())) {
-							val1=ListPerioMeasure[i].DBvalue;
-							val2=ListPerioMeasure[i].Bvalue;
-							val3=ListPerioMeasure[i].MBvalue;
-							if(sequenceType==PerioSequenceType.MGJ && pmGM!=null) {
-								if(pmGM.DBvalue!=-1) {
-									val1+=PerioMeasures.AdjustGMVal(pmGM.DBvalue);
-								}
-								if(pmGM.Bvalue!=-1) {
-									val2+=PerioMeasures.AdjustGMVal(pmGM.Bvalue);
-								}
-								if(pmGM.MBvalue!=-1) {
-									val3+=PerioMeasures.AdjustGMVal(pmGM.MBvalue);
-								}
-							}
-							surf1=PerioSurf.DB;
-							surf2=PerioSurf.B;
-							surf3=PerioSurf.MB;
-						}
-						else {//for UL and LL
-							val1=ListPerioMeasure[i].MBvalue;
-							val2=ListPerioMeasure[i].Bvalue;
-							val3=ListPerioMeasure[i].DBvalue;
-							if(sequenceType==PerioSequenceType.MGJ && pmGM!=null) {
-								if(pmGM.MBvalue!=-1) {
-									val1+=PerioMeasures.AdjustGMVal(pmGM.MBvalue);
-								}
-								if(pmGM.Bvalue!=-1) {
-									val2+=PerioMeasures.AdjustGMVal(pmGM.Bvalue);
-								}
-								if(pmGM.DBvalue!=-1) {
-									val3+=PerioMeasures.AdjustGMVal(pmGM.DBvalue);
-								}
-							}
-							surf1=PerioSurf.MB;
-							surf2=PerioSurf.B;
-							surf3=PerioSurf.DB;
-						}
-					}
-					else {//lingual
-						if(ToothGraphic.IsRight(t.ToString())) {
-							val1=ListPerioMeasure[i].DLvalue;
-							val2=ListPerioMeasure[i].Lvalue;
-							val3=ListPerioMeasure[i].MLvalue;
-							if(sequenceType==PerioSequenceType.MGJ && pmGM!=null) {
-								if(pmGM.DLvalue!=-1) {
-									val1+=PerioMeasures.AdjustGMVal(pmGM.DLvalue);
-								}
-								if(pmGM.Lvalue!=-1) {
-									val2+=PerioMeasures.AdjustGMVal(pmGM.Lvalue);
-								}
-								if(pmGM.MLvalue!=-1) {
-									val3+=PerioMeasures.AdjustGMVal(pmGM.MLvalue);
-								}
-							}
-							surf1=PerioSurf.DL;
-							surf2=PerioSurf.L;
-							surf3=PerioSurf.ML;
-						}
-						else {//for UL and LL
-							val1=ListPerioMeasure[i].MLvalue;
-							val2=ListPerioMeasure[i].Lvalue;
-							val3=ListPerioMeasure[i].DLvalue;
-							if(sequenceType==PerioSequenceType.MGJ && pmGM!=null) {
-								if(pmGM.MLvalue!=-1) {
-									val1+=PerioMeasures.AdjustGMVal(pmGM.MLvalue);
-								}
-								if(pmGM.Lvalue!=-1) {
-									val2+=PerioMeasures.AdjustGMVal(pmGM.Lvalue);
-								}
-								if(pmGM.DLvalue!=-1) {
-									val3+=PerioMeasures.AdjustGMVal(pmGM.DLvalue);
-								}
-							}
-							surf1=PerioSurf.ML;
-							surf2=PerioSurf.L;
-							surf3=PerioSurf.DL;
-						}
-					}
-				}
-				//We have now filled our 3 points with values and need to evaluate those values.
-				//Any or all of the values may still be -1.
-				if(val1==-1) {
-					//we won't add a point to this line
-					if(line.Vertices.Count==1) {//if there is already one point, then clear it, because a line can't have one point.
-						line.Vertices.Clear();
-					}
-					if(line.Vertices.Count>1) {//if 2 or more points in the line, then add the line to the result.
-						retVal.Add(line);
-						line=new LineSimple();//and initialize a new line for future points.
-					}
-				}
-				else {//just add a point to the current line.
-					vertex=new Vertex3f();
-					vertex.Z=0;//we don't use z
-					if(isMaxillary) {
-						//this is safe to run on all sequence types because -1 has already been handled and because other types wouldn't have values > 100.
-						//Also safe to process on the vals that are MGJ, calculated above, because if they are ever negative, 
-						//it would be an obvious entry error, and the MGJ line would just harmlessly disappear for -1 vals.
-						vertex.Y=PerioMeasures.AdjustGMVal(val1);
-					}
-					else {
-						vertex.Y=-PerioMeasures.AdjustGMVal(val1);
-					}
-					vertex.X=GetXShiftPerioSite(t,surf1)+ToothGraphic.GetDefaultOrthographicXpos(t);
-					line.Vertices.Add(vertex);
-				}
-				//val2--------------------------
-				if(val2==-1) {
-					if(line.Vertices.Count==1) {
-						line.Vertices.Clear();
-					}
-					if(line.Vertices.Count>1) {
-						retVal.Add(line);
-						line=new LineSimple();
-					}
-				}
-				else {
-					vertex=new Vertex3f();
-					vertex.Z=0;
-					if(isMaxillary) {
-						vertex.Y=PerioMeasures.AdjustGMVal(val2);
-					}
-					else {
-						vertex.Y=-PerioMeasures.AdjustGMVal(val2);
-					}
-					vertex.X=GetXShiftPerioSite(t,surf2)+ToothGraphic.GetDefaultOrthographicXpos(t);
-					line.Vertices.Add(vertex);
-				}
-				//val3-------------------------
-				if(val3==-1) {
-					if(line.Vertices.Count==1) {
-						line.Vertices.Clear();
-					}
-					if(line.Vertices.Count>1) {
-						retVal.Add(line);
-						line=new LineSimple();
-					}
-				}
-				else {
-					vertex=new Vertex3f();
-					vertex.Z=0;
-					if(isMaxillary) {
-						vertex.Y=PerioMeasures.AdjustGMVal(val3);
-					}
-					else {
-						vertex.Y=-PerioMeasures.AdjustGMVal(val3);
-					}
-					vertex.X=GetXShiftPerioSite(t,surf3)+ToothGraphic.GetDefaultOrthographicXpos(t);
-					line.Vertices.Add(vertex);
+					line.Vertices.Add(new Vertex3f(GetXShiftPerioSite(t,surf)+ToothGraphic.GetDefaultOrthographicXpos(t),isMaxillary ? val : -val,0));
 				}
 				//increment to next tooth
 				if(isMaxillary) {
@@ -1069,6 +913,29 @@ namespace SparksToothChart {
 				retVal.Add(line);
 			}
 			return retVal;
+		}
+
+		///<summary>-1 where nothing was measured, also without a measure of the tooth.</summary>
+		private static int GetSiteValue(PerioMeasure perioMeasure,PerioSurf surf) {
+			if(perioMeasure==null) {
+				return -1;
+			}
+			switch(surf) {
+				case PerioSurf.MB:
+					return perioMeasure.MBvalue;
+				case PerioSurf.B:
+					return perioMeasure.Bvalue;
+				case PerioSurf.DB:
+					return perioMeasure.DBvalue;
+				case PerioSurf.ML:
+					return perioMeasure.MLvalue;
+				case PerioSurf.L:
+					return perioMeasure.Lvalue;
+				case PerioSurf.DL:
+					return perioMeasure.DLvalue;
+				default:
+					return -1;
+			}
 		}
 
 		///<summary>For a given tooth and surface, gets a point at which to draw bleeding or suppuration droplet.  Use this on each site (3 per tooth face). The coordinates will be relative to the center of the tooth.  It will return 0,0 if no droplet to draw at this site.  If isBleeding is false, then it gets suppuration.</summary>
@@ -1117,6 +984,9 @@ namespace SparksToothChart {
 			//PERIO-MARKS: beside each other when a site has both, else in its middle.
 			bool isBoth=((BleedingFlags)siteVal & (BleedingFlags.Blood|BleedingFlags.Suppuration))==(BleedingFlags.Blood|BleedingFlags.Suppuration);
 			float xBeside=isBoth ? GetPerioMarkWidth(intTooth,isBoth:true)*.52f : 0;
+			if(IsProbingBarAtPerioMark(intTooth,surf)) {//bleeding on its left, suppuration on its right, also when there is only one
+				xBeside=WIDTH_PROBING_BAR/2f+GetPerioMarkWidth(intTooth,isBoth,isBesideBar:true)*.56f;
+			}
 			if(isBleeding) {
 				if(((BleedingFlags)siteVal & BleedingFlags.Blood) == BleedingFlags.Blood) {
 					return new PointF(xshift-xBeside,yshift);
@@ -1135,9 +1005,26 @@ namespace SparksToothChart {
 			}
 		}
 
+		///<summary>In mm, as the chart draws it.</summary>
+		private const float WIDTH_PROBING_BAR=.6f;
+
+		///<summary>PERIO-MARKS: with hyperplasia the gum's edge is on the crown, and the probing bar begins there, where the marks of its site stand. They would hide a short one.</summary>
+		public bool IsProbingBarAtPerioMark(int intTooth,PerioSurf surf) {
+			LineSimple lineSimple=GetProbingLine(intTooth,surf,out Color _);
+			if(lineSimple==null) {
+				return false;
+			}
+			float yCrown=Tooth.IsMaxillary(intTooth) ? -1 : 1;
+			return lineSimple.Vertices.Exists(x => x.Y*yCrown>.55f);//the marks begin there
+		}
+
 		///<summary>PERIO-MARKS: how wide, in mm, the bleeding or suppuration mark of a site is drawn: as large as the place between this tooth's sites allows, half of it when a site has both.</summary>
-		public float GetPerioMarkWidth(int intTooth,bool isBoth) {
+		///<param name="isBesideBar">The mark stands beside the site's probing bar: in a little less than half of the room to the next bar, whose own mark can stand in the other half.</param>
+		public float GetPerioMarkWidth(int intTooth,bool isBoth,bool isBesideBar=false) {
 			float widthSite=Math.Abs(GetXShiftPerioSite(intTooth,PerioSurf.MB));
+			if(isBesideBar) {
+				return Math.Max(.6f,Math.Min(1.2f,(widthSite-WIDTH_PROBING_BAR)*.48f));
+			}
 			return isBoth ? Math.Min(1.2f,widthSite*.48f) : Math.Min(1.3f,widthSite*.9f);
 		}
 

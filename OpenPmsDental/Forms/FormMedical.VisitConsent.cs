@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 			_butVisitConsent.Click+=(sender,e) => AskVisitConsent(dictationHost);
 			int left=_butVisitConsent.Right+8;
 			_labelVisitConsent=new Label { Name="labelVisitConsent",Text=VisitTexts.ConsentLine+"reading the answer",TextAlign=ContentAlignment.MiddleLeft,
-				Anchor=AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,Bounds=new Rectangle(left,butSave.Top,butSave.Left-8-left,butSave.Height) };
+				Anchor=AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,Bounds=new Rectangle(left,butSave.Top,(butRulesNow??butSave).Left-8-left,butSave.Height) };
 			LayoutManager.Add(_butVisitConsent,butSave.Parent);
 			LayoutManager.Add(_labelVisitConsent,butSave.Parent);
 			ReadVisitConsent(dictationHost);

@@ -1,5 +1,5 @@
 // READS-TASKS, piece B2 (docs/port-notes/READS-TASKS.md, part 6): the user's tasks in the main window when they are read through the OpenPMS API (MyTasksFollower): the figure beside Tasks, the
-// reminders beside the schedule, and the pop-ups. With the area off, PreprocessForTasks and the refresh signals do it.
+// reminders beside the schedule, and the pop-ups. FormOpenDental.SignalsTick runs CheckMyTasks with each pass of its timer.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

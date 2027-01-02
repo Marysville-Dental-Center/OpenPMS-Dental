@@ -16,7 +16,7 @@ namespace BPROCTests {
 		///<summary>The row that adds this name: "entered | import | ticked".</summary>
 		private static string GetRowAdded(GridOD gridOD,string name,int column=2) {
 			GridRow gridRow=gridOD.ListGridRows.Single(x => x.Cells[1].Text=="" && x.Cells[column].Text==name);
-			return string.Join(" | ",gridRow.Cells.Skip(2).Select(x => x.Text));
+			return string.Join(" | ",gridRow.Cells.Skip(2).Take(3).Select(x => x.Text));//without Add to List
 		}
 
 		///<summary>A line of the sheet where the patient types a medication.</summary>
@@ -72,9 +72,9 @@ namespace BPROCTests {
 			Import(eForm,action:(form,grid) => {
 				Assert.AreEqual("quorimavene | (add) | X",GetRowAdded(grid,"quorimavene"));
 				Assert.AreEqual("Quorimavenne | (add)\r\nLooks almost like \"Quorimavene\", \"Quorimavane\" in the list. | X",GetRowAdded(grid,"Quorimavenne"));
-				Assert.AreEqual("Brelipollen | (add)"+HintList("Brellipollen")+" | X",GetRowAdded(grid,"Brelipollen"));
-				Assert.AreEqual("Hiddenbrelpolen | (add) | X",GetRowAdded(grid,"Hiddenbrelpolen"));//a hidden name is not offered
-				Assert.AreEqual("Morvatitis | (add)"+HintList("Morvathitis")+" | X",GetRowAdded(grid,"Morvatitis"));
+				Assert.AreEqual("Brelipollen | (add as Other)"+HintList("Brellipollen")+" | X",GetRowAdded(grid,"Brelipollen"));
+				Assert.AreEqual("Hiddenbrelpolen | (add as Other) | X",GetRowAdded(grid,"Hiddenbrelpolen"));//a hidden name is not offered
+				Assert.AreEqual("Morvatitis | (add as Other)"+HintList("Morvathitis")+" | X",GetRowAdded(grid,"Morvatitis"));
 			},isImported:false);
 		}
 
@@ -84,8 +84,8 @@ namespace BPROCTests {
 			NewAllergy("Other","Kestrilene");
 			NewProblem("Other","Vastigoria");
 			Import(NewEForm(Field("allergy:Kestriline","X"),Typed("problemsOther","Vastigoria, Vastigora")),action:(form,grid) => {
-				Assert.AreEqual("Kestriline | (add)"+HintPat("Kestrilene")+" | X",GetRowAdded(grid,"Kestriline"));
-				Assert.AreEqual("Vastigora | (add)"+HintPat("Vastigoria")+" | X",GetRowAdded(grid,"Vastigora"));
+				Assert.AreEqual("Kestriline | (add as Other)"+HintPat("Kestrilene")+" | X",GetRowAdded(grid,"Kestriline"));
+				Assert.AreEqual("Vastigora | (add as Other)"+HintPat("Vastigoria")+" | X",GetRowAdded(grid,"Vastigora"));
 				string logText=(string)typeof(OpenPmsDental.FormSheetImport).GetMethod("SecurityLogHelper",MEMBER)!.Invoke(form,null)!;
 				StringAssert.EndsWith(logText,": \r\nAllergy changed from '' to 'Kestriline (add)'\r\nProblem changed from '' to 'Vastigora (add)'\r\n");//bug 123: the names were missing
 			},isImported:false);
@@ -99,7 +99,7 @@ namespace BPROCTests {
 			Import(null,NewSheet(MedTyped(1,"Dorvexamin"),Box("checkMed1","Y",isChecked:false),Box("allergy:Tamberlitte","Y"),Box("allergy:Tamberlita","N")),action:(form,grid) => {
 				GridRow gridRow=grid.ListGridRows.Single(x => x.Cells[0].Text=="Dorvexamin");
 				Assert.AreEqual("[double click to pick]"+HintPat("Dorvexamine"),gridRow.Cells[3].Text);
-				Assert.AreEqual("Y"+HintPat("Tamberlite"),grid.ListGridRows.Single(x => x.Cells[0].Text=="Tamberlitte").Cells[3].Text);
+				Assert.AreEqual("Y (as Other)"+HintPat("Tamberlite"),grid.ListGridRows.Single(x => x.Cells[0].Text=="Tamberlitte").Cells[3].Text);
 				Assert.IsFalse(grid.ListGridRows.Single(x => x.Cells[0].Text=="Tamberlita").Cells[3].Text.Contains("Looks"),"A No adds nothing.");
 			},isImported:false);
 		}
@@ -135,9 +135,10 @@ namespace BPROCTests {
 			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
 			List<string> listChanges=EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
 			CollectionAssert.AreEqual(new[] { "Allergy added: Other (Fenwikine)","Problem added: Other (Lorribundosys)" },listChanges);
-			CollectionAssert.AreEqual(new[] { "Check the name of allergy \"Fenwikine\". Looks almost like \"Fenwickine\", which the patient has.",
+			CollectionAssert.AreEqual(new[] { "Allergy added as Other, to be put under its right name: Fenwikine","Problem added as Other, to be put under its right name: Lorribundosys",
+				"Check the name of allergy \"Fenwikine\". Looks almost like \"Fenwickine\", which the patient has.",
 				"Check the name of problem \"Lorribundosys\". Looks almost like \"Lorribundosis\" in the list." },listNotImported);
-			Assert.AreEqual("These names may be misspelled, or be in the chart twice:\r\n"+string.Join("\r\n",listNotImported),EFormImport.GetNotImportedMessage(listNotImported));
+			StringAssert.EndsWith(EFormImport.GetNotImportedMessage(listNotImported),"to put it under its right name.\r\n\r\nThese names may be misspelled, or be in the chart twice:\r\n"+string.Join("\r\n",listNotImported.Skip(2)));
 			string logText=DataCore.GetTable("SELECT LogText FROM securitylog WHERE PatNum="+_patNum+" AND PermType="+(int)EnumPermType.EFormImport).Rows[0][0].ToString()!;
 			StringAssert.EndsWith(logText,": 2 change(s).\r\n"+string.Join("\r\n",listNotImported));
 		}
@@ -156,13 +157,14 @@ namespace BPROCTests {
 			Import(eForm,action:(form,grid) => {
 				Assert.AreEqual("Dorvexamin | (add)\r\nLooks almost like \"Dorvexamine\""+INACTIVE+" | X",GetRowAdded(grid,"Dorvexamin"));
 				Assert.AreEqual("dorvexamine | (add)\r\nThe patient has it as inactive. | X",GetRowAdded(grid,"dorvexamine"));
-				Assert.AreEqual("Quellimycin | (add)"+HintPat("Quellimycin V Sodium")+" | X",GetRowAdded(grid,"Quellimycin"));
-				Assert.AreEqual("Fenwikine | (add)\r\nLooks almost like \"Fenwickine\""+INACTIVE+" | X",GetRowAdded(grid,"Fenwikine"));
+				Assert.AreEqual("Quellimycin | (add as Other)"+HintPat("Quellimycin V Sodium")+" | X",GetRowAdded(grid,"Quellimycin"));
+				Assert.AreEqual("Fenwikine | (add as Other)\r\nLooks almost like \"Fenwickine\""+INACTIVE+" | X",GetRowAdded(grid,"Fenwikine"));
 				Assert.AreEqual("Lorribundosis | (add)\r\nThe patient has it as inactive. | X",GetRowAdded(grid,"Lorribundosis"));
 			},isImported:false);
 			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
 			EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
-			CollectionAssert.AreEqual(new[] { "Check the name of allergy \"Quellimycin\"."+HintPat("Quellimycin V Sodium").Replace("\r\n"," "),
+			CollectionAssert.AreEqual(new[] { "Allergy added as Other, to be put under its right name: Quellimycin","Allergy added as Other, to be put under its right name: Fenwikine",
+				"Check the name of allergy \"Quellimycin\"."+HintPat("Quellimycin V Sodium").Replace("\r\n"," "),
 				"Check the name of allergy \"Fenwikine\". Looks almost like \"Fenwickine\""+INACTIVE,"Check the name of problem \"Lorribundosis\". The patient has it as inactive." },listNotImported);
 		}
 
@@ -283,6 +285,7 @@ namespace BPROCTests {
 			MedicationPat medicationPatB=NewMed(Unique("Text B"));
 			MedicationPat medicationPatC=NewMed(Unique("Text C"));
 			string typed=Unique("Pollen");
+			GetAllergyDefNum(typed);//in the list: nothing waits of it
 			EForm NewForm(EFormMedListLayout eFormMedListLayout,string valueString) {
 				EForm eForm=NewMedForm(eFormMedListLayout,(medicationPatA.MedDescript,""));
 				eForm.ListEFormFields[0].ValueString=valueString??eForm.ListEFormFields[0].ValueString;
@@ -353,7 +356,7 @@ namespace BPROCTests {
 			Assert.IsFalse(IsActive(allergy));
 		}
 
-		///<summary>By itself nothing is stopped, for problems neither; staff are told, also when the emptied boxes are all there is to import. What None has stopped is not named.</summary>
+		///<summary>By itself nothing is stopped, for problems neither; staff are told, also when the emptied boxes are all there is to import. What None is about is named once.</summary>
 		[TestMethod]
 		[DataRow(true)]
 		[DataRow(false)]
@@ -376,9 +379,10 @@ namespace BPROCTests {
 			eForm.ListEFormFields.AddRange(new[] { Field("allergiesNone","X"),Field("problemsNone","X") });
 			eForm.ListEFormFields.ForEach(x => x.AutoImport=true);
 			eForm.ListEFormFields[1].ValueString="";
-			EFormImport.ImportAutoFields(eForm,out listNotImported);
-			Assert.AreEqual(0,listNotImported.Count);
-			Assert.IsFalse(IsActive(allergyErased) || IsActive(diseaseErased));
+			Assert.AreEqual(0,EFormImport.ImportAutoFields(eForm,out listNotImported).Count);
+			CollectionAssert.AreEqual(new[] { "Allergies left in the chart (the form says that the patient does not have them): Fenwickine",
+				"Problems left in the chart (the form says that the patient does not have them): "+problem+"; "+kept },listNotImported);
+			Assert.IsTrue(IsActive(allergyErased) && IsActive(diseaseErased));
 		}
 
 		///<summary>A box that is not imported by itself: the import window shows it to staff, and a form without one that is imports nothing.</summary>

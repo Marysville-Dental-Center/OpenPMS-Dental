@@ -138,7 +138,7 @@ namespace OpenPmsDental {
 			//The date slider is anchored left only in its panel: its length follows the panel as wide as the chart (the designer's 5 px at its right),
 			//never shorter than its designer length.
 			if(trackToothProcDates.Parent==panelToothTrackBar) {
-				int widthTrack=Math.Max(LayoutManager.Scale(329),panelToothTrackBar.ClientSize.Width-trackToothProcDates.Left-LayoutManager.Scale(5));
+				int widthTrack=Math.Max(LayoutManager.Scale(281),panelToothTrackBar.ClientSize.Width-trackToothProcDates.Left-LayoutManager.Scale(5));
 				if(trackToothProcDates.Width!=widthTrack) {
 					LayoutManager.MoveWidth(trackToothProcDates,widthTrack);
 				}

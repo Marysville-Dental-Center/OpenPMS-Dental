@@ -458,7 +458,6 @@ Scrollable Control: For example, a panel that's set to AutoScroll=true.  These c
 				}
 				if(control.TopLevelControl.GetType() != typeof(FormODBase)){
 					//But if the control is on a windows form instead of a FormODBase, then the resize still needs to work.
-					//Example: CEMT FormCentralReportSetup --> UserControlSecurityGroup --> listAssociatedUsers --> vScroll move.
 					control.Bounds=boundsScaled;
 				}
 				return;

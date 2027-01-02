@@ -1696,7 +1696,7 @@ namespace OpenPmsDental {
 				isConfirmed=true;
 				return true;
 			}
-			if(!MsgBox.Show("ClaimL",MsgBoxButtons.OKCancel,"This claim's attachments were already submitted to DentalXChange. "
+			if(!MsgBox.ShowDefaultNo("ClaimL",MsgBoxButtons.OKCancel,"This claim's attachments were already submitted to DentalXChange. "
 				+"Images sent now are added to the same attachment. Send them?"))
 			{
 				return false;

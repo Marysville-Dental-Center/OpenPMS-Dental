@@ -1,5 +1,5 @@
 // VIEW-DRAG (docs/specs/tooth-chart-view.md, section 1.1): where the buttons and the words of a turned chart stand. At the chart's usual proportions no place is free of everything a chart can hold, so in the
-// normal view nothing stands over it there; a chart that is taller, as the big window's, has room above the front teeth.
+// normal view nothing stands over it there; a chart that is wider, as the big window's on most screens, has room at its sides, and one that is taller above the front teeth.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System.Collections.Generic;
 using System.Drawing;
@@ -12,11 +12,18 @@ namespace SparksToothChart {
 		private const float FRONT_TEETH_ABOVE_MM=7.5f;
 		///<summary>The part of the chart's width over the front teeth where nothing else reaches as high.</summary>
 		private const float FRONT_TEETH_WIDTH=0.26f;
+		///<summary>How far the last teeth can reach beyond the chart's usual proportions at the sides, in mm: third molars that were moved away from the others.</summary>
+		private const float LAST_TEETH_BESIDE_MM=8f;
 
 		///<summary>The places of the two buttons. True when they cover nothing, whatever is on the teeth: then they may stand there in the normal view too. Otherwise they are in the upper corners and no higher than
 		///the back teeth's roots leave free.</summary>
 		public static bool GetButtons(ToothChartData toothChartData,Size sizeButton,int heightButtonLow,int gap,out Rectangle rectangleLeft,out Rectangle rectangleRight) {
 			Size size=toothChartData.SizeControl;
+			if(toothChartData.RectTarget.X-LAST_TEETH_BESIDE_MM*toothChartData.ScaleMmToPix>=sizeButton.Width+gap) {
+				rectangleLeft=new Rectangle(new Point(gap,gap),sizeButton);
+				rectangleRight=new Rectangle(new Point(size.Width-gap-sizeButton.Width,gap),sizeButton);
+				return true;
+			}
 			int widthBoth=2*sizeButton.Width+gap;
 			if(toothChartData.RectTarget.Y-FRONT_TEETH_ABOVE_MM*toothChartData.ScaleMmToPix>=sizeButton.Height+gap && size.Width*FRONT_TEETH_WIDTH>=widthBoth) {
 				rectangleLeft=new Rectangle(new Point((size.Width-widthBoth)/2,gap),sizeButton);

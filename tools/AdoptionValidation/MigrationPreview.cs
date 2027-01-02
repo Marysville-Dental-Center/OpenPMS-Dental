@@ -281,7 +281,8 @@ namespace AdoptionValidation {
 		///2026-11-25); the schema check after adoption allows them only with the expected definitions.</summary>
 		public static string GetPortalEmailLine(string definitionColumn,string definitionIndex) {
 			if(definitionColumn==null && definitionIndex==null) {
-				return "patient."+SchemaVerifier.PortalActiveEmailColumn+": not present; adoption adds nothing.";
+				return "patient."+SchemaVerifier.PortalActiveEmailColumn+": not present; fork step "+SchemaVerifier.PortalActiveEmailStepLevel+" adds it with its unique key "+SchemaVerifier.PortalActiveEmailIndex
+					+", the e-mail address of every chart but Non-patient, Archived and Deleted ones (each a different one; the step waits while two of them share one).";
 			}
 			bool isOffice=(definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinition
 				|| definitionColumn==SchemaVerifier.PortalActiveEmailColumnDefinitionBeforeStep)

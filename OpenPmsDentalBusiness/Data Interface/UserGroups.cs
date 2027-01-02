@@ -70,27 +70,10 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
-		///<summary>A list of all user groups, ordered by description.  Does not include CEMT user groups.</summary>
+		///<summary>A list of all user groups, ordered by description.</summary>
 		public static List<UserGroup> GetList() {
-			return GetList(false);
-		}
-
-		///<summary>A list of all user groups, ordered by description.  Set includeCEMT to true if you want CEMT user groups included.</summary>
-		public static List<UserGroup> GetList(bool includeCEMT) {
 			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => includeCEMT || !x.IsFromCentralManager);
-		}
-
-		///<summary>Gets a list of usergroups for the API. Set doIncludeCEMT true to include CEMT usergroups.</summary>
-		public static List<UserGroup> GetListForApi(bool doIncludeCEMT) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<UserGroup>>(MethodBase.GetCurrentMethod(),doIncludeCEMT);
-			}
-			string command="SELECT * FROM usergroup ";
-			if(!doIncludeCEMT) {
-				command+=" WHERE UserGroupNumCEMT=0";
-			}
-			return Crud.UserGroupCrud.SelectMany(command);
+			return GetDeepCopy(false);
 		}
 
 		///<summary></summary>
@@ -106,40 +89,6 @@ namespace OpenPmsDentalBusiness{
 			Crud.UserGroupCrud.Update(userGroup);
 		}
 
-		///<summary>Only called from the CEMT in order to update a remote database with changes.  
-		///This method will update rows based on the UserGroupNumCEMT instead of the typical UserGroupNum column.</summary>
-		public static void UpdateCEMTNoCache(UserGroup userGroupCEMT) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroupCEMT);
-				return;
-			}
-			SecurityCalls.CheckDirect("UserGroups.UpdateCEMTNoCache");//MA-ROUTE-SECURITY: the Central Manager's
-			if(userGroupCEMT.UserGroupNum == 0) {
-				throw new Exception(userGroupCEMT.Description+" has a UserGroupNum of 0 and cannot be synced.");
-			}
-			string command="UPDATE usergroup SET "
-				+"Description = '"+POut.String(userGroupCEMT.Description)+"' "
-				+"WHERE UserGroupNumCEMT = "+POut.Long(userGroupCEMT.UserGroupNum);
-			Db.NonQ(command);
-		}
-
-		public static List<UserGroup> GetCEMTGroups() {
-			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => x.IsFromCentralManager);
-		}
-
-		///<summary>Gets a list of CEMT usergroups without using the cache.  Useful for multithreaded connections.</summary>
-		public static List<UserGroup> GetCEMTGroupsNoCache() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<UserGroup>>(MethodBase.GetCurrentMethod());
-			}
-			List<UserGroup> listUserGroups=new List<UserGroup>();
-			string command="SELECT * FROM usergroup WHERE UserGroupNumCEMT!=0";
-			DataTable tableUserGroups=Db.GetTable(command);
-			listUserGroups=Crud.UserGroupCrud.TableToList(tableUserGroups);
-			return listUserGroups;
-		}
-
 		///<summary></summary>
 		public static long Insert(UserGroup userGroup) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -150,15 +99,6 @@ namespace OpenPmsDentalBusiness{
 				return GroupSaves.Insert(userGroup);
 			}
 			return Crud.UserGroupCrud.Insert(userGroup);
-		}
-
-		///<summary>Insertion logic that doesn't use the cache. Has special cases for generating random PK's and handling Oracle insertions.</summary>
-		public static long InsertNoCache(UserGroup userGroup) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),userGroup);
-			}
-			SecurityCalls.CheckDirect("UserGroups.InsertNoCache");//MA-ROUTE-SECURITY: the Central Manager's
-			return Crud.UserGroupCrud.InsertNoCache(userGroup);
 		}
 
 		///<summary>Checks for dependencies first</summary>
@@ -194,25 +134,6 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 		
-		///<summary>Deletes without using the cache, with every membership and grant of the group.  Doesn't check dependencies.  Useful for multithreaded connections.  The group itself goes last, so
-		///that the next push finishes one that stopped in between.</summary>
-		public static void DeleteNoCache(UserGroup userGroup) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userGroup);
-				return;
-			}
-			SecurityCalls.CheckDirect("UserGroups.DeleteNoCache");//MA-ROUTE-SECURITY: the Central Manager's
-			string command="DELETE FROM usergroupattach WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
-			Db.NonQ(command);
-			command="DELETE FROM grouppermission WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
-			Db.NonQ(command);
-			//The group's grants of the program's own permissions (FORK-ROWS).
-			command="DELETE FROM "+GroupPermissions.TABLE_FORK_GROUP_PERMISSION+" WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
-			Db.NonQ(command);
-			command="DELETE FROM usergroup WHERE UserGroupNum="+POut.Long(userGroup.UserGroupNum);
-			Db.NonQ(command);
-		}
-
 		///<summary></summary>
 		public static UserGroup GetGroup(long userGroupNum) {
 			Meth.NoCheckMiddleTierRole();
@@ -220,16 +141,10 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Returns a list of usergroups given a list of usergroupnums.</summary>
-		public static List<UserGroup> GetList(List<long> listUserGroupNums, bool includeCEMT) {
+		public static List<UserGroup> GetList(List<long> listUserGroupNums) {
 			Meth.NoCheckMiddleTierRole();
 			List<UserGroup> listUserGroupsRet = new List<UserGroup>();
-			List<UserGroup> listUserGroups;
-			if(includeCEMT) {
-				listUserGroups=GetDeepCopy(false);
-			}
-			else {
-				listUserGroups=GetList();
-			}
+			List<UserGroup> listUserGroups=GetList();
 			for(int i=0;i<listUserGroupNums.Count;i++) {
 				UserGroup userGroup = listUserGroups.FirstOrDefault(x => x.UserGroupNum == listUserGroupNums[i]);
 				if(userGroup != null) { //should never be null.
@@ -254,10 +169,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns a list of usergroups for a given user. 
 		///Returns an empty list if the user is not associated to any user groups. (should never happen)</summary>
-		public static List<UserGroup> GetForUser(long userNum, bool includeCEMT) {
+		public static List<UserGroup> GetForUser(long userNum) {
 			Meth.NoCheckMiddleTierRole();
 			//get the user group attaches.
-			return GetList(UserGroupAttaches.GetForUser(userNum).Select(x => x.UserGroupNum).ToList(),includeCEMT);
+			return GetList(UserGroupAttaches.GetForUser(userNum).Select(x => x.UserGroupNum).ToList());
 		}
 
 		///<summary>Why a user with the permission Add New User, but without Security Admin, cannot add one now: the default user group, the only one they can give, has Security Admin (GroupPermissions.

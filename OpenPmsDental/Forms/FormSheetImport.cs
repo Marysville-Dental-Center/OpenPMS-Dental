@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -143,6 +143,7 @@ namespace OpenPmsDental {
 			}
 			_hasSectionAllergies=false;
 			if(EFormCur!=null){
+				EFormFields.SetIsHiddenConditFlags(EFormCur.ListEFormFields,EFormCur.DateTimeShown);
 				if(EFormCur.ListEFormFields.Exists(x=>
 					x.DbLink.In("allergiesNone","allergiesOther")
 					|| x.DbLink.StartsWith("allergy:")
@@ -284,7 +285,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=patientGender;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid gender."));
+							ShowNotValid("Gender",fieldVal," is not a valid gender.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -313,7 +314,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=patientPosition;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid PatientPosition."));
+							ShowNotValid("Position",fieldVal," is not a valid PatientPosition.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -483,7 +484,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=contactMethod;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid ContactMethod."));
+							ShowNotValid("PreferContactMethod",fieldVal," is not a valid ContactMethod.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -515,7 +516,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=contactMethod;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid ContactMethod."));
+							ShowNotValid("PreferConfirmMethod",fieldVal," is not a valid ContactMethod.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -547,7 +548,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=contactMethod;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid ContactMethod."));
+							ShowNotValid("PreferRecallMethod",fieldVal," is not a valid ContactMethod.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -870,7 +871,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=relat;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid Relationship."));
+							ShowNotValid("ins1Relat",fieldVal," is not a valid Relationship.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -1081,7 +1082,7 @@ namespace OpenPmsDental {
 							importRow.NewValObj=relat;
 						}
 						catch {
-							MessageBox.Show(fieldVal+Lan.g(this," is not a valid Relationship."));
+							ShowNotValid("ins2Relat",fieldVal," is not a valid Relationship.");
 						}
 					}
 					importRow.ImpValDisplay=importRow.NewValDisplay;
@@ -1591,18 +1592,19 @@ namespace OpenPmsDental {
 				if(HealthImportMatch.SaysBoth(EFormCur.ListEFormFields,"allergiesNone",isHiddenToo:true)) {
 					isCheckedAllergiesNone=false;//what the form names counts
 					AddRowOfBoth(Lan.g(this,"None, and an allergy"));
-					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"allergiesNone",isHiddenToo:true);
+					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"allergiesNone",isHiddenToo:true,isUnclearToo:true);
 					listAllergiesPat.FindAll(x=>!HealthImportMatch.IsNamed(listNamed,listAllergyDefs.Find(y=>y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)).ForEach(x=>SetRemove(x,"None",isTicked:false));
 				}
+				AddRowOfUnclearNone("allergiesNone",typeof(Allergy));
 				if(isCheckedAllergiesNone!=null) {
 					//The fill window lets nobody save None beside allergiesOther and allergy:..., but a form that was filled elsewhere can say both.
 					if(isCheckedAllergiesNone==true) {
 						for(int a=0;a<listAllergiesPat.Count;a++) {
-							SetRemove(listAllergiesPat[a],"None");
+							SetRemove(listAllergiesPat[a],"None",isByNone:true);
 						}
 					}
 				}
-				fieldVal=GetInputValue("allergiesOther");
+				fieldVal=HealthImportMatch.GetTyped(EFormCur.ListEFormFields,"allergiesOther");
 				if(fieldVal!=null) {
 					//if allergiesNone was checked, this box will be empty, so loop list will also be empty.
 					List<string> listStrsInput=HealthImportMatch.SplitTyped(fieldVal);
@@ -1615,10 +1617,8 @@ namespace OpenPmsDental {
 							//The patient already has this as an active allergy, by its name or as "Other", so there's no action for us to take.
 							//This is common because of prefill.
 						}
-						if(listStrAllergiesChecks.Contains(listStrsInput[a])) {
-							//If there is a checkbox or radiobutton for an allergy, but user also types it in here,
-							//then we have a slight problem. We have to pick one or the other, and they might not match.
-							//We have decided in that case to depend on the checkbox/radiobutton and ignore whatever happens in this box.
+						if(HealthImportMatch.ReadOwnBox(EFormCur.ListEFormFields,"allergy:",listStrsInput[a])!=EnumEFormYesNo.Nothing) {
+							//Its own checkbox or radiobutton has a row below: with a Yes the same one, with a No that contradicts it one for staff to decide. An empty one says nothing, so what is typed here counts.
 							continue;
 						}
 						AllergyDef allergyDef=_formImportRecords.GetAllergyDefForName(listStrsInput[a]);//also a hidden one
@@ -1657,30 +1657,29 @@ namespace OpenPmsDental {
 				//Allergy checkboxes and radiobuttons:
 				for(int i=0;i<listEFormFieldsAllergyCheck.Count;i++){
 					string strAllergyCheck=listEFormFieldsAllergyCheck[i].DbLink.Substring(8);
-					AllergyDef allergyDef=_formImportRecords.GetAllergyDefForName(strAllergyCheck);//also a hidden one: the import uses it, instead of making a second one
-					if(allergyDef==null){
-						//This shouldn't normally happen, but it certainly is possible because user could change an allergyDef name after adding the checkbox or radiobutton,
-						//or this could be an imported form with no allergyDef in the db representing the value in this checkbox/radiobut.
-						//We will just add this for them. That way, all imported forms will correctly work.
-						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
-					}
 					List<Allergy> listAllergiesSame=HealthImportMatch.FindAllergies(listAllergiesPat,listAllergyDefs,strAllergyCheck);
 					//We don't also need to check list of pending imports because allergiesOther defers to this section.
+					if(EFormYesNo.IsUnclear(listEFormFieldsAllergyCheck[i])) {
+						AddRowsUnclear(EFormYesNo.GetWords(listEFormFieldsAllergyCheck[i]),strAllergyCheck,typeof(Allergy),listAllergiesSame.ConvertAll(x=>(object)x));
+						continue;
+					}
+					if(HealthImportMatch.IsNoAndTyped(listEFormFieldsAllergyCheck[i],"allergy:",fieldVal)) {
+						AddRowsUnclear(HealthImportMatch.NO_AND_TYPED,strAllergyCheck,typeof(Allergy),listAllergiesSame.ConvertAll(x=>(object)x));
+						continue;
+					}
+					bool? hasIt=EFormImport.GetYesNo(listEFormFieldsAllergyCheck[i]);
 					if(listAllergiesSame.Count==0){
 						//This patient does not have an active allergy matching the allergy for this checkbox.
 						//Notice that we do not look at inactive allergies and consider flipping them back to active.
 						//Once someone has an allergy, it doesn't go away. We don't need to consider that fancy edge case.
 						//The worst consequence is that they might end up with one active and one inactive. No big deal.
-						if(listEFormFieldsAllergyCheck[i].ValueString=="X"//checkbox
-							|| listEFormFieldsAllergyCheck[i].ValueString=="Y")//radiobutton
-						{
+						if(hasIt==true) {//a checked box or a Yes
 							//add
 							importRow=new ImportRow();
 							importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
 							importRow.OldValDisplay="";
 							importRow.OldValObj=null;
 							importRow.NewValDisplay=strAllergyCheck;//this is how we will know what to add
-							importRow.IsDefToAdd=allergyDef==null || allergyDef.IsHidden;
 							importRow.NewValObj=null;//no object until we later create one
 							importRow.ImpValDisplay="(add)";
 							importRow.ImpValObj=null;//no object until we later create one
@@ -1695,18 +1694,15 @@ namespace OpenPmsDental {
 					}
 					else{
 						//This patient does have an active allergy matching the allergy for this checkbox.
-						if((listEFormFieldsAllergyCheck[i].FieldType==EnumEFormFieldType.CheckBox
-							&& listEFormFieldsAllergyCheck[i].ValueString=="")
-							|| listEFormFieldsAllergyCheck[i].ValueString=="N")//radiobutton (empty rb indicates no change)
-						{
+						if(hasIt==false) {//an empty box or a No (empty radiobuttons indicate no change)
 							//remove
-							if(isCheckedAllergiesNone==true || HealthImportMatch.IsTypedToo(strAllergyCheck,fieldVal,listEFormFieldsAllergyCheck.ConvertAll(x=>x.DbLink.Substring(8)))){
+							if(isCheckedAllergiesNone==true || HealthImportMatch.IsTypedToo(strAllergyCheck,fieldVal)){
 								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
 							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strAllergyCheck,listAllergiesSame.Select(x=>x.Reaction));
 							//A No is an answer. An empty box is one only if the patient was shown the check mark.
 							listAllergiesSame.ForEach(x=>SetRemove(x,"(unchecked)",
-								isTicked:!isWhichUnknown && (listEFormFieldsAllergyCheck[i].ValueString=="N" || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
+								isTicked:!isWhichUnknown && (!string.IsNullOrWhiteSpace(listEFormFieldsAllergyCheck[i].ValueString) || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
 						}
 						else{
 							//db is already accurate
@@ -1718,7 +1714,7 @@ namespace OpenPmsDental {
 			#region Medications (eForms)
 			if(EFormCur!=null && _hasSectionMeds){
 				_listImportRows.Add(CreateSeparator("Medications"));
-				EFormField eFormFieldMedList=EFormCur.ListEFormFields.Find(x=>x.FieldType==EnumEFormFieldType.MedicationList);
+				EFormField eFormFieldMedList=EFormMedList.GetFirst(EFormCur.ListEFormFields,out List<EFormMed> listEFormMeds,out bool isList);
 				//No need to check for null because we already did that when setting _hasSectionMeds
 				EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eFormFieldMedList.ValueLabel);
 				List<MedicationPat> listMedicationPats=_formImportRecords.GetMedicationPats(includeDiscontinued:false);
@@ -1745,11 +1741,10 @@ namespace OpenPmsDental {
 					importRow.TypeObj=typeof(MedicationPat);
 					_listImportRows.Add(importRow);
 				}
-				List<EFormMedMatch> listEFormMedMatchesAdd=HealthImportMatch.MatchMeds(listMedNames,EFormMedList.Read(eFormFieldMedList.ValueString),out List<EFormMedMatch> listEFormMedMatches);
+				List<EFormMedMatch> listEFormMedMatchesAdd=HealthImportMatch.MatchMeds(listMedNames,listEFormMeds,out List<EFormMedMatch> listEFormMedMatches);
 				//If the med is already present, import the freq & quant.
 				bool isCol2=eFormMedListLayout.ImportCol2AppendDate || eFormMedListLayout.ImportCol2OverwriteDate || eFormMedListLayout.ImportCol2Append || eFormMedListLayout.ImportCol2Overwrite;
 				bool isDated=!eFormMedListLayout.ImportCol2Overwrite && !eFormMedListLayout.ImportCol2Append;
-				bool isList=EFormMedList.IsList(eFormFieldMedList.ValueString);
 				bool isAppend=!eFormMedListLayout.ImportCol2Overwrite && !(isDated && eFormMedListLayout.ImportCol2OverwriteDate);
 				for(int a=0;a<listMedicationPats.Count;a++){
 					EFormMedMatch eFormMedMatch=listEFormMedMatches[a];
@@ -1837,18 +1832,19 @@ namespace OpenPmsDental {
 				if(HealthImportMatch.SaysBoth(EFormCur.ListEFormFields,"problemsNone",isHiddenToo:true)) {
 					isCheckedProblemsNone=false;//what the form names counts
 					AddRowOfBoth(Lan.g(this,"None, and a problem"));
-					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"problemsNone",isHiddenToo:true);
+					List<string> listNamed=HealthImportMatch.GetNamed(EFormCur.ListEFormFields,"problemsNone",isHiddenToo:true,isUnclearToo:true);
 					listDiseasesPat.FindAll(x=>!HealthImportMatch.IsNamed(listNamed,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote)).ForEach(x=>SetRemove(x,"None",isTicked:false));
 				}
+				AddRowOfUnclearNone("problemsNone",typeof(Disease));
 				if(isCheckedProblemsNone!=null) {
 					//The fill window lets nobody save None beside diseasesOther and disease:..., but a form that was filled elsewhere can say both.
 					if(isCheckedProblemsNone==true) {
 						for(int a=0;a<listDiseasesPat.Count;a++) {
-							SetRemove(listDiseasesPat[a],"None");
+							SetRemove(listDiseasesPat[a],"None",isByNone:true);
 						}
 					}
 				}
-				fieldVal=GetInputValue("problemsOther");
+				fieldVal=HealthImportMatch.GetTyped(EFormCur.ListEFormFields,"problemsOther");
 				if(fieldVal!=null) {
 					//if problemsNone was checked, this box will be empty, so loop list will also be empty.
 					List<string> listStrsInput=HealthImportMatch.SplitTyped(fieldVal);
@@ -1861,10 +1857,8 @@ namespace OpenPmsDental {
 							//The patient already has this as an active problem, by its name or as "Other", so there's no action for us to take.
 							//This is common because of prefill.
 						}
-						if(listStrProblemChecks.Contains(listStrsInput[a])) {
-							//If there is a checkbox or radiobutton for a problem, but user also types it in here,
-							//then we have a slight conundrum. We have to pick one or the other, and they might not match.
-							//We have decided in that case to depend on the checkbox/radiobutton and ignore whatever happens in this box.
+						if(HealthImportMatch.ReadOwnBox(EFormCur.ListEFormFields,"problem:",listStrsInput[a])!=EnumEFormYesNo.Nothing) {
+							//As for allergies.
 							continue;
 						}
 						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
@@ -1909,7 +1903,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//This pt disease is not typed in the box. As with allergies, staff decide: it is listed without a tick.
-						bool wasShown=HealthImportMatch.WasShown(EFormCur,listDiseasesPat[a].DateTStamp);
+						bool wasShown=HealthImportMatch.WasShown(EFormCur,listDiseasesPat[a].DateTStamp) && (diseaseDef.DiseaseName!="Other" || _formImportRecords.IsShownToPatient(listDiseasesPat[a]));
 						SetRemove(listDiseasesPat[a],wasShown ? "(removed)" : "(not on the form)",isTicked:false);
 					}
 				}//if problemsOther
@@ -1917,30 +1911,29 @@ namespace OpenPmsDental {
 				//Problem checkboxes and radiobuttons:
 				for(int i=0;i<listEFormFieldsProblemCheck.Count;i++){
 					string strProblemCheck=listEFormFieldsProblemCheck[i].DbLink.Substring(8);
-					DiseaseDef diseaseDef=DiseaseDefs.GetForName(strProblemCheck);
-					if(diseaseDef==null){
-						//This shouldn't normally happen, but it certainly is possible because user could change a diseaseDef name after adding the checkbox or radiobutton,
-						//or this could be an imported form with no diseaseDef in the db representing the value in this checkbox/radiobut.
-						//We will just add this for them. That way, all imported forms will correctly work.
-						//That is done with the import (IsDefToAdd), so that only looking at this window adds nothing.
-					}
 					List<Disease> listDiseasesSame=HealthImportMatch.FindProblems(listDiseasesPat,strProblemCheck);
 					//We don't also need to check list of pending imports because diseasesOther defers to this section.
+					if(EFormYesNo.IsUnclear(listEFormFieldsProblemCheck[i])) {
+						AddRowsUnclear(EFormYesNo.GetWords(listEFormFieldsProblemCheck[i]),strProblemCheck,typeof(Disease),listDiseasesSame.ConvertAll(x=>(object)x));
+						continue;
+					}
+					if(HealthImportMatch.IsNoAndTyped(listEFormFieldsProblemCheck[i],"problem:",fieldVal)) {
+						AddRowsUnclear(HealthImportMatch.NO_AND_TYPED,strProblemCheck,typeof(Disease),listDiseasesSame.ConvertAll(x=>(object)x));
+						continue;
+					}
+					bool? hasIt=EFormImport.GetYesNo(listEFormFieldsProblemCheck[i]);
 					if(listDiseasesSame.Count==0){
 						//This patient does not have an active disease matching the problem for this checkbox or radiobutton.
 						//Notice that we do not look at inactive diseases and consider flipping them back to active.
 						//Once someone has a problem, it tends to not go away. We don't need to consider that fancy edge case.
 						//The worst consequence is that they might end up with one active and one inactive. No big deal.
-						if(listEFormFieldsProblemCheck[i].ValueString=="X"//checkbox
-							|| listEFormFieldsProblemCheck[i].ValueString=="Y")//radiobutton
-						{
+						if(hasIt==true) {//a checked box or a Yes
 							//add
 							importRow=new ImportRow();
 							importRow.FieldName="";//There is no fieldname that makes sense. It's a combination of multiple.
 							importRow.OldValDisplay="";
 							importRow.OldValObj=null;
 							importRow.NewValDisplay=strProblemCheck;//this is how we will know what to add
-							importRow.IsDefToAdd=diseaseDef==null;
 							importRow.NewValObj=null;//no object until we later create one
 							importRow.ImpValDisplay="(add)";
 							importRow.ImpValObj=null;//no object until we later create one
@@ -1955,18 +1948,15 @@ namespace OpenPmsDental {
 					}
 					else{
 						//This patient does have an active disease matching the problem for this checkbox or radiobutton.
-						if((listEFormFieldsProblemCheck[i].FieldType==EnumEFormFieldType.CheckBox
-							&& listEFormFieldsProblemCheck[i].ValueString=="")
-							|| listEFormFieldsProblemCheck[i].ValueString=="N")//radiobutton (empty rb indicates no change)
-						{
+						if(hasIt==false) {//an empty box or a No (empty radiobuttons indicate no change)
 							//remove
-							if(isCheckedProblemsNone==true || HealthImportMatch.IsTypedToo(strProblemCheck,fieldVal,listEFormFieldsProblemCheck.ConvertAll(x=>x.DbLink.Substring(8)))){
+							if(isCheckedProblemsNone==true || HealthImportMatch.IsTypedToo(strProblemCheck,fieldVal)){
 								continue;//None has stopped it already, or the patient typed it, in another spelling than the box
 							}
 							bool isWhichUnknown=HealthImportMatch.IsWhichUnknown(strProblemCheck,listDiseasesSame.Select(x=>x.PatNote));
 							//A No is an answer. An empty box is one only if the patient was shown the check mark.
 							listDiseasesSame.ForEach(x=>SetRemove(x,"(unchecked)",
-								isTicked:!isWhichUnknown && (listEFormFieldsProblemCheck[i].ValueString=="N" || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
+								isTicked:!isWhichUnknown && (!string.IsNullOrWhiteSpace(listEFormFieldsProblemCheck[i].ValueString) || HealthImportMatch.WasShown(EFormCur,x.DateTStamp))));
 						}
 						else{
 							//db is already accurate
@@ -1978,11 +1968,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
+			SetRowsOfMix();
 			int scrollVal=gridMain.ScrollValue;
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn gridColumn; 
-			gridColumn=new GridColumn(Lan.g(this,"FieldName"),135);
+			gridColumn=new GridColumn(Lan.g(this,"FieldName"),128);
 			gridMain.Columns.Add(gridColumn);
 			gridColumn=new GridColumn(Lan.g(this,"Current Value"),175);
 			gridMain.Columns.Add(gridColumn);
@@ -1992,6 +1983,11 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(gridColumn);
 			gridColumn=new GridColumn(Lan.g(this,"Do Import"),65,HorizontalAlignment.Center);
 			gridMain.Columns.Add(gridColumn);
+			bool hasUnlisted=HasUnlisted();
+			if(hasUnlisted) {
+				gridColumn=new GridColumn(Lan.g(this,"Add to List"),69,HorizontalAlignment.Center);
+				gridMain.Columns.Add(gridColumn);
+			}
 			gridMain.ListGridRows.Clear();
 			GridRow gridRow;
 			GridCell gridCell;
@@ -2022,7 +2018,7 @@ namespace OpenPmsDental {
 					}
 					gridRow.Cells.Add(gridCell);
 					string nameHint=GetNameHint(_listImportRows[i]);
-					gridCell=new GridCell(_listImportRows[i].ImpValDisplay+(nameHint=="" ? "" : "\r\n"+nameHint));
+					gridCell=new GridCell(GetImpValShown(_listImportRows[i])+(nameHint=="" ? "" : "\r\n"+nameHint));
 					if(patientFieldShown!=null && _listImportRows[i].IsImpValStored) {
 						gridCell=new GridCellPatientField(patientFieldShown);
 					}
@@ -2038,6 +2034,9 @@ namespace OpenPmsDental {
 					else {
 						gridRow.Cells.Add("");
 					}
+				}
+				if(hasUnlisted) {
+					gridRow.Cells.Add(_listImportRows[i].IsDefToAdd ? "X" : "");
 				}
 				gridMain.ListGridRows.Add(gridRow);
 			}
@@ -2223,7 +2222,7 @@ namespace OpenPmsDental {
 				if(eFormField is null){
 					return null;
 				}
-				return eFormField.ValueString=="X";
+				return EFormYesNo.IsNone(eFormField);
 			}
 			return null;
 		}
@@ -2300,16 +2299,25 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {
+			if(e.Col==COL_ADD_TO_LIST) {
+				ToggleAddToList(_listImportRows[e.Row]);
+				return;
+			}
 			if(e.Col!=4) {
 				return;
 			}
 			if(_listImportRows[e.Row].IsSectionHeader || _listImportRows[e.Row].IsNote) {
 				return;
 			}
+			if(_listImportRows[e.Row].ObjOther!=null && EFormCur==null) {
+				ToggleAddToList(_listImportRows[e.Row]);//there is nothing else to import
+				return;
+			}
 			if(!IsImportable(_listImportRows[e.Row])) {
 				return;
 			}
 			_listImportRows[e.Row].DoImport=!_listImportRows[e.Row].DoImport;
+			_listImportRows[e.Row].IsDecided=false;//a tick decides by itself; without it the row is open again
 			SetEFormHealthDisplay(_listImportRows[e.Row]);
 			FillGrid();
 		}
@@ -2891,11 +2899,23 @@ namespace OpenPmsDental {
 
 		private void butImport_Click(object sender,EventArgs e) {
 			if(!_listImportRows.Any(x => x.DoImport)) {
-				MsgBox.Show(this,"No rows are set for import.");
+				if(IsOnlyMarkingLeft()) {
+					if(IsLeavingOutWanted() && IsMarkingWanted() && MarkAsImported()) {
+						LogKeptAgainstNone();
+						MsgBox.Show(this,"Done.");
+						DialogResult=DialogResult.OK;
+					}
+				}
+				else {
+					SetupListsL.Tell(Lan.g(this,"No rows are set for import.")+"\r\n\r\n"+GetUndecidedText());
+				}
 				return;
 			}
 			if(_listImportRows.Any(x => x.DoImport && x.ImpValObj is DateTime && x.ImpValDisplay==INVALID_DATE)) {
 				MsgBox.Show(this,$"Please fix data entry errors first (ImportValues with '{INVALID_DATE}').");
+				return;
+			}
+			if(!IsOtherInLists() || !IsUndecidedWanted() || !IsNoneWanted() || !IsKeepingAgainstNoneWanted() || !IsLeavingOutWanted() || !IsMixWanted() || !PutOthersInList()) {
 				return;
 			}
 			bool isRouted=!PatientCalls.IsDirect();//MA-ROUTE-ROWS, FormSheetImport.Routed.cs: the patient, the patient fields, the referral source and the emergency contact are one save
@@ -3121,7 +3141,7 @@ namespace OpenPmsDental {
 			if(!isHealthRouted && SheetCur!=null && SheetCur.SheetType==SheetTypeEnum.MedicalHistory){
 				List<ImportRow> listImportRowsHealth=OrderStopsFirst(_listImportRows);
 				for(int i=0;i<listImportRowsHealth.Count;i++) {
-					if(!listImportRowsHealth[i].DoImport) {
+					if(!listImportRowsHealth[i].DoImport || listImportRowsHealth[i].ObjOther!=null) {
 						continue;
 					}
 					if(listImportRowsHealth[i].TypeObj==null) {//Should never happen.
@@ -3157,7 +3177,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Allergy does not exist for this patient yet so create one.
-						SheetImportHealth.AddAllergy(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8));
+						SheetImportHealth.AddAllergy(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8),listImportRowsHealth[i].IsDefToAdd);
 					}
 					#endregion Allergies (sheets)
 					#region Medications (sheets)
@@ -3217,7 +3237,7 @@ namespace OpenPmsDental {
 							continue;
 						}
 						//Problem does not exist for this patient yet so create one.
-						SheetImportHealth.AddProblem(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8));
+						SheetImportHealth.AddProblem(_patient.PatNum,((SheetField)listImportRowsHealth[i].NewValObj).FieldName.Remove(0,8),listImportRowsHealth[i].IsDefToAdd);
 					}
 					#endregion Diseases (sheets)
 				}
@@ -3255,7 +3275,7 @@ namespace OpenPmsDental {
 						}
 						if(allergyDef==null){
 							//This allergy that they typed in does not have any matching allergyDef, so we will use "Other".
-							//This won't happen for checkboxes, because their def was just added.
+							//There is one: IsOtherInLists.
 							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
 							if(allergyDefOther==null){//this will only happen once, and then all patients will reuse it for years.
 								allergyDefOther=new AllergyDef();
@@ -3366,7 +3386,7 @@ namespace OpenPmsDental {
 						}
 						if(diseaseDef==null){
 							//This disease that they typed in does not have any matching diseaseDef, so we will use "Other".
-							//This won't happen for checkboxes, because their def was just added.
+							//There is one: IsOtherInLists.
 							DiseaseDef diseaseDefOther=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName=="Other");
 							if(diseaseDefOther==null){//this will only happen once, and then all patients will reuse it for years.
 								diseaseDefOther=new DiseaseDef();
@@ -3418,24 +3438,30 @@ namespace OpenPmsDental {
 			if(logText!="") {
 				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,logText,0,LogSources.None,DateTime.Now));
 			}
-			bool isMarkedByApi=isRouted && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn();
-			if(isMarkedByApi) {//READS-SETUP: last of all; it enters the line below itself. Refused, which is said, the rest is saved all the same.
+			MarkAsImported();//refused, which is said, the rest is saved all the same
+			LogKeptAgainstNone();
+			MsgBox.Show(this,"Done.");
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Last of all: the form counts as imported, and nothing of it waits any more. False when that was refused, which the user has been told.</summary>
+		private bool MarkAsImported() {
+			if(!PatientCalls.IsDirect() && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {//READS-SETUP: the API enters the line below itself
 				bool isEForm=EFormCur!=null;
-				SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.MarkImported(_patient.PatNum,
+				return SetupListsL.TrySave(() => OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.MarkImported(_patient.PatNum,
 					isEForm ? OpenPmsDentalBusiness.Api.PatientsArea.PatientFormSource.EForm : OpenPmsDentalBusiness.Api.PatientsArea.PatientFormSource.Sheet,isEForm ? EFormCur.EFormNum : SheetCur.SheetNum));
 			}
-			if(SheetCur!=null && !isMarkedByApi) {
+			if(SheetCur!=null) {
 				//Recorded with the SheetNum so the Patient Forms window can show the sheet as Imported (PatientFormsList.IsImportLog).
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,PatientFormsList.GetImportLogTextSheet(SheetCur.SheetNum,SheetCur.Description),
 					SheetCur.SheetNum,DateTime.MinValue);
 			}
-			if(EFormCur!=null && !isMarkedByApi) {
+			if(EFormCur!=null) {
 				//Since Open Dental 25.2 the eForm's status does not record the import (it stays Filled or None). The audit trail does, with the EFormNum.
 				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,_patient.PatNum,PatientFormsList.GetImportLogTextEForm(EFormCur.EFormNum,EFormCur.Description),
 					EFormCur.EFormNum,DateTime.MinValue);
 			}
-			MsgBox.Show(this,"Done.");
-			DialogResult=DialogResult.OK;
+			return true;
 		}
 
 		///<summary>The scan with what was read from it, from the database. Null for one that is no side of a card.</summary>
@@ -3556,7 +3582,7 @@ namespace OpenPmsDental {
 					|| (x.IsSectionHeader && x.FieldName=="Insurance Policy "+ordinal));
 			}
 			_listImportRows.Add(CreateSeparator("Pending Insurance"));
-			EFormFields.SetIsHiddenConditFlags(EFormCur.ListEFormFields);
+			EFormFields.SetIsHiddenConditFlags(EFormCur.ListEFormFields,EFormCur.DateTimeShown);
 			List<PatPlan> listPatPlans=_listPatPlans;
 			List<InsPending> listInsPendings=_formImportRecords.GetInsPendings();
 			for(int i=0;i<listEFormFieldsInsPick.Count;i++) {
@@ -3636,6 +3662,8 @@ namespace OpenPmsDental {
 			public bool IsSectionHeader;
 			///<summary>A row that only tells staff something. Nothing can be chosen or imported.</summary>
 			public bool IsNote;
+			///<summary>The note of SetRowsOfMix.</summary>
+			public bool IsMixNote;
 			///<summary>This can apply to Old, New, or Imp. Frequently some of those will be null and an object will only be present in other(s).</summary>
 			public Type TypeObj;
 			///<summary>Some fields are not importable, but they still need to be made obvious to user by coloring the user-entered value red.</summary>
@@ -3647,8 +3675,20 @@ namespace OpenPmsDental {
 			public bool DoRemove;
 			///<summary>This will trigger addition of an allergy, med, or disease to a patient.</summary>
 			public bool DoAdd;
-			///<summary>For the answer of a checkbox or radiobutton whose allergy or problem is not in the list yet: the import adds it to the list.</summary>
+			///<summary>What the form says, in the patient's words, where that is neither a clear Yes nor a clear No (EFormYesNo): staff decide. Null for any other row.</summary>
+			public string WordsUnclear;
+			///<summary>Of a row with WordsUnclear: staff answered it, and the answer needs no tick.</summary>
+			public bool IsDecided;
+			///<summary>The form's None ticked this row to be set inactive, and nobody has answered it by itself: Import asks.</summary>
+			public bool IsByNone;
+			public bool IsUndecided => WordsUnclear!=null && !DoImport && !IsDecided;
+			///<summary>Add to List: the import adds the name of an allergy or problem that is not in the practice's list to it. Else it goes in as Other.</summary>
 			public bool IsDefToAdd;
+			///<summary>The patient's entry that has the row's name as the words of Other (SetRowsUnderOther).</summary>
+			public object ObjOther;
+			///<summary>The name that IsListed, or ObjOther, is about.</summary>
+			public string NameListed;
+			public bool IsListed;
 			///<summary>We need this for meds when we import. This is not what the patient entered or what we show to the user. Instead, it's the new value that should go in the db. So it's the original plus the appended.</summary>
 			public string MedStrengthFreq;
 			///<summary>We need this for meds when we import.</summary>

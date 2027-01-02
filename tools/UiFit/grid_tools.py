@@ -288,7 +288,7 @@ def bottom_anchored_high(tree, designer):
 
 def window_files(root, windows):
     """fit_tools.window_files, and (UI-12 slice 12) for a window with no designer file of its name, the .cs file of its name that holds its
-    InitializeComponent (the Central Manager's FormCentralChooseDatabase and FormCentralLogOn keep their designer code in the window's own
+    InitializeComponent (it keeps its designer code in the window's own
     file), else the designer file of its assembly's folder that declares the class. Only for such windows: a window with a designer file finds the same files as before."""
     wf = fit_tools.window_files(root, windows)
     missing = [w for w in windows if not wf.get(w)]
@@ -441,7 +441,7 @@ def check_width(n, text_room=None):
 def box_left_text_align(n):
     """UI-12 slice 12 fix round: the TextAlign a check box or radio button turned box-left needs, or None. In a plain window the stock
     check box and radio button draw their TextAlign: one that had its box on the right with its text right-aligned (MiddleRight) kept that
-    alignment and drew its text 23 to 27 px after the box instead of about 16 (FormCentralConnections' Automatically Log On, GraphQuantity
+    alignment and drew its text 23 to 27 px after the box instead of about 16 (GraphQuantity
     OverTime's All, Top and None). Its text goes to the left of its bounds with the box: MiddleRight -> MiddleLeft (TopRight -> TopLeft).
     UI.CheckBox and the program windows' radio look (UiRadioLook) draw their text after the box whatever the TextAlign: no row."""
     if not PLAIN_WINDOW[0] or n.type not in ("System.Windows.Forms.CheckBox",) + RADIO_TYPES:
@@ -2338,7 +2338,7 @@ NO_LABEL_PICKERS = set()  # this window's clinic pickers with ShowLabel = false
 MULTI_PICKERS = set()  # this window's clinic pickers with IsMultiSelect = true (the label "Clinics")
 PLAIN_WINDOW = [False]  # UI-12 slice 12: the window being planned is a plain window (is_plain_window)
 # The plain exes' and plain libraries' folders (tests/UiRefreshTests/Scan/WindowBuilder.cs, ArrayPlainExes and ArrayPlainLibraries).
-PLAIN_FOLDERS = ("CentralManager", "DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings",
+PLAIN_FOLDERS = ("DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings",
                  "OpenPmsDentalHL7", "RdlDesign", "ServiceManager", "UpdateFileCopier", "xCrudGenerator", "OpenPmsDentalGraph")
 
 
@@ -2352,8 +2352,7 @@ def plain_client_root(tree):
 
 def is_plain_window(root, designer_rel, simple):
     """UI-12 slice 12: a plain window, a Form that is not a FormODBase or a UserControl of a plain exe or library (GridRulesTests.IsPlain):
-    its designer is in a plain exe's or library's folder and no code file of the class derives it from FormODBase (the Central Manager's
-    FormCentralSecurity and FormCentralReportSetup are FormODBase windows)."""
+    its designer is in a plain exe's or library's folder and no code file of the class derives it from FormODBase."""
     if designer_rel.replace("\\", "/").split("/")[0] not in PLAIN_FOLDERS:
         return False
     files = code_files_for(root, simple) + [designer_rel]

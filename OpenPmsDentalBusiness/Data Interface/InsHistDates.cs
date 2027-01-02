@@ -238,6 +238,8 @@ namespace OpenPmsDentalBusiness {
 		public List<ClaimProc> ListClaimProcs=new List<ClaimProc>();
 		///<summary>The API's rows are not those that were asked for: the code groups changed since.</summary>
 		public bool HasOtherRows;
+		///<summary>The version of all of it, for the save; "" when it is not known.</summary>
+		public string ETag="";
 	}
 
 	///<summary>One date box of the Insurance History window: the procedure it showed when the window loaded, and the date it holds now.</summary>

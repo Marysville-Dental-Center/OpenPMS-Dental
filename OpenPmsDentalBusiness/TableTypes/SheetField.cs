@@ -77,6 +77,30 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Used to store the key to display signature box when printing.  Not stored in DB.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public string SigKey;
+		///<summary>A field above it grew and pushed it down when the sheet was laid out (SheetUtil.CalculateHeights).  Not stored in DB.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsPushedDown;
+		///<summary>Where the field was, and how high, before the sheet was laid out for the first time.  -1: it was not.  Not stored in DB.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public int YPosBefore=-1;
+		///<summary>See YPosBefore.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public int HeightBefore=-1;
+		///<summary>See YPosBefore.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public float FontSizeBefore=-1;
+		///<summary>How high the field is when its empty end is not left out (SheetUtil.TrimEmptyEnd).  -1: nothing was left out.  Not stored in DB.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public int HeightUntrimmed=-1;
+		///<summary>Where the field was then.  Only with HeightUntrimmed.  Not stored in DB.</summary>
+		[XmlIgnore]
+		[CrudColumn(IsNotDbColumn=true)]
+		public int YPosUntrimmed=-1;
 		///<summary>DateTime that a sheet was signed.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
 		public DateTime DateTimeSig;

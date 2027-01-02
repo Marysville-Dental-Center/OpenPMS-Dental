@@ -232,6 +232,40 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(arrayTexts[1],"EXAMPLETON");
 		}
 
+		///<summary>Every answer of the file, each with its own status, day and amount, also where two are about one claim identifier.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AClaimStatusResponse_ShowsEachAnswerAsItCame() {
+			static string Status(string claimIdentifier,string category,string amount,string day) => "HL*4*3*PT~NM1*QC*1*EXAMPLETON*PAT****MI*S-100~TRN*2*"+claimIdentifier+"~STC*"+category+":20*20261210*WQ*"+amount+"~DTP*472*D8*"+day+"~";
+			int idxStatuses=TEXT_277.IndexOf("HL*4*",StringComparison.Ordinal);
+			int idxSet=TEXT_277.IndexOf("ST*277*",StringComparison.Ordinal);
+			int idxEnd=TEXT_277.IndexOf("SE*",StringComparison.Ordinal);
+			int idxTrailer=TEXT_277.IndexOf("GE*",StringComparison.Ordinal);
+			string text=TEXT_277.Substring(0,idxStatuses)+Status("SYNC1","A2","100.00","20261103")+Status("SYNC1","A7","50.00","20261104")+Status("SYNC2","P1","20.00","20261301")+"SE*25*0001~"
+				+TEXT_277.Substring(idxSet,idxStatuses-idxSet).Replace("EXAMPLE DENTAL PLAN","SECOND SAMPLE PLAN").Replace("DTP*050*D8*20261210","DTP*050*D8*20261211")+Status("SYNC3","A2","30.00","20261105")+Status("SYNC4","Z9","40.00","20261105")+Status("SYNC5","F2","60.00","20261105")
+				+TEXT_277.Substring(idxEnd,idxTrailer-idxEnd)+TEXT_277.Substring(idxTrailer);
+			long etransNum=Add(EtransType.StatusNotify_277,0,text,15,"");
+			string shown="";
+			WindowRig.Run(() => {
+				using EtransWindowRig etransWindowRig=new EtransWindowRig(isApi:true);
+				etransWindowRig.Open(new FormEtrans277Edit(),etransNum,"textReceiptDate");
+				shown=etransWindowRig.WindowShown!.Text+"\n"+etransWindowRig.GetText();
+			});
+			string Day(int day) => new DateTime(2026,11,day).ToShortDateString();
+			StringAssert.Contains(shown,Day(3)+" | "+Day(3)+" | 100.00 | Accepted |");
+			StringAssert.Contains(shown,Day(4)+" | "+Day(4)+" | 50.00 | Rejected |");
+			StringAssert.Contains(shown,"20261301 | 20261301 | 20.00 | Pending |");
+			StringAssert.Contains(shown,Day(5)+" | "+Day(5)+" | 30.00 | Accepted |");
+			StringAssert.Contains(shown,Day(5)+" | "+Day(5)+" | 40.00 | Z9 |");
+			StringAssert.Contains(shown,Day(5)+" | "+Day(5)+" | 60.00 | Denied |");
+			StringAssert.Contains(shown,"textAmountAccepted: 190.00 ","The denied one counts as accepted.");
+			StringAssert.Contains(shown,"textAmountRejected: 50.00 ");
+			StringAssert.Contains(shown,"textQuantityAccepted: 3 ");
+			StringAssert.Contains(shown,"Payor EXAMPLE DENTAL PLAN, Payor SECOND SAMPLE PLAN\n");
+			StringAssert.Contains(shown,"textReceiptDate: Several ");
+			StringAssert.Contains(shown,"textProcessDate: "+new DateTime(2026,12,10).ToShortDateString()+" ");
+		}
+
 		///<summary>Only what was changed, each with the version it was read with; and a change of somebody else is not written over.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -329,6 +363,62 @@ namespace OpenPmsApi.Tests {
 			using EtransWindowRig etransWindowRig=new EtransWindowRig(isApi:true);
 			Assert.AreEqual(etransNum,EtransEditReads.FindNewestSent(_claimEditDb.ClaimNumSent));
 			Assert.AreEqual(0,EtransEditReads.FindNewestSent(_claimEditDb.ClaimNumPreAuth));
+		}
+
+		///<summary>Opt-in: OPMS_STATUS_277_GALLERY names the folder of the pictures of Claim Status Response at 100% and 150%: two answers with one claim identifier, pending, denied, a code that isn't known, and a second part from another
+		///payer. The pictures from before are made in a tree without the change, where a day that is none kept the window from opening.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void Gallery_ClaimStatusResponse_At100And150() {
+			string? folder=Environment.GetEnvironmentVariable("OPMS_STATUS_277_GALLERY");
+			if(string.IsNullOrWhiteSpace(folder)) {
+				Assert.Inconclusive("Opt-in: set OPMS_STATUS_277_GALLERY to a folder.");
+			}
+			Directory.CreateDirectory(folder);
+			int count=3;
+			string Status(string claimIdentifier,string category,string amount,string day,string lName,string fName) => "HL*"+(++count)+"*3*PT~NM1*QC*1*"+lName+"*"+fName+"****MI*S-10"+count+"~TRN*2*"+claimIdentifier+"~STC*"+category+"*20261210*WQ*"+amount
+				+"~REF*1K*SAMPLE"+count+"~DTP*472*D8*"+day+"~";
+			int idxStatuses=TEXT_277.IndexOf("HL*4*",StringComparison.Ordinal);
+			int idxSet=TEXT_277.IndexOf("ST*277*",StringComparison.Ordinal);
+			int idxTrailer=TEXT_277.IndexOf("GE*",StringComparison.Ordinal);
+			string MakeText(string day) => TEXT_277.Substring(0,idxStatuses)+Status("SYNC1","A2:20","100.00","20261103","EXAMPLETON","PAT")+Status("SYNC1","A7:21","50.00",day,"EXAMPLETON","SAM")+Status("SYNC2","P1:3","240.00","20261104","SAMPLE","JO")
+				+Status("SYNC3","F2:1","80.00","20261105","SAMPLE","LEE")+Status("SYNC4","Z9:0","35.00","20261105","SPECIMEN","KIM")+"SE*25*0001~"
+				+TEXT_277.Substring(idxSet,idxStatuses-idxSet).Replace("EXAMPLE DENTAL PLAN","SECOND SAMPLE PLAN")+Status("SYNC5","A2:20","120.00","20261106","SPECIMEN","ALEX")+"SE*25*0001~"+TEXT_277.Substring(idxTrailer);
+			long etransNum=Add(EtransType.StatusNotify_277,0,MakeText("20261104"),16,"");
+			long etransNumNoDay=Add(EtransType.StatusNotify_277,0,MakeText("20261304"),17,"");
+			foreach(int percent in new[] { 100,150 }) {
+				foreach((long num,string name) in new[] { (etransNum,"claim-status-response"),(etransNumNoDay,"claim-status-response-a-day-that-is-none") }) {
+					WindowRig.Run(() => {
+						int zoomOld=ComputerPrefs.LocalComputer.Zoom;
+						ComputerPrefs.LocalComputer.Zoom=percent;
+						try {
+							using EtransWindowRig etransWindowRig=new EtransWindowRig(isApi:false);
+							FormEtrans277Edit formEtrans277Edit=new FormEtrans277Edit { EtransCur=Etranss.GetEtrans(num),StartPosition=FormStartPosition.Manual,Location=new Point(-8000,0),ShowInTaskbar=false };
+							try {
+								formEtrans277Edit.Show();
+							}
+							catch(ArgumentOutOfRangeException) when(num==etransNumNoDay) {
+								return;//before the change: the day kept the window from opening
+							}
+							formEtrans277Edit.WindowState=FormWindowState.Normal;
+							formEtrans277Edit.Bounds=new Rectangle(-8000,0,1100*percent/100,420*percent/100);
+							etransWindowRig.Pump(300);
+							if(num==etransNumNoDay && (formEtrans277Edit.IsDisposed || WindowRig.Get<OpenPmsDental.UI.GridOD>(formEtrans277Edit,"gridMain").ListGridRows.Count==0)) {
+								return;//the same
+							}
+							using Bitmap bitmap=new Bitmap(formEtrans277Edit.Width,formEtrans277Edit.Height);
+							formEtrans277Edit.DrawToBitmap(bitmap,new Rectangle(Point.Empty,formEtrans277Edit.Size));//the title, without what is in the window
+							formEtrans277Edit.PanelClient.DrawToBitmap(bitmap,formEtrans277Edit.PanelClient.Bounds);
+							Assert.AreNotEqual(0,WindowRig.Get<OpenPmsDental.UI.GridOD>(formEtrans277Edit,"gridMain").ListGridRows.Count,name);
+							bitmap.Save(Path.Combine(folder,name+"-"+percent+".png"),System.Drawing.Imaging.ImageFormat.Png);
+							formEtrans277Edit.Close();
+						}
+						finally {
+							ComputerPrefs.LocalComputer.Zoom=zoomOld;
+						}
+					});
+				}
+			}
 		}
 	}
 }

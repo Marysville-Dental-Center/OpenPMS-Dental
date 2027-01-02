@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 			if(_postcardMailing==null || _postcardMailing==postcardMailing || !_postcardMailing.IsNoAnswer()) {
 				return true;
 			}
-			return MsgBox.Show(this,MsgBoxButtons.YesNo,"It is not known whether the last order reached the vendor. Check Recent orders before mailing it again. Go on with another mailing?");
+			return MsgBox.ShowDefaultNo(this,MsgBoxButtons.YesNo,"It is not known whether the last order reached the vendor. Check Recent orders before mailing it again. Go on with another mailing?");
 		}
 
 		private void OrderByServer() {

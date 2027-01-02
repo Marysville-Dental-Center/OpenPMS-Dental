@@ -20,7 +20,7 @@ namespace ProjectFileTests {
 		///<summary>The tracks of docs/specs/api-migration.md, section 5; "routed": the area is the API's already (its direct code stays for the tests, and for
 		///claims for Legacy Open Dental claims); "none": a removed feature's table, or the tools' own, which no area takes.</summary>
 		private static readonly string[] _arrayTracks=new[] { "M-A","M-B","M-C","M-D","M-E","M-F","M-G","M-H","M-I","M-J","M-K","M-L","routed","none" };
-		private static readonly string[] _arrayFolders=new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CentralManager","OpenPmsDentalServer",
+		private static readonly string[] _arrayFolders=new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","OpenPmsDentalServer",
 			"CodeBase","DataConnectionBase" };
 		private static readonly Regex _regexCrud=new Regex(@"\b(\w+Crud)\.(?:Insert|Update|Delete|Sync|Upsert)\w*\(",RegexOptions.Compiled);
 		private static readonly Regex _regexSql=new Regex(@"\b(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|DELETE\s+(?:\w+\s+)?FROM|UPDATE)\s+`?([a-z_]\w+)",RegexOptions.Compiled);

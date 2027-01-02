@@ -8,6 +8,7 @@ using OpenPmsDentalBusiness;
 using System.Linq;
 using OpenPmsDental.UI;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Ledger;
 using PayPlanFigures=OpenPmsDentalBusiness.Api.PayPlanFigures;
 
 namespace OpenPmsDental{
@@ -67,6 +68,8 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			col=new GridColumn("Active",80,HorizontalAlignment.Center);
 			gridMain.Columns.Add(col);
+			gridMain.NoteSpanStart=1;
+			gridMain.NoteSpanStop=gridMain.Columns.Count-1;
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i < listPayPlanFigures.Count;i++) {
 				PayPlanFigures payPlanFigures=listPayPlanFigures[i];
@@ -91,6 +94,7 @@ namespace OpenPmsDental{
 				else {
 					row.Cells.Add("X");//active pay plan
 				}
+				row.Note=PayPlanStandingWords.GetNoteOfList(null,payPlanFigures.PaidAhead,null);//PLAN-RECKON: all that this answer says beside the sums
 				row.Tag=payPlanFigures.PayPlanNum;
 				gridMain.ListGridRows.Add(row);
 			}

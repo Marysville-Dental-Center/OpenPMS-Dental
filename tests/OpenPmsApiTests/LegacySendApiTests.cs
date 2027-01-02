@@ -393,7 +393,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void ARefusalsDetail_IsForStaff_AndNotForTheLog() {
 			foreach((string operationId,Action action) in new (string,Action)[] {
-				("beginLegacyClaimSend",() => ApiClaims.BeginLegacyClaimSend(new BeginLegacyClaimSendRequest(),"k")),
+				("beginLegacyClaimSend",() => ApiClaims.BeginLegacyClaimSend(new BeginLegacyClaimSendRequest { Context="SendClaims" },"k")),
 				("saveClaimEdit",() => ApiClaims.UndoClaimSends(new List<long> { 1 })) })
 			{
 				Fake.AnswerProblem(operationId=="saveClaimEdit" ? "undoClaimSends" : operationId,409,"claim_being_sent","The claim is being sent to the insurance",
@@ -770,7 +770,7 @@ namespace OpenPmsApi.Tests {
 		public void AMismatchOfTheKey_NamesTheSendItBegan() {
 			Fake.Answer("beginLegacyClaimSend",x => new FakeAnswer { Status=422,ContentType="application/problem+json",
 				Body="{\"type\":\"about:blank\",\"title\":\"The key is another request's\",\"status\":422,\"code\":\"idempotency_mismatch\",\"LegacySendNum\":1001}" });
-			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ApiClaims.BeginLegacyClaimSend(new BeginLegacyClaimSendRequest(),"k"));
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ApiClaims.BeginLegacyClaimSend(new BeginLegacyClaimSendRequest { Context="SendClaims" },"k"));
 			Assert.AreEqual((LegacyFinish.CodeIdempotencyMismatch,1001L),(apiException.Code,apiException.LegacySendNum));
 		}
 

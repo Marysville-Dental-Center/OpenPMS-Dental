@@ -316,9 +316,10 @@ namespace OpenPmsDental {
 			Procedure procedure;
 			for(int i=0;i<ListClaimProcs.Count;i++){
 				ClaimProc claimProc=ListClaimProcs[i];
-				if((_isSupplementalPay && claimProc.Status==ClaimProcStatus.Received && claimProc.ProcNum!=0)//Skip original claims recieved claimProcs.
-					|| (_isSupplementalPay && claimProc.Status==ClaimProcStatus.Received && claimProc.ProcNum==0 && !claimProc.IsNew)//Skip pre-exiting "By Total" payment claimProcs.
-					|| (_isSupplementalPay && claimProc.Status==ClaimProcStatus.Supplemental && !claimProc.IsNew))//Skip pre-existing supplemental payments.
+				bool isSkipping=_isSupplementalPay && EraClaimPayRouted?.IsSamePayment!=true;//of the same payment every row is entered, the one that waited too
+				if((isSkipping && claimProc.Status==ClaimProcStatus.Received && claimProc.ProcNum!=0)//Skip original claims recieved claimProcs.
+					|| (isSkipping && claimProc.Status==ClaimProcStatus.Received && claimProc.ProcNum==0 && !claimProc.IsNew)//Skip pre-exiting "By Total" payment claimProcs.
+					|| (isSkipping && claimProc.Status==ClaimProcStatus.Supplemental && !claimProc.IsNew))//Skip pre-existing supplemental payments.
 				{
 					//When entering supplemental payments we only want to show newly created supplemental claimProcs or "By Total" claimProcs.
 					continue;
@@ -756,6 +757,9 @@ namespace OpenPmsDental {
 			//CLAIMS-MOVE G18: with the claims area served, splitEraClaim checks the overpaid procedures (its Continue a question), the claim and the
 			//selection in the program's order and words, and splits; the grid's values are checked here first, as nothing else can read them.
 			bool isServed=EraClaimPayRouted!=null;
+			if(isServed && !MaySplitRouted()) {
+				return;
+			}
 			if(!isServed) {
 				if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 					return;
@@ -826,6 +830,13 @@ namespace OpenPmsDental {
 			//CLAIMS-MOVE-11: with the claims area served, receiveEraClaim checks the overpaid procedures (its Continue the question
 			//overpaid_procedures), the total rows and the EOB totals (the question era_eob_totals) in the program's order and words, as Split Procs
 			//leaves them to splitEraClaim; the grid's values are checked here first, as nothing else can read them. Each is asked once.
+			if(DialogResult!=DialogResult.None) {
+				return;//the window is closing: nothing more is saved
+			}
+			if(gridPayments.ListGridRows.Any(x => x.Cells[_idxSplit].Text=="X")) {//set to 0.00 for a split that was refused, got no answer or was never clicked: the ERA's money for it would stand on no claim
+				MsgBox.Show(this,"A procedure is marked in the Split column, and it was not split off. Click Split Claim, or take the X away and type the procedure's payment.");
+				return;
+			}
 			bool isServed=EraClaimPayRouted!=null;
 			if(!isServed && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;

@@ -37,6 +37,8 @@ static int g_queue_head;
 static int g_queue_count;
 static DWORD g_owner_thread;
 static int g_started;
+/* The address each SIP transport was bound to, "" when it was all of them: a call's audio (RTP) is bound to the same one. */
+static char g_bind_address[PJSUA_MAX_TRANSPORTS][64];
 
 /* The tones: the ring of an incoming call and the ringback of a call we placed, each a looping tone generator in the conference bridge. */
 static pj_pool_t *g_pool;
@@ -601,6 +603,9 @@ OPMS_SIP_API int opms_sip_transport_create(int kind, int port, const char *bind_
 		return status;
 	}
 	*transport_id = id;
+	if (id >= 0 && id < PJSUA_MAX_TRANSPORTS) {
+		copy_text(g_bind_address[id], sizeof(g_bind_address[id]), config.bound_addr.slen > 0 ? address : "", -1);
+	}
 	if (bound_port != NULL) {
 		*bound_port = 0;
 		if (pjsua_transport_get_info(id, &info) == PJ_SUCCESS) {
@@ -655,6 +660,9 @@ OPMS_SIP_API int opms_sip_account_add(const char *server, int port, int transpor
 	pjsua_acc_config_default(&config);
 	config.id = pj_str(id_uri);
 	config.transport_id = transport_id;
+	if (transport_id >= 0 && transport_id < PJSUA_MAX_TRANSPORTS && g_bind_address[transport_id][0] != '\0') {
+		config.rtp_cfg.bound_addr = pj_str(g_bind_address[transport_id]);
+	}
 	config.register_on_acc_add = do_register ? PJ_TRUE : PJ_FALSE;
 	if (do_register) {
 		config.reg_uri = pj_str(reg_uri);

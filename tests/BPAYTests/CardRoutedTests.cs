@@ -680,6 +680,7 @@ namespace BPAYTests {
 				LedgerWindowRig.Run(() => {
 					using FormPayment formPayment=new FormPayment(new Patient(),new Family(),new Payment(),false) { CarrierNameOfCard="Example Dental Plan" };
 					StringAssert.Contains(formPayment.MakeXChargeTransaction(73.25)??"","15042617");
+					Assert.AreEqual(("15042617",73.25m),(formPayment.ApprovalOfInsurer?.Number,formPayment.ApprovalOfInsurer?.Amount),"For the insurance payment's window.");
 				});
 				JsonObject body=GetBodies(kit,"/Start").Single();
 				Assert.AreEqual("Example Dental Plan",(string?)body["ClaimPaymentCarrier"]);

@@ -69,7 +69,7 @@ The server makes one folder for the workstations. The two files of `tools/workst
 | `workstation.pfx` | the workstations' certificate with its key |
 | `secrets.txt` | one line, `PfxPassword=...`, in UTF-8 |
 | `connect.cmd`, `Connect-Workstation.ps1` | from the commit of this repository that the server's package names |
-| `OpenPmsDental-<version>-Setup.exe` | may be there: then the program is installed where it is missing. One before 1.0 is refused |
+| `OpenPmsDental-<version>-Setup.exe` | may be there: then the program is installed where it is missing, and takes the place of a version before 1.0. One before 1.0 is refused |
 | `vc_redist.x64.exe` | may be there, for computers without internet: Microsoft's Visual C++ runtime |
 
 Somebody right-clicks `connect.cmd` and chooses **Run as administrator**:
@@ -79,8 +79,9 @@ Somebody right-clicks `connect.cmd` and chooses **Run as administrator**:
    **Microsoft's Visual C++ runtime comes before it,** where it is missing or older than 14.44 (the compiler's own version), and also where the program is there already: from the file in the folder, else from Microsoft. The file is copied to a new folder under Program Files, where only administrators can write; that copy is checked
    (Microsoft's signature, and that it is this installer) and started. When that fails, the script ends with exit code 8 and the reason, and nothing of
    Open PMS is changed. Without the runtime the program starts, and windows that draw with it fail later; a silent setup leaves it out and says so only in its log.
-3. **A version before 1.0 here: nothing is changed.** It shows the same certificate to the practice's database, and another one would lock the computer out.
-   The same for a later version whose settings tool doesn't know the switch of step 4: the script looks for the word in the tool's own file, whatever number the version has.
+3. **A version before 1.0 here gives way to the setup in the folder.** The setup runs silently with the folder's address and certificates (`/APIADDRESS= /DBCA= /DBPFX= /DBSECRETSFILE=`) and asks the practice's server itself whether it may (section 1). If not, nothing is changed, and the script says why, from the setup's log.
+   Without a setup in the folder nothing is changed: that version shows its certificate to the practice's database, and another one would lock the computer out.
+   Nothing is changed either for a later version whose settings tool doesn't know the switch of step 4: the script looks for the word in the tool's own file, whatever number the version has.
 4. The connection settings tool, `/silent /connect /apiaddress= /ca= /pfx= /secretsfile=`, **asks before it saves**, with the files of the folder: is the server healthy, and does it know this certificate as the program's (`getProgramStatus`)? If not, nothing is changed.
    So an old folder, or the right one while the server is away, doesn't disconnect a computer that works.
 5. **The program itself is asked** (section 4). Only when it would start, and says so in a line, does the script say CONNECTED.
@@ -94,6 +95,14 @@ Any other remark of the tool, for example that it left an earlier key aside, sta
 Step 5 is there because the tool and the program are two programs, and each reads the settings for itself.
 
 It says each result in a sentence and never shows a password. It can be run again at any time. `connect.cmd /silent` doesn't wait for a key at its end. The exit codes are at the top of `Connect-Workstation.ps1`.
+
+**Open Dental stays** where it is installed. The script says so, and that nobody should work in it: it is the way back of a practice that has just moved.
+
+**`connect.cmd /look`** changes nothing and needs no administrator. It says what would stand in the way on this computer: Windows, the domain, the runtime, what is installed, X-rays, photos and clock punches that wait on this computer only (of other people's punches an administrator sees more), and whether anything answers at the server's address. It works weeks before, with the two scripts alone in the folder. Exit code 10: something has to be put right first.
+
+**`connect.cmd /back`** puts back the version before 1.0 that was replaced here, and its connection to the practice's old database. It needs the setup of that version in the folder, and no other file. It uninstalls this version, installs that one, puts back its settings file, office CA and certificate, and deletes the copies. Cut off in the middle, it goes on when it is run again. Exit code 11: nothing is kept here.
+
+What it needs is kept since the replacement, in `ConnectionSettings\BeforeTheServer` of the program folder, which only administrators can read: the settings file can hold a password. Setup and the script ask the connection settings tool for it (`/keepold`). It goes after 30 days or with the next release, whichever is first: the updater service has the tool look once a day (`/forgetold`), and the old certificate goes with it. Uninstalling deletes it at once.
 
 **The folder is a master key:** whoever has it can speak to the server as the program does. The script says at its end to take it away and to delete it. A start-up script of the domain may use it only from a share that nobody but the computers' own accounts can read.
 

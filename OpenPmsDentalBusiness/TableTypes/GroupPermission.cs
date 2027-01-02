@@ -820,7 +820,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>255 - Allow users to edit BadgeIds in the userod table.</summary>
 		[Description("BadgeId Edit")]
 		BadgeIdEdit,
-		///<summary>256 - Internal Child Daycare only. Allow users to make changes to the daycare. Only userd at HQ.</summary>
+		///<summary>256 - Reserved: the daycare left the program (docs/specs/daycare-removal.md); nothing asks for it. Was: Allow users to make changes to the daycare.</summary>
 		[Description("Child Daycare Edit")]
 		ChildDaycareEdit,
 		///<summary>257 - Allow users to copy perio charts in the Perio Chart window.</summary>
@@ -960,6 +960,11 @@ namespace OpenPmsDentalBusiness{
 		///API checks it too. No date limit. Granted by fork migration 2026122701 to every user group.</summary>
 		[Description("Email Delete")]
 		EmailMessageDelete=10207,
+		///<summary>10208 - OpenPMS API (fork only): show an image, a mount or a before and after to the patient in the patient portal, change its words,
+		///draw it anew and end it (docs/specs/share-images.md). The API checks it on every save. No date limit. No upgrade grant: the administrator
+		///grants it to the providers' user group.</summary>
+		[Description("Share Images With Patients")]
+		ImageShare=10208,
 	}
 }
 

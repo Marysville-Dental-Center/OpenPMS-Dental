@@ -33,9 +33,10 @@ namespace OpenPmsDentalBusiness.Softphone {
 		public string PasswordProtected { get; set; }="";
 		///<summary>TLS: check the phone system's certificate and name against the Windows certificate store.</summary>
 		public bool VerifyServerCertificate { get; set; }=true;
-		///<summary>Encrypted media (SRTP, keys in the SDP). Optional by default: offered, plain RTP taken when the other side has no SRTP (a phone
-		///system that offers plain RTP gets 488 from a softphone that requires SRTP). Mandatory refuses a call without it; Off never offers it.</summary>
-		public SipSrtpMode SrtpMode { get; set; }=SipSrtpMode.Optional;
+		///<summary>Encrypted media (SRTP, keys in the SDP). Off by default (owner, 2027-01-01): never offered. Optional: offered over TLS, plain RTP
+		///taken when the other side has no SRTP; over TCP and UDP the same as Off (SoftphoneEngineOptions.FromSettings). Mandatory refuses a call
+		///without it (a phone system that offers plain RTP gets 488).</summary>
+		public SipSrtpMode SrtpMode { get; set; }=SipSrtpMode.Off;
 
 		public static int GetDefaultPort(SipTransportKind transport) {
 			return transport==SipTransportKind.Tls ? DefaultPortTls : DefaultPortPlain;
@@ -199,6 +200,7 @@ namespace OpenPmsDentalBusiness.Softphone {
 			}
 			settings.VerifyServerCertificate=isVerify;
 			string srtp=SoftphoneXml.Child(root,"Srtp").Trim();
+			//A file without the entry was written when Optional was the default: read as before, so a workstation over TLS keeps its encryption.
 			if(srtp=="" || string.Equals(srtp,"Optional",StringComparison.OrdinalIgnoreCase)) {
 				settings.SrtpMode=SipSrtpMode.Optional;
 			}

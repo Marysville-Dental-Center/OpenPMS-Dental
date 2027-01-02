@@ -167,7 +167,7 @@ namespace OpenPmsDental {
 			QuickBooksOnlineDeposit quickBooksOnlineDeposit=_quickBooksOnlineDeposit;
 			SendToQuickBooksOnline(quickBooksOnlineDeposit);
 			if(quickBooksOnlineDeposit.Outcome==QuickBooksOnlineOutcome.AskAgain) {//sent on another computer since this window opened
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
+				if(!MsgBox.ShowDefaultNo(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
 					_quickBooksOnlineDeposit=null;
 					return true;
 				}

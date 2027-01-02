@@ -27,6 +27,7 @@ namespace OpenPmsDental {
 			this.butNewRx = new OpenPmsDental.UI.Button();
 			this.butPrintSelected = new OpenPmsDental.UI.Button();
 			this.labelECWerror = new System.Windows.Forms.Label();
+			this.labelMonitoring = new System.Windows.Forms.Label();
 			this.SuspendLayout();
 			// 
 			// gridMain
@@ -75,10 +76,23 @@ namespace OpenPmsDental {
 			this.labelECWerror.Text = "Error:";
 			this.labelECWerror.Visible = false;
 			// 
+			// labelMonitoring
+			// 
+			this.labelMonitoring.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelMonitoring.AutoEllipsis = true;
+			this.labelMonitoring.Location = new System.Drawing.Point(502, 459);
+			this.labelMonitoring.Name = "labelMonitoring";
+			this.labelMonitoring.Size = new System.Drawing.Size(524, 24);
+			this.labelMonitoring.TabIndex = 6;
+			this.labelMonitoring.Text = "Monitoring service";
+			this.labelMonitoring.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelMonitoring.Visible = false;
+			// 
 			// FormRxManage
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.ClientSize = new System.Drawing.Size(1034, 491);
+			this.Controls.Add(this.labelMonitoring);
 			this.Controls.Add(this.labelECWerror);
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butNewRx);

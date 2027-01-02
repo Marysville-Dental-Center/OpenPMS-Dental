@@ -60,6 +60,10 @@ namespace ImagingCapture.Photo {
 		///<summary>MA-ROUTE-IMAGES: the mount of MountItemNum, and the key the photo is filed by, once for good; Empty: a new one.</summary>
 		public long MountNum { get; set; }
 		public Guid CaptureKey { get; set; }
+		///<summary>The earlier photo of the same view, which lay over the live picture; 0 for none (CaptureToFile.ViewOfDocNum).</summary>
+		public long ViewOfDocNum { get; set; }
+		///<summary>The slot's number in the session (PhotoSlot.MountItemNum), also of one that is no slot of a mount: below 0.</summary>
+		public long SlotNum { get; set; }
 		///<summary>A person files it now, from the unsaved photos (CaptureToFile.IsByPerson).</summary>
 		public bool IsByPerson { get; set; }
 	}
@@ -89,6 +93,11 @@ namespace ImagingCapture.Photo {
 			_listSlots=new List<PhotoSlot>();
 			IsQuickPhotos=true;
 			IdxNext=-1;
+		}
+
+		///<summary>Views that are taken one after the other without a mount: slots of this session alone, with numbers below 0. Each photo is saved unmounted.</summary>
+		public static PhotoSessionModel CreateViews(IEnumerable<PhotoSlot> listSlots) {
+			return new PhotoSessionModel(listSlots,isFlipOnAcquire:false);
 		}
 
 		///<summary>A session without a mount: each photo is saved unmounted.</summary>
@@ -183,7 +192,8 @@ namespace ImagingCapture.Photo {
 				return null;
 			}
 			return new PhotoShotPlan {
-				MountItemNum=slot.MountItemNum,
+				MountItemNum=Math.Max(0,slot.MountItemNum),
+				SlotNum=slot.MountItemNum,
 				IdxSlot=IdxNext,
 				IsFlipped=slot.IsMirror || _isFlipOnAcquire,
 				DegreesRotated=slot.RotateOnAcquire,
@@ -231,6 +241,22 @@ namespace ImagingCapture.Photo {
 			}
 			_listSlots[shot.IdxSlot].IsFilled=false;
 			SetIdxNext(shot.IdxSlot);
+		}
+
+		///<summary>A photo that was counted as taken is not in the chart, or not in its slot: the slot is empty again. Whoever has gone on stays where they are; the slot comes up by itself when the others are
+		///filled.</summary>
+		public void TakeBack(PhotoShot shot) {
+			if(shot==null || !_listShots.Remove(shot)) {
+				return;
+			}
+			CountSaved--;
+			if(IsQuickPhotos || shot.IdxSlot<0 || shot.IdxSlot>=_listSlots.Count) {
+				return;
+			}
+			_listSlots[shot.IdxSlot].IsFilled=false;
+			if(IdxNext<0) {
+				SetIdxNext(shot.IdxSlot);
+			}
 		}
 
 		///<summary>The first empty slot after idxFrom, wrapping round to idxFrom itself; -1 when every slot is filled.</summary>

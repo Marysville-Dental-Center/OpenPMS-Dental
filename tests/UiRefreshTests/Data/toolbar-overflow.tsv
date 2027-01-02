@@ -10,6 +10,6 @@ chart	today	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Descrip
 chart	today	1366	hl7DefMedLab.Description | Layout | Communication
 chart	segoe9	1024	Commlog | CCD | EHR | hl7Def.Description | hl7DefMedLab.Description | Layout | Communication
 chart	segoe9	1366	hl7DefMedLab.Description | Layout | Communication
-imaging	today	1024	Copy | Paste | Forms
+imaging	today	1024	Copy | Paste | Before and After | Share with Patient... | Forms
 imaging-paint	today	1024	Unmount
 imaging-paint	segoe9	1024	Unmount

@@ -378,6 +378,10 @@ namespace OpenPmsDental {
 						frmFrontDeskDevices.ShowDialog();
 						PollWorkflowAlertsSoon();
 						return;
+					case AlertOpenKind.SetupWindowsAccounts:
+						FormWindowsAccounts.ShowFor(this);//Security Admin
+						PollWorkflowAlertsSoon();
+						return;
 					case AlertOpenKind.SetupEmailAddress:
 						OpenWorkflowAlertEmailAddress(alertOpenTarget.Num);
 						return;
@@ -412,6 +416,15 @@ namespace OpenPmsDental {
 						return;
 					case AlertOpenKind.MedLab://a medical lab with another name or birth date than its chart, as the program's own alert opens it (it asks for the Chart module)
 						OpenMedLab(alertOpenTarget.Num);
+						PollWorkflowAlertsSoon();
+						return;
+					case AlertOpenKind.Hl7Message://an HL7 message that failed: where staff read its reason and have it read or sent again
+						if(!Security.IsAuthorized(EnumPermType.Setup)) {
+							return;
+						}
+						using(FormHL7Msgs formHL7Msgs=new FormHL7Msgs { PatNumCur=PatNumCur,HL7MsgNumShown=alertOpenTarget.Num }) {
+							formHL7Msgs.ShowDialog();
+						}
 						PollWorkflowAlertsSoon();
 						return;
 				}

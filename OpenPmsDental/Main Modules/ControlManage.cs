@@ -212,10 +212,6 @@ namespace OpenPmsDental{
 			if(!PayPeriods.HasPayPeriodForDate(DateTime.Today)) {
 				MsgBox.Show(this,"No dates exist for this pay period.  Time clock events will not display until pay periods have been created for this date range");
 			}
-			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				//So teacher has their status updated when they clock in
-				Signalods.SetInvalid(InvalidType.Children);
-			}
 		}
 
 		private void butClockOut_Click(object sender,EventArgs e) {
@@ -256,16 +252,6 @@ namespace OpenPmsDental{
 			_employee.ClockStatus=Lan.g("enumTimeClockStatus",(_listTimeClockStatusesShown[listBoxStatus.SelectedIndex]).GetDescription());
 			Employees.UpdateChanged(_employee, employeeOld, true);
 			ModuleSelected(_patNum);
-			//Automatically create a leaving log when an employee clocks out
-			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				ChildRoomLog childRoomLog=new ChildRoomLog();
-				childRoomLog.DateTEntered=DateTime.Now;
-				childRoomLog.DateTDisplayed=DateTime.Now;
-				childRoomLog.EmployeeNum=_employee.EmployeeNum;
-				childRoomLog.ChildRoomNum=0;
-				ChildRoomLogs.Insert(childRoomLog);
-				Signalods.SetInvalid(InvalidType.Children);
-			}
 		}
 
 		///<summary>MA-ROUTE-ACCT: the OpenPMS API writes the clock event, the employee's status, the log and the signal; no wait of a second is needed.</summary>
@@ -283,10 +269,6 @@ namespace OpenPmsDental{
 			if(!punchResult.HasPayPeriod) {
 				MsgBox.Show(this,"No dates exist for this pay period.  Time clock events will not display until pay periods have been created for this date range");
 			}
-			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				//So teacher has their status updated when they clock in
-				Signalods.SetInvalid(InvalidType.Children);
-			}
 		}
 
 		private void ClockOutRouted(TimeClockStatus timeClockStatus) {
@@ -302,16 +284,6 @@ namespace OpenPmsDental{
 			}
 			DataValid.SetInvalid(InvalidType.PhoneEmpDefaults);
 			ModuleSelected(_patNum);
-			//Automatically create a leaving log when an employee clocks out
-			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				ChildRoomLog childRoomLog=new ChildRoomLog();
-				childRoomLog.DateTEntered=DateTime.Now;
-				childRoomLog.DateTDisplayed=DateTime.Now;
-				childRoomLog.EmployeeNum=employeeNum;
-				childRoomLog.ChildRoomNum=0;
-				ChildRoomLogs.Insert(childRoomLog);
-				Signalods.SetInvalid(InvalidType.Children);
-			}
 		}
 
 		private void butDeposit_Click(object sender,EventArgs e) {
@@ -419,22 +391,6 @@ namespace OpenPmsDental{
 				//event handler sets _formAR=null.
 				_formArManager.BringToFront();
 			}
-		}
-
-		private void butDaycare_Click(object sender,EventArgs e) {
-			FrmChildCareMap frmChildCareMap=new FrmChildCareMap();
-			if(!Security.IsAuthorized(EnumPermType.ChildDaycareEdit,true)) {
-				frmChildCareMap.ViewOnly=true;
-			}
-			frmChildCareMap.Show();
-		}
-
-		private void butDaycareCheckIn_Click(object sender,EventArgs e) {
-			FrmChildCheckIn frmChildCheckIn=new FrmChildCheckIn();
-			if(!Security.IsAuthorized(EnumPermType.ChildDaycareEdit,false)) {
-				return;
-			}
-			frmChildCheckIn.Show();
 		}
 
 		private void butSendClaims_Click(object sender,EventArgs e) {
@@ -709,13 +665,6 @@ namespace OpenPmsDental{
 		#endregion Methods - Event Handlers - Messaging
 
 		#region Methods - Event Handlers - Other
-		private void ControlManage_Load(object sender,EventArgs e) {
-			if(!PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				butDaycare.Visible=false;
-				butDaycareCheckIn.Visible=false;
-			}
-		}
-
 		private void formClaimsSend_GoToChanged(ODEventArgs e) {
 			if(e.EventType!=ODEventType.FormClaimSend_GoTo) {
 				return;

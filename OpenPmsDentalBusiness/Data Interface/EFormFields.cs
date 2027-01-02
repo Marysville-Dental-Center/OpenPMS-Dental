@@ -80,7 +80,8 @@ namespace OpenPmsDentalBusiness{
 		///parent's English label) has the value in ConditionalValue. Children of hidden parents are hidden too. Comparisons use the English label and
 		///pick list, so a translated form behaves like the English one. Used when filling, validating required fields and auto-importing.
 		///API-SET-2: a field with the built-in condition {PatientIsMinor} is hidden, with its children, when its PatientMinor is NotMinor.</summary>
-		public static void SetIsHiddenConditFlags(List<EFormField> listEFormFields){
+		///<summary>dateShown: the form's day (EForm.DateTimeShown), by which a condition on the age counts: whoever was 17 when the form was filled still has the fields for a minor in it a year later. None: today.</summary>
+		public static void SetIsHiddenConditFlags(List<EFormField> listEFormFields,DateTime dateShown=default(DateTime)){
 			Meth.NoCheckMiddleTierRole();
 			for(int i=0;i<listEFormFields.Count;i++) {
 				listEFormFields[i].IsHiddenCondit=false;
@@ -88,15 +89,15 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listEFormFields.Count;i++) {
 				if(EFormMinorRules.IsHiddenByMinorRule(listEFormFields[i])) {
 					listEFormFields[i].IsHiddenCondit=true;
-					SetConditFlagChildren(listEFormFields[i],listEFormFields,0);//its children hide with it
+					SetConditFlagChildren(listEFormFields[i],listEFormFields,0,dateShown);//its children hide with it
 				}
 			}
 			for(int i=0;i<listEFormFields.Count;i++) {
-				SetConditFlagChildren(listEFormFields[i],listEFormFields,0);
+				SetConditFlagChildren(listEFormFields[i],listEFormFields,0,dateShown);
 			}
 		}
 
-		private static void SetConditFlagChildren(EFormField eFormFieldParent,List<EFormField> listEFormFields,int depth){
+		private static void SetConditFlagChildren(EFormField eFormFieldParent,List<EFormField> listEFormFields,int depth,DateTime dateShown){
 			if(depth>50){
 				return;//protects against a circular chain of parents typed by hand
 			}
@@ -120,25 +121,25 @@ namespace OpenPmsDentalBusiness{
 				if(labelParentTrunc!=listEFormFields[i].ConditionalParent){
 					continue;
 				}
-				SetConditFlagChild(eFormFieldParent,listEFormFields[i],listEFormFields,depth);
+				SetConditFlagChild(eFormFieldParent,listEFormFields[i],listEFormFields,depth,dateShown);
 			}
 		}
 
-		private static void SetConditFlagChild(EFormField eFormFieldParent,EFormField eFormFieldChild,List<EFormField> listEFormFields,int depth){
+		private static void SetConditFlagChild(EFormField eFormFieldParent,EFormField eFormFieldChild,List<EFormField> listEFormFields,int depth,DateTime dateShown){
 			if(eFormFieldParent.IsHiddenCondit){//parent is already hidden
 				eFormFieldChild.IsHiddenCondit=true;//also hide all children
-				SetConditFlagChildren(eFormFieldChild,listEFormFields,depth+1);
+				SetConditFlagChildren(eFormFieldChild,listEFormFields,depth+1,dateShown);
 				return;
 			}
-			if(!IsConditionMet(eFormFieldParent,eFormFieldChild)){
+			if(!IsConditionMet(eFormFieldParent,eFormFieldChild,dateShown)){
 				eFormFieldChild.IsHiddenCondit=true;
-				SetConditFlagChildren(eFormFieldChild,listEFormFields,depth+1);
+				SetConditFlagChildren(eFormFieldChild,listEFormFields,depth+1,dateShown);
 			}
 		}
 
 		///<summary>True if the child's ConditionalValue matches the parent's current value. Radio buttons compare the English item, checkboxes the
 		///"X" value, and date fields an age rule like "&lt;18" or "&gt;65" (if the rule or date can't be read, the child shows).</summary>
-		public static bool IsConditionMet(EFormField eFormFieldParent,EFormField eFormFieldChild){
+		public static bool IsConditionMet(EFormField eFormFieldParent,EFormField eFormFieldChild,DateTime dateShown=default(DateTime)){
 			Meth.NoCheckMiddleTierRole();
 			if(eFormFieldParent.FieldType==EnumEFormFieldType.RadioButtons){
 				string valParent=GetValParent(eFormFieldParent);
@@ -161,7 +162,7 @@ namespace OpenPmsDentalBusiness{
 				if(dateBirth==DateTime.MinValue){
 					return true;
 				}
-				int agePatient=Patients.DateToAge(dateBirth);
+				int agePatient=dateShown.Year<1880 ? Patients.DateToAge(dateBirth) : Patients.DateToAge(dateBirth,dateShown);
 				int ageCondition=-1;
 				if(eFormFieldChild.ConditionalValue.StartsWith("<") || eFormFieldChild.ConditionalValue.StartsWith(">")){
 					try{
@@ -375,6 +376,37 @@ namespace OpenPmsDentalBusiness{
 			return retVal;
 		}
 
+		///<summary>What the radio button at this place stores. A linked choice without a stored value (As Stored in Db is empty) stores its visible word, as the web forms do: stored as nothing, "Not sure" could not be told from
+		///no answer. Blank for a choice that has neither.</summary>
+		public static string GetRadioStored(EFormField eFormField,int place) {
+			string vis=(eFormField.PickListVis??"").Split('|').ElementAtOrDefault(place)??"";
+			if(string.IsNullOrEmpty(eFormField.DbLink)) {
+				return vis;
+			}
+			string db=(eFormField.PickListDb??"").Split('|').ElementAtOrDefault(place)??"";
+			return db=="" ? vis : db;
+		}
+
+		///<summary>Whether the radio button at this place is the stored answer. Without an answer none is: a form of an earlier version, which stored nothing for a choice without a stored value, doesn't say whether one was
+		///made.</summary>
+		public static bool IsRadioChosen(EFormField eFormField,int place) {
+			string value=eFormField.ValueString??"";
+			if(value=="" || GetRadioStored(eFormField,place)!=value) {
+				return false;
+			}
+			return string.IsNullOrEmpty(eFormField.DbLink) || !IsChosenByWordOnly(eFormField,place) || !(eFormField.PickListDb??"").Split('|').Contains(value);//another choice's stored value comes first
+		}
+
+		private static bool IsChosenByWordOnly(EFormField eFormField,int place) {
+			return ((eFormField.PickListDb??"").Split('|').ElementAtOrDefault(place)??"")=="";
+		}
+
+		///<summary>Whether the answer of a linked field is a choice that the practice gave no stored value: the chart has no such value, and the import says so in the patient's word.</summary>
+		public static bool IsChoiceWithoutStored(EFormField eFormField) {
+			return eFormField.FieldType==EnumEFormFieldType.RadioButtons && !string.IsNullOrEmpty(eFormField.DbLink)
+				&& Enumerable.Range(0,(eFormField.PickListVis??"").Split('|').Length).Any(x => IsChosenByWordOnly(eFormField,x) && IsRadioChosen(eFormField,x));
+		}
+
 		///<summary>Returns the current value of the parent from the PickListVis. This works in most cases, including when no DbLink. But sometimes a user will have a DbLink and will leave the PickListVis value as an empty string. In those cases, we use the value from the PickListDb instead. If no match can be made, it's usually because user mistyped and we return an empty string.</summary>
 		public static string GetValParent(EFormField eFormField) {
 			if(eFormField.FieldType!=EnumEFormFieldType.RadioButtons) {//This only works with radiobutton fields.
@@ -399,6 +431,10 @@ namespace OpenPmsDentalBusiness{
 			}
 			//value not found in PickListDb
 			if(eFormField.DbLink!=""){
+				int idxWord=Enumerable.Range(0,listPickListVisTranslated.Count).FirstOrDefault(x=>IsRadioChosen(eFormField,x),-1);
+				if(idxWord!=-1 && idxWord<listPickListVis.Count) {
+					return listPickListVis[idxWord];//a choice without a stored value
+				}
 				//They typed it wrong
 				return "";
 			}

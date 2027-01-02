@@ -20,10 +20,12 @@ namespace FORKROWSTests {
 			ForkRowsDb.Begin();
 			ForkRowsDb.Execute("DELETE FROM forkreleasepart");
 			ForkRowsDb.Execute("DELETE FROM documentmisc WHERE DocMiscType IN (100,101,102,103)");
+			SignedReleasesOnly.FuncTrustedKeyOverride=() => null;//whatever key an administrator confirmed on the computer of the tests
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			SignedReleasesOnly.FuncTrustedKeyOverride=null;
 			foreach(string folder in _listFolders) {
 				try {
 					Directory.Delete(folder,true);

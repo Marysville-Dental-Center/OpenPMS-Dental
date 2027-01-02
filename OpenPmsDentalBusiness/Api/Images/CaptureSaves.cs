@@ -61,6 +61,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public bool IsOwnTeethAndRotation { get; set; }
 		///<summary>A photo taken in a mirror. The mount's own flip comes besides.</summary>
 		public bool IsFlipped { get; set; }
+		///<summary>"Incomplete image", for example. Also of an image in a slot (CaptureSaves.File).</summary>
 		public string Description { get; set; }="";
 		public long ImagingDeviceNum { get; set; }
 		public string CaptureId { get; set; }="";
@@ -70,6 +71,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public string LogText { get; set; }="";
 		///<summary>Null for an image filed by who took it.</summary>
 		public CaptureRecovery? Recovery { get; set; }
+		///<summary>The earlier image that lay over the live picture when this one was taken; 0 for none. Only for a server that knows it (ImageShareCalls.IsServed).</summary>
+		public long ViewOfDocNum { get; set; }
 		///<summary>A person files it now, from what is kept on the computer; always so with Recovery. An image that somebody deleted from the chart is then filed again; by itself
 		///it never comes back.</summary>
 		public bool IsByPerson { get; set; }
@@ -97,6 +100,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private const int _countAgainMax=20;
 		public const string CodeDeleted="capture_deleted";
 		public const string CodeMerged="patient_merged";
+		///<summary>A server with this operation takes the description of an image in a slot with the image. An older one refuses it.</summary>
+		private const string _operationIdWithSlotDescription="listSpeechRecordings";
+		///<summary>Tests only: whether the server takes the description of an image in a slot.</summary>
+		public static Func<bool>? FuncIsSlotDescriptionServedOverride { get; set; }
 
 		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
 		///person. Sent again with the same CaptureKey it is found, not doubled. One that was filed and then deleted from the chart is refused, unless a person files it
@@ -193,7 +200,36 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 						+captureFiled.Document.DocNum+Lans.g("CaptureSaves",". Move that image in the Imaging module instead."));
 				}
 			}
+			if(captureToFile.Description!="" && IsInSlot(captureToFile) && captureFiled.Document.Description=="" && !IsSlotDescriptionServed()) {
+				DescribeInSlot(captureFiled,captureToFile.Description);
+			}
 			return captureFiled;
+		}
+
+		private static bool IsInSlot(CaptureToFile captureToFile) {
+			return captureToFile.MountNum!=0 && !captureToFile.IsExtra;
+		}
+
+		private static bool IsSlotDescriptionServed() {
+			if(FuncIsSlotDescriptionServedOverride!=null) {
+				return FuncIsSlotDescriptionServedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			return systemCapabilities!=null && ApiRouting.IsServed(systemCapabilities,new[] { _operationIdWithSlotDescription });
+		}
+
+		///<summary>For an older server: the image's own edit, right after. The image is in the chart already, so nothing that goes wrong here is an error of its save: without Image Edit, for example, the
+		///chart does not say it, and the log and the warning at the time do.</summary>
+		private static void DescribeInSlot(CaptureFiled captureFiled,string description) {
+			Document document=captureFiled.Document.Copy();
+			document.Description=Cut(description,_lengthShortMax);
+			try {
+				DocumentSaves.Change(document,captureFiled.Document,DocumentGesture.ItemInfo);
+				captureFiled.Document=document;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("MA-ROUTE-IMAGES: image "+document.DocNum.ToString(CultureInfo.InvariantCulture)+" is in its slot without its description: "+ex.ToLogLine());
+			}
 		}
 
 		private static JsonObject ToBody(CaptureToFile captureToFile,long patNum,Guid captureKey,JsonArray jsonArrayImages) {
@@ -224,7 +260,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			if(captureToFile.IsFlipped) {
 				body[nameof(Document.IsFlipped)]=true;
 			}
-			if(captureToFile.MountNum==0 || captureToFile.IsExtra) {
+			if(captureToFile.ViewOfDocNum>0 && ImageShareCalls.IsServed()) {
+				body["ViewOfDocNum"]=captureToFile.ViewOfDocNum;
+			}
+			if(!IsInSlot(captureToFile) || IsSlotDescriptionServed()) {
 				AddText(body,nameof(Document.Description),captureToFile.Description,_lengthShortMax);
 			}
 			AddText(body,nameof(DocumentPair.CaptureId),captureToFile.CaptureId,_lengthShortMax);

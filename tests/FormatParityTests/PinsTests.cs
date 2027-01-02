@@ -32,6 +32,18 @@ namespace FormatParityTests {
 			Assert.AreEqual("-100.00",(-99.995).ToStringNetFx("F2",_cultureInfoInv));
 		}
 
+		///<summary>The places that a person marks in two images, in parts of the picture, as the server gets them (ImageShareCalls): the same figures as .NET writes, the halves between two of them too. Only a zero never has a sign.</summary>
+		[TestMethod]
+		public void PartsOfAPicture_AreTheSameFiguresAsBefore() {
+			for(int i=0;i<=200000;i++) {
+				double part=i/200000d;
+				Assert.AreEqual(part.ToString("0.#####",_cultureInfoInv),part.ToStringNetFx("0.#####",_cultureInfoInv));
+				double partThird=i/199999d/3;
+				Assert.AreEqual(partThird.ToString("0.#####",_cultureInfoInv),partThird.ToStringNetFx("0.#####",_cultureInfoInv));
+			}
+			Assert.AreEqual("0",(-0.000001).ToStringNetFx("0.#####",_cultureInfoInv));
+		}
+
 		[TestMethod]
 		public void ValuesThatRoundToZero_HaveNoSign() {
 			//(b): .NET writes "-0.00" and "($0.00)".

@@ -72,7 +72,6 @@ OpenPmsDental/Forms/FormChooseDatabase.Designer.cs	OpenPmsDental.FormChooseDatab
 OpenPmsDental/Forms/FormChooseDatabase.Designer.cs	OpenPmsDental.FormChooseDatabase	textUser2
 OpenPmsDental/Forms/FormChooseDatabase.Designer.cs	OpenPmsDental.FormChooseDatabase	label8
 OpenPmsDental/Forms/FormEClinicalWorks.designer.cs	OpenPmsDental.FormEClinicalWorks	checkQuadAsToothNum
-OpenPmsDental/Forms/FormEClinicalWorks.designer.cs	OpenPmsDental.FormEClinicalWorks	label8
 OpenPmsDental/Forms/FormEClinicalWorks.designer.cs	OpenPmsDental.FormEClinicalWorks	labelHL7Warning
 OpenPmsDental/Forms/FormEClinicalWorks.designer.cs	OpenPmsDental.FormEClinicalWorks	radioModeFull
 OpenPmsDental/Forms/FormEClinicalWorks.designer.cs	OpenPmsDental.FormEClinicalWorks	radioModeStandalone

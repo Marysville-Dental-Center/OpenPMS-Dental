@@ -350,6 +350,107 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The rig
 
+		#region Finish and Send
+		///<summary>What eClinicalWorks' button does once the appointment is saved. funcAnswer: what the API says to the charge; null: this program knows no API that exchanges messages.</summary>
+		private static (bool isClosing,List<string> messages) Finish(Func<FakeRawAnswer>? funcAnswer,string method="SendFinished",List<Procedure>? listProcedures=null) {
+			string[] arrayConnectionFields={ "_serverName","_serverNameT","_connectionString","_connectionStringT" };
+			bool isClosing=false;
+			PdfSharpSetup.Init();//as every program does at start
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				WindowRig.Set(form,"_patient",_patient);
+				if(funcAnswer!=null) {
+					OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=_ => true;
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit!.Server.FuncRaw;
+					rig.Kit.Server.FuncRaw=x => x.PathAndQuery.EndsWith("/hl7msgs/Charges",StringComparison.Ordinal) ? funcAnswer() : funcRaw?.Invoke(x);
+					try {
+						if(method=="SendFinished") {
+							WindowRig.CallThis(form,method,listProcedures??new List<Procedure>());
+						}
+						else {
+							WindowRig.Call(form,method);
+						}
+					}
+					finally {
+						OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=null;
+					}
+				}
+				else {
+					List<FieldInfo> listFields=arrayConnectionFields.Select(x => typeof(DataConnection).GetField(x,BindingFlags.NonPublic|BindingFlags.Static)!).ToList();
+					List<object?> listBefore=listFields.ConvertAll(x => x.GetValue(null));
+					HL7Defs.GetFirstOrDefault(x => x.IsEnabled);//in memory
+					listFields.ForEach(x => x.SetValue(null,""));//as the program is at a practice: without the database
+					try {
+						WindowRig.CallThis(form,"SendFinished",new List<Procedure>());
+					}
+					finally {
+						for(int i=0;i<listFields.Count;i++) {
+							listFields[i].SetValue(null,listBefore[i]);
+						}
+					}
+				}
+				isClosing=form.IsEcwCloseOD;
+			});
+			return (isClosing,listMessages);
+		}
+
+		private static FakeRawAnswer Answer(int status,string json) {
+			return new FakeRawAnswer { Status=status,ContentType=status==200 ? "application/json" : "application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes(json) };
+		}
+
+		///<summary>The program closed as after a send, also when no message could be made or sent: the charges were missing at the other side, and nobody was told to open the appointment again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void FinishAndSend_NothingWasSent_TheProgramStaysOpen() {
+			(bool isClosing,List<string> messages)=Finish(null);
+			Assert.IsFalse(isClosing,"No message could be made.");
+			StringAssert.Contains(messages.Single(),"The message for the other program was not sent");
+			(isClosing,messages)=Finish(() => Answer(409,"{\"type\":\"about:blank\",\"title\":\"The message cannot be sent\",\"detail\":\"There is no DFT message type.\",\"status\":409,\"code\":\"no_message_defined\"}"));
+			Assert.IsFalse(isClosing,"Refused.");
+			StringAssert.Contains(messages.Single(),"were not sent to the other program. Open the appointment again to send them.");
+			StringAssert.Contains(messages.Single(),"There is no DFT message type.");
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void FinishAndSend_Sent_NowOrBefore_TheProgramCloses() {
+			(bool isClosing,List<string> messages)=Finish(() => Answer(200,"{\"HL7MsgNum\":71,\"ProcNums\":[]}"));
+			Assert.IsTrue(isClosing,string.Join(" | ",messages));
+			Assert.AreEqual(0,messages.Count,string.Join(" | ",messages));
+			FakeRawAnswer SentBefore() => Answer(409,"{\"type\":\"about:blank\",\"title\":\"The message cannot be sent\",\"detail\":\"Made-up words about a message.\",\"status\":409,\"code\":\"already_sent\"}");
+			(isClosing,messages)=Finish(SentBefore);
+			Assert.IsTrue(isClosing,"Nothing is left to send.");
+			StringAssert.Contains(messages.Single(),"Made-up words about a message.");
+			Assert.IsFalse(messages.Single().Contains("were not sent to the other program"),messages.Single());
+		}
+
+		///<summary>A procedure that had gone before, with another appointment, is not in the message. Staff read which, and the program closes as after any send.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void FinishAndSend_WithoutWhatHadGoneBefore_NamesIt() {
+			List<Procedure> listProcedures=new List<Procedure>();
+			foreach((long procNum,string toothNum) in new[] { (501L,"3"),(502L,"14") }) {
+				listProcedures.Add(new Procedure { ProcNum=procNum,ToothNum=toothNum,Surf="O",ProcDate=new DateTime(2027,1,4) });
+			}
+			(bool isClosing,List<string> messages)=Finish(() => Answer(200,"{\"HL7MsgNum\":71,\"ProcNums\":[501],\"ProcNumsSentBefore\":[502]}"),listProcedures:listProcedures);
+			Assert.IsTrue(isClosing);
+			StringAssert.Contains(messages.Single(),"These procedures had gone before and were not sent again:");
+			StringAssert.Contains(messages.Single(),"#14 O, "+new DateTime(2027,1,4).ToShortDateString());
+			Assert.IsFalse(messages.Single().Contains("#3 O"),messages.Single());
+		}
+
+		///<summary>After the API's words that it was sent before, staff read "Notes PDF sent." too, though nothing went.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void NotesPdf_SaysSent_OnlyWhenItWas() {
+			List<string> listMessages=Finish(() => Answer(409,"{\"type\":\"about:blank\",\"title\":\"The message cannot be sent\",\"detail\":\"Made-up words about a message.\",\"status\":409,\"code\":\"already_sent\"}"),
+				method:"butPDF_Click").messages;
+			StringAssert.Contains(listMessages.Single(),"Made-up words about a message.");
+			listMessages=Finish(() => Answer(200,"{\"HL7MsgNum\":71,\"ProcNums\":[]}"),method:"butPDF_Click").messages;
+			StringAssert.Contains(listMessages.Single(),"Notes PDF sent.");
+		}
+		#endregion Finish and Send
+
 		#region The same in both ways to read
 		private static void AssertSame(Func<FormApptEdit> funcMake,string askedExpected) {
 			List<string>[] arrayLines=new List<string>[2];

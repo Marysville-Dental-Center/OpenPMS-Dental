@@ -293,6 +293,7 @@ namespace OpenPmsDental{
 			//List<Benefit> benList=Benefits.RefreshForPlan(planToMergeTo,0);
 			Cursor=Cursors.WaitCursor;
 			//We are changing plans here, but not carriers, so no log entry of a changed carrier is needed. Estimates are not computed, for speed.
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<InsPlan>(insPlanSelectedArray).Begin();
 			InsPlanMergeResult insPlanMergeResult=InsPlans.Merge(new List<InsPlan>(insPlanSelectedArray),insPlanToMergeTo);
 			if(insPlanMergeResult.ListErrors.Count>0) {
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste("Encountered the following error(s) when merging insurance plans:\n"

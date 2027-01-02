@@ -557,9 +557,11 @@ namespace OpenPmsApi.Tests {
 								ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
 								B.Security.CurUser=userod;
 							}
+							B.RxAllergies.FuncReadOverride=_ => new B.RxAllergies(new B.RxAllergy[0],isNoneEntered:true);//two reads of their own, in the background: looked at in BPROCTests
 							using FormRxEdit formRxEdit=new FormRxEdit(patient,rxPat) { IsNew=isNew,ShowInTaskbar=false,Opacity=0 };
 							formRxEdit.Show();
 							Rig.WaitUntil(() => WindowRig.Get<Control>(formRxEdit,"textDrug").Text!="","the prescription");
+							Rig.WaitUntil(() => WindowRig.Get<Control>(formRxEdit,"textAllergies").Text=="No known allergies","the allergies");
 							Rig.Pump(50);
 							listTexts.Add(string.Join("\n",typeof(FormRxEdit).GetFields(FLAGS).OrderBy(x => x.Name).Select(x => (x.Name,value: x.GetValue(formRxEdit))).Select(x => x.Name+": "+(x.value switch {
 								System.Windows.Forms.ComboBox comboBox => string.Join(", ",comboBox.Items.Cast<object>())+" selected "+comboBox.SelectedIndex,
@@ -575,6 +577,7 @@ namespace OpenPmsApi.Tests {
 							}
 						}
 						finally {
+							B.RxAllergies.FuncReadOverride=null;
 							ApiScreenSurroundings.FuncGetStreamOverride=null;
 							PracticeClock.FuncGetPracticeTimeOverride=null;
 							ApiRouting.FuncIsReadRoutedOverride=null;
@@ -588,7 +591,155 @@ namespace OpenPmsApi.Tests {
 				ApiRouting.FuncIsRoutedOverride=null;
 			});
 		}
+
+		///<summary>RX-ALLERGIES: with a server that asks, the window doesn't ask beside it: the words are the server's, a No saves and prints nothing, and a Yes goes with the save.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow("print",false)]
+		[DataRow("save",false)]
+		[DataRow("save",true)]
+		public void APrescription_AgainstTheAllergies_IsAskedAboutByTheServer(string way,bool isYes) {
+			const string QUESTION="Samplicillin: this patient is allergic to Samplicillin (the server's words). Prescribe it anyway?";
+			List<string> listBodies=new List<string>();
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listShown=WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				CatchOfWindow();
+				B.Cache.Refresh(B.InvalidType.AllLocal);
+				B.Security.CurUser=B.Userods.GetFirstOrDefault(x => !x.IsHidden);
+				B.Userod userod=B.Security.CurUser;
+				B.Patient patient=B.Patients.GetPat(PATNUM);
+				B.RxPat rxPat=B.RxPats.GetRx(901);
+				rxPat.ProvNum=B.Providers.GetFirst(true).ProvNum;
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				using PatientsKit patientsKit=new PatientsKit();
+				try {
+					ServePermissions(patientsKit);
+					B.Security.CurUser=userod;
+					B.RxAllergies.FuncReadOverride=_ => new B.RxAllergies(new[] { new B.RxAllergy(11,"Samplicillin","the window's words") },isNoneEntered:false);
+					patientsKit.Lists.Documents["/rxpats/901"]=ClinicalKit.ToJson(rxPat);
+					void Carry(FakeSetupListsApi.Call call) {
+						listBodies.Add(call.Body["CheckOnly"]?.ToJsonString()+call.Body["Answers"]?.ToJsonString());
+						if(call.Body["Answers"]?["rx_allergy"]==null) {
+							throw new FakeSetupListsApi.Refusal(409,"question","A question",x => x["question"]=new JsonObject { ["code"]="rx_allergy",["text"]=QUESTION,
+								["choices"]=new JsonArray(new JsonObject { ["label"]="Yes",["value"]="Yes" },new JsonObject { ["label"]="No",["value"]="No" }) });
+						}
+					}
+					patientsKit.Lists.Serve(ApiOperations.PrintRxPats,call => {
+						Carry(call);
+						return new JsonObject { ["Items"]=new JsonArray(),["Skipped"]=new JsonArray() };
+					});
+					patientsKit.Lists.Serve(ApiRowTables.Get<B.RxPat>().Update!,call => {
+						Carry(call);
+						return ClinicalKit.ToJson(rxPat);
+					},call => "/rxpats/901");
+					using FormRxEdit formRxEdit=new FormRxEdit(patient,rxPat) { ShowInTaskbar=false,Opacity=0 };
+					Assert.AreNotEqual(IntPtr.Zero,formRxEdit.Handle);
+					WindowRig.Call(formRxEdit,"FormRxEdit_Load");
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Clinical;//the save alone is looked at here
+					OpenPmsDentalBusiness.Api.Clinical.PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+					if(way=="save") {
+						WindowRig.Get<Control>(formRxEdit,"textDrug").Text="Samplicillin 250 mg";
+					}
+					WindowRig.Call(formRxEdit,way=="save" ? "butSave_Click" : "butPrint_Click");
+					dialogResult=formRxEdit.DialogResult;
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.Clinical.PrescriptionSaves.FuncIsAllergyAskedOverride=null;
+					B.RxAllergies.FuncReadOverride=null;
+				}
+			},form => {
+				if(isYes && form.Controls.Cast<Control>().Any(x => x.Text.Contains("allergic"))) {
+					WindowRig.CallThis(form,"Answer",DialogResult.Yes);
+					return true;
+				}
+				return false;//closed: No
+			});
+			listShown=listShown.FindAll(x => x.Contains("allergic"));//the test's user may have no right to edit one, which the window says as it opens
+			Assert.AreEqual(1,listShown.Count,string.Join(" | ",listShown));
+			StringAssert.Contains(listShown[0],QUESTION);
+			CollectionAssert.AreEqual(way=="print" ? new[] { "true{}" } : isYes ? new[] { "{}","{\"rx_allergy\":\"Yes\"}" } : new[] { "{}" },listBodies,string.Join(" | ",listBodies));
+			Assert.AreEqual(isYes ? DialogResult.OK : DialogResult.None,dialogResult);
+		}
 		#endregion One prescription
+
+		///<summary>What the patient answered and somebody has to look at stands above the list, and the list begins below it; when it is done, the list is where it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Medical_SaysWhatWaitsOfAForm() {
+			WindowRig.Run(() => {
+				JsonObject MakeWaiting() => new JsonObject { ["Allergies"]=2,["Problems"]=0,["Medications"]=1,["Forms"]=new JsonArray(new JsonObject { ["EFormNum"]=71,["Description"]="Synthetic",["DateTimeShown"]="2026-03-04T10:00:00-08:00",
+					["Allergies"]=new JsonArray(new JsonObject { ["Name"]="Walked kiwi",["Reason"]="not_in_list",["AllergyNum"]=7,["Likely"]=new JsonObject { ["DefNum"]=9,["Name"]="Kiwi" } },new JsonObject { ["Name"]="Latex",["Reason"]="none_while_active" }),
+					["Problems"]=new JsonArray(),["Medications"]=new JsonArray(new JsonObject { ["Name"]="Samplolol",["Reason"]="a_later_one" }) }) };
+				using Rig rig=new Rig(isApi:true,isEhr:false,actionBefore:practice => practice.History["HealthWaiting"]=MakeWaiting());
+				LinkLabel linkLabel=rig.Window.Controls.Find("linkWaitingAllergies",true).OfType<LinkLabel>().Single();
+				Assert.AreEqual("On the form of 3/4/2026, to look at: Walked kiwi (added as Other, maybe Kiwi), Latex (the form says no)",linkLabel.Text);
+				Assert.AreEqual(71L,linkLabel.Links[0].LinkData);
+				Assert.AreEqual("On the form of 3/4/2026, to look at: Samplolol (a later one)",rig.Window.Controls.Find("linkWaitingMedications",true).Single().Text);
+				Assert.AreEqual(0,rig.Window.Controls.Find("linkWaitingProblems",true).Length);
+				GridOD gridOD=rig.Grid("gridAllergies");
+				Assert.IsTrue(linkLabel.Bottom<gridOD.Top,linkLabel.Bounds+" "+gridOD.Bounds);
+				int bottom=gridOD.Bottom;
+				rig.Practice!.History["HealthWaiting"]=new JsonObject { ["Allergies"]=0,["Problems"]=0,["Medications"]=0,["Forms"]=new JsonArray() };
+				rig.Happens();
+				Rig.WaitUntil(() => rig.Window.Controls.Find("linkWaitingAllergies",true).Length==0,"the line goes");
+				Assert.AreEqual((rig.Grid("gridDiseases").Top,bottom),(gridOD.Top,gridOD.Bottom));
+			});
+		}
+
+		///<summary>The window without and with the line, for the owner. Opt-in: OPMS_HEALTH_WAITING_GALLERY names the folder.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Gallery_WhatWaitsOfAForm() {
+			string folder=Environment.GetEnvironmentVariable("OPMS_HEALTH_WAITING_GALLERY")??"";
+			if(folder=="") {
+				Assert.Inconclusive("Opt-in: OPMS_HEALTH_WAITING_GALLERY names the folder for the pictures.");
+			}
+			Directory.CreateDirectory(folder);
+			int zoomOld=B.ComputerPrefs.LocalComputer.Zoom;
+			try {
+				WindowRig.Run(() => {
+					foreach((int percent,bool isWaiting) in new[] { (100,false),(100,true),(150,false),(150,true) }) {
+						B.ComputerPrefs.LocalComputer.Zoom=percent;
+						using Rig rig=new Rig(isApi:true,isEhr:false,actionBefore:practice => {
+							if(isWaiting) {
+								practice.History["HealthWaiting"]=new JsonObject { ["Allergies"]=2,["Problems"]=0,["Medications"]=0,["Forms"]=new JsonArray(new JsonObject { ["EFormNum"]=71,["Description"]="Synthetic",
+									["DateTimeShown"]="2026-03-04T10:00:00-08:00",["Problems"]=new JsonArray(),["Medications"]=new JsonArray(),["Allergies"]=new JsonArray(
+										new JsonObject { ["Name"]="Sample dust",["Reason"]="not_in_list",["AllergyNum"]=7 },new JsonObject { ["Name"]="Sample latex",["Reason"]="none_while_active" }) }) };
+							}
+						});
+						WindowRig.Get<OpenPmsDental.UI.TabControl>(rig.Window,"tabControlFormMedical").SelectTab("tabAllergies");
+						Rig.Pump(200);
+						Panel panel=rig.Window.PanelClient;
+						using System.Drawing.Bitmap bitmap=new System.Drawing.Bitmap(panel.Width,panel.Height);
+						panel.DrawToBitmap(bitmap,new System.Drawing.Rectangle(System.Drawing.Point.Empty,panel.Size));
+						bitmap.Save(Path.Combine(folder,"medical-"+(isWaiting ? "after" : "before")+"-"+percent+".png"));
+					}
+				});
+			}
+			finally {
+				B.ComputerPrefs.LocalComputer.Zoom=zoomOld;
+			}
+		}
+
+		///<summary>A user who may not read the form gets the number alone; a server that says nothing, no line.</summary>
+		[TestMethod]
+		public void WhatWaits_WithoutTheForms_IsTheNumber() {
+			Assert.AreEqual("Answers of a form to look at: 2",HealthWaitingLines.Get(new HealthWaiting { Problems=2 },HealthWaitingKind.Problems).Single().Text);
+			Assert.AreEqual(0,HealthWaitingLines.Get(new HealthWaiting { Problems=2 },HealthWaitingKind.Allergies).Count);
+			Assert.AreEqual(0,HealthWaitingLines.Get(null,HealthWaitingKind.Allergies).Count);
+			HealthWaitingForm healthWaitingForm=new HealthWaitingForm { EFormNum=71,Allergies=new List<HealthWaitingAnswer> { new HealthWaitingAnswer { Name="Latex",Reason="newer_in_chart",AllergyNum=7 } } };
+			Assert.AreEqual("On a form, to look at: Latex (changed in the chart after the form was filled out)",
+				HealthWaitingLines.Get(new HealthWaiting { Allergies=1,Forms=new List<HealthWaitingForm> { healthWaitingForm } },HealthWaitingKind.Allergies).Single().Text);
+			healthWaitingForm.Allergies[0]=new HealthWaitingAnswer { Name="Latex",Reason="by_hand" };//an answer that is neither a clear Yes nor a clear No
+			Assert.AreEqual("On a form, to look at: Latex (to be decided)",
+				HealthWaitingLines.Get(new HealthWaiting { Allergies=1,Forms=new List<HealthWaitingForm> { healthWaitingForm } },HealthWaitingKind.Allergies).Single().Text);
+			healthWaitingForm.Allergies[0]=new HealthWaitingAnswer { Name="",Reason="none_and_named" };
+			healthWaitingForm.Problems=healthWaitingForm.Allergies;
+			HealthWaiting healthWaiting=new HealthWaiting { Allergies=1,Problems=1,Forms=new List<HealthWaitingForm> { healthWaitingForm } };
+			Assert.AreEqual("On a form, to look at: (the form also says: no allergies)",HealthWaitingLines.Get(healthWaiting,HealthWaitingKind.Allergies).Single().Text);
+			Assert.AreEqual("On a form, to look at: (the form also says: no problems)",HealthWaitingLines.Get(healthWaiting,HealthWaitingKind.Problems).Single().Text);
+		}
 
 		#region Alerts and rules
 		[TestMethod]
@@ -611,6 +762,27 @@ namespace OpenPmsApi.Tests {
 				ApiRouting.FuncIsReadRoutedOverride=null;
 			}
 			Assert.AreEqual("GET /rxdefs/941/AlertMatches?PatNum="+PATNUM,string.Join(", ",areaKit.TakeRequests()));
+		}
+
+		///<summary>The API gives the name of the list; the words come from the patient's own entries, asked for only when there is an "Other".</summary>
+		[TestMethod]
+		public void AlertsOnAnOther_SayThePatientsWords() {
+			ScratchDb.Connect(_dbName);
+			using AreaKit areaKit=new AreaKit(ApiArea.Clinical);
+			long allergyNum=areaKit.Rows.Add(ApiRowTables.Get<B.Allergy>(),ClinicalKit.ToJson(new B.Allergy { PatNum=PATNUM,AllergyDefNum=939,Reaction="Walked kiwi",StatusIsActive=true }));
+			long diseaseNum=areaKit.Rows.Add(ApiRowTables.Get<B.Disease>(),ClinicalKit.ToJson(new B.Disease { PatNum=PATNUM,DiseaseDefNum=929,PatNote="Sleepy knee",ProbStatus=B.ProblemStatus.Active }));
+			areaKit.Api.Serve(ApiOperations.ListRxAlertMatches,call => new JsonObject { ["Items"]=new JsonArray(
+				new JsonObject { ["RxAlertNum"]=901,["Kind"]="Problem",["DefNum"]=929,["RowNum"]=diseaseNum,["Name"]="Other",["NotificationMsg"]="",["IsHighSignificance"]=false },
+				new JsonObject { ["RxAlertNum"]=903,["Kind"]="Allergy",["DefNum"]=939,["RowNum"]=allergyNum,["Name"]="Other",["NotificationMsg"]="",["IsHighSignificance"]=false },
+				new JsonObject { ["RxAlertNum"]=903,["Kind"]="Allergy",["DefNum"]=939,["RowNum"]=allergyNum+50,["Name"]="Other",["NotificationMsg"]="",["IsHighSignificance"]=false }) });
+			try {
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
+				Assert.AreEqual("Other (Sleepy knee), Other (Walked kiwi), Other",string.Join(", ",RxAlertOfPatient.Get(PATNUM,941).Select(x => x.Name)),"One that was taken out meanwhile goes by its name.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual(3,areaKit.TakeRequests().Count,"Each list once.");
 		}
 
 		///<summary>What is entered together is asked about in one question, and one whose definition is gone is passed over in its place.</summary>

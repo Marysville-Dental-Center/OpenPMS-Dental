@@ -1,5 +1,5 @@
 // S3a-M3a (net10 plan, stage 3a): no WinForms ContextMenu, MenuItem, MainMenu, Menu or DataGrid, and no Control.ContextMenu, in the shipped code,
-// RdlDesign, CentralManager and UnitTests' UI Testing. On .NET 10 these types are binary-compatibility shims that cannot be instantiated (WFDEV006,
+// RdlDesign and UnitTests' UI Testing. On .NET 10 these types are binary-compatibility shims that cannot be instantiated (WFDEV006,
 // https://learn.microsoft.com/en-us/dotnet/desktop/winforms/wfdev-diagnostics/wfdev006); S3a-M1, S3a-M2 and S3a-M3a moved every use to
 // ContextMenuStrip, ToolStripMenuItem, MenuStrip and DataGridView. A source scan of the C# projects of the solution filter (as PointerSizeScanTests:
 // not tests\, tools\, third-party\, UnitTests, UnitTestsCore, xCrudGenerator), plus the folder UnitTests\UI Testing. Comments and string contents
@@ -60,7 +60,7 @@ namespace NoHqTests {
 			string pathRoot=RemovedAssembliesTests.GetRepositoryRoot();
 			List<string> listFolders=GetScannedFolders(pathRoot);
 			List<string> listNames=listFolders.Select(x => x.Substring(pathRoot.Length+1)).ToList();
-			foreach(string name in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CodeBase","ODR","RdlDesign","CentralManager",
+			foreach(string name in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CodeBase","ODR","RdlDesign",
 				@"UnitTests\UI Testing" })
 			{
 				Assert.IsTrue(listNames.Contains(name),"The scan must include "+name+".");
@@ -319,7 +319,7 @@ namespace NoHqTests {
 			return arrayResult;
 		}
 
-		///<summary>The folders of the C# projects in the solution filter: the shipped ones, RdlDesign, DocumentationBuilder and CentralManager among
+		///<summary>The folders of the C# projects in the solution filter: the shipped ones, RdlDesign and DocumentationBuilder among
 		///them (not tests\, tools\, third-party\, UnitTests, UnitTestsCore, xCrudGenerator, or this project), and UnitTests\UI Testing.</summary>
 		private static List<string> GetScannedFolders(string pathRoot) {
 			string pathSlnf=Directory.GetFiles(pathRoot,"*.slnf").Single();

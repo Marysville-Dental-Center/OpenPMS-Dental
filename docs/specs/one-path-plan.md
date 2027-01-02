@@ -1,6 +1,6 @@
 # One path: every area through the OpenPMS API only (plan)
 
-For a version after 1.0.4. The owner, 2026-12-31: "anything that had the API check should be gone now b/c everything is going via the API now". What a person
+For a version after 1.1. The owner, 2026-12-31: "anything that had the API check should be gone now b/c everything is going via the API now". What a person
 notices of such checks goes in 1.0.1 ([no-api-question.md](no-api-question.md)); this plan is for the switches in the code and the database paths behind them. Nothing
 of it is built.
 

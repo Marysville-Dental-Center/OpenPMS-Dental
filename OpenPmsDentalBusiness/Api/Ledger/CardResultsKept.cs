@@ -186,8 +186,32 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return Read().Count;
 		}
 
-		///<summary>Those of the database the program works with; a file of the first builds doesn't say and counts as its.</summary>
-		private static List<KeptResult> Read() {
+		///<summary>When each answer came that this Windows user has here for the database the program works with: what GetKept has, and those that can't be read any more (Windows can't take their protection away after
+		///some resets of a password), which count by the time of their file: somebody has to know of them.</summary>
+		public static List<DateTime> GetTimesKept() {
+			List<DateTime> listTimes=new List<DateTime>();
+			listTimes.AddRange(Read(listTimes).ConvertAll(x => x.DateTimeAnswered));
+			return listTimes;
+		}
+
+		///<summary>By its name (GetPath) a file is of this database; one of the first builds has the number alone.</summary>
+		private static bool IsNameOfPractice(string path) {
+			string name=Path.GetFileNameWithoutExtension(path);
+			int index=name.IndexOf('-');
+			return index<0 || name.Substring(index)==Path.GetFileNameWithoutExtension(GetPath(0)).Substring(1);
+		}
+
+		private static DateTime GetTimeWritten(string path) {
+			try {
+				return File.GetLastWriteTime(path);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				return DateTime.MinValue;
+			}
+		}
+
+		///<summary>Those of the database the program works with; listTimesNotRead gets the times of those that can't be read; a file of the first builds doesn't say and counts as its.</summary>
+		private static List<KeptResult> Read(List<DateTime>? listTimesNotRead=null) {
 			List<KeptResult> listKeptResults=new List<KeptResult>();
 			string practice=GetPractice();
 			lock(_lock) {
@@ -204,6 +228,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					}
 					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is JsonException || ex is CryptographicException) {
 						ApiLog.Write("MA-ROUTE-LEDGER: a kept card result could not be read ("+ex.GetType().Name+"): "+Path.GetFileName(path));
+						if(IsNameOfPractice(path)) {
+							listTimesNotRead?.Add(GetTimeWritten(path));
+						}
 					}
 				}
 			}

@@ -126,6 +126,7 @@ namespace OpenPmsDental {
 				tabControlFormMedical.SelectTab(_selectedTab);
 			}
 			LoadDictated();//SCRIBE-6
+			Rules_Load();//PARITY-WEB
 			VisitConsent_Load();//SCRIBE-8b: the patient's answer on recording visits, while the practice records them
 		}
 

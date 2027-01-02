@@ -118,7 +118,7 @@ namespace ProjectFileTests {
 		public void EveryProject_ReadsTheNearestDirectoryBuildProps_AndGetsTheExtensionsPathMSBuildGives() {
 			//MSBuild 18 -getProperty gives every project of the solution filter its own obj\ folder as MSBuildProjectExtensionsPath, the classic
 			//projects without a Microsoft.Common.props import of their own too (S1-T2's review checked OpenPmsDental, OpenPmsDentalBusiness,
-			//OpenPmsDentalHL7, ServiceManager, SparksToothChart, UnitTests and xCentralManager), and imports the nearest Directory.Build.props into
+			//OpenPmsDentalHL7, ServiceManager, SparksToothChart and UnitTests), and imports the nearest Directory.Build.props into
 			//each: through the project's own import, Sdk.props, or Microsoft.Common.CurrentVersion.targets.
 			List<string> listProblems=new List<string>();
 			int countWithoutImport=0;

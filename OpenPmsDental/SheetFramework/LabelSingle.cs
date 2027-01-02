@@ -116,22 +116,33 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<param name="formsLeftOut">Of several labels in a row; name: whose this one is.</param>
-		public static void PrintText(long patNum,string text,FormsLeftOut formsLeftOut=null,string name="") {
-			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelText);
-			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
-			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			sheet.Parameters.Add(new SheetParameter(false,"text"));
-			SheetParameter.SetParameter(sheet,"text",text);
-			if(!FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:name)) {
-				return;
+		///<summary>A label for each text, one after the other, with one question for all of them when a text does not fit on its label. False when none was printed because of it.</summary>
+		///<param name="listTexts">name: whose the label is.</param>
+		///<param name="formsLeftOut">Null: why a label cannot be filled is shown at once.</param>
+		public static bool PrintTexts(List<(string text,string name)> listTexts,FormsLeftOut formsLeftOut=null) {
+			List<Sheet> listSheets=new List<Sheet>();
+			foreach((string text,string name) in listTexts) {
+				SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelText);
+				Sheet sheet=SheetUtil.CreateSheet(sheetDef);
+				SheetParameter.SetParameter(sheet,"PatNum",0L);
+				sheet.Parameters.Add(new SheetParameter(false,"text"));
+				SheetParameter.SetParameter(sheet,"text",text);
+				if(FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:name)) {
+					listSheets.Add(sheet);
+				}
 			}
-			try {
-				SheetPrinting.Print(sheet);
+			if(!SheetTextCutL.MayPrint(listSheets)) {
+				return false;
 			}
-			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
+			foreach(Sheet sheet in listSheets) {
+				try {
+					SheetPrinting.Print(sheet,isTextCutKnown:true);
+				}
+				catch(Exception ex) {
+					MessageBox.Show(ex.Message);
+				}
 			}
+			return true;
 		}
 
 		///<summary></summary>

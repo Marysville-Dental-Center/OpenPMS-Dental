@@ -56,10 +56,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot merge the same Billing Type. Please update either the merge into field or the merge From field.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Are you sure? The results are permanent and cannot be undone.")) {
+			Def defInto=Defs.GetDef(DefCat.BillingTypes,_defNumInto);
+			Def defFrom=Defs.GetDef(DefCat.BillingTypes,_defNumFrom);
+			string mismatches=defInto==null || defFrom==null ? "" : MergeMismatches.GetText(MergeMismatches.GetForBillingTypes(defInto,defFrom));
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,mismatches+Lan.g(this,"Are you sure? The results are permanent and cannot be undone."))) {
 				return;
 			}
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Def>(Defs.GetDef(DefCat.BillingTypes,_defNumFrom),Defs.GetDef(DefCat.BillingTypes,_defNumInto)).Begin();
 				if(!SetupSaveL.TrySave(() => Defs.MergeBillingTypes(_defNumFrom,_defNumInto))) {
 					return;
 				}

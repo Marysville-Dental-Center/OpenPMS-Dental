@@ -109,6 +109,45 @@ namespace BPROCTests {
 			Assert.AreEqual("B",FindPatients(x => AddValues(x,"BillingType","=",arrayDefs[0].ItemName,arrayDefs[1].ItemName,arrayDefs[2].ItemName),x => Delete(x,3,1)),"chosen from the last to the first");
 		}
 
+		///<summary>Change Row: the condition is in the boxes again, whatever it was made of, and the changed one takes its place.</summary>
+		[TestMethod]
+		public void AConditionIsChanged() {
+			Def[] arrayDefs=new[] { "A","B","C" }.Select(x => DefT.CreateDefinition(DefCat.BillingTypes,_lName+x)).ToArray();
+			foreach(Def def in arrayDefs) {
+				AddPatient(def.ItemName.Substring(_lName.Length),billingType:def.DefNum);
+			}
+			void Change(Form form,int place) {
+				WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listPrerequisites").SelectedIndex=place;
+				WindowRig.CallWith(form,"butChangeFilter_Click",EventArgs.Empty);
+			}
+			Assert.AreEqual("B",FindPatients(x => AddText(x,"FName","=","A"),x => {
+				Change(x,1);
+				TextBox textBox=WindowRig.Get<TextBox>(x,"TextBox");
+				Assert.AreEqual("A",textBox.Text);
+				Assert.AreEqual("Replace",WindowRig.Get<Control>(x,"butAddFilter").Text);
+				Assert.AreEqual(2,WindowRig.Get<OpenPmsDental.UI.ListBox>(x,"listPrerequisites").Items.Count,"It stays until it is replaced.");
+				textBox.Text="B";
+				WindowRig.CallWith(x,"butAddFilter_Click",EventArgs.Empty);
+				Assert.AreEqual(2,WindowRig.Get<OpenPmsDental.UI.ListBox>(x,"listPrerequisites").Items.Count);
+				Assert.AreEqual("Add",WindowRig.Get<Control>(x,"butAddFilter").Text);
+			}));
+			//Two values, two rows: either one stands for both.
+			Assert.AreEqual("C",FindPatients(x => AddValues(x,"BillingType","=",arrayDefs[0].ItemName,arrayDefs[1].ItemName),x => {
+				Change(x,2);
+				OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(x,"listBoxColumns");
+				Assert.AreEqual(2,listBox.SelectedIndices.Count);
+				listBox.SelectedIndices=Enumerable.Range(0,listBox.Items.Count).Where(y => listBox.Items.GetTextShowingAt(y)==arrayDefs[2].ItemName).ToList();
+				WindowRig.CallWith(x,"butAddFilter_Click",EventArgs.Empty);
+			}));
+			//Deleted while it was being changed: the new one is only added.
+			Assert.AreEqual("C",FindPatients(x => AddText(x,"FName","=","A"),x => {
+				Change(x,1);
+				Delete(x,1);
+				WindowRig.Get<TextBox>(x,"TextBox").Text="C";
+				WindowRig.CallWith(x,"butAddFilter_Click",EventArgs.Empty);
+			}));
+		}
+
 		[TestMethod]
 		public void Referrals_SeveralValues_OneOfThem_OrNoneOfThem() {
 			Def[] arrayDefs=new[] { "A","B","C" }.Select(x => DefT.CreateDefinition(DefCat.ProviderSpecialties,_lName+x)).ToArray();

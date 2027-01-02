@@ -103,14 +103,15 @@ namespace BTASKTests {
 			CollectionAssert.AreEqual(new long[] { 2 },Nums(catchUp.GetDue(listReminders,_signIn.AddMinutes(-30),INTERVAL_SECONDS,false)));
 		}
 
-		///<summary>The main window takes the due reminders from TaskReminderCatchUp, starts it on the first pass, and reads missed ones again.</summary>
+		///<summary>The main window takes the due reminders from TaskReminderCatchUp, and starts it on the first pass.</summary>
 		[TestMethod]
 		public void MainWindow_UsesTheCatchUp() {
 			string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","FormOpenDental.cs"))).Replace("\r\n","\n");
 			StringAssert.Contains(source,"private readonly TaskReminderCatchUp _taskReminderCatchUp=new TaskReminderCatchUp();");
-			StringAssert.Contains(source,"_taskReminderCatchUp.Start(dateTimeRemindersChecked,listTasksRemindersShown);");
-			StringAssert.Contains(source,"else if((listTasksDueReminders=GetDueReminders()).Count > 0)");
-			StringAssert.Contains(source,"listTaskNums => Tasks.GetNewTasksThisUser(userNum,clinicNum,listTaskNums)");
+			string sourceMine=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","FormOpenDentalTasks.Mine.cs"))).Replace("\r\n","\n");
+			StringAssert.Contains(sourceMine,"_taskReminderCatchUp.Start(dateTimeNow,listDue);");
+			StringAssert.Contains(sourceMine,"listDue=_taskReminderCatchUp.GetDue(_listTasksReminders,DateTime.Now,");
+			StringAssert.Contains(source,"CheckMyTasks();//READS-TASKS B2");
 			Assert.IsFalse(source.Contains("x.DateTimeEntry >= DateTime.Now.AddSeconds(-PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs))"),
 				"The old window-only check is gone.");
 		}

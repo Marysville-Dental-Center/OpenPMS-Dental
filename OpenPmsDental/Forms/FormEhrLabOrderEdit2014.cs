@@ -404,7 +404,17 @@ namespace OpenPmsDental {
 			if(IsImport || IsViewOnly || FormLRE.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			EhrLabCur.ListEhrLabResults[e.Row]=FormLRE.EhrLabResultCur;
+			TakeResult(e.Row,FormLRE.EhrLabResultCur,FormLRE.IsDeleted);
+		}
+
+		///<summary>After the window of one of the order's results: as it is now, or out of the list. Stored with the order.</summary>
+		private void TakeResult(int index,EhrLabResult ehrLabResult,bool isDeleted) {
+			if(isDeleted) {
+				EhrLabCur.ListEhrLabResults.RemoveAt(index);
+			}
+			else {
+				EhrLabCur.ListEhrLabResults[index]=ehrLabResult;
+			}
 			FillGrid();
 		}
 

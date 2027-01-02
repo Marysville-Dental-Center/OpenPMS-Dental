@@ -418,7 +418,7 @@ namespace OpenPmsApi.Tests {
 				GetNames(typeof(ScheduleCopyEntry)));
 			Assert.AreEqual("Allergies,IsNotShown,Problems",GetNames(typeof(ScheduleCopyAlerts)));
 			Assert.AreEqual("Items,Word",GetNames(typeof(ScheduleCopyAlertList)));
-			Assert.AreEqual("Name,Reaction",GetNames(typeof(ScheduleCopyAlert)));
+			Assert.AreEqual("IsPatientsWords,Name,Note,Reaction",GetNames(typeof(ScheduleCopyAlert)));
 			using KeeperRig rig=new KeeperRig(_folder);
 			rig.Period.Store(61);
 			rig.Step();
@@ -461,6 +461,10 @@ namespace OpenPmsApi.Tests {
 				+"{\"Description\":\"\",\"Reaction\":\"\",\"IsUnknown\":true}]","None","[{\"DiseaseName\":\"Asthma\",\"IsUnknown\":false}]"));
 			Assert.AreEqual("Allergies: Penicillin (hives), Latex, unknown entry, see the chart\r\nProblems: Asthma",ScheduleCopyTexts.GetAlerts(scheduleCopyEntryListed),"An active entry beside None is told.");
 			Assert.IsTrue(ScheduleCopyTexts.IsAlert(scheduleCopyEntryListed));
+			ScheduleCopyEntry scheduleCopyEntryOther=ReadAlerts(true,MakeAlerts("None","[]","Listed","[{\"DiseaseName\":\"Other\",\"IsUnknown\":false,\"PatNote\":\"Sleepy knee\",\"IsPatientsWords\":true},"
+				+"{\"DiseaseName\":\"Other\",\"IsUnknown\":false,\"PatNote\":\"Internal remark\",\"IsPatientsWords\":false},{\"DiseaseName\":\"Other\",\"IsUnknown\":false},{\"DiseaseName\":\"Gout\",\"IsUnknown\":false,\"PatNote\":\"Internal\"}]"));
+			Assert.AreEqual("Allergies: None\r\nProblems: Other (Sleepy knee), Other (Internal remark), Other, Gout",ScheduleCopyTexts.GetAlerts(scheduleCopyEntryOther));
+			Assert.AreEqual("Allergies: None\r\nProblems: Other (Sleepy knee), Other, Other, Gout",ScheduleCopyTexts.GetAlerts(scheduleCopyEntryOther,isForPaper:true),"No note of the staff.");
 			Assert.AreEqual("",ScheduleCopyTexts.GetAlertsMissing(new ScheduleCopyDay { Entries=new List<ScheduleCopyEntry> { scheduleCopyEntryListed } }));
 			Assert.AreEqual("Allergies and problems: not shown to you",ScheduleCopyTexts.GetAlerts(ReadAlerts(false)));
 		}

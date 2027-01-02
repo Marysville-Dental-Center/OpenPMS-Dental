@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 				carrier=_listCarriers[listCarriers.SelectedIndex];
 			}
 			try {
-				CanadianOutput.GetOutstandingForDefault(provider,formatVersion,carrier,FormClaimPrint.PrintCdaClaimForm,FormCCDPrint.PrintCCD);
+				CanadianOutput.GetOutstandingForDefault(provider,formatVersion,carrier,FormClaimPrint.PrintCdaClaimForm,FormCCDPrint.PrintCCD,ClaimL.RunWaiting);
 				Cursor=Cursors.Default;
 				MsgBox.Show(this,"Done.");
 			}

@@ -171,7 +171,7 @@ The start of a program that reads through the API. **Off with everything else:**
 
 | Part | Where |
 |---|---|
-| May this program go on? One rule for both sources | `RunningProgramCheck` (its text and its order are those of `FormOpenDental.IsDbConnectionSafe`, which calls it), `Api/ProgramGate.cs` (from `getProgramStatus`) |
+| May this program go on? One rule for both sources | `RunningProgramCheck` (its text and its order are those of `FormOpenDental.IsDbConnectionSafe`, which is gone since 2027-01-01), `Api/ProgramGate.cs` (from `getProgramStatus`) |
 | The heartbeat, and being told to close | `Api/WorkstationHeartbeat.cs`, `ApiWorkstations.SendHeartbeat` |
 | The session with its capabilities, the stream before the session | `ApiSession.Open`, `ApiSignInSession.GetEventsBeforeSession`, `ApiConnection.OpenSessionSoon`, `GetEvents` |
 | The lists with the sign-in | `ApiLists.LoadForUserSoon` (`ListsInMemory.cs`) |
@@ -201,7 +201,7 @@ The start of a program that reads through the API. **Off with everything else:**
 **When it is told to close:** `workstation.shutdown` for this workstation (no `Key`) or for its session (`Key`), or the heartbeat's answer: `DateTimeShutdown`, or `SessionsToldToClose` with a session that this very program opened. Only what was told since this program started counts, by the API's clock: one that was started again stays open. The heartbeat comes every three minutes, each minute
 during an update and after one that failed, and never sooner than `SecondsBetween`. It always says the program's version: a program that starts has no lists yet in which to look whether it has to.
 
-**Before the stream is opened again** (Windows woke, the API was away, the user is back) `getProgramStatus` is asked first. Signal processing then no longer asks the database the same (`IsDbConnectionSafe`). The timer of the signals runs until every area is read through the API.
+**Before the stream is opened again** (Windows woke, the API was away, the user is back) `getProgramStatus` is asked first. Signal processing asks the database nothing. The timer of the signals runs until every area is read through the API.
 
 **An Alerts window that is open** shows the line of the stream when it is lost and takes it away when it is back; any other line stays.
 

@@ -181,6 +181,8 @@ Permission: `ReplicationSetup`. No body members. Splits 10,000 to 9,000,000,000,
 
 ## The Central Manager
 
+Not built, and not needed any more: the Central Manager has left the source (2027-01-01, [central-manager-removal.md](central-manager-removal.md)), and a server after 1.0.0 treats its users and groups as all others (no `central_user`, no `central_group`).
+
 ### 28. `applyCentralSecurity` — POST /security/ApplyCentral
 Caller: a client registered for it (a new mark of `AuthClient`, set by `createAuthClient` and `updateAuthClient` with `SecurityAdmin`), without a user. Body: `SyncCode`; `Lock` `{Date, Days, IncludesAdmin, IsCentral}`; `Groups` `[{UserGroupNumCEMT, Description, Grants}]`, a report's grant by `InternalName`; `Users` `[{UserNumCEMT, UserName, IsHidden, PasswordHash, IsStrong, IsPasswordResetRequired}]`; `Memberships` `[{UserNumCEMT, UserGroupNumCEMT}]`; `ByUserName`.
 Checks: `SyncCode` as `CentralManagerSyncCode`: 403 `sync_code`; a name a practice's own user has: 409 `user_name_in_use` "<UserName> already exists in <server>"; what will be there has an administrator: 409 `last_admin`.

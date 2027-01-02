@@ -59,7 +59,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary></summary>
+		///<summary>Without the payments that have an amount and no type: they are no transfers.</summary>
 		private void FillTransfers(List<Payment> listPayments) {
 			string translationName=gridTransfers.TranslationName;
 			gridTransfers.BeginUpdate();
@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 			}
 			gridTransfers.Columns.Add(new GridColumn(Lan.g(translationName,"Paid By"),80){ IsWidthDynamic=true });
 			gridTransfers.ListGridRows.Clear();
-			List<Payment> listPaymentTransfers=listPayments.OrderBy(x => x.PayDate).ToList();
+			List<Payment> listPaymentTransfers=listPayments.Where(Payments.IsIncomeTransfer).OrderBy(x => x.PayDate).ToList();
 			for(int i = 0;i<listPaymentTransfers.Count;i++) {
 				GridRow row=new GridRow();
 				row.Cells.Add(listPaymentTransfers[i].PayDate.ToShortDateString());

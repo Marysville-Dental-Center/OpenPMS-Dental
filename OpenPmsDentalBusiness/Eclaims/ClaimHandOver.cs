@@ -109,6 +109,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		internal readonly Dictionary<long,ClaimSendOutcome> DictOutcomes=new Dictionary<long,ClaimSendOutcome>();
 		///<summary>The API refused because of an earlier send of a claim, which it is still at or which may have reached the payer. Nothing went now, but "not sent" would be wrong.</summary>
 		public bool IsSentBefore;
+		///<summary>The API refused because the claim is sent (already_sent): somebody else, or the server by itself, was first.</summary>
+		public bool IsAlreadySent;
+		///<summary>The API refused because it is sending the claim right now (claim_being_sent of sendClaims), for somebody else or by itself.</summary>
+		public bool IsBeingSent;
 		///<summary>The claims that staff did not send, asked by the API; nothing of the batch went.</summary>
 		public List<long> ListClaimNumsNotConfirmed=new List<long>();
 		///<summary>The claims that the OpenPMS API names as received, sent, printed or held since the window read its list; nothing of the batch went.</summary>

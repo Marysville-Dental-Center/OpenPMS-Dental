@@ -27,8 +27,6 @@ namespace OpenPmsDental {
 			this.textWebServiceServerName = new System.Windows.Forms.TextBox();
 			this.label2 = new System.Windows.Forms.Label();
 			this.label9 = new System.Windows.Forms.Label();
-			this.label8 = new System.Windows.Forms.Label();
-			this.textSyncCode = new System.Windows.Forms.TextBox();
 			this.textNumDecimals = new System.Windows.Forms.TextBox();
 			this.label7 = new System.Windows.Forms.Label();
 			this.labelTrackClinic = new System.Windows.Forms.Label();
@@ -54,7 +52,6 @@ namespace OpenPmsDental {
 			this.label10 = new System.Windows.Forms.Label();
 			this.checkAuditTrailUseReportingServer = new OpenPmsDental.UI.CheckBox();
 			this.checkSubmitExceptions = new OpenPmsDental.UI.CheckBox();
-			this.butClearCode = new OpenPmsDental.UI.Button();
 			this.butDecimal = new OpenPmsDental.UI.Button();
 			this.groupBox2.SuspendLayout();
 			this.groupBox1.SuspendLayout();
@@ -62,14 +59,14 @@ namespace OpenPmsDental {
 			// 
 			// textWebServiceServerName
 			// 
-			this.textWebServiceServerName.Location = new System.Drawing.Point(256, 345);
+			this.textWebServiceServerName.Location = new System.Drawing.Point(256, 318);
 			this.textWebServiceServerName.Name = "textWebServiceServerName";
 			this.textWebServiceServerName.Size = new System.Drawing.Size(230, 23);
 			this.textWebServiceServerName.TabIndex = 248;
 			// 
 			// label2
 			// 
-			this.label2.Location = new System.Drawing.Point(24, 345);
+			this.label2.Location = new System.Drawing.Point(24, 318);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(226, 23);
 			this.label2.TabIndex = 249;
@@ -78,33 +75,16 @@ namespace OpenPmsDental {
 			// 
 			// label9
 			// 
-			this.label9.Location = new System.Drawing.Point(24, 423);
+			this.label9.Location = new System.Drawing.Point(24, 396);
 			this.label9.Name = "label9";
 			this.label9.Size = new System.Drawing.Size(226, 23);
 			this.label9.TabIndex = 259;
 			this.label9.Text = "Number of Audit Trail entries displayed";
 			this.label9.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			// 
-			// label8
-			// 
-			this.label8.Location = new System.Drawing.Point(24, 291);
-			this.label8.Name = "label8";
-			this.label8.Size = new System.Drawing.Size(226, 23);
-			this.label8.TabIndex = 257;
-			this.label8.Text = "Sync code for CEMT";
-			this.label8.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// textSyncCode
-			// 
-			this.textSyncCode.Location = new System.Drawing.Point(256, 291);
-			this.textSyncCode.Name = "textSyncCode";
-			this.textSyncCode.ReadOnly = true;
-			this.textSyncCode.Size = new System.Drawing.Size(72, 23);
-			this.textSyncCode.TabIndex = 256;
-			// 
 			// textNumDecimals
 			// 
-			this.textNumDecimals.Location = new System.Drawing.Point(256, 318);
+			this.textNumDecimals.Location = new System.Drawing.Point(256, 291);
 			this.textNumDecimals.Name = "textNumDecimals";
 			this.textNumDecimals.ReadOnly = true;
 			this.textNumDecimals.Size = new System.Drawing.Size(48, 23);
@@ -113,7 +93,7 @@ namespace OpenPmsDental {
 			// 
 			// label7
 			// 
-			this.label7.Location = new System.Drawing.Point(24, 318);
+			this.label7.Location = new System.Drawing.Point(24, 291);
 			this.label7.Name = "label7";
 			this.label7.Size = new System.Drawing.Size(226, 23);
 			this.label7.TabIndex = 254;
@@ -122,7 +102,7 @@ namespace OpenPmsDental {
 			// 
 			// labelTrackClinic
 			// 
-			this.labelTrackClinic.Location = new System.Drawing.Point(24, 372);
+			this.labelTrackClinic.Location = new System.Drawing.Point(24, 345);
 			this.labelTrackClinic.Name = "labelTrackClinic";
 			this.labelTrackClinic.Size = new System.Drawing.Size(226, 23);
 			this.labelTrackClinic.TabIndex = 252;
@@ -134,7 +114,7 @@ namespace OpenPmsDental {
 			this.checkBackupIndexesDisabled.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.checkBackupIndexesDisabled.Checked = true;
 			this.checkBackupIndexesDisabled.CheckState = System.Windows.Forms.CheckState.Checked;
-			this.checkBackupIndexesDisabled.Location = new System.Drawing.Point(8, 474);
+			this.checkBackupIndexesDisabled.Location = new System.Drawing.Point(8, 447);
 			this.checkBackupIndexesDisabled.Name = "checkBackupIndexesDisabled";
 			this.checkBackupIndexesDisabled.Size = new System.Drawing.Size(282, 20);
 			this.checkBackupIndexesDisabled.TabIndex = 267;
@@ -143,7 +123,7 @@ namespace OpenPmsDental {
 			// checkModuleSwitchBlur
 			//
 			this.checkModuleSwitchBlur.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkModuleSwitchBlur.Location = new System.Drawing.Point(8, 498);
+			this.checkModuleSwitchBlur.Location = new System.Drawing.Point(8, 471);
 			this.checkModuleSwitchBlur.Name = "checkModuleSwitchBlur";
 			this.checkModuleSwitchBlur.Size = new System.Drawing.Size(394, 20);
 			this.checkModuleSwitchBlur.TabIndex = 268;
@@ -151,7 +131,7 @@ namespace OpenPmsDental {
 			// 
 			// textAuditEntries
 			// 
-			this.textAuditEntries.Location = new System.Drawing.Point(256, 423);
+			this.textAuditEntries.Location = new System.Drawing.Point(256, 396);
 			this.textAuditEntries.MaxLength = 5;
 			this.textAuditEntries.MaxVal = 10000;
 			this.textAuditEntries.MinVal = 1;
@@ -162,7 +142,7 @@ namespace OpenPmsDental {
 			// 
 			// comboTrackClinic
 			// 
-			this.comboTrackClinic.Location = new System.Drawing.Point(256, 372);
+			this.comboTrackClinic.Location = new System.Drawing.Point(256, 345);
 			this.comboTrackClinic.Name = "comboTrackClinic";
 			this.comboTrackClinic.Size = new System.Drawing.Size(230, 23);
 			this.comboTrackClinic.TabIndex = 251;
@@ -334,7 +314,7 @@ namespace OpenPmsDental {
 			// checkAuditTrailUseReportingServer
 			// 
 			this.checkAuditTrailUseReportingServer.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkAuditTrailUseReportingServer.Location = new System.Drawing.Point(8, 450);
+			this.checkAuditTrailUseReportingServer.Location = new System.Drawing.Point(8, 423);
 			this.checkAuditTrailUseReportingServer.Name = "checkAuditTrailUseReportingServer";
 			this.checkAuditTrailUseReportingServer.Size = new System.Drawing.Size(201, 20);
 			this.checkAuditTrailUseReportingServer.TabIndex = 264;
@@ -343,24 +323,15 @@ namespace OpenPmsDental {
 			// checkSubmitExceptions
 			// 
 			this.checkSubmitExceptions.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkSubmitExceptions.Location = new System.Drawing.Point(8, 399);
+			this.checkSubmitExceptions.Location = new System.Drawing.Point(8, 372);
 			this.checkSubmitExceptions.Name = "checkSubmitExceptions";
 			this.checkSubmitExceptions.Size = new System.Drawing.Size(261, 20);
 			this.checkSubmitExceptions.TabIndex = 261;
 			this.checkSubmitExceptions.Text = "Automatically submit unhandled exceptions";
 			// 
-			// butClearCode
-			// 
-			this.butClearCode.Location = new System.Drawing.Point(334, 291);
-			this.butClearCode.Name = "butClearCode";
-			this.butClearCode.Size = new System.Drawing.Size(43, 23);
-			this.butClearCode.TabIndex = 258;
-			this.butClearCode.Text = "Clear";
-			this.butClearCode.Click += new System.EventHandler(this.butClearCode_Click);
-			// 
 			// butDecimal
 			// 
-			this.butDecimal.Location = new System.Drawing.Point(310, 318);
+			this.butDecimal.Location = new System.Drawing.Point(310, 291);
 			this.butDecimal.Name = "butDecimal";
 			this.butDecimal.Size = new System.Drawing.Size(23, 23);
 			this.butDecimal.TabIndex = 255;
@@ -374,7 +345,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkBackupIndexesDisabled);
 			this.Controls.Add(this.textWebServiceServerName);
 			this.Controls.Add(this.textAuditEntries);
-			this.Controls.Add(this.textSyncCode);
 			this.Controls.Add(this.textNumDecimals);
 			this.Controls.Add(this.comboTrackClinic);
 			this.Controls.Add(this.label2);
@@ -383,8 +353,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkAuditTrailUseReportingServer);
 			this.Controls.Add(this.checkSubmitExceptions);
 			this.Controls.Add(this.label9);
-			this.Controls.Add(this.butClearCode);
-			this.Controls.Add(this.label8);
 			this.Controls.Add(this.butDecimal);
 			this.Controls.Add(this.label7);
 			this.Controls.Add(this.labelTrackClinic);
@@ -422,9 +390,6 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkSubmitExceptions;
 		private ValidNum textAuditEntries;
 		private System.Windows.Forms.Label label9;
-		private UI.Button butClearCode;
-		private System.Windows.Forms.Label label8;
-		private System.Windows.Forms.TextBox textSyncCode;
 		private UI.Button butDecimal;
 		private System.Windows.Forms.TextBox textNumDecimals;
 		private System.Windows.Forms.Label label7;

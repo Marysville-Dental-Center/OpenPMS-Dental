@@ -239,6 +239,7 @@ namespace OpenPmsDental{
 				AppointmentL.SetInvalid(InvalidType.Operatories);//With sync we don't know if anything changed.
 			}
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Operatory>(_listOperatories).Begin();
 				Operatories.MergeOperatoriesIntoMaster(opNumMaster,listOpNumsSelected,listAppointmentsToMerge,AppointmentL.Ask);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) when(AppointmentConflicts.IsIn(ex)) {//READS-SETUP: nothing was merged

@@ -55,13 +55,12 @@ namespace OpenPmsDental {
 		}
 
 		private List<ShutdownSession> GetSessionsOfDatabase() {
-			long activeInstanceNumThis=ActiveInstances.GetActiveInstance()?.ActiveInstanceNum??0;
 			return ActiveInstances.GetAllResponsiveActiveInstances().OrderByDescending(x => x.DateTimeLastActive).Select(x => new ShutdownSession {
 				ComputerName=_listComputers.FirstOrDefault(y => y.ComputerNum==x.ComputerNum)?.CompName??"UNKNOWN",
 				UserName=_listUserods.FirstOrDefault(y => y.UserNum==x.UserNum)?.UserName??"",
 				DateTimeLastActive=x.DateTimeLastActive,
 				ConnectionType=x.ConnectionType.ToString(),
-				IsThisProgram=x.ActiveInstanceNum==activeInstanceNumThis,
+				IsThisProgram=x.ProcessId==Environment.ProcessId && _listComputers.Exists(y => y.ComputerNum==x.ComputerNum && y.CompName==ODEnvironment.MachineName),
 				ActiveInstance_=x,
 			}).ToList();
 		}

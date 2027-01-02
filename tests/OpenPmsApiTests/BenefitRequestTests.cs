@@ -265,5 +265,120 @@ namespace OpenPmsApi.Tests {
 			listMessages=InWindow(MakeWindow,LOAD,form => Assert.AreEqual(DialogResult.Cancel,form.DialogResult));
 			Assert.AreEqual(1,listMessages.Count,string.Join("/",listMessages));
 		}
+
+		#region Import, with Compare with the Plan
+		private static List<Benefit> MakePlan() {
+			return new List<Benefit> { new Benefit { PlanNum=_planNum,BenefitType=InsBenefitType.Limitations,CoverageLevel=BenefitCoverageLevel.Individual,MonetaryAmt=1000,TimePeriod=BenefitTimePeriod.CalendarYear },
+				new Benefit { PlanNum=_planNum,BenefitType=InsBenefitType.Deductible,CoverageLevel=BenefitCoverageLevel.Individual,MonetaryAmt=75,TimePeriod=BenefitTimePeriod.CalendarYear } };
+		}
+
+		///<summary>Opens the answer of Get271 (active coverage, a deductible of $50, a maximum of $1,500) for the plan, clicks Import, and does the action in the window that opens. Returns the plan's amounts after it, and whether anything was
+		///imported.</summary>
+		private static string Import(List<Benefit> listPlan,Action<FrmBenefitImportCompare> action) {
+			string result="";
+			int countOpened=0;
+			using ListWindowRig rig=MakeRig(isApi:false);
+			WindowRig.Run(() => {
+				using FormEtrans270Edit form=new FormEtrans270Edit(1,_planNum,1,false,_patNum,false) { EtransCur=_etransRequest.Copy(),ListBenefits=listPlan,PatNumPlan=_patNum,IsInitialResponse=true };
+				WindowRig.CallWith(form,LOAD,EventArgs.Empty);
+				WindowRig.CallWith(form,"butImport_Click",EventArgs.Empty);
+				result=string.Join(", ",listPlan.Select(x => x.BenefitType+" "+x.MonetaryAmt))+(form.ListEB271sImported==null ? "; nothing imported" : "");
+			},form => {
+				if(!(form is FormFrame formFrame && formFrame.ElementHostUI.Child is FrmBenefitImportCompare frmBenefitImportCompare)) {
+					return false;
+				}
+				countOpened++;
+				form.BeginInvoke(new Action(() => action(frmBenefitImportCompare)));
+				return true;
+			});
+			Assert.AreEqual(1,countOpened,"The window opens once.");
+			return result;
+		}
+
+		///<summary>A row is taken, another one left; Cancel leaves everything as it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Import_TakesTheTickedRows_AndCancelTakesNone() {
+			Assert.AreEqual("Limitations 1500, Deductible 50, ActiveCoverage -1",Import(MakePlan(),frm => WindowRig.CallWith(frm,"butOK_Click",EventArgs.Empty)));
+			Assert.AreEqual("Limitations 1500, Deductible 75, ActiveCoverage -1",Import(MakePlan(),frm => {
+				WpfControls.UI.Grid gridMain=WindowRig.Get<WpfControls.UI.Grid>(frm,"gridMain");
+				int index=gridMain.ListGridRows.FindIndex(x => x.Cells[1].Text.Contains("Deductible",StringComparison.Ordinal));
+				Assert.AreEqual("X|$75.00, Calendar Year|$50.00, Calendar Year",string.Join("|",new[] { 0,2,3 }.Select(x => gridMain.ListGridRows[index].Cells[x].Text)));
+				WindowRig.CallThis(frm,"Toggle",index);
+				Assert.AreEqual("",gridMain.ListGridRows[index].Cells[0].Text);
+				WindowRig.CallWith(frm,"butOK_Click",EventArgs.Empty);
+			}));
+			Assert.AreEqual("Limitations 1000, Deductible 75; nothing imported",Import(MakePlan(),frm => WindowRig.CallWith(frm,"butCancel_Click",EventArgs.Empty)));
+		}
+
+		///<summary>Every kind of row: changed, new, several in the plan, frequencies to choose from, several in the answer, of a code group, a maximum of 0, only for this patient.</summary>
+		private static FrmBenefitImportCompare MakeCompare(out List<BenefitCompareRow> listRows) {
+			long Category(EbenefitCategory ebenefitCategory) => CovCats.GetForEbenCat(ebenefitCategory).CovCatNum;
+			Benefit Percentage(EbenefitCategory ebenefitCategory,int percent) => new Benefit { PlanNum=_planNum,BenefitType=InsBenefitType.CoInsurance,CovCatNum=Category(ebenefitCategory),Percent=percent };
+			Benefit Amount(InsBenefitType insBenefitType,double amount,BenefitCoverageLevel benefitCoverageLevel=BenefitCoverageLevel.Individual,BenefitTimePeriod benefitTimePeriod=BenefitTimePeriod.CalendarYear) =>
+				new Benefit { PlanNum=_planNum,BenefitType=insBenefitType,CoverageLevel=benefitCoverageLevel,MonetaryAmt=amount,TimePeriod=benefitTimePeriod };
+			Benefit Frequency(long codeNum,BenefitQuantity benefitQuantity,byte quantity,BenefitTimePeriod benefitTimePeriod=BenefitTimePeriod.None,BenefitCoverageLevel benefitCoverageLevel=BenefitCoverageLevel.None) =>
+				new Benefit { PlanNum=_planNum,BenefitType=InsBenefitType.Limitations,CodeNum=codeNum,QuantityQualifier=benefitQuantity,Quantity=quantity,TimePeriod=benefitTimePeriod,CoverageLevel=benefitCoverageLevel };
+			long[] arrayCodeNums=new[] { ("Z2740","Crown"),("Z1110","Cleaning"),("Z0330","Panoramic") }.Select(x => ProcedureCodes.GetFirstOrDefault(y => y.ProcCode==x.Item1)?.CodeNum
+				??Crud.ProcedureCodeCrud.Insert(new OpenPmsDentalBusiness.ProcedureCode { ProcCode=x.Item1,Descript=x.Item2,AbbrDesc=x.Item2,ProcCat=Defs.GetDefsForCategory(DefCat.ProcCodeCats)[0].DefNum })).ToArray();
+			Cache.Refresh(InvalidType.ProcCodes);
+			Benefit ofPatient=Percentage(EbenefitCategory.Endodontics,50);
+			ofPatient.PlanNum=0;
+			ofPatient.PatPlanNum=1;
+			List<Benefit> listPlan=new List<Benefit> { Percentage(EbenefitCategory.Restorative,80),Amount(InsBenefitType.Limitations,1000),Amount(InsBenefitType.Limitations,3000,BenefitCoverageLevel.Family),Percentage(EbenefitCategory.DiagnosticXRay,100),
+				Percentage(EbenefitCategory.DiagnosticXRay,80),Percentage(EbenefitCategory.Periodontics,80),Percentage(EbenefitCategory.Endodontics,80),Percentage(EbenefitCategory.RoutinePreventive,100),
+				Frequency(arrayCodeNums[1],BenefitQuantity.NumberOfServices,2,BenefitTimePeriod.CalendarYear),Frequency(arrayCodeNums[1],BenefitQuantity.Months,6),
+				Frequency(arrayCodeNums[2],BenefitQuantity.Years,5,benefitCoverageLevel:BenefitCoverageLevel.Individual) };
+			List<BenefitOfPayer> listBenefitOfPayers=new List<BenefitOfPayer> { new BenefitOfPayer(Percentage(EbenefitCategory.Restorative,70)),new BenefitOfPayer(Amount(InsBenefitType.Limitations,1500)),
+				new BenefitOfPayer(Amount(InsBenefitType.Limitations,0,BenefitCoverageLevel.Family)),new BenefitOfPayer(Frequency(arrayCodeNums[0],BenefitQuantity.Years,5)),new BenefitOfPayer(Percentage(EbenefitCategory.DiagnosticXRay,80)),
+				new BenefitOfPayer(Percentage(EbenefitCategory.Periodontics,70),"In network"),new BenefitOfPayer(Percentage(EbenefitCategory.Periodontics,50),"Out of network, Example Network"),new BenefitOfPayer(ofPatient),
+				new BenefitOfPayer(Percentage(EbenefitCategory.RoutinePreventive,100)),new BenefitOfPayer(Frequency(arrayCodeNums[1],BenefitQuantity.NumberOfServices,1,BenefitTimePeriod.CalendarYear)),
+				new BenefitOfPayer(Frequency(arrayCodeNums[2],BenefitQuantity.Years,3)) };
+			listRows=BenefitImportCompare.Make().Compare(listPlan,listBenefitOfPayers,out int countSame);
+			FrmBenefitImportCompare frmBenefitImportCompare=new FrmBenefitImportCompare(listRows,countSame,"Sampleton, Kim");
+			WpfGalleryKit.RaiseLoad(frmBenefitImportCompare);
+			WpfGalleryKit.LayOut(frmBenefitImportCompare);
+			return frmBenefitImportCompare;
+		}
+
+		[TestMethod]
+		public void CompareWithThePlan_IsLaidOut_AndAsksWhichLine() {
+			using ListWindowRig rig=MakeRig(isApi:false);
+			WpfGalleryKit.RunSta(() => {
+				FrmBenefitImportCompare frmBenefitImportCompare=MakeCompare(out List<BenefitCompareRow> listRows);
+				List<string> listProblems=WpfGalleryKit.Audit(frmBenefitImportCompare);
+				Assert.AreEqual(0,listProblems.Count,string.Join("\n",listProblems));
+				Assert.AreEqual("Compare with the Plan: Sampleton, Kim",frmBenefitImportCompare.Text);
+				int index=listRows.FindIndex(x => x.Has(BenefitCompareNotes.ChooseLine));
+				string[]? arrayTexts=null;
+				frmBenefitImportCompare.FuncChoose=x => { arrayTexts=x.ToArray(); return -1; };
+				WindowRig.CallThis(frmBenefitImportCompare,"Toggle",index);
+				Assert.IsFalse(listRows[index].IsTaken,"Cancel chose nothing.");
+				CollectionAssert.AreEqual(new[] { "2 per Calendar Year","every 6 months","None: add it beside them" },arrayTexts);
+				frmBenefitImportCompare.FuncChoose=x => 1;
+				WindowRig.CallThis(frmBenefitImportCompare,"Toggle",index);
+				StringAssert.Contains(WindowRig.Get<WpfControls.UI.Grid>(frmBenefitImportCompare,"gridMain").ListGridRows[index].Cells[2].Text,"every 6 months (this one)");
+			});
+		}
+
+		///<summary>Opt-in: OPMS_BENEFIT_COMPARE_GALLERY names the folder of the pictures. Run it alone (WpfGalleryKit.RendersWpf).</summary>
+		[TestMethod]
+		public void Gallery_CompareWithThePlan_At100And150() {
+			string? folder=Environment.GetEnvironmentVariable("OPMS_BENEFIT_COMPARE_GALLERY");
+			if(string.IsNullOrWhiteSpace(folder)) {
+				Assert.Inconclusive("Opt-in: set OPMS_BENEFIT_COMPARE_GALLERY to a folder.");
+			}
+			System.IO.Directory.CreateDirectory(folder);
+			using ListWindowRig rig=MakeRig(isApi:false);
+			WpfGalleryKit.RunSta(() => {
+				if(!WpfGalleryKit.RendersWpf()) {
+					Assert.Inconclusive("WPF draws nothing in this session (disconnected or locked).");
+				}
+				foreach(float scale in new[] { 1f,1.5f }) {
+					WpfGalleryKit.Render(MakeCompare(out List<BenefitCompareRow> _),System.IO.Path.Combine(folder,"compare-with-the-plan-"+(int)Math.Round(scale*100)+".png"),scale);
+				}
+			});
+		}
+		#endregion Import, with Compare with the Plan
 	}
 }

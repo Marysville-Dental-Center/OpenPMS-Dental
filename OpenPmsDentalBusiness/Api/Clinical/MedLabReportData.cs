@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>Null while the lab is attached to no patient. Not the whole row, and never saved: number, names, birth date, gender, and of the social security number what this user is shown.</summary>
 		public Patient? Patient { get; }
 
+		///<summary>The report's version as it was read, for its deletion; "" when it is not known.</summary>
+		public string ETag { get; set; }="";
+
 		///<summary>Throws ApiException (invalid_answer) when it cannot be used.</summary>
 		public MedLabReportData(JsonObject jsonObject) {
 			MedLabReport medLabReport;
@@ -70,7 +73,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>For a caller that waits for the answer. Null: there is no such lab any more. Throws ApiException.</summary>
 		public static MedLabReportData? Read(long medLabNum) {
 			try {
-				return new MedLabReportData(SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetMedLabReport) { PathValues=SetupListCalls.Path("MedLabNum",medLabNum) }).Value!);
+				ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetMedLabReport) { PathValues=SetupListCalls.Path("MedLabNum",medLabNum) });
+				return new MedLabReportData(apiResponse.Value!) { ETag=apiResponse.ETag };
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;

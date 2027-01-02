@@ -12,7 +12,7 @@ PopupsDisableTimeSpan	M-C	window	Setup	string	blank = none, else d.hh:mm:ss					
 AlertCheckFrequencySeconds	M-I	window	Setup	int	1 to 1,000,000 seconds; blank = 0 = off	180				page Main Window: Miscellaneous	Check alert interval in seconds	
 AlertInactiveMinutes	M-I	window	Setup	int	1 to 1,000,000 minutes; blank = 0 = never	0				page Main Window: Miscellaneous	Disable alert interval after this many minutes of user inactivity	
 ImeCompositionCompatibility	M-K	window	Setup	bool	0, 1	0				page Main Window: Miscellaneous	Text boxes use foreign language Input Method Editor (IME) composition	
-CentralManagerSyncCode	M-K	window	Setup	secret	shown, and Clear blanks it; made by Central Manager				CM/CentralSyncHelper.cs:265, 338, 403; CM/FormCentralManager.cs:271	page Main Window: Miscellaneous	Sync code for CEMT	
+CentralManagerSyncCode	M-K	other	Setup	secret	of Open Dental's Central Manager, which the program does not have any more					no window shows it	Sync code for CEMT	
 WebServiceServerName	M-K	window	Setup	string	a computer's name; blank = none					page Main Window: Miscellaneous	Update Server	
 ClinicTrackLast	M-K	window	Setup	string	None, Workstation, User, in English; shown with clinics	Workstation				page Main Window: Miscellaneous	Track Last Clinic By	
 AuditTrailEntriesDisplayed	M-K	window	Setup	int	1 to 10,000	500				page Main Window: Miscellaneous; as typed	Number of Audit Trail entries displayed	
@@ -577,7 +577,7 @@ SecurityLogOffAllowUserOverride	M-K	other	SecurityAdmin	bool	0, 1	0		log line	F/
 PatientMaintainedOnUserChange	M-K	other	SecurityAdmin	bool	0, 1	0		log line	F/FormGlobalSecurity.cs:224	logged	Maintain selected patient when changing users	
 BackupReminderLastDateRun	M-K	other	SecurityAdmin	date	9999-11-30 = no reminder; at start the program sets the day it reminded; logged	2011-04-27		log line	F/FormGlobalSecurity.cs:234; MM/FormOpenDental.cs:773	any for today's date alone, by itself in a save: the start stores the day it reminded; another date needs SecurityAdmin	Monthly backup reminder: date of the last one	
 LanguageAndRegion	M-K	other	Setup	string	a culture's name; asks to restart	en-US		restart message	F/FormLanguageAndRegion.cs:52		Language and Region	
-SupplementalBackupEnabled	M-K	other	any	bool	only 0	1			MM/FormOpenDental.cs:6613	the program turns it off at its start and nothing turns it on		
+SupplementalBackupEnabled	M-K	other	any	bool	only 0	1				the adoption turns it off and nothing turns it on		
 PracticeIsMedicalOnly	M-K	other	Setup	bool	0, 1	0			F/FormPractice.cs:130		Practice is Medical	
 PracticeTitle	M-K	other	Setup|SetupWizard	string	any				F/FormPractice.cs:131; UC/UserControlSetupWizPractice.cs:111		Provider Name or Practice Title	
 PracticeAddress	M-K	other	Setup|SetupWizard	string	any				F/FormPractice.cs:132; UC/UserControlSetupWizPractice.cs:112		Practice: Physical Treating Address	

@@ -150,5 +150,48 @@ namespace BPROCTests {
 				Assert.AreEqual(isPrinted ? DialogResult.OK : DialogResult.None,dialogResult,"Not printed, the window stays open.");
 			}
 		}
+
+		///<summary>Directions that do not fit on the program's own prescription: refused with the field's name, and nothing says that it was printed: no status, no line in the Audit Trail. The printer is there, and
+		///would have taken it.</summary>
+		[TestMethod]
+		[DataRow(1,false)]
+		[DataRow(2,false)]
+		[DataRow(1,true)]
+		public void APrescription_WhoseDirectionsDoNotFit_IsNotPrinted_AndNothingSaysItWas(int count,bool isInEditRx) {
+			BeginWithPageView();
+			Patient patient=PatientT.CreatePatient(suffix:"RxLong",lName:"Sample",fName:"Jane");
+			long provNum=ProviderT.CreateProvider("ExRxL");
+			string sig="Morning: one tablet\r\nNoon: one tablet\r\nEvening: one tablet\r\nNight: none\r\nStop after five days";//it has room for four lines
+			for(int i=0;i<count;i++) {
+				RxPats.Insert(new RxPat { PatNum=patient.PatNum,ProvNum=provNum,RxDate=new DateTime(2026,3,2),Drug="Example drug "+i,Sig=sig,Disp="20",Refills="0",Notes="",SendStatus=RxSendStatus.Unsent });
+			}
+			DialogResult dialogResult=DialogResult.None;
+			List<string> listShown;
+			try {
+				listShown=WindowRig.Run(() => {
+					PrinterL.PrintPreviewControlOverride=new PrintPreviewControl();//takes the pages, as a printer
+					if(isInEditRx) {
+						using FormRxEdit formRxEdit=new FormRxEdit(patient,RxPats.GetAllForPat(patient.PatNum).Single());
+						Assert.AreNotEqual(IntPtr.Zero,formRxEdit.Handle);
+						WindowRig.Call(formRxEdit,"FormRxEdit_Load");
+						WindowRig.Call(formRxEdit,"butPrint_Click");
+						dialogResult=formRxEdit.DialogResult;
+						return;
+					}
+					using FormRxManage formRxManage=new FormRxManage(patient);
+					Assert.AreNotEqual(IntPtr.Zero,formRxManage.Handle);
+					WindowRig.Call(formRxManage,"FormRxManage_Load");
+					WindowRig.Get<GridOD>(formRxManage,"gridMain").SetSelected(Enumerable.Range(0,count).ToArray(),true);
+					WindowRig.Call(formRxManage,"butPrintSelect_Click");
+				});
+			}
+			finally {
+				PrinterL.PrintPreviewControlOverride=null;
+			}
+			Assert.AreEqual(1,listShown.Count(x => x.Contains("The prescription is not printed") && x.Contains("the directions")),string.Join(" | ",listShown));
+			Assert.IsTrue(RxPats.GetAllForPat(patient.PatNum).All(x => x.SendStatus==RxSendStatus.Unsent));
+			Assert.AreEqual(0,OpenPmsDentalBusiness.DataCore.GetTable("SELECT 1 FROM securitylog WHERE PatNum="+patient.PatNum+" AND LogText LIKE '%print%'").Rows.Count);
+			Assert.AreEqual(DialogResult.None,dialogResult,"The window stays open.");
+		}
 	}
 }

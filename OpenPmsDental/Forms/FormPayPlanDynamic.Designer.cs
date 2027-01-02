@@ -100,6 +100,7 @@ namespace OpenPmsDental {
 			this.tabControl1 = new OpenPmsDental.UI.TabControl();
 			this.tabSchedule = new OpenPmsDental.UI.TabPage();
 			this.butAddCharge = new OpenPmsDental.UI.Button();
+			this.butMoveMoney = new OpenPmsDental.UI.Button();
 			this.checkUngrouped = new OpenPmsDental.UI.CheckBox();
 			this.textBalanceSum = new OpenPmsDental.ValidDouble();
 			this.checkExcludePast = new OpenPmsDental.UI.CheckBox();
@@ -281,7 +282,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(1004, 869);
+			this.butSave.Location = new System.Drawing.Point(1052, 869);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 7;
@@ -730,7 +731,7 @@ namespace OpenPmsDental {
 			this.butPrint.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.butPrint.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Print,16,16);
 			this.butPrint.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butPrint.Location = new System.Drawing.Point(571, 869);
+			this.butPrint.Location = new System.Drawing.Point(619, 869);
 			this.butPrint.Name = "butPrint";
 			this.butPrint.Size = new System.Drawing.Size(85, 24);
 			this.butPrint.TabIndex = 6;
@@ -754,7 +755,7 @@ namespace OpenPmsDental {
 			this.labelClosed.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelClosed.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
 			this.labelClosed.ForeColor = System.Drawing.Color.Red;
-			this.labelClosed.Location = new System.Drawing.Point(461, 670);
+			this.labelClosed.Location = new System.Drawing.Point(509, 670);
 			this.labelClosed.Name = "labelClosed";
 			this.labelClosed.Size = new System.Drawing.Size(512, 15);
 			this.labelClosed.TabIndex = 150;
@@ -766,7 +767,7 @@ namespace OpenPmsDental {
 			// 
 			this.butSignPrint.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.butSignPrint.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butSignPrint.Location = new System.Drawing.Point(372, 869);
+			this.butSignPrint.Location = new System.Drawing.Point(420, 869);
 			this.butSignPrint.Name = "butSignPrint";
 			this.butSignPrint.Size = new System.Drawing.Size(92, 24);
 			this.butSignPrint.TabIndex = 151;
@@ -839,11 +840,12 @@ namespace OpenPmsDental {
 			this.tabControl1.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F);
 			this.tabControl1.Location = new System.Drawing.Point(396, 8);
 			this.tabControl1.Name = "tabControl1";
-			this.tabControl1.Size = new System.Drawing.Size(683, 521);
+			this.tabControl1.Size = new System.Drawing.Size(731, 521);
 			this.tabControl1.TabIndex = 192;
 			// 
 			// tabSchedule
 			// 
+			this.tabSchedule.Controls.Add(this.butMoveMoney);
 			this.tabSchedule.Controls.Add(this.butAddCharge);
 			this.tabSchedule.Controls.Add(this.checkUngrouped);
 			this.tabSchedule.Controls.Add(this.textBalanceSum);
@@ -857,10 +859,21 @@ namespace OpenPmsDental {
 			this.tabSchedule.Location = new System.Drawing.Point(2, 21);
 			this.tabSchedule.Name = "tabSchedule";
 			this.tabSchedule.Padding = new System.Windows.Forms.Padding(3);
-			this.tabSchedule.Size = new System.Drawing.Size(679, 498);
+			this.tabSchedule.Size = new System.Drawing.Size(727, 498);
 			this.tabSchedule.TabIndex = 0;
 			this.tabSchedule.Tag = "gridCharges[OpenPmsDental.UI.ODGrid]";
 			this.tabSchedule.Text = "Charges Due";
+			// 
+			// butMoveMoney
+			// 
+			this.butMoveMoney.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butMoveMoney.Location = new System.Drawing.Point(505, 468);
+			this.butMoveMoney.Name = "butMoveMoney";
+			this.butMoveMoney.Size = new System.Drawing.Size(166, 22);
+			this.butMoveMoney.TabIndex = 60;
+			this.butMoveMoney.Text = "Move It";
+			this.butMoveMoney.Visible = false;
+			this.butMoveMoney.Click += new System.EventHandler(this.butMoveMoney_Click);
 			// 
 			// butAddCharge
 			// 
@@ -971,7 +984,7 @@ namespace OpenPmsDental {
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.gridCharges.Location = new System.Drawing.Point(8, 8);
 			this.gridCharges.Name = "gridCharges";
-			this.gridCharges.Size = new System.Drawing.Size(663, 429);
+			this.gridCharges.Size = new System.Drawing.Size(711, 429);
 			this.gridCharges.TabIndex = 191;
 			this.gridCharges.Tag = "";
 			this.gridCharges.Title = "Amortization Schedule";
@@ -988,7 +1001,7 @@ namespace OpenPmsDental {
 			this.tabProduction.Location = new System.Drawing.Point(2, 21);
 			this.tabProduction.Name = "tabProduction";
 			this.tabProduction.Padding = new System.Windows.Forms.Padding(3);
-			this.tabProduction.Size = new System.Drawing.Size(679, 489);
+			this.tabProduction.Size = new System.Drawing.Size(727, 489);
 			this.tabProduction.TabIndex = 1;
 			this.tabProduction.Tag = "gridLinkedProduction[OpenPmsDental.UI.ODGrid]";
 			this.tabProduction.Text = "Production";
@@ -997,7 +1010,7 @@ namespace OpenPmsDental {
 			// 
 			this.checkShowAttachedPnI.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.checkShowAttachedPnI.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowAttachedPnI.Location = new System.Drawing.Point(98, 460);
+			this.checkShowAttachedPnI.Location = new System.Drawing.Point(146, 460);
 			this.checkShowAttachedPnI.Name = "checkShowAttachedPnI";
 			this.checkShowAttachedPnI.Size = new System.Drawing.Size(128, 20);
 			this.checkShowAttachedPnI.TabIndex = 201;
@@ -1010,7 +1023,7 @@ namespace OpenPmsDental {
 			this.butAddProd.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.butAddProd.Icon = OpenPmsDental.UI.EnumIcons.Add;
 			this.butAddProd.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butAddProd.Location = new System.Drawing.Point(593, 459);
+			this.butAddProd.Location = new System.Drawing.Point(641, 459);
 			this.butAddProd.Name = "butAddProd";
 			this.butAddProd.Size = new System.Drawing.Size(73, 22);
 			this.butAddProd.TabIndex = 36;
@@ -1035,7 +1048,7 @@ namespace OpenPmsDental {
 			this.butPrintProduction.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.butPrintProduction.Image = OpenPmsDental.UI.IconLibrary.GetBitmap(OpenPmsDental.UI.EnumIcons.Print,16,16);
 			this.butPrintProduction.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butPrintProduction.Location = new System.Drawing.Point(232, 459);
+			this.butPrintProduction.Location = new System.Drawing.Point(280, 459);
 			this.butPrintProduction.Name = "butPrintProduction";
 			this.butPrintProduction.Size = new System.Drawing.Size(73, 22);
 			this.butPrintProduction.TabIndex = 31;
@@ -1051,7 +1064,7 @@ namespace OpenPmsDental {
 			this.gridLinkedProduction.Location = new System.Drawing.Point(8, 8);
 			this.gridLinkedProduction.Name = "gridLinkedProduction";
 			this.gridLinkedProduction.SelectionMode = OpenPmsDental.UI.GridSelectionMode.OneCell;
-			this.gridLinkedProduction.Size = new System.Drawing.Size(663, 447);
+			this.gridLinkedProduction.Size = new System.Drawing.Size(711, 447);
 			this.gridLinkedProduction.TabIndex = 0;
 			this.gridLinkedProduction.Title = "Attached Production  ";
 			this.gridLinkedProduction.TranslationName = "TablePaymentPlanCredits";
@@ -1101,7 +1114,7 @@ namespace OpenPmsDental {
 			this.labelScheduleNote.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.labelScheduleNote.Location = new System.Drawing.Point(396, 690);
 			this.labelScheduleNote.Name = "labelScheduleNote";
-			this.labelScheduleNote.Size = new System.Drawing.Size(683, 36);
+			this.labelScheduleNote.Size = new System.Drawing.Size(731, 36);
 			this.labelScheduleNote.TabIndex = 202;
 			this.labelScheduleNote.Text = "The charges to come cannot be shown right now.";
 			this.labelScheduleNote.Visible = false;
@@ -1117,7 +1130,7 @@ namespace OpenPmsDental {
 			this.textNote.Name = "textNote";
 			this.textNote.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.PayPlan;
 			this.textNote.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textNote.Size = new System.Drawing.Size(683, 94);
+			this.textNote.Size = new System.Drawing.Size(731, 94);
 			this.textNote.SpellCheckIsEnabled = false;
 			this.textNote.TabIndex = 3;
 			this.textNote.TabStop = false;
@@ -1125,7 +1138,7 @@ namespace OpenPmsDental {
 			// 
 			// FormPayPlanDynamic
 			// 
-			this.ClientSize = new System.Drawing.Size(1087, 901);
+			this.ClientSize = new System.Drawing.Size(1135, 901);
 			this.Controls.Add(this.labelSheetDef);
 			this.Controls.Add(this.comboSheetDef);
 			this.Controls.Add(this.butSave);
@@ -1278,5 +1291,6 @@ namespace OpenPmsDental {
 		private UI.CheckBox checkShowAttachedPnI;
 		private UI.Button butTemplates;
 		private UI.Button butAddCharge;
+		private OpenPmsDental.UI.Button butMoveMoney;
 	}
 }

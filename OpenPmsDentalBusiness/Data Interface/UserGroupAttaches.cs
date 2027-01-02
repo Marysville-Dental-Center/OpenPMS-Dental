@@ -101,54 +101,6 @@ namespace OpenPmsDentalBusiness{
 			return Crud.UserGroupAttachCrud.SelectMany(command);
 		}
 
-		///<summary>Gets the UserGroupAttaches from the database of the Central Manager's users in the Central Manager's groups.  Such a user can be in a practice's own group too: that is the
-		///practice's.</summary>
-		public static List<UserGroupAttach> GetForCEMTUsersAndUserGroups() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<UserGroupAttach>>(MethodBase.GetCurrentMethod());
-			}
-			string command = @"
-				SELECT usergroupattach.* 
-				FROM usergroupattach
-				INNER JOIN userod ON userod.UserNum = usergroupattach.UserNum
-					AND userod.UserNumCEMT != 0
-				INNER JOIN usergroup ON usergroup.UserGroupNum = usergroupattach.UserGroupNum
-					AND usergroup.UserGroupNumCEMT != 0";
-			return Crud.UserGroupAttachCrud.SelectMany(command);
-		}
-
-		///<summary>The practice's own users (not the Central Manager's) who are in one of these groups, from the database.</summary>
-		public static List<long> GetPracticeUserNumsNoCache(List<long> listUserGroupNums) {
-			if(listUserGroupNums==null || listUserGroupNums.Count==0) {
-				return new List<long>();
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listUserGroupNums);
-			}
-			string command="SELECT DISTINCT userod.UserNum FROM usergroupattach INNER JOIN userod ON userod.UserNum=usergroupattach.UserNum AND userod.UserNumCEMT=0 "
-				+"WHERE usergroupattach.UserGroupNum IN ("+string.Join(",",listUserGroupNums.Select(x => POut.Long(x)))+")";
-			return Db.GetListLong(command);
-		}
-
-		///<summary>Pass in a list of CEMT usergroupattaches, and this will return a list of corresponding local usergroupattaches.</summary>
-		public static List<UserGroupAttach> TranslateCEMTToLocal(List<UserGroupAttach> listUserGroupAttachesCEMT) {
-			List<UserGroupAttach> listUserGroupAttaches = new List<UserGroupAttach>();
-			List<Userod> listUserodsRemote = Userods.GetUsersNoCache();
-			List<UserGroup> listUserGroupsRemote = UserGroups.GetCEMTGroupsNoCache();
-			for(int i=0;i<listUserGroupAttachesCEMT.Count;i++) {
-				Userod userod = listUserodsRemote.FirstOrDefault(x => listUserGroupAttachesCEMT[i].UserNum == x.UserNumCEMT);
-				UserGroup userGroup = listUserGroupsRemote.FirstOrDefault(x => listUserGroupAttachesCEMT[i].UserGroupNum == x.UserGroupNumCEMT);
-				if(userod == null || userGroup == null) {
-					continue;
-				}
-				UserGroupAttach userGroupAttachNew = new UserGroupAttach(); 
-				userGroupAttachNew.UserNum = userod.UserNum;
-				userGroupAttachNew.UserGroupNum = userGroup.UserGroupNum;
-				listUserGroupAttaches.Add(userGroupAttachNew);
-			}
-			return listUserGroupAttaches;
-		}
-
 		///<summary>Pass in a list of UserGroups and return a distinct list of longs for the UserNums</summary>
 		public static List<long> GetUserNumsForUserGroups(List<UserGroup> listUserGroups) {
 			Meth.NoCheckMiddleTierRole();
@@ -173,61 +125,6 @@ namespace OpenPmsDentalBusiness{
 			SecurityCalls.CheckDirect("UserGroupAttaches.Insert");//MA-ROUTE-SECURITY
 			return Crud.UserGroupAttachCrud.Insert(userGroupAttach);
 		}
-		#endregion
-
-		#region Update
-		///<summary>Manually sync the database on the lists passed in. This does not check the PKs of the items in either list.
-		///Instead, it only cares about info in the UserGroupNum and UserNum columns.
-		///Returns the number of rows that were changed. Currently only used in the CEMT tool.</summary>
-		public static long SyncCEMT(List<UserGroupAttach> listUserGroupAttachesNew,List<UserGroupAttach> listUseGroupAttachesOld) {
-			//This remoting role check isn't necessary but will save on network traffic
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),listUserGroupAttachesNew,listUseGroupAttachesOld);
-			}
-			//the users and usergroups in listNew correspond to UserNumCEMTs and UserGroupNumCEMTs.
-			// - If a row with the same UserGroupNum and UserNum exists in ListNew that does not exist in list Old, add it to listAdd.
-			// - If a row with the same UserGroupNum and UserNum exists in ListOld that does not exist in ListNew, add it to listDel.
-			List<UserGroupAttach> listUserGroupAttachesAdd = new List<UserGroupAttach>();
-			List<UserGroupAttach> listUserGroupAttachesDel = new List<UserGroupAttach>();
-			long rowsChanged = 0;
-			for(int i=0;i<listUserGroupAttachesNew.Count;i++) {
-				if(!listUseGroupAttachesOld.Exists(x => x.UserGroupNum == listUserGroupAttachesNew[i].UserGroupNum 
-					&& x.UserNum == listUserGroupAttachesNew[i].UserNum)) 
-				{
-					listUserGroupAttachesAdd.Add(listUserGroupAttachesNew[i]);
-				}
-			}
-			for(int i=0;i<listUseGroupAttachesOld.Count;i++) {
-				if(!listUserGroupAttachesNew.Exists(x => x.UserGroupNum == listUseGroupAttachesOld[i].UserGroupNum 
-					&& x.UserNum == listUseGroupAttachesOld[i].UserNum))
-				{
-					listUserGroupAttachesDel.Add(listUseGroupAttachesOld[i]);
-				}
-			}
-			//make sure that there is only one unique (UserGroup, UserGroupNum) row in the add list. (this is precautionary)
-			listUserGroupAttachesAdd = listUserGroupAttachesAdd.GroupBy(x => new { x.UserNum,x.UserGroupNum }).Select(x => x.First()).ToList();
-			//Get users and user groups from remote db to compare against for log entrys
-			List<Userod> listUserodsRemote = Userods.GetUsersNoCache();
-			List<UserGroup> listUserGroupsRemote = UserGroups.GetCEMTGroupsNoCache();
-			for(int i=0;i<listUserGroupAttachesAdd.Count;i++) {
-				rowsChanged++;
-				UserGroupAttaches.Insert(listUserGroupAttachesAdd[i]);
-				Userod userod=listUserodsRemote.FirstOrDefault(x => x.UserNum==listUserGroupAttachesAdd[i].UserNum);
-				UserGroup userGroup=listUserGroupsRemote.FirstOrDefault(x => x.UserGroupNum==listUserGroupAttachesAdd[i].UserGroupNum);
-				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod?.UserName+" added to user group: "
-					+userGroup?.Description+" by CEMT user: "+Security.CurUser.UserName);
-			}
-			for(int i=0;i<listUserGroupAttachesDel.Count;i++) {
-				rowsChanged++;
-				UserGroupAttaches.Delete(listUserGroupAttachesDel[i]);
-				Userod userod=listUserodsRemote.FirstOrDefault(x => x.UserNum==listUserGroupAttachesDel[i].UserNum);
-				UserGroup userGroup=listUserGroupsRemote.FirstOrDefault(x => x.UserGroupNum==listUserGroupAttachesDel[i].UserGroupNum);
-				SecurityLogs.MakeLogEntryNoCache(EnumPermType.SecurityAdmin,0,"User: "+userod?.UserName+" removed from user group: "
-					+userGroup?.Description+" by CEMT user: "+Security.CurUser.UserName);
-			}
-			return rowsChanged;
-		}
-
 		#endregion
 
 		#region Delete

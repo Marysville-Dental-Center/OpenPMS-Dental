@@ -92,6 +92,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>"" when its definition is gone.</summary>
 		public string Name { get; set; }="";
 		public string Reaction { get; set; }="";
+		///<summary>Of a problem under "Other": what the patient or the staff wrote there, without which it says nothing.</summary>
+		public string Note { get; set; }="";
+		///<summary>The note is the patient's, so it may stand on paper. Another one is only for the screen.</summary>
+		public bool IsPatientsWords { get; set; }
 	}
 
 	///<summary>The days of one answer.</summary>
@@ -161,8 +165,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			Dictionary<long,ScheduleCopyAlerts> dictAlerts=new Dictionary<long,ScheduleCopyAlerts>();
 			foreach(AppointmentPeriodMedicalAlerts appointmentPeriodMedicalAlerts in appointmentPeriod.MedicalAlerts??throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(AppointmentPeriod.MedicalAlerts))) {
 				ScheduleCopyAlerts scheduleCopyAlerts=new ScheduleCopyAlerts {
-					Allergies=MakeAlertList(appointmentPeriodMedicalAlerts.AllergiesState,appointmentPeriodMedicalAlerts.Allergies.Select(x => (x.IsUnknown,x.Description,x.Reaction))),
-					Problems=MakeAlertList(appointmentPeriodMedicalAlerts.ProblemsState,appointmentPeriodMedicalAlerts.Problems.Select(x => (x.IsUnknown,x.DiseaseName,""))) };
+					Allergies=MakeAlertList(appointmentPeriodMedicalAlerts.AllergiesState,appointmentPeriodMedicalAlerts.Allergies.Select(x => (x.IsUnknown,x.Description,x.Reaction,"",false))),
+					Problems=MakeAlertList(appointmentPeriodMedicalAlerts.ProblemsState,appointmentPeriodMedicalAlerts.Problems.Select(x => (x.IsUnknown,x.DiseaseName,"",x.PatNote??"",x.IsPatientsWords==true))) };
 				if(!dictAlerts.TryAdd(appointmentPeriodMedicalAlerts.PatNum,scheduleCopyAlerts)) {//which of the two is right nobody can say
 					throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(AppointmentPeriod.MedicalAlerts));
 				}
@@ -170,9 +174,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			return x => dictAlerts.TryGetValue(x,out ScheduleCopyAlerts? scheduleCopyAlertsOfPatient) ? scheduleCopyAlertsOfPatient : null;
 		}
 
-		private static ScheduleCopyAlertList MakeAlertList(string state,IEnumerable<(bool isUnknown,string name,string reaction)> enumerableItems) {
+		private static ScheduleCopyAlertList MakeAlertList(string state,IEnumerable<(bool isUnknown,string name,string reaction,string note,bool isPatientsWords)> enumerableItems) {
 			return new ScheduleCopyAlertList { Word=Enum.TryParse(state,out ScheduleCopyAlertWord scheduleCopyAlertWord) ? scheduleCopyAlertWord : ScheduleCopyAlertWord.Unknown,
-				Items=enumerableItems.Select(x => new ScheduleCopyAlert { Name=x.isUnknown ? "" : x.name,Reaction=x.reaction }).ToList() };
+				Items=enumerableItems.Select(x => new ScheduleCopyAlert { Name=x.isUnknown ? "" : x.name,Reaction=x.reaction,Note=OtherEntryConverts.IsOtherName(x.name) ? x.note : "",IsPatientsWords=x.isPatientsWords }).ToList() };
 		}
 	}
 
@@ -197,7 +201,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 
 		///<summary>What matters before a treatment, a line each; "" only where the copy knows nothing, which FormScheduleCopy says is not the same as nothing.</summary>
-		public static string GetAlerts(ScheduleCopyEntry scheduleCopyEntry) {
+		///<param name="isForPaper">Without the notes of the staff.</param>
+		public static string GetAlerts(ScheduleCopyEntry scheduleCopyEntry,bool isForPaper=false) {
 			List<string> listLines=new List<string>();
 			if(scheduleCopyEntry.IsPremed) {
 				listLines.Add(Lans.g(CLASS,"Premedicate"));
@@ -215,8 +220,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				listLines.Add(Lans.g(CLASS,"Allergies and problems: not shown to you"));
 			}
 			else {
-				listLines.Add(Lans.g(CLASS,"Allergies")+": "+GetList(scheduleCopyAlerts.Allergies));
-				listLines.Add(Lans.g(CLASS,"Problems")+": "+GetList(scheduleCopyAlerts.Problems));
+				listLines.Add(Lans.g(CLASS,"Allergies")+": "+GetList(scheduleCopyAlerts.Allergies,isForPaper));
+				listLines.Add(Lans.g(CLASS,"Problems")+": "+GetList(scheduleCopyAlerts.Problems,isForPaper));
 			}
 			return string.Join("\r\n",listLines);
 		}
@@ -227,10 +232,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				: scheduleCopyEntry.Alerts.Allergies.Items.Count+scheduleCopyEntry.Alerts.Problems.Items.Count>0);
 		}
 
-		private static string GetList(ScheduleCopyAlertList scheduleCopyAlertList) {
+		private static string GetList(ScheduleCopyAlertList scheduleCopyAlertList,bool isForPaper) {
 			if(scheduleCopyAlertList.Items.Count>0) {//whatever the word says: an entry beside "None" is told
 				return string.Join(", ",scheduleCopyAlertList.Items.Select(x => (x.Name.Trim()=="" ? Lans.g(CLASS,"unknown entry, see the chart") : x.Name.Trim())
-					+(x.Reaction.Trim()=="" ? "" : " ("+x.Reaction.Trim()+")")));
+					+(GetBeside(x,isForPaper)=="" ? "" : " ("+GetBeside(x,isForPaper)+")")));
 			}
 			switch(scheduleCopyAlertList.Word) {
 				case ScheduleCopyAlertWord.None:
@@ -242,6 +247,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				default:
 					return Lans.g(CLASS,"see the chart");//Listed, and nothing came, or a word of a later API
 			}
+		}
+
+		private static string GetBeside(ScheduleCopyAlert scheduleCopyAlert,bool isForPaper) {
+			return scheduleCopyAlert.Reaction.Trim()!="" ? scheduleCopyAlert.Reaction.Trim() : isForPaper && !scheduleCopyAlert.IsPatientsWords ? "" : scheduleCopyAlert.Note.Trim();
 		}
 
 		///<summary>What the list does not have, a line each; "" for nothing.</summary>

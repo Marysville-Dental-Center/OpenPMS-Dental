@@ -9,16 +9,14 @@ using CodeBase;
 namespace OpenPmsDentalBusiness {
 	public class RpProdGoal {
 
-		//IMPORTANT NOTE FOR ANYBODY WHO CODES IN HERE:  This is used in the CEMT so everything MUST be coded in such a way that they don't use the 
-		//cache to look up information.  The CEMT does NOT keep copies of the remote database caches when this is used so things such as 
-		//PrefC.GetBool or Clinics.GetDesc will return incorrect results.
+		//The queries run on the report server where there is one, whose settings and lists may be older than those in memory: PrefC and the caches are not asked here.
 
 		///<summary>If not using clinics then supply an empty list of clinics.</summary>
 		public static DataSet GetData(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics,bool hasAllProvs
-			,bool hasAllClinics,PPOWriteoffDateCalc writeoffPayType,bool isCEMT=false) 
+			,bool hasAllClinics,PPOWriteoffDateCalc writeoffPayType) 
 		{
 			Meth.NoCheckMiddleTierRole();
-			DataSet dataSet=GetMonthlyGoalDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType,isCEMT);
+			DataSet dataSet=GetMonthlyGoalDataSet(dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType);
 			ReportsComplex.RoundSums(dataSet);
 			listClinics=ReportsComplex.AddClinicsGone(listClinics,hasAllClinics,dataSet,"ClinicNum");
 			DataTable tableProduction=dataSet.Tables["tableProduction"];
@@ -275,10 +273,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static DataSet GetMonthlyGoalDataSet(DateTime dateFrom,DateTime dateTo,List<Provider> listProvs,List<Clinic> listClinics,bool hasAllProvs
-			,bool hasAllClinics,PPOWriteoffDateCalc writeoffPayType,bool isCEMT=false) 
+			,bool hasAllClinics,PPOWriteoffDateCalc writeoffPayType) 
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetDS(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType,isCEMT);
+				return Meth.GetDS(MethodBase.GetCurrentMethod(),dateFrom,dateTo,listProvs,listClinics,hasAllProvs,hasAllClinics,writeoffPayType);
 			}
 			List<long> listClinicNums=listClinics.Select(x => x.ClinicNum).ToList();
 			List<long> listProvNums=listProvs.Select(x => x.ProvNum).ToList();
@@ -306,12 +304,7 @@ namespace OpenPmsDentalBusiness {
 				+"GROUP BY ClinicNum,YEAR(procedurelog.ProcDate),MONTH(procedurelog.ProcDate),DAY(procedurelog.ProcDate)";//Does not work for Oracle. Consider enhancing with DbHelper.Year(),DbHelper.Month()
 			command+=" ORDER BY ClinicNum,ProcDate";
 			DataTable tableProduction=new DataTable();
-			if(isCEMT) {
-				tableProduction=Db.GetTable(command);
-			}
-			else {
-				tableProduction=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-			}
+			tableProduction=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			tableProduction.TableName="tableProduction";
 			#endregion
 			#region Adjustments
@@ -353,12 +346,7 @@ namespace OpenPmsDentalBusiness {
 				+"GROUP BY ClinicNum,YEAR(U.AdjDate),MONTH(U.AdjDate),DAY(U.AdjDate) "
 				+"ORDER BY ClinicNum,AdjDate";
 			DataTable tableAdj=new DataTable();
-			if(isCEMT) {
-				tableAdj=Db.GetTable(command);
-			}
-			else { 
-				tableAdj=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-			}
+			tableAdj=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			tableAdj.TableName="tableAdj";
 			#endregion
 			#region TableInsWriteoff
@@ -411,12 +399,7 @@ namespace OpenPmsDentalBusiness {
 				+"ORDER BY ClinicNum,claimsnapshot.DateTEntry";
 			}
 			DataTable tableInsWriteoff=new DataTable();
-			if(isCEMT) {
-				tableInsWriteoff=Db.GetTable(command);
-			}
-			else { 
-				tableInsWriteoff=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-			}
+			tableInsWriteoff=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			tableInsWriteoff.TableName="tableInsWriteoff";
 			#endregion
 			#region TableSched
@@ -455,12 +438,7 @@ namespace OpenPmsDentalBusiness {
 				+" GROUP BY procedurelog.ProcNum) t "//without this, there can be duplicate proc rows due to the claimproc join with dual insurance.
 				+"GROUP BY SchedDate,ClinicNum "
 				+"ORDER BY SchedDate";
-			if(isCEMT) {
-				tableSched=Db.GetTable(command);
-			}
-			else { 
-				tableSched=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-			}
+			tableSched=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			tableSched.TableName="tableSched";
 			#endregion
 			#region TableProdGoal
@@ -490,12 +468,7 @@ namespace OpenPmsDentalBusiness {
 				+"AND S."+DbHelper.BetweenDates("SchedDate",dateFrom,dateTo)+" "
 				+whereProv
 				+whereClin;
-			if(isCEMT) {
-				tableProdGoal=Db.GetTable(command);
-			}
-			else {
-				tableProdGoal=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-			}
+			tableProdGoal=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			tableProdGoal.TableName="tableProdGoal";	
 			#endregion
 			#region WriteOffAdjustments
@@ -519,12 +492,7 @@ namespace OpenPmsDentalBusiness {
 					{whereProv}
 					{whereClin}
 					GROUP BY ClinicNum,DATE(claimproc.DateCP)";
-				if(isCEMT) {
-					tableWriteOffAdjustments=Db.GetTable(command);
-				}
-				else { 
-					tableWriteOffAdjustments=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
-				}
+				tableWriteOffAdjustments=ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			}
 			tableWriteOffAdjustments.TableName="tableWriteOffAdjustments";
 			#endregion WriteOffAdjustments

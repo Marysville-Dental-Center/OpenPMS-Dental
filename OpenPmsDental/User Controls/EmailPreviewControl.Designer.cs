@@ -34,6 +34,7 @@
 			this.menuItemOpen = new System.Windows.Forms.ToolStripMenuItem();
 			this.menuItemRename = new System.Windows.Forms.ToolStripMenuItem();
 			this.menuItemRemove = new System.Windows.Forms.ToolStripMenuItem();
+			this.menuItemSaveToImages = new System.Windows.Forms.ToolStripMenuItem();
 			this.textSentOrReceived = new System.Windows.Forms.TextBox();
 			this.label5 = new System.Windows.Forms.Label();
 			this.label4 = new System.Windows.Forms.Label();
@@ -124,6 +125,7 @@
 			// 
 			this.contextMenuAttachments.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.menuItemOpen,
+            this.menuItemSaveToImages,
             this.menuItemRename,
             this.menuItemRemove});
 			this.contextMenuAttachments.Opening += new System.ComponentModel.CancelEventHandler(this.contextMenuAttachments_Popup);
@@ -132,6 +134,11 @@
 			// 
 			this.menuItemOpen.Text = "Open";
 			this.menuItemOpen.Click += new System.EventHandler(this.menuItemOpen_Click);
+			// 
+			// menuItemSaveToImages
+			// 
+			this.menuItemSaveToImages.Text = "Save to Images";
+			this.menuItemSaveToImages.Click += new System.EventHandler(this.menuItemSaveToImages_Click);
 			// 
 			// menuItemRename
 			// 
@@ -507,6 +514,7 @@
 		private System.Windows.Forms.ToolStripMenuItem menuItemOpen;
 		private System.Windows.Forms.ToolStripMenuItem menuItemRename;
 		private System.Windows.Forms.ToolStripMenuItem menuItemRemove;
+		private System.Windows.Forms.ToolStripMenuItem menuItemSaveToImages;
 		private UI.GridOD gridAttachments;
 		private ODtextBox textFromAddress;
 		private ODtextBox textToAddress;

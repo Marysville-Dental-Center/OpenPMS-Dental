@@ -6,10 +6,10 @@ Colours: Module
 Engine: Wpf3D (RenderTargetBitmap in software, 3D layer at 3x reduced with WIC's Fant scaler)
 Bitmap: 410x307 Format24bppRgb
 Alpha: every alpha is 255 (format without an alpha channel)
-Colours in the picture: 5878
-Pixels SHA-256: 0d709e2da8bc62f9a66aa5abc39806e0907063270bc327fb48d12647761c374a
+Colours in the picture: 5862
+Pixels SHA-256: c6da9d78623eb368edff5af34789860d2195e307431f2fa6e503b7e7b6e21bc3
 Repeatable: yes (a second GetBitmap gave the same pixels)
 Framework: .NET 10.0, x64
-Windows: build 26300.9974 (26H2)
+Windows: build 26300.10251 (26H2)
 Fresh render: yes (both layers drawn again without the layer cache gave the same pixels)
 Screen DPI seen by the test host: 96

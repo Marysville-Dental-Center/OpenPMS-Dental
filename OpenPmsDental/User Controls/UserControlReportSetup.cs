@@ -7,8 +7,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental.User_Controls {
-	///<summary>The Display Settings and Security Permissions tabs of Report Setup (and the report permissions of the Central Enterprise Management
-	///Tool). Redesigned with Open Dental 26.2 (items 31 and 32): one list of every report under a row per category, in the order of the Reports
+	///<summary>The Display Settings and Security Permissions tabs of Report Setup. Redesigned with Open Dental 26.2 (items 31 and 32): one list of every report under a row per category, in the order of the Reports
 	///window, instead of a small grid per category, and the internal name of each report as a column instead of a label under the grids. Every
 	///setting of 26.1 is kept; the rules are in ReportSetupLayout and ReportPermissionEdit.</summary>
 	public partial class UserControlReportSetup:UserControl {
@@ -20,7 +19,6 @@ namespace OpenPmsDental.User_Controls {
 		private List<UserGroup> _listUserGroups;
 		private bool _isPermissionMode=false;
 		private long _userGroupNum;
-		private bool _isCEMT;
 		///<summary>The report of the selected cell, kept while the list is filled again. Null when nothing or a category row is selected.</summary>
 		private DisplayReport _displayReportSelected=null;
 		///<summary>The column of the selected cell, -1 when none.</summary>
@@ -43,11 +41,10 @@ namespace OpenPmsDental.User_Controls {
 			gridReports.FuncCellIsEditable=(col,row) => !_isPermissionMode && col==COL_NAME && GetReportAt(row)!=null;
 		}
 
-		public void InitializeOnStartup(bool refreshData,long userGroupNum,bool isPermissionMode,bool isCEMT=false) {
+		public void InitializeOnStartup(bool refreshData,long userGroupNum,bool isPermissionMode) {
 			CommitPendingEdit();//A name typed on the Display Settings tab before switching tabs.
 			_userGroupNum=userGroupNum;
 			_isPermissionMode=isPermissionMode;
-			_isCEMT=isCEMT;
 			butUp.Visible=!_isPermissionMode;
 			butDown.Visible=!_isPermissionMode;
 			labelInstructions.Visible=!_isPermissionMode;
@@ -59,20 +56,12 @@ namespace OpenPmsDental.User_Controls {
 			if(refreshData) {
 				ListDisplayReportAll=DisplayReports.GetAll(true);
 				ListDisplayReportsOld=ListDisplayReportAll.ConvertAll(x => x.Copy());
-				if(_isCEMT) {//CEMT can only synchronize display reports with internal names.
-					ListDisplayReportAll.RemoveAll(x => string.IsNullOrWhiteSpace(x.InternalName));
-				}
 				ListGroupPermissionsForReports=GroupPermissions.GetPermsForReports();
 				ListGroupPermissionsOld=new List<GroupPermission>();
 				foreach(GroupPermission perm in ListGroupPermissionsForReports) {
 					ListGroupPermissionsOld.Add(perm.Copy());
 				}
-				if(!isCEMT) {
-					_listUserGroups=UserGroups.GetList();
-				}
-				else {
-					_listUserGroups=UserGroups.GetList(true);
-				}
+				_listUserGroups=UserGroups.GetList();
 				comboUserGroup.Items.Clear();
 				for(int i=0;i<_listUserGroups.Count;i++) {
 					comboUserGroup.Items.Add(_listUserGroups[i].Description);

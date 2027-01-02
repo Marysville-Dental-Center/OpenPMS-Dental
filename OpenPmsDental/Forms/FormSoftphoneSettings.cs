@@ -164,11 +164,11 @@ namespace OpenPmsDental {
 			labelPasswordNote.Text=_settings.HasPassword ? Lan.g(this,"A password is saved (protected for this computer). Type one only to change it.")
 				: Lan.g(this,"The password of the phone system's third-party SIP device.");
 			checkVerify.Checked=_settings.VerifyServerCertificate;
-			//Optional first: a softphone that requires SRTP gets 488 Not Acceptable Here from a phone system that offers plain RTP.
-			comboSrtp.Items.Add(Lan.g(this,"Optional (preferred)"));
+			//Off, the default, first. Optional encrypts over TLS only. Required: a phone system that offers plain RTP gets 488 Not Acceptable Here.
 			comboSrtp.Items.Add(Lan.g(this,"Off"));
+			comboSrtp.Items.Add(Lan.g(this,"Optional (over TLS)"));
 			comboSrtp.Items.Add(Lan.g(this,"Required"));
-			comboSrtp.SelectedIndex=_settings.SrtpMode==SipSrtpMode.Off ? 1 : _settings.SrtpMode==SipSrtpMode.Mandatory ? 2 : 0;
+			comboSrtp.SelectedIndex=_settings.SrtpMode==SipSrtpMode.Optional ? 1 : _settings.SrtpMode==SipSrtpMode.Mandatory ? 2 : 0;
 			labelDialPrefixNote.Text=Lan.g(this,"Reading the dial prefix from the OpenPMS API...");
 			if(!_softphoneService.IsInstalled) {
 				labelTestResult.Text=Lan.g(this,"The softphone is not installed on this workstation (opms_sip.dll is missing).");
@@ -296,7 +296,7 @@ namespace OpenPmsDental {
 			settings.Port=textPort.Value;
 			settings.UserName=textUser.Text.Trim();
 			settings.VerifyServerCertificate=checkVerify.Checked;
-			settings.SrtpMode=comboSrtp.SelectedIndex==1 ? SipSrtpMode.Off : comboSrtp.SelectedIndex==2 ? SipSrtpMode.Mandatory : SipSrtpMode.Optional;
+			settings.SrtpMode=comboSrtp.SelectedIndex==1 ? SipSrtpMode.Optional : comboSrtp.SelectedIndex==2 ? SipSrtpMode.Mandatory : SipSrtpMode.Off;
 			List<string> listProblems=settings.GetProblems();
 			if(password!="" && !SoftphoneSettings.IsValidPassword(password)) {
 				listProblems.Add(Lan.g(this,"The password is too long or has control characters."));

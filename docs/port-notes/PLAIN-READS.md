@@ -234,8 +234,7 @@ The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at si
 
 ## Requests to Canadian networks
 
-Insurance Claims offers three: outstanding transactions, payment reconciliation and summary reconciliation (`FormCanadaOutstandingTransactions`, `FormCanadaPaymentReconciliation`, `FormCanadaSummaryReconciliation`).
-Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens. The same is said for the attachments of a claim (Edit Claim) and for a question about eligibility (Edit Insurance Plan) to a Canadian network, in their own words.
+The messages to them, and the forms of their answers, go through the API ([CANADA-LS7](CANADA-LS7.md)).
 
 ## The words and pictures of a sheet that the program fills
 

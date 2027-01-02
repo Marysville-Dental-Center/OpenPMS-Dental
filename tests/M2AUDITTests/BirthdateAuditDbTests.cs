@@ -258,7 +258,7 @@ namespace M2AUDITTests {
 
 		[TestMethod]
 		public void EFormAutoImport_Birthdate_Logged() {
-			Patient patient=InsertPatient("EForm",new DateTime(1985,3,4));
+			Patient patient=InsertPatient("EForm",DateTime.MinValue);//only a gap is filled by itself
 			ClearLogs();
 			EFormField eFormField=new EFormField();
 			eFormField.FieldType=EnumEFormFieldType.DateField;
@@ -278,7 +278,7 @@ namespace M2AUDITTests {
 			List<string> listChanges=EFormImport.ImportAutoFields(eForm);
 			Assert.AreEqual(1,listChanges.Count);
 			Assert.AreEqual(new DateTime(1985,3,14),Patients.GetPat(patient.PatNum).Birthdate.Date);
-			CollectionAssert.AreEqual(new List<string> { "Patient birthdate changed from '3/4/1985' to '3/14/1985'" },GetBirthdateLogTexts(patient.PatNum));
+			StringAssert.EndsWith(GetBirthdateLogTexts(patient.PatNum).Single()," to '3/14/1985'");
 		}
 		#endregion Save paths
 	}

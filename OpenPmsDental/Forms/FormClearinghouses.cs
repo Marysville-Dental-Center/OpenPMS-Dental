@@ -404,6 +404,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			bool isInvalid=false;
+			bool isDentalNew=false;
 			if(!PrefsL.TrySave(() => {
 				if(PrefC.GetLong(PrefName.ClearinghouseDefaultEligibility)==0
 					&& Prefs.UpdateLong(PrefName.ClearinghouseDefaultEligibility,ch.ClearinghouseNum)) 
@@ -412,6 +413,7 @@ namespace OpenPmsDental{
 				}
 				if(Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,ch.ClearinghouseNum)) {
 					isInvalid=true;
+					isDentalNew=true;
 				}
 			})) {
 				return;
@@ -420,6 +422,7 @@ namespace OpenPmsDental{
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
 			FillGrid();
+			CanadaL.TellWhenSwitchedOn(this,ch,wasOn:!isDentalNew);
 		}
 
 		private void butDefaultMedical_Click(object sender,EventArgs e) {

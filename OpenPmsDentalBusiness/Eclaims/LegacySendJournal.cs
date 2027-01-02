@@ -1,7 +1,7 @@
 // LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 6.4): the program's own note of a send it asked the OpenPMS API about, kept on this computer from before the question until
 // the API has the result, so that a program or a computer that stops in between never makes a claim go twice, nor wait unsent unseen. One small file for each send, a line for each step, written to
 // the disk before the step is taken: IDs, times, and the batch's own files (path, size and hash); no name, no text of a claim, no words of a connection. The acknowledgment that came back with a
-// batch is kept until the API has it, protected by Windows for the Windows user, for some senders' acknowledgments quote what they refuse.
+// batch is kept until the API has it, protected by Windows for the Windows user, for some senders' acknowledgments quote what they refuse. So is the answer of a Canadian carrier (CdaExchange).
 //   Asking       the request and its key. No number yet, so nothing can have gone.
 //   Begun        the API gave the send its numbers. Nothing has gone.
 //   FileNamed    a file of the batch is about to be written, for a connection that uploads it itself. It alone sends nothing, for nobody else uploads it: ClaimConnect's folder is the
@@ -117,8 +117,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				return arrayBytes.Length<HEAD_BYTES ? LegacyFileFound.NotKnown : GetHash(arrayBytes,HEAD_BYTES)==Sha256Head ? LegacyFileFound.Own : LegacyFileFound.Other;
 			}
-			catch(Exception ex) when(ex is FileNotFoundException || ex is DirectoryNotFoundException) {
+			catch(FileNotFoundException) {
 				return LegacyFileFound.None;
+			}
+			catch(DirectoryNotFoundException) {//a drive that is gone looks like this: the file may be there all the same, and may go
+				return LegacyFileFound.NotKnown;
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 				return Directory.Exists(path) ? LegacyFileFound.None : LegacyFileFound.NotKnown;
@@ -136,6 +139,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string? IdempotencyKey { get; set; }
 		public BeginLegacyClaimSendRequest? Request { get; set; }
 		public long? LegacySendNum { get; set; }
+		///<summary>Of a message to Canada's networks that is no claim's send (CanadianRequester), in place of LegacySendNum.</summary>
+		public long? LegacyRequestNum { get; set; }
 		public int? BatchNumber { get; set; }
 		///<summary>Of the step Begun: how long the API awaits the result, by its own two times.</summary>
 		public long? SecondsAwaited { get; set; }
@@ -154,6 +159,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string? Acknowledgment { get; set; }
 		///<summary>What the acknowledgment says of the batch (LegacyFinish.GetAckCode), kept beside it: it may be lost.</summary>
 		public string? AckCode { get; set; }
+		///<summary>Of a message to Canada's networks (CdaExchange), with the step HandingOver: its sequence number (field A02) and its type (A04), by which its answer is known.</summary>
+		public int? SequenceNumber { get; set; }
+		public string? MessageType { get; set; }
+		///<summary>Its text, which the OpenPMS API keeps with the answer: after a stop nobody else has it. Protected as Acknowledgment is.</summary>
+		public string? Message { get; set; }
+		///<summary>What came back for it, as the service wrote it: a payment perhaps, which is nowhere else any more. Protected as Acknowledgment is.</summary>
+		public string? Answer { get; set; }
 		///<summary>The files of the send that are still there and may go.</summary>
 		public List<string>? PathsLeft { get; set; }
 		///<summary>Of the step ToShow: LegacyFinishOutcome, and whether the send is settled as sent all the same.</summary>
@@ -174,6 +186,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public string IdempotencyKey { get; private set; }="";
 		public BeginLegacyClaimSendRequest Request { get; private set; }=new BeginLegacyClaimSendRequest();
 		public long LegacySendNum { get; private set; }
+		public long LegacyRequestNum { get; private set; }
 		public int BatchNumber { get; private set; }
 		public TimeSpan TimeSpanAwaited { get; private set; }
 		///<summary>When the hand-over was about to begin; when the send was asked, for one that did not come so far.</summary>
@@ -187,6 +200,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public List<long> ListClaimNumsNotKnown { get; private set; }=new List<long>();
 		public string? Acknowledgment { get; private set; }
 		public string AckCode { get; private set; }="";
+		public int SequenceNumber { get; private set; }
+		public string MessageType { get; private set; }="";
+		public string? Message { get; private set; }
+		public string? Answer { get; private set; }
 		public List<string> ListPathsLeft { get; private set; }=new List<string>();
 		public string Outcome { get; private set; }="";
 		public bool IsSettledAsSent { get; private set; }
@@ -206,12 +223,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Request=legacySendLine.Request??new BeginLegacyClaimSendRequest();
 			}
 			LegacySendNum=legacySendLine.LegacySendNum??LegacySendNum;
+			LegacyRequestNum=legacySendLine.LegacyRequestNum??LegacyRequestNum;
+			Request=legacySendLine.Request??Request;
 			if(legacySendStep==LegacySendStep.HandingOver) {
 				DateTimeHandingOver=legacySendLine.At;
 			}
 			BatchNumber=legacySendLine.BatchNumber??BatchNumber;
 			TimeSpanAwaited=legacySendLine.SecondsAwaited==null ? TimeSpanAwaited : TimeSpan.FromSeconds(legacySendLine.SecondsAwaited.Value);
 			AckCode=legacySendLine.AckCode??AckCode;
+			SequenceNumber=legacySendLine.SequenceNumber??SequenceNumber;
+			MessageType=legacySendLine.MessageType??MessageType;
+			Message=legacySendLine.Message==null ? Message : LegacySendJournal.Unprotect(legacySendLine.Message);
+			Answer=legacySendLine.Answer==null ? Answer : LegacySendJournal.Unprotect(legacySendLine.Answer);
 			ListPathsLeft=legacySendLine.PathsLeft??ListPathsLeft;
 			if(Enum.TryParse(legacySendLine.CommBridge,out EclaimsCommBridge eclaimsCommBridge)) {
 				CommBridge=eclaimsCommBridge;
@@ -237,7 +260,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private FileStream? _fileStream;
 		///<summary>A step could not be written, and the note could not be removed either: what it says may be too little.</summary>
 		private bool _isStale;
+		///<summary>A later step could not be written. What the note says, that the claims were being handed over, still holds, so it stays until Delete.</summary>
+		private bool _isKept;
 		public LegacySendEntry Entry { get; }
+		///<summary>Whether what was added is there after a stop.</summary>
+		public bool IsOnDisk => _fileStream!=null;
 
 		///<summary>fileStream: null when no note could be made. The send goes on without one: after a stop only the API's own clock tells then, and it says that nobody knows.</summary>
 		internal LegacySendNote(LegacySendJournal legacySendJournal,string path,FileStream? fileStream,LegacySendEntry legacySendEntry) {
@@ -248,10 +275,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Notes the step before it is taken; it is on the disk when this returns true, or there is no note at all, which is as safe. False: the note is there without this step. It
-		///would say after a stop that nothing had gone, so the step must not be taken.</summary>
+		///would say after a stop that nothing had gone, so the step must not be taken. A note that says that the claims were being handed over is never removed for want of space: nothing else on this
+		///computer knows of them then.</summary>
 		public bool Add(LegacySendStep legacySendStep,Action<LegacySendLine>? actionFill=null) {
 			LegacySendLine legacySendLine=_legacySendJournal.MakeLine(legacySendStep);
 			actionFill?.Invoke(legacySendLine);
+			if(_isKept) {
+				Entry.Add(legacySendLine,legacySendStep);
+				return true;
+			}
 			if(_fileStream==null) {
 				if(_isStale && !_legacySendJournal.TryDelete(_path)) {
 					return false;
@@ -261,6 +293,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return true;
 			}
 			try {
+				_legacySendJournal.ActionWriting?.Invoke(legacySendStep);
 				byte[] arrayBytes=Encoding.UTF8.GetBytes(JsonSerializer.Serialize(legacySendLine,ApiJson.Options)+"\n");
 				_fileStream.Write(arrayBytes,0,arrayBytes.Length);
 				_fileStream.Flush(flushToDisk:true);
@@ -270,6 +303,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
 				_legacySendJournal.Log("the note of a send could not be written: "+ex.GetType().Name);
 				Dispose();
+				if(Entry.Step==LegacySendStep.HandingOver || Entry.Step==LegacySendStep.Known || Entry.Step==LegacySendStep.AckAwaited || Entry.Step==LegacySendStep.ToShow) {
+					_isKept=true;//half a line at its end is not read
+					Entry.Add(legacySendLine,legacySendStep);
+					return true;
+				}
 				if(!_legacySendJournal.TryDelete(_path)) {
 					_isStale=true;
 					return false;
@@ -282,7 +320,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The API has the result, or the send never was one.</summary>
 		public void Delete() {
 			if(_fileStream==null) {
-				if(_isStale) {
+				if(_isStale || _isKept) {
 					_legacySendJournal.TryDelete(_path);
 				}
 				return;
@@ -311,6 +349,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private readonly string _api;
 		private readonly TimeProvider _timeProvider;
 		private readonly Action<string> _actionLog;
+		///<summary>Tests only: before each line, for a disk that is full.</summary>
+		internal Action<LegacySendStep>? ActionWriting;
 
 		///<summary>folder: GetDefaultFolder in the program. api: the API's address on this computer (ApiConnection.GetAddressText).</summary>
 		public LegacySendJournal(string folder,string api,TimeProvider timeProvider,Action<string>? actionLog=null) {
@@ -336,7 +376,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private static readonly byte[] _arrayEntropy=Encoding.ASCII.GetBytes("Open PMS - Dental claim sends, v1");
 		private const int ACKNOWLEDGMENT_CHARS_MAX=256*1024;
 
-		///<summary>For the note only: readable by this Windows user alone. Null when there is none, it is too large, or Windows cannot: then the acknowledgment is lost if the API is away.</summary>
+		///<summary>For the note only: readable by this Windows user alone. Null when there is none, it is too large, or Windows cannot: then the acknowledgment is lost if the API is away
+		///(the file of a Canadian answer stays then, CdaExchange).</summary>
 		internal static string? Protect(string? text) {
 			if(string.IsNullOrEmpty(text) || text.Length>ACKNOWLEDGMENT_CHARS_MAX) {
 				return null;
@@ -387,6 +428,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				x.Request=beginLegacyClaimSendRequest;
 				x.IdempotencyKey=idempotencyKey;
 			});
+		}
+
+		///<summary>The first line of a message to Canada's networks that is no claim's send: the API has begun it (CanadianRequester).</summary>
+		public bool AddRequest(LegacySendNote legacySendNote,long userNum,string computerName,Clearinghouse clearinghouse,LegacyRequest legacyRequest) {
+			return legacySendNote.Add(LegacySendStep.Begun,x => {
+				x.Api=_api;
+				x.UserNum=userNum;
+				x.ComputerName=computerName;
+				x.LegacyRequestNum=legacyRequest.LegacyRequestNum;
+				x.Request=new BeginLegacyClaimSendRequest { ClearinghouseNum=clearinghouse.HqClearinghouseNum };
+				x.CommBridge=clearinghouse.CommBridge.ToString();
+			}) && legacySendNote.IsOnDisk;
 		}
 
 		///<summary>Whether any note is there, running or left. Never throws.</summary>

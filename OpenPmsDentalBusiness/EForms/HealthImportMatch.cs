@@ -64,24 +64,32 @@ namespace OpenPmsDentalBusiness {
 			return (typed??"").Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x!="").ToList();
 		}
 
-		///<summary>What an eForm names as the patient's allergies (linkNone allergiesNone) or problems (problemsNone): the boxes with a check mark or a Yes, and what was typed.</summary>
-		public static List<string> GetNamed(List<EFormField> listEFormFields,string linkNone,bool isHiddenToo) {
+		///<summary>What the patient typed as allergies (linkOther allergiesOther) or problems (problemsOther), from every field of the form with that link: the built-in Medical History has two for problems. A field that was hidden
+		///holds only what was filled in from the chart: it counts when none showed, unless isHiddenToo is false. Null when there is none. Call EFormFields.SetIsHiddenConditFlags first.</summary>
+		public static string? GetTyped(List<EFormField> listEFormFields,string linkOther,bool isHiddenToo=true) {
+			List<EFormField> listTyped=listEFormFields.FindAll(x => x.DbLink==linkOther && !x.IsHiddenCondit);
+			if(listTyped.Count==0 && isHiddenToo) {
+				listTyped=listEFormFields.FindAll(x => x.DbLink==linkOther);
+			}
+			return listTyped.Count==0 ? null : listTyped.Count==1 ? listTyped[0].ValueString : string.Join(", ",listTyped.SelectMany(x => SplitTyped(x.ValueString)).Distinct(StringComparer.OrdinalIgnoreCase));
+		}
+
+		///<summary>What an eForm names as the patient's allergies (linkNone allergiesNone) or problems (problemsNone): the boxes with a check mark or a Yes, and what was typed.
+		///isUnclearToo: also those whose answer staff have to read, for what the form's None would stop.</summary>
+		public static List<string> GetNamed(List<EFormField> listEFormFields,string linkNone,bool isHiddenToo,bool isUnclearToo=false) {
 			(string linkOne,string linkOther)=linkNone=="allergiesNone" ? ("allergy:","allergiesOther") : ("problem:","problemsOther");
-			List<string> listNames=new List<string>();
+			List<string> listNames=SplitTyped(GetTyped(listEFormFields,linkOther,isHiddenToo));
 			foreach(EFormField eFormField in listEFormFields.FindAll(x => isHiddenToo || !x.IsHiddenCondit)) {
-				if(eFormField.DbLink==linkOther) {
-					listNames.AddRange(SplitTyped(eFormField.ValueString));
-				}
-				else if(eFormField.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && EFormImport.GetYesNo(eFormField)==true) {
+				if(eFormField.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && (EFormImport.GetYesNo(eFormField)==true || (isUnclearToo && EFormYesNo.IsUnclear(eFormField)))) {
 					listNames.Add(eFormField.DbLink.Substring(linkOne.Length));
 				}
 			}
 			return listNames;
 		}
 
-		///<summary>Whether an eForm says both None and an entry of the same kind. Then the entry counts, None stops nothing, and staff ask the patient.</summary>
+		///<summary>Whether an eForm says both None and an entry of the same kind, or one that staff have to read. Then the entry counts, None stops nothing, and staff ask the patient.</summary>
 		public static bool SaysBoth(List<EFormField> listEFormFields,string linkNone,bool isHiddenToo=false) {
-			return listEFormFields.Exists(x => x.DbLink==linkNone && x.ValueString=="X" && (isHiddenToo || !x.IsHiddenCondit)) && GetNamed(listEFormFields,linkNone,isHiddenToo).Count>0;
+			return listEFormFields.Exists(x => x.DbLink==linkNone && EFormYesNo.IsNone(x) && (isHiddenToo || !x.IsHiddenCondit)) && GetNamed(listEFormFields,linkNone,isHiddenToo,isUnclearToo:true).Count>0;
 		}
 
 		///<summary>Whether an entry of the chart is one of the names of GetNamed: by its definition's name, or an "Other" one by its text.</summary>
@@ -112,10 +120,33 @@ namespace OpenPmsDentalBusiness {
 			return CanBeTyped(nameTyped) && !listChecks.Exists(x => IsSameName(x,name)) && !SplitTyped(typed).Exists(x => IsSameName(x,nameTyped));
 		}
 
-		///<summary>Whether the name of a check box also stands in the typed box as an entry that is imported, which is one that is not spelled exactly as a check box (listChecks). Then its
-		///empty check box does not stop it.</summary>
-		public static bool IsTypedToo(string name,string? typed,List<string> listChecks) {
-			return SplitTyped(typed).Exists(x => !listChecks.Contains(x) && IsSameName(x,name));
+		///<summary>Whether the name of a check box or a question also stands in the typed box. Then its empty check box does not stop it.</summary>
+		public static bool IsTypedToo(string name,string? typed) {
+			return SplitTyped(typed).Exists(x => IsSameName(x,name));
+		}
+
+		///<summary>What the form's own box or question of a typed name says (linkOne allergy: or problem:). Yes: the name is that one's, and not entered twice. No, chosen by the patient: the form contradicts itself (IsNoAndTyped).
+		///Unclear: staff read it. Nothing, also for an empty check box, a question without an answer and one that was hidden: the typed name counts as any other.</summary>
+		public static EnumEFormYesNo ReadOwnBox(List<EFormField> listEFormFields,string linkOne,string name) {
+			List<EFormField> listBoxes=listEFormFields.FindAll(x => x.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && IsSameName(x.DbLink.Substring(linkOne.Length),name));
+			if(listBoxes.Exists(x => EFormYesNo.Read(x)==EnumEFormYesNo.Yes)) {
+				return EnumEFormYesNo.Yes;
+			}
+			listBoxes.RemoveAll(x => x.IsHiddenCondit);
+			return listBoxes.Exists(x => EFormYesNo.Read(x)==EnumEFormYesNo.Unclear) ? EnumEFormYesNo.Unclear
+				: listBoxes.Exists(x => IsChosenNo(x)) ? EnumEFormYesNo.No : EnumEFormYesNo.Nothing;
+		}
+
+		///<summary>An empty check box is no answer that somebody chose.</summary>
+		private static bool IsChosenNo(EFormField eFormField) {
+			return EFormYesNo.Read(eFormField)==EnumEFormYesNo.No && !string.IsNullOrWhiteSpace(eFormField.ValueString);
+		}
+
+		public const string NO_AND_TYPED="No, and also names it under the others";
+
+		///<summary>The patient answered No to this question and typed its name too: staff ask which is right, and nothing is stopped or added by it. To be asked before whether the chart has the name. typed: GetTyped.</summary>
+		public static bool IsNoAndTyped(EFormField eFormField,string linkOne,string? typed) {
+			return !eFormField.IsHiddenCondit && eFormField.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && IsChosenNo(eFormField) && IsTypedToo(eFormField.DbLink.Substring(linkOne.Length),typed);
 		}
 
 		///<summary>Which entries of the form's medication list are about which of the patient's medications (name, note), in listMatches, in their order; and the medications the form adds, each

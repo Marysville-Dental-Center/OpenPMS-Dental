@@ -297,6 +297,7 @@ OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	label3	144,8	64,23
 OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	textGridType	214,8	196,23	
 OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	checkBoxGrowthBehavior	214,39	15,14	
 OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	labelEnableGrowthBehavior	20,35	188,23	
+OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	checkPaidLeft	214,200	196,20	
 OpenPmsDental/Forms/FormSheetFieldGrid.designer.cs	.			424,283
 OpenPmsDental/Forms/FormSheetFieldLine.designer.cs	butSave	324,175	75,24	
 OpenPmsDental/Forms/FormSheetFieldLine.designer.cs	butDelete	8,175	77,24	

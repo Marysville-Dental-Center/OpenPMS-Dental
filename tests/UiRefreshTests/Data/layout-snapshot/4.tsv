@@ -3,12 +3,6 @@
 # LayoutSnapshotTests with OPMS_UI_LAYOUT_SNAPSHOT_WRITE=1; the test fails on any change that Data/fit-fixes.tsv does not list.
 # One file per rollout slice (UI-12T): the designer files a slice owns; unsliced.tsv the rest (a slice file wins over it).
 file	control	location	size	client_size
-CentralManager/FormCentralReportSetup.Designer.cs	butOK	395,666	75,24	
-CentralManager/FormCentralReportSetup.Designer.cs	butCancel	478,666	75,24	
-CentralManager/FormCentralReportSetup.Designer.cs	tabControl1	8,8	540,633	
-CentralManager/FormCentralReportSetup.Designer.cs	tabReportPermissions	2,21	541,623	
-CentralManager/FormCentralReportSetup.Designer.cs	userControlReportSetup	8,8	525,607	
-CentralManager/FormCentralReportSetup.Designer.cs	.			561,698
 OpenPmsDental/Bridges/FormTrophyNamePick.Designer.cs	label1	12,8	340,49	
 OpenPmsDental/Bridges/FormTrophyNamePick.Designer.cs	butNew	497,436	84,24	
 OpenPmsDental/Bridges/FormTrophyNamePick.Designer.cs	gridMain	12,59	439,449	
@@ -436,25 +430,24 @@ OpenPmsDental/Forms/FormClearinghouses.designer.cs	label1	741,431	146,46
 OpenPmsDental/Forms/FormClearinghouses.designer.cs	.			895,579
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	labelName	8,8	176,18	
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	textName	8,28	176,23	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	butSave	561,411	75,25	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	butSave	561,387	75,25	
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkHidden	8,55	62,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimAttachShow	228,379	300,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	groupBox1	228,8	408,363	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimResponses	8,335	192,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimAttachShow	228,355	300,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	groupBox1	228,8	408,339	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimResponses	8,311	192,20	
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkThumbnails	8,47	276,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkTaskAttachments	8,311	198,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkAutoSaveForm	8,287	225,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkLabCases	8,263	152,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimAttachments	8,239	202,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPaymentPlans	8,215	179,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPatientPortal	8,95	159,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkTreatmentPlans	8,191	187,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkTaskAttachments	8,287	198,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkAutoSaveForm	8,263	225,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkLabCases	8,239	152,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkClaimAttachments	8,215	202,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPaymentPlans	8,191	179,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkTreatmentPlans	8,167	187,20	
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPatientForms	8,71	303,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkToothCharts	8,167	223,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkStatements	8,143	159,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPatientPictures	8,119	183,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkToothCharts	8,143	223,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkStatements	8,119	159,20	
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkPatientPictures	8,95	183,20	
 OpenPmsDental/Forms/FormDefEditImages.designer.cs	checkChartModule	8,23	298,20	
-OpenPmsDental/Forms/FormDefEditImages.designer.cs	.			644,444
+OpenPmsDental/Forms/FormDefEditImages.designer.cs	.			644,420
 OpenPmsDental/Forms/FormEdgeExpressTrans.designer.cs	butSave	309,304	75,24	
 OpenPmsDental/Forms/FormEdgeExpressTrans.designer.cs	labelCashBackAmt	49,144	154,16	
 OpenPmsDental/Forms/FormEdgeExpressTrans.designer.cs	label1	49,8	154,18	
@@ -712,6 +705,7 @@ OpenPmsDental/Forms/FormHL7DefMessageEdit.designer.cs	butAdd	425,502	80,24
 OpenPmsDental/Forms/FormHL7DefMessageEdit.designer.cs	textItemOrder	164,110	32,23	
 OpenPmsDental/Forms/FormHL7DefMessageEdit.designer.cs	.			725,534
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	butOK	801,509	75,24	
+OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	butRetry	8,509	100,24	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	labelPatient	78,62	48,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textMsgTxt	132,143	736,354	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	labelMsgTxt	42,143	84,23	
@@ -723,7 +717,7 @@ OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textNote	402,8	466,108
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	labelNote	356,8	40,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textDateTStamp	132,35	156,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	labelDateTStamp	26,35	100,23	
-OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textHL7Status	132,89	72,23	
+OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textHL7Status	132,89	100,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	labelHL7MsgNum	42,8	84,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	textHL7MsgNum	132,8	72,23	
 OpenPmsDental/Forms/FormHL7MsgEdit.designer.cs	.			884,541

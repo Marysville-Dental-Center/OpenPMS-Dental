@@ -27,6 +27,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butReformat_Click(object sender, System.EventArgs e) {
+			string problem=OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect() ? "" : OpenPmsDentalBusiness.Api.PatientsArea.PatientsManySaves.GetProblemOfReformat();
+			if(problem!="") {
+				MsgBox.Show(this,problem);
+				return;
+			}
 			if(CultureInfo.CurrentCulture.Name!="en-US"){
 				if(MessageBox.Show(Lan.g(this,"Are you sure?  The phone number formatting is only meant for the United States?"),"",MessageBoxButtons.OKCancel)!=DialogResult.OK){
 					return;

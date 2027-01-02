@@ -11,7 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ProjectFileTests {
 	[TestClass]
 	public class PasswordHashOutputTests {
-		private static readonly string[] _arrayFolders=new[] { "OpenPmsDental","WpfControlsOD","CentralManager" };
+		private static readonly string[] _arrayFolders=new[] { "OpenPmsDental","WpfControlsOD" };
 		///<summary>Text written, joined or shown with a password hash in it.</summary>
 		private static readonly Regex _regexOutput=new Regex(@"(?:Write\w*|Append\w*|Show|SetText|SetClipboard)\([^;\r\n]*\bPasswordHash\b|\.Text\s*\+?=[^;\r\n]*\bPasswordHash\b");
 

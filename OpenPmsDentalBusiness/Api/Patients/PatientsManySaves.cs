@@ -68,7 +68,28 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				Reason=isExcluded ? "MarkedExcluded" : "MarkedNotExcluded" });
 		}
 
+		///<summary>The API changes only a number that is nothing but ten digits, or eleven with a 1 before them (TelephoneNumbers.ReFormat). Server 1.0.0 also changes one from abroad, and one with words after it.</summary>
+		public const string FeatureWholeNumbersOnly="WholeNumbersOnly";
+		///<summary>Tests only: answers in place of the capabilities.</summary>
+		public static Func<bool>? FuncIsWholeNumbersOnlyOverride { get; set; }
+
+		///<summary>Why this server may not write the phone numbers in the usual form; "" when it may.</summary>
+		public static string GetProblemOfReformat() {
+			return GetProblemOfReformat(ApiConnection.GetCapabilities());
+		}
+
+		public static string GetProblemOfReformat(SystemCapabilities? systemCapabilities) {
+			bool isServed=FuncIsWholeNumbersOnlyOverride!=null ? FuncIsWholeNumbersOnlyOverride()
+				: systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ApiOperations.ReformatPhoneNumbers.PathTemplate,FeatureWholeNumbersOnly);
+			return isServed ? "" : "This version of the OpenPMS API also changes numbers from abroad and numbers with a note. Nothing was changed. Update the OpenPMS API.";
+		}
+
+		///<summary>Throws ApiException, with nothing sent, where GetProblemOfReformat says why.</summary>
 		public static void ReformatPhoneNumbers() {
+			string problem=GetProblemOfReformat();
+			if(problem!="") {
+				throw new ApiException(ApiOperations.ReformatPhoneNumbers.OperationId,0,"not_served","",problem);
+			}
 			PatientCalls.Post<PhoneNumbersReformatted>(ApiOperations.ReformatPhoneNumbers,timeout:PatientCalls.TimeoutMany);
 		}
 

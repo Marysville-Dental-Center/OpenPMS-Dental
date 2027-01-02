@@ -68,6 +68,7 @@ namespace OpenPmsDental {
 			}
 			bool isFolderToReplace=false;
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Def>(Defs.GetDef(DefCat.ImageCats,_defNumFrom),Defs.GetDef(DefCat.ImageCats,_defNumInto)).Begin();
 				bool isMerged=SetupSaveL.TrySave(() => isFolderToReplace=Defs.MergeImageCats(_defNumFrom,_defNumInto,
 					reason => reason==OpenPmsDentalBusiness.Api.SetupLists.ApiDefinitions.ReasonTaskAttachmentCategory));//IsMergeAllowed asked
 				if(!isMerged) {

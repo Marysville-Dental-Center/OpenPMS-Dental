@@ -282,15 +282,6 @@ namespace FB2Tests {
 			}
 		}
 
-		///<summary>The start asks for switched off indexes after the program shows, except before an update of the database and in a silent update.</summary>
-		[TestMethod]
-		public void IndexCheck_AfterTheStart_ExceptBeforeAnUpdate() {
-			string source=File.ReadAllText(Fb2Db.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","FormOpenDental.cs")));
-			StringAssert.Contains(source,"_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && (isGatePassed || (forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations));");
-			StringAssert.Contains(source,"bool isGatePassed=!isSilentUpdate && IsProgramGatePassed();","READS-L5: the OpenPMS API said that there is nothing to update.");
-			Assert.IsTrue(source.IndexOf("if(!_isIndexCheckDue) {",StringComparison.Ordinal)<source.IndexOf("PrefL.ConvertDB(",StringComparison.Ordinal));
-			Assert.IsTrue(source.IndexOf("_=CheckIndexesInBackground();",StringComparison.Ordinal)>source.IndexOf("isIndexCheckLater:true",StringComparison.Ordinal));
-		}
 	}
 
 	///<summary>Edit Appointment beside or over the schedule, closed without saving (row 2).</summary>
@@ -336,23 +327,20 @@ namespace FB2Tests {
 					+"',DATE_SUB(NOW(),INTERVAL 1 SECOND),"+Appointment_.Op+",'Operatory',"+(int)InvalidType.Appointment+")");
 			}
 
-			///<summary>One tick of the main window's timer: FormOpenDental.SignalsTick's own GetAndProcessSignals, whose signals the main window hands to the module.</summary>
+			///<summary>The changes that other computers told since the last time, handed to the module as the main window does (ProcessSignalODs).</summary>
 			public void Tick(Action<List<Signalod>>? actionProcess=null) {
-				bool isDone=false;
-				FormOpenDental.GetAndProcessSignals(x => Assert.Fail("shutdown"),(listForms,listSignals) => ControlAppt_.Invoke((Action)(() => {
-					if(actionProcess!=null) {
-						actionProcess(listSignals);
-						return;
-					}
-					ControlAppt_.ProcessSignals(listSignals);
-				})),() => isDone=true,isAllInvalidTypes:true);
-				DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
-				while(!isDone) {
-					Assert.IsTrue(DateTime.Now<dateTimeEnd,"The signals were not processed.");
-					Application.DoEvents();
+				List<Signalod> listSignalods=Signalods.RefreshTimed(DateTimeTicked);
+				DateTimeTicked=listSignalods.Count==0 ? DateTimeTicked : listSignalods.Max(x => x.SigDateTime);
+				try {
+					(actionProcess??ControlAppt_.ProcessSignals)(listSignalods);
+				}
+				catch(InvalidOperationException) {
+					DataConnectionBase.ProgramWrites.Note();//given up, so what is shown may be old
 				}
 				Settle();
 			}
+
+			public DateTime DateTimeTicked;
 		}
 
 		private static void Settle() {
@@ -393,8 +381,7 @@ namespace FB2Tests {
 					schedule.Panel=(ControlApptPanel)typeof(ControlAppt).GetField("contrApptPanel",FLAGS)!.GetValue(schedule.ControlAppt_)!;
 					schedule.ControlAppt_.PatientWindowsOpen=isBeside ? schedule.PatientWindows_ : null;
 					schedule.ControlAppt_.FuncAreSignalsFollowed=() => true;
-					Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
-					Signalods.DateTRegularPrioritySignalLastRefreshed=MiscData.GetNowDateTime().AddSeconds(-2);
+					schedule.DateTimeTicked=MiscData.GetNowDateTime().AddSeconds(-2);
 					Fb2Db.Execute("DELETE FROM signalod");
 					Settle();
 					Assert.AreEqual(schedule.Appointment_.AptDateTime,schedule.TimeShown);

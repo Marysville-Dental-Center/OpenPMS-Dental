@@ -83,8 +83,6 @@ namespace OpenPmsDental {
 			this.butTimeCard = new OpenPmsDental.UI.Button();
 			this.labelTime = new System.Windows.Forms.Label();
 			this.butClockIn = new OpenPmsDental.UI.Button();
-			this.butDaycare = new OpenPmsDental.UI.Button();
-			this.butDaycareCheckIn = new OpenPmsDental.UI.Button();
 			this.groupBox3.SuspendLayout();
 			this.groupBox2.SuspendLayout();
 			this.groupBox1.SuspendLayout();
@@ -620,36 +618,13 @@ namespace OpenPmsDental {
 			this.butClockIn.Text = "Clock In";
 			this.butClockIn.Click += new System.EventHandler(this.butClockIn_Click);
 			// 
-			// butDaycare
-			// 
-			this.butDaycare.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butDaycare.Location = new System.Drawing.Point(801, 132);
-			this.butDaycare.Name = "butDaycare";
-			this.butDaycare.Size = new System.Drawing.Size(79, 25);
-			this.butDaycare.TabIndex = 33;
-			this.butDaycare.Text = "Daycare";
-			this.butDaycare.Click += new System.EventHandler(this.butDaycare_Click);
-			// 
-			// butDaycareCheckIn
-			// 
-			this.butDaycareCheckIn.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.butDaycareCheckIn.Location = new System.Drawing.Point(801, 161);
-			this.butDaycareCheckIn.Name = "butDaycareCheckIn";
-			this.butDaycareCheckIn.Size = new System.Drawing.Size(103, 25);
-			this.butDaycareCheckIn.TabIndex = 34;
-			this.butDaycareCheckIn.Text = "Daycare Check-In";
-			this.butDaycareCheckIn.Click += new System.EventHandler(this.butDaycareCheckIn_Click);
-			// 
 			// ControlManage
 			// 
-			this.Controls.Add(this.butDaycareCheckIn);
-			this.Controls.Add(this.butDaycare);
 			this.Controls.Add(this.groupBox3);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox1);
 			this.Name = "ControlManage";
 			this.Size = new System.Drawing.Size(927, 751);
-			this.Load += new System.EventHandler(this.ControlManage_Load);
 			this.groupBox3.ResumeLayout(false);
 			this.groupBox2.ResumeLayout(false);
 			this.groupBox2.PerformLayout();
@@ -714,7 +689,5 @@ namespace OpenPmsDental {
 		private Label labelReportsTo;
 		private System.Windows.Forms.Timer timerUpdateTime;
 		#endregion Fields - Private - Windows Forms
-		private UI.Button butDaycare;
-		private UI.Button butDaycareCheckIn;
 	}
 }

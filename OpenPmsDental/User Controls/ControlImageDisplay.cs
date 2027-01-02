@@ -228,6 +228,7 @@ Here is the desired behavior:
 			_menuItemSplit.Name="menuItemSplit";
 			_menuItemSplit.Click+=menuPanelMain_Click;
 			menuPanelMain.Items.Add(_menuItemSplit);
+			AddShareMenuItems();
 			menuPanelMain.ShowItemToolTips=true;//the reason a disabled item does not apply
 			_odWebView2=new ODWebView2();//Include a WebView2 object for loading .pdf files.
 			_odWebView2.Visible=false;
@@ -445,7 +446,7 @@ Here is the desired behavior:
 
 		///<summary>An image in the unmounted bar of the mount that shows: the permissions, the questions and the entries of the Audit Trail of Delete. False when it stays; why was said.</summary>
 		public bool DeleteUnmounted(Document document) {
-			return TryDelete(isVerbose:true,doSecurityCheck:true,document,question:"Permanently delete the image selected below?");
+			return FuncMayDelete?.Invoke(new List<long> { document.DocNum },0)!=false && TryDelete(isVerbose:true,doSecurityCheck:true,document,question:"Permanently delete the image selected below?");
 		}
 
 		///<summary>Without what shows the document. question: in place of the one for what is selected. False when nothing was deleted; why was said.</summary>
@@ -2742,6 +2743,9 @@ Here is the desired behavior:
 				MsgBox.Show(this,"No item is currently selected");
 				return;
 			}
+			if(FuncMayDelete!=null && !FuncMayDelete(GetDocNumsLeaving(isWholeMount:false,out long mountNumLeaving),mountNumLeaving)) {
+				return;
+			}
 			if(IsMountShowing() && !IsMountItemSelected() && _idxSelectedInMount!=-1 && _documentArrayShowing.Any(x => x!=null)) {//somebody who chose a slot means the image in it, and not all the others
 				MsgBox.Show(this,"The selected place in the mount has no image, so nothing was deleted. To delete the whole mount, select it in the list first, so that no place in it is selected.");
 				return;
@@ -3073,8 +3077,13 @@ Here is the desired behavior:
 			panelMain.Invalidate();
 		}
 
+		///<summary>What every import asks first; without it, it says so.</summary>
+		public static bool IsImportAuthorized() {
+			return Security.IsAuthorized(EnumPermType.ImageCreate);
+		}
+
 		public void ToolBarImport_Click(object sender,EventArgs e){
-			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {
+			if(!IsImportAuthorized()) {
 				return;
 			}
 			//"Alternate" appended to hook name because "ToolBarImport_Click_Start" already exists in ToolBarImportSingle()
@@ -3430,9 +3439,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(GetDocumentShowing(0))) {
 					return;
 				}	
-				if(GetDocumentShowing(0).CropW>0
-					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
-				{
+				if(ImageTools.IsCropOffCenter(GetDocumentShowing(0))) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3450,9 +3457,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
 					return;
 				}
-				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
-				{
+				if(ImageTools.IsCropOffCenter(_documentArrayShowing[_idxSelectedInMount])) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3483,9 +3488,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(GetDocumentShowing(0))) {
 					return;
 				}
-				if(GetDocumentShowing(0).CropW>0
-					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
-				{
+				if(ImageTools.IsCropOffCenter(GetDocumentShowing(0))) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3501,9 +3504,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
 					return;
 				}	
-				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
-				{
+				if(ImageTools.IsCropOffCenter(_documentArrayShowing[_idxSelectedInMount])) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3531,9 +3532,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(GetDocumentShowing(0))) {
 					return;
 				}
-				if(GetDocumentShowing(0).CropW>0
-					&& (GetDocumentShowing(0).CropX!=0 || GetDocumentShowing(0).CropY!=0))//but if cropped and centered,then we do allow rotate.
-				{
+				if(ImageTools.IsCropOffCenter(GetDocumentShowing(0))) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3553,9 +3552,7 @@ Here is the desired behavior:
 				if(!ImageSignaturePermissions.IsAuthorizedToEdit(_documentArrayShowing[_idxSelectedInMount])) {
 					return;
 				}	
-				if(_documentArrayShowing[_idxSelectedInMount].CropW>0
-					&& (_documentArrayShowing[_idxSelectedInMount].CropX!=0 || _documentArrayShowing[_idxSelectedInMount].CropY!=0))
-				{
+				if(ImageTools.IsCropOffCenter(_documentArrayShowing[_idxSelectedInMount])) {
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;
 				}
@@ -3803,6 +3800,9 @@ Here is the desired behavior:
 			}
 			string[] stringArrayFiles=(string[])e.Data.GetData(DataFormats.FileDrop);
 			if(stringArrayFiles.Length==0){
+				return;
+			}
+			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {//as every other import
 				return;
 			}
 			Point pointOver=panelMain.PointToClient(new Point(e.X,e.Y));

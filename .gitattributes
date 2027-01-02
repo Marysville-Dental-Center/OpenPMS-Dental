@@ -38,3 +38,10 @@ OpenPmsDentalUpdater/OpenPmsDentalUpdater.number.txt -text
 tools/workstation/connect.cmd -text
 tools/workstation/Connect-Workstation.ps1 -text
 tools/WindowsAccount/Read-WindowsAccount.ps1 -text
+# A layout as the web app's sheet editor wrote it, line ends included (SheetLayoutFileDbTests): no line-ending conversion. Diffs and merges stay text.
+tests/BPROCTests/SheetLayouts/*.xml -text
+# The table of cases of an eForm's import by itself is the same file in the OpenPMS API, byte for byte.
+tests/EFormTests/Data/*.json -text
+# The words and cases by which a prescription is held against the patient's allergies: the same bytes as in the web app and the server (docs/specs/rx-allergies.md).
+OpenPmsDentalBusiness/Resources/rx-allergy-words.json -text
+tests/Shared/rx-allergy-cases.json -text

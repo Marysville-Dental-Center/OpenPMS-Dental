@@ -564,6 +564,37 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listSheets.All(x => x.SheetNum>0 && !x.IsNew));
 		}
 
+		///<summary>Patient Forms: the same forms were chosen once more after no answer came, and stood in the kiosk twice.</summary>
+		[TestMethod]
+		[DataRow(true,2)]
+		[DataRow(false,4)]
+		public void FormsSentToTheKioskAgain_AfterALostAnswer_AreThereOnce_WhenTheyAreTheSame(bool isSame,int count) {
+			List<string> listAsked=new List<string>();
+			KioskSends kioskSends=new KioskSends(text => {
+				listAsked.Add(text);
+				return isSame;
+			});
+			//Made anew with each click, as the window does, at another time.
+			List<B.Sheet> Make(int minute,string description="Health questions") {
+				List<B.Sheet> listSheets=new List<B.Sheet> { NewSheet(),NewSheet() };
+				listSheets.ForEach(x => x.DateTimeSheet=x.DateTimeSheet.AddMinutes(minute));
+				(listSheets[0].SheetDefNum,listSheets[1].SheetDefNum,listSheets[1].Description)=(5,6,description);
+				return listSheets;
+			}
+			_kit.Api.CountAnswersToLose=2;//the transport sends it a second time by itself
+			kioskSends.Send(Make(0));
+			Assert.AreEqual((0,1,2),(listAsked.Count,_kit.ListShown.Count,_kit.Api.Documents.Count));
+			kioskSends.Send(Enumerable.Reverse(Make(1)).ToList());
+			Assert.AreEqual((1,1,count),(listAsked.Count,_kit.ListShown.Count,_kit.Api.Documents.Count));
+			StringAssert.Contains(listAsked[0],"Health questions");
+			kioskSends.Send(Make(2));
+			Assert.AreEqual((1,count+2),(listAsked.Count,_kit.Api.Documents.Count),"Answered: the next ones are others, without a question.");
+			_kit.Api.CountAnswersToLose=2;
+			kioskSends.Send(Make(3));
+			kioskSends.Send(Make(4,"Consent for pictures"));
+			Assert.AreEqual((1,count+6),(listAsked.Count,_kit.Api.Documents.Count),"Other forms are no question.");
+		}
+
 		[TestMethod]
 		public void BatchLetters_AreKept_InLotsOfTwoHundred_AndThoseThatAreSavedAreNotSentAgain() {
 			List<B.Sheet> listSheets=Enumerable.Range(0,201).Select(x => NewSheet(B.SheetTypeEnum.PatientLetter)).ToList();
@@ -722,6 +753,40 @@ namespace OpenPmsApi.Tests {
 				WindowRig.Call(formSheetFillEdit,"DeleteLetterPdf");
 			});
 			_kit.AssertRequests("GET /documents/81","DELETE /documents/81?Reason=Cancelled");
+		}
+
+		///<summary>Email of a referral slip or letter: the referral's address, else none, with the reason. The patient's stood there when the referral had none.</summary>
+		[TestMethod]
+		[DataRow(B.SheetTypeEnum.ReferralLetter,5L,"office@example.com","")]
+		[DataRow(B.SheetTypeEnum.ReferralSlip,5L,"office@example.com","")]
+		[DataRow(B.SheetTypeEnum.ReferralLetter,6L,"","has no e-mail address in Referrals")]
+		[DataRow(B.SheetTypeEnum.ReferralSlip,6L,"","has no e-mail address in Referrals")]
+		[DataRow(B.SheetTypeEnum.ReferralLetter,7L,"","was not found")]
+		[DataRow(B.SheetTypeEnum.ReferralSlip,0L,"","was not found")]
+		[DataRow(B.SheetTypeEnum.ReferralLetter,-1L,"","was not found")]//as an old sheet can be, without the number
+		[DataRow(B.SheetTypeEnum.PatientLetter,-1L,"pat@example.com","")]
+		public void Window_EmailOfAReferralsSheet_IsNeverForThePatient(B.SheetTypeEnum sheetType,long referralNum,string address,string said) {
+			B.Referrals.FillCacheFromTable(B.Crud.ReferralCrud.ListToTable(new List<B.Referral> { new B.Referral { ReferralNum=5,LName="Example",FName="Drew",EMail="office@example.com" },
+				new B.Referral { ReferralNum=6,LName="Sample",FName="Robin",EMail="" } },"Referral"));
+			try {
+				WindowRig.Run(() => {
+					B.Sheet sheet=NewSheet(sheetType);
+					if(referralNum>=0) {
+						sheet.Parameters.Add(new B.SheetParameter(true,"ReferralNum") { ParamValue=referralNum });
+					}
+					using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=sheet };
+					B.Patient patient=new B.Patient { PatNum=11,LName="Sample",FName="Pat",Email="pat@example.com" };
+					System.Reflection.MethodInfo methodInfo=typeof(FormSheetFillEdit).GetMethod("GetAddressForEmail",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+					Assert.AreEqual(address,methodInfo.Invoke(formSheetFillEdit,new object[] { patient }));
+				});
+			}
+			finally {
+				B.Referrals.ClearCache();
+			}
+			Assert.AreEqual(said=="" ? 0 : 1,_kit.ListShown.Count,string.Join("|",_kit.ListShown));
+			if(said!="") {
+				StringAssert.Contains(_kit.ListShown[0],said);
+			}
 		}
 		#endregion The window
 	}

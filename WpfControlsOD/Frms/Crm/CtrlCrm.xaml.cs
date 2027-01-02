@@ -2118,6 +2118,8 @@ namespace OpenPmsDental {
 			bool isPlaying=_commSoundPlayer?.IsPlaying==true;
 			butCallStop.IsEnabled=isPlaying;
 			butVmStop.IsEnabled=isPlaying;
+			ctrlSoundPlaceCall.Follow(_commSoundPlayer);
+			ctrlSoundPlaceVm.Follow(_commSoundPlayer);
 		}
 
 		private void butStop_Click(object? sender,EventArgs e) {

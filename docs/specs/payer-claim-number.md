@@ -22,7 +22,7 @@ path; the area moves to the API whole; [owner-questions.md](../decisions/owner-q
 
 - **From a 277:** every claim status the import matches to a claim (`Etranss.ProcessIncomingReport`), whether matched by the claim identifier
   (`TRN02`) or, when `TRN02` is not the claim's (a payer's unsolicited status carries its own number there), by the patient, the member number,
-  the dates of service and the charge (`Claims.GetClaimFromX12`). A rejected status (STC01-1 `A3`, `A4`, `A6`, `A7` or `A8`, the import's
+  the dates of service and the charge (`Claims.GetClaimFromX12`; [status answers](claim-status-answers.md)). A rejected status (STC01-1 `A3`, `A4`, `A6`, `A7` or `A8`, the import's
   ack code `R`) saves nothing.
 - **From an ERA:** when an ERA claim is attached to a claim (`Etrans835Attaches.CreateForClaim`), automatically at import or by staff in
   Manage, its `CLP07`.

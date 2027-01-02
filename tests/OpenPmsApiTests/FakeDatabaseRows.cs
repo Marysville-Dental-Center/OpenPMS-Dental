@@ -99,6 +99,7 @@ namespace OpenPmsApi.Tests {
 			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Procedure) && x.Key=="AptNums"
 				? "(AptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+") OR PlannedAptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+"))"//attached or planned
 				: FindSheetsOfImage(apiRowTable,x.Key,x.Value) is string sheets ? sheets
+				: FindCanadianRequests(apiRowTable,x.Key,x.Value) is string carriers ? carriers
 				: TableColumns.GetField(apiRowTable.TypeRow,x.Key)?.FieldType==typeof(string) ? x.Key+"='"+MySqlConnector.MySqlHelper.EscapeString(x.Value)+"'"//UcumCode
 				: FindDayColumn(apiRowTable,x.Key) is ApiRowColumn apiRowColumn
 				? "DATE("+apiRowColumn.Name+")"+(IsFrom(x.Key) ? ">=" : "<=")+"'"+DateTime.Parse(x.Value,CultureInfo.InvariantCulture).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"
@@ -121,6 +122,19 @@ namespace OpenPmsApi.Tests {
 			string key=ToKey(value).ToString();
 			string fields="SheetNum IN (SELECT SheetNum FROM sheetfield WHERE FieldType="+(int)SheetFieldType.PatImage+" AND FieldValue='"+(filter=="ImageMountNum" ? "MountNum:" : "")+key+"')";
 			return filter=="ImageMountNum" ? fields : "("+fields+" OR (SheetType="+(int)SheetTypeEnum.ReferralLetter+" AND DocNum="+key+"))";
+		}
+
+		///<summary>WithCanadianRequests: the CDAnet carriers that a request went to before, whatever came back; an answer of theirs alone is no request. Null for another filter.</summary>
+		private static string? FindCanadianRequests(ApiRowTable apiRowTable,string filter,string value) {
+			if(apiRowTable.TypeRow!=typeof(OpenPmsDentalBusiness.Carrier) || filter!="WithCanadianRequests") {
+				return null;
+			}
+			if(!bool.Parse(value)) {
+				return "TRUE";
+			}
+			EtransType[] arrayRequests=new[] { EtransType.Claim_CA,EtransType.Eligibility_CA,EtransType.ClaimReversal_CA,EtransType.Predeterm_CA,EtransType.RequestOutstand_CA,EtransType.RequestSumm_CA,EtransType.RequestPay_CA,
+				EtransType.ClaimCOB_CA,EtransType.Claim_Ramq,EtransType.Attachment_CA };
+			return "(IsCDA=1 AND CarrierNum IN (SELECT CarrierNum FROM etrans WHERE Etype IN ("+string.Join(",",arrayRequests.Select(x => (int)x))+")))";
 		}
 
 		///<summary>ProcDateFrom and ProcDateTo, an appointment's and a schedule's DateStart and DateEnd: from a day on and up to one, both with it. Null for another filter.</summary>

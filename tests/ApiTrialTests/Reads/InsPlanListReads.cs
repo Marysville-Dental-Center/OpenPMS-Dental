@@ -19,6 +19,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>What Check Insurance Plan Fees takes from its rows.</summary>
 		private static readonly string[] _arrayColumnsOfFeeCheck={ "PlanNum","GroupName","GroupNum","CopayFeeSched","EmpName","CarrierName","EmployerNum","CarrierNum","FeeSchedName","PlanType","IsBlueBookEnabled","FeeSched" };
 		private static readonly EnumPermType[] _arrayRights={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsPlans=_arrayRights.Concat(new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.InsuranceVerification }).ToArray();
 
 		public static IEnumerable<ReadTrial> Get() {
 			ApiOperation[] arrayPlansShown={ ApiOperations.ListInsPlansShown };
@@ -31,10 +32,10 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("The changes of a coverage") { Operations=new[] { ApiOperations.ListPatPlanChanges },Rights=_arrayRights,Cases=GetPatPlanChangeCases };
 			yield return new ReadTrial("InsPlans.UnusedGetCount") { Covers=new[] { "InsPlans.UnusedGetCount" },Operations=new[] { ApiOperations.CountUnusedInsPlans },Rights=new[] { EnumPermType.InsPlanEdit },
 				Cases=x => new[] { new ReadCase("all plans",() => InsPlans.UnusedGetCount()) } };
-			yield return new ReadTrial("InsuranceLists.GetPlans") { Covers=new[] { "InsuranceLists.GetPlans" },Operations=new[] { ApiRowTables.Get<DbInsPlan>().List! },Rights=_arrayRights,
+			yield return new ReadTrial("InsuranceLists.GetPlans") { Covers=new[] { "InsuranceLists.GetPlans" },Operations=new[] { ApiRowTables.Get<DbInsPlan>().List! },Rights=_arrayRightsPlans,
 				Cases=x => GetTogether(x).Select(y => new ReadCase("PlanNums "+string.Join(",",y),() => InsuranceLists.GetPlans(y.ToList()))) };
 			yield return new ReadTrial("InsPlanMergeMismatches.GetPlanLevelBenefits") { Covers=new[] { "InsPlanMergeMismatches.GetPlanLevelBenefits" },Operations=new[] { ApiRowTables.Get<DbBenefit>().List! },
-				Rights=_arrayRights,Cases=x => GetTogether(x).Select(y => new ReadCase("PlanNums "+string.Join(",",y),() => InsPlanMergeMismatches.GetPlanLevelBenefits(y.ToList())) {
+				Rights=_arrayRightsPlans,Cases=x => GetTogether(x).Select(y => new ReadCase("PlanNums "+string.Join(",",y),() => InsPlanMergeMismatches.GetPlanLevelBenefits(y.ToList())) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };//compared by their kind, whatever their order
 		}
 

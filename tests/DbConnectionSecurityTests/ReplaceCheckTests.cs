@@ -155,7 +155,7 @@ namespace DbConnectionSecurityTests {
 		public void ANewComputer_AndAVersionFrom1On_AreNotAsked() {
 			_installed=null;
 			Assert.AreEqual(0,Ask().ExitCode);
-			foreach(string installed in new[] { "1.0","1.0.1","1.0.2","1.0.3","1.0.4","1.0+0123456789","2.3.4" }) {
+			foreach(string installed in new[] { "1.0","1.0.1","1.0.2","1.0.3","1.0.4","1.0.5","1.1","1.0+0123456789","2.3.4" }) {
 				_installed=installed;
 				Assert.AreEqual(0,Ask("/apiaddress="+_server.Address).ExitCode,installed+": a repair, and the server may be away");
 			}

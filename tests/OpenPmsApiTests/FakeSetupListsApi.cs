@@ -211,6 +211,9 @@ namespace OpenPmsApi.Tests {
 			if(apiOperation.TypeRequest==null) {
 				return body=="" ? new JsonObject() : throw new Refusal(400,"validation_failed","This operation takes no body.");
 			}
+			if(body=="" && apiOperation.IsBodyOptional) {
+				return new JsonObject();
+			}
 			try {
 				if(apiOperation.TypeRequest!=typeof(JsonObject)) {
 					JsonSerializer.Deserialize(body,apiOperation.TypeRequest,_jsonSerializerOptionsStrict);

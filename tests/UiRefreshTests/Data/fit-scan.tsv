@@ -743,29 +743,6 @@ OpenPmsDental/Forms/FormOrthoCase.designer.cs	OpenPmsDental.FormOrthoCase	selfsi
 OpenPmsDental/Forms/FormOrthoCase.designer.cs	OpenPmsDental.FormOrthoCase	selfsizing-overlap	PanelClient/groupVisit/TextVisitCountComplete	OpenPmsDental.ValidNum					127,87,62x20	127,87,62x23	fixable
 OpenPmsDental/Forms/FormOrthoCase.designer.cs	OpenPmsDental.FormOrthoCase	selfsizing-overlap	PanelClient/groupVisit/textVisitAmount	OpenPmsDental.ValidDouble					127,43,62x20	127,43,62x23	fixable
 OpenPmsDental/Forms/FormOrthoCase.designer.cs	OpenPmsDental.FormOrthoCase	selfsizing-overlap	PanelClient/groupVisit/textVisitAmount	OpenPmsDental.ValidDouble					127,43,62x20	127,43,62x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	bounds-bounds	gridConns/#0:VScrollBar	System.Windows.Forms.VScrollBar					685,34,17x802	685,39,17x797	
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	bounds-bounds	gridPats/#0:VScrollBar	System.Windows.Forms.VScrollBar					850,34,17x785	850,39,17x780	
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	overflow	groupBox2/label3	System.Windows.Forms.Label	height	0	1	cut	16	4	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	overflow	groupBox2/label7	System.Windows.Forms.Label	height	0	1	cut	3	8	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox1/textClinicSearch	System.Windows.Forms.TextBox					71,37,157x20	71,37,157x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox1/textClinicSearch	System.Windows.Forms.TextBox					71,37,157x20	71,37,157x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textAddress	System.Windows.Forms.TextBox					123,92,90x20	123,92,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textAddress	System.Windows.Forms.TextBox					123,92,90x20	123,92,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textBirthdate	System.Windows.Forms.TextBox					123,212,90x20	123,212,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textBirthdate	System.Windows.Forms.TextBox					123,212,90x20	123,212,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textChartNumber	System.Windows.Forms.TextBox					123,192,90x20	123,192,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textCity	System.Windows.Forms.TextBox					123,112,90x20	123,112,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textClinicPatSearch	System.Windows.Forms.TextBox					123,312,90x20	123,312,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textConnPatSearch	System.Windows.Forms.TextBox					123,292,90x20	123,292,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textConnPatSearch	System.Windows.Forms.TextBox					123,292,90x20	123,292,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textCountry	System.Windows.Forms.TextBox					123,272,90x20	123,272,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textCountry	System.Windows.Forms.TextBox					123,272,90x20	123,272,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textEmail	System.Windows.Forms.TextBox					123,252,90x20	123,252,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textEmail	System.Windows.Forms.TextBox					123,252,90x20	123,252,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textFName	System.Windows.Forms.TextBox					123,52,90x20	123,52,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textFName	System.Windows.Forms.TextBox					123,52,90x20	123,52,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textPatNum	System.Windows.Forms.TextBox					123,172,90x20	123,172,90x23	fixable
-CentralManager/FormCentralManager.Designer.cs	CentralManager.FormCentralManager	selfsizing-overlap	groupBox2/textSSN	System.Windows.Forms.TextBox					123,152,90x20	123,152,90x23	fixable
 OpenPmsDental/Forms/FormPayPlan.designer.cs	OpenPmsDental.FormPayPlan	bounds-bounds	PanelClient/gridCharges/#0:VScrollBar	System.Windows.Forms.VScrollBar					622,34,17x460	622,39,17x455	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	OpenPmsDental.FormPayPlan	overflow	PanelClient/butAdj	OpenPmsDental.UI.Button	width	4	0		96	11	fixable
 OpenPmsDental/Forms/FormPayPlan.designer.cs	OpenPmsDental.FormPayPlan	overflow	PanelClient/checkExcludePast	OpenPmsDental.UI.CheckBox	height	0	1	inside	0	14	fixable
@@ -921,24 +898,6 @@ OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	Ope
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	OpenPmsDental.UserControlFamilyGeneral	overflow	groupBoxSuperFamily/checkSuperFamAddIns	OpenPmsDental.UI.CheckBox	height	0	1	inside	10	3	fixable
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	OpenPmsDental.UserControlFamilyGeneral	overflow	groupBoxSuperFamily/checkSuperFamSync	OpenPmsDental.UI.CheckBox	height	0	1	inside	10	3	fixable
 OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	OpenPmsDental.UserControlFamilyGeneral	overflow	groupBoxSuperFamily/labelSuperFamSort	System.Windows.Forms.Label	width	4	0		1	4	needs the owner
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	bounds-bounds	gridPats/#0:VScrollBar	System.Windows.Forms.VScrollBar					483,34,17x515	483,39,17x510	
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	overflow	groupBox2/label6	System.Windows.Forms.Label	height	0	1	cut	7	4	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	overflow	groupBox2/label7	System.Windows.Forms.Label	height	0	1	cut	3	8	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textAddress	System.Windows.Forms.TextBox					123,92,90x20	123,92,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textAddress	System.Windows.Forms.TextBox					123,92,90x20	123,92,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textBirthdate	System.Windows.Forms.TextBox					123,212,90x20	123,212,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textBirthdate	System.Windows.Forms.TextBox					123,212,90x20	123,212,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textChartNumber	System.Windows.Forms.TextBox					123,192,90x20	123,192,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textCity	System.Windows.Forms.TextBox					123,112,90x20	123,112,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textConn	System.Windows.Forms.TextBox					123,292,90x20	123,292,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textCountry	System.Windows.Forms.TextBox					123,272,90x20	123,272,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textCountry	System.Windows.Forms.TextBox					123,272,90x20	123,272,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textEmail	System.Windows.Forms.TextBox					123,252,90x20	123,252,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textEmail	System.Windows.Forms.TextBox					123,252,90x20	123,252,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textFName	System.Windows.Forms.TextBox					123,52,90x20	123,52,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textFName	System.Windows.Forms.TextBox					123,52,90x20	123,52,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textPatNum	System.Windows.Forms.TextBox					123,172,90x20	123,172,90x23	fixable
-CentralManager/FormCentralPatientSearch.Designer.cs	CentralManager.FormCentralPatientSearch	selfsizing-overlap	groupBox2/textSSN	System.Windows.Forms.TextBox					123,152,90x20	123,152,90x23	fixable
 OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	OpenPmsDental.FormRpOutstandingIns	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					1188,34,17x467	1188,39,17x462	
 OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	OpenPmsDental.FormRpOutstandingIns	overflow	PanelClient/groupBox2/checkIgnoreCustom	OpenPmsDental.UI.CheckBox	height	0	1	inside	85	10	fixable
 OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	OpenPmsDental.FormRpOutstandingIns	overflow	PanelClient/groupBox2/label3	System.Windows.Forms.Label	width	10	0		1	14	needs the owner
@@ -1776,14 +1735,6 @@ OpenPmsDentalGraph/Dashboard/FormPrintSettings.Designer.cs	OpenPmsDentalGraph.Fo
 OpenPmsDentalGraph/Dashboard/FormPrintSettings.Designer.cs	OpenPmsDentalGraph.FormPrintSettings	selfsizing-overlap	splitContainer/#0:SplitterPanel/groupBox1/textHeight	System.Windows.Forms.TextBox					76,41,53x20	76,41,53x23	fixable
 OpenPmsDentalGraph/Dashboard/FormPrintSettings.Designer.cs	OpenPmsDentalGraph.FormPrintSettings	selfsizing-overlap	splitContainer/#0:SplitterPanel/groupBox2/textMarginHeight	System.Windows.Forms.TextBox					76,41,53x20	76,41,53x23	fixable
 OpenPmsDentalGraph/Dashboard/FormPrintSettings.Designer.cs	OpenPmsDentalGraph.FormPrintSettings	selfsizing-overlap	splitContainer/#0:SplitterPanel/groupBox3/textXPos	System.Windows.Forms.TextBox					76,19,53x20	76,19,53x23	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	bounds-bounds	PanelClient/userControlSecurityTabs/tabControlMain/tabPageUsers/gridUsers/#0:VScrollBar	System.Windows.Forms.VScrollBar					436,34,17x278	436,39,17x273	
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/groupBox1/checkAdmin	System.Windows.Forms.CheckBox	height	0	2	inside	6	3	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/groupBox1/checkEnable	System.Windows.Forms.CheckBox	width	4	2		6	10	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/groupBox1/label1	System.Windows.Forms.Label	line	0	24		7	3	needs the owner
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/groupBox1/label6	System.Windows.Forms.Label	line	0	6		36	14	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/groupBox2/label7	System.Windows.Forms.Label	line	0	14		7	20	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	overflow	PanelClient/userControlSecurityTabs/tabControlMain/tabPageUsers/groupBox2/checkShowHidden	OpenPmsDental.UI.CheckBox	width	5	0		12	6	fixable
-CentralManager/FormCentralSecurity.Designer.cs	CentralManager.FormCentralSecurity	selfsizing-overlap	PanelClient/groupBox2/textSyncCode	System.Windows.Forms.TextBox					18,33,122x20	18,33,122x23	fixable
 OpenPmsDental/Forms Reports/FormRpInsAging.designer.cs	OpenPmsDental.FormRpInsAging	overflow	PanelClient/groupAgeOfAccount/radio30	System.Windows.Forms.RadioButton	height	0	3		30	4	fixable
 OpenPmsDental/Forms Reports/FormRpInsAging.designer.cs	OpenPmsDental.FormRpInsAging	overflow	PanelClient/groupAgeOfAccount/radio60	System.Windows.Forms.RadioButton	height	0	3		30	4	fixable
 OpenPmsDental/Forms Reports/FormRpInsAging.designer.cs	OpenPmsDental.FormRpInsAging	overflow	PanelClient/groupAgeOfAccount/radio90	System.Windows.Forms.RadioButton	height	0	3		30	8	fixable
@@ -2363,10 +2314,6 @@ OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	OpenPmsDental
 OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.BrokenApptGraphOptionsCtrl	selfsizing-overlap	groupBox3/comboBrokenProcType	System.Windows.Forms.ComboBox					100,37,214x21	100,37,214x23	needs the owner
 OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.BrokenApptGraphOptionsCtrl	selfsizing-overlap	groupBox3/radioRunAdjs	System.Windows.Forms.RadioButton					6,80,85x18	6,80,91x22	fixable
 OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.BrokenApptGraphOptionsCtrl	selfsizing-overlap	groupBox3/radioRunApts	System.Windows.Forms.RadioButton					6,59,92x18	6,59,100x22	needs the owner
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	CentralManager.FormCentralConnectionGroupEdit	bounds-bounds	gridAvail/#0:VScrollBar	System.Windows.Forms.VScrollBar					447,34,17x422	447,39,17x417	
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	CentralManager.FormCentralConnectionGroupEdit	bounds-bounds	gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					447,34,17x422	447,39,17x417	
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	CentralManager.FormCentralConnectionGroupEdit	overflow	label1	System.Windows.Forms.Label	width	4	0		6	16	fixable
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	CentralManager.FormCentralConnectionGroupEdit	overflow	label2	System.Windows.Forms.Label	width	2	0		494	12	fixable
 OpenPmsDental/Forms Reports/FormRpActivePatients.Designer.cs	OpenPmsDental.FormRpActivePatients	overflow	PanelClient/checkAllBilling	OpenPmsDental.UI.CheckBox	height	0	2	inside	74	2	fixable
 OpenPmsDental/Forms Reports/FormRpActivePatients.Designer.cs	OpenPmsDental.FormRpActivePatients	overflow	PanelClient/checkAllClin	OpenPmsDental.UI.CheckBox	height	0	2	inside	6	3	fixable
 OpenPmsDental/Forms Reports/FormRpActivePatients.Designer.cs	OpenPmsDental.FormRpActivePatients	overflow	PanelClient/checkAllPatStatus	OpenPmsDental.UI.CheckBox	height	0	2	inside	74	2	fixable
@@ -2531,12 +2478,6 @@ OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	OpenPmsDentalGraph.GraphIncome	b
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	OpenPmsDentalGraph.GraphIncome	bounds-bounds	groupBox1/numberDailyLabelDensity/#1:UpDownEdit	System.Windows.Forms.UpDownBase+UpDownEdit					2,2,17x12	2,2,17x15	
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	OpenPmsDentalGraph.GraphIncome	overflow	groupBox2/label5	System.Windows.Forms.Label	width	3	0		4	3	fixable
 OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	OpenPmsDentalGraph.GraphIncome	selfsizing-overlap	groupBox1/checkShowGroupLabels	System.Windows.Forms.CheckBox					134,18,122x18	134,18,128x22	needs the owner
-CentralManager/FormCentralConnectionEdit.designer.cs	CentralManager.FormCentralConnectionEdit	overflow	butCancel	System.Windows.Forms.Button	height	0	4		12	12	fixable
-CentralManager/FormCentralConnectionEdit.designer.cs	CentralManager.FormCentralConnectionEdit	overflow	butDelete	System.Windows.Forms.Button	height	0	4		432	12	fixable
-CentralManager/FormCentralConnectionEdit.designer.cs	CentralManager.FormCentralConnectionEdit	overflow	butOK	System.Windows.Forms.Button	height	0	4		6	12	fixable
-CentralManager/FormCentralPasswordChange.designer.cs	CentralManager.FormCentralPasswordChange	overflow	butCancel	System.Windows.Forms.Button	height	0	4		12	12	fixable
-CentralManager/FormCentralPasswordChange.designer.cs	CentralManager.FormCentralPasswordChange	overflow	butOK	System.Windows.Forms.Button	height	0	4		6	12	fixable
-CentralManager/FormCentralPasswordChange.designer.cs	CentralManager.FormCentralPasswordChange	overflow	label1	System.Windows.Forms.Label	line	0	1		38	18	fixable
 DatabaseIntegrityCheck/FormDatabaseCheck.Designer.cs	DatabaseIntegrityCheck.FormDatabaseCheck	overflow	butCheck	System.Windows.Forms.Button	height	0	4		6	6	fixable
 DatabaseIntegrityCheck/FormDatabaseCheck.Designer.cs	DatabaseIntegrityCheck.FormDatabaseCheck	overflow	butCopy	System.Windows.Forms.Button	height	0	4		374	10	fixable
 DatabaseIntegrityCheck/FormDatabaseCheck.Designer.cs	DatabaseIntegrityCheck.FormDatabaseCheck	overflow	butRepair	System.Windows.Forms.Button	height	0	4		117	6	fixable
@@ -2708,14 +2649,6 @@ OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPrinter.Designer
 OpenPmsDentalGraph/Concrete/ProductionGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.ProductionGraphOptionsCtrl	overflow	groupBox1/checkIncludeAdjustments	System.Windows.Forms.CheckBox	width	5	0		6	5	fixable
 OpenPmsDentalGraph/Concrete/ProductionGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.ProductionGraphOptionsCtrl	overflow	groupBox1/checkIncludeCompletedProcs	System.Windows.Forms.CheckBox	width	4	0		6	5	fixable
 OpenPmsDentalGraph/Concrete/ProductionGraphOptionsCtrl.Designer.cs	OpenPmsDentalGraph.ProductionGraphOptionsCtrl	overflow	groupBox1/checkIncludeWriteoffs	System.Windows.Forms.CheckBox	width	3	0		13	5	fixable
-CentralManager/FormCentralConnections.Designer.cs	CentralManager.FormCentralConnections	bounds-bounds	gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					598,34,17x352	598,39,17x347	
-CentralManager/FormCentralConnections.Designer.cs	CentralManager.FormCentralConnections	overflow	groupOrdering/label2	System.Windows.Forms.Label	width	7	0		29	13	fixable
-CentralManager/FormCentralPasswordCheck.designer.cs	CentralManager.FormCentralPasswordCheck	overflow	butCancel	System.Windows.Forms.Button	height	0	4		12	12	fixable
-CentralManager/FormCentralPasswordCheck.designer.cs	CentralManager.FormCentralPasswordCheck	overflow	butOK	System.Windows.Forms.Button	height	0	4		6	12	fixable
-CentralManager/FormCentralPatientTransfer.Designer.cs	CentralManager.FormCentralPatientTransfer	bounds-bounds	gridDatabasesTo/#0:VScrollBar	System.Windows.Forms.VScrollBar					432,34,17x334	432,39,17x329	
-CentralManager/FormCentralPatientTransfer.Designer.cs	CentralManager.FormCentralPatientTransfer	bounds-bounds	gridPatients/#0:VScrollBar	System.Windows.Forms.VScrollBar					432,34,17x334	432,39,17x329	
-CentralManager/FormCentralReportSetup.Designer.cs	CentralManager.FormCentralReportSetup	bounds-bounds	PanelClient/tabControl1/tabReportPermissions/userControlReportSetup/gridReports/#0:VScrollBar	System.Windows.Forms.VScrollBar					501,34,17x534	501,39,17x529	
-CentralManager/FormCentralReportSetup.Designer.cs	CentralManager.FormCentralReportSetup	overflow	PanelClient/tabControl1/tabReportPermissions/userControlReportSetup/labelInstructions	System.Windows.Forms.Label	width	262	0		9	4	needs the owner
 MySQLManager/FormMySQLUserEdit.Designer.cs	MySQLManager.FormMySQLUserEdit	overflow	groupBox1/radioFull	System.Windows.Forms.RadioButton	height	0	2	inside	15	3	fixable
 MySQLManager/FormMySQLUserEdit.Designer.cs	MySQLManager.FormMySQLUserEdit	overflow	groupBox1/radioLow	System.Windows.Forms.RadioButton	height	0	2	inside	15	8	fixable
 OpenPmsDental/Bridges/FormTrophyNamePick.Designer.cs	OpenPmsDental.FormTrophyNamePick	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					421,34,17x414	421,39,17x409	
@@ -2976,11 +2909,6 @@ OpenPmsDentalHL7/FormDebug.Designer.cs	OpenPmsDentalHL7.FormDebug	selfsizing-ove
 OpenPmsDentalHL7/FormDebug.Designer.cs	OpenPmsDentalHL7.FormDebug	selfsizing-overlap	label4	System.Windows.Forms.Label					87,48,99x17	87,48,104x21	needs the owner
 xCrudGenerator/Form1.Designer.cs	xCrudGenerator.Form1	overflow	groupBox1/label6	System.Windows.Forms.Label	line	0	2		12	3	fixable
 xCrudGenerator/Form1.Designer.cs	xCrudGenerator.Form1	selfsizing-overlap	textPassword	System.Windows.Forms.TextBox					105,62,127x20	105,62,127x23	fixable
-CentralManager/FormCentralConnectionGroups.Designer.cs	CentralManager.FormCentralConnectionGroups	bounds-bounds	gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					323,34,17x342	323,39,17x337	
-CentralManager/FormCentralGroupPermEdit.Designer.cs	CentralManager.FormCentralGroupPermEdit	overflow	label10	System.Windows.Forms.Label	height	0	1	cut	2	16	fixable
-CentralManager/FormCentralProdInc.Designer.cs	CentralManager.FormCentralProdInc	overflow	groupBox3/label5	System.Windows.Forms.Label	width	7	0		6	3	needs the owner
-CentralManager/FormCentralUserPasswordEdit.Designer.cs	CentralManager.FormCentralUserPasswordEdit	overflow	checkShow	System.Windows.Forms.CheckBox	height	0	4		254	58	fixable
-CentralManager/FormCentralUserSettings.Designer.cs	CentralManager.FormCentralUserSettings	overflow	checkAutoLogin	System.Windows.Forms.CheckBox	height	0	4		29	39	fixable
 CodeBase/Progress/ODProgressBar.designer.cs	CodeBase.ODProgressBar	overflow	labelPercentComplete	System.Windows.Forms.Label	height	0	2	inside	3	12	fixable
 OpenPmsDental/Bridges/FormPatienteBill.designer.cs	OpenPmsDental.FormPatienteBill	overflow	PanelClient/label1	System.Windows.Forms.Label	height	0	1	inside	422	3	fixable
 OpenPmsDental/Forms Reports/FormQuery.designer.cs	OpenPmsDental.FormQuery	overflow	PanelClient/splitContainer/splitterPanel2/label1	System.Windows.Forms.Label	height	0	2	inside	6	9	fixable
@@ -3166,7 +3094,6 @@ OpenPmsDental/Forms/FormRxSelect.designer.cs	OpenPmsDental.FormRxSelect	bounds-b
 OpenPmsDental/Forms/FormRxSetup.designer.cs	OpenPmsDental.FormRxSetup	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					895,34,17x555	895,39,17x550	
 OpenPmsDental/Forms/FormScheduleEdit.designer.cs	OpenPmsDental.FormScheduleEdit	overflow	PanelClient/labelOps	System.Windows.Forms.Label	width	271	0		12	4	needs the owner
 OpenPmsDental/Forms/FormSchoolCourses.designer.cs	OpenPmsDental.FormSchoolCourses	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					407,34,17x413	407,39,17x408	
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	OpenPmsDental.FormSecurityCentralUserEdit	bounds-bounds	PanelClient/gridCentralUsers/#0:VScrollBar	System.Windows.Forms.VScrollBar					309,19,17x366	309,21,17x364	
 OpenPmsDental/Forms/FormSetupWizard.designer.cs	OpenPmsDental.FormSetupWizard	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					370,34,17x254	370,39,17x249	
 OpenPmsDental/Forms/FormSheetDef.designer.cs	OpenPmsDental.FormSheetDef	overflow	PanelClient/groupBox2/label5	System.Windows.Forms.Label	width	2	0		3	8	fixable
 OpenPmsDental/Forms/FormSheetExport.designer.cs	OpenPmsDental.FormSheetExport	bounds-bounds	PanelClient/gridCustomSheet/#0:VScrollBar	System.Windows.Forms.VScrollBar					358,34,17x548	358,39,17x543	
@@ -3220,7 +3147,6 @@ OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizProvider.Designe
 (no designer file)	MySQLManager.FormMySQLUserManager	selfsizing-overlap	groupConnection/textUser	System.Windows.Forms.TextBox					307,34,280x20	307,34,280x23	fixable
 (no designer file)	ODR.FormParameterInput	overflow	butCancel	System.Windows.Forms.Button	height	0	2	cut	28	14	fixable
 (no designer file)	ODR.FormParameterInput	overflow	butOK	System.Windows.Forms.Button	height	0	2	cut	15	14	fixable
-(no designer file)	OpenPmsDental.FormCentralChooseDatabase	selfsizing-overlap	groupServer/textUser2	System.Windows.Forms.TextBox					13,108,309x20	13,108,309x23	fixable
 (no designer file)	OpenPmsDental.FormConfirmationSetup	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					822,34,17x400	822,39,17x395	
 (no designer file)	OpenPmsDental.FormCvxs	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					833,34,17x606	833,39,17x601	
 (no designer file)	OpenPmsDental.FormProcCodes	bounds-bounds	PanelClient/gridMain/#0:VScrollBar	System.Windows.Forms.VScrollBar					587,34,17x640	587,39,17x635	

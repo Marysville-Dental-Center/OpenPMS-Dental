@@ -224,6 +224,7 @@ OpenPmsDental/Forms/FormRecallTypes.designer.cs	.			887,358
 OpenPmsDental/Forms/FormRecallsPat.designer.cs	butPerio	89,407	83,24	
 OpenPmsDental/Forms/FormRecallsPat.designer.cs	butAdd	8,407	75,24	
 OpenPmsDental/Forms/FormRecallsPat.designer.cs	gridMain	8,8	832,387	
+OpenPmsDental/Forms/FormRecallsPat.designer.cs	labelSeveral	180,399	660,36	
 OpenPmsDental/Forms/FormRecallsPat.designer.cs	.			848,439
 OpenPmsDental/Forms/FormReconciles.designer.cs	grid	8,8	210,495	
 OpenPmsDental/Forms/FormReconciles.designer.cs	butAdd	8,515	77,26	
@@ -322,6 +323,7 @@ OpenPmsDental/Forms/FormRxManage.designer.cs	gridMain	8,8	1018,439
 OpenPmsDental/Forms/FormRxManage.designer.cs	butNewRx	8,459	75,24	
 OpenPmsDental/Forms/FormRxManage.designer.cs	butPrintSelected	89,459	87,24	
 OpenPmsDental/Forms/FormRxManage.designer.cs	labelECWerror	182,461	314,14	
+OpenPmsDental/Forms/FormRxManage.designer.cs	labelMonitoring	502,459	524,24	
 OpenPmsDental/Forms/FormRxManage.designer.cs	.			1034,491
 OpenPmsDental/Forms/FormRxSelect.designer.cs	butOK	859,640	75,26	
 OpenPmsDental/Forms/FormRxSelect.designer.cs	labelInstructions	8,644	468,18	
@@ -334,6 +336,8 @@ OpenPmsDental/Forms/FormRxSelect.designer.cs	label1	8,23	100,17
 OpenPmsDental/Forms/FormRxSelect.designer.cs	checkControlledOnly	8,115	109,20	
 OpenPmsDental/Forms/FormRxSelect.designer.cs	textDisp	8,88	160,20	
 OpenPmsDental/Forms/FormRxSelect.designer.cs	textDrug	8,42	160,20	
+OpenPmsDental/Forms/FormRxSelect.designer.cs	labelAllergies	758,189	176,23	
+OpenPmsDental/Forms/FormRxSelect.designer.cs	textAllergies	758,216	176,412	
 OpenPmsDental/Forms/FormRxSelect.designer.cs	.			942,674
 OpenPmsDental/Forms/FormRxSetup.designer.cs	butAdd	102,640	88,26	
 OpenPmsDental/Forms/FormRxSetup.designer.cs	butAdd2	8,640	88,26	
@@ -356,9 +360,6 @@ OpenPmsDental/Forms/FormSchoolCourses.designer.cs	butAdd	8,487	79,26
 OpenPmsDental/Forms/FormSchoolCourses.designer.cs	gridMain	8,8	437,467	
 OpenPmsDental/Forms/FormSchoolCourses.designer.cs	butOK	370,487	75,26	
 OpenPmsDental/Forms/FormSchoolCourses.designer.cs	.			453,521
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	butEdit	354,8	75,24	
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	gridCentralUsers	8,8	338,391	
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	.			437,407
 OpenPmsDental/Forms/FormSetupWizard.designer.cs	label1	8,8	391,47	
 OpenPmsDental/Forms/FormSetupWizard.designer.cs	gridMain	8,57	395,299	
 OpenPmsDental/Forms/FormSetupWizard.designer.cs	butAll	8,368	75,24	

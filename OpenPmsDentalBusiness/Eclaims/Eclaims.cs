@@ -85,12 +85,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 				actionShow(ex.Message);
 				return false;
 			}
-			if(claimsSender==Api.ClaimsSender.Api) {
-				string refusalCanada=ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouseClin);
-				if(refusalCanada!="") {//LEGACY-SEND (slice LS-7): the API does not know Canada's rules for claims yet
-					actionShow(Lans.g("Eclaims",refusalCanada));
-					return false;
-				}
+			if(claimsSender!=Api.ClaimsSender.Program && clearinghouseClin.Eformat==ElectronicClaimFormat.Ramq) {//LEGACY-SEND (slice LS-7): the program's, whoever sends the others
+				return RamqSender.MakeFile(clearinghouseClin,queueItems,actionShow,claimLaunchReport);
+			}
+			if(claimsSender==Api.ClaimsSender.Api && clearinghouseClin.Eformat!=ElectronicClaimFormat.Canadian) {
 				//CLAIMS-MOVE-5: every batch (Send Claims, Edit Claim's Send, the predeterminations the program sends) goes through sendClaims.
 				return ClaimsSendRouted.SendBatch(queueItems,actionShow,claimLaunchReport:claimLaunchReport);
 			}
@@ -459,7 +457,8 @@ namespace OpenPmsDentalBusiness.Eclaims
 			queueItem.MissingData="";
 			queueItem.ErrorsPreventingSave="";
 			queueItem.ListFindings=null;
-			return ClaimsSendRouted.CheckOne(queueItem) ? queueItem : GetMissingData(clearinghouseClin,queueItem,false,false);
+			bool isCheckedHere=clearinghouseClin!=null && clearinghouseClin.Eformat.In(ElectronicClaimFormat.Canadian,ElectronicClaimFormat.Ramq);//LEGACY-SEND (LS-7): the program makes their messages, and checks them
+			return !isCheckedHere && ClaimsSendRouted.CheckOne(queueItem) ? queueItem : GetMissingData(clearinghouseClin,queueItem,false,false);
 		}
 
 		///<summary>Fills the missing data field on the queueItem that was passed in.  This contains all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.  Set skipUB04 true to skip validating fields within the UB04 group box in the Claim Edit window. The program's own check: a new claim is checked by the API as it makes it.</summary>

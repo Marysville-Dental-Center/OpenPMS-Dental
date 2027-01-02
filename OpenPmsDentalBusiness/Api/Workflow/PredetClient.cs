@@ -21,6 +21,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public List<WorkflowPredetermination> Items { get; set; }=new List<WorkflowPredetermination>();
 		///<summary>Why the states are not shown ("" when they are), in staff words.</summary>
 		public string NotShownMessage { get; set; }="";
+		///<summary>PREDET-SERVER: the practice's server makes and sends what is ticked, and the program does nothing of it (PredetClient.IsSentByServer), as the server said with the states.</summary>
+		public bool IsSentByServer { get; set; }
+		///<summary>How its sending is: one of PredetServerSending; null when it does not send.</summary>
+		public string? ServerSending { get; set; }
 
 		public bool IsShown {
 			get {
@@ -42,6 +46,15 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public DateTime? GetDateDeclinedOnly(long procNum) {
 			return DeclinedOnly.TryGetValue(procNum,out DateTime dateDeclined) ? dateDeclined : (DateTime?)null;
 		}
+	}
+
+	///<summary>PREDET-SERVER: how the server's own sending of the ticked predeterminations is (ServerSending). Another value, of a later server, counts as On.</summary>
+	public static class PredetServerSending {
+		public const string On="On";
+		///<summary>A person has paused the job: nobody sends.</summary>
+		public const string Paused="Paused";
+		///<summary>Its runs fail, or it has no user to act as. Staff have an alert; some may still go.</summary>
+		public const string Failing="Failing";
 	}
 
 	///<summary>The PredeterminationFollowUp job's settings as the setup window edits them (WorkflowPredeterminationSettings), with the
@@ -154,6 +167,10 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 
 	public sealed class PredetClient {
 		public const string JOB_TYPE="PredeterminationFollowUp";
+		///<summary>PREDET-SERVER: the event of a procedure's predetermination that was decided, sent, answered or lapsed.</summary>
+		public const string EventUpdated="workflow.predetermination.updated";
+		private const string PATH="/workflow/predeterminations";
+		private const string FEATURE_SENT_BY_SERVER="SentByServer";
 		///<summary>The two operations the column needs: the server must list both for it to show states.</summary>
 		public static IReadOnlyList<string> OperationIds { get; }=Array.AsReadOnly(new[] { ApiOperations.ListWorkflowPredeterminations.OperationId,
 			ApiOperations.DecideWorkflowPredeterminations.OperationId });
@@ -169,6 +186,20 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 
 		public string Address { get; }
+
+		#region Who makes and sends them
+		///<summary>PREDET-SERVER (docs/specs/predetermination-decision.md, section 9): whether the server makes and sends what is ticked. Then the program makes, sends and reports nothing by itself. The feature
+		///is not there on a server that can't, and where the program sends the claims (Legacy Open Dental claims): then the program does it. It stays while somebody has paused the server's job: then nobody sends. False for
+		///capabilities that are not known.</summary>
+		public static bool IsSentByServer(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,PATH,FEATURE_SENT_BY_SERVER);
+		}
+
+		///<summary>The same, asked of the server now: it can change while the program is open, which keeps what it read at its sign-in. Throws ApiException: nobody knows then, and nothing may be made.</summary>
+		public bool AskIsSentByServer() {
+			return IsSentByServer(_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value);
+		}
+		#endregion Who makes and sends them
 
 		#region Messages
 		public static string GetNotAnsweringMessage(string address) {
@@ -229,41 +260,57 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		#region States and decisions
 		///<summary>The module's read: the patient's states, or why they are not shown. Never throws for the API's failures.</summary>
 		public PredetRead Read(long patNum) {
-			PredetRead predetRead=new PredetRead { PatNum=patNum };
+			PredetRead predetRead=new PredetRead { PatNum=patNum,IsSentByServer=IsSentByServer(_funcCapabilities()) };
 			string message=GetNotServedMessage(_funcCapabilities(),Address);
 			if(message!="") {
 				predetRead.NotShownMessage=message;
 				return predetRead;
 			}
 			try {
-				predetRead.Items=List(patNum);
+				WorkflowPredeterminationList workflowPredeterminationList=ListWithServer(patNum);
+				predetRead.Items=workflowPredeterminationList.Items;
+				predetRead.ServerSending=workflowPredeterminationList.ServerSending;
+				predetRead.IsSentByServer=predetRead.ServerSending!=null;//what the sign-in knew may be hours old
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("PREDET: the predeterminations could not be read: "+ex.ToLogLine());
 				predetRead.NotShownMessage=GetReadFailureMessage(ex,Address);
+				return predetRead;
 			}
 			return predetRead;
 		}
 
 		///<summary>The patient's states (listWorkflowPredeterminations). Throws ApiException.</summary>
 		public List<WorkflowPredetermination> List(long patNum) {
+			return ListWithServer(patNum).Items;
+		}
+
+		///<summary>The same, with how the server's own sending is (ServerSending).</summary>
+		public WorkflowPredeterminationList ListWithServer(long patNum) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> {
 				new KeyValuePair<string,string>("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),
 			};
 			WorkflowPredeterminationList workflowPredeterminationList=_funcSession().Send<WorkflowPredeterminationList>(
 				new ApiCall(ApiOperations.ListWorkflowPredeterminations) { Query=listQuery }).Value!;
-			return workflowPredeterminationList.Items.Where(x => x!=null && x.PatNum==patNum).GroupBy(x => x.ProcNum).Select(x => x.First()).ToList();
+			workflowPredeterminationList.Items=workflowPredeterminationList.Items.Where(x => x!=null && x.PatNum==patNum).GroupBy(x => x.ProcNum).Select(x => x.First()).ToList();
+			return workflowPredeterminationList;
 		}
 
 		///<summary>Records a decision for the procedures (decideWorkflowPredeterminations) and returns their new states. idempotencyKey: one per click,
 		///so a retry replays the first answer. Throws ApiException (403, 409, 422, the API not answering).</summary>
 		public List<WorkflowPredetermination> Decide(long patNum,List<long> listProcNums,string decision,string idempotencyKey) {
+			return DecideWithServer(patNum,listProcNums,decision,idempotencyKey).Items;
+		}
+
+		///<summary>The same, with how the server's own sending is (ServerSending).</summary>
+		public WorkflowPredeterminationList DecideWithServer(long patNum,List<long> listProcNums,string decision,string idempotencyKey) {
 			WorkflowPredeterminationDecide workflowPredeterminationDecide=new WorkflowPredeterminationDecide {
 				PatNum=patNum,ProcNums=listProcNums.Distinct().ToList(),Decision=decision };
 			WorkflowPredeterminationList workflowPredeterminationList=_funcSession().Send<WorkflowPredeterminationList>(
 				new ApiCall(ApiOperations.DecideWorkflowPredeterminations) { Body=workflowPredeterminationDecide,IdempotencyKey=idempotencyKey }).Value!;
 			ApiLog.Write("PREDET: "+listProcNums.Count.ToString(CultureInfo.InvariantCulture)+" procedure(s) decided "+decision+".");
-			return workflowPredeterminationList.Items.Where(x => x!=null).ToList();
+			workflowPredeterminationList.Items=workflowPredeterminationList.Items.Where(x => x!=null).ToList();
+			return workflowPredeterminationList;
 		}
 
 		///<summary>A key for one decision: the patient, the decision, the procedures and the moment, so a retry of the same click replays.</summary>
@@ -279,6 +326,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The 409's code when a procedure of the report is one only declined treatment options hold (DeclinedOption, specification
 		///0c97d67).</summary>
 		public const string CODE_DECLINED_OPTION="declined_option";
+		///<summary>The 409's code when a procedure of the report is in a preauthorization that is sent.</summary>
+		public const string CODE_PREDETERMINATION_SENT="predetermination_sent";
 
 		///<summary>True when the capabilities list reportWorkflowPredeterminationNotSent, or are not known (then it is tried). PREDET-4: the column
 		///does not need it, so a server that serves the column but not yet the report still shows the column.</summary>
@@ -309,6 +358,11 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			catch(ApiUnavailableException ex) {
 				ApiLog.Write("PREDET: not sent ("+logText+"); the API is not answering, so it is reported again on the next attempt: "+ex.ToLogLine());
 				return PredetReportOutcome.NotAnswering;
+			}
+			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_PREDETERMINATION_SENT) {
+				//PREDET-SERVER: the server, or another computer, has sent it meanwhile: there is nothing to report.
+				ApiLog.Write("PREDET: not sent ("+logText+"); not reported: another has sent it meanwhile ("+ex.ToLogLine()+").");
+				return PredetReportOutcome.SentMeanwhile;
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_DECLINED_OPTION) {
 				//Design section 8: only declined options hold a procedure of it, so there is nothing to report; expected, not a failure.

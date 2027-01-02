@@ -20,7 +20,7 @@ OpenPmsDentalBusiness\SheetFramework\SheetFonts.cs:27	content	the sheet font lis
 OpenPmsDentalBusiness\SheetFramework\SheetFonts.cs:28	content	the sheet font lists per script (SheetFonts.cs:21-51; plan section 9)
 OpenPmsDentalBusiness\SheetFramework\SheetFonts.cs:33	content	the sheet font lists per script (SheetFonts.cs:21-51; plan section 9)
 OpenPmsDentalBusiness\SheetFramework\SheetFonts.cs:51	content	the sheet font lists per script (SheetFonts.cs:21-51; plan section 9)
-OpenPmsDentalBusiness\SheetFramework\SheetTextDrawing.cs:122	print	a sheet field's text in the sheet's PDF and printout, the fallback when the field's font cannot be made
+OpenPmsDentalBusiness\SheetFramework\SheetTextDrawing.cs:188	print	a sheet field's text in the sheet's PDF and printout, the fallback when the field's font cannot be made
 OpenPmsDentalBusiness\SheetFramework\SheetUtil.cs:808	content	the replacement font name stored in a sheet whose font PDFsharp cannot use (sheet content)
 OpenPmsDentalBusiness\SheetFramework\SheetUtil.cs:823	content	the replacement font name stored in a sheet field whose font PDFsharp cannot use (sheet content)
 OpenPmsDentalBusiness\SheetFramework\ToothChartHelper.cs:207	document	the tooth chart picture's 'not available' text, drawn into the image that sheets and PDFs print (GetImageNotAvailable)

@@ -319,7 +319,7 @@ namespace OpenPmsApi.Tests {
 				Lose(() => B.Statements.Insert(MakeStatement()));
 				long statementNumFirst=_server.Statements!.DictStatements.Keys.Single();
 				if(isHere) {
-					ApiStatements.Delete(new[] { statementNumFirst },"WhenPermitted","");
+					ApiStatements.Delete(new[] { statementNumFirst },"WhenPermitted",ApiStatements.FromBillingList);
 				}
 				else {
 					_server.Statements!.DictStatements.Clear();
@@ -338,7 +338,7 @@ namespace OpenPmsApi.Tests {
 			Lose(() => ApiStatements.CreateBillingStatements(workflowStatementBillingOptions));
 			long runNumFirst=_server.Statements!.DictRuns.Keys.Single();
 			Statement statement=_server.Statements!.Add(5001);
-			ApiStatements.Delete(new[] { statement.StatementNum!.Value },"WhenPermitted","");
+			ApiStatements.Delete(new[] { statement.StatementNum!.Value },"WhenPermitted",ApiStatements.FromBillingList);
 			Assert.AreNotEqual(runNumFirst,ApiStatements.CreateBillingStatements(workflowStatementBillingOptions).RunNum);
 			Assert.AreEqual(2,_server.Statements!.DictRuns.Count);
 		}

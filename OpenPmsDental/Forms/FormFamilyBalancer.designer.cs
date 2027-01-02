@@ -142,8 +142,8 @@ namespace OpenPmsDental{
 			this.checkDeleteTransfers.Name = "checkDeleteTransfers";
 			this.checkDeleteTransfers.Size = new System.Drawing.Size(454, 40);
 			this.checkDeleteTransfers.TabIndex = 2;
-			this.checkDeleteTransfers.Text = "Deletes all transfers, regardless of date.  But they must have PayType=0 and Amt=" +
-    "0.";
+			this.checkDeleteTransfers.Text = "Deletes all transfers, regardless of date. A payment with an amount is never delet" +
+    "ed.";
 			// 
 			// labelDeleteTransfers
 			// 

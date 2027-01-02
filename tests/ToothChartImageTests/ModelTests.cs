@@ -494,6 +494,63 @@ namespace ToothChartImageTests {
 			Assert.AreEqual(3,listLines[1].Vertices.Count,"tooth 3 alone");
 			Assert.AreEqual(0,toothChartData.GetHorizontalLines(PerioSequenceType.GingMargin,true,false).Count,"No lingual values.");
 		}
+
+		///<summary>PERIO-MGJ: the mucogingival junction is stored from the gingival margin. Where it was not measured, the margin alone made a point: a line on the palate, where there is no junction, and lines run
+		///through sites that nobody had measured.</summary>
+		[TestMethod]
+		public void Perio_Mgj_WhereItWasNotMeasured_HasNoPoint_WhateverTheMargin() {
+			foreach(int margin in new[] { -1,0,1,2,5,102 }) {
+				ToothChartData toothChartData=NewChartData();
+				for(int t=1;t<=32;t++) {
+					AddMeasure(toothChartData,t,PerioSequenceType.GingMargin,margin,margin,margin,margin,margin,margin);
+					AddMeasure(toothChartData,t,PerioSequenceType.MGJ,4,4,4,t<=16 ? -1 : 4,t<=16 ? -1 : 4,t<=16 ? -1 : 4);
+				}
+				Assert.AreEqual(0,toothChartData.GetHorizontalLines(PerioSequenceType.MGJ,true,false).Count,"The palate, margin "+margin);
+				foreach((bool isMaxillary,bool isBuccal) in new[] { (true,true),(false,true),(false,false) }) {
+					LineSimple line=toothChartData.GetHorizontalLines(PerioSequenceType.MGJ,isMaxillary,isBuccal).Single();
+					Assert.AreEqual(48,line.Vertices.Count,"Everything was measured: "+isMaxillary+", "+isBuccal+", margin "+margin);
+					float y=4+PerioMeasures.AdjustGMVal(margin);
+					Assert.IsTrue(line.Vertices.All(x => x.Y==(isMaxillary ? y : -y)),"Margin "+margin);
+				}
+			}
+		}
+
+		///<summary>One site without a value, or a skipped tooth, breaks each of the three lines there; no line runs through a point that nobody measured.</summary>
+		[TestMethod]
+		public void Perio_Lines_BreakAtASiteWithoutAValue_AndAtASkippedTooth() {
+			foreach(PerioSequenceType perioSequenceType in new[] { PerioSequenceType.GingMargin,PerioSequenceType.CAL,PerioSequenceType.MGJ }) {
+				foreach((int toothMissing,bool isMaxillary,bool isBuccal) in new[] { (4,true,true),(12,true,false),(29,false,true),(20,false,false) }) {
+					string where=perioSequenceType+", tooth "+toothMissing+", "+(isBuccal ? "facial" : "lingual");
+					ToothChartData toothChartData=NewChartData();
+					for(int t=1;t<=32;t++) {
+						int middle=t==toothMissing ? -1 : 3;
+						if(perioSequenceType!=PerioSequenceType.GingMargin) {
+							AddMeasure(toothChartData,t,PerioSequenceType.GingMargin,2,2,2,2,2,2);
+						}
+						AddMeasure(toothChartData,t,perioSequenceType,3,middle,3,3,middle,3);
+					}
+					List<LineSimple> listLines=toothChartData.GetHorizontalLines(perioSequenceType,isMaxillary,isBuccal);
+					Assert.AreEqual(2,listLines.Count,where);
+					Assert.AreEqual(47,listLines.Sum(x => x.Vertices.Count),where);
+					float xMissing=ToothGraphic.GetDefaultOrthographicXpos(toothMissing);
+					Assert.IsFalse(listLines.Any(x => x.Vertices.Any(y => Math.Abs(y.X-xMissing)<0.5f)),where);
+					Assert.IsTrue(listLines[0].Vertices.Last().X<xMissing && listLines[1].Vertices[0].X>xMissing,where);
+					toothChartData.ListToothGraphics[toothMissing.ToString()].Visible=false;
+					listLines=toothChartData.GetHorizontalLines(perioSequenceType,isMaxillary,isBuccal);
+					Assert.AreEqual(2,listLines.Count,where+", skipped");
+					Assert.AreEqual(45,listLines.Sum(x => x.Vertices.Count),where+", skipped");
+				}
+			}
+		}
+
+		///<summary>A junction 1 mm from a margin that stands 2 mm above its normal line is 1 mm above it. Such a point was taken for one without a value.</summary>
+		[TestMethod]
+		public void Perio_Mgj_AboveTheNormalLine_IsAPointLikeEveryOther() {
+			ToothChartData toothChartData=NewChartData();
+			AddMeasure(toothChartData,3,PerioSequenceType.GingMargin,102,102,102,-1,-1,-1);
+			AddMeasure(toothChartData,3,PerioSequenceType.MGJ,3,1,3,-1,-1,-1);
+			CollectionAssert.AreEqual(new[] { 1f,-1f,1f },toothChartData.GetHorizontalLines(PerioSequenceType.MGJ,true,true).Single().Vertices.Select(x => x.Y).ToList());
+		}
 		#endregion Perio geometry
 
 		[TestMethod]

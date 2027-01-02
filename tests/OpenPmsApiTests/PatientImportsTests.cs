@@ -51,6 +51,17 @@ namespace OpenPmsApi.Tests {
 		}
 
 		#region A filled form
+		///<summary>EFORM-SERVER: the form alone is sent, no answer of it. What waits comes back, also by a reason and members that this version does not know.</summary>
+		[TestMethod]
+		public void AnEForm_ImportedFromTheStoredForm() {
+			using IDisposable played=ReleasedServer.PlayLater("importPatientForm FromForm");
+			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,new JsonObject { ["PatNum"]=51,["Changed"]=new JsonArray(),["MembersChanged"]=new JsonArray(),["IsRepeated"]=true,
+				["Waits"]=new JsonArray(new JsonObject { ["EFormFieldNum"]=3,["Reason"]="would_overwrite" },new JsonObject { ["EFormFieldNum"]=4,["Reason"]="later",["Name"]="Latex",["AllergyNum"]=7,["More"]=1 }) });
+			List<PatientFormWaiting> listWaits=PatientImports.ImportFromForm(51,12);
+			Assert.AreEqual("{\"Source\":\"EFormAuto\",\"EFormNum\":12,\"FromForm\":true}",listBodies.Single().ToJsonString());
+			Assert.AreEqual("3 would_overwrite  0|4 later Latex 7",string.Join("|",listWaits.Select(x => x.EFormFieldNum+" "+x.Reason+" "+x.Name+" "+x.AllergyNum)));
+		}
+
 		[TestMethod]
 		public void Form_IsOneSave_OfWhatIsNew() {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
@@ -192,6 +203,9 @@ namespace OpenPmsApi.Tests {
 			Set("_patientOld",_patientOld);
 			Set("_patientNoteOld",_patientNoteOld);
 			Set("_hasSectionAllergies",true);
+			FormImportRecords formImportRecords=(FormImportRecords)Activator.CreateInstance(typeof(FormImportRecords),nonPublic:true)!;
+			typeof(FormImportRecords).GetField("_listAllergyDefs",MEMBER)!.SetValue(formImportRecords,new List<AllergyDef> { new AllergyDef { Description="Other" },new AllergyDef { Description="Latec" } });
+			Set("_formImportRecords",formImportRecords);
 			//The practice's list has a name that looks almost like the form's: the window says so, and it is no part of what is sent.
 			((Dictionary<Type,HealthNames>)typeof(FormSheetImport).GetField("_dictionaryNames",MEMBER)!.GetValue(formSheetImport)!).Add(typeof(Allergy),
 				HealthNames.ForAllergies(new List<Allergy>(),new List<AllergyDef> { new AllergyDef { Description="Latec" } }));
@@ -269,6 +283,27 @@ namespace OpenPmsApi.Tests {
 			}
 			finally {
 				SetupListsL.ActionShowOverride=null;
+				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
+			}
+		}
+
+		///<summary>Nothing of the form is entered (FormImportUnclearDbTests): the API gets the form alone, and ends its waiting.</summary>
+		[TestMethod]
+		public void Window_MarkedAlone_SendsNothingElse() {
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+			SynchronizationContext? synchronizationContext=SynchronizationContext.Current;
+			SetupListsL.ActionShowOverride=x => Assert.Fail(x);
+			try {
+				List<JsonObject> listBodies=_kit.Serve(ApiOperations.ImportPatientForm,Imported());
+				using FormSheetImport formSheetImport=MakeWindow(_arrayRowsOfForm);
+				Assert.IsTrue((bool)typeof(FormSheetImport).GetMethod("MarkAsImported",MEMBER)!.Invoke(formSheetImport,null)!);
+				ProceduresApiKit.AssertJson("{'Source':'EForm','EFormNum':31,'IsImported':true}",listBodies.Single());
+				_kit.AssertRequests("POST /patients/10/ImportForm");
+			}
+			finally {
+				SetupListsL.ActionShowOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
 				SynchronizationContext.SetSynchronizationContext(synchronizationContext);
 			}
 		}

@@ -115,6 +115,9 @@ namespace UiRefreshTests.Toolbars {
 			string root=Scan.RepoPaths.Root();
 			foreach(ToolBarSource toolBarSource in list) {
 				string body=GetMethodBody(File.ReadAllText(Path.Combine(root,toolBarSource.File)),toolBarSource.Method);
+				if(toolBarSource.Id=="imaging") {//the two buttons of the images shared with the patient are in a file of their own
+					body=body.Replace("AddShareButtons();",GetMethodBody(File.ReadAllText(Path.Combine(root,@"OpenPmsDental\Main Modules\ControlImages.Shares.cs")),"AddShareButtons"));
+				}
 				if(toolBarSource.IsWpf) {
 					ReadWpfButtons(toolBarSource,body);
 				}

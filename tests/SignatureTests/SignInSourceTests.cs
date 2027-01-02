@@ -26,11 +26,7 @@ namespace SignatureTests {
 		public void Open() {
 		}
 
-		public bool HasUsersOfCentralManager() {
-			return false;
-		}
-
-		public List<string> GetUserNames(bool isOfCentralManager) {
+		public List<string> GetUserNames() {
 			return ListUserods.Select(x => x.UserName).ToList();
 		}
 

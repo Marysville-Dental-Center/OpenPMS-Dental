@@ -6,9 +6,9 @@ Colours: Perio
 Engine: Wpf3D (the chart's GetBitmap), drawn into the page with GDI+
 Bitmap: 750x1000 Format32bppArgb
 Alpha: every alpha is 255
-Colours in the picture: 26828
-Pixels SHA-256: 936f9d8a19e17ede74a981d07c3cc808dafe0c86056b84a777cf2d2113be41f9
+Colours in the picture: 27859
+Pixels SHA-256: 05e05fbe3df6b0ad1956fe13d05384df2a80e4b0f26c49a229173194663ea9f8
 Repeatable: yes (a second drawing gave the same pixels)
 Framework: .NET 10.0, x64
-Windows: build 26300.9974 (26H2)
+Windows: build 26300.10251 (26H2)
 Screen DPI seen by the test host: 96

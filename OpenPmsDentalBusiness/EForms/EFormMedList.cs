@@ -24,6 +24,23 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>The medication list of a form, whose layout says what is imported; null when there is none. listEFormMeds: the entries of every list that the patient saw, each once. isList: whether all of them are lists (IsList).
+		///Only what was hidden is taken where none showed. Call EFormFields.SetIsHiddenConditFlags first.</summary>
+		public static EFormField? GetFirst(List<EFormField> listEFormFields,out List<EFormMed> listEFormMeds,out bool isList) {
+			List<EFormField> listLists=listEFormFields.FindAll(x => x.FieldType==EnumEFormFieldType.MedicationList);
+			if(listLists.Exists(x => !x.IsHiddenCondit)) {
+				listLists.RemoveAll(x => x.IsHiddenCondit);
+			}
+			listEFormMeds=listLists.Take(1).SelectMany(x => Read(x.ValueString)).ToList();
+			foreach(EFormMed eFormMed in listLists.Skip(1).SelectMany(x => Read(x.ValueString)).ToList()) {
+				if(!listEFormMeds.Exists(x => HealthImportMatch.IsSameName(x.MedName,eFormMed.MedName) && HealthImportMatch.IsSameName(x.StrengthFreq,eFormMed.StrengthFreq))) {
+					listEFormMeds.Add(eFormMed);
+				}
+			}
+			isList=listLists.Count>0 && listLists.All(x => IsList(x.ValueString));
+			return listLists.FirstOrDefault();
+		}
+
 		///<summary>Whether this is a list, also an empty one (None). Only then does a medication's absence from it mean anything: not when nobody filled it in, or when it is text.</summary>
 		public static bool IsList(string? valueString) {
 			try {

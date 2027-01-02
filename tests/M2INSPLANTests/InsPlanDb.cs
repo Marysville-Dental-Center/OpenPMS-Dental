@@ -23,6 +23,7 @@ namespace M2INSPLANTests {
 		[AssemblyInitialize]
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();//the code pages first, as the program registers them (tests\Shared\TestCodePages.cs)
+			OpenPmsApi.Tests.ReleasedServer.WatchRequests();//what the server of an older release would refuse; ApiTestKit.AssemblyCleanup says what was found
 			//As ProgramEntry does before any window exists: labels draw with GDI, as in the designer, so the window tests and snapshots see the
 			//program's text widths (the default, GDI+, is wider and wraps labels the program shows on one line).
 			try {

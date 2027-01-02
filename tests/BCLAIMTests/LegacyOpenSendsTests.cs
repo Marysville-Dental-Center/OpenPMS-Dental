@@ -137,6 +137,30 @@ namespace BCLAIMTests {
 			Assert.IsNull(LegacyOpenSends.ReadInBackground(501));
 		}
 
+		///<summary>To Canada's networks the program sends also with the setting off, as a new practice has it. A claim of which nobody knows whether it went is then shown and settled as any other's: without that it could
+		///never be sent, changed or deleted again.</summary>
+		[TestMethod]
+		public void AtAPracticeInCanada_WhateverTheSettingSays() {
+			BClaimDb.Begin();
+			string region=PrefC.GetString(PrefName.LanguageAndRegion);
+			ApiClaims.FuncIsSendingTheApisOverride=() => true;
+			LegacySender.FuncMakeApiForTests=() => _api;
+			BeginUnknown(501);
+			try {
+				CanadaKit.SetRegion("en-US");
+				Assert.IsFalse(LegacyOpenSends.IsUsed());
+				Assert.AreEqual(0,LegacySender.GetClaimNumsOpen(new List<long> { 501 }).Count);
+				CanadaKit.SetRegion("fr-CA");
+				Assert.IsTrue(LegacyOpenSends.IsUsed());
+				CollectionAssert.AreEqual(new[] { 501L },LegacySender.GetClaimNumsOpen(new List<long> { 501,502 }).ToArray());
+				ApiRouting.FuncIsRoutedOverride=x => false;
+				Assert.IsFalse(LegacyOpenSends.IsUsed(),"The program keeps the claims.");
+			}
+			finally {
+				CanadaKit.SetRegion(region);
+			}
+		}
+
 		///<summary>With the setting off, or on without the second row, nothing is asked and nothing shown.</summary>
 		[TestMethod]
 		public void OnlyWhileTheProgramSendsForTheApi() {

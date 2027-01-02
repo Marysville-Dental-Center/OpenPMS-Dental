@@ -23,7 +23,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			+@"|\[""(HmPhone|WkPhone|WirelessPhone|ICEPhone|contactMethod|phone|Phone|Telephone|PhoneNumber)""\]"
 			+@"|\bValidPhone\b|PatientL\.ValidPhone_TextChanged"
 			+@"|\b(text|label)\w*(Phone|Telephone|Wireless)\w*\b"
-			+@"|TelephoneNumbers\.(ReFormat|AutoFormat|FormatNumbersOnly|FormatNumbersExactTen)|CommFormat\.FormatPhone|PlaceCall"
+			+@"|TelephoneNumbers\.(ReFormat|AutoFormat|FormatNumbersOnly|FormatNumbersExactTen)|CommFormat\.FormatPhone|\bPlaceCall"
 			+@"|GridColumn\([^;]*?""(Phone|Ph|Telephone|Wireless|Wireless Phone|Wireless Ph|Cell|Contact|Lab Phone|Wk Phone|Hm Phone|Phone Number)"""
 			+@"|case ""(Hm Phone|Wk Phone|Wireless Ph|ICE Phone|Home Phone|Work Phone|Wireless Phone)""",
 			RegexOptions.Compiled);
@@ -86,6 +86,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			}
 			CollectionAssert.IsSubsetOf(new[] { ".HmPhone","textHmPhone","case \"Hm Phone\"","ValidPhone","[\"contactMethod\"]","PlaceCall" },listKeys);
 			Assert.IsFalse(_regexPlace.IsMatch("string name=patient.LName;"));
+			Assert.IsFalse(_regexPlace.IsMatch("ctrlSoundPlaceCall.Follow(_commSoundPlayer);"),"where a recording is heard");
 		}
 
 		#region The scan

@@ -191,8 +191,12 @@
 # To the state with a token for Pearl, the license key of DemandForce, the token of one saved card at X-Charge, and since when Edit Claim has seen each of its procedures (SecDateTEdit in saveClaimEdit).
 # To 4adcfc5 with what a text of the settings catalog is (SystemSetting.TextFormat: Color for #rrggbb; docs/specs/api-practice-settings.md, section 3.1),
 # and with the settings that a caller may not read left out of the catalog's and the values' answers (section 3.2).
+# To e38f306, version 1.1.0, the specification of server 1.1.0, with program 1.1: claims to Canada's networks (docs/specs/canada-claims-program.md) and the exchange of HL7 messages by the server (docs/specs/api-hl7.md),
+# images shared with a patient (docs/specs/share-images.md), what a computer keeps (KeptOnComputer on /computers), the imports of eForms, one sign for every save that says what was read (AsReadCompared on
+# /capabilities), a deleted ERA that comes back and the payments typed before an ERA (/etranss), the payment plans reckoned by the server, what the Family Balancer would delete, a prescription's question about the
+# patient's allergies (AllergyAsked on /rxpats), and the program's version at each sign-in.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=4adcfc519a83c7de673cf3cf030956270730f3a4
-version=1.0.0-draft
-bundle-sha256=525492b963ef7ec14eb3f7ab4d5783ef79173487585a4cdd99c2a892126c8105
+commit=e38f3064453807e70941559c9a768382dc96a565
+version=1.1.0
+bundle-sha256=2972a4f10c6f6cdfaf250e084b4fe180548ed22402a42b67f717d3a4ec78c8fd

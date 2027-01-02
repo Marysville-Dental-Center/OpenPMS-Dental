@@ -24,7 +24,7 @@ namespace ApiTrialTests.Reads {
 					EnumPermType.InsuranceVerification,EnumPermType.InsPlanEdit },Cases=GetHistoryCases };
 			yield return new ReadTrial("The subscriptions of a subscriber") { Covers=new[] { "SubscriberPlans.GetSubs","SubscriberPlans.ReadPatPlans" },
 				Operations=new[] { ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbPatPlan>().List! },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },Cases=GetSubscriberCases };
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule,EnumPermType.InsuranceVerification },Cases=GetSubscriberCases };
 			yield return new ReadTrial("The review of a pending insurance") { Covers=new[] { "InsPendingReviewData.Read","InsPendingReviewData.GetPatPlans","InsPlanEditData.ReadFamily" },
 				Operations=new[] { ApiRowTables.Get<DbInsPending>().List!,ApiRowTables.Get<DbPatient>().List!,ApiRowTables.Get<DbPatPlan>().List! },Rights=new[] { EnumPermType.FamilyModule },
 				Cases=x => GetPendings(x).Select(y => new ReadCase("InsPendingNum "+y,() => ToText(InsPendingReviewData.Read(y)))) };
@@ -35,7 +35,7 @@ namespace ApiTrialTests.Reads {
 				}).Concat(x.GetNums("SELECT PatNum FROM patient WHERE PatNum NOT IN (SELECT PatNum FROM inspending) ORDER BY PatNum LIMIT 1").Select(y =>
 					new ReadCase("PatNum "+y+", without any",() => InsPendingReviewData.ReadForPats(new List<long> { y })))) };
 			yield return new ReadTrial("A request for benefits with its answer") { Covers=new[] { "BenefitRequestData.Read" },
-				Operations=new[] { ApiOperations.GetEtransEdit,ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
+				Operations=new[] { ApiOperations.GetEtransEdit,ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView },
 				Cases=x => x.GetNums("(SELECT EtransNum FROM etrans WHERE Etype="+(int)EtransType.BenefitInquiry270+" AND AckEtransNum!=0 ORDER BY EtransNum DESC LIMIT 3) UNION (SELECT EtransNum FROM etrans WHERE Etype="
 					+(int)EtransType.BenefitInquiry270+" AND AckEtransNum=0 ORDER BY EtransNum DESC LIMIT 1)").Select(y => new ReadCase("EtransNum "+y,() => ToText(BenefitRequestData.Read(Etranss.GetEtrans(y),
 						Etranss.GetEtrans(y).PlanNum,x.GetNums("SELECT Subscriber FROM inssub WHERE InsSubNum="+Etranss.GetEtrans(y).InsSubNum).FirstOrDefault())))) };
@@ -48,7 +48,7 @@ namespace ApiTrialTests.Reads {
 							z.Request.PatNum,z.Name,z.Request.Note)));
 					})) };
 			yield return new ReadTrial("The plans of Trojan's file") { Covers=new[] { "TrojanQueries.GetPendingDeletion","TrojanQueries.GetPlanWithTrojanID" },
-				Operations=new[] { ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbPatPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule },
+				Operations=new[] { ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbPatPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule },
 				Cases=x => x.GetNums("(SELECT MIN(PlanNum) FROM insplan WHERE TrojanID!='' GROUP BY TrojanID ORDER BY MIN(PlanNum) LIMIT 3) UNION SELECT 0").Select(y => {
 					string trojanID=y==0 ? "no such ID" : InsPlans.GetPlan(y,null).TrojanID;
 					Collection<string[]> collectionRecords=new Collection<string[]> { new[] { trojanID,"P","","T","","","","" } };
@@ -56,7 +56,7 @@ namespace ApiTrialTests.Reads {
 						string.Join("|",z.ItemArray.Where((w,i) => i!=4 && i!=5)))));//without the number and the birth date, which this user may not see
 				}) };
 			yield return new ReadTrial("The plans of a carrier for a pending insurance") { Covers=new[] { "InsPendings.GetPlansForCarrier" },Operations=new[] { ApiRowTables.Get<DbInsPlan>().List! },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule },Cases=x => x.GetNums("(SELECT CarrierNum FROM insplan GROUP BY CarrierNum ORDER BY COUNT(*) DESC,CarrierNum LIMIT 2) UNION "
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule,EnumPermType.InsuranceVerification },Cases=x => x.GetNums("(SELECT CarrierNum FROM insplan GROUP BY CarrierNum ORDER BY COUNT(*) DESC,CarrierNum LIMIT 2) UNION "
 					+"(SELECT CarrierNum FROM insplan WHERE IsHidden=1 ORDER BY PlanNum LIMIT 1)").Select(y => new ReadCase("CarrierNum "+y,() => InsPendings.GetPlansForCarrier(y))) };
 		}
 

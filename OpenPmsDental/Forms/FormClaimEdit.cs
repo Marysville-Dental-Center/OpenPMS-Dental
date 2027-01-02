@@ -255,8 +255,7 @@ namespace OpenPmsDental{
 				labelNote.Text=Lan.g(this,"Claim Note (will only show on printed claims)");
 				tabControlMain.SelectedTab=tabCanadian;
 				if(_claim.DateSent.Date==(IsReadThroughApi ? OpenPmsDentalBusiness.Api.PracticeClock.GetNow() : MiscData.GetNowDateTime()).Date) { //Reversal can only happen on the same day that the claim was originally sent.
-					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="")
-						&& !IsReverseRefusedServed();//CLAIMS-MOVE-12 (F32): no operation sends a reversal while the API serves claims
+					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="");//whether it may be sent is asked at the click
 				}
 				butSend.Enabled=(_claim.CanadaTransRefNum==null || _claim.CanadaTransRefNum.Trim()=="");
 				butViewEra.Visible=false;
@@ -3374,7 +3373,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
 			}
-			if(!CanadaL.IsRequestAvailable(this,CanadaL.TextAttachmentsNotAvailable)) {
+			if(!CanadaL.IsRequestAvailable(this)) {
 				return;
 			}
 			if(!ClaimIsValid()) {
@@ -3396,7 +3395,7 @@ namespace OpenPmsDental{
 			InsSub insSub=InsSubs.GetOne(_claim.InsSubNum);
 			Cursor=Cursors.WaitCursor;
 			try {
-				CanadianOutput.SendAttachments(clearinghouseClin,_patient.PatNum,insPlan,insSub,_claim);
+				CanadianOutput.SendAttachments(clearinghouseClin,_patient.PatNum,insPlan,insSub,_claim,_hashSetCanadianAttachmentsSent,ClaimL.RunWaiting);
 				MsgBox.Show(this,"Done.");
 			}
 			catch(Exception ex) {
@@ -3406,7 +3405,9 @@ namespace OpenPmsDental{
 			finally {
 				Cursor=Cursors.Default;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim attachments sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
+			if(!CanadianRequester.IsUsed()) {//else the OpenPMS API wrote it
+				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,_patient.PatNum,Lan.g(this,"Claim attachments sent from Claim Edit Window."),_claim.ClaimNum,dateTimeClaimCurSectEdit);
+			}
 			SaveCleanup();
 		}
 
@@ -3575,13 +3576,17 @@ namespace OpenPmsDental{
 				return;
 			}
 			//LEGACY-SEND: Canadian claims always go through the program's own connection. The OpenPMS API logs and dates what it sends itself.
-			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian && !ClaimsLegacySetting.IsKeptByApi();//refused above when it does
+			bool isCanadian=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian && !ClaimsLegacySetting.IsKeptByApi();
+			bool isCanadianRouted=clearinghouseHq.Eformat==ElectronicClaimFormat.Canadian && !isCanadian;//LS-7: the API keeps the claim, and the program sends it
 			bool isSentByProgram=isCanadian || !OpenPmsApiClearinghouse.IsClaimsAreaTheApis();
 			ClaimSendOutcome claimSendOutcome=ClaimSendOutcome.NotSent;
 			Cursor=Cursors.WaitCursor;
 			try {
 				if(isSentAlready) {
 					claimSendOutcome=ClaimSendOutcome.Sent;
+				}
+				else if(isCanadianRouted) {
+					claimSendOutcome=SendClaimCanadianRouted(clearinghouseClin,claimSendQueueItemsArrayCA[0],listClaimNumsConfirmed);
 				}
 				else if(isCanadian) {
 					DateTime dateTimeUnconfirmedOld=GetDateTimeUnconfirmed();
@@ -3669,14 +3674,8 @@ namespace OpenPmsDental{
 			if(_isCanadianClaimSending) {
 				return false;
 			}
-			if(!string.IsNullOrEmpty(claimSendQueueItem.Warnings)) {
-				System.Text.StringBuilder sb=new System.Text.StringBuilder();
-				sb.AppendLine("Warning:");
-				claimSendQueueItem.Warnings.Split(",",StringSplitOptions.RemoveEmptyEntries).ForEach(x=>sb.AppendLine(x));
-				sb.AppendLine("Click 'OK' to continue sending this claim.");
-				if(MessageBox.Show(this,sb.ToString(),"",MessageBoxButtons.OKCancel)==DialogResult.Cancel) {
-					return false;
-				}
+			if(!IsCanadianWarningAccepted(claimSendQueueItem)) {
+				return false;
 			}
 			_isCanadianClaimSending=true;//LEGACY-SEND: set here and not before the question above, whose Cancel left it set, so Send did nothing any more.
 			try {
@@ -3705,6 +3704,18 @@ namespace OpenPmsDental{
 				_isCanadianClaimSending=false;
 			}
 			return true;
+		}
+
+		///<summary>False when staff cancel at the claim's warnings.</summary>
+		private bool IsCanadianWarningAccepted(ClaimSendQueueItem claimSendQueueItem) {
+			if(string.IsNullOrEmpty(claimSendQueueItem.Warnings)) {
+				return true;
+			}
+			System.Text.StringBuilder sb=new System.Text.StringBuilder();
+			sb.AppendLine("Warning:");
+			claimSendQueueItem.Warnings.Split(",",StringSplitOptions.RemoveEmptyEntries).ForEach(x=>sb.AppendLine(x));
+			sb.AppendLine("Click 'OK' to continue sending this claim.");
+			return MessageBox.Show(this,sb.ToString(),"",MessageBoxButtons.OKCancel)!=DialogResult.Cancel;
 		}
 
 		///<summary>LEGACY-SEND: after SendClaimCanadian showed an error: whether this claim itself went, and what failed came after it (its secondary claim's
@@ -3775,8 +3786,7 @@ namespace OpenPmsDental{
 
 		///<summary>Canada only.</summary>
 		private void butReverse_Click(object sender,EventArgs e) {
-			if(IsReverseRefusedServed()) {//CLAIMS-MOVE-12 (F32): the switch turned on while the window was open; nothing is sent or written
-				MsgBox.Show(this,"While the OpenPMS API serves claims, a claim cannot be reversed here.");
+			if(!CanadaL.IsRequestAvailable(this)) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
@@ -3788,6 +3798,11 @@ namespace OpenPmsDental{
 			//See SendClaimCanadian() for explanation of boolean.
 			if(_isCanadianClaimSending) {
 				Cursor=Cursors.Default;
+				return;
+			}
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				Cursor=Cursors.Default;
+				ReverseCanadianRouted(clearinghouseClin,insPlan,insSub);
 				return;
 			}
 			_isCanadianClaimSending=true;

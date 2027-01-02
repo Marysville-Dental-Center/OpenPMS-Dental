@@ -28,8 +28,8 @@ Staff asked whether the chart's viewing angle can be changed by dragging. There 
 ### 1.1 Where the buttons and the words stand
 
 **Nothing stands over the chart in the normal view,** unless there is room that nothing ever takes. At the chart's usual proportions, at every size, there is none: crowns, roots, implants, an X, a watch, a third molar or a permanent
-tooth that is not through yet can be at each edge. So **Tongue Side** is in the menu there: a click of the right button, or the toolbar's **Tooth Chart**. A chart that is taller, as the Big Tooth Chart's window usually is, has room
-above the front teeth, and the button stands there.
+tooth that is not through yet can be at each edge. So **Tongue Side** is in the menu there: a click of the right button, or the toolbar's **Tooth Chart**. A chart that is wider, as the Big Tooth Chart on
+most screens, has room at its sides, and a taller one above the front teeth: the button stands there.
 
 **While the view is changed** both buttons are there at every size: in the upper corners, no higher than the back teeth's roots leave free; at the foot, if a watch or a tooth's text is at the head. The words take the first place where no
 button, watch or number is, at the foot before the head. With watches at the head and at the foot the buttons cover some until the view is normal again.
@@ -49,7 +49,7 @@ button, watch or number is, at the foot before the head. With watches at the hea
 | Root canals, build-ups, wires, elastics | go with the teeth; lines keep their width |
 | The X of an extraction | goes along with the tilt and stays as wide as it is: turned, it would be seen from its edge |
 | The row of chewing surfaces | turns with the others and does not tilt: it is tilted already, and would run into the numbers. **Tongue Side** leaves it as it is |
-| Numbers, the chosen teeth's boxes, watches, the texts at the edge, the line between the arches | stay where they are; zoomed, they grow with the teeth |
+| Numbers, the chosen teeth's boxes, a sealant's "S", watches, the texts at the edge, the line between the arches | stay where they are; zoomed, they grow with the teeth |
 | Drawings and texts made by hand | grow and move with a zoomed chart. While it is tilted, turned or seen from the tongue side they are hidden, and the foot of the chart says "Drawings and text hidden": they were drawn over the normal view |
 | What was dictated and waits | as before, at half strength |
 

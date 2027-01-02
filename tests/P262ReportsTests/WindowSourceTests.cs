@@ -28,17 +28,17 @@ namespace P262ReportsTests {
 			foreach(string control in new[] { "butUp","butDown","butSetAll","butSetNone","comboUserGroup","labelUserGroup" }) {
 				StringAssert.Contains(designer,"this."+control+" = new ",control);
 			}
-			StringAssert.Contains(designer,"this.Size = new System.Drawing.Size(525, 607);","The tabs and the CEMT window keep their size.");
+			StringAssert.Contains(designer,"this.Size = new System.Drawing.Size(525, 607);","The tabs keep their size.");
 		}
 
 		[TestMethod]
 		public void ReportSetup_KeepsEverySettingAndThePublicMembers() {
 			string source=Read("OpenPmsDental","User Controls","UserControlReportSetup.cs");
-			//Members Report Setup and the Central Enterprise Management Tool use.
+			//Members Report Setup uses.
 			StringAssert.Contains(source,"public List<DisplayReport> ListDisplayReportAll;");
 			StringAssert.Contains(source,"public List<GroupPermission> ListGroupPermissionsForReports;");
 			StringAssert.Contains(source,"public List<GroupPermission> ListGroupPermissionsOld;");
-			StringAssert.Contains(source,"public void InitializeOnStartup(bool refreshData,long userGroupNum,bool isPermissionMode,bool isCEMT=false)");
+			StringAssert.Contains(source,"public void InitializeOnStartup(bool refreshData,long userGroupNum,bool isPermissionMode)");
 			//Display Settings: name (typed), internal name, Favorite, Hidden, Up and Down.
 			foreach(string text in new[] { "\"Display Name\"),200,true)","\"Internal Name\"","\"Favorite\"","\"Hidden\"","\"Allowed\"","\"Report\"" }) {
 				StringAssert.Contains(source,text);
@@ -54,7 +54,6 @@ namespace P262ReportsTests {
 			StringAssert.Contains(source,"ReportPermissionEdit.SetAll(ListGroupPermissionsForReports,userGroupNum)");
 			StringAssert.Contains(source,"ReportPermissionEdit.SetNone(ListGroupPermissionsForReports,userGroupNum)");
 			StringAssert.Contains(source,"(displayReport.IsHidden ? \" \"+Lan.g(this,\"(hidden)\") : \"\")");
-			StringAssert.Contains(source,"if(_isCEMT) {//CEMT can only synchronize display reports with internal names.");
 		}
 
 		[TestMethod]

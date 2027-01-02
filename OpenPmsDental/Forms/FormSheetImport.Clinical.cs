@@ -36,9 +36,12 @@ namespace OpenPmsDental {
 			return request;
 		}
 
-		///<summary>A Yes or No of a medical history: the patient's row set active or inactive; a Yes without one goes by its name: the API finds the definition, also a hidden one,
-		///or makes it.</summary>
+		///<summary>A Yes or No of a medical history: the patient's row set active or inactive; a Yes without one goes by its name: the API finds the definition, also a hidden one;
+		///without one it goes in as Other, or makes it where staff ticked Add to List.</summary>
 		private static void AddSheetRow(ImportHealthHistoryRequest request,ImportRow importRow,bool isYes) {
+			if(importRow.ObjOther!=null) {
+				return;//in the chart already (PutOthersInList)
+			}
 			string doRow=isYes ? HealthImports.DoReactivate : HealthImports.DoStop;
 			if(importRow.TypeObj==typeof(Allergy)) {
 				if(importRow.OldValObj is Allergy allergy) {
@@ -46,7 +49,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(isYes) {
-					request.Allergies.Add(HealthImports.MakeSheetAllergy(((SheetField)importRow.NewValObj).FieldName.Remove(0,8)));
+					request.Allergies.Add(HealthImports.MakeSheetAllergy(((SheetField)importRow.NewValObj).FieldName.Remove(0,8),importRow.IsDefToAdd));
 				}
 			}
 			else if(importRow.TypeObj==typeof(MedicationPat)) {
@@ -65,7 +68,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(isYes) {
-					request.Problems.Add(HealthImports.MakeSheetProblem(((SheetField)importRow.NewValObj).FieldName.Remove(0,8)));
+					request.Problems.Add(HealthImports.MakeSheetProblem(((SheetField)importRow.NewValObj).FieldName.Remove(0,8),importRow.IsDefToAdd));
 				}
 			}
 		}

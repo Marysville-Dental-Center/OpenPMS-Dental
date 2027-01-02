@@ -220,7 +220,7 @@ namespace OpenPmsApi.Tests {
 				return FakeClaimsApi.Problem(412,"etag_mismatch","The claim changed.",null);
 			});
 			Assert.IsFalse(claimSeen.OwnWrite(() => _dictClaimsDb[81].Copy(),
-				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry(),question => null,out string _)));
+				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry { Mode="ByProcedure" },question => null,out string _)));
 			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
 			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
 			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);
@@ -247,7 +247,7 @@ namespace OpenPmsApi.Tests {
 				return FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },"\"7\"");
 			});
 			Assert.IsTrue(claimSeen.OwnWrite(() => _dictClaimsDb[81].Copy(),
-				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry(),question => null,out string _,() => claimSeen.BeforeOwnWrite(_dictClaimsDb[81].Copy()))));
+				() => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,new ClaimPaymentEntry { Mode="ByProcedure" },question => null,out string _,() => claimSeen.BeforeOwnWrite(_dictClaimsDb[81].Copy()))));
 			claim.ClaimStatus="R";//as the window reads it after its payment
 			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
 			Assert.IsTrue(SaveSeen(claim,claimSeen,out string errorText),errorText);

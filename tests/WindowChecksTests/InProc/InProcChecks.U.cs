@@ -598,7 +598,7 @@ namespace WindowChecksTests.InProc {
 					groupPermissionAdded=new GroupPermission {
 						PermType=EnumPermType.DashboardWidget,
 						FKey=sheetDefWidget.SheetDefNum,
-						UserGroupNum=UserGroups.GetForUser(Security.CurUser.UserNum,false).First().UserGroupNum,
+						UserGroupNum=UserGroups.GetForUser(Security.CurUser.UserNum).First().UserGroupNum,
 						NewerDate=DateTime.MinValue,
 					};
 					GroupPermissions.Insert(groupPermissionAdded);

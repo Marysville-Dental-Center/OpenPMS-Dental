@@ -60,6 +60,11 @@ by field, and each of the words in brackets (`EnumStaticTextField`) one by one. 
 One thing the specification doesn't say: whether `[ExamSheet:Name;Field]` in a letter, a referral slip or a referral letter is filled from the
 patient's latest exam sheet of that name, as the program does (M8).
 
+**An entry under "Other"** is nothing without its words, so `[activeAllergies]` says "Other (kiwi)", from the allergy's reaction; an allergy of its own name stands alone. A problem's words
+are in its note, where staff write too, and nothing there tells the two apart. So `[activeProblems]`, the typed box of a new eForm (`problemsOther`) and the summary of care have a problem's note only when it is exactly
+what the patient wrote: a problem typed or answered with Yes on one of their eForms that is not waiting for them, or a box or text of a patient form or medical history sheet (`PatientsOwnWords`). Any other note stays
+in the chart: the paper says "Other", and the eForm leaves the entry out, which its import then does not take for one that the patient removed.
+
 ## 3. What makes a window old
 
 - **The list** (Patient Forms) has its rule in the specification, and the saves bring it along (`x-screens`).
@@ -175,6 +180,10 @@ gone, and a file that is no picture, leave the field blank, as before.
 
 Labels, routing slips and prescriptions, several on one sheet too, are filled by `fillSheet` before they are printed; printing them reads nothing more. Statements and laboratory reports are not of this section: their
 grids still come from the database while the sheet is drawn.
+
+**A built-in sheet has this version's places** (`OwnBuiltInLayout`, every one that `fillSheet` fills): the API fills it on its own copy of the built-in layouts, which can be older and have less room. The texts are the API's, and so is the
+large VOID of an unused place on Rx Multi. When the two layouts don't have the same fields, by number, kind and name, the sheet stays as the API sent it, and a line goes into the log. A practice's own layout is never touched. The rules are
+in [SHEET-FIT](../specs/sheet-fit.md).
 
 Tests: `tests/OpenPmsApiTests/SheetPictureReadTests.cs`, each picture both ways, pixel by pixel.
 

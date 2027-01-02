@@ -105,6 +105,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static List<Etrans> GetHistoryOneClaim(long claimNum) {
+			if(Api.ClaimsArea.CanadaRows.IsOn()) {//LEGACY-SEND (LS-7)
+				return Api.ClaimsArea.CanadaRows.GetEtranssOfClaim(claimNum).FindAll(x => x.Etype.In(EtransType.Claim_CA,EtransType.ClaimCOB_CA,EtransType.Predeterm_CA,EtransType.ClaimReversal_CA,EtransType.ClaimSent,
+					EtransType.Claim_Ramq,EtransType.ClaimPrinted)).OrderByDescending(x => x.DateTimeTrans).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),claimNum);
 			}
@@ -122,6 +126,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets all types of transactions for the given claim number.</summary>
 		public static List<Etrans> GetAllForOneClaim(long claimNum) {
+			if(Api.ClaimsArea.CanadaRows.IsOn()) {//LEGACY-SEND (LS-7)
+				return Api.ClaimsArea.CanadaRows.GetEtranssOfClaim(claimNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),claimNum);
 			}
@@ -265,12 +272,22 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Use for Canadian claims only. Finds the most recent etrans record which matches the unique officeSequenceNumber specified. The officeSequenceNumber corresponds to field A02.</summary>
 		public static Etrans GetForSequenceNumberCanada(string officeSequenceNumber) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Etrans>(MethodBase.GetCurrentMethod(),officeSequenceNumber);
-			}
-			string command="SELECT * FROM etrans WHERE OfficeSequenceNumber="+POut.String(officeSequenceNumber)+" ORDER BY EtransNum DESC LIMIT 1";
-			return Crud.EtransCrud.SelectOne(command);
+			Meth.NoCheckMiddleTierRole();
+			return GetManyForSequenceNumberCanada(PIn.Int(officeSequenceNumber)).LastOrDefault();
+		}
 
+		///<summary>Canadian messages with this office sequence number (field A02): a claim's, and its reversal's, which goes under the same one. In the order of their numbers.</summary>
+		public static List<Etrans> GetManyForSequenceNumberCanada(int officeSequenceNumber) {
+			if(Api.ClaimsArea.CanadaRows.IsOn()) {
+				return Api.ClaimsArea.CanadaRows.GetEtranssOfNumber(officeSequenceNumber);
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),officeSequenceNumber);
+			}
+			if(officeSequenceNumber<=0) {
+				return new List<Etrans>();
+			}
+			return Crud.EtransCrud.SelectMany("SELECT * FROM etrans WHERE OfficeSequenceNumber="+POut.Int(officeSequenceNumber)+" ORDER BY EtransNum");
 		}
 
 		/*
@@ -638,127 +655,45 @@ namespace OpenPmsDentalBusiness{
 					//then update historic etrans entries like we do for 997s, 999s and 277s.
 				}
 				else if(Xobj.Is997()) {
-					X997 x997=new X997(messageText);
 					etrans.Etype=EtransType.Acknowledge_997;
-					etrans.BatchNumber=x997.GetBatchNumber();
+					List<X12Acknowledgment> listAcknowledgments=new X997(messageText).GetAcknowledgments();
+					etrans.BatchNumber=listAcknowledgments.Count==1 ? listAcknowledgments[0].BatchNumber : 0;
 					Etranss.Insert(etrans);
-					string batchack=x997.GetBatchAckCode();
-					if(batchack=="A"||batchack=="R") {//accepted or rejected
-						command="UPDATE etrans SET AckCode='"+batchack+"', "
-							+"AckEtransNum="+POut.Long(etrans.EtransNum)
-							+" WHERE BatchNumber="+POut.Long(etrans.BatchNumber)
-							+" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
-							+" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
-							+" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1))
-							+" AND AckEtransNum=0";
-						Db.NonQ(command);
-					}
-					else {//partially accepted
-						List<int> transNums=x997.GetTransNums();
-						string ack;
-						for(int i=0;i<transNums.Count;i++) {
-							ack=x997.GetAckForTrans(transNums[i]);
-							if(ack=="A"||ack=="R") {//accepted or rejected
-								command="UPDATE etrans SET AckCode='"+ack+"', "
-									+"AckEtransNum="+POut.Long(etrans.EtransNum)
-									+" WHERE BatchNumber="+POut.Long(etrans.BatchNumber)
-									+" AND TransSetNum="+POut.Long(transNums[i])
-									+" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
-									+" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
-									+" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1))
-									+" AND AckEtransNum=0";
-								Db.NonQ(command);
-							}
-						}
-					}
+					GetAckCommands(etrans,listAcknowledgments).ForEach(x => Db.NonQ(x));
 					//none of the other fields make sense, because this ack could refer to many claims.
 				}
 				else if(Xobj.Is999()) {
-					X999 x999=new X999(messageText);
 					etrans.Etype=EtransType.Acknowledge_999;
-					etrans.BatchNumber=x999.GetBatchNumber();
+					List<X12Acknowledgment> listAcknowledgments=new X999(messageText).GetAcknowledgments();
+					etrans.BatchNumber=listAcknowledgments.Count==1 ? listAcknowledgments[0].BatchNumber : 0;
 					Etranss.Insert(etrans);
-					string batchack=x999.GetBatchAckCode();
-					if(batchack=="A"||batchack=="R") {//accepted or rejected
-					  command="UPDATE etrans SET AckCode='"+batchack+"', "
-					    +"AckEtransNum="+POut.Long(etrans.EtransNum)
-					    +" WHERE BatchNumber="+POut.Long(etrans.BatchNumber)
-					    +" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
-					    +" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
-					    +" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1))
-					    +" AND AckEtransNum=0";
-					  Db.NonQ(command);
-					}
-					else {//partially accepted
-					  List<int> transNums=x999.GetTransNums();
-					  string ack;
-					  for(int i=0;i<transNums.Count;i++) {
-					    ack=x999.GetAckForTrans(transNums[i]);
-					    if(ack=="A"||ack=="R") {//accepted or rejected
-					      command="UPDATE etrans SET AckCode='"+ack+"', "
-					        +"AckEtransNum="+POut.Long(etrans.EtransNum)
-					        +" WHERE BatchNumber="+POut.Long(etrans.BatchNumber)
-					        +" AND TransSetNum="+POut.Long(transNums[i])
-					        +" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
-					        +" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
-					        +" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1))
-					        +" AND AckEtransNum=0";
-					      Db.NonQ(command);
-					    }
-					  }
-					}
+					GetAckCommands(etrans,listAcknowledgments).ForEach(x => Db.NonQ(x));
 					//none of the other fields make sense, because this ack could refer to many claims.
 				}
 				else if(X277.Is277(Xobj)) {
 					X277 x277=new X277(messageText);
 					etrans.Etype=EtransType.StatusNotify_277;
 					Etranss.Insert(etrans);
-					List<string> listClaimIdentifiers=x277.GetClaimTrackingNumbers();
-					//Dictionary to run one update command per ack code for many claims.
-					Dictionary <string,List<X12ClaimMatch>> dictClaimMatchesByAck=new Dictionary<string,List<X12ClaimMatch>>();
-					//Open PMS: the payer's claim number (REF*1K) of each claim status, saved on the matched claim below (PayerClaimNumbers).
-					Dictionary<X12ClaimMatch,string> dictPayerClaimNumByMatch=new Dictionary<X12ClaimMatch,string>();
-					for(int i=0;i<listClaimIdentifiers.Count;i++) {
-						X12ClaimMatch claimMatch=new X12ClaimMatch();
-						claimMatch.ClaimIdentifier=listClaimIdentifiers[i];
-						string[] arrayClaimInfo=x277.GetClaimInfo(claimMatch.ClaimIdentifier);
-						//Open PMS: GetClaimInfo gives NM103 (last name) first and NM104 (first name) second; they were stored the other way round, so a
-						//277 whose TRN02 is not the claim's identifier never matched by name and member number.
-						claimMatch.PatLname=PIn.String(arrayClaimInfo[0]);
-						claimMatch.PatFname=PIn.String(arrayClaimInfo[1]);
-						claimMatch.DateServiceStart=PIn.DateT(arrayClaimInfo[6]);
-						claimMatch.DateServiceEnd=PIn.DateT(arrayClaimInfo[7]);
-						claimMatch.ClaimFee=PIn.Double(arrayClaimInfo[9]);
-						claimMatch.SubscriberId=PIn.String(arrayClaimInfo[10]);
-						claimMatch.EtransNum=etrans.EtransNum;
-						string ack=arrayClaimInfo[3];
-						dictPayerClaimNumByMatch[claimMatch]=arrayClaimInfo[4];
-						if(!dictClaimMatchesByAck.ContainsKey(ack)) {
-							dictClaimMatchesByAck.Add(ack,new List<X12ClaimMatch>());
-						}
-						dictClaimMatchesByAck[ack].Add(claimMatch);
+					List<ClaimStatus277> listClaimStatuses=ClaimStatus277.GetAll(x277,etrans.EtransNum,Claims.GetClaimFromX12);
+					for(int i=0;i<listClaimStatuses.Count;i++) {
+						//Open PMS: the payer's claim number (REF*1K) of each claim status, saved on the matched claim.
+						PayerClaimNumbers.Take(listClaimStatuses[i].ClaimNum,listClaimStatuses[i].AckCode,listClaimStatuses[i].PayerClaimNumber,"277");
 					}
-					foreach(string ack in dictClaimMatchesByAck.Keys) {
-						List <long> listClaimNums=Claims.GetClaimFromX12(dictClaimMatchesByAck[ack]);
-						if(listClaimNums!=null) {
-							//Open PMS: listClaimNums lines up with the matches (0: no claim). Save each matched claim's payer claim number.
-							for(int m=0;m<listClaimNums.Count;m++) {
-								PayerClaimNumbers.Take(listClaimNums[m],ack,dictPayerClaimNumByMatch[dictClaimMatchesByAck[ack][m]],"277");
-							}
-							listClaimNums=listClaimNums.Where(x => x!=0).ToList();
-							if(listClaimNums.Count > 0) {
-								//Locate the latest etrans entries for the claims based on DateTimeTrans with EType of ClaimSent or Claim_Ren and update the AckCode and AckEtransNum.
-								//We overwrite existing acks from 997s, 999s and older 277s.
-								command="UPDATE etrans SET AckCode='"+ack+"', "
-									+"AckEtransNum="+POut.Long(etrans.EtransNum)
-									+" WHERE EType IN ("+POut.Int((int)EtransType.ClaimSent)+","+POut.Int((int)EtransType.Claim_Ren)+") "
-									+" AND ClaimNum IN("+String.Join(",",listClaimNums.Select(x => POut.Long(x)))+")"
-									+" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
-									+" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
-									+" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1));
-								Db.NonQ(command);
-							}
+					//One update command per ack code for many claims.
+					foreach(KeyValuePair<string,List<long>> keyValuePair in ClaimStatus277.GetClaimNumsByAckCode(listClaimStatuses)) {
+						//Locate the latest etrans entries for the claims based on DateTimeTrans with EType of ClaimSent or Claim_Ren and update the AckCode and AckEtransNum.
+						//We overwrite existing acks from 997s, 999s and older 277s.
+						command="UPDATE etrans SET AckCode='"+POut.String(keyValuePair.Key)+"', "
+							+"AckEtransNum="+POut.Long(etrans.EtransNum)
+							+" WHERE EType IN ("+POut.Int((int)EtransType.ClaimSent)+","+POut.Int((int)EtransType.Claim_Ren)+") "
+							+" AND ClaimNum IN("+String.Join(",",keyValuePair.Value.Select(x => POut.Long(x)))+")"
+							+" AND ClearinghouseNum="+POut.Long(hqClearinghouseNum)
+							+" AND DateTimeTrans > "+POut.DateT(dateTimeTrans.AddDays(-14))
+							+" AND DateTimeTrans < "+POut.DateT(dateTimeTrans.AddDays(1));
+						if(keyValuePair.Key=="") {//Pending, or not known, is no status: it never replaces one.
+							command+=" AND COALESCE(AckCode,'')=''";
 						}
+						Db.NonQ(command);
 						//none of the other fields make sense, because this ack could refer to many claims.
 					}
 				}
@@ -852,6 +787,38 @@ namespace OpenPmsDentalBusiness{
 				etrans.Etype=EtransType.TextReport;
 				Etranss.Insert(etrans);
 			}
+		}
+
+		///<summary>Set the status of the sent claims of each batch that a 997 or 999 is about, where no answer has set it before.</summary>
+		private static List<string> GetAckCommands(Etrans etransAck,List<X12Acknowledgment> listAcknowledgments) {
+			List<string> listCommands=new List<string>();
+			for(int i=0;i<listAcknowledgments.Count;i++) {
+				X12Acknowledgment x12Acknowledgment=listAcknowledgments[i];
+				if(x12Acknowledgment.BatchNumber==0) {//Nobody knows which batch is meant, and 0 is what was never in one.
+					continue;
+				}
+				if(x12Acknowledgment.BatchAckCode=="A" || x12Acknowledgment.BatchAckCode=="R") {//accepted or rejected
+					listCommands.Add(GetAckCommand(etransAck,x12Acknowledgment.BatchNumber,x12Acknowledgment.BatchAckCode));
+					continue;
+				}
+				foreach(KeyValuePair<int,string> keyValuePair in x12Acknowledgment.DictAckCodes) {//partially accepted
+					if(keyValuePair.Value!="") {
+						listCommands.Add(GetAckCommand(etransAck,x12Acknowledgment.BatchNumber,keyValuePair.Value," AND TransSetNum="+POut.Int(keyValuePair.Key)));
+					}
+				}
+			}
+			return listCommands;
+		}
+
+		private static string GetAckCommand(Etrans etransAck,int batchNumber,string ackCode,string andTransSetNum="") {
+			return "UPDATE etrans SET AckCode='"+POut.String(ackCode)+"', "
+				+"AckEtransNum="+POut.Long(etransAck.EtransNum)
+				+" WHERE BatchNumber="+POut.Int(batchNumber)
+				+andTransSetNum
+				+" AND ClearinghouseNum="+POut.Long(etransAck.ClearingHouseNum)
+				+" AND DateTimeTrans > "+POut.DateT(etransAck.DateTimeTrans.AddDays(-14))
+				+" AND DateTimeTrans < "+POut.DateT(etransAck.DateTimeTrans.AddDays(1))
+				+" AND AckEtransNum=0";
 		}
 
 		///<summary>Uses the attached claims, carriers with a matching name, or the global EraAutomationBehavior pref to determine if an ERA is automatable.
@@ -1006,7 +973,8 @@ namespace OpenPmsDentalBusiness{
 				//Each iteration in this loop mimics attach creation from FormEtrans835Edit.gridClaimDetails_CellDoubleClick().
 				Claim claim=listMatchedClaims.FirstOrDefault(x => x.ClaimNum==x835.ListClaimsPaid[i].ClaimNum);
 				if(claim==null) {
-					automationResult.ListPatNamesWithoutClaimMatch.Add(x835.ListClaimsPaid[i].PatientName.GetShown());//only for the message
+					string textNotMatched=X835.GetTextNotMatched(x835.ListClaimsPaid[i]);
+					automationResult.ListPatNamesWithoutClaimMatch.Add(x835.ListClaimsPaid[i].PatientName.GetShown()+(textNotMatched=="" ? "" : ". "+textNotMatched));//only for the message
 					continue;//Couldn't find a matching claim, so skip to the next 835 claim.
 				}
 				bool isAttachNeeded=(!x835.ListClaimsPaid[i].IsAttachedToClaim);
@@ -1047,7 +1015,7 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listClaimsPaidToProcess.Count;i++) {
 				//Need to refresh this list in each loop iteration because listClaimProcsAll may have changed.
 				listShortClaimProcsAll=listClaimProcsAll.Select(x => new Hx835_ShortClaimProc(x)).Concat(listShortClaimProcsSplitOff).ToList();
-				if(listClaimsPaidToProcess[i].IsProcessed(listShortClaimProcsAll,listAttaches)) {
+				if(listClaimsPaidToProcess[i].IsProcessedByItsRows(listShortClaimProcsAll,listAttaches)) {
 					automationResult.CountClaimsAlreadyProcessed++;
 					continue;
 				}
@@ -1601,6 +1569,17 @@ namespace OpenPmsDentalBusiness{
 			SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,claimNew.PatNum,stringLog,claimNew.ClaimNum,claimNew.SecDateTEdit);
 		}
 
+		///<summary>In the note of an ERA whose file ended too early. What it pays is not known then, so it is no earlier payment of a claim while nothing was entered from it.</summary>
+		public const string NOTE_FILE_INCOMPLETE="The file is not complete.";
+		public const string TextFinalizedAlready="What was entered is on a payment already; there is nothing to finalize.";
+
+		///<summary>listClaimProcs: those of the ERA's claims. True when each one that was entered is on an insurance payment. Not by the amount: a denied claim of 0.00 that is on none yet can still be finalized.</summary>
+		public static bool IsFinalizedAlready(List<ClaimProc> listClaimProcs) {
+			Meth.NoCheckMiddleTierRole();
+			List<ClaimProc> listEntered=listClaimProcs.FindAll(x => !x.IsTransfer && x.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim));
+			return listEntered.Count>0 && listEntered.TrueForAll(x => x.ClaimPaymentNum!=0);
+		}
+
 		///<summary>Returns false if an error is encountered and payment is not finalized.
 		///Attempts to finalize the batch insurance payment for an ERA.
 		///If isAutomatic is true, the batch payment is created without user input.
@@ -1631,6 +1610,12 @@ namespace OpenPmsDentalBusiness{
 				if(isAutomatic && automationResult!=null) {
 					automationResult.PaymentFinalizationError=Lans.g("X835","Payment could not be finalized because not all "
 						+"claim procedures have a status of Received, Supplemental, or CapClaim.");
+				}
+				return false;
+			}
+			if(IsFinalizedAlready(listClaimProcsAll)) {
+				if(isAutomatic && automationResult!=null) {
+					automationResult.PaymentFinalizationError=Lans.g("X835",TextFinalizedAlready);
 				}
 				return false;
 			}

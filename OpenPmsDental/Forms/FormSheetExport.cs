@@ -5,8 +5,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
-using System.Xml;
-using System.Xml.Serialization;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -75,7 +73,6 @@ namespace OpenPmsDental {
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(stringBuilder.ToString());
 				msgBoxCopyPaste.ShowDialog();
 			}
-			XmlSerializer xmlSerializer=new XmlSerializer(typeof(SheetDef));
 			string fileName="SheetDefCustom.xml";
 			using SaveFileDialog saveFileDialog=new SaveFileDialog();
 			saveFileDialog.InitialDirectory=PrefC.GetString(PrefName.ExportPath);
@@ -83,9 +80,7 @@ namespace OpenPmsDental {
 			if(saveFileDialog.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
-			using TextWriter textWriter=new StreamWriter(saveFileDialog.FileName);
-			xmlSerializer.Serialize(textWriter,sheetDef);
-			textWriter.Close();
+			SheetDefFiles.Write(saveFileDialog.FileName,sheetDef);
 			MsgBox.Show(this,"Exported");
 		}
 

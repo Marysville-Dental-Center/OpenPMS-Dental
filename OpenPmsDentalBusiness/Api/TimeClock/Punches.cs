@@ -177,6 +177,15 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				.Select(x => x!).OrderBy(x => x.DateTimeMade).ToList();
 		}
 
+		///<summary>When each of those was made, for how many there are (KeptOnComputerCounter), with the files that can't be read any more, by the time of the file. Whose practice those are for, nobody can tell.</summary>
+		public List<DateTime> GetTimesKept() {
+			if(!Directory.Exists(_folder)) {
+				return new List<DateTime>();
+			}
+			return Directory.EnumerateFiles(_folder,"*"+EXTENSION).Select(x => (path:x,punch:Read(x))).Where(x => x.punch==null || x.punch.Practice==_practice)
+				.Select(x => x.punch?.DateTimeMade??File.GetLastWriteTime(x.path)).ToList();
+		}
+
 		///<summary>Sends what waits, each employee's oldest first, and forgets what is recorded. Returns how many were. Not on the screen's thread.</summary>
 		public int SendWaiting() {
 			int count=0;

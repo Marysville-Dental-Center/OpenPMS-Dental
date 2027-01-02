@@ -33,8 +33,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		private const string LAN="Screens";
 
 		///<summary>Enters them in order, each by itself. A sealant planned already is not planned again, and is completed where it is. provNum: 0 for the patient's own.
-		///funcFindPlanned: the planned procedure of the same tooth and surfaces, null for none. funcGetCodeNum: 0 for a code the practice does not have, which is left out as
-		///in the program. Returns what was refused and why, in words for the user; "" when nothing was.</summary>
+		///funcFindPlanned: the planned procedure of the same tooth and surfaces, null for none. funcGetCodeNum: 0 for a code the practice does not have,
+		///which is refused. Returns what was refused and why, in words for the user; "" when nothing was.</summary>
 		public static string Enter(long patNum,long provNum,long clinicNum,List<ScreeningProcedure> listScreeningProcedures,Func<ScreeningProcedure,Procedure?> funcFindPlanned,
 			Func<string,long> funcGetCodeNum)
 		{
@@ -43,6 +43,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			foreach(ScreeningProcedure screeningProcedure in listScreeningProcedures) {
 				long codeNum=funcGetCodeNum(screeningProcedure.ProcCode);
 				if(codeNum<1) {
+					listRefused.Add((screeningProcedure.GetName(),GetTextNoCode()));
 					continue;
 				}
 				if(reasonAll!="") {//the API does not answer: the others would wait for it one after another
@@ -62,6 +63,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				}
 			}
 			return GetTextRefused(listRefused);
+		}
+
+		///<summary>Why a procedure is not entered whose code is not in the practice's list.</summary>
+		public static string GetTextNoCode() {
+			return Lans.g(LAN,"The practice has no such procedure code.");
 		}
 
 		///<summary>What the user is told of the procedures that are not in the chart, by reason; "" for none. The same words for the API's refusals and the program's

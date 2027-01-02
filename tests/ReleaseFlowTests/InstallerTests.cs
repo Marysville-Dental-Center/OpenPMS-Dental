@@ -262,6 +262,50 @@ namespace ReleaseFlowTests {
 		///<summary>A file that an earlier release shipped and this one does not (ForkReleases.ListRetiredFiles, such as the storage library of
 		///v0.0) is never staged: it is not on the allow-list, and a leftover copy in the build output or the staging folder is refused with a
 		///reason.</summary>
+		///<summary>The softphone's library is the one file of a release that the solution doesn't build. An older one than its sources, one of which nothing says what it was built from, and another file in its place are refused, with the
+		///script that builds it.</summary>
+		[TestMethod]
+		public void CheckSoftphone_RefusesALibraryOfOtherSources() {
+			string folder=Path.Combine(Path.GetTempPath(),"ReleaseFlowTests_softphone_"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try {
+				string pathDll=Path.Combine(folder,"opms_sip.dll");
+				string pathRecord=Path.Combine(folder,"opms_sip.sources.txt");
+				ScriptResult Check(int exitCode,string words) {
+					ScriptResult scriptResult=RunBuildRelease("-CheckSoftphone",Quote(folder));
+					Assert.AreEqual(exitCode,scriptResult.ExitCode,scriptResult.Output);
+					StringAssert.Contains(scriptResult.Output,words);
+					Assert.AreEqual(exitCode!=0,scriptResult.Output.Contains("Build-Softphone.ps1"),scriptResult.Output);
+					return scriptResult;
+				}
+				string hash=Check(1,"No opms_sip.dll in").Lines.Single(x => x.StartsWith("Sources: ")).Substring("Sources: ".Length);
+				File.WriteAllText(pathDll,"synthetic library");
+				Check(1,"Nothing says what");
+				string lineDll;
+				using(Stream stream=File.OpenRead(pathDll)) {
+					lineDll="dll "+Sha256Hex(stream).ToLowerInvariant();
+				}
+				File.WriteAllLines(pathRecord,new[] { "sources "+new string('0',64),lineDll });
+				Check(1,"was built from other sources");
+				File.WriteAllLines(pathRecord,new[] { "sources "+hash,lineDll });
+				Check(0,"The library was built from them.");
+				File.WriteAllText(pathDll,"another library");
+				Check(1,"is not the library that");
+			}
+			finally {
+				DeleteFolder(folder);
+			}
+		}
+
+		///<summary>The release asks before it builds, and the script that builds the library writes what it was built from.</summary>
+		[TestMethod]
+		public void TheRelease_AsksForTheSoftphonesSources_BeforeItBuilds() {
+			string script=TestPaths.ReadSource("tools","Build-Release.ps1");
+			int idxCheck=script.IndexOf("$softphoneProblem=Get-SoftphoneProblem $RepoRoot");
+			Assert.IsTrue(idxCheck>0 && idxCheck<script.IndexOf("if(-not $SkipBuild){"));
+			StringAssert.Contains(TestPaths.ReadSource("tools","Build-Softphone.ps1"),"Write-SoftphoneRecord $repoRoot $shimOut");
+		}
+
 		[TestMethod]
 		public void CheckFolder_RefusesARetiredFile() {
 			Assert.IsTrue(ForkReleases.ListRetiredFiles.Count>0);
@@ -384,6 +428,15 @@ namespace ReleaseFlowTests {
 		#endregion Build-Release.ps1 lists
 
 		#region installer/OpenPmsDental.iss
+		///<summary>A corrected setup of the same version goes over the one before it: its files have the same version numbers, and without ignoreversion Windows' rule would leave the earlier ones there.</summary>
+		[TestMethod]
+		public void TheProgramsFiles_AreReplacedWhateverTheirVersionSays() {
+			string line=ReadIss().Replace("\r\n","\n").Split('\n').Single(x => x.StartsWith(@"Source: ""{#StagingDir}\*"""));
+			string[] arrayFlags=line.Substring(line.IndexOf("Flags:")+"Flags:".Length).Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries);
+			CollectionAssert.Contains(arrayFlags,"ignoreversion",line);
+			CollectionAssert.DoesNotContain(arrayFlags,"onlyifdoesntexist",line);
+		}
+
 		[TestMethod]
 		public void Iss_NamesTheProduct_TheReleaseVersion_AndItsOwnFolder() {
 			string iss=ReadIss();
@@ -538,10 +591,10 @@ namespace ReleaseFlowTests {
 			Match matchSetUp=Regex.Match(iss,@"(?ms)^procedure SetUpConnection;\r?\n(.*?)^end;");
 			Assert.IsTrue(matchSetUp.Success);
 			string setUp=matchSetUp.Groups[1].Value.Replace("\r\n","\n");
-			StringAssert.Contains(setUp,"  if HasConnectionValues then begin\n    if WizardSilent then\n      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /silent /test', False)\n    else\n"
-				+"      ToolExit := RunDbSettings(DbSettingsParams, True);\n    ReportDbSettingsFailure(ToolExit);\n    Exit;");
+			StringAssert.Contains(setUp,"  if HasConnectionValues then begin\n    if WizardSilent then\n      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /keepold /silent /test', False)\n    else\n"
+				+"      ToolExit := RunDbSettings(DbSettingsParams + ' /keepold', True);\n    ReportDbSettingsFailure(ToolExit);\n    Exit;");
 			//NO-DB-PAGES (docs/specs/connection-settings-without-database.md, section 3): a complete upgrade loses the old database connection; one that lacks something keeps its settings.
-			StringAssert.Contains(setUp,"  ToolExit := RunDbSettings('/check', False);\n  if ToolExit = 0 then begin\n    ReportDbSettingsFailure(RunDbSettings('/removedatabase /silent', False));\n    Exit;\n  end;");
+			StringAssert.Contains(setUp,"  ToolExit := RunDbSettings('/check', False);\n  if ToolExit = 0 then begin\n    ReportDbSettingsFailure(RunDbSettings('/removedatabase /keepold /silent', False));\n    Exit;\n  end;");
 			foreach(string switches in new[] { "/server=","/database=","/user=","/auth=" }) {
 				Assert.IsFalse(iss.Contains("'"+switches) || iss.Contains(" "+switches),"The tool refuses "+switches);
 			}
@@ -1057,7 +1110,7 @@ namespace ReleaseFlowTests {
 			Assert.IsFalse(Regex.IsMatch(script,@"/DB(CA|PFX|THUMBPRINT|SECRETSFILE)="),"No office CA, no client certificate, no secrets.");
 			StringAssert.Contains(script,"Check ($exit -eq 10)");
 			//The log lines the script expects are the ones setup writes.
-			StringAssert.Contains(script,"$toolLine=\"Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /silent /test\"");
+			StringAssert.Contains(script,"$toolLine=\"Running $DbSettingsExe /apiaddress=$ApiAddress /removedatabase /keepold /silent /test\"");
 			StringAssert.Contains(iss,"Log('Running {#DbSettingsExeName} ' + Params);");
 			StringAssert.Contains(iss,"Log('{#DbSettingsExeName} exit code ' + IntToStr(ResultCode));");
 			StringAssert.Contains(script,"exit code [52]\")");

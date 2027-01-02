@@ -401,30 +401,6 @@ namespace OpenPmsDentalBusiness {
 			return Crud.DocumentCrud.SelectMany(command);
 		}
 
-		///<summary>Get document info for all images linked to this patient.
-		///Also gets dependents' images if this patient is a guarantor (needed by the patient portal).</summary>
-		public static List<Document> GetPatientPortalDocsForPat(long patNum,List<long> listPatNumsDependents) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Document>>(MethodBase.GetCurrentMethod(),patNum,listPatNumsDependents);
-			}
-			string command="SELECT def.DefNum FROM  definition def "
-				+"WHERE def.Category="+POut.Int((int)DefCat.ImageCats)+" "
-				+"AND def.IsHidden=0  "
-				+"AND def.ItemValue LIKE '%L%' ";//Patient Portal category indicator
-			List<long> listDefNums=Db.GetListLong(command);
-			if(listDefNums.Count==0) {//There are no Patient Portal image categories
-				return new List<Document>();
-			}
-			if(!listPatNumsDependents.Contains(patNum)) {
-				listPatNumsDependents.Add(patNum);
-			}
-			command="SELECT * FROM document d "
-				+"WHERE d.PatNum IN ("+string.Join(",",listPatNumsDependents)+") "
-				+"AND d.DocCategory IN ("+string.Join(",",listDefNums)+") "
-				+"ORDER BY d.DateCreated DESC";
-			return Crud.DocumentCrud.SelectMany(command);
-		}
-
 		/// <summary>Makes one call to the database to retrieve the document of the patient for the given patNum, then uses that document and the patFolder to load and process the patient picture so it appears the same way it did in the image module.  It first creates a 100x100 thumbnail if needed, then it uses the thumbnail. Can return null. Assumes WithPat will always be same as patnum.</summary>
 		public static Bitmap GetPatPict(long patNum,string patFolder) {
 			Meth.NoCheckMiddleTierRole();

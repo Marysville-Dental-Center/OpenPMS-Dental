@@ -525,7 +525,11 @@ namespace OpenPmsApi.Tests {
 			thread.SetApartmentState(ApartmentState.STA);
 			thread.IsBackground=true;
 			thread.Start();
-			Assert.IsTrue(thread.Join(TimeSpan.FromSeconds(60)),"The window did not come to its end.");
+			if(!thread.Join(TimeSpan.FromSeconds(60))) {
+				//A message box that nobody closes, for the most part
+				Task<string> taskOpen=Task.Run(() => string.Join(" | ",Application.OpenForms.Cast<Form>().ToList().Select(x => x.GetType().Name+": "+string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text)))));
+				Assert.Fail("The window did not come to its end. Open: "+(taskOpen.Wait(TimeSpan.FromSeconds(5)) ? taskOpen.Result : "not known"));
+			}
 			if(exceptionThrown!=null) {
 				System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(exceptionThrown);
 			}

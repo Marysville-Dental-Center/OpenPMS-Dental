@@ -106,7 +106,7 @@ API, without Workflow Setup or without the job, that part is read-only and says 
 - **Waiting decisions older than the quiet time** are made when the module reads them, once per visit (Refresh tries again).
 - **The appointment tag's states** are cached for two minutes per panel; a tag drawn before they are read shows the carrier's flag as today.
 - **A lapsed procedure ticked again** is renewed in this visit's memory: the new preauthorization is made at the quiet time; if the
-  program closes first, the API still says Lapsed and the provider ticks it again.
+  program closes first, the API still says Lapsed and the provider ticks it again. Where the server sends (PREDET-SERVER), it is the server's as soon as it is ticked.
 - **Two computers at once:** `Run` reads the database again before making anything, so a preauthorization made meanwhile is not made twice.
 - **The menu item shows only with an API address**, as Online Scheduling's.
 

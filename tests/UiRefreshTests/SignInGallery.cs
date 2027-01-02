@@ -56,7 +56,6 @@ namespace UiRefreshTests {
 			}
 			listBox.SelectedIndex=2;
 			Get<Control>(form,"textUser").Visible=false;
-			Get<Control>(form,"checkShowCEMTUsers").Visible=false;
 			Get<Control>(form,"checkUseDomainLogin").Visible=true;//beside the list the account can always be typed (FormLogOn.IsDomainLoginOffered)
 			//The window lays itself out again as it gets wider, which gives its parts the fonts of 100% back: FitGallery has scaled them already, as Windows does.
 			List<(Control control,Font font)> listFonts=GetAll(form).Select(x => (x,x.Font)).ToList();

@@ -6,8 +6,6 @@ CodeBase/Utilities/ProgramNames.cs	OpenDental	File, folder or service name of an
 CodeBase/Utilities/ProgramNames.cs	OpenDentalHL7	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 CodeBase/Utilities/ProgramNames.cs	OpenDentalReplicationServiceConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 CodeBase/Utilities/ProgramNames.cs	OpenDentalServerConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-CodeBase/Utilities/ServicesHelper.cs	OpenDentalCustListener.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
-CodeBase/Utilities/ServicesHelper.cs	OpenDentalEConnector.exe	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 CodeBase/Utilities/VendorDirect/HqHosts.cs	opendental.cloud	Open Dental's host names, listed so that the program never contacts them
 CodeBase/Utilities/VendorDirect/HqHosts.cs	opendental.com	Open Dental's host names, listed so that the program never contacts them
 CodeBase/Utilities/VendorDirect/HqHosts.cs	opendentalsoft.com	Open Dental's host names, listed so that the program never contacts them
@@ -41,7 +39,6 @@ OpenPmsDental/Logic/PrefL.cs	OpenDentalService	Names Open Dental's own Windows s
 OpenPmsDental/Logic/PrefL.cs	OpenDentalService.exe	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDental/Logic/PrefL.cs	OpenDentalServiceConfig.xml	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
 OpenPmsDental/Logic/PrefL.cs	Unable to install the OpenDentalService; Cannot find	Names Open Dental's own Windows service (OpenDentalService), which this program does not ship; not a self-reference
-OpenPmsDental/Logic/SecurityL.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Logic/StartAgainL.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Logic/VendorDirect/DropboxStartupCheck.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Main Modules/FormOpenDental.Designer.cs	FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
@@ -62,7 +59,6 @@ OpenPmsDental/Main Modules/FormOpenDental.cs	FormOpenDental.menuItemZoom_Click_e
 OpenPmsDental/Main Modules/FormOpenDental.cs	FormOpenDentalShown	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Main Modules/FormOpenDental.cs	FormOpenDental_KeyDown_end	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 OpenPmsDental/Main Modules/FormOpenDental.cs	LogOnOpenDentalUser	Code identifier (class, method, hook, Lans category or settings name), never shown as text
-OpenPmsDental/Main Modules/FormOpenDental.cs	it uploaded the database to Open Dental HQ, which this build does	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDental/Misc/DbmInfo.cs	A bug in an older version of Open Dental caused this issue to occur	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDental/Properties/Settings.Designer.cs	OpenDental_CallFireService_SMSService	Generated settings name or the default Middle Tier URL path; identifiers
 OpenPmsDental/Properties/Settings.Designer.cs	OpenDental_EmdeonITS_ITSWS	Generated settings name or the default Middle Tier URL path; identifiers
@@ -147,6 +143,8 @@ OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	Database adopted from Open
 OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	Open Dental 	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	Correct them in Open Dental, in the database that this copy was made from	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	Put this right in Open Dental, in the database that this copy was made from	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
+OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	it uploaded the database to Open Dental HQ, which this build does	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
+OpenPmsDentalBusiness/Misc/ForkMigrations/Adoption.cs	Turned off Open Dental's supplemental backups (	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Api/Hl7InterfaceGuard.cs	Until then the practice stays with Open Dental.	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/PatientEmails/PatientEmailRule.cs	correct these patients in Open Dental, then restore a new copy and adopt that.	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ForkMigrations/SchemaVerifier.cs	There is no reference schema to verify an Open Dental 	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)

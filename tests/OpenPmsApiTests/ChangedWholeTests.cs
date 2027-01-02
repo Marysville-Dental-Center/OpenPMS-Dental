@@ -169,6 +169,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(body.ToJsonString(),ChangedWhole.WithOld(body,stored,x => false).ToJsonString());
 			Assert.AreEqual(3,body.Count,"The body itself stays.");
 		}
+
+		///<summary>Server 1.0.0 refuses a member that it does not know.</summary>
+		[TestMethod]
+		public void TheValueAsItWasRead_IsSentOnlyToAServerThatTakesIt() {
+			try {
+				foreach(ApiOperation apiOperation in new[] { ApiOperations.SetPayPeriodNote,ApiOperations.SaveMedicalHistory,ApiOperations.SetLanguagePat }) {
+					string name=apiOperation==ApiOperations.SetPayPeriodNote ? "Note" : (apiOperation==ApiOperations.SaveMedicalHistory ? "Medical" : "Translation");
+					JsonObject Sent() {
+						return ChangedWhole.WithOld(apiOperation,new JsonObject { [name]="Mine" },new JsonObject { [name]="Old" });
+					}
+					ChangedWhole.FuncIsAsReadComparedOverride=null;
+					Assert.AreEqual("{\""+name+"\":\"Mine\"}",Sent().ToJsonString(),"Nobody knows what the server takes.");
+					ChangedWhole.FuncIsAsReadComparedOverride=() => false;
+					Assert.AreEqual("{\""+name+"\":\"Mine\"}",Sent().ToJsonString());
+					ChangedWhole.FuncIsAsReadComparedOverride=() => true;
+					Assert.AreEqual("{\""+name+"\":\"Mine\",\""+name+"Old\":\"Old\"}",Sent().ToJsonString());
+				}
+			}
+			finally {
+				ChangedWhole.FuncIsAsReadComparedOverride=null;
+			}
+		}
 		#endregion Saves
 
 		#region The windows' saves

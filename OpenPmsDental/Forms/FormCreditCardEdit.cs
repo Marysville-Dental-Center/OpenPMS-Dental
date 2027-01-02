@@ -515,7 +515,7 @@ namespace OpenPmsDental {
 			}
 			//Warn if attached to a different active card for this patient
 			if(SavedCardsRead==null ? CreditCards.ProcLinkedToCard(CreditCardCur.PatNum,procCode,CreditCardCur.CreditCardNum) : SavedCardsRead.IsProcLinkedToOtherCard(procCode,CreditCardCur.CreditCardNum)) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This procedure is already linked with another credit card on this patient's "
+				if(!MsgBox.ShowDefaultNo(this,MsgBoxButtons.YesNo,"This procedure is already linked with another credit card on this patient's "
 					+"account. Adding the procedure to this card will result in the patient being charged twice for this procedure. Add this procedure?")) {
 					return;
 				}

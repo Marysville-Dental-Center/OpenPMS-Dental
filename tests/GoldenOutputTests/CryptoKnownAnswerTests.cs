@@ -1,5 +1,5 @@
 // Known answers of the program's own encryption, recorded with the .NET Framework build (docs/port-notes/S3a-4.md; the plan's risk table, "Crypto"):
-// MiscUtils.Encrypt/Decrypt, CentralConnections.Encrypt/Decrypt, a stored signature (the signature box and SigBox.EncryptSigString with the key of a
+// MiscUtils.Encrypt/Decrypt, a stored signature (the signature box and SigBox.EncryptSigString with the key of a
 // treatment plan and of a pay plan) and the RDL engine's data source reference file (DataSourceReference.Create/Retrieve). Every ciphertext is made
 // here from a synthetic plaintext, with a test key or the program's own built-in key; no real stored password, connection string or signature is
 // read or decrypted. Each test checks both ways: today's encryption gives the recorded ciphertext byte for byte, and the recorded ciphertext
@@ -25,8 +25,6 @@ namespace GoldenOutputTests {
 		///<summary>Synthetic plaintexts: ASCII, accented letters and a non-BMP character, more than one AES block.</summary>
 		public const string PLAINTEXT="Synthetic secret for Golden Synthetic Dental: 0123456789 caf\u00e9 \u00dcn\u00efc\u00f6d\u00e9 \u20ac \U0001F9B7 end.";
 		public const string PLAINTEXT_SHORT="x";
-		///<summary>A test key for CentralConnections.Encrypt (16 bytes, AES-128), not the program's.</summary>
-		public static readonly byte[] TestKey16=Encoding.ASCII.GetBytes("GoldenTestKey016");
 		///<summary>A synthetic connection string for the RDL data source reference file, and the test passphrase it is encrypted with.</summary>
 		public const string RDL_CONNECTION="Server=db.example.test;Port=3306;Database=golden_synthetic;User ID=synthetic;Password=not-a-real-password";
 		public const string RDL_PASSPHRASE="golden test passphrase";
@@ -113,8 +111,6 @@ namespace GoldenOutputTests {
 			StringBuilder stringBuilder=new StringBuilder();
 			stringBuilder.Append("MiscUtils.Encrypt="+MiscUtils.Encrypt(PLAINTEXT)+"\n");
 			stringBuilder.Append("MiscUtils.Encrypt.short="+MiscUtils.Encrypt(PLAINTEXT_SHORT)+"\n");
-			stringBuilder.Append("CentralConnections.Encrypt="+CentralConnections.Encrypt(PLAINTEXT,TestKey16)+"\n");
-			stringBuilder.Append("CentralConnections.Encrypt.short="+CentralConnections.Encrypt(PLAINTEXT_SHORT,TestKey16)+"\n");
 			stringBuilder.Append("Signature.TreatPlan="+SignTreatPlan(keyHashTreatPlan)+"\n");
 			stringBuilder.Append("Signature.TreatPlan.Digital="+SignDigitally(keyHashTreatPlan)+"\n");
 			stringBuilder.Append("Signature.PayPlan="+SignPayPlan(GetSignatureKeyDataPayPlan())+"\n");
@@ -125,12 +121,6 @@ namespace GoldenOutputTests {
 		public void KnownAnswers_MiscUtilsDecrypt_ReadsTheRecord() {
 			Assert.AreEqual(PLAINTEXT,MiscUtils.Decrypt(GetRecorded("MiscUtils.Encrypt"),doThrow:true));
 			Assert.AreEqual(PLAINTEXT_SHORT,MiscUtils.Decrypt(GetRecorded("MiscUtils.Encrypt.short"),doThrow:true));
-		}
-
-		[TestMethod]
-		public void KnownAnswers_CentralConnectionsDecrypt_ReadsTheRecord() {
-			Assert.AreEqual(PLAINTEXT,CentralConnections.Decrypt(GetRecorded("CentralConnections.Encrypt"),TestKey16));
-			Assert.AreEqual(PLAINTEXT_SHORT,CentralConnections.Decrypt(GetRecorded("CentralConnections.Encrypt.short"),TestKey16));
 		}
 
 		[TestMethod]

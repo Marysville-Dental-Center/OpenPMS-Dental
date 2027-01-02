@@ -1673,17 +1673,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_isTpFeeTyped=false;//The fee schedule fee replaced any typed fee.
-			switch(procedureCode.TreatArea){
-				case TreatmentArea.Quad:
-					_procedure.Surf="UR";
-					break;
-				case TreatmentArea.Sextant:
-					_procedure.Surf="1";
-					break;
-				case TreatmentArea.Arch:
-					_procedure.Surf="U";
-					break;
-			}
+			_procedure.Surf=GetAreaForNewCode(procedureCode.TreatArea,_procedure.Surf);
 			ClearClaimProcs(_listClaimProcs);
 			_listClaimProcs=new List<ClaimProc>();
 			Procedures.ComputeEstimates(_procedure,_patient.PatNum,ref _listClaimProcs,true,_listInsPlans,_listPatPlans,_listBenefits,
@@ -1732,20 +1722,36 @@ namespace OpenPmsDental {
 			#endregion
 			_procedureCode=ProcedureCodes.GetProcCode(_procedure.CodeNum);
 			textDesc.Text=_procedureCode.Descript;
-			//Update the UI now that we know the procedure code change is fine
-			switch(_procedureCode.TreatArea){ 
-				case TreatmentArea.Quad:
-					radioUR.Checked=true;
-					break;
-				case TreatmentArea.Sextant:
-					radioS1.Checked=true;
-					break;
-				case TreatmentArea.Arch:
-					radioU.Checked=true;
-					break;
+			//Update the UI now that we know the procedure code change is fine. The area was on the screen already, unless the procedure had none.
+			if(_procedure.Surf!=procedureOld.Surf) {
+				switch(_procedureCode.TreatArea) {
+					case TreatmentArea.Quad:
+						radioUR.Checked=true;
+						break;
+					case TreatmentArea.Sextant:
+						radioS1.Checked=true;
+						break;
+					case TreatmentArea.Arch:
+						radioU.Checked=true;
+						break;
+				}
 			}
 			FillIns(IsEstimateSavedWhileOpen());//CLAIMS-MOVE-12 (F15): a served preview is the window's list
 			SetControlsUpperLeft();
+		}
+
+		///<summary>The quadrant, sextant or arch that a procedure has after its code was changed to another one of the same treatment area: the one it had. The first one only when it had none.</summary>
+		public static string GetAreaForNewCode(TreatmentArea treatmentArea,string surf) {
+			switch(treatmentArea) {
+				case TreatmentArea.Quad:
+					return surf.In("UR","UL","LR","LL") ? surf : "UR";
+				case TreatmentArea.Sextant:
+					return surf.In("1","2","3","4","5","6") ? surf : "1";
+				case TreatmentArea.Arch:
+					return surf.In("U","L") ? surf : "U";
+				default:
+					return surf;
+			}
 		}
 
 		private void butEditAnyway_Click(object sender, System.EventArgs e) {
@@ -2494,7 +2500,7 @@ namespace OpenPmsDental {
 			};
 			_procedurePrompts=new ProcedurePrompts(translationSource);
 			Func<string,bool> actionYesNoPrompt=_procedurePrompts.Keep(msg => {
-				return MsgBox.Show(MsgBoxButtons.YesNo,msg);//Pre translated msg
+				return ProcedurePrompts.IsDefaultNo(msg) ? MsgBox.ShowDefaultNo(MsgBoxButtons.YesNo,msg) : MsgBox.Show(MsgBoxButtons.YesNo,msg);//Pre translated msg
 			});
 			Action actionOnProcedureCodeFailure=() => {
 				string error="The procedure code you were trying to chart appears not to exist any more. Please use the change button to select a new procedure code.";
@@ -2605,7 +2611,7 @@ namespace OpenPmsDental {
 			//
 			#region Setup helper functions and translation source
 			Func<string,bool> funcYesNoPrompt=_procedurePrompts.Keep(msg => {
-				return MsgBox.Show(MsgBoxButtons.YesNo,msg);
+				return ProcedurePrompts.IsDefaultNo(msg) ? MsgBox.ShowDefaultNo(MsgBoxButtons.YesNo,msg) : MsgBox.Show(MsgBoxButtons.YesNo,msg);
 			});
 			Action<string> actionMsgBox=(msg) => {
 				MsgBox.Show(msg);//Pre-translated msg

@@ -23,7 +23,7 @@ namespace NoHqTests {
 		public const string SECTION_HEADER="file\tcontrol\tproperty\tvalue\tcount\twhy";
 		///<summary>The projects whose windows the scan reads (tools\UiFit\colour_literals.py's ROOTS).</summary>
 		public static readonly string[] ArrayRoots=new string[] { "OpenPmsDental","OpenPmsDentalBusiness","CodeBase","SparksToothChart","WpfControlsOD",
-			"RdlDesign","ODR","ImagingDeviceManager","CentralManager","DatabaseIntegrityCheck","DocumentationBuilder","MySQLManager",
+			"RdlDesign","ODR","ImagingDeviceManager","DatabaseIntegrityCheck","DocumentationBuilder","MySQLManager",
 			"OpenPmsDentalDbSettings","OpenPmsDentalGraph","OpenPmsDentalHL7","ServiceManager","UpdateFileCopier","xCrudGenerator" };
 		///<summary>A literal value: a named or system colour, Color.FromArgb with numbers, Color.FromName("..."), Color.FromKnownColor(...). Not a
 		///member of something else (x.Color.Red) and not a method call (Color.FromArgb(alpha,color)).</summary>

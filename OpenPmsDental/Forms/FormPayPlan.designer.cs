@@ -104,6 +104,7 @@ namespace OpenPmsDental {
 			this.comboSheetDef = new OpenPmsDental.UI.ComboBox();
 			this.labelSheetDef = new System.Windows.Forms.Label();
 			this.butAdj = new OpenPmsDental.UI.Button();
+			this.butMoveMoney = new OpenPmsDental.UI.Button();
 			this.textAdjustment = new OpenPmsDental.ValidDouble();
 			this.labelSignature = new System.Windows.Forms.Label();
 			this.signatureBoxWrapper = new OpenPmsDental.UI.SignatureBoxWrapper();
@@ -445,7 +446,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(992, 844);
+			this.butSave.Location = new System.Drawing.Point(1096, 844);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 24);
 			this.butSave.TabIndex = 7;
@@ -457,7 +458,7 @@ namespace OpenPmsDental {
 			this.label10.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
 			this.label10.Location = new System.Drawing.Point(427, 688);
 			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(640, 17);
+			this.label10.Size = new System.Drawing.Size(744, 17);
 			this.label10.TabIndex = 0;
 			this.label10.Text = "Note";
 			this.label10.TextAlign = System.Drawing.ContentAlignment.BottomLeft;
@@ -846,6 +847,17 @@ namespace OpenPmsDental {
 			this.labelSheetDef.TabIndex = 202;
 			this.labelSheetDef.Text = "Sheet";
 			this.labelSheetDef.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// butMoveMoney
+			// 
+			this.butMoveMoney.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
+			this.butMoveMoney.Location = new System.Drawing.Point(487, 844);
+			this.butMoveMoney.Name = "butMoveMoney";
+			this.butMoveMoney.Size = new System.Drawing.Size(87, 24);
+			this.butMoveMoney.TabIndex = 200;
+			this.butMoveMoney.Text = "Move It";
+			this.butMoveMoney.Visible = false;
+			this.butMoveMoney.Click += new System.EventHandler(this.butMoveMoney_Click);
 			//
 			// butAdj
 			// 
@@ -899,7 +911,7 @@ namespace OpenPmsDental {
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.gridCharges.Location = new System.Drawing.Point(427, 20);
 			this.gridCharges.Name = "gridCharges";
-			this.gridCharges.Size = new System.Drawing.Size(640, 495);
+			this.gridCharges.Size = new System.Drawing.Size(744, 495);
 			this.gridCharges.TabIndex = 41;
 			this.gridCharges.Title = "Amortization Schedule";
 			this.gridCharges.TranslationName = "PayPlanAmortization";
@@ -916,7 +928,7 @@ namespace OpenPmsDental {
 			this.textNote.Name = "textNote";
 			this.textNote.QuickPasteType = OpenPmsDentalBusiness.EnumQuickPasteType.PayPlan;
 			this.textNote.ScrollBars = System.Windows.Forms.RichTextBoxScrollBars.Vertical;
-			this.textNote.Size = new System.Drawing.Size(640, 81);
+			this.textNote.Size = new System.Drawing.Size(744, 81);
 			this.textNote.SpellCheckIsEnabled = false;
 			this.textNote.TabIndex = 3;
 			this.textNote.TabStop = false;
@@ -924,12 +936,13 @@ namespace OpenPmsDental {
 			// 
 			// FormPayPlan
 			// 
-			this.ClientSize = new System.Drawing.Size(1075, 876);
+			this.ClientSize = new System.Drawing.Size(1179, 876);
 			this.Controls.Add(this.labelSignature);
 			this.Controls.Add(this.signatureBoxWrapper);
 			this.Controls.Add(this.butSave);
 			this.Controls.Add(this.labelTxAmtInfo);
 			this.Controls.Add(this.textAdjustment);
+			this.Controls.Add(this.butMoveMoney);
 			this.Controls.Add(this.butAdj);
 			this.Controls.Add(this.label2);
 			this.Controls.Add(this.comboCategory);
@@ -1069,6 +1082,7 @@ namespace OpenPmsDental {
 		private System.Windows.Forms.Label labelSheetDef;
 		private Label label2;
 		private UI.Button butAdj;
+		private OpenPmsDental.UI.Button butMoveMoney;
 		private ValidDouble textAdjustment;
 		private Label labelInterestDelay1;
 		private ValidDouble textInterestDelay;

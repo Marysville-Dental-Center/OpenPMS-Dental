@@ -33,6 +33,11 @@ namespace OpenPmsDental{
 		private RxPat _rxPatOld;
 		private List <Procedure> _listProceduresInUse;
 		private Provider _userProvider=null;
+		private readonly RxAllergiesL _rxAllergiesL;
+		///<summary>Names, as in the practice's list, of the patient's allergies that a rule of the template has just named, and staff went on.</summary>
+		public List<string> ListAllergiesSaid=new List<string>();
+		///<summary>RxAlert.RxAlertNum of all alerts of the template that were just shown, and staff went on.</summary>
+		public List<long> ListRxAlertNumsSaid=new List<long>();
 
 		///<summary></summary>
 		public FormRxEdit(Patient patient,RxPat rxPat){
@@ -41,6 +46,7 @@ namespace OpenPmsDental{
 			InitializeLayoutManager();
 			_rxPat=rxPat;
 			_patient=patient;
+			_rxAllergiesL=new RxAllergiesL(this,textAllergies,patient.PatNum);
 			_textLimits.Set<RxPat>(textDrug,nameof(RxPat.Drug));
 			_textLimits.Set<RxPat>(textSig,nameof(RxPat.Sig));
 			_textLimits.Set<RxPat>(textDisp,nameof(RxPat.Disp));
@@ -52,6 +58,8 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRxEdit_Load(object sender, System.EventArgs e) {
+			_rxAllergiesL.SetSaid(_rxPat.Drug??"",ListAllergiesSaid,ListRxAlertNumsSaid);
+			_rxAllergiesL.Show();
 			if(!Reads_Open()) {
 				LoadRx();
 			}
@@ -247,6 +255,20 @@ namespace OpenPmsDental{
 			frmAuditOneType.ShowDialog();
 		}
 
+		///<summary>RX-ALLERGIES: asks about the patient's allergies that the drug meets. The RxNorm number belongs to the drug as it was chosen.</summary>
+		private bool IsToPrescribe() {
+			return _rxAllergiesL.IsToPrescribe(textDrug.Text,textDrug.Text!=(_rxPatOld.Drug??"") ? 0 : RxCui!=0 ? RxCui : _rxPat.RxCui);
+		}
+
+		///<summary>RX-ALLERGIES: saves what is about to be printed, and asks, also about an allergy of an old one that was entered since. False: it is not printed.</summary>
+		private bool SaveToPrint() {
+			RxAllergyAsk rxAllergyAsk=_rxAllergiesL.GetAsk(textDrug.Text);
+			if(rxAllergyAsk==null) {
+				return IsToPrescribe() && SaveRx();
+			}
+			return SaveRx() && ClinicalL.TrySave(() => PrescriptionSaves.AskBeforePrint(new List<RxPat> { _rxPat },rxAllergyAsk));
+		}
+
 		///<summary>Attempts to save, returning true if successful.</summary>
 		private bool SaveRx(){
 			if(_textLimits.IsTooLong()) {
@@ -271,6 +293,11 @@ namespace OpenPmsDental{
 			List<long> listInvalidProvNums=Providers.GetInvalidProvsByTermDate(new List<long> { selectedProvNum },DateTime.Now);
 			if(listInvalidProvNums.Count > 0) {
 				MsgBox.Show(this,"The provider selected has a Term Date prior to today. Please select another provider.");
+				return false;
+			}
+			bool isSentNow=comboSendStatus.SelectedIndex!=(int)RxSendStatus.Unsent && comboSendStatus.SelectedIndex!=(int)_rxPatOld.SendStatus;
+			RxAllergyAsk rxAllergyAsk=_rxAllergiesL.GetAsk(textDrug.Text);//else the API asks, with the same rule
+			if(rxAllergyAsk==null && (IsNew || textDrug.Text!=(_rxPatOld.Drug??"") || isSentNow) && !IsToPrescribe()) {//not when only the directions of a stored one change
 				return false;
 			}
 			_rxPat.ProvNum=selectedProvNum;
@@ -308,10 +335,10 @@ namespace OpenPmsDental{
 				bool isSent=true;
 				if(!ClinicalL.TrySave(() => {
 					if(IsNew) {
-						MedOrderNum=PrescriptionSaves.Insert(_rxPat,RxDefNum);
+						MedOrderNum=PrescriptionSaves.Insert(_rxPat,RxDefNum,rxAllergyAsk);
 					}
 					else {
-						isSent=RxPats.Update(_rxPat,_rxPatOld);
+						isSent=PrescriptionSaves.Update(_rxPat,_rxPatOld,rxAllergyAsk);
 					}
 				})) {
 					return false;
@@ -414,7 +441,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the line in the security log, as in the list of prescriptions
-				ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat }));
+				ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat },_rxAllergiesL.GetAsk(_rxPat.Drug)));
 			}
 			else {
 				if(_rxPat.SendStatus!=RxSendStatus.InElectQueue && _rxPat.SendStatus!=RxSendStatus.SentElect && _rxPat.SendStatus!=RxSendStatus.Printed) {
@@ -448,7 +475,7 @@ namespace OpenPmsDental{
 
 		///<summary>Saves and prints the prescription.  Returns true if printing was successful.  It is saved with the status it has: Printed is set when the printer has taken it (butPrint_Click).</summary>
 		private bool PrintRx(bool isInstructions) {
-			if(!SaveRx()){
+			if(!SaveToPrint()) {
 				return false;
 			}
 			//This logic is an exact copy of FormRxManage.butPrintSelect_Click()'s logic when 1 Rx is selected.  
@@ -474,7 +501,7 @@ namespace OpenPmsDental{
 
 		private void butView_Click(object sender,EventArgs e) {
 			//only visible if there is already a sheet.
-			if(!SaveRx()){
+			if(!SaveToPrint()) {//it can be printed again from there
 				return;
 			}
 			if(_rxPatEditData!=null) {

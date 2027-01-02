@@ -94,13 +94,6 @@ namespace MaintenanceTests {
 		}
 
 		[TestMethod]
-		public void CentralManager_AlertListUsesEveryValue() {
-			string source=Source("CentralManager","FormCentralUserEdit.cs");
-			Assert.IsFalse(source.Contains("(AlertType)i"),"Fork-only alert types are 126 and 127, not the next index.");
-			Assert.IsFalse(source.Contains("(AlertType)index"));
-		}
-
-		[TestMethod]
 		public void ManageModule_HasTheMaintenanceButton() {
 			string designer=Source("OpenPmsDental","Main Modules","ControlManage.designer.cs");
 			StringAssert.Contains(designer,"this.groupBox3.Controls.Add(this.butMaintenance);");

@@ -843,7 +843,6 @@ OpenPmsDental/Forms/FormLogOn.designer.cs	label1	8,35	80,23
 OpenPmsDental/Forms/FormLogOn.designer.cs	label2	251,35	64,23	
 OpenPmsDental/Forms/FormLogOn.designer.cs	textPassword	321,35	203,23	
 OpenPmsDental/Forms/FormLogOn.designer.cs	textUser	94,35	141,20	
-OpenPmsDental/Forms/FormLogOn.designer.cs	checkShowCEMTUsers	321,82	119,20	
 OpenPmsDental/Forms/FormLogOn.designer.cs	labelFilterName	8,8	80,23	
 OpenPmsDental/Forms/FormLogOn.designer.cs	textFilterName	94,8	140,23	
 OpenPmsDental/Forms/FormLogOn.designer.cs	labelSwipeBadge	321,62	214,18	
@@ -1027,6 +1026,12 @@ OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butUp	364,168	75,24
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butAdd	364,140	75,24	
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	butMerge	364,224	75,24	
 OpenPmsDental/Forms/FormPatFieldDefEdit.designer.cs	.			447,444
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	butImportAgain	8,388	105,24	
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	labelNote	119,388	573,24	
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	butRefresh	617,8	75,24	
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	gridMain	8,68	684,308	
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	labelList	8,8	603,52	
+OpenPmsDental/Forms/FormDeletedEras.Designer.cs	.			700,420
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	panelWarning	8,8	1204,36	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	labelWarning	8,2	1036,32	
 OpenPmsDental/Forms/FormScheduleCopy.Designer.cs	butSchedule	1052,6	144,24	

@@ -29,6 +29,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		WaitingRoom=128,
 		///<summary>The active allergies and problems of the patients, for the copy of the schedule (ScheduleCopyKeeper). An API without the part refuses it.</summary>
 		MedicalAlerts=256,
+		///<summary>With Appointments only, and only of a server that has the feature (ImageShareCalls.IsServed).</summary>
+		ReadyComparisons=512,
 	}
 
 	///<summary>One question for some days of the schedule. Two are equal when they ask the same.</summary>
@@ -162,6 +164,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	public sealed class AppointmentPeriodData {
 		private readonly IReadOnlyList<WaitingPatient> _listWaiting;
 		private readonly IReadOnlyList<AppointmentPeriodLabCasesItem> _listLabCases;
+		private readonly Dictionary<long,int> _dictReadyComparisons;
 		public AppointmentPeriodQuestion Question { get; }
 		///<summary>Operatories of the view that belong to another clinic than the user's: what is in them is not in the answer, so they are not empty.</summary>
 		public IReadOnlyList<long> OperatoryNumsNotShown { get; }
@@ -204,6 +207,8 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			CheckPart(AppointmentPeriodParts.LabCases,appointmentPeriod.LabCases);
 			CheckPart(AppointmentPeriodParts.ProductionGoal,appointmentPeriod.ProductionGoal);
 			CheckPart(AppointmentPeriodParts.WaitingRoom,appointmentPeriod.WaitingRoom);
+			CheckPart(AppointmentPeriodParts.ReadyComparisons,appointmentPeriod.ReadyComparisons);
+			_dictReadyComparisons=(appointmentPeriod.ReadyComparisons??new List<AppointmentPeriodReadyComparisonsItem>()).ToDictionary(x => x.PatNum,x => x.Count);
 			Question=appointmentPeriodQuestion;
 			OperatoryNumsNotShown=appointmentPeriod.OperatoriesNotShown??new List<long>();
 			ProductionGoal=appointmentPeriod.ProductionGoal;
@@ -232,6 +237,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>For a window that has no answer: every table with its columns and no row.</summary>
 		public static AppointmentPeriodData MakeEmpty(AppointmentPeriodQuestion appointmentPeriodQuestion) {
 			return new AppointmentPeriodData(new AppointmentPeriodQuestion(appointmentPeriodQuestion.DateFrom,appointmentPeriodQuestion.DateTo) { Parts=AppointmentPeriodParts.None },new AppointmentPeriod(),new JsonObject());
+		}
+
+		///<summary>How many before and afters of a patient are ready and not shared yet.</summary>
+		public int GetCountReadyComparisons(long patNum) {
+			return _dictReadyComparisons.TryGetValue(patNum,out int count) ? count : 0;
 		}
 
 		///<summary>The lab cases not back yet. opNums: of these operatories; null for all.</summary>

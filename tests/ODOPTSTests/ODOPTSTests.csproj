@@ -19,14 +19,6 @@
     <Compile Include="..\Shared\BoxlessWindow.cs" Link="Shared\BoxlessWindow.cs" />
     <Compile Include="..\Shared\FakeLegacySendApi.cs" Link="Shared\FakeLegacySendApi.cs" />
     <Compile Include="..\BERATests\Era835Builder.cs" Link="Shared\Era835Builder.cs" />
-    <!-- The Central Manager's push (CentralPushTests): the tool's own code, without its windows. -->
-    <Compile Include="..\..\CentralManager\Db\CentralConnectionHelper.cs" Link="CentralManager\CentralConnectionHelper.cs" />
-    <Compile Include="..\..\CentralManager\Db\CentralGroupPermissions.cs" Link="CentralManager\CentralGroupPermissions.cs" />
-    <Compile Include="..\..\CentralManager\Db\CentralSyncHelper.cs" Link="CentralManager\CentralSyncHelper.cs" />
-    <Compile Include="..\..\CentralManager\Db\CentralUserGroups.cs" Link="CentralManager\CentralUserGroups.cs" />
-    <Compile Include="..\..\CentralManager\Db\CentralUserods.cs" Link="CentralManager\CentralUserods.cs" />
-    <Compile Include="..\..\CentralManager\MessageBox.cs" Link="CentralManager\MessageBox.cs" />
-    <Compile Include="..\..\CentralManager\WindowInfo.cs" Link="CentralManager\WindowInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Which automations happen for a trigger; the OpenPMS API can run the same cases. -->

@@ -137,6 +137,16 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 		}
 
+		///<summary>The saves without an answer whose signature begins so, the oldest first, with the time of their first try: other tries about the same thing. isTooOld: those whose key the API may have forgotten, so that
+		///nobody can find out any more what became of them.</summary>
+		public List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> GetUnsettledOf(string signatureStart,bool isTooOld=false) {
+			lock(_lock) {
+				DateTimeOffset dateTimeOldest=_timeProvider.GetUtcNow()-_timeUnsettled;
+				return _dictUnsettled.Where(x => x.Key.StartsWith(signatureStart,StringComparison.Ordinal) && (x.Value.dateTime<=dateTimeOldest)==isTooOld).OrderBy(x => x.Value.dateTime)
+					.Select(x => (x.Value.apiKeptSave,x.Value.dateTime)).ToList();
+			}
+		}
+
 		///<summary>After a later save of the same record went through (record: "ClaimNum=81"): the API lets none through while an earlier one is unfinished, so the earlier ones are over, and what became of them is
 		///what the record shows. The same content again is meant anew: with the old key it would be answered as the first time, and not be done.</summary>
 		public void SettleRecord(string record) {
@@ -175,7 +185,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					_dictUnsettled.Remove(apiKeptSave.Signature);
 				}
 				else {
-					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,_timeProvider.GetUtcNow(),record);
+					//The API counts from the first try with the key: another try does not make it remember longer.
+					DateTimeOffset dateTimeFirst=_dictUnsettled.Values.Where(x => x.apiKeptSave.IdempotencyKey==apiKeptSave.IdempotencyKey).Select(x => x.dateTime).DefaultIfEmpty(_timeProvider.GetUtcNow()).Min();
+					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,dateTimeFirst,record);
 				}
 			}
 		}

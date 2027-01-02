@@ -2494,6 +2494,21 @@ End of Checklist================================================================
 			_errorProvider.SetError(textReferredFrom,"");
 		}
 
+		///<summary>Same for entire family: names the members who have something of their own, and asks. True when there is none, or it is to be replaced.</summary>
+		private bool IsOwnOfFamilyReplaced() {
+			if(IsNew || Family==null) {
+				return true;
+			}
+			SameForFamily sameForFamily=new SameForFamily { IsAddress=checkAddressSame.Checked,IsAddressOfSuperFamily=checkAddressSameForSuperFam.Checked,IsPhones=checkEmailPhoneSame.Checked,IsNotes=checkNotesSame.Checked,IsArriveEarly=checkArriveEarlySame.Checked,
+				IsBilling=checkBillProvSame.Checked,IsArchivedToo=Security.IsAuthorized(EnumPermType.ArchivedPatientEdit,true) };
+			List<string> listTexts=new List<string>();
+			if(IsAnySameChecked() && !ApiListWindow.TryRead(this,() => listTexts=sameForFamily.ReadTexts(Patient,_patientOld))) {
+				return false;//the user was told why, and replaces nothing unseen
+			}
+			return listTexts.Count==0 || MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"Same for entire family replaces what these members have of their own:")+"\r\n"+string.Join("\r\n",listTexts)+"\r\n\r\n"
+				+Lan.g(this,"Replace it?"));
+		}
+
 		///<summary>Returns true if any of the checkboxes indicating all family members should be updated with the corresponding data are checked.</summary>
 		private bool IsAnySameChecked() {
 			return (checkArriveEarlySame.Checked || checkAddressSame.Checked || checkAddressSameForSuperFam.Checked || checkBillProvSame.Checked || checkNotesSame.Checked
@@ -2952,6 +2967,9 @@ End of Checklist================================================================
 				MsgBox.Show(Lan.g(this,result.Msg)+result.Msg2);
 				return;
 			}
+			if(!IsOwnOfFamilyReplaced()) {
+				return;
+			}
 			#endregion
 			#region Save
 			if(!PatientCalls.IsDirect()) {//MA-ROUTE-PAT: one save
@@ -3092,6 +3110,9 @@ End of Checklist================================================================
 				}
 				Cursor=Cursors.Default;
 				OptOutTextL.Show(patientEditRequest.OptOutText?.State,patientEditRequest.OptOutText?.Reason);//saved, whatever became of the text
+				if(patientEditRequest.TextNotChanged!="") {//PARITY-WEB
+					MessageBox.Show(this,patientEditRequest.TextNotChanged);
+				}
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException) {

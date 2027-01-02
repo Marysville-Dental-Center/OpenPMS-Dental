@@ -28,8 +28,9 @@ namespace BCLAIMTests {
 			ApiRouting.FuncIsRoutedOverride=x => false;
 			_kit=new LegacySendKit();
 			_timeSpanWaitOld=Canadian.TimeSpanWaitForAnswer;
-			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.ITRANS);
+			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.ITRANS2);
 			clearinghouse.Eformat=ElectronicClaimFormat.Canadian;
+			clearinghouse.ISA08=CanadaKit.SOFTWARE_NUMBER;
 			clearinghouse.ClientProgram=Path.Combine(_kit.Folder,"service.exe");
 			Clearinghouses.Insert(clearinghouse);
 			Clearinghouses.RefreshCache();

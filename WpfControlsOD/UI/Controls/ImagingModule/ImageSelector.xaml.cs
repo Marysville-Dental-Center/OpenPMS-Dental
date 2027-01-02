@@ -113,6 +113,13 @@ Only used once in Imaging module.
 			menuItem.Name="GroupIntoMount";
 			ToolTipService.SetShowOnDisabled(menuItem,true);
 			contextMenu.Items.Add(menuItem);
+			//docs/specs/share-images.md: there only while the server has the feature
+			menuItem=new MenuItem("Before and After",menuItem_Click);
+			menuItem.Name="BeforeAfter";
+			contextMenu.Items.Add(menuItem);
+			menuItem=new MenuItem("Share with Patient...",menuItem_Click);
+			menuItem.Name="Share";
+			contextMenu.Items.Add(menuItem);
 			_cursorDrag=new Cursor(new MemoryStream(Properties.Resources.CursorDrag));
 			_toolTip=new ToolTip();
 			_toolTip.SetControlAndAction(this,ToolTipSetString);
@@ -156,6 +163,10 @@ Only used once in Imaging module.
 		///<summary>FB-2b-2: why the selected documents cannot be grouped into a mount, or "" when they can. Set by ControlImages, which knows the
 		///files; null leaves Group into Mount enabled for any single images.</summary>
 		public Func<List<long>,string> FuncGroupRefusal;
+		///<summary>What stands behind an image or a mount, such as "Shared" (docs/specs/share-images.md); "" for nothing. Set before SetData.</summary>
+		public Func<EnumImageNodeType,long,string> FuncGetMark;
+		///<summary>A row above the categories was clicked (SetAbove): its number.</summary>
+		public event EventHandler<long> AboveClicked;
 		///<summary>IMG-VIEW2 (docs/specs/imaging-viewer-enhance-and-mount-drop.md, section 2): true while the module shows a mount that a single
 		///image can be dragged into. Then pressing on a single image that is not selected waits: a click selects it when the button comes up, as
 		///before; a drag leaves the mount showing and reports DocumentDragged. Null: no such drag.</summary>
@@ -178,9 +189,7 @@ Only used once in Imaging module.
 			///<summary>4</summary>
 			File,
 			///<summary>5</summary>
-			Mount,
-			///<summary>6</summary>
-			FolderWeb
+			Mount
 		}
 		#endregion Enums
 
@@ -360,9 +369,6 @@ Only used once in Imaging module.
 			for(int i=0;i<listDefsShown.Count;i++) {
 				NodeObjTag nodeObjTag=new NodeObjTag(listDefsShown[i]);
 				nodeObjTag.IconShow=EnumIconShow.Folder;
-				if(listDefsShown[i].ItemValue.Contains("L")) {
-					nodeObjTag.IconShow=EnumIconShow.FolderWeb;
-				}
 				if(listDefsShown[i].ItemValue.Contains("M")) {
 					nodeObjTag.IsThumbnail=true;
 				}
@@ -683,9 +689,6 @@ Only used once in Imaging module.
 				canvas.Children.Add(pathChevron);
 			}
 			EnumIcons enumIcons=EnumIcons.ImageSelectorFolder;
-			if(nodeObjTag.IconShow==EnumIconShow.FolderWeb){
-				enumIcons=EnumIcons.ImageSelectorFolderWeb;
-			}
 			System.Windows.Controls.Grid gridIcon=new System.Windows.Controls.Grid();
 			gridIcon.Width=16;
 			gridIcon.Height=16;
@@ -759,7 +762,6 @@ Only used once in Imaging module.
 					case EnumIconShow.Mount:
 						enumIcons=EnumIcons.ImageSelectorMount;
 						break;
-					//case EnumIconShow.FolderWeb:
 				}
 				System.Windows.Controls.Grid gridIcon=new System.Windows.Controls.Grid();
 				gridIcon.Width=16;
@@ -775,6 +777,7 @@ Only used once in Imaging module.
 				textBlock.Margin=new Thickness(2,0,0,0);
 				textBlock.VerticalAlignment=VerticalAlignment.Center;
 				grid.Children.Add(textBlock);
+				AddMark(grid,textBlock,GetMark(listNodeObjTags[i]));
 				Rectangle rectangleLineTop=new Rectangle();
 				rectangleLineTop.Height=1;
 				rectangleLineTop.VerticalAlignment=VerticalAlignment.Top;
@@ -793,6 +796,64 @@ Only used once in Imaging module.
 				border.MouseWheel+=Item_MouseWheel;
 				border.Unloaded+=Border_Unloaded;
 				stackPanel.Children.Add(border);
+			}
+		}
+
+		private string GetMark(NodeObjTag nodeObjTag){
+			return FuncGetMark?.Invoke(nodeObjTag.NodeType,nodeObjTag.GetPriKey())??"";
+		}
+
+		///<summary>At the right end of the row; the text before it ends where the mark begins.</summary>
+		private static void AddMark(System.Windows.Controls.Grid grid,TextBlock textBlock,string mark){
+			if(mark==""){
+				return;
+			}
+			TextBlock textBlockMark=new TextBlock();
+			textBlockMark.Name="textBlockMark";
+			textBlockMark.Text=mark;
+			textBlockMark.Foreground=UiLookImaging.BrushSuccess;
+			textBlockMark.HorizontalAlignment=HorizontalAlignment.Right;
+			textBlockMark.VerticalAlignment=VerticalAlignment.Center;
+			textBlockMark.Margin=new Thickness(0,0,4,0);
+			System.Windows.Controls.Grid.SetColumn(textBlockMark,1);
+			textBlockMark.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+			textBlock.Margin=new Thickness(textBlock.Margin.Left,0,textBlockMark.DesiredSize.Width+4,0);
+			grid.Children.Add(textBlockMark);
+		}
+
+		///<summary>Rows above the categories that are no images: a title and, for each, a number, a text and a mark. Nothing to show: no title either. A click raises AboveClicked; they are never selected.</summary>
+		public void SetAbove(string title,List<(long num,string text,string mark)> listRows){
+			stackPanelAbove.Children.Clear();
+			scrollViewerAbove.Visibility=listRows.Count==0 ? Visibility.Collapsed : Visibility.Visible;
+			if(listRows.Count==0){
+				return;
+			}
+			TextBlock textBlockTitle=new TextBlock();
+			textBlockTitle.Text=title;
+			textBlockTitle.FontWeight=FontWeights.SemiBold;
+			textBlockTitle.Margin=new Thickness(4,2,0,2);
+			stackPanelAbove.Children.Add(textBlockTitle);
+			foreach((long num,string text,string mark) in listRows){
+				Border border=new Border();
+				border.Height=20;
+				border.Background=Brushes.Transparent;//the whole row takes the click
+				border.Cursor=Cursors.Hand;
+				border.ToolTip=text;
+				System.Windows.Controls.Grid grid=new System.Windows.Controls.Grid();
+				grid.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(20) });
+				grid.ColumnDefinitions.Add(new ColumnDefinition());
+				TextBlock textBlock=new TextBlock();
+				textBlock.Text=text;
+				textBlock.TextTrimming=TextTrimming.CharacterEllipsis;
+				textBlock.VerticalAlignment=VerticalAlignment.Center;
+				System.Windows.Controls.Grid.SetColumn(textBlock,1);
+				grid.Children.Add(textBlock);
+				AddMark(grid,textBlock,mark);
+				border.Child=grid;
+				border.MouseEnter+=(sender,e) => border.Background=UiLookLists.BrushRowHover;
+				border.MouseLeave+=(sender,e) => border.Background=Brushes.Transparent;
+				border.MouseLeftButtonUp+=(sender,e) => AboveClicked?.Invoke(this,num);
+				stackPanelAbove.Children.Add(border);
 			}
 		}
 
@@ -841,7 +902,8 @@ Only used once in Imaging module.
 				TextBlock textBlock2=new TextBlock();
 				textBlock2.Name="textBlockDesc";
 				System.Windows.Controls.Grid.SetRow(textBlock2,2);
-				textBlock2.Text=listNodeObjTags[i].Description;
+				string mark=GetMark(listNodeObjTags[i]);
+				textBlock2.Text=listNodeObjTags[i].Description+(mark=="" ? "" : " ("+mark+")");
 				textBlock2.VerticalAlignment=VerticalAlignment.Center;
 				textBlock2.HorizontalAlignment=HorizontalAlignment.Center;
 				grid.Children.Add(textBlock2);
@@ -1612,6 +1674,9 @@ Only used once in Imaging module.
 						bool enableTasksMenuItem=_nodeObjTagSelected!=null && _nodeObjTagSelected.MountNum==0;
 						//Mounts cannot be attached to tasks so we need to disable the 'Tasks' menu option since it doesn't do anything when a mount is selected.
 						menuItem.IsEnabled=enableTasksMenuItem;
+					}
+					else if(menuItem.Name=="BeforeAfter" || menuItem.Name=="Share") {
+						menuItem.Visibility=OpenPmsDentalBusiness.Api.ImagesArea.ImageShareCalls.IsServed() ? Visibility.Visible : Visibility.Collapsed;
 					}
 					else if(menuItem.Name=="SplitMount" || menuItem.Name=="GroupIntoMount") {
 						string reason=menuItem.Name=="SplitMount" ? GetSplitRefusal() : GetGroupRefusal();

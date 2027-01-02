@@ -329,7 +329,12 @@ namespace AttributionTests {
 			//READS-L5: the three prompts are RunningProgramCheck's, which is given the name.
 			Assert.AreEqual(3,Regex.Matches(StripComments(ReadRepoFile("OpenPmsDentalBusiness","Misc","ForkRelease","RunningProgramCheck.cs")),
 				@"Lang\(""You will have to restart""\)\+"" ""\+softwareName").Count);
-			Assert.IsTrue(Regex.IsMatch(formOpenDental,@"RunningProgramCheck\.Judge\([^;]*AboutBoxInfo\.GetSoftwareName\(\)\);"));
+			//The main window hands the name to ProgramGate, which judges this program with it; before the preferences are there it is the product's own.
+			StringAssert.Contains(StripComments(ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDentalEvents.cs")),
+				"ProgramGate.ForThisProgram(() => Prefs.DictIsNull() ? AboutBoxInfo.ProductName : AboutBoxInfo.GetSoftwareName(),");
+			string programGate=StripComments(ReadRepoFile("OpenPmsDentalBusiness","Api","ProgramGate.cs"));
+			StringAssert.Contains(programGate,"JudgeThisProgram(x,funcGetSoftwareName())");
+			Assert.IsTrue(Regex.IsMatch(programGate,@"RunningProgramCheck JudgeThisProgram\(SystemProgramStatus systemProgramStatus,string softwareName\) \{\s*return RunningProgramCheck\.Judge\([^;]*,\s*softwareName\);"));
 			string formUpdateInProgress=StripComments(ReadRepoFile("OpenPmsDental","Forms","FormUpdateInProgress.cs"));
 			Assert.IsFalse(formUpdateInProgress.Contains("PrefName.SoftwareName"));
 			StringAssert.Contains(formUpdateInProgress,"AboutBoxInfo.GetSoftwareName()");

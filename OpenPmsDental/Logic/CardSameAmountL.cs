@@ -16,9 +16,9 @@ namespace OpenPmsDental {
 			}
 			catch(Exception ex) {
 				return MessageBox.Show(window,Lan.g("CardSameAmountL","Could not check for an earlier card payment of this amount today:")+" "+ex.Message+"\r\n"+Lan.g("CardSameAmountL","Charge anyway?"),"",
-					MessageBoxButtons.YesNo)==DialogResult.Yes;
+					MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 			}
-			return !hasSamePayment || MessageBox.Show(window,GetText(),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+			return !hasSamePayment || MessageBox.Show(window,GetText(),"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
 		///<summary>The question, which the OpenPMS API asks (same_amount_today) once the ledger is saved through it.</summary>

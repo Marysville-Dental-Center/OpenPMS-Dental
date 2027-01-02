@@ -140,8 +140,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///null for the one stored. Nothing is done for one dropped already.</summary>
 		public static void DropSub(long discountSubNum,bool isNoteKept,string? subNote=null) {
 			try {
-				InsuranceCalls.Post<ApiEmpty>(ApiOperations.DropDiscountPlanSub,new DropDiscountPlanSubRequest { SaveNote=isNoteKept,SubNote=isNoteKept ? subNote : null },
-					nameof(DiscountPlanSub.DiscountSubNum),discountSubNum);
+				InsuranceCalls.Save<ApiEmpty>(new object(),ApiOperations.DropDiscountPlanSub,new DropDiscountPlanSubRequest { SaveNote=isNoteKept,SubNote=isNoteKept ? subNote : null },"discount plan",
+					pathName:nameof(DiscountPlanSub.DiscountSubNum),key:discountSubNum,
+					funcReadETag:() => Rows.ShownRecords.GetETag<DiscountPlanSub>(ApiOperations.DropDiscountPlanSub,"discount plan",discountSubNum));
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				//The operation that added insurance dropped it.
@@ -160,7 +161,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		public static void Merge(long discountPlanNumInto,long discountPlanNumFrom) {
 			InsuranceCalls.SayingWhatIsGone("discount plans",() => InsuranceCalls.Post<JsonObject>(ApiOperations.MergeDiscountPlans,
-				new MergeDiscountPlansRequest { FromDiscountPlanNum=discountPlanNumFrom },nameof(DiscountPlan.DiscountPlanNum),discountPlanNumInto));
+				new MergeDiscountPlansRequest { FromDiscountPlanNum=discountPlanNumFrom,
+					ETags=Rows.ShownRecords.GetETags<DiscountPlan>(ApiOperations.MergeDiscountPlans,"discount plan",new[] { discountPlanNumFrom,discountPlanNumInto }) },nameof(DiscountPlan.DiscountPlanNum),discountPlanNumInto));
 		}
 	}
 

@@ -149,9 +149,13 @@ namespace OpenPmsDental {
 			}
 			ODEvent.Fired+=CommItemSaveEvent_Fired;
 			_isStartingUp=false;
-			//Turn off any UI that could alter this Commlog.
-			//Always hide the button since it's not HQ
 			butCommlogHist.Visible=false;
+			if(IsHistoric) {
+				History_MakeReadOnly();
+			}
+			else if(!isNewOrPersistent) {
+				History_Read();
+			}
 			float scale=(float)VisualTreeHelper.GetDpi(this).DpiScaleX;
 			signatureBoxWrapper.SetScaleAndZoom(scale,GetZoom());
 			IsFilled=true;
@@ -355,20 +359,6 @@ namespace OpenPmsDental {
 			_commlogOld=_commlog.Copy();
 		}
 
-		public void SaveCommlogHist(string customerNumber,CommlogHistSource commlogHistSource) {
-			if(_commlog.IsNew || _commlog.CommlogNum==0) {
-				return;//Don't create a hist entry if the commlog is still new. Commlogs autosave every 10 seconds so this could only happen if the commlog was created very recently.
-			}
-			//Synchronize _commlog with the UI before making a commloghist entry out of it.
-			if(!SyncCommlogWithUI(false)) {
-				return;//The UI is not in a valid state to save to the database. Do not make a commlog hist entry out of it (would also be invalid).
-			}
-			CommlogHist commlogHist=CommlogHists.CreateFromCommlog(_commlog);
-			commlogHist.CustomerNumberRaw=customerNumber;
-			commlogHist.HistSource=commlogHistSource;
-			CommlogHists.Insert(commlogHist);
-		}
-
 		private void timerAutoSave_Tick(object sender,EventArgs e) {
 			if(IsPersistent) {
 				//Just in case the auto save timer got turned on in persistent mode.
@@ -439,11 +429,6 @@ namespace OpenPmsDental {
 
 		private void butClearNote_Click(object sender,EventArgs e) {
 			textNote.Text="";
-		}
-
-		private void butCommlogHist_Click(object sender,EventArgs e) {
-			FrmCommItemHistory frmCommItemHistory=new FrmCommItemHistory(_commlog.CommlogNum);
-			frmCommItemHistory.ShowDialog();
 		}
 
 		private void PatientChangedEvent_Fired(ODEventArgs e) {

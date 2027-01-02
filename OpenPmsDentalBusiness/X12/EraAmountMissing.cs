@@ -134,9 +134,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Why the ERA is not finished, and the ways out: the tool tip of the claim's empty Recd cell, and what a double click on the claim says.</summary>
-		public static string GetText(EraMissing eraMissing) {
+		///<param name="isPaidBeforeKnown">The money can also be missing of a payment that was typed with less than the ERA pays (EraClaimState).</param>
+		public static string GetText(EraMissing eraMissing,bool isPaidBeforeKnown=false) {
 			if(eraMissing.IsNotRead) {
 				return Lans.g("X835","An amount of this payment can't be read and isn't entered yet. Enter it by hand in its procedure's row, on the claim that it is for, also when it is 0. Not entering it? Click Detach Claim.");
+			}
+			if(isPaidBeforeKnown) {
+				return string.Format(Lans.g("X835","{0} of this payment isn't entered yet. Enter it in the claim, or in the one that was split off from it. Not entering it? Click Mark as Finished when everything else of the ERA is entered."),
+					eraMissing.Amount.ToString("C"));
 			}
 			return string.Format(Lans.g("X835","{0} of this payment isn't entered yet, for a procedure on a claim that was split off. Enter it there. Entered on another claim already? "
 				+"Put this ERA's check number on that insurance payment. Not entering it? Click Detach Claim."),eraMissing.Amount.ToString("C"));

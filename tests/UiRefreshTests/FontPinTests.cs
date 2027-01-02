@@ -32,7 +32,6 @@ namespace UiRefreshTests {
 			new[] { @"OpenPmsDentalGraph\Base\Legend.cs","PrintCopy","Font=UiTheme.NewFontPinned()" },
 			new[] { @"CodeBase\Utilities\MsgBoxCopyPaste.cs","Print","UiTheme.NewFontPinned()" },
 			new[] { @"OpenPmsDental\SheetFramework\SheetEditMobileCtrl.cs","SheetEditMobileCtrl","panelPreview.Font=UiTheme.NewFontPinned()" },
-			new[] { @"WpfControlsOD\Frms\FrmChildCareMap.xaml.cs","pd_PrintPage","Font.ForDocument()" },
 			new[] { @"WpfControlsOD\Frms\FrmFriendlyException.xaml.cs","pd_PrintPage","Font.ForDocument()" },
 			new[] { @"WpfControlsOD\Frms\FrmMsgBoxCopyPaste.xaml.cs","pd_PrintPage","Font.ForDocument()" },
 		};

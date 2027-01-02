@@ -289,6 +289,9 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 		}
 
 		///<summary></summary>
+		///<summary>The signature boxes as the window opened (EFormSignatureRules.GetBoxes).</summary>
+		private string _signatureBoxesOld="";
+
 		private void FrmEFormDefEdit_Load(object sender, EventArgs e) {
 			Lang.F(this);
 			ctrlEFormFill.ListEFormFields=EFormFields.FromListDefs(EFormDefCur.ListEFormFieldDefs);
@@ -304,6 +307,7 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 			//contextMenu.Add(new MenuItem("Delete",menuDelete_Click));
 			_isLoaded=true;
 			ctrlEFormFill.ListEFormFieldDefNumsToDelete=new List<long>();
+			_signatureBoxesOld=EFormSignatureRules.GetBoxes(ctrlEFormFill.ListEFormFields);
 		}
 
 		private void FrmEFormDefEdit_PreviewKeyDown(object sender,KeyEventArgs e) {
@@ -778,6 +782,10 @@ Like in that form, edits to the fields do not get saved to the db as they are ed
 				}
 			}
 			//End of validation
+			string warning=EFormSignatureRules.GetWarning(ctrlEFormFill.ListEFormFields,_signatureBoxesOld);
+			if(warning!="") {
+				MsgBox.Show(warning);//a word, and the layout is saved
+			}
 			//All database changes actually happen in the parent form.
 			//Even all the fields that were marked for deletion in ListEFormFieldDefNumsToDelete
 			//We must convert all the EFormFields back into their corresponding EFormFieldDefs, properly attached to the EFormDef

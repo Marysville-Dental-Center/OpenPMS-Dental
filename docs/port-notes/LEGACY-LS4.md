@@ -82,7 +82,7 @@ answer.
 
 ## Canada and RAMQ
 
-Refused until LS-7, where their transaction begins (`Etranss.SetCanadianEtransFields`): claims, predeterminations, reversals, eligibility, outstanding transactions, reconciliations. The program does not start on a
+As built in LS-4; since then [CANADA-LS7](CANADA-LS7.md). Refused until LS-7, where their transaction begins (`Etranss.SetCanadianEtransFields`): claims, predeterminations, reversals, eligibility, outstanding transactions, reconciliations. The program does not start on a
 computer set to Canada for such a practice, and says why.
 
 Since 2026-12-30 both hold whenever the API keeps the claims, with the setting off too: the start (`ClaimsLegacySetting.GetCanadaRefusal`), and an update and an adoption beside the question about HL7 messages, once the build takes every
@@ -90,8 +90,8 @@ practice's claims to the API (`ReleaseCombinations.IsClaimsTheApis`; no effect b
 
 ## The version
 
-With the second row there, the heartbeat says the program's version (`ProgramVersion`), through the API even while the workstations' rows are still the program's: the API takes a computer that says none for one
-that writes claims itself, and closes the area. When the API is away the heartbeat is written as before.
+Every heartbeat says the program's version (`ProgramVersion`; until 2027-01-01 only once the second row was there): the API takes a computer that says none for one
+that writes claims itself, and closes the area.
 
 ## Bugs fixed on the way
 

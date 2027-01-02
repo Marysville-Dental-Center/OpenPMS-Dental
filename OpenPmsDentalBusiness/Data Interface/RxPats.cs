@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -11,14 +12,31 @@ namespace OpenPmsDentalBusiness{
 	public class RxPats {
 		///<summary>Returns a list of RxPats containing the passed in PatNum.</summary>
 		public static List<RxPat> GetAllForPat(long patNum,RxTypes rxTypes=RxTypes.Rx) {
+			Meth.NoCheckMiddleTierRole();
+			return GetAllTypesForPat(patNum).FindAll(x => x.RxType==rxTypes);
+		}
+
+		///<summary>PARITY-WEB: the patient's prescriptions and the records of the looks into the monitoring service (RxType), in one question.</summary>
+		public static List<RxPat> GetAllTypesForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<RxPat>>(MethodBase.GetCurrentMethod(),patNum,rxTypes);
+				return Meth.GetObject<List<RxPat>>(MethodBase.GetCurrentMethod(),patNum);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
-				return ApiRows.List(new RxPatFilter { PatNum=patNum }).FindAll(x => x.RxType==rxTypes);
+				return ApiRows.List(new RxPatFilter { PatNum=patNum });
 			}
-			string command="SELECT * FROM rxpat WHERE PatNum="+POut.Long(patNum)+" AND RxType="+POut.Enum(rxTypes);
-			return Crud.RxPatCrud.SelectMany(command);
+			return Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat WHERE PatNum="+POut.Long(patNum));
+		}
+
+		///<summary>Who looked last into the state's monitoring service, and when. listRxPats: GetAllTypesForPat.</summary>
+		public static string GetLastLookText(List<RxPat> listRxPats) {
+			Meth.NoCheckMiddleTierRole();
+			RxPat rxPat=listRxPats.Where(x => x.RxType!=RxTypes.Rx).OrderByDescending(x => x.RxDate).ThenByDescending(x => x.RxNum).FirstOrDefault();
+			if(rxPat==null) {
+				return Lans.g("FormRxManage","Monitoring service: nobody has looked this patient up yet.");
+			}
+			string text=Lans.g("FormRxManage","Monitoring service: last looked up")+" "+rxPat.RxDate.ToShortDateString();
+			string userName=rxPat.UserNum==0 ? "" : Userods.GetName(rxPat.UserNum);
+			return text+(string.IsNullOrEmpty(userName) ? "" : " "+Lans.g("FormRxManage","by")+" "+userName)+".";
 		}
 
 		///<summary>Used in Ehr.  Excludes controlled substances.</summary>

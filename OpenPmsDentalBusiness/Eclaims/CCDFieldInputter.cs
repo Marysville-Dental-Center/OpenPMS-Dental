@@ -181,7 +181,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				for(int i=0;i<listFields.Count;i++) {
 					int lineNumber=i+1;//Line numbers are 1 based for Canadian claims.
 					dictNoteData.Add(lineNumber,"");
-					dictNoteData[lineNumber]+=listFields[i];
+					dictNoteData[lineNumber]+=listFields[i].valuestr;//bug 54: the field itself became the name of its class
 				}
 			}
 			else { //version 04

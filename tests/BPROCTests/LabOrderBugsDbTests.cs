@@ -92,6 +92,29 @@ namespace BPROCTests {
 			Assert.AreEqual("0",Scalar("SELECT COUNT(*) FROM ehrmeasureevent WHERE PatNum="+patient.PatNum));
 		}
 
+		///<summary>Delete in the window of one result of a stored order: it asked, and the result stayed.</summary>
+		[TestMethod]
+		public void AResult_DeletedInItsWindow_IsGoneFromTheOrder() {
+			EhrLab ehrLab=MakeLab(NewPatient().PatNum,"D1");
+			ehrLab.ListEhrLabResults=new[] { "Glucose","Sodium" }.Select(x => new EhrLabResult { ObservationIdentifierID=x,ObservationIdentifierText=x }).ToList();
+			ehrLab=EhrLabs.SaveToDB(ehrLab);
+			WindowRig.Run(() => {
+				using FormEhrLabOrderEdit2014 formEhrLabOrderEdit2014=new FormEhrLabOrderEdit2014 { EhrLabCur=ehrLab };
+				WindowRig.CallThis(formEhrLabOrderEdit2014,"gridMain_CellDoubleClick",formEhrLabOrderEdit2014,new OpenPmsDental.UI.ODGridClickEventArgs(0,0,MouseButtons.Left));
+			},form => {
+				if(form is FormEhrLabResultEdit2014) {
+					form.BeginInvoke(new Action(() => WindowRig.Call(form,"butDelete_Click")));
+				}
+				else {//the question
+					form.BeginInvoke(new Action(() => ((Button)form.Controls.Find("butYes",true).Concat(form.Controls.Find("butOK",true)).First()).PerformClick()));
+				}
+				return true;
+			});
+			Assert.AreEqual("Sodium",ehrLab.ListEhrLabResults.Single().ObservationIdentifierID);
+			EhrLabs.SaveToDB(ehrLab);
+			Assert.AreEqual("Sodium",GetStored().Single().ListEhrLabResults.Single().ObservationIdentifierID);
+		}
+
 		///<summary>The specimens of the order that saving returns keep the order's number, and have their own as their key; so do the ones saved again from it.</summary>
 		[TestMethod]
 		public void SavedOrder_ItsSpecimens_KeepTheOrdersNumber() {

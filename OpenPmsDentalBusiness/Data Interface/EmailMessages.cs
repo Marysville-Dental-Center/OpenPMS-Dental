@@ -3542,51 +3542,37 @@ namespace OpenPmsDentalBusiness {
 			return emailMessageReply;
 		}
 
-		///<summary>Sets emailReply.ToAddress and emailReply.FromAddress such that emailReply is a reply email to emailReceived.</summary>
+		///<summary>Sets emailReply.ToAddress and emailReply.FromAddress such that emailReply is a reply email to emailReceived. Everybody is named once, and the one who replies not at all.</summary>
 		public static void FillEmailAddressesForReply(EmailMessage emailMessageReply,EmailMessage emailMessageReceived,EmailAddress emailAddressSender,bool isReplyAll) {
 			emailMessageReply.ToAddress=ProcessInlineEncodedText(emailMessageReceived.FromAddress);
-			if(!isReplyAll) {
-				emailMessageReply.FromAddress=ProcessInlineEncodedText(emailMessageReceived.RecipientAddress);
-				return;
-			}
-			List<string> listStringEmails=emailMessageReceived.ToAddress.Split(',').ToList();
-			for(int i=0;i<listStringEmails.Count;i++) {
-				listStringEmails[i]=ProcessInlineEncodedText(listStringEmails[i]).Trim();//Decode any UTF-8 or otherwise
-				if(listStringEmails[i].ToLower().Contains(emailAddressSender.EmailUsername.ToLower())) {
-					continue;
-				}
-				if(!emailAddressSender.SenderAddress.IsNullOrEmpty() && listStringEmails[i].ToLower().Contains(emailAddressSender.SenderAddress.ToLower())) {
-					continue;
-				}
-				//Since we are replying, remove our current email from list
-				emailMessageReply.ToAddress+=","+listStringEmails[i];
+			if(isReplyAll) {
+				AddForReplyAll(new List<string> { emailMessageReply.ToAddress },emailMessageReceived.ToAddress,emailAddressSender).ForEach(x => emailMessageReply.ToAddress+=","+x);
 			}
 			emailMessageReply.FromAddress=ProcessInlineEncodedText(emailMessageReceived.RecipientAddress);
 		}
 
-		//Copies CC addresses from  received email into reply email, and removes the users email address from CC.
+		///<summary>Copies CC addresses from the received email into the reply, without the user's own address and those that are in the reply's To already.</summary>
 		public static void FillCCAddressesForReply(EmailMessage emailMessageReply,EmailMessage emailMessageReceived,EmailAddress emailAddressSender) {
 			if(emailMessageReceived.CcAddress.IsNullOrEmpty()) {
 				return;
 			}
-			emailMessageReply.CcAddress="";
-			//email@od.com,email2@od.com,...
-			//Since we are replying, remove our current email from list. Also decode any UTF-8 or otherwise
-			List<string> temp=emailMessageReceived.CcAddress.Split(',')
-				.Select(x => ProcessInlineEncodedText(x).Trim())
-				.ToList()
-				.FindAll(x=>!x.ToLower().Contains(emailAddressSender.EmailUsername.ToLower())
-					|| (!emailAddressSender.SenderAddress.IsNullOrEmpty() && !x.ToLower().Contains(emailAddressSender.SenderAddress.ToLower())));
-			//Loop through the email addresses, combining them into a comma separated list string.
-			for(int i=0; i<temp.Count;i++){
-				//First address
-				if(i==0) {
-					emailMessageReply.CcAddress+=temp[i];
-					continue;
-				}
-				//All other addresses
-				emailMessageReply.CcAddress+=","+temp[i];
-			}
+			emailMessageReply.CcAddress=string.Join(",",AddForReplyAll((emailMessageReply.ToAddress??"").Split(',').ToList(),emailMessageReceived.CcAddress,emailAddressSender));
+		}
+
+		///<summary>Those of addresses (separated by commas) that a reply to all goes to besides listTaken: each once, decoded, and not the mailbox that replies.</summary>
+		private static List<string> AddForReplyAll(List<string> listTaken,string addresses,EmailAddress emailAddressSender) {
+			HashSet<string> hashSetTaken=new HashSet<string>(listTaken.Select(x => GetAddressAlone(x)),StringComparer.OrdinalIgnoreCase);
+			hashSetTaken.Add(GetAddressAlone(emailAddressSender.EmailUsername));
+			hashSetTaken.Add(GetAddressAlone(emailAddressSender.SenderAddress));
+			return (addresses??"").Split(',').Select(x => ProcessInlineEncodedText(x).Trim()).Where(x => x!="" && hashSetTaken.Add(GetAddressAlone(x))).ToList();
+		}
+
+		///<summary>ann@example.com of "Ann Example &lt;ann@example.com&gt;".</summary>
+		private static string GetAddressAlone(string address) {
+			string text=(address??"").Trim();
+			int start=text.LastIndexOf('<');
+			int end=text.IndexOf('>',start+1);
+			return start>=0 && end>start ? text.Substring(start+1,end-start-1).Trim() : text;
 		}
 
 		///<summary>What the state of the message is called in a list and in its window.</summary>
@@ -3646,6 +3632,13 @@ namespace OpenPmsDentalBusiness {
 				emailMessageForward.Subject="FWD: "+subject;
 			}
 			emailMessageForward=SetForwardOrReplyBody(emailMessageForward,emailMessageReceived,emailAddress);
+			//Also those of a message without a picture. Not the signature of the other message.
+			emailMessageForward.Attachments=emailMessageReceived.Attachments.FindAll(x => !string.Equals(x.DisplayedFileName,"smime.p7s",StringComparison.OrdinalIgnoreCase)).ConvertAll(x => x.Copy());
+			emailMessageForward.Attachments.ForEach(x => {
+				Api.Email.EmailAttachStore.NoteSource(x);
+				x.EmailAttachNum=0;
+				x.EmailMessageNum=0;
+			});
 			emailMessageForward.MsgType=EmailMessageSource.Forward;
 			return emailMessageForward;
 		}

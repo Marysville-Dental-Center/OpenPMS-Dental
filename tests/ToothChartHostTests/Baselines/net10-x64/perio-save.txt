@@ -1,6 +1,6 @@
 Host: perio-save
 Size: 750x1000
 Bitmap: Format24bppRgb
-Colours in the picture: 26683
-Pixels SHA-256: 052ad58ef3f28eb58d76ba112b66c91059dd4fd6691dfdfa99088dd33cefb65b
+Colours in the picture: 22709
+Pixels SHA-256: 5ee2b6eec758663eca67de5e939f739bfd42bc233b304b2f315fb61ee791de56
 Framework: .NET 10.0.15, x64

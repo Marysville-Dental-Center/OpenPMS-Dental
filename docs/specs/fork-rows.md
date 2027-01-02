@@ -55,6 +55,7 @@ Every fork-only `EnumPermType` value (`OpenPmsDentalBusiness/TableTypes/GroupPer
 | 10205 | `PredeterminationDecide` | OpenPMS API | no step: the administrator grants it (Security window) |
 | 10206 | `PatientServicesSetup` | OpenPMS API | step 2026120701 (SQL) to every group with Setup (8); Security window |
 | 10207 | `EmailMessageDelete` | OpenPMS API | step 2026122701 (SQL) to every group, straight into `forkgrouppermission` (written after this design); Security window |
+| 10208 | `ImageShare` | OpenPMS API | no step: the administrator grants it (Security window) |
 
 Besides these, every grant or removal made in the
 Security window (`UserControlSecurityTree`: a ticked box, Set All, Set None; `FormGroupPermEdit`) and by the Central Manager's sync goes

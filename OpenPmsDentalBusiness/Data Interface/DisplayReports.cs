@@ -109,16 +109,6 @@ namespace OpenPmsDentalBusiness{
 			return listDisplayReports[0];
 		}
 
-		///<summary>Gets all DisplayReports that are known to HQ (InternalName set) without using the local cache.</summary>
-		public static List<DisplayReport> GetDisplayReportsNoCache() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<DisplayReport>>(MethodBase.GetCurrentMethod());
-			}
-			string command="SELECT * FROM displayreport WHERE InternalName!=''";
-			return Crud.DisplayReportCrud.SelectMany(command);
-
-		}
-
 		///<summary>Must pass in a list of all current display reports, even hidden ones. listDisplayReportsOld is the list as the window loaded it: a routed save
 		///(MA-ROUTE-1) is refused when someone else changed it since; the program's own compares with this computer's cache.</summary>
 		public static bool Sync(List<DisplayReport> listDisplayReports,List<DisplayReport> listDisplayReportsOld) {

@@ -167,13 +167,9 @@ namespace ODOPTSTests {
 			Assert.AreEqual(countProviders,AccessRig.MaxNum("provider","ProvNum"),"Nothing was saved.");
 		}
 
-		///<summary>The windows that no test opens: the Central Manager's two, and a new instructor's; and the main window takes the window of the tests here.</summary>
+		///<summary>The window that no test opens: a new instructor's; and the main window takes the window of the tests here.</summary>
 		[TestMethod]
 		public void TheOtherWindows_AskTheSameRule() {
-			foreach((string folder,string file) in new[] { ("CentralManager","FormCentralUserPasswordEdit.cs"),("CentralManager","FormCentralUserEdit.cs") }) {
-				StringAssert.Contains(ScratchDb.ReadRepoFile(folder,file),"UserLogOn.GetRefusalOfPassword(",file);
-			}
-			StringAssert.Contains(ScratchDb.ReadRepoFile("CentralManager","FormCentralUserPasswordEdit.cs"),"UserLogOn.CheckPresentPassword(user,textCurrent.Text,isAfterBadge:false)");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("OpenPmsDental","Forms","FormProvEdit.cs"),"UserLogOn.GetRefusalOfPassword(textPassword.Text,textUserName.Text)");
 			StringAssert.Contains(ScratchDb.ReadRepoFile("OpenPmsDental","Main Modules","FormOpenDental.cs"),"SecurityL.AskNewPassword()");
 		}

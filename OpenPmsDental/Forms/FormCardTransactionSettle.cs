@@ -155,7 +155,7 @@ namespace OpenPmsDental {
 		private void butSave_Click(object sender,EventArgs e) {
 			if(radioAnswer2.Checked) {
 				string askAgain=_ledgerQuestion.GetAskAgain();
-				if(askAgain!="" && MessageBox.Show(this,askAgain,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+				if(askAgain!="" && MessageBox.Show(this,askAgain,"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
 					return;
 				}
 				if(!TrySend(() => _ledgerQuestion.SendAnswer2())) {

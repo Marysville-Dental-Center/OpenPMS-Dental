@@ -226,7 +226,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 		}
 
+		///<summary>what: the member, never its value. Each leaves a line in the log: some windows only leave a button or a part out when they get this.</summary>
 		public static ApiException MakeInvalidAnswer(string operationId,string what) {
+			ApiLog.Write(operationId+": the answer cannot be used, for this member: "+what);
 			return ApiException.MakeUnread(operationId,200,"The OpenPMS API's answer to "+operationId+" cannot be used: "+what+" is missing or is not what it should be.");
 		}
 

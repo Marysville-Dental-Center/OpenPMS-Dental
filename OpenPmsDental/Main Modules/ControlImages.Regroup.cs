@@ -24,6 +24,9 @@ namespace OpenPmsDental{
 		///<summary>Wires one image display's right-click items.</summary>
 		private void InitRegroupDisplay(ControlImageDisplay controlImageDisplay){
 			controlImageDisplay.EventSaveAsSingleRequested+=(sender,idx) => SaveAsSingleFromSlot((ControlImageDisplay)sender,idx);
+			controlImageDisplay.EventShareRequested+=(sender,e) => ShareChosen();
+			controlImageDisplay.FuncMayDelete=MayEndSharing;
+			controlImageDisplay.EventBeforeAfterRequested+=(sender,e) => OpenBeforeAfterOfChosen();
 			controlImageDisplay.EventSplitRequested+=(sender,e) => SplitMount(((ControlImageDisplay)sender).GetMountShowing());
 		}
 

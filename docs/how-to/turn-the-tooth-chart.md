@@ -14,7 +14,7 @@ Tilt and turn the teeth on the Chart module's tooth chart, look at them from the
 
 ## The tongue side
 
-Right-click the chart and choose **Tongue Side**; it is also in the menu of **Tooth Chart** on the toolbar, and a button in the Big Tooth Chart when its window is tall enough. The front rows show the teeth from the tongue: L, L5 and the back of a crown are in plain sight. Each tooth stays over its number and the order stays, as in a mirror: the mesial side is still the one toward the middle of the chart, and the distal side the one away from it. **Front Side** over the chart brings the usual side back.
+Right-click the chart and choose **Tongue Side**; it is also in the menu of **Tooth Chart** on the toolbar, and a button in the Big Tooth Chart where its window leaves room beside or above the teeth. The front rows show the teeth from the tongue: L, L5 and the back of a crown are in plain sight. Each tooth stays over its number and the order stays, as in a mirror: the mesial side is still the one toward the middle of the chart, and the distal side the one away from it. **Front Side** over the chart brings the usual side back.
 
 ![The tooth chart from the tongue side, with Front Side and Normal View over it; a fictional patient](../screenshots/howto-tooth-chart-tongue-side.png)
 

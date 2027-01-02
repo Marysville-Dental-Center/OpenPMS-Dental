@@ -430,8 +430,8 @@ namespace OpenPmsApi.Tests {
 			("benefits of the code groups",() => string.Join(";",CodeGroupResets.GetBenefitCounts().OrderBy(x => x.Key).Select(x => x.Key+" "+x.Value))),
 			("fees of one schedule, clinic and provider",() => string.Join("/",new[] { (901L,0L,0L),(901L,801L,0L),(901L,0L,902L),(903L,0L,0L) }.Select(x => Show(Fees.GetListExactAllDates(x.Item1,x.Item2,x.Item3))))),
 			("names of users",() => string.Join(",",Userods.IsUserNameUnique("ANNA",0,false),Userods.IsUserNameUnique("anna",901,false),Userods.IsUserNameUnique("central sample",0,true),Userods.IsUserNameUnique("central sample",0,false),
-				Userods.IsUserNameUnique("anna",0,false,true),Userods.IsUserNameUnique("",0,false),Userods.HasUsersForCEMTNoCache())),
-			("users whose Windows accounts are linked here",() => string.Join(",",WindowsAccountList.GetUserods().Select(x => x.UserNum).OrderBy(x => x))),
+				Userods.IsUserNameUnique("",0,false))),
+			("users with their Windows accounts",() => string.Join(",",WindowsAccountList.GetUserods().Select(x => x.UserNum).OrderBy(x => x))),
 		};
 		#endregion The questions
 

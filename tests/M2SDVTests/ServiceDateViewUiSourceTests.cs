@@ -93,7 +93,6 @@ namespace M2SDVTests {
 			Assert.IsTrue(DisplayFields.HasAvailableFields(DisplayFieldCategory.AccountModuleServiceDateView),"Listed.");
 			Assert.AreEqual(22,(int)DisplayFieldCategory.AccountModuleServiceDateView);
 			Assert.AreEqual("Account Module Service Date View",DisplayFieldCategory.AccountModuleServiceDateView.GetDescription());
-			Assert.IsFalse(CodeBase.EnumTools.GetAttributeOrDefault<PermissionAttribute>(DisplayFieldCategory.AccountModuleServiceDateView).IsCEMT);
 		}
 
 		[TestMethod]

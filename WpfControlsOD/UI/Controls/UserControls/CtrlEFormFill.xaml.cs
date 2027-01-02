@@ -193,6 +193,8 @@ namespace OpenPmsDental {
 		public bool IsSetupMode;
 		///<summary>This is referenced extensively by the parent form. Items are sometimes changed directly, and sometimes converted to EFormFieldDefs, manipulated, and then converted back to EFormFields.</summary>
 		public List<EFormField> ListEFormFields;
+		///<summary>The day of the form that is filled (EForm.DateTimeShown).</summary>
+		public DateTime DateShown;
 		///<summary>This contains all the EFormField.DefNums that were deleted during this session, but only if they were originally part of the eForm. Any field that was created in this session and then deleted does not get included here. Those get truly deleted when user clicks Delete within each field edit window. This list is public because the parent form does all the actual deletions.</summary>
 		public List<long> ListEFormFieldDefNumsToDelete;
 		///<summary>Stores the indices of all the EFormFields that are at the rightmost position of a horizontal stack.</summary>
@@ -392,19 +394,12 @@ namespace OpenPmsDental {
 						wrapPanel=stackPanel.Children[0] as WrapPanel;
 					}
 					UIElementCollection uIElementCollection=wrapPanel.Children;
-					List<string> listPickDb=ListEFormFields[i].PickListDb.Split('|').ToList();
-					List<string> listPickVis=ListEFormFields[i].PickListVis.Split('|').ToList();
 					for(int c=0;c<uIElementCollection.Count;c++){
 						WpfControls.UI.RadioButton radioButton=uIElementCollection[c] as WpfControls.UI.RadioButton;
 						if(!radioButton.Checked){
 							continue;
 						}
-						if(ListEFormFields[i].DbLink==""){//none
-							ListEFormFields[i].ValueString=listPickVis[c];
-						}
-						else{//db link
-							ListEFormFields[i].ValueString=listPickDb[c];
-						}
+						ListEFormFields[i].ValueString=EFormFields.GetRadioStored(ListEFormFields[i],c);
 					}
 				}
 				if(ListEFormFields[i].FieldType==EnumEFormFieldType.TextField){
@@ -2727,7 +2722,6 @@ namespace OpenPmsDental {
 				listPickLang.Add(listTranslations[i]);
 			}
 			List<string> listPickVis=eFormField.PickListVis.Split('|').ToList();
-			List<string> listPickDb=eFormField.PickListDb.Split('|').ToList();
 			for(int i=0;i<listPickVis.Count;i++){
 				//I decided to use the OD radiobutton because I have more control over the layout and behavior
 				WpfControls.UI.RadioButton radioButton=new WpfControls.UI.RadioButton();
@@ -2737,17 +2731,8 @@ namespace OpenPmsDental {
 				radioButton.Margin=new Thickness(0,0,right:_marginRightOfRadioButton,0);
 				radioButton.Text=listPickLang[i];
 				radioButton.FontSize=FontSize*eFormField.FontScale/100;
-				if(!IsSetupMode){
-					if(eFormField.DbLink==""){//none
-						if(listPickVis[i]==eFormField.ValueString){
-							radioButton.Checked=true;
-						}
-					}
-					else{//has a db link
-						if(listPickDb[i]==eFormField.ValueString){
-							radioButton.Checked=true;
-						}
-					}
+				if(!IsSetupMode && EFormFields.IsRadioChosen(eFormField,i)){
+					radioButton.Checked=true;
 				}
 				radioButton.Click+=(sender,e)=>{
 					FillFieldsFromControls(eFormField);
@@ -3200,7 +3185,7 @@ namespace OpenPmsDental {
 
 		///<summary>This method will set a flag to hide controls based on conditional logic. This does not get set when hiding pages, but if all controls on a page are hidden then the page will also be hidden. This only gets called when filling out a form. We don't want to hide controls when they are in setup mode. The logic lives in EFormFields.SetIsHiddenConditFlags so that required-field checks and auto import use the same rules, and it compares English labels and values so translated forms work.</summary>
 		private void SetIsHiddenConditFlags() {
-			EFormFields.SetIsHiddenConditFlags(ListEFormFields);
+			EFormFields.SetIsHiddenConditFlags(ListEFormFields,DateShown);
 		}
 
 		///<summary>Sets the visibility of the None checkbox in the med list. It should only show if list is empty,</summary>

@@ -9,6 +9,11 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental.UI{
 	public class ImageTools{
+		///<summary>An image whose crop is off the center, in one direction or in both, is not turned: it would show another part of the image then. With a crop at the center it may be. The toolbar and both Size windows go by this.</summary>
+		public static bool IsCropOffCenter(Document document) {
+			return document.CropW>0 && (document.CropX!=0 || document.CropY!=0);
+		}
+
 		///<summary>Calculates the crop rectangle, in image coords, for expand to fill a mount item.</summary>
 		public static Rectangle CalcExpandToFill(Size sizeMountItem,Size sizeImage,int degreesRotated){
 			//This assumes only slight rotations from 0,90,etc. To do this properly for rotations such as 30 deg, we would need a more complex algorithm similar to:

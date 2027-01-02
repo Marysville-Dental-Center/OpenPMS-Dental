@@ -477,7 +477,7 @@ namespace UiRefreshTests {
 			List<string> listCallers=new List<string>();
 			string[] arrayExtensions=new[] { ".cs",".sql",".ps1",".resx",".tsv" };
 			string[] arrayFolders=new[] { "OpenPmsDental","OpenPmsDentalBusiness","CodeBase","DataConnectionBase","WpfControlsOD","tools","db","tests",
-				"UnitTests","CentralManager","OpenPmsDentalServer" };
+				"UnitTests","OpenPmsDentalServer" };
 			foreach(string folder in arrayFolders) {
 				string pathFolder=Path.Combine(root,folder);
 				if(!Directory.Exists(pathFolder)) {

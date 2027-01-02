@@ -288,27 +288,37 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>isEhr: the EHR features put Decision Support left of Save, and the line ends there (PARITY-WEB).</summary>
 		[TestMethod]
-		public void Medical_HasTheConsentLine_OnlyWhileVisitsAreRecorded() {
+		[DataRow(false)]
+		[DataRow(true)]
+		public void Medical_HasTheConsentLine_OnlyWhileVisitsAreRecorded(bool isEhr) {
 			Run(() => {
-				Procedure procedureGroup=NewGroupNote();
-				Patient patient=Patients.GetPat(procedureGroup.PatNum);
-				foreach(bool isOn in new[] { false,true }) {
-					using VisitHostRig rig=new VisitHostRig(isOn:isOn);
-					rig.Host.Start();
-					rig.Rig.Fake.AddConsent(patient.PatNum,false,VisitRig.ConsentVersion);
-					using FormMedical formMedical=Load(new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient) { FuncDictationHost=() => rig.Host });
-					Label? labelVisitConsent=GetAll(formMedical).OfType<Label>().SingleOrDefault(x => x.Name=="labelVisitConsent");
-					Control? butVisitConsent=GetAll(formMedical).SingleOrDefault(x => x.Name=="butVisitConsent");
-					if(!isOn) {
-						Assert.IsNull(labelVisitConsent);
-						Assert.IsNull(butVisitConsent);
-						continue;
+				Prefs.UpdateBool(PrefName.ShowFeatureEhr,isEhr);
+				try {
+					Procedure procedureGroup=NewGroupNote();
+					Patient patient=Patients.GetPat(procedureGroup.PatNum);
+					foreach(bool isOn in new[] { false,true }) {
+						using VisitHostRig rig=new VisitHostRig(isOn:isOn);
+						rig.Host.Start();
+						rig.Rig.Fake.AddConsent(patient.PatNum,false,VisitRig.ConsentVersion);
+						using FormMedical formMedical=Load(new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient) { FuncDictationHost=() => rig.Host });
+						Label? labelVisitConsent=GetAll(formMedical).OfType<Label>().SingleOrDefault(x => x.Name=="labelVisitConsent");
+						Control? butVisitConsent=GetAll(formMedical).SingleOrDefault(x => x.Name=="butVisitConsent");
+						Assert.AreEqual(isEhr,GetAll(formMedical).Any(x => x.Name=="butRulesNow"));
+						if(!isOn) {
+							Assert.IsNull(labelVisitConsent);
+							Assert.IsNull(butVisitConsent);
+							continue;
+						}
+						StringAssert.StartsWith(labelVisitConsent!.Text,"Recording visits: declined, ");
+						StringAssert.EndsWith(labelVisitConsent.Text,", asked by Alex");
+						Assert.AreEqual("Record a New Answer",butVisitConsent!.Text);
+						Rectangles(formMedical,labelVisitConsent,butVisitConsent);
 					}
-					StringAssert.StartsWith(labelVisitConsent!.Text,"Recording visits: declined, ");
-					StringAssert.EndsWith(labelVisitConsent.Text,", asked by Alex");
-					Assert.AreEqual("Record a New Answer",butVisitConsent!.Text);
-					Rectangles(formMedical,labelVisitConsent,butVisitConsent);
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.ShowFeatureEhr,false);
 				}
 			});
 		}

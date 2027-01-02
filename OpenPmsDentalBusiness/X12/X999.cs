@@ -8,105 +8,15 @@ namespace OpenPmsDentalBusiness{
 		public X999(string messageText):base(messageText){		
 		}
 		
-		///<summary>In X12 lingo, the batchNumber is known as the functional group.</summary>
-		public int GetBatchNumber(){
-			if(this.FunctGroups[0].Transactions.Count!=1) {
-				return 0;
-			}
-			X12Segment seg=FunctGroups[0].Transactions[0].GetSegmentByID("AK1");
-			if(seg==null) {
-				return 0;
-			}
-			string num=seg.Get(2);
-			try{
-				return PIn.Int(num);
-			}
-			catch{
-				return 0;
-			}
+		///<summary>What the file says of each batch that it is about. In X12 lingo, the batch is known as the functional group.</summary>
+		public List<X12Acknowledgment> GetAcknowledgments() {
+			return X12Acknowledgment.GetAll(this,"999","IK5");
 		}
 
-		///<summary>Do this first to get a list of all trans nums that are contained within this 999.  Then, for each trans num, we can later retrieve the AckCode for that single trans num.</summary>
-		public List<int> GetTransNums(){
-			List<int> retVal=new List<int>();
-			X12Segment seg;
-			int transNum=0;
-			for(int i=0;i<FunctGroups[0].Transactions[0].Segments.Count;i++){
-				seg=FunctGroups[0].Transactions[0].Segments[i];
-				if(seg.SegmentID=="AK2"){
-					transNum=0;
-					try{
-						transNum=PIn.Int(seg.Get(2));
-					}
-					catch{
-						transNum=0;
-					}
-					if(transNum!=0){
-						retVal.Add(transNum);
-					}
-				}
-			}
-			return retVal;
-		}
-
-		///<summary>Use after GetTransNums.  Will return A=Accepted, R=Rejected, or "" if can't determine.</summary>
-		public string GetAckForTrans(int transNum){
-			X12Segment seg;
-			bool foundTransNum=false;
-			int thisTransNum=0;
-			for(int i=0;i<FunctGroups[0].Transactions[0].Segments.Count;i++){
-				seg=FunctGroups[0].Transactions[0].Segments[i];
-				if(foundTransNum){
-					if(seg.SegmentID!="IK5"){
-						continue;
-					}
-					string code=seg.Get(1);
-					string ack="";
-					if(code=="A" || code=="E") {//Accepted or accepted with Errors.
-						ack="A";
-					}
-					else { //M, R, W or X
-						ack="R";
-					}
-					return ack;
-				}
-				if(seg.SegmentID=="AK2"){
-					thisTransNum=0;
-					try {
-						thisTransNum=PIn.Int(seg.Get(2));
-					}
-					catch {
-						thisTransNum=0;
-					}
-					if(thisTransNum==transNum) {
-						foundTransNum=true;
-					}
-				}
-			}
-			return "";
-		}
-
-		///<summary>Will return "" if unable to determine.  But would normally return A=Accepted or R=Rejected or P=Partially accepted if only some of the transactions were accepted.</summary>
-		public string GetBatchAckCode(){
-			if(this.FunctGroups[0].Transactions.Count!=1){
-				return "";
-			}
-			X12Segment seg=FunctGroups[0].Transactions[0].GetSegmentByID("AK9");
-			if(seg==null){
-				return "";
-			}
-			string code=seg.Get(1);
-			string ack="";
-			if(code=="A" || code=="E"){//Accepted or accepted with Errors.
-				ack="A";
-			}
-			else if(code=="P") {//Partially accepted
-				ack="P";
-			}
-			else { //M, R, W, X
-				ack="R";//rejected
-			}
-			return ack;
+		///<summary>Will return "" if unable to determine, also when the file is about several batches.  But would normally return A=Accepted or R=Rejected or P=Partially accepted if only some of the transactions were accepted.</summary>
+		public string GetBatchAckCode() {
+			List<X12Acknowledgment> listAcknowledgments=GetAcknowledgments();
+			return listAcknowledgments.Count==1 ? listAcknowledgments[0].BatchAckCode : "";
 		}
 
 		///<summary></summary>

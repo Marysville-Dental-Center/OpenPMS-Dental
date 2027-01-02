@@ -122,19 +122,35 @@ namespace CodeBase {
 			return point;
 		}
 
+		///<summary>The buttons, and the input's frame where it lies over them, drawn off screen and put on the window in one copy, as the frame is (UiInputFrame.PaintOnWindow): neither is seen without the other.</summary>
+		private void PaintOnWindow() {
+			Rectangle rectangle=_controlButtons.ClientRectangle;
+			if(rectangle.Width<=0 || rectangle.Height<=0) {
+				return;
+			}
+			using(Bitmap bitmap=new Bitmap(rectangle.Width,rectangle.Height,System.Drawing.Imaging.PixelFormat.Format32bppRgb)) {
+				using(Graphics gBitmap=Graphics.FromImage(bitmap)) {
+					PaintButtons(gBitmap,rectangle,_controlButtons,GetMouse(),Control.MouseButtons==MouseButtons.Left);
+					UiInputFrame.PaintFrameOverChild(gBitmap,_controlButtons.Parent,_controlButtons,isPrinted:false);
+				}
+				using(Graphics g=_controlButtons.CreateGraphics()) {
+					UiPixels.Draw(g,bitmap,0,0);
+				}
+			}
+		}
+
 		protected override void WndProc(ref Message m) {
 			base.WndProc(ref m);
 			try {
 				switch(m.Msg) {
 					case WM_PAINT:
-						using(Graphics g=_controlButtons.CreateGraphics()) {
-							PaintButtons(g,_controlButtons.ClientRectangle,_controlButtons,GetMouse(),Control.MouseButtons==MouseButtons.Left);
-						}
+						PaintOnWindow();
 						break;
 					case WM_PRINT:
 					case WM_PRINTCLIENT:
 						using(Graphics g=Graphics.FromHdc(m.WParam)) {
 							PaintButtons(g,_controlButtons.ClientRectangle,_controlButtons,null,false);
+							UiInputFrame.PaintFrameOverChild(g,_controlButtons.Parent,_controlButtons,isPrinted:true);
 						}
 						break;
 				}

@@ -118,36 +118,6 @@ namespace WindowChecksTests {
 		}
 
 		[TestMethod]
-		public void K1_CentralManager() {
-			WinChkFixture.Begin("K");
-			CheckResult checkResult=new CheckResult("K1","CentralManager");
-			string folder=Repo("CentralManager","bin","Debug");
-			string config=ConfigFiles.Write(folder,"CentralManagerConfig.xml");
-			try {
-				using ProgramProcess programProcess=ProgramProcess.Start(Path.Combine(folder,"CentralManager.exe"),"");
-				string text=WaitForMessage(programProcess,90,"OK",checkResult,"K1.png");
-				checkResult.Note("Message: "+text.Replace("\r"," ").Replace("\n"," "));
-				checkResult.Expect(text.Contains("Database version: 99.0.0.0") && text.Contains("Versions must match"),
-					"It connects and stops with the version message (Database version: 99.0.0.0, Versions must match)",text);
-				checkResult.Expect(text.Contains("Program version: 24.3.63.0"),"Program version: 24.3.63.0",text);
-				checkResult.Note("That is the expected stop: every database of the fork holds the 99.0.0.0 sentinel (a finding for the lead)");
-				Thread.Sleep(2000);
-				foreach(IntPtr hwnd in programProcess.GetWindows()) {
-					checkResult.Note("Window after the message: "+Native.GetText(hwnd));
-					Close(programProcess,hwnd,checkResult,"CentralManager");
-				}
-				if(!programProcess.HasExited && !programProcess.Process.WaitForExit(10000)) {
-					programProcess.Kill();
-				}
-			}
-			finally {
-				ConfigFiles.Delete(config);
-			}
-			checkResult.Expect(!File.Exists(config),"The copied CentralManagerConfig.xml is deleted");
-			WinChkFixture.Finish(checkResult);
-		}
-
-		[TestMethod]
 		public void K2_DocumentationBuilder() {
 			WinChkFixture.Begin("K");
 			CheckResult checkResult=new CheckResult("K2","DocumentationBuilder");

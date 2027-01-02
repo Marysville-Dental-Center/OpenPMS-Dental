@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 		public bool IsEditMobile;
 		public bool IsReadOnly;
 		private string _selectedOption;
+		///<summary>What the list is of: one of the types, or the name that it came with (a screening's Race/Ethnicity, for example). "" for a list of the practice's own.</summary>
+		private string _fieldName="";
 
 		public FormSheetFieldComboBox() {
 			InitializeComponent();
@@ -46,6 +48,8 @@ namespace OpenPmsDental {
 			textTabOrder.Text=SheetFieldDefCur.TabOrder.ToString();
 			textReportable.Text=SheetFieldDefCur.ReportableName;
 			textUiLabelMobile.Text=SheetFieldDefCur.UiLabelMobile;
+			_fieldName=SheetFieldDefCur.FieldName??"";
+			ShowType();
 			if(SheetFieldDefCur.FieldValue=="") {
 				return;
 			}
@@ -67,22 +71,30 @@ namespace OpenPmsDental {
 			butAdd_Click(null,null);//If they press enter on the text, add the text to the listbox.
 		}
 
+		private void ShowType() {
+			listComboType.ClearSelected();
+			if(_fieldName!="") {
+				listComboType.SelectedItem=_fieldName;
+			}
+		}
+
 		private void listComboType_SelectionChangeCommitted(object sender,EventArgs e) {
-			listboxComboOptions.Items.Clear();
 			if(listComboType.SelectedItem.ToString().In("Gender Identity","Sexual Orientation")) {
 				if(PrefC.GetBool(PrefName.EasyHidePublicHealth)) {
 					MsgBox.Show(Lan.g(this,$"Public Health is required to use {listComboType.SelectedItem.ToString()}. Turn on Public Health in the Show Features window"));
-					listComboType.ClearSelected();
+					ShowType();
 					return;
 				}
 				else if(!Snomeds.HasCodes()) {
 					MsgBox.Show(Lan.g(this,$"SNOMEDCT codes must be downloaded to use {listComboType.SelectedItem.ToString()}. SNOMEDCT codes can be imported from the Code Systems Importer window"));
-					listComboType.ClearSelected();
+					ShowType();
 					return;
 				}
 			}
-			if(listComboType.SelectedItem.ToString()=="Clear") {
-				//already cleared
+			listboxComboOptions.Items.Clear();
+			_fieldName=listComboType.SelectedItem.ToString();
+			if(_fieldName=="Clear") {
+				_fieldName="";
 			}
 			if(listComboType.SelectedItem.ToString()=="Gender Identity") {//Gender Identity
 				string[] enumVals=Enum.GetNames(typeof(GenderId));
@@ -104,7 +116,7 @@ namespace OpenPmsDental {
 				string[] enumVals=Enum.GetNames(typeof(TreatmentUrgency));
 				listboxComboOptions.Items.AddList(enumVals,x => x.ToString());
 			}
-			listComboType.ClearSelected();
+			ShowType();//the one that is stored, and none after Clear
 		}
 
 		private void butAdd_Click(object sender,EventArgs e) {
@@ -166,10 +178,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
-			SheetFieldDefCur.FieldName="";
-			if(listComboType.SelectedIndex!=-1) {
-				SheetFieldDefCur.FieldName=listComboType.SelectedItem.ToString();
-			}
+			SheetFieldDefCur.FieldName=_fieldName;
 			SheetFieldDefCur.XPos=PIn.Int(textXPos.Text);
 			SheetFieldDefCur.YPos=PIn.Int(textYPos.Text);
 			SheetFieldDefCur.Width=PIn.Int(textWidth.Text);

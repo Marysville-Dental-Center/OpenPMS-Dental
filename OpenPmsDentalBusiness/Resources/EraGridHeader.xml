@@ -398,12 +398,12 @@
       <FieldType>OutputText</FieldType>
       <FieldName>Status</FieldName>
       <FieldValue />
-      <FontSize>9</FontSize>
+      <FontSize>8</FontSize>
       <FontName>Microsoft Sans Serif</FontName>
       <FontIsBold>false</FontIsBold>
       <XPos>159</XPos>
       <YPos>114</YPos>
-      <Width>250</Width>
+      <Width>278</Width>
       <Height>14</Height>
       <GrowthBehavior>None</GrowthBehavior>
       <RadioButtonValue />

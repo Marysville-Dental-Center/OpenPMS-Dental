@@ -457,8 +457,12 @@ namespace OpenPmsApi.Tests {
 				rig.Practice.Change();
 				return new JsonObject();
 			});
-			InSchedule((formSchedule,grid) => {
-				FillWeek(formSchedule,grid,() => Choose(formSchedule,new long[0],new[] { _employeeNumFirst }));//providers would be asked about
+			List<string> listMessages=InSchedule((formSchedule,grid) => {
+				FillWeek(formSchedule,grid,() => {
+					Choose(formSchedule,new long[0],new[] { _employeeNumFirst });
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(formSchedule,"checkPracticeNotes").Checked=false;
+					WindowRig.Get<OpenPmsDental.UI.CheckBox>(formSchedule,"checkClinicNotes").Checked=false;
+				});
 				StringAssert.Contains(GetRows(grid)[0],"\r\nRobin 8:00");
 				grid.SetSelected(new Point(2,0));
 				rig.TakeAsked();
@@ -467,7 +471,59 @@ namespace OpenPmsApi.Tests {
 				Pump(200);
 				Assert.AreEqual("POST "+Uri.UnescapeDataString(ApiOperations.ClearSchedules.PathTemplate),rig.TakeAsked());
 				Assert.AreEqual(new Point(2,0),grid.SelectedCell);
+			},SayYes);
+			StringAssert.Contains(listMessages.Single(),"2 entries on 1 day will be deleted.");//an employee alone: nothing was asked before PARITY-WEB
+		}
+
+		private static bool SayYes(Form form) {
+			System.Windows.Forms.Button? button=form.Controls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text.Replace("&","")=="Yes");
+			button?.BeginInvoke(new Action(button.PerformClick));
+			return button!=null;
+		}
+
+		///<summary>PARITY-WEB: No to the question clears nothing.</summary>
+		[TestMethod]
+		public void ClearWeek_AnsweredWithNo_SendsNothing() {
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InSchedule((formSchedule,grid) => {
+				FillWeek(formSchedule,grid);
+				grid.SetSelected(new Point(2,0));
+				rig.TakeAsked();
+				WindowRig.Call(formSchedule,"butClearWeek_Click");
+				Pump(200);
+				Assert.AreEqual("",rig.TakeAsked());
 			});
+			StringAssert.Contains(listMessages.Single(),"Clear schedules?");
+		}
+
+		///<summary>PARITY-WEB: one question with the numbers, and none of the server's about what it has said. Somebody with nothing in what is copied is named.</summary>
+		[TestMethod]
+		public void Paste_SaysHowManyEntriesComeAndGo_BeforeItIsSent() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.ListSchedules.Add(new Schedule { ScheduleNum=999001,SchedDate=_monday.AddDays(4),SchedType=ScheduleType.Provider,ProvNum=_provNumHygienist,StartTime=TimeSpan.FromHours(8),StopTime=TimeSpan.FromHours(9),
+				Note="",Ops=new List<long>() });
+			rig.Kit!.Api.Serve(ApiOperations.CopySchedules,call => {
+				foreach(string code in new[] { ScheduleSaves.AnswerReplace,ScheduleSaves.AnswerReplaceMissing }) {
+					if(call.Body["Answers"]?[code]==null) {
+						throw ProceduresApiKit.Question(code,"The server's own question");
+					}
+				}
+				return new JsonObject { ["CountHolidays"]=0 };
+			});
+			List<string> listMessages=InSchedule((formSchedule,grid) => {
+				FillWeek(formSchedule,grid,() => Choose(formSchedule,new[] { _provNumDentist,_provNumHygienist },new long[0]));
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formSchedule,"checkReplace").Checked=true;
+				grid.SetSelected(new Point(2,0));//Wednesday in the work week: the dentist's course
+				WindowRig.Call(formSchedule,"butCopyDay_Click");
+				grid.SetSelected(new Point(4,0));
+				rig.TakeAsked();
+				WindowRig.Call(formSchedule,"butPaste_Click");
+				StringAssert.Contains(rig.TakeAsked(),"POST "+Uri.UnescapeDataString(ApiOperations.CopySchedules.PathTemplate));
+			},SayYes);
+			string message=listMessages.Single();
+			StringAssert.Contains(message,"1 entry on 1 day will be added.");
+			StringAssert.Contains(message,"1 entry already there will be deleted first.");
+			StringAssert.Contains(message,"but their entries will be deleted: HygS (1).");
 		}
 
 		///<summary>Both also when today is not in the week: only then did the day stay chosen before. What was copied is still there when the window gets another size.</summary>

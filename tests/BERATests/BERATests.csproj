@@ -23,6 +23,8 @@
     <Compile Include="..\ProjectFileTests\ProjectFile.cs">
       <Link>ProjectFile.cs</Link>
     </Compile>
+    <!-- The cases of an ERA's sum, which the OpenPMS API goes by as well (EraSumTableTests). -->
+    <EmbeddedResource Include="..\Shared\era-sum-table.json" LogicalName="era-sum-table.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

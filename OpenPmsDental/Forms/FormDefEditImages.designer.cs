@@ -40,7 +40,6 @@ namespace OpenPmsDental {
 			this.checkLabCases = new OpenPmsDental.UI.CheckBox();
 			this.checkClaimAttachments = new OpenPmsDental.UI.CheckBox();
 			this.checkPaymentPlans = new OpenPmsDental.UI.CheckBox();
-			this.checkPatientPortal = new OpenPmsDental.UI.CheckBox();
 			this.checkTreatmentPlans = new OpenPmsDental.UI.CheckBox();
 			this.checkPatientForms = new OpenPmsDental.UI.CheckBox();
 			this.checkToothCharts = new OpenPmsDental.UI.CheckBox();
@@ -73,7 +72,7 @@ namespace OpenPmsDental {
 			// butSave
 			// 
 			this.butSave.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-			this.butSave.Location = new System.Drawing.Point(561, 411);
+			this.butSave.Location = new System.Drawing.Point(561, 387);
 			this.butSave.Name = "butSave";
 			this.butSave.Size = new System.Drawing.Size(75, 25);
 			this.butSave.TabIndex = 4;
@@ -90,7 +89,7 @@ namespace OpenPmsDental {
 			// 
 			// checkClaimAttachShow
 			// 
-			this.checkClaimAttachShow.Location = new System.Drawing.Point(228, 379);
+			this.checkClaimAttachShow.Location = new System.Drawing.Point(228, 355);
 			this.checkClaimAttachShow.Name = "checkClaimAttachShow";
 			this.checkClaimAttachShow.Size = new System.Drawing.Size(300, 20);
 			this.checkClaimAttachShow.TabIndex = 5;
@@ -105,7 +104,6 @@ namespace OpenPmsDental {
 			this.groupBox1.Controls.Add(this.checkLabCases);
 			this.groupBox1.Controls.Add(this.checkClaimAttachments);
 			this.groupBox1.Controls.Add(this.checkPaymentPlans);
-			this.groupBox1.Controls.Add(this.checkPatientPortal);
 			this.groupBox1.Controls.Add(this.checkTreatmentPlans);
 			this.groupBox1.Controls.Add(this.checkPatientForms);
 			this.groupBox1.Controls.Add(this.checkToothCharts);
@@ -114,13 +112,13 @@ namespace OpenPmsDental {
 			this.groupBox1.Controls.Add(this.checkChartModule);
 			this.groupBox1.Location = new System.Drawing.Point(228, 8);
 			this.groupBox1.Name = "groupBox1";
-			this.groupBox1.Size = new System.Drawing.Size(408, 363);
+			this.groupBox1.Size = new System.Drawing.Size(408, 339);
 			this.groupBox1.TabIndex = 7;
 			this.groupBox1.Text = "Usage";
 			// 
 			// checkClaimResponses
 			// 
-			this.checkClaimResponses.Location = new System.Drawing.Point(8, 335);
+			this.checkClaimResponses.Location = new System.Drawing.Point(8, 311);
 			this.checkClaimResponses.Name = "checkClaimResponses";
 			this.checkClaimResponses.Size = new System.Drawing.Size(192, 20);
 			this.checkClaimResponses.TabIndex = 17;
@@ -137,7 +135,7 @@ namespace OpenPmsDental {
 			// 
 			// checkTaskAttachments
 			// 
-			this.checkTaskAttachments.Location = new System.Drawing.Point(8, 311);
+			this.checkTaskAttachments.Location = new System.Drawing.Point(8, 287);
 			this.checkTaskAttachments.Name = "checkTaskAttachments";
 			this.checkTaskAttachments.Size = new System.Drawing.Size(198, 20);
 			this.checkTaskAttachments.TabIndex = 16;
@@ -146,7 +144,7 @@ namespace OpenPmsDental {
 			// 
 			// checkAutoSaveForm
 			// 
-			this.checkAutoSaveForm.Location = new System.Drawing.Point(8, 287);
+			this.checkAutoSaveForm.Location = new System.Drawing.Point(8, 263);
 			this.checkAutoSaveForm.Name = "checkAutoSaveForm";
 			this.checkAutoSaveForm.Size = new System.Drawing.Size(225, 20);
 			this.checkAutoSaveForm.TabIndex = 15;
@@ -155,7 +153,7 @@ namespace OpenPmsDental {
 			// 
 			// checkLabCases
 			// 
-			this.checkLabCases.Location = new System.Drawing.Point(8, 263);
+			this.checkLabCases.Location = new System.Drawing.Point(8, 239);
 			this.checkLabCases.Name = "checkLabCases";
 			this.checkLabCases.Size = new System.Drawing.Size(152, 20);
 			this.checkLabCases.TabIndex = 14;
@@ -164,7 +162,7 @@ namespace OpenPmsDental {
 			// 
 			// checkClaimAttachments
 			// 
-			this.checkClaimAttachments.Location = new System.Drawing.Point(8, 239);
+			this.checkClaimAttachments.Location = new System.Drawing.Point(8, 215);
 			this.checkClaimAttachments.Name = "checkClaimAttachments";
 			this.checkClaimAttachments.Size = new System.Drawing.Size(202, 20);
 			this.checkClaimAttachments.TabIndex = 13;
@@ -173,24 +171,16 @@ namespace OpenPmsDental {
 			// 
 			// checkPaymentPlans
 			// 
-			this.checkPaymentPlans.Location = new System.Drawing.Point(8, 215);
+			this.checkPaymentPlans.Location = new System.Drawing.Point(8, 191);
 			this.checkPaymentPlans.Name = "checkPaymentPlans";
 			this.checkPaymentPlans.Size = new System.Drawing.Size(179, 20);
 			this.checkPaymentPlans.TabIndex = 12;
 			this.checkPaymentPlans.Text = "(A) Payment Plans (only one)";
 			this.checkPaymentPlans.CheckedChanged += new System.EventHandler(this.checkPaymentPlans_CheckedChanged);
 			// 
-			// checkPatientPortal
-			// 
-			this.checkPatientPortal.Location = new System.Drawing.Point(8, 95);
-			this.checkPatientPortal.Name = "checkPatientPortal";
-			this.checkPatientPortal.Size = new System.Drawing.Size(159, 20);
-			this.checkPatientPortal.TabIndex = 10;
-			this.checkPatientPortal.Text = "(L) Show in Patient Portal";
-			// 
 			// checkTreatmentPlans
 			// 
-			this.checkTreatmentPlans.Location = new System.Drawing.Point(8, 191);
+			this.checkTreatmentPlans.Location = new System.Drawing.Point(8, 167);
 			this.checkTreatmentPlans.Name = "checkTreatmentPlans";
 			this.checkTreatmentPlans.Size = new System.Drawing.Size(187, 20);
 			this.checkTreatmentPlans.TabIndex = 9;
@@ -207,7 +197,7 @@ namespace OpenPmsDental {
 			// 
 			// checkToothCharts
 			// 
-			this.checkToothCharts.Location = new System.Drawing.Point(8, 167);
+			this.checkToothCharts.Location = new System.Drawing.Point(8, 143);
 			this.checkToothCharts.Name = "checkToothCharts";
 			this.checkToothCharts.Size = new System.Drawing.Size(223, 20);
 			this.checkToothCharts.TabIndex = 7;
@@ -216,7 +206,7 @@ namespace OpenPmsDental {
 			// 
 			// checkStatements
 			// 
-			this.checkStatements.Location = new System.Drawing.Point(8, 143);
+			this.checkStatements.Location = new System.Drawing.Point(8, 119);
 			this.checkStatements.Name = "checkStatements";
 			this.checkStatements.Size = new System.Drawing.Size(159, 20);
 			this.checkStatements.TabIndex = 6;
@@ -225,7 +215,7 @@ namespace OpenPmsDental {
 			// 
 			// checkPatientPictures
 			// 
-			this.checkPatientPictures.Location = new System.Drawing.Point(8, 119);
+			this.checkPatientPictures.Location = new System.Drawing.Point(8, 95);
 			this.checkPatientPictures.Name = "checkPatientPictures";
 			this.checkPatientPictures.Size = new System.Drawing.Size(183, 20);
 			this.checkPatientPictures.TabIndex = 5;
@@ -243,7 +233,7 @@ namespace OpenPmsDental {
 			// FormDefEditImages
 			// 
 			this.AcceptButton = this.butSave;
-			this.ClientSize = new System.Drawing.Size(644, 444);
+			this.ClientSize = new System.Drawing.Size(644, 420);
 			this.Controls.Add(this.groupBox1);
 			this.Controls.Add(this.checkClaimAttachShow);
 			this.Controls.Add(this.checkHidden);
@@ -275,7 +265,6 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.CheckBox checkChartModule;
 		private OpenPmsDental.UI.CheckBox checkPatientForms;
 		private OpenPmsDental.UI.CheckBox checkTreatmentPlans;
-		private OpenPmsDental.UI.CheckBox checkPatientPortal;
 		private OpenPmsDental.UI.CheckBox checkPaymentPlans;
 		private OpenPmsDental.UI.CheckBox checkClaimAttachments;
 		private OpenPmsDental.UI.CheckBox checkLabCases;

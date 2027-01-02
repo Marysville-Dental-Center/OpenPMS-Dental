@@ -387,7 +387,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			DataRow row;
 			for(int i = 0;i < tablePaySplits.Rows.Count;i++) {
 				row=table.NewRow();
-				row["date"] = PIn.Date(tablePaySplits.Rows[i]["Date"].ToString()).ToShortDateString();
+				row["date"] = SheetFiller.GetDate(PIn.Date(tablePaySplits.Rows[i]["Date"].ToString()));
 				row["prov"] = tablePaySplits.Rows[i]["Provider"].ToString();
 				row["patient"] = tablePaySplits.Rows[i]["FName"].ToString();
 				row["type"] = tablePaySplits.Rows[i]["TranType"].ToString();
@@ -501,19 +501,16 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			List<PaySplit> payPlanSplitList=payPlanEditData?.ListPaySplits.ToList()??PaySplits.GetFromBundled(bundledPayments);
 			DataTable bundledClaimProcs=payPlanEditData?.TableInsurancePayments??ClaimProcs.GetBundlesForPayPlan(payPlan.PayPlanNum);
 			int count=0;//used to set Note decription
+			Dictionary<DataRow,Api.Ledger.PayPlanLineShown> dictLines=new Dictionary<DataRow,Api.Ledger.PayPlanLineShown>();
 						//===payplan charges===
 			for(int i = 0;i<payPlanChargeList.Count;i++) {
-				if(payPlanChargeList[i].Note.Trim().ToLower().Contains("recalculated based on")
-					|| payPlanChargeList[i].Note.Trim().ToLower().Contains("expected")) //from clasic pay plan print outs.
-				{
-					count++;
-					continue;//Attempt to show only the real payment plan charge 
-				}
 				if(payPlanChargeList[i].ChargeType==PayPlanChargeType.Credit) {
 					count++;
 					continue;//hide credits from the amortization grid.
 				}
-        retVal.Rows.Add(PayPlanEdit.CreateRowForPayPlanChargeDT(retVal,payPlanChargeList[i],i-count,payPlan.IsDynamic));
+				DataRow dataRowCharge=PayPlanEdit.CreateRowForPayPlanChargeDT(retVal,payPlanChargeList[i],i-count,payPlan.IsDynamic);
+				retVal.Rows.Add(dataRowCharge);
+				dictLines[dataRowCharge]=new Api.Ledger.PayPlanLineShown { Date=payPlanChargeList[i].ChargeDate.Date,ListPayPlanChargeNums=new List<long> { payPlanChargeList[i].PayPlanChargeNum } };
 			}
 			//===payplan payments===
 			if(payPlan.PlanNum==0) {//===normal payplan===
@@ -534,12 +531,15 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			payPlanList=payPlanList.OrderBy(x=>x["ChargeDate"].ToString()=="TBD").ToList();
 			//Fill sorted data rows to sortRetVal DataTable ===============================================================================
 			DataTable sortRetVal=retVal.Clone();
+			List<Api.Ledger.PayPlanLineShown> listLines=new List<Api.Ledger.PayPlanLineShown>();
 			for(int i = 0;i<payPlanList.Count;i++) {
-				if(PIn.Double(payPlanList[i][6].ToString()) > 0) {//payment
+				if(PIn.Double(payPlanList[i][6].ToString())!=0 || payPlanList[i]["Description"].ToString().ToLower().Contains("recalculated based on")) {//payment, or a charge without a number
 					count++;
 				}
         sortRetVal.Rows.Add(PayPlanEdit.CreateRowForPayPlanListDT(sortRetVal,payPlanList[i],i-count,payPlan.IsDynamic));
+				listLines.Add(dictLines.TryGetValue(payPlanList[i],out Api.Ledger.PayPlanLineShown line) ? line : new Api.Ledger.PayPlanLineShown());
 			}
+			AddPaidAndLeft(sortRetVal,payPlanEditData?.Standing,listLines);
 			//Calculate running totals and add to sortRetVal DataTable ===============================================================================
 			double totPrincipal=0;
 			double totInterest=0;
@@ -560,9 +560,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				totDue+=rowDue;
 				totPayment+=rowPayment;
 				totAdjustment+=rowAdjustment;
-				if(rowDue>0) {
-					runningBalance+=rowDue;
-				}
+				runningBalance+=rowDue;//also below 0
 				if(rowAdjustment<0) {
 					runningBalance+=rowAdjustment;
 				}
@@ -583,6 +581,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			totalRow["Payment"]=totPayment.ToStringNetFx("n");
 			totalRow["Adjustment"]=totAdjustment.ToStringNetFx("n");
 			totalRow["paramIsBold"]=true;
+			SumPaidAndLeft(sortRetVal,totalRow);
 			sortRetVal.Rows.Add(totalRow);
 			return sortRetVal;
 		}
@@ -656,9 +655,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				totInterest+=rowInterest;
 				totDue+=rowDue;
 				totPayment+=rowPayment;
-				if(rowDue>0) {
-					runningBalance+=rowDue;
-				}
+				runningBalance+=rowDue;//below 0 on a day that takes back what was charged too much
 				if(rowPayment==0) {
 					rowTemp["Payment"]=0.ToString("n");
 				}
@@ -675,8 +672,41 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			totalRow["Due"]=totDue.ToStringNetFx("n");
 			totalRow["Payment"]=totPayment.ToStringNetFx("n");
 			totalRow["paramIsBold"]=true;
+			AddPaidAndLeft(dataTablePayPlan,Api.Ledger.PayPlanSheetData.Of(sheet)?.PlanData.Standing,dataTablePayPlan.Rows.Cast<DataRow>().Select(x => GetLineOfDynamicPlan(x,listPayPlanCharges)).ToList());
+			SumPaidAndLeft(dataTablePayPlan,totalRow);
 			dataTablePayPlan.Rows.Add(totalRow);
 			return dataTablePayPlan;
+		}
+
+		///<summary>PLAN-RECKON (docs/specs/payment-plans-reckoning.md): what is paid and left of each installment, as the plan's window has it, on the last line of its day. A server that doesn't work it out: no such
+		///columns, and the paper is as it was. listLines: one for each row of the table.</summary>
+		private static void AddPaidAndLeft(DataTable table,Api.Ledger.PayPlanStandingShown payPlanStandingShown,List<Api.Ledger.PayPlanLineShown> listLines) {
+			if(payPlanStandingShown==null) {
+				return;
+			}
+			table.Columns.Add(new DataColumn("Paid",typeof(string)));
+			table.Columns.Add(new DataColumn("Left",typeof(string)));
+			foreach(KeyValuePair<int,(decimal paid,decimal left)> keyValuePair in Api.Ledger.PayPlanStandingWords.GetOfLines(payPlanStandingShown.ListInstallments,listLines)) {
+				table.Rows[keyValuePair.Key]["Paid"]=keyValuePair.Value.paid.ToString("n");
+				table.Rows[keyValuePair.Key]["Left"]=keyValuePair.Value.left.ToString("n");
+			}
+		}
+
+		private static void SumPaidAndLeft(DataTable table,DataRow dataRowTotal) {
+			if(!table.Columns.Contains("Paid")) {
+				return;
+			}
+			foreach(string column in new[] { "Paid","Left" }) {
+				dataRowTotal[column]=table.Rows.Cast<DataRow>().Sum(x => PIn.Decimal(x[column].ToString())).ToString("n");
+			}
+		}
+
+		///<summary>A dynamic plan's line has all charges of its day, those to come too. A payment's line, and planned work without a day, have none.</summary>
+		private static Api.Ledger.PayPlanLineShown GetLineOfDynamicPlan(DataRow dataRow,List<PayPlanCharge> listPayPlanCharges) {
+			if(dataRow["Type"].ToString()==PayPlanEdit.PayPlanEntryType.pay.ToString() || !DateTime.TryParse(dataRow["ChargeDate"].ToString(),out DateTime date)) {
+				return new Api.Ledger.PayPlanLineShown();
+			}
+			return new Api.Ledger.PayPlanLineShown { Date=date.Date,ListPayPlanChargeNums=listPayPlanCharges.Where(x => x.PayPlanChargeNum!=0 && x.ChargeDate.Date==date.Date).Select(x => x.PayPlanChargeNum).ToList() };
 		}
 
 		///<summary>Of a treatment plan's sheet (Sheet.DictTreatPlanTables): one paper is measured several times, drawn, and stored.</summary>
@@ -1103,7 +1133,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			for(int i = 0;i<listProcs.Count;i++) {
 				DataRow dRow=retVal.NewRow();
 				ProcedureCode procCode=ProcedureCodes.GetProcCode(listProcs[i].CodeNum);
-				dRow["Date"]                                     =listProcs[i].ProcDate.ToShortDateString();
+				dRow["Date"]                                     =SheetFiller.GetDate(listProcs[i].ProcDate);
 				dRow["Prov"]                                     =Providers.GetAbbr(listProcs[i].ProvNum);
 				dRow["ProcCode"]               =procCode.ProcCode;
 				dRow["Tth"]                    =Tooth.Display(listProcs[i].ToothNum);
@@ -1121,7 +1151,7 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 			if(gridType=="ReferralLetterProceduresCompleted") {
 				new[] { "Date","Prov","ProcCode","Tth","Surf","Description","Note" }.ToList().ForEach(x => table.Columns.Add(x,typeof(string)));
 				foreach(Api.SheetGridRowsItem row in listRows) {
-					table.Rows.Add((row.ProcDate==null ? DateTime.MinValue : row.ProcDate.Value.ToDateTime(TimeOnly.MinValue)).ToShortDateString(),row.ProvAbbr??"",row.ProcCode,row.ToothNum,row.Surf,row.Descript,row.Note??"");
+					table.Rows.Add(SheetFiller.GetDate(row.ProcDate==null ? DateTime.MinValue : row.ProcDate.Value.ToDateTime(TimeOnly.MinValue)),row.ProvAbbr??"",row.ProcCode,row.ToothNum,row.Surf,row.Descript,row.Note??"");
 				}
 				return table;
 			}

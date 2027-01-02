@@ -21,6 +21,9 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Insurance Verification List") { Operations=new[] { ApiOperations.ListInsVerifyWorklist },Rights=new[] { EnumPermType.InsuranceVerification,EnumPermType.InsPlanVerifyList },Cases=GetCases };
+			yield return new ReadTrial("InsVerifyHists.GetForInsVerify") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<OpenPmsDentalBusiness.InsVerifyHist>().List! },Rights=new[] { EnumPermType.InsuranceVerification,EnumPermType.InsPlanVerifyList },
+				Cases=x => x.User.ClinicIsRestricted ? Array.Empty<ReadCase>() : x.GetNums("SELECT InsVerifyNum FROM insverifyhist GROUP BY InsVerifyNum ORDER BY COUNT(*) DESC,InsVerifyNum LIMIT 5")
+					.Select(y => new ReadCase("InsVerifyNum "+y,() => InsVerifyHists.GetForInsVerify(y)) { Rules=new ReadRules { ColumnsLeftOut=new[] { "SecurityHash" } } }) };//nothing checks it any more, and the API does not send it
 		}
 
 		///<summary>Each list of the window, over the days with the most appointments, and by each of its filters with a value that is there.</summary>

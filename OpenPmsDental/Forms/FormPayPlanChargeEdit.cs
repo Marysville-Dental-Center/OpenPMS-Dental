@@ -28,6 +28,8 @@ namespace OpenPmsDental{
 		private PayPlan _payPlan;
 		///<summary>List of fields that were updated from the edit.</summary>
 		public List<string> ListChangeLog;
+		///<summary>PLAN-RECKON: of an older plan that is open in its window, what of the plan's money lies on the charge. Null: not known, or a dynamic plan, where the server asks.</summary>
+		public decimal? PaidOnCharge;
 
 		///<summary></summary>
 		public FormPayPlanChargeEdit(PayPlanCharge payPlanCharge,PayPlan payPlan,DynamicPaymentPlanModuleData dynamicPaymentPlanModuleData=null){
@@ -38,8 +40,10 @@ namespace OpenPmsDental{
 			_payPlanChargeCurOld=payPlanCharge.Copy();
 			_payPlan=payPlan;
 			Lan.F(this);
-			if(PayPlanChargeCur.Principal < 0) {//only adjustments are allowed to be negative. 
+			if(PayPlanChargeCur.Principal < 0) {//an adjustment, or a charge that a prepayment pays but for a part of its interest
 				textPrincipal.MinVal=-100000000;
+			}
+			if(PayPlanEdit.IsAdjustment(PayPlanChargeCur)) {
 				textPrincipal.MaxVal=0;
 				textInterest.Visible=false;
 				labelInterest.Visible=false;
@@ -206,7 +210,14 @@ namespace OpenPmsDental{
 		private void butDelete_Click(object sender, System.EventArgs e) {
 			//All payment plan types store their debits within the payplancharge table.
 			//It is never okay to delete a payment plan charge that has a payment (paysplit) associated to it.
-			List<PayPlanCharge> listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(new List<PayPlanCharge>{ PayPlanChargeCur },doDelete:false);
+			if(PaidOnCharge>0) {
+				MsgBox.Show(this,OpenPmsDentalBusiness.Api.Ledger.PayPlanStandingWords.TextPaidOlder);
+				return;
+			}
+			//With PayPlanReckoning the charge that a payment names says nothing: the server refuses or asks by the plan's money when the charge is deleted.
+			List<PayPlanCharge> listPayPlanChargesNotDeleted=OpenPmsDentalBusiness.Api.Ledger.PayPlanReckoning.IsServed()
+				? new List<PayPlanCharge> { PayPlanChargeCur }.FindAll(x => x.IsDownPayment || x.ChargeType==PayPlanChargeType.Credit)
+				: PayPlanCharges.DeleteDebitsWithoutPayments(new List<PayPlanCharge>{ PayPlanChargeCur },doDelete:false);
 			if(listPayPlanChargesNotDeleted.Count > 0) {
 				string msgString="Cannot delete";
 				if(listPayPlanChargesNotDeleted.Exists(x=>x.Note.ToLower().Contains("down payment"))){

@@ -57,6 +57,49 @@ namespace ToothChartImageTests {
 			}
 		}
 
+		///<summary>With hyperplasia the probing bar begins on the crown, at the marks' height: they stand beside it, one alone too, and every bar is seen whole.</summary>
+		[TestMethod]
+		public void GraphicalChart_WithHyperplasia_NoMarkHidesTheProbingBar() {
+			foreach(BleedingFlags bleedingFlags in new[] { BleedingFlags.Blood,BleedingFlags.Suppuration,BleedingFlags.Blood|BleedingFlags.Suppuration }) {
+				ToothChartData tcData=CreateExam();
+				foreach(int intTooth in new[] { 3,8,24,30 }) {
+					tcData.ListPerioMeasure.Find(x => x.IntTooth==intTooth).Bvalue=(int)bleedingFlags;
+					tcData.ListPerioMeasure.Add(new PerioMeasure { IntTooth=intTooth,SequenceType=PerioSequenceType.Probing,ToothValue=-1,MBvalue=3,Bvalue=3,DBvalue=3,MLvalue=-1,Lvalue=-1,DLvalue=-1 });
+					tcData.ListPerioMeasure.Add(new PerioMeasure { IntTooth=intTooth,SequenceType=PerioSequenceType.GingMargin,ToothValue=-1,MBvalue=103,Bvalue=103,DBvalue=103,MLvalue=-1,Lvalue=-1,DLvalue=-1 });
+				}
+				ToothScene scene=ToothSceneBuilder.Build(tcData);
+				foreach(int intTooth in new[] { 3,8,24,30 }) {
+					RectangleF rectangleBar=GetBounds(scene,"probing "+intTooth+" B");
+					foreach(ToothSceneItem2D item in scene.Items2D.Where(x => x.Source==ToothSceneBuilder.SourcePerioMarkEdge+"bleeding "+intTooth+" B" || x.Source==ToothSceneBuilder.SourcePerioMarkEdge+"suppuration "+intTooth+" B")) {
+						RectangleF rectangleMark=GetBounds(scene,item.Source);
+						Assert.IsTrue(rectangleMark.Top<rectangleBar.Bottom && rectangleMark.Bottom>rectangleBar.Top,"They are at one height: else this shows nothing.");
+						Assert.IsTrue(rectangleMark.Right<=rectangleBar.Left+1f || rectangleMark.Left>=rectangleBar.Right-1f,item.Source+" "+rectangleMark+" and its bar "+rectangleBar);
+					}
+				}
+			}
+		}
+
+		///<summary>With hyperplasia the marks of two sites share the room between their bars: none hides another.</summary>
+		[TestMethod]
+		public void GraphicalChart_WithHyperplasia_TheMarksOfNeighboringSitesDoNotOverlap() {
+			const int BOTH=(int)(BleedingFlags.Blood|BleedingFlags.Suppuration);
+			ToothChartData tcData=CreateExam();
+			foreach(int intTooth in new[] { 3,30 }) {
+				PerioMeasure perioMeasure=tcData.ListPerioMeasure.Find(x => x.IntTooth==intTooth);
+				perioMeasure.MBvalue=BOTH;
+				perioMeasure.DBvalue=BOTH;
+				tcData.ListPerioMeasure.Add(new PerioMeasure { IntTooth=intTooth,SequenceType=PerioSequenceType.Probing,ToothValue=-1,MBvalue=3,Bvalue=3,DBvalue=3,MLvalue=-1,Lvalue=-1,DLvalue=-1 });
+				tcData.ListPerioMeasure.Add(new PerioMeasure { IntTooth=intTooth,SequenceType=PerioSequenceType.GingMargin,ToothValue=-1,MBvalue=103,Bvalue=103,DBvalue=103,MLvalue=-1,Lvalue=-1,DLvalue=-1 });
+			}
+			ToothScene scene=ToothSceneBuilder.Build(tcData);
+			foreach(int intTooth in new[] { 3,30 }) {
+				List<RectangleF> listMarks=new[] { "MB","B","DB" }.SelectMany(x => new[] { "bleeding "+intTooth+" "+x,"suppuration "+intTooth+" "+x }).Select(x => GetBounds(scene,x)).OrderBy(x => x.Left).ToList();
+				for(int i=1;i<listMarks.Count;i++) {
+					Assert.IsTrue(listMarks[i-1].Right<=listMarks[i].Left+1f,"Tooth "+intTooth+": "+listMarks[i-1]+" "+listMarks[i]);
+				}
+			}
+		}
+
 		[TestMethod]
 		public void GraphicalChart_AMarkIsItsColorWithinADarkerEdge() {
 			ToothScene scene=ToothSceneBuilder.Build(CreateExam());

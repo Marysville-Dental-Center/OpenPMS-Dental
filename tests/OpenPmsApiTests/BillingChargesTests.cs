@@ -321,6 +321,62 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Stop Rigorous",FamilyBalancerRuns.GetButtonText("Rigorous",true));
 		}
 
+		///<summary>Server 1.0.0 deletes every payment without a type as a transfer, also one of 100 with its splits. Such a run is not asked for; without Delete All Transfers nothing is deleted, and it runs.</summary>
+		[TestMethod]
+		public void FamilyBalancer_DeleteAllTransfers_NotByAnApiThatDoesNotLookAtTheAmounts() {
+			using Rig rig=new Rig(actionSetup:x => x.IsTransfersChecked=false);
+			DateTime dateToday=DateTime.Today;
+			foreach(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest in new[] { FamilyBalancerRuns.MakeIncomeTransfer(true,0,dateToday,dateToday,true,null,null),
+				FamilyBalancerRuns.MakeIncomeTransfer(false,4001,dateToday,dateToday,true,null,null),FamilyBalancerRuns.MakeRecreate(0,dateToday,true,null) })
+			{
+				string message=Assert.ThrowsExactly<BillingChargesNotServedException>(() => rig.Client.RunFamilyBalancer(workflowFamilyBalancerRequest,"k1")).Message;
+				StringAssert.Contains(message,"payments that have an amount and no payment type");
+				Assert.ThrowsExactly<BillingChargesNotServedException>(() => rig.Client.PreviewFamilyBalancer(workflowFamilyBalancerRequest));
+			}
+			Assert.AreEqual(0,rig.CountBillingRequests());
+			rig.Client.RunFamilyBalancer(FamilyBalancerRuns.MakeRecreate(0,dateToday,false,null),"k2");
+			Assert.AreEqual(1,rig.CountBillingRequests());
+			//The run that starts by itself asks nobody.
+			SystemCapabilities systemCapabilities=new SystemCapabilities();
+			Assert.AreNotEqual("",FamilyBalancerRuns.GetProblemOfSetting(true,systemCapabilities));
+			Assert.AreNotEqual("",FamilyBalancerRuns.GetProblemOfSetting(true,null));
+			Assert.AreEqual("",FamilyBalancerRuns.GetProblemOfSetting(false,systemCapabilities));
+			new FakeBillingChargesApi().AddToCapabilities(systemCapabilities);
+			Assert.AreEqual("",FamilyBalancerRuns.GetProblemOfSetting(true,systemCapabilities));
+		}
+
+		[TestMethod]
+		public void FamilyBalancer_DeleteAllTransfers_StaffReadFirstHowMany() {
+			using Rig rig=new Rig();
+			WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest=FamilyBalancerRuns.MakeIncomeTransfer(true,4001,DateTime.Today,DateTime.Today,true,null,null);
+			FamilyBalancerPreview familyBalancerPreview=rig.Client.PreviewFamilyBalancer(workflowFamilyBalancerRequest);
+			Assert.AreEqual((214,3),(familyBalancerPreview.CountToDelete,familyBalancerPreview.CountKept));
+			using(JsonDocument jsonDocument=JsonDocument.Parse(rig.Fake.ListBodies.Single())) {
+				Assert.IsTrue(jsonDocument.RootElement.GetProperty("PreviewOnly").GetBoolean());
+				Assert.IsTrue(jsonDocument.RootElement.GetProperty("DeleteTransfers").GetBoolean());
+				Assert.AreEqual(4001,jsonDocument.RootElement.GetProperty("PatNum").GetInt64());
+			}
+			Assert.AreEqual(0,rig.Fake.Runs.Count,"Nothing is run by it.");
+			rig.Client.RunFamilyBalancer(workflowFamilyBalancerRequest,"k1");
+			Assert.IsFalse(rig.Fake.ListBodies.Last().Contains("PreviewOnly",StringComparison.Ordinal));
+			string question=FamilyBalancerRuns.GetDeleteQuestion(familyBalancerPreview);
+			StringAssert.StartsWith(question,"214 income transfers will be deleted, whatever their date.\r\n\r\n3 payments without a payment type stay.");
+			StringAssert.Contains(question,"Please look at them: in Database Maintenance, the check PaymentIncomeTransferIssues lists such payments.");
+			StringAssert.EndsWith(question,"\r\n\r\nContinue?");
+			Assert.AreEqual("1 income transfer will be deleted, whatever its date.\r\n\r\nContinue?",FamilyBalancerRuns.GetDeleteQuestion(new FamilyBalancerPreview(1,0)));
+			StringAssert.StartsWith(FamilyBalancerRuns.GetDeleteQuestion(new FamilyBalancerPreview(0,1)),"There are no income transfers to delete.\r\n\r\n1 payment without a payment type stays.");
+		}
+
+		///<summary>An answer without the numbers, as of a run that was started in place of a look: nothing goes on from it.</summary>
+		[TestMethod]
+		public void FamilyBalancer_AnAnswerWithoutTheNumbers_IsNone() {
+			foreach(string answer in new[] { "{}","{\"TransfersToDelete\":214}","{\"TransfersToDelete\":-1,\"PaymentsKept\":0}","{\"TransfersToDelete\":\"2\",\"PaymentsKept\":0}" }) {
+				using Rig rig=new Rig(actionSetup:x => x.PreviewAnswer=answer);
+				Assert.AreEqual("invalid_answer",Assert.ThrowsExactly<ApiException>(
+					() => rig.Client.PreviewFamilyBalancer(FamilyBalancerRuns.MakeRecreate(0,DateTime.Today,true,null))).Code,answer);
+			}
+		}
+
 		[TestMethod]
 		public void FamilyBalancer_RunsShowsItsOutputAndStops() {
 			using Rig rig=new Rig();

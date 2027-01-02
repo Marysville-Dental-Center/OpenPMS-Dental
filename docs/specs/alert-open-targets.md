@@ -74,6 +74,7 @@ Description stays on one line (a break there becomes a space).
 | FrontDeskDevices | Front Desk Devices, **PINs** tab | the tab | Security Admin, with the API's address, as its menu | Setup > Users and Security > Front Desk Devices |
 | EmailAddress | Edit Email Address | the address `EmailAddressNum` | Setup | Setup > Manage > E-mail, double-click |
 | TimeSynchronization | Time Synchronization (this computer's clock against an internet time server and the database server) | the window | Setup to set the clock (the window checks it) | Setup > Chart > EHR > Time Synchronization |
+| WindowsAccounts | Windows Accounts (after a practice has moved: [users without one](move-an-existing-practice.md#52-what-is-left-to-do-in-the-alerts-window)) | the window | Security Admin | Setup > Users and Security > Security, Windows Accounts |
 
 The line under Open names the window as in the second column. A window opened on a record says so when the record is gone ("The carrier
 has been deleted.") and opens nothing. After a window that can settle the alert closes, the alerts are read again soon, as after Edit

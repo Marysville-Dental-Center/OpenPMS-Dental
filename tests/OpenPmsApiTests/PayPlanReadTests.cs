@@ -187,6 +187,8 @@ namespace OpenPmsApi.Tests {
 			private readonly JsonArray _jsonArrayUnattached;
 			private readonly Dictionary<long,JsonObject> _dictDynamic;
 			public volatile string PartMissing="";
+			///<summary>Of a server with the feature PayPlanReckoning: how the plan stands. Null: one that hasn't it.</summary>
+			public Func<long,PayPlanStanding?>? FuncGetStanding;
 
 			public PayPlanPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
 				_listPayPlans=Crud.PayPlanCrud.SelectMany("SELECT * FROM payplan");
@@ -331,6 +333,9 @@ namespace OpenPmsApi.Tests {
 					foreach((string name,JsonNode? jsonNode) in jsonObjectParts) {
 						jsonObject[name]=jsonNode?.DeepClone();
 					}
+				}
+				if(jsonObject["PayPlan"] is JsonObject jsonObjectStanding && FuncGetStanding?.Invoke((long)jsonObjectStanding["PayPlanNum"]!) is PayPlanStanding payPlanStanding) {
+					jsonObject["Standing"]=ToNode(payPlanStanding);
 				}
 				if(IsNewer) {
 					AddNewer(jsonObject,_listPayPlans.Find(x => x.PayPlanNum==(long?)jsonObject["PayPlan"]?["PayPlanNum"]));
@@ -736,6 +741,100 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(payPlanNum==_payPlanNum,arrayTexts[1].Contains("ccNumberMaskedWithExp: XXXXXXXXXXXX4321 Exp "),arrayTexts[1]);
 			}
 		}
+
+		#region Paid and Left on the sheet
+		///<summary>As a server would say of these plans, which have nothing of its finer rules: one installment for each day, those that a dynamic plan is still to charge too, and the plan's money on the oldest first.</summary>
+		private static PayPlanStanding MakeStanding(long payPlanNum) {
+			B.PayPlan payPlan=B.PayPlans.GetOne(payPlanNum);
+			List<(DateTime date,decimal amount,long num)> listCharges=B.PayPlanCharges.GetForPayPlan(payPlanNum).Where(x => x.ChargeType==B.PayPlanChargeType.Debit)
+				.Select(x => (x.ChargeDate.Date,(decimal)(x.Principal+x.Interest),x.PayPlanChargeNum)).ToList();
+			if(payPlan.IsDynamic) {
+				listCharges.AddRange(MakeProjected(payPlan).Select(x => (x.ChargeDate!.Value.ToDateTime(TimeOnly.MinValue),(x.Principal??0)+(x.Interest??0),0L)));
+			}
+			List<PayPlanInstallment> listInstallments=listCharges.GroupBy(x => x.date).OrderBy(x => x.Key).Select(x => new PayPlanInstallment { Date=DateOnly.FromDateTime(x.Key),IsToCome=x.Key>DateTime.Today || x.All(y => y.num==0),
+				Owed=x.Sum(y => y.amount),Charges=x.Where(y => y.num!=0).Select(y => new PayPlanInstallmentChargesItem { PayPlanChargeNum=y.num }).ToList() }).ToList();
+			decimal money=(decimal)B.PaySplits.GetForPayPlans(new List<long> { payPlanNum }).Sum(x => x.SplitAmt);
+			foreach(PayPlanInstallment payPlanInstallment in listInstallments) {
+				payPlanInstallment.Paid=Math.Min(money,payPlanInstallment.Owed);
+				payPlanInstallment.Left=payPlanInstallment.Owed-payPlanInstallment.Paid;
+				money-=payPlanInstallment.Paid;
+			}
+			return new PayPlanStanding { PayPlanNum=payPlanNum,DateAsOf=DateOnly.FromDateTime(DateTime.Today),Installments=listInstallments };
+		}
+
+		private static B.Sheet MakeSheet(Rig rig,long payPlanNum) {
+			if(payPlanNum==_payPlanNumDynamic) {
+				rig.ShowDynamic(payPlanNum);
+			}
+			else {
+				rig.Show(payPlanNum);
+			}
+			return (B.Sheet)rig.WindowShown!.GetType().GetMethod("PayPlanToSheet",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(rig.WindowShown,new object[] { B.PayPlans.GetOne(payPlanNum) })!;
+		}
+
+		///<summary>PLAN-RECKON: the built-in sheet has the columns Paid and Left, with a figure on the last line of each installment's day and their sums. A sheet of the practice's own has them only when they were chosen.
+		///From a server 1.0.0 they are left out, the other columns are as wide as ever, and the sheet is drawn.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void TheSheetOfAPlan_HasPaidAndLeft_OnlyFromAServerThatWorksThemOut() {
+			string folder=Environment.GetEnvironmentVariable("OPMS_PLAN_LISTS_GALLERY")??"";
+			foreach(long payPlanNum in new[] { _payPlanNum,_payPlanNumDynamic }) {
+				foreach(bool isServed in new[] { false,true }) {
+					WindowRig.Run(() => {
+						using Rig rig=new Rig(isApi:true);
+						PayPlanStanding payPlanStanding=MakeStanding(payPlanNum);
+						rig.Practice!.FuncGetStanding=x => isServed ? payPlanStanding : null;
+						B.Sheet sheet=MakeSheet(rig,payPlanNum);
+						B.SheetField sheetField=sheet.SheetFields.Single(x => x.FieldName=="PayPlanMain");
+						using DataTable table=B.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(sheet,null,"PayPlanMain",null,null);
+						List<B.DisplayField> listColumns=B.SheetUtil.GetGridColumnsAvailable("PayPlanMain",sheetField.FieldValue,table);
+						List<B.DisplayField> listColumnsOwn=B.SheetUtil.GetGridColumnsAvailable("PayPlanMain","",table);
+						Assert.AreEqual(isServed,table.Columns.Contains("Paid"));
+						Assert.AreEqual(isServed ? "Paid Left" : "Adjustment balance",string.Join(" ",listColumns.Skip(listColumns.Count-2).Select(x => x.InternalName)));
+						Assert.AreEqual(720,listColumnsOwn.Sum(x => x.ColumnWidth),"A sheet of the practice's own, not chosen.");
+						Assert.AreEqual(isServed ? 729 : 720,listColumns.Sum(x => x.ColumnWidth));
+						if(isServed) {
+							List<DataRow> listRows=table.Rows.Cast<DataRow>().ToList();
+							Assert.HasCount(payPlanStanding.Installments.Count,listRows.SkipLast(1).Where(x => x["Left"].ToString()!="").ToList());
+							Assert.AreEqual(payPlanStanding.Installments.Sum(x => x.Paid).ToString("n")+" "+payPlanStanding.Installments.Sum(x => x.Left).ToString("n"),listRows.Last()["Paid"]+" "+listRows.Last()["Left"]);
+							DataRow dataRowFirst=listRows.First(x => x["Left"].ToString()!="");
+							Assert.AreEqual(payPlanStanding.Installments[0].Paid.ToString("n")+" "+payPlanStanding.Installments[0].Left.ToString("n"),dataRowFirst["Paid"]+" "+dataRowFirst["Left"]);
+						}
+						B.SheetUtil.CalculateHeights(sheet);
+						string file=Path.Combine(folder=="" ? _folderTemp : folder,"printed-"+(payPlanNum==_payPlanNumDynamic ? "dynamic" : "older")+"-"+(isServed ? "after" : "before")+".pdf");
+						Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+						((B.PayPlan)B.SheetParameter.GetParamByName(sheet.Parameters,"payplan").ParamValue).Signature="";//the made-up one is none; the window gives its key at the print
+						//By its name: what it returns is of a library that this project doesn't know.
+						typeof(SheetPrinting).GetMethod("CreatePdf")!.Invoke(null,new object?[] { sheet,file,null,null,null,null,null,true });
+						Assert.IsTrue(new FileInfo(file).Length>1000,file);
+					});
+				}
+			}
+		}
+
+		///<summary>Edit Sheet Grid: the columns are off in a grid that is new or was there before, and are kept in the field that a grid has empty otherwise. Other grids haven't the choice.</summary>
+		[TestMethod]
+		public void EditSheetGrid_TheColumnsPaidAndLeft_AreChosenThere() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				foreach(string gridType in new[] { "PayPlanMain","StatementMain" }) {
+					B.SheetFieldDef sheetFieldDef=B.SheetFieldDef.NewGrid(gridType,80,455,720,30,fontSize:9,fontName:"Tahoma");
+					using FormSheetFieldGrid formSheetFieldGrid=new FormSheetFieldGrid { SheetDefCur=new B.SheetDef(B.SheetTypeEnum.PaymentPlan),SheetFieldDefCur=sheetFieldDef,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,Location=new System.Drawing.Point(-6000,0) };
+					formSheetFieldGrid.Show();
+					OpenPmsDental.UI.CheckBox checkPaidLeft=WindowRig.Get<OpenPmsDental.UI.CheckBox>(formSheetFieldGrid,"checkPaidLeft");
+					Assert.AreEqual(gridType=="PayPlanMain",checkPaidLeft.Visible);
+					Assert.IsFalse(checkPaidLeft.Checked);
+					if(gridType=="PayPlanMain") {
+						checkPaidLeft.Checked=true;
+						WindowRig.Call(formSheetFieldGrid,"checkPaidLeft_Click");
+					}
+					WindowRig.Call(formSheetFieldGrid,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formSheetFieldGrid.DialogResult);
+					Assert.AreEqual(gridType=="PayPlanMain" ? "PaidLeft 729" : " "+sheetFieldDef.Width,sheetFieldDef.FieldValue+" "+sheetFieldDef.Width);
+				}
+			});
+		}
+		#endregion Paid and Left on the sheet
 
 		[TestMethod]
 		public void TheInsurance_IsNamedAsBefore() {

@@ -1,7 +1,6 @@
 // API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the clearinghouse's part of the event stream. A window's read again runs one at
-// a time with one more queued and is not shown after the window closed; the report retrieval is started by one event, never overlaps, and catches
-// up on every connect; the claim report timer skips the OpenPMS API clearinghouse only while the stream does its retrieval; Claims to Send and
-// Clearinghouse Payers read again quietly (null when the API failed). Fictional numbers only.
+// a time with one more queued and is not shown after the window closed; Claims to Send and Clearinghouse Payers read again quietly (null when the
+// API failed). Fictional numbers only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -104,71 +103,6 @@ namespace OpenPmsApi.Tests {
 			lock(listLog) {
 				Assert.IsTrue(listLog.Any(x => x.Contains("could not read again: InvalidOperationException")));
 				Assert.IsFalse(listLog.Any(x => x.Contains("Synthetic")));
-			}
-		}
-
-		[TestMethod]
-		public void Timer_SkipsTheApiClearinghouseOnlyWhileTheStreamRetrieves() {
-			Assert.IsTrue(OpenPmsApiClearinghouseEvents.IsSkippedByTimer(EclaimsCommBridge.OpenPmsApi,true,false));
-			Assert.IsTrue(OpenPmsApiClearinghouseEvents.IsSkippedByTimer(EclaimsCommBridge.OpenPmsApi,false,true),"a retrieval of the stream's runs");
-			Assert.IsFalse(OpenPmsApiClearinghouseEvents.IsSkippedByTimer(EclaimsCommBridge.OpenPmsApi,false,false),"the timer is the fallback");
-			Assert.IsFalse(OpenPmsApiClearinghouseEvents.IsSkippedByTimer(EclaimsCommBridge.ClaimConnect,true,true),"every other clearinghouse runs");
-		}
-
-		[TestMethod]
-		public void GetApiClearinghouse_TheDefaultFirst() {
-			List<Clearinghouse> listClearinghouses=new List<Clearinghouse> {
-				new Clearinghouse { ClearinghouseNum=3,CommBridge=EclaimsCommBridge.ClaimConnect },
-				new Clearinghouse { ClearinghouseNum=9,CommBridge=EclaimsCommBridge.OpenPmsApi },
-				new Clearinghouse { ClearinghouseNum=5,CommBridge=EclaimsCommBridge.OpenPmsApi },
-			};
-			Assert.AreEqual(9,OpenPmsApiClearinghouseEvents.GetApiClearinghouse(listClearinghouses,9)!.ClearinghouseNum);
-			Assert.AreEqual(5,OpenPmsApiClearinghouseEvents.GetApiClearinghouse(listClearinghouses,3)!.ClearinghouseNum);
-			Assert.IsNull(OpenPmsApiClearinghouseEvents.GetApiClearinghouse(listClearinghouses.Take(1).ToList(),3));
-		}
-
-		[TestMethod]
-		public void Retrieval_StartedByAnEventNeverOverlapsAndCatchesUpOnConnect() {
-			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
-			fakeApiServer.Events=new FakeEventsApi();
-			List<string> listLog=new List<string>();
-			using ApiTransport apiTransport=ApiTestKit.CreateTransport(fakeApiServer.Address,listLog);
-			ApiSession apiSession=ApiSession.Open(apiTransport,TimeProvider.System,7,ApiAuthMethod.Password,"EXAMPLE-WS1",null);
-			int countRetrievals=0;
-			int countInside=0;
-			int countOverlaps=0;
-			using SemaphoreSlim semaphoreSlimRelease=new SemaphoreSlim(0);
-			using ApiEventRefresh<long,string> apiEventRefresh=OpenPmsApiClearinghouseEvents.MakeRetrieval(() => {
-				if(Interlocked.Increment(ref countInside)>1) {
-					Interlocked.Increment(ref countOverlaps);
-				}
-				Interlocked.Increment(ref countRetrievals);
-				semaphoreSlimRelease.Wait(_timeSpanWait);
-				Interlocked.Decrement(ref countInside);
-				return "1 of 2 reports from the OpenPMS API could not be picked up";
-			},line => { lock(listLog) { listLog.Add(line); } });
-			using ApiEventStream apiEventStream=new ApiEventStream(apiSession.OpenEventStreamAsync,TimeProvider.System,
-				line => { lock(listLog) { listLog.Add(line); } },
-				new ApiEventStreamOptions { ListBackoff=new[] { TimeSpan.FromMilliseconds(20) },IdleCheck=TimeSpan.FromMilliseconds(20) });
-			using ApiEventSubscription apiEventSubscription=OpenPmsApiClearinghouseEvents.SubscribeRetrieval(apiEventStream,apiEventRefresh);
-			apiEventStream.Start(() => true);
-			Assert.IsTrue(fakeApiServer.Events.WaitForConnection(1,_timeSpanWait));
-			Assert.AreEqual(OpenPmsApiClearinghouseEvents.TypeReportAvailable,fakeApiServer.Events.GetConnections()[0].Types);
-			WaitUntil(() => Volatile.Read(ref countRetrievals)==1,"the catch-up on connect");
-			for(long eventNum=1;eventNum<=5;eventNum++) {
-				fakeApiServer.Events.Send(eventNum,OpenPmsApiClearinghouseEvents.TypeReportAvailable,"/clearinghouse/reports/"+eventNum,eventNum);
-			}
-			WaitUntil(() => apiEventStream.EventNumLast==5,"the events");
-			Thread.Sleep(300);//the five deliveries reach the retrieval while the first one runs
-			semaphoreSlimRelease.Release(10);
-			WaitUntil(() => !apiEventRefresh.IsBusy,"the retrievals done");
-			Assert.AreEqual(2,Volatile.Read(ref countRetrievals),"the catch-up, then one more for the five events");
-			Assert.AreEqual(0,countOverlaps);
-			fakeApiServer.Events.Send(6,OpenPmsApiClearinghouseEvents.TypeReportAvailable,"/clearinghouse/reports/6",6);
-			WaitUntil(() => Volatile.Read(ref countRetrievals)==3,"one event, one retrieval");
-			WaitUntil(() => !apiEventRefresh.IsBusy,"the last retrieval done");
-			lock(listLog) {
-				Assert.IsTrue(listLog.Any(x => x.StartsWith("API-EVENTS: the report retrieval: 1 of 2",StringComparison.Ordinal)));
 			}
 		}
 

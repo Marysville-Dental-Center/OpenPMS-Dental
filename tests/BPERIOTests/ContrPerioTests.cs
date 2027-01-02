@@ -7,9 +7,11 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Speech.Readers;
 using WpfControls.UI;
 
 namespace BPERIOTests {
@@ -296,6 +298,69 @@ namespace BPERIOTests {
 			g.Clear(Color.White);
 			contrPerio.DrawChart(g);
 			return bitmap;
+		}
+
+		///<summary>The owner's choice of 2027-01-01 ("Soft blue-gray"): on the screen the bands of the short rows and the skipped teeth are UiTheme's
+		///ChartBand; the number rows stay white. The printed chart and the picture that is saved keep their gray.</summary>
+		[TestMethod]
+		public void Bands_AreBlueGrayOnTheScreen_GrayOnPaperAndInSavedPictures() {
+			long perioExamNum=InsertExam(DateTime.Today);
+			InsertMeasure(perioExamNum,PerioSequenceType.Probing,30,b:2);
+			OpenPmsDentalBusiness.Crud.PerioMeasureCrud.Insert(new PerioMeasure { PerioExamNum=perioExamNum,SequenceType=PerioSequenceType.SkipTooth,IntTooth=5,
+				ToothValue=1,MBvalue=-1,Bvalue=-1,DBvalue=-1,MLvalue=-1,Lvalue=-1,DLvalue=-1 });
+			ContrPerio contrPerio=LoadChart();
+			CollectionAssert.Contains(contrPerio.GetSkippedTeeth(),5);
+			int rowBand=contrPerio.GetTableRowForSection(0,PerioSequenceType.Mobility);
+			int rowNumbers=contrPerio.GetTableRowForSection(0,PerioSequenceType.Probing);
+			Color colorBand=UiTheme.GetColorLight(EnumUiColor.ChartBand);
+			Color colorPaper=Color.FromArgb(225,225,225);
+			foreach((string name,Action<Graphics> actionDraw,Color colorExpected) in new (string,Action<Graphics>,Color)[] {
+				("the screen",g => Paint(contrPerio,g),colorBand),
+				("the printout",contrPerio.DrawChart,colorPaper),
+				("the saved picture",contrPerio.DrawAsShown,colorPaper) })
+			{
+				using Bitmap bitmap=new Bitmap(contrPerio.Width,contrPerio.Height);
+				using(Graphics g=Graphics.FromImage(bitmap)) {
+					actionDraw(g);
+				}
+				Assert.AreEqual(colorExpected.ToArgb(),GetPixelInCell(contrPerio,bitmap,Col(3,PerioSurf.B),rowBand).ToArgb(),name+": a band");
+				Assert.AreEqual(colorExpected.ToArgb(),GetPixelInCell(contrPerio,bitmap,Col(5,PerioSurf.B),rowNumbers).ToArgb(),name+": a skipped tooth");
+				Assert.AreEqual(Color.White.ToArgb(),GetPixelInCell(contrPerio,bitmap,Col(3,PerioSurf.B),rowNumbers).ToArgb(),name+": a number row");
+			}
+		}
+
+		///<summary>The fill of the last readings of voice charting is nearly the color of the bands, so in a band they have a line around them.</summary>
+		[TestMethod]
+		public void VoiceReadings_StandOutInTheBands() {
+			InsertExam(DateTime.Today);
+			ContrPerio contrPerio=LoadChart(sizeControl:new Size(1289,947));
+			contrPerio.FitToSize=true;
+			contrPerio.SetVoiceMarks(new[] { new PerioSite(3,PerioSurf.B,PerioSequenceType.GingMargin) },new PerioSite[0]);
+			using Bitmap bitmap=new Bitmap(contrPerio.Width,contrPerio.Height);
+			using(Graphics g=Graphics.FromImage(bitmap)) {
+				Paint(contrPerio,g);
+			}
+			int row=contrPerio.GetTableRowForSection(0,PerioSequenceType.GingMargin);
+			MethodInfo methodGetBounds=typeof(ContrPerio).GetMethod("GetBounds",BindingFlags.NonPublic|BindingFlags.Instance);
+			bool HasLine(int intTooth) {
+				RectangleF rectangleF=(RectangleF)methodGetBounds.Invoke(contrPerio,new object[] { Col(intTooth,PerioSurf.B),row });
+				Color color=bitmap.GetPixel((int)(rectangleF.X+rectangleF.Width/2),(int)Math.Round(rectangleF.Y));
+				return color.B-color.R>40;//the accent, smoothed or not; the lines of the grid are gray
+			}
+			Assert.IsTrue(HasLine(3),"The reading just taken has its line.");
+			Assert.IsFalse(HasLine(4),"Its neighbor has none.");
+		}
+
+		private static void Paint(ContrPerio contrPerio,Graphics g) {
+			using PaintEventArgs e=new PaintEventArgs(g,contrPerio.ClientRectangle);
+			typeof(ContrPerio).GetMethod("OnPaint",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(contrPerio,new object[] { e });
+		}
+
+		///<summary>A pixel of an empty cell, off its middle and its lines.</summary>
+		private static Color GetPixelInCell(ContrPerio contrPerio,Bitmap bitmap,int col,int row) {
+			MethodInfo methodGetBounds=typeof(ContrPerio).GetMethod("GetBounds",BindingFlags.NonPublic|BindingFlags.Instance);
+			RectangleF rectangleF=(RectangleF)methodGetBounds.Invoke(contrPerio,new object[] { col,row });
+			return bitmap.GetPixel((int)(rectangleF.X+rectangleF.Width/2),(int)(rectangleF.Y+rectangleF.Height/2));
 		}
 
 		///<summary>PERIO-MARKS: full screen, the probing rows grow more than the others, so what stands beside the chart (the F and L letters) asks the chart where its rows are.</summary>

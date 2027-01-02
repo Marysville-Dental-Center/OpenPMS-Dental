@@ -228,7 +228,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		public object? GetValue(TableBase row) {
 			object? value=FieldInfo.GetValue(row);
-			if(value==null && Nullable.GetUnderlyingType(FieldInfo.FieldType)!=null) {//what the API says of a row and a row of the database says by its columns (Userod.IsFromCentralManager)
+			if(value==null && Nullable.GetUnderlyingType(FieldInfo.FieldType)!=null) {//what the API says of a row and a row of the database says by its columns (a user's number in a Central Manager)
 				return row.GetType().GetProperty(Column.Name)?.GetValue(row);
 			}
 			return value;

@@ -29,6 +29,8 @@ namespace BPROCTests {
 		public void TestInitialize() {
 			ProcDb.Begin();
 			_patNum=PatientT.CreatePatient(suffix:"Stops",lName:"Sample",fName:"Jane").PatNum;
+			GetAllergyDefNum("Other");//the practice's lists have it; no import makes one
+			GetDiseaseDefNum("Other");
 		}
 
 		#region Tools
@@ -81,6 +83,37 @@ namespace BPROCTests {
 			return new EForm { PatNum=_patNum,Description="Synthetic",DateTimeShown=DateTime.Now.AddMinutes(1),ListEFormFields=arrayFields.ToList() };
 		}
 
+		///<summary>An earlier form of the patient, with these words: then they are no note of the staff (PatientsOwnWords).</summary>
+		private void SayOnAForm(params string[] arrayProblems) {
+			EForm eForm=NewEForm(Typed("problemsOther",string.Join(", ",arrayProblems)));
+			eForm.Status=EnumEFormStatus.Filled;
+			eForm.EFormNum=EForms.Insert(eForm);
+			eForm.ListEFormFields[0].EFormNum=eForm.EFormNum;
+			eForm.ListEFormFields[0].PatNum=_patNum;
+			EFormFields.Insert(eForm.ListEFormFields[0]);
+		}
+
+		///<summary>The staff's own note at a problem under "Other" was filled into the patient's next form. Now it is not; and what the patient was not shown, they did not take off.</summary>
+		[TestMethod]
+		public void EForm_AStaffNoteUnderOther_IsNotShownToThePatient_AndIsNotSaidToBeRemoved() {
+			SayOnAForm("Vertigo");
+			Disease diseasePatient=NewProblem("Other","Vertigo");
+			Disease diseaseStaff=NewProblem("Other","Internal remark");
+			EForm eForm=NewEForm(Typed("problemsOther",""));
+			EFormFiller.FillFields(eForm);
+			Assert.AreEqual("Vertigo",eForm.ListEFormFields[0].ValueString);
+			eForm.ListEFormFields[0].ValueString="";
+			Import(eForm,action:(form,grid) => {
+				Assert.AreEqual("Other - Vertigo | (removed) | (tick to mark inactive) | ",GetRow(grid,"Other - Vertigo"));
+				Assert.AreEqual("Other - Internal remark | (not on the form) | (tick to mark inactive) | ",GetRow(grid,"Other - Internal remark"));
+			},isImported:false);
+			eForm.ListEFormFields[0].AutoImport=true;
+			EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
+			StringAssert.Contains(string.Join("|",listNotImported),"(the patient removed them from the form): Vertigo");
+			Assert.IsFalse(string.Join("|",listNotImported).Contains("Internal"),string.Join("|",listNotImported));
+			Assert.IsTrue(IsActive(diseasePatient) && IsActive(diseaseStaff));
+		}
+
 		private EForm NewMedForm(EFormMedListLayout? eFormMedListLayout,params (string name,string strength)[] arrayMeds) {
 			return NewEForm(new EFormField { FieldType=EnumEFormFieldType.MedicationList,DbLink="",ValueLabel=JsonConvert.SerializeObject(eFormMedListLayout??new EFormMedListLayout()),
 				ValueString=JsonConvert.SerializeObject(arrayMeds.Select(x => new EFormMed { MedName=x.name,StrengthFreq=x.strength }).ToList()) });
@@ -98,7 +131,7 @@ namespace BPROCTests {
 				Parameters=new List<SheetParameter> { new SheetParameter(true,"PatNum") { ParamValue=_patNum } } };
 		}
 
-		///<summary>Opens the import window, lets the test look at it or click in it, and imports. Returns what the window would have sent to the API: "Stop 5", "Add Latex", in its order.</summary>
+		///<summary>Opens the import window, lets the test look at it or click in it, and imports; whether a None is meant, or the form is wrong, is answered Yes. Returns what the window would have sent to the API: "Stop 5", "Add Latex", in its order.</summary>
 		private static List<string> Import(EForm? eForm,Sheet? sheet=null,Action<FormSheetImport,GridOD>? action=null,bool isImported=true) {
 			List<string> listRequest=new List<string>();
 			WindowRig.Run(() => {
@@ -113,7 +146,7 @@ namespace BPROCTests {
 				if(isImported) {
 					WindowRig.Call(formSheetImport,"butImport_Click");
 				}
-			});
+			},form => TryAnswer(form,"Make these inactive:",isYes:true,out bool _) || TryAnswer(form,"Is the form wrong?",isYes:true,out bool _));
 			DiseaseDefs.RefreshCache();
 			return listRequest;
 		}
@@ -121,7 +154,7 @@ namespace BPROCTests {
 		///<summary>The row the window shows for one of the patient's: "current | entered | import | ticked".</summary>
 		private static string GetRow(GridOD gridOD,string current,int index=0) {
 			GridRow gridRow=gridOD.ListGridRows.Where(x => x.Cells[1].Text==current).ElementAt(index);
-			return string.Join(" | ",gridRow.Cells.Skip(1).Select(x => x.Text));
+			return string.Join(" | ",gridRow.Cells.Skip(1).Take(4).Select(x => x.Text));
 		}
 
 		private static void Click(FormSheetImport formSheetImport,GridOD gridOD,Func<GridRow,bool> funcIsRow) {
@@ -148,12 +181,234 @@ namespace BPROCTests {
 
 		private List<string> ImportByItself(params EFormField[] arrayFields) {
 			List<string> listNotImported=new List<string>();
+			EForm eForm=NewEForm(arrayFields);
+			object request=typeof(EFormImport).GetMethod("MakeHealthRequest",MEMBER)!.Invoke(null,new object?[] { eForm,arrayFields.ToList(),_patNum,listNotImported,null,null })!;
 			foreach(string method in new[] { "ImportAllergies","ImportProblems" }) {
-				typeof(EFormImport).GetMethod(method,MEMBER)!.Invoke(null,new object[] { arrayFields.ToList(),arrayFields.ToList(),_patNum,listNotImported });
+				typeof(EFormImport).GetMethod(method,MEMBER)!.Invoke(null,new object[] { request,_patNum });
 			}
 			return listNotImported;
 		}
 		#endregion Tools
+
+		#region Names that the practice's list lacks
+		///<summary>A box, a typed name and a sheet's Yes: they go in as Other in the patient's words, and into the practice's list only where staff tick that.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ANameThatTheListLacks_GoesInAsOther_UnlessItIsTickedForTheList(bool isEForm) {
+			GetAllergyDefNum("Other");
+			GetDiseaseDefNum("Other");
+			string allergy=Unique("Kiwi");
+			string allergyForList=Unique("Mango");
+			string problem=Unique("Gout");
+			EForm eForm=NewEForm(Field("allergy:"+allergy,"X"),Field("allergy:"+allergyForList,"X"),Field("problem:"+problem,"X"));
+			Sheet sheet=NewSheet(Box("allergy:"+allergy,"Y"),Box("allergy:"+allergyForList,"Y"),Box("problem:"+problem,"Y"));
+			Import(isEForm ? eForm : null,isEForm ? null : sheet,(form,grid) => {
+				Assert.AreEqual("Add to List",grid.Columns[5].Heading);
+				GridRow GetRowOf(string name) => grid.ListGridRows.Single(x => x.Cells[isEForm ? 2 : 0].Text==name);
+				Assert.AreEqual(isEForm ? "(add as Other)" : "Y (as Other)",GetRowOf(allergy).Cells[3].Text);
+				Assert.IsTrue(new[] { allergy,allergyForList,problem }.All(x => GetRowOf(x).Cells[5].Text==""),"It starts empty.");
+				WindowRig.CallWith(form,"gridMain_CellClick",new ODGridClickEventArgs(5,grid.ListGridRows.IndexOf(GetRowOf(allergyForList)),MouseButtons.Left));
+				Assert.AreEqual((isEForm ? "(add)" : "Y","X"),(GetRowOf(allergyForList).Cells[3].Text,GetRowOf(allergyForList).Cells[5].Text));
+			});
+			Assert.AreEqual((true,false,true),(AllergyDefs.GetForName(allergy)==null,AllergyDefs.GetForName(allergyForList)==null,DiseaseDefs.GetForName(problem)==null));
+			CollectionAssert.AreEquivalent(new[] { "Other "+allergy,allergyForList+" " },Allergies.GetAll(_patNum,false).Select(x => AllergyDefs.GetDescription(x.AllergyDefNum)+" "+x.Reaction).ToList());
+			Assert.AreEqual("Other "+problem,Diseases.Refresh(_patNum,showActiveOnly:true).Select(x => DiseaseDefs.GetName(x.DiseaseDefNum)+" "+x.PatNote).Single());
+			Import(isEForm ? eForm : null,isEForm ? null : sheet);
+			Assert.AreEqual((2,1),(Allergies.GetAll(_patNum,false).Count,Diseases.Refresh(_patNum,showActiveOnly:true).Count),"The same form again adds nothing twice.");
+		}
+
+		///<summary>Where the practice doesn't want unlisted names as Other, none is ticked, and Import asks about those that are left out. A tick in either column takes one over.</summary>
+		[TestMethod]
+		[DataRow("box")]
+		[DataRow("typed")]
+		[DataRow("sheet")]
+		public void WhereOtherIsNotWanted_NothingIsTicked_AndImportAsks(string form) {
+			string allergy=Unique("Kiwi");
+			string problem=Unique("Gout");
+			EForm? eForm=form=="box" ? NewEForm(Field("allergy:"+allergy,"X"),Field("problem:"+problem,"X")) : form=="typed" ? NewEForm(Typed("allergiesOther",allergy),Typed("problemsOther",problem)) : null;
+			Sheet? sheet=form=="sheet" ? NewSheet(Box("allergy:"+allergy,"Y"),Box("problem:"+problem,"Y")) : null;
+			EFormImport.SetAllergiesAsOther(false);
+			try {
+				List<string> listRequest=Import(eForm,sheet,(formSheetImport,grid) => {
+					int IndexOf(string name) => grid.ListGridRows.ToList().FindIndex(x => x.Cells[form=="sheet" ? 0 : 2].Text==name);
+					string GetLeftOut() => string.Join(",",(List<string>)typeof(FormSheetImport).GetMethod("GetNamesLeftOut",MEMBER)!.Invoke(formSheetImport,null)!);
+					Assert.AreEqual(("","X"),(grid.ListGridRows[IndexOf(allergy)].Cells[4].Text,grid.ListGridRows[IndexOf(problem)].Cells[4].Text),"The setting is for allergies and for problems.");
+					Assert.AreEqual(allergy,GetLeftOut());
+					WindowRig.CallWith(formSheetImport,"gridMain_CellClick",new ODGridClickEventArgs(4,IndexOf(allergy),MouseButtons.Left));
+					Assert.AreEqual("",GetLeftOut());
+					WindowRig.CallWith(formSheetImport,"gridMain_CellClick",new ODGridClickEventArgs(4,IndexOf(allergy),MouseButtons.Left));
+					Assert.AreEqual(allergy,GetLeftOut());
+					WindowRig.CallWith(formSheetImport,"gridMain_CellClick",new ODGridClickEventArgs(5,IndexOf(allergy),MouseButtons.Left));
+					Assert.AreEqual(("X",""),(grid.ListGridRows[IndexOf(allergy)].Cells[4].Text,GetLeftOut()));
+				},isImported:false);
+				CollectionAssert.AreEquivalent(new[] { "Add "+allergy,"Add "+problem },listRequest);
+			}
+			finally {
+				EFormImport.SetAllergiesAsOther(true);
+			}
+		}
+
+		[TestMethod]
+		public void WithoutOtherInTheList_ImportSaysSo_AndTheTickIsTheWay() {
+			DataCore.NonQ("UPDATE allergydef SET Description='Not Other' WHERE Description='Other'");
+			try {
+				string allergy=Unique("Kiwi");
+				WindowRig.Run(() => {
+					using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=NewEForm(Field("allergy:"+allergy,"X")) };
+					Assert.AreNotEqual(IntPtr.Zero,formSheetImport.Handle);
+					WindowRig.Call(formSheetImport,"FormSheetImport_Load");
+					bool IsOtherInLists(out string told) {
+						string text="";
+						SetupListsL.ActionShowOverride=x => text=x;
+						try {
+							bool isThere=(bool)typeof(FormSheetImport).GetMethod("IsOtherInLists",MEMBER)!.Invoke(formSheetImport,null)!;
+							told=text;
+							return isThere;
+						}
+						finally {
+							SetupListsL.ActionShowOverride=null;
+						}
+					}
+					Assert.IsFalse(IsOtherInLists(out string toldFirst));
+					StringAssert.Contains(toldFirst,allergy);
+					GridOD gridOD=WindowRig.Get<GridOD>(formSheetImport,"gridMain");
+					WindowRig.CallWith(formSheetImport,"gridMain_CellClick",new ODGridClickEventArgs(5,gridOD.ListGridRows.ToList().FindIndex(x => x.Cells[2].Text==allergy),MouseButtons.Left));
+					Assert.IsTrue(IsOtherInLists(out string _));
+				});
+				Assert.IsNull(AllergyDefs.GetForName("Other"),"None is made.");
+			}
+			finally {
+				DataCore.NonQ("UPDATE allergydef SET Description='Other' WHERE Description='Not Other'");
+			}
+		}
+
+		///<summary>The same six cases as the OpenPMS API's other clients (Window in tests/EFormTests/Data/eform-gap-cases.json), for a box and a typed name of an eForm and for a medical history sheet, allergies and problems:
+		///what is sent, what is only said, and what becomes of an entry that is in the chart as Other.</summary>
+		[TestMethod]
+		public void TheWindowsCases() {
+			GetAllergyDefNum("Other");
+			GetDiseaseDefNum("Other");
+			using System.Text.Json.JsonDocument jsonDocument=System.Text.Json.JsonDocument.Parse(File.ReadAllText(FindRepoFile(Path.Combine("tests","EFormTests","Data","eform-gap-cases.json"))));
+			int count=0;
+			foreach(System.Text.Json.JsonElement jsonElement in jsonDocument.RootElement.GetProperty("Window").EnumerateArray()) {
+				foreach(bool isProblem in new[] { false,true }) {
+					foreach(string form in new[] { "box","typed","sheet" }) {
+						count++;
+						string what=jsonElement.GetProperty("Name").GetString()+" "+form+" "+(isProblem ? "problem" : "allergy");
+						TestInitialize();//another patient
+						string name=Unique(jsonElement.GetProperty("Form").GetString()!);
+						bool isTicked=jsonElement.GetProperty("Ticked").GetBoolean();
+						bool isOtherInChart=jsonElement.GetProperty("Chart").GetArrayLength()>0;
+						Allergy? allergy=!isProblem && isOtherInChart ? NewAllergy("Other",name) : null;
+						Disease? disease=isProblem && isOtherInChart ? NewProblem("Other",name) : null;
+						List<System.Text.Json.JsonElement> listSends=jsonElement.GetProperty("Sends").EnumerateArray().ToList();
+						string expected=string.Join(",",listSends.Where(x => x.GetProperty("Operation").GetString()=="importHealthHistory").Select(x => x.GetProperty("Item")).Select(x => x.GetProperty("Do").GetString()+" "+name+" "
+							+x.GetProperty("Unlisted").GetString()));
+						bool isMadeInList=listSends.Any(x => x.GetProperty("Operation").GetString()=="createAllergyDef");
+						string link=(isProblem ? "problem:" : "allergy:")+name;
+						EForm? eForm=form=="box" ? NewEForm(Field(link,"X")) : form=="typed" ? NewEForm(Typed(isProblem ? "problemsOther" : "allergiesOther",name)) : null;
+						bool hasOther=jsonElement.GetProperty("HasOther").GetBoolean();
+						void RenameOther(string from,string to) {
+							DataCore.NonQ("UPDATE allergydef SET Description='"+to+"' WHERE Description='"+from+"'");
+							DataCore.NonQ("UPDATE diseasedef SET DiseaseName='"+to+"' WHERE DiseaseName='"+from+"'");
+							DiseaseDefs.RefreshCache();
+						}
+						if(!hasOther) {
+							RenameOther("Other","Not Other");
+						}
+						string told="";
+						SetupListsL.ActionShowOverride=x => told+=x;
+						try {
+							WindowRig.Run(() => {
+								using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=eForm,SheetCur=eForm==null ? NewSheet(Box(link,"Y")) : null };
+								Assert.AreNotEqual(IntPtr.Zero,formSheetImport.Handle);
+								WindowRig.Call(formSheetImport,"FormSheetImport_Load");
+								GridOD gridOD=WindowRig.Get<GridOD>(formSheetImport,"gridMain");
+								int index=gridOD.ListGridRows.ToList().FindIndex(x => x.Cells.Take(3).Any(y => y.Text.Contains(name)));
+								Assert.AreEqual("",gridOD.ListGridRows[index].Cells[5].Text,what+": the tick starts empty.");
+								if(isTicked) {
+									WindowRig.CallWith(formSheetImport,"gridMain_CellClick",new ODGridClickEventArgs(5,index,MouseButtons.Left));
+								}
+								object? CallWindow(string method) => typeof(FormSheetImport).GetMethod(method,MEMBER)!.Invoke(formSheetImport,null);
+								bool isSaid=jsonElement.TryGetProperty("IsSaid",out System.Text.Json.JsonElement isSaidValue) && isSaidValue.GetBoolean();
+								Assert.AreEqual(!isSaid,(bool)CallWindow("IsOtherInLists")!,what);
+								Assert.AreEqual(isSaid,told.Contains(name),what+": "+told);
+								if(isSaid) {
+									return;//Import ends here
+								}
+								Assert.IsTrue((bool)CallWindow("PutOthersInList")!,what);
+								ImportHealthHistoryRequest request=(ImportHealthHistoryRequest)CallWindow("MakeHealthRequest")!;
+								Assert.AreEqual(expected,string.Join(",",isProblem ? request.Problems!.Select(x => x.Do+" "+x.Name+" "+x.Unlisted) : request.Allergies!.Select(x => x.Do+" "+x.Name+" "+x.Unlisted)),what);
+							});
+						}
+						finally {
+							SetupListsL.ActionShowOverride=null;
+							if(!hasOther) {
+								RenameOther("Not Other","Other");
+							}
+						}
+						DiseaseDefs.RefreshCache();
+						Assert.AreEqual(isMadeInList,isProblem ? DiseaseDefs.GetForName(name)!=null : AllergyDefs.GetForName(name)!=null,what);
+						if(allergy!=null) {
+							Allergy allergyNow=Allergies.GetAll(_patNum,true).Single();
+							Assert.AreEqual((allergy.AllergyNum,isMadeInList ? name : "Other",isMadeInList ? "" : name),(allergyNow.AllergyNum,AllergyDefs.GetDescription(allergyNow.AllergyDefNum),allergyNow.Reaction),what);
+						}
+						if(disease!=null) {
+							Disease diseaseNow=Diseases.Refresh(_patNum,showActiveOnly:false).Single();
+							Assert.AreEqual((disease.DiseaseNum,isMadeInList ? name : "Other",isMadeInList ? "" : name),(diseaseNow.DiseaseNum,DiseaseDefs.GetName(diseaseNow.DiseaseDefNum),diseaseNow.PatNote),what);
+						}
+					}
+				}
+			}
+			Assert.AreEqual(6*6,count,"The table was read.");
+		}
+
+		private static string FindRepoFile(string path) {
+			DirectoryInfo? directoryInfo=new DirectoryInfo(AppContext.BaseDirectory);
+			while(directoryInfo!=null && !File.Exists(Path.Combine(directoryInfo.FullName,path))) {
+				directoryInfo=directoryInfo.Parent;
+			}
+			return Path.Combine(directoryInfo!.FullName,path);
+		}
+		#endregion Names that the practice's list lacks
+
+		#region A part of an address
+		///<summary>A new street beside the chart's old city: a warning stands above the address as long as it is so. It is about what would go into the chart, not about what the form has.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ANewStreetBesideTheOldCity_IsPointedOut(bool isEForm) {
+			DataCore.NonQ("UPDATE patient SET Address='1 Old Street',City='Oldtown',State='CA',Zip='90001' WHERE PatNum="+_patNum);
+			SheetField Input(string fieldName,string value) => new SheetField { FieldType=SheetFieldType.InputField,FieldName=fieldName,FieldValue=value };
+			Sheet sheet=NewSheet(Input("Address","2 New Street"),Input("City","Newtown"),Input("State","ca"));
+			sheet.SheetType=SheetTypeEnum.PatientForm;
+			EForm eForm=NewEForm(Typed("Address","2 New Street"),Typed("City","Newtown"),Typed("State","ca"));
+			Import(isEForm ? eForm : null,isEForm ? null : sheet,(form,grid) => {
+				string GetNote() => string.Join("|",grid.ListGridRows.Select((x,i) => (text:x.Cells[2].Text,next:i+1<grid.ListGridRows.Count ? grid.ListGridRows[i+1].Cells[0].Text : ""))
+					.Where(x => x.text.Contains("beside the old")).Select(x => x.text+" > "+x.next));
+				Assert.AreEqual("New street beside the old Zip > Address",GetNote(),"The form doesn't have the ZIP.");
+				Click(form,grid,x => x.Cells[0].Text=="City");
+				Assert.AreEqual("New street beside the old City, Zip > Address",GetNote());
+				Click(form,grid,x => x.Cells[0].Text=="Address");
+				Assert.AreEqual("",GetNote(),"The old address stays as it is.");
+			},isImported:false);
+		}
+
+		[TestMethod]
+		public void WhichOldPartsStay() {
+			string GetOldParts(params (string name,string chart,string? import,bool isTicked)[] arrayFields) => string.Join(",",
+				FormImportMix.GetOldParts(arrayFields.Select(x => new FormImportMixField { Name=x.name,Chart=x.chart,Import=x.import,IsTicked=x.isTicked }).ToList()));
+			Assert.AreEqual("City",GetOldParts(("Address","1 Old","2 New",true),("City","Oldtown",null,false)));
+			Assert.AreEqual("City",GetOldParts(("Address","","2 New",true),("City","Oldtown","Newtown",false)),"The chart has a city alone.");
+			Assert.AreEqual("",GetOldParts(("Address","1 Old","2 New",true),("City","Oldtown","oldtown ",false)),"The form says the same.");
+			Assert.AreEqual("",GetOldParts(("Address","1 Old","2 New",true),("City","Oldtown","Newtown",true),("Zip","",null,false)));
+			Assert.AreEqual("",GetOldParts(("Address","1 Old","1 OLD",true),("City","Oldtown",null,false)),"No new street.");
+			Assert.AreEqual("",GetOldParts(("Address","1 Old","2 New",false),("City","Oldtown",null,false)));
+			Assert.AreEqual("ICEPhone",GetOldParts(("ICEName","Ann","Ben",true),("ICEPhone","(555) 555-0100",null,false)));
+			Assert.AreEqual("",GetOldParts(("ICEName","Ann","",true),("ICEPhone","(555) 555-0100",null,false)),"The name is only taken away.");
+		}
+		#endregion A part of an address
 
 		#region Medications of an eForm (bugs 106, 107, 108)
 		///<summary>Two that came as text (eRx, an eForm) have no number in the list of medications: the one left out is stopped, not the first.</summary>
@@ -287,11 +542,11 @@ namespace BPROCTests {
 		#endregion Medications of an eForm (bugs 106, 107, 108)
 
 		#region Allergies and problems of an eForm (bugs 106, 110, 111, 113)
-		///<summary>No to a box stops each row of that name, in the window and when the form is imported by itself.</summary>
+		///<summary>No to a box stops each row of that name in the window. When the form is imported by itself nothing is stopped.</summary>
 		[TestMethod]
 		[DataRow(true)]
 		[DataRow(false)]
-		public void EForm_ANoToWhatIsInTheChartTwice_StopsBoth(bool isWindow) {
+		public void EForm_ANoToWhatIsInTheChartTwice_StopsBothInTheWindow(bool isWindow) {
 			string allergy=Unique("Latex");
 			string problem=Unique("Asthma");
 			List<Allergy> listAllergies=new List<Allergy> { NewAllergy(allergy,"Rash"),NewAllergy(allergy),NewAllergy(Unique("Another")) };
@@ -303,8 +558,8 @@ namespace BPROCTests {
 			else {
 				ImportByItself(arrayFields);
 			}
-			CollectionAssert.AreEqual(new[] { false,false,true },listAllergies.Select(IsActive).ToList());
-			CollectionAssert.AreEqual(new[] { false,false,true },listDiseases.Select(IsActive).ToList());
+			CollectionAssert.AreEqual(new[] { !isWindow,!isWindow,true },listAllergies.Select(IsActive).ToList());
+			CollectionAssert.AreEqual(new[] { !isWindow,!isWindow,true },listDiseases.Select(IsActive).ToList());
 		}
 
 		///<summary>No to "Other" of a patient with two of them: nobody can tell which, so neither is stopped, and it is said. The first one was.</summary>
@@ -347,6 +602,7 @@ namespace BPROCTests {
 			Disease diseaseComma=NewProblem("Other","Hip, replaced");
 			Disease diseaseNoText=NewProblem("Other");
 			Disease diseaseNameComma=NewProblem(Unique("Diabetes, type 2"));
+			SayOnAForm("Gout","Vertigo");
 			EForm eForm=NewEForm(Typed("problemsOther",""));
 			EFormFiller.FillFields(eForm);
 			StringAssert.Contains(eForm.ListEFormFields[0].ValueString,"Vertigo");
@@ -404,18 +660,18 @@ namespace BPROCTests {
 			Assert.AreEqual(ProblemStatus.Active,Diseases.Refresh(_patNum,showActiveOnly:false).Single().ProbStatus);
 		}
 
-		///<summary>By itself: a No and a typed name in one form, in either order: the old one is stopped, the typed one stays.</summary>
+		///<summary>By itself: a No and a typed name in one form, in either order: the typed one is added, and the old one stays for a person to stop.</summary>
 		[TestMethod]
 		[DataRow(true)]
 		[DataRow(false)]
-		public void EForm_ByItself_StopsBeforeItAdds(bool isNoFirst) {
+		public void EForm_ByItself_AddsAndStopsNothing(bool isNoFirst) {
 			Allergy allergyOld=NewAllergy(Unique("Old"));
 			string typed=Unique("Pollen");
 			string old=AllergyDefs.GetDescription(allergyOld.AllergyDefNum);
 			EFormField[] arrayFields=new[] { Field("allergy:"+old,"N",EnumEFormFieldType.RadioButtons),Typed("allergiesOther",typed) };
 			ImportByItself(isNoFirst ? arrayFields : arrayFields.Reverse().ToArray());
-			Assert.IsFalse(IsActive(allergyOld));
-			Assert.AreEqual(typed,Allergies.GetAll(_patNum,showInactive:false).Single().Reaction);
+			Assert.IsTrue(IsActive(allergyOld));
+			Assert.AreEqual(typed,Allergies.GetAll(_patNum,showInactive:false).Single(x => x.AllergyNum!=allergyOld.AllergyNum).Reaction);
 		}
 
 		///<summary>The list has the name in another case than the form's box: the box is filled, so an untouched form stops nothing.</summary>
@@ -679,13 +935,13 @@ namespace BPROCTests {
 			AssertOnly(allergy,disease);
 		}
 
-		///<summary>A No, or an emptied box, stops the patient's own entry, though its definition is hidden and a visible one has the name.</summary>
+		///<summary>A No, or an emptied box, stops the patient's own entry in the window, though its definition is hidden and a visible one has the name. By itself nothing is stopped, and nothing added.</summary>
 		[TestMethod]
 		[DataRow(false,false)]
 		[DataRow(false,true)]
 		[DataRow(true,false)]
 		[DataRow(true,true)]
-		public void EForm_ANoToWhatIsHiddenInTheList_StopsIt(bool isVisibleToo,bool isWindow) {
+		public void EForm_ANoToWhatIsHiddenInTheList_StopsItInTheWindow(bool isVisibleToo,bool isWindow) {
 			string allergyName=Unique("Latex");
 			string problemName=Unique("Asthma");
 			(Allergy allergy,Disease disease)=NewOfHidden(allergyName,problemName,isVisibleToo);
@@ -696,7 +952,7 @@ namespace BPROCTests {
 			else {
 				ImportByItself(arrayFields);
 			}
-			Assert.IsFalse(IsActive(allergy) || IsActive(disease));
+			Assert.AreEqual((!isWindow,!isWindow),(IsActive(allergy),IsActive(disease)));
 			Assert.AreEqual(1,Allergies.GetAll(_patNum,showInactive:true).Count);
 			Assert.AreEqual(1,Diseases.Refresh(_patNum,showActiveOnly:false).Count);
 		}
@@ -720,6 +976,7 @@ namespace BPROCTests {
 				Allergies.Insert(allergy);
 				Disease disease=new Disease { PatNum=_patNum,DiseaseDefNum=diseaseDefHidden.DiseaseDefNum,PatNote=vertigo,ProbStatus=ProblemStatus.Active };
 				Diseases.Insert(disease);
+				SayOnAForm(vertigo);
 				EForm eForm=NewEForm(Typed("allergiesOther",""),Typed("problemsOther",""));
 				EFormFiller.FillFields(eForm);
 				CollectionAssert.AreEqual(new[] { kiwi,vertigo },eForm.ListEFormFields.Select(x => x.ValueString).ToList());

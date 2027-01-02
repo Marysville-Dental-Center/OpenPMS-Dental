@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 
 		private InsPlan _insPlanInto;
 		private InsPlan _insPlanFrom;
+		///<summary>The window closed by itself: nobody canceled a move.</summary>
+		private bool _isRefused;
 
 		public FormSubscriberMove() {
 			InitializeComponent();
@@ -28,6 +30,19 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			if(OpenPmsDentalBusiness.Api.ApiConnection.GetCapabilities()!=null && IsMoveRefused()) {//before anybody picks the plans; while it isn't known what the API can do, the button asks
+				_isRefused=true;
+				DialogResult=DialogResult.Cancel;
+			}
+		}
+
+		///<summary>The OpenPMS API can't move subscribers as it should: said.</summary>
+		private bool IsMoveRefused() {
+			string problem=InsuranceCalls.IsOn() ? PlanTools.GetProblemOfMove() : "";
+			if(problem!="") {
+				MsgBox.Show(this,problem);
+			}
+			return problem!="";
 		}
 
 		private void butChangePatientInto_Click(object sender,EventArgs e) {
@@ -72,6 +87,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			if(IsMoveRefused()) {
+				return;
+			}
 			if(!IsPlanThere(_insPlanFrom)) {
 				MsgBox.Show(this,"Please pick a valid plan to move subscribers from.");
 				return;
@@ -113,7 +131,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSubscriberMove_FormClosing(object sender,FormClosingEventArgs e) {
-			if(DialogResult!=DialogResult.Cancel) {
+			if(DialogResult!=DialogResult.Cancel || _isRefused) {
 				return;
 			}
 			if(!Security.IsAuthorized(EnumPermType.InsPlanChangeSubsc)) {//there is a DialogResult.Cancel in the Load caused by this scenario and is already addressed

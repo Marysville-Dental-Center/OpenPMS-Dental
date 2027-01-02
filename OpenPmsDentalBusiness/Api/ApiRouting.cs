@@ -113,16 +113,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Tests only, as AreasInThisBuildOverride: the areas that are read through the API. While it is set, people sign in as before too (DomainLogin.IsWindowsAccountsOnly).</summary>
 		public static IReadOnlyList<ApiArea>? AreasReadInThisBuildOverride { get; set; }
 
-		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
+		///<summary>The operations of routine maintenance: those of the specification's Equipment Maintenance part that the program calls (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
-		///deprecated getMaintWorkDaySettings and updateMaintWorkDaySettings are no longer called). Until the server lists all of them, maintenance is
+		///deprecated getMaintWorkDaySettings and updateMaintWorkDaySettings are no longer called). An item's steps and results are saved with it (saveMaintItemSetup), so the operations of one step or one field are not here. Until the server lists all of them, maintenance is
 		///not served.</summary>
 		private static readonly string[] _arrayOperationsMaintenance=new[] {
-			"listMaintFields","createMaintField","getMaintField","updateMaintField","deleteMaintField",
+			"listMaintFields",
 			"listMaintItems","createMaintItem","getMaintItem","updateMaintItem","deleteMaintItem",
 			"listMaintRecords","createMaintRecord","getMaintRecord","correctMaintRecord",
-			"listMaintRecordValues","getMaintRecordValue",
-			"listMaintSteps","createMaintStep","getMaintStep","updateMaintStep","deleteMaintStep",
+			"listMaintRecordValues",
+			"listMaintSteps",
 			"createMaintItemSetup","saveMaintItemSetup","getMaintWorkDays","getSettingValues","updateSettingValues",
 		};
 
@@ -394,7 +394,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case ApiArea.CommOptOut:
 					return "communication opt-outs";
 				case ApiArea.Recalls:
-					return "the recalls area";//"The recalls area works through the OpenPMS API, ..." 
+					return "the recalls area";//"Open PMS uses the OpenPMS API for the recalls area, ..." 
 				case ApiArea.Statements:
 					return "the statements area (statements and aging)";
 				case ApiArea.PatientMerge:

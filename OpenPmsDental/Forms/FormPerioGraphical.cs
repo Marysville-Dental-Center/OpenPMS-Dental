@@ -46,7 +46,7 @@ namespace OpenPmsDental {
 			ToothChartRelay.ApplyGraphicalPerioMode(toothChartWrapper);
 			_toothChartRelay.BeginUpdate();
 			_toothChartRelay.SetToothNumberingNomenclature((ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
-			_toothChartRelay.ColorBackgroundMain=Color.White;
+			_toothChartRelay.ColorBackgroundMain=UiTheme.GetColorLight(EnumUiColor.ChartBackground);//white on paper and in saved pictures: GetBitmapForPaper
 			_toothChartRelay.ColorText=Color.Black;
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.MiscColors,true);
 			_toothChartRelay.SetPerioColors(
@@ -278,7 +278,7 @@ namespace OpenPmsDental {
 			g.DrawString(examDateStr,font,Brushes.Black,new PointF(rectangleMarginBounds.Width/2f-sizeF.Width/2f,y));
 			y+=sizeF.Height;
 			SizeF sizeFAvailable=new SizeF(rectangleMarginBounds.Width,rectangleMarginBounds.Height-y);
-			using Bitmap bitmapToothChart=_toothChartRelay.GetBitmap();
+			using Bitmap bitmapToothChart=GetBitmapForPaper();
 			float ratioBitmapToOutput=(float)bitmapToothChart.Height/(float)sizeFAvailable.Height;
 			if((float)bitmapToothChart.Width/(float)bitmapToothChart.Height //ratio WtoH of bitmap
 				> //if bitmap is proportionally wider than page space
@@ -292,6 +292,18 @@ namespace OpenPmsDental {
 				y:y,
 				width:sizeFBitmapToOut.Width,
 				height:sizeFBitmapToOut.Height);
+		}
+
+		///<summary>The chart for the printout and the saved picture: on white, whatever the window shows it on.</summary>
+		private Bitmap GetBitmapForPaper() {
+			Color colorScreen=toothChartWrapper.ColorBackground;
+			toothChartWrapper.ColorBackground=Color.White;
+			try {
+				return _toothChartRelay.GetBitmap();
+			}
+			finally {
+				toothChartWrapper.ColorBackground=colorScreen;
+			}
 		}
 
 		private void butSetup_Click(object sender,EventArgs e) {

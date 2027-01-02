@@ -120,6 +120,8 @@ namespace OpenPmsDental {
 		private readonly Label? _labelHint;
 		private readonly bool _isReadOnly;
 		private readonly WorkflowSettingsCatalog? _workflowSettingsCatalog;
+		///<summary>The records of each kind, read once for the form: several fields can pick from the same ones, and when they can't be read that is said once.</summary>
+		private readonly Dictionary<WorkflowReferenceKind,List<KeyValuePair<long,string>>> _dictChoices=new Dictionary<WorkflowReferenceKind,List<KeyValuePair<long,string>>>();
 
 		///<summary>The user typed or picked something, in a field or in the window of a field's Edit....</summary>
 		public event EventHandler? Changed;
@@ -419,7 +421,10 @@ namespace OpenPmsDental {
 			}
 			//Reference
 			comboBox.Items.Add("(none)","");
-			List<KeyValuePair<long,string>> listChoices=_workflowWindowContext.GetChoices(workflowField.ReferenceKind);
+			if(!_dictChoices.TryGetValue(workflowField.ReferenceKind,out List<KeyValuePair<long,string>>? listChoices)) {
+				listChoices=_workflowWindowContext.GetChoices(workflowField.ReferenceKind);
+				_dictChoices[workflowField.ReferenceKind]=listChoices;
+			}
 			foreach(KeyValuePair<long,string> keyValuePair in listChoices) {
 				comboBox.Items.Add(keyValuePair.Value,keyValuePair.Key.ToString(CultureInfo.InvariantCulture));
 			}

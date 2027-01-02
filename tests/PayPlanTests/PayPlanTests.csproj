@@ -19,6 +19,10 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <!-- PLAN-RECKON: the cases that the server is held to as well. -->
+    <Content Include="Data\plan-reckoning-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />

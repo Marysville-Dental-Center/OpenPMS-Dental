@@ -117,7 +117,7 @@ namespace SshHostKeyTests {
 			//The A/R Manager button shows the refusal instead of offering the program link, and opens the window only for a Security Admin.
 			string controlManage=TestDb.ReadRepoFile("OpenPmsDental","Main Modules","ControlManage.cs");
 			int start=controlManage.IndexOf("private void butManageAR_Click(");
-			int end=controlManage.IndexOf("private void butDaycare_Click(");
+			int end=controlManage.IndexOf("private void butSendClaims_Click(");
 			Assert.IsTrue(start>=0 && end>start);
 			string body=controlManage.Substring(start,end-start);
 			//The refusal is known by the API test's FailureCode host_key_refused (ProgramLinkRules.IsHostKeyRefused), never by its message's words.

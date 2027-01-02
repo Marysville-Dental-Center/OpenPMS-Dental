@@ -474,35 +474,17 @@ namespace OpenPmsDental {
 			//If Alt-S was used, text might have been entered into the current cell,
 			//so this triggers CellLeave which saves that text to datatable.
 			for(int h=0;h<gridMain.Columns.Count;h++) {//loops through every header in the main grid
-				string s=gridMain.Columns[h].Heading.ToString();
-				s=s.Replace("&","&amp;");
-				s=s.Replace("&amp;<","&lt;");//because "&" was changed to "&amp;" in the line above.
-				s=s.Replace("&amp;>","&gt;");//because "&" was changed to "&amp;" in the line above.
-				s="<body>"+s+"</body>";//Surround with body tags to make it valid xml
-				XmlDocument xmlDocument=new XmlDocument();
-				using StringReader stringReader=new StringReader(s);
-				try {
-					xmlDocument.Load(stringReader);//Loading this document provides error checking
-				}
-				catch {
-					MessageBox.Show(Lan.g(this,"The header for column "+(h+1)+" is invalid."));
+				string problem=MarkupEdit.GetProblemOfCell(gridMain.Columns[h].Heading.ToString());
+				if(problem!="") {
+					MessageBox.Show(Lan.g(this,"The header for column "+(h+1)+" is invalid.")+"\r\n"+problem);
 					return;
 				}
 			}
 			for(int i=0;i<_table.Rows.Count;i++) {//loops through each row in the table
 				for(int j=0;j<_table.Columns.Count;j++) {//loops through each column in the row
-					XmlDocument xmlDocument=new XmlDocument();
-					string s=_table.Rows[i][j].ToString();
-					s=s.Replace("&","&amp;");
-					s=s.Replace("&amp;<","&lt;");//because "&" was changed to "&amp;" in the line above.
-					s=s.Replace("&amp;>","&gt;");//because "&" was changed to "&amp;" in the line above.
-					s="<body>"+s+"</body>";
-					using StringReader stringReader=new StringReader(s);
-					try {
-						xmlDocument.Load(stringReader);
-					}
-					catch {
-						MessageBox.Show(Lan.g(this,"The cell at column "+(j+1)+", row "+(i+1)+" is invalid"));
+					string problem=MarkupEdit.GetProblemOfCell(_table.Rows[i][j].ToString());
+					if(problem!="") {
+						MessageBox.Show(Lan.g(this,"The cell at column "+(j+1)+", row "+(i+1)+" is invalid")+"\r\n"+problem);
 						return;
 					}
 				}

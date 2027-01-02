@@ -299,6 +299,7 @@ Contrast values are WCAG 2.2 ratios, computed for this plan. Disabled text is ex
 | `StrokeStrong` | `#8A8A8A` | outline of inputs, combo boxes, list boxes, check boxes | 3.5:1 on white, 3.3:1 on `Surface` (AA 3:1) |
 | `StrokeStrongHover` | `#616161` | the same outlines on hover | 6.2:1 on white |
 | `SelectionBarNoFocus` | `#616161` | the selection bar without focus (owner, 2026-11-17) | 6.2:1 on white, 4.9:1 on `AccentSubtle` |
+| `ChartBand` / `ChartBackground` | `#E2E9F3` / `#EEF2F8` | the perio chart's bands and skipped teeth, and the graphical perio chart's background, on the screen only (owner, 2027-01-01); the light values in high contrast, too | black on them 17:1 or more |
 | `Gridline` | `#E0E0E0` | grid lines, menu separators | (decorative) |
 | `Text` | `#1F1F1F` | all text | 16.5:1 on white |
 | `TextSecondary` | `#5C5C5C` | hints, unselected tabs, captions | 6.7:1 on white |

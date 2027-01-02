@@ -122,6 +122,8 @@ namespace OpenPmsDentalBusiness{
 					logTextEmpty+="  Note: Fee Schedule \""+feeSchedFrom.Description+"\" was empty and has overwritten Fee Schedule \""+feeSchedTo.Description+"\".";
 					SecurityLogs.MakeLogEntry(EnumPermType.FeeSchedEdit,0,logTextEmpty);
 				}
+				//Read for each clinic: in a fee schedule group, writing the fee for one clinic already wrote it for the other clinics of the group.
+				List<Fee> listFeesNow=Fees.GetListExactAllDates(feeSchedTo.FeeSchedNum,listClinicNumsTo[i],provNumTo);
 				for(int j=0;j<listFeesNew.Count;j++) {
 					Fee feeNew=listFeesNew[j].Copy();
 					feeNew.FeeNum=0;
@@ -130,7 +132,7 @@ namespace OpenPmsDentalBusiness{
 					feeNew.FeeSched=feeSchedTo.FeeSchedNum;
 					feeNew.DateEffective=dateEffective;
 					ODCancellation.ThrowIfCancellationRequested();//The user cancelled: no further fee.
-					ODCancellation.RunUncancellable(() => CopyFee(feeNew,feeSchedFrom,feeSchedTo,listFeesOld));
+					ODCancellation.RunUncancellable(() => CopyFee(feeNew,feeSchedFrom,feeSchedTo,listFeesOld,listFeesNow));
 					ODEvent.Fire(ODEventType.ProgressBar,
 						new ProgressBarHelper(Lans.g("FormFeeSchedTools","Copying fees, please wait")+"...",blockValue:blockValue,blockMax:blockMax,
 						progressStyle:ProgBarStyle.Blocks));
@@ -142,17 +144,15 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Writes one fee of a copy at its place, with the log entry. A fee that is there already, with the same amount and start date, keeps its number and has no entry.
-		///listFeesOld: what the places had before the copy.</summary>
-		private static void CopyFee(Fee feeNew,FeeSched feeSchedFrom,FeeSched feeSchedTo,List<Fee> listFeesOld) {
+		///listFeesOld: what the places had before the copy. listFeesNow: what this clinic has now, of all dates; a fee that is added goes into it.</summary>
+		private static void CopyFee(Fee feeNew,FeeSched feeSchedFrom,FeeSched feeSchedTo,List<Fee> listFeesOld,List<Fee> listFeesNow) {
 			//Ordered by start date: the one the entry names as replaced.
 			List<Fee> listFeesOldOfCode=listFeesOld.FindAll(x => x.ClinicNum==feeNew.ClinicNum && x.CodeNum==feeNew.CodeNum).OrderBy(x => x.DateEffective).ToList();
-			//When copying to a fee schedule group, inserting the fee for one clinic already wrote it for the other clinics of the group.
-			Fee feeExisting=Fees.GetFeeFromDb(feeNew.CodeNum,feeNew.FeeSched,feeNew.ClinicNum,feeNew.ProvNum,doGetExactMatch:true,dateAsOf:feeNew.DateEffective);
-			if(feeExisting!=null && feeExisting.DateEffective.Date!=feeNew.DateEffective.Date) {
-				feeExisting=null;//an earlier fee, which stays
-			}
+			//By exactly its start date, not the fee in effect on a day: a dated fee that has begun hides the one without a date there. An earlier fee stays.
+			Fee feeExisting=Fees.GetFeeExactDate(listFeesNow,feeNew.CodeNum,feeNew.FeeSched,feeNew.ClinicNum,feeNew.ProvNum,feeNew.DateEffective);
 			if(feeExisting==null) {
 				Fees.Insert(feeNew);
+				listFeesNow.Add(feeNew);
 			}
 			else if(!CompareDouble.IsEqual(feeExisting.Amount,feeNew.Amount)) {
 				feeExisting.Amount=feeNew.Amount;

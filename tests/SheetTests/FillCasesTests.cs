@@ -207,7 +207,7 @@ namespace SheetTests {
 					}
 					break;
 			}
-			if(fillCase.Text!=null) {//LabelSingle.PrintText
+			if(fillCase.Text!=null) {//LabelSingle.PrintTexts
 				sheet.Parameters.Add(new SheetParameter(false,"text") { ParamValue=fillCase.Text });
 			}
 			if(sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Grid && x.FieldName=="ReferralLetterProceduresCompleted")) {//Refer in the main window

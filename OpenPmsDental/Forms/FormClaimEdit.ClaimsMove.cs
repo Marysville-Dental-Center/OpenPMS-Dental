@@ -47,17 +47,6 @@ namespace OpenPmsDental {
 			return ApiClaims.IsClaimsAreaServed();
 		}
 
-		///<summary>CLAIMS-MOVE-12 (F32): Canadian Reverse with the claims area served, or the API owning it and not answering: no operation sends the
-		///reversal and its claim write (CanadaTransRefNum cleared), so the button is disabled and its click refuses.</summary>
-		private static bool IsReverseRefusedServed() {
-			try {
-				return ApiClaims.IsClaimsAreaServed();
-			}
-			catch(ApiException) {
-				return true;
-			}
-		}
-
 		///<summary>LEGACY-SEND (slice LS-7): true, having said so, when the claim goes to a Canadian network and the API keeps the claims. Asked before anything is saved or sent.</summary>
 		private bool IsCanadaRefused(Clearinghouse? clearinghouse) {
 			string refusal=ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse);

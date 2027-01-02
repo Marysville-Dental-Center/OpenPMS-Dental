@@ -658,7 +658,14 @@ namespace OpenPmsApi.Tests {
 							arrayTexts[isApi ? 1 : 0].Add(WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textPatient").Text+" | "+WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textEditDate").Text+" | "
 								+WindowRig.Get<WpfControls.UI.ComboBox>(frmPopupEdit,"comboPopupLevel").Items.Count);
 						}
-						Assert.IsTrue(areaKit==null || areaKit.TakeRequests().Count==2);
+						if(areaKit!=null) {//a popup that was never changed shows no date, so nothing says when its question goes out
+							int count=areaKit.TakeRequests().Count;
+							for(DateTime dateTimeEnd=DateTime.Now.AddSeconds(20);count<2 && DateTime.Now<dateTimeEnd;count+=areaKit.TakeRequests().Count) {
+								Application.DoEvents();
+								System.Threading.Thread.Sleep(10);
+							}
+							Assert.AreEqual(2,count);
+						}
 					}
 				}
 			});

@@ -3218,7 +3218,7 @@ namespace OpenPmsDental {
 			int heightGridTitle=18;
 			int heightGridHeader=15;
 			int heightGridRow=13+2;
-			List<DisplayField> listDisplayFieldColumns=SheetUtil.GetGridColumnsAvailable(sheetFieldDef.FieldName);
+			List<DisplayField> listDisplayFieldColumns=SheetUtil.GetGridColumnsAvailable(sheetFieldDef.FieldName,sheetFieldDef.FieldValue);
 			GridOD grid;
 			if(IsChartModuleSheetType()) {
 				grid=CreateDynamicGrid(sheetFieldDef,listDisplayFieldColumns);
@@ -3385,7 +3385,7 @@ namespace OpenPmsDental {
 				if(!(IsChartModuleSheetType() || SheetDefs.IsDashboardType(SheetDef_)) 
 					|| sheetFieldDef.GrowthBehavior==GrowthBehaviorEnum.FillDownFitColumns) 
 				{
-					listDisplayFieldColumns=SheetUtil.GetGridColumnsAvailable(sheetFieldDef.FieldName);
+					listDisplayFieldColumns=SheetUtil.GetGridColumnsAvailable(sheetFieldDef.FieldName,sheetFieldDef.FieldValue);
 					sheetFieldDef.Width=0;
 					for(int c=0;c<listDisplayFieldColumns.Count;c++) {
 						sheetFieldDef.Width+=listDisplayFieldColumns[c].ColumnWidth;

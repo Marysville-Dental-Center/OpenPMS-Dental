@@ -228,5 +228,100 @@ namespace UiRefreshTests {
 				bitmap.Save(Path.Combine(folder,"edit-clearinghouse-"+(int)Math.Round(scale*100)+".png"),ImageFormat.Png);
 			});
 		}
+
+		///<summary>A connection to Canada's claim networks: what its folder is for, a button to choose it, and no Use Claim Export Path, which changes nothing there. With OPMS_CANADA_GALLERY the window is drawn into its
+		///folders before (without ShowCanada) and after.</summary>
+		[TestMethod]
+		[DataRow(1f,false)]
+		[DataRow(1f,true)]
+		[DataRow(1.5f,false)]
+		[DataRow(1.5f,true)]
+		public void ACanadianConnection_SaysWhatItsFolderIsFor(float scale,bool isAfter) {
+			StaRunner.Run(() => {
+				NoDatabaseGuard.Install();
+				FitGallery.SetGalleryFont("program");
+				using BuiltWindow builtWindow=WindowBuilder.Build(new ScanType { Type=typeof(FormClearinghouseEdit),Assembly="OpenPmsDental",WindowKey=ChApiGallery.WINDOW,Kind=BuildKind.LayoutManagerWindow });
+				Control root=builtWindow.Root;
+				if(scale!=1f) {
+					builtWindow.LayOutAt(scale);
+				}
+				FormClearinghouseEdit form=(FormClearinghouseEdit)(root as Form ?? root.FindForm()!);
+				foreach((string name,string text) in new[] { ("textDescription","ITRANS 2.0"),("textExportPath",@"C:\ccd\") }) {
+					Get(form,name).Text=text;
+				}
+				foreach((string name,string text) in new[] { ("comboCommBridge","ITRANS2"),("comboFormat","Canadian") }) {
+					OpenPmsDental.UI.ComboBox comboBox=(OpenPmsDental.UI.ComboBox)Get(form,name);
+					comboBox.Items.Clear();
+					comboBox.Items.Add(text,name=="comboCommBridge" ? (object)EclaimsCommBridge.ITRANS2 : ElectronicClaimFormat.Canadian);
+					comboBox.SelectedIndex=0;
+				}
+				form.ClearinghouseCur=new Clearinghouse { IsEraDownloadAllowed=EraBehaviors.DownloadAndReceive };
+				form.GetType().GetMethod("MakeCanadaControls",FLAGS)!.Invoke(form,null);
+				form.GetType().GetMethod("FillListBoxEraBehavior",FLAGS)!.Invoke(form,null);
+				Assert.AreEqual(3,((OpenPmsDental.UI.ListBox)Get(form,"listBoxEraBehavior")).Items.Count,"What is done with the EOBs.");
+				form.GetType().GetMethod("ShowCanada",FLAGS)!.Invoke(form,new object[] { isAfter });
+				Get(form,"textISA08").Text="Z9x";
+				void ShowAsBefore() {//the window as it was: ISA08 among the X12 fields
+					foreach(string name in new[] { "_labelSoftwareNumber","_textSoftwareNumber" }) {
+						Get(form,name).Visible=false;
+					}
+					foreach(string name in new[] { "label5","textISA08","label21","label2","textLocationID" }) {
+						Get(form,name).Visible=true;
+					}
+				}
+				if(!isAfter) {
+					ShowAsBefore();
+				}
+				Get(form,"groupDentalXChange").Visible=false;//as for every connection but DentalXChange's
+				FitGallery.SettleAfterHandles(builtWindow);
+				if(scale!=1f) {
+					GridStyleGallery.ScaleFontsAsWindowsDoes(root,scale);
+				}
+				DesignSheetWindows.CreateHandles(root);
+				Control label=Get(form,"_labelExportPathCanada");
+				Control but=Get(form,"_butBrowseExportPath");
+				Assert.AreEqual((!isAfter,isAfter,isAfter),(IsVisibleSet(Get(form,"checkIsClaimExportAllowed")),IsVisibleSet(but),IsVisibleSet(label)));
+				Assert.AreEqual(Canadian.TextServiceFolder,label.Text);
+				Size sizeText=TextRenderer.MeasureText(label.Text,label.Font,new Size(label.Width,int.MaxValue),TextFormatFlags.WordBreak);
+				Assert.IsTrue(sizeText.Height<=label.Height && label.Right<=form.ClientSize.Width,sizeText+" in "+label.Bounds);
+				Assert.AreEqual("",string.Join(", ",form.Controls.Cast<Control>().Where(x => x!=label && !x.Name.StartsWith("Panel",StringComparison.Ordinal) && IsVisibleSet(x) && x.Bounds.IntersectsWith(label.Bounds)).Select(x => x.Name)),"Nothing stands on the words.");
+				Assert.IsTrue(TextRenderer.MeasureText(but.Text,but.Font).Width<=but.Width && but.Left>=Get(form,"textExportPath").Right && label.Left>=but.Right);
+				Assert.IsTrue(Canadian.IsConnection(EclaimsCommBridge.ITRANS2) && Canadian.IsConnection(EclaimsCommBridge.Claimstream) && !Canadian.IsConnection(EclaimsCommBridge.ClaimConnect));
+				Control labelNotCertified=Get(form,"_labelNotCertified");
+				Assert.AreEqual((isAfter,CdaCertification.TextNotCertified),(IsVisibleSet(labelNotCertified),labelNotCertified.Text));
+				sizeText=TextRenderer.MeasureText(labelNotCertified.Text,labelNotCertified.Font,new Size(labelNotCertified.Width,int.MaxValue),TextFormatFlags.WordBreak);
+				Assert.IsTrue(sizeText.Height<=labelNotCertified.Height && labelNotCertified.Right<=form.ClientSize.Width,sizeText+" in "+labelNotCertified.Bounds);
+				Assert.AreEqual("",string.Join(", ",form.Controls.Cast<Control>().Where(x => x!=labelNotCertified && !x.Name.StartsWith("Panel",StringComparison.Ordinal) && IsVisibleSet(x) && x.Bounds.IntersectsWith(labelNotCertified.Bounds)).Select(x => x.Name+" "+x.Bounds)),"The sentence on the certification lies over nothing.");
+				Control labelNumber=Get(form,"_labelSoftwareNumber");
+				TextBox textNumber=(TextBox)Get(form,"_textSoftwareNumber");
+				Assert.AreEqual((isAfter,isAfter,!isAfter,!isAfter),(IsVisibleSet(labelNumber),IsVisibleSet(textNumber),IsVisibleSet(Get(form,"textISA08")),IsVisibleSet(Get(form,"textLocationID"))));
+				Assert.AreEqual((CdaCertification.TextSoftwareNumberLabel,"Z9x"),(labelNumber.Text,textNumber.Text));
+				Assert.IsTrue(TextRenderer.MeasureText(labelNumber.Text,labelNumber.Font).Width<=labelNumber.Width && textNumber.Left>=labelNumber.Right && textNumber.Right<=form.ClientSize.Width,labelNumber.Bounds+" "+textNumber.Bounds);
+				Assert.AreEqual("",string.Join(", ",form.Controls.Cast<Control>().Where(x => x!=labelNumber && x!=textNumber && !x.Name.StartsWith("Panel",StringComparison.Ordinal) && IsVisibleSet(x)
+					&& (x.Bounds.IntersectsWith(textNumber.Bounds) || isAfter && x.Bounds.IntersectsWith(labelNumber.Bounds))).Select(x => x.Name+" "+x.Bounds)),isAfter ? "The number lies over nothing." : "");
+				textNumber.Text="A1b";
+				Assert.AreEqual("A1b",Get(form,"textISA08").Text,"Saved from ISA08's own box.");
+				Assert.IsTrue((bool)form.GetType().GetMethod("IsSoftwareNumberValid",FLAGS)!.Invoke(form,null)!);
+				Assert.IsFalse(textNumber.ReadOnly);
+				form.ClinicNum=1;
+				form.GetType().GetMethod("ShowSoftwareNumber",FLAGS)!.Invoke(form,null);
+				Assert.IsTrue(textNumber.ReadOnly,"A clinic's edit shows the practice's number.");
+				form.ClinicNum=0;
+				form.GetType().GetMethod("ShowSoftwareNumber",FLAGS)!.Invoke(form,null);
+				form.GetType().GetMethod("ShowCanada",FLAGS)!.Invoke(form,new object[] { isAfter });
+				if(!isAfter) {
+					ShowAsBefore();
+				}
+				Assert.AreEqual(Get(form,"textExportPath").Font.SizeInPoints,textNumber.Font.SizeInPoints,0.01f,"Its text is as large as the other boxes'.");
+				string? folder=Environment.GetEnvironmentVariable("OPMS_CANADA_GALLERY");
+				if(string.IsNullOrEmpty(folder)) {
+					return;
+				}
+				folder=Path.Combine(folder,isAfter ? "after" : "before");
+				Directory.CreateDirectory(folder);
+				using Bitmap bitmap=DesignSheetWindows.Capture(form.PanelClient,Rectangle.Empty);//without the frame, which the test's window hasn't got as the program's
+				bitmap.Save(Path.Combine(folder,"edit-clearinghouse-canada-"+(int)Math.Round(scale*100)+".png"),ImageFormat.Png);
+			});
+		}
 	}
 }

@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 					_hasTextChanged=false;
 				}
 				catch(Exception ex) {
-					FriendlyException.Show("Error loading HTML.",ex);
+					FriendlyException.Show(Lan.g(this,"This e-mail can't be shown as HTML.")+"\r\n"+ex.Message,ex);
 				}
 			}
 			if(isHtml || _isRaw) {

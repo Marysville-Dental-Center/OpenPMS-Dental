@@ -99,7 +99,8 @@ namespace OpenPmsDental {
 			_timerBack.Stop();
 		}
 
-		private void FillGrid() {
+		///<param name="isForPaper">The list that is printed has no note of the staff.</param>
+		private void FillGrid(bool isForPaper=false) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			void addColumn(string text,int width) {
@@ -128,7 +129,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(ScheduleCopyTexts.GetPhones(scheduleCopyEntry));
 				row.Cells.Add(scheduleCopyEntry.Procedures);
 				row.Cells.Add(string.Join("\r\n",new[] { scheduleCopyEntry.Status,scheduleCopyEntry.Confirmation }.Where(x => x!="")));
-				row.Cells.Add(ScheduleCopyTexts.GetAlerts(scheduleCopyEntry));
+				row.Cells.Add(ScheduleCopyTexts.GetAlerts(scheduleCopyEntry,isForPaper));
 				row.Cells.Add(scheduleCopyEntry.Note);
 				if(ScheduleCopyTexts.IsAlert(scheduleCopyEntry)) {
 					row.Cells[7].ColorBackG=UiTheme.WarningSubtle;
@@ -143,8 +144,14 @@ namespace OpenPmsDental {
 		private void butPrint_Click(object sender,EventArgs e) {
 			_pagesPrinted=0;
 			//No entry of its own in the audit trail: that needs the API, which has the line from the use when it is back.
-			if(PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,null,PrintoutOrientation.Landscape)) {
-				_actionUse(ScheduleCopyUseKind.Printed,GetDay().Date);
+			FillGrid(isForPaper:true);
+			try {
+				if(PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,null,PrintoutOrientation.Landscape)) {
+					_actionUse(ScheduleCopyUseKind.Printed,GetDay().Date);
+				}
+			}
+			finally {
+				FillGrid();
 			}
 		}
 

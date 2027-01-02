@@ -5093,6 +5093,7 @@ namespace OpenPmsDental.UI{
 				}
 			}
 			y=DrawBubblePayerHistory(g,fontBubble,dataRow,x,y,_rectangleBubble.Width);//PAYER-FREQ: the payer history line, in ControlApptPanel.PayerHistory.cs
+			y=DrawBubbleReadyComparisons(g,fontBubble,dataRow,x,y,_rectangleBubble.Width);//docs/specs/share-images.md: in ControlApptPanel.Shares.cs
 			#endregion infoBubble Text
 			if(isNameWrapping) {
 				rectanglePict.Y=(int)imageOffset;//change the y position if the name wrapped

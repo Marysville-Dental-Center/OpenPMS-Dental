@@ -96,29 +96,37 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PaymentCrud.SelectMany(command);
 		}
 
-		///<summary>Gets all PayNums flagged as income transfers. Set isPayTypeIgnored to true to ignore payment.PayType and instead return all PayNums for payments that sum to $0.
-		///Set isPayTypeIgnored to false to only return PayNums where the PayType is 0. Optionally pass in PatNums to only get transfers for specific patients.</summary>
+		///<summary>An income transfer moves money and brings none: it has no payment type and no amount. A payment without a type that has an amount is money whose type is missing.</summary>
+		public static bool IsIncomeTransfer(Payment payment) {
+			return payment.PayType==0 && CompareDouble.IsZero(payment.PayAmt);
+		}
+
+		///<summary>The PayNums of the income transfers, which may be deleted with their splits: payments of $0 whose splits add up to $0, never one with an amount.
+		///Set isPayTypeIgnored to false to only return PayNums where the PayType is 0. Set it to true for those with a payment type too, when they only move money, as Database Maintenance finds them
+		///(GetIncomeTransfersWithPayType): not a declined card, nor one of a deposit, a card, a recurring charge or the accounting. Optionally pass in PatNums to only get transfers for specific patients.</summary>
 		public static List<long> GetPayNumsForTransfers(bool isPayTypeIgnored,params long[] arrayPatNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),isPayTypeIgnored,arrayPatNums);
 			}
-			string command="SELECT payment.PayNum FROM payment ";
+			string command="SELECT payment.PayNum FROM payment "
+				+"INNER JOIN paysplit ON payment.PayNum=paysplit.PayNum "
+				+"WHERE ROUND(payment.PayAmt,2)=0 ";
 			if(isPayTypeIgnored) {
-				//Ignore the payment.PayType value and instead join up with the paysplit table to consider their values to determine which payments are 'income transfers'.
-				command+="INNER JOIN paysplit ON payment.PayNum=paysplit.PayNum ";
+				command+="AND (payment.PayType=0 OR (payment.DepositNum=0 AND payment.PaymentSource=0 AND payment.IsRecurringCC=0 "
+					+"AND NOT EXISTS(SELECT * FROM transaction WHERE transaction.PayNum=payment.PayNum))) ";
 			}
 			else {
 				//Only consider payments that have the "None (Income Transfer)" payment type check box checked as income transfers.
-				command+="WHERE payment.PayType=0 ";
+				command+="AND payment.PayType=0 ";
 			}
 			//Conditionally filter the list of payments by the array of PatNums passed in.
 			if(!arrayPatNums.IsNullOrEmpty()) {
 				command+=$"AND payment.PatNum IN({string.Join(",",arrayPatNums.Select(x => POut.Long(x)))}) ";
 			}
+			command+="GROUP BY payment.PayNum "
+				+"HAVING ROUND(SUM(paysplit.SplitAmt),2)=0 ";
 			if(isPayTypeIgnored) {
-				//Treat all payments that have payment splits that sum up to $0 as a income transfers.
-				command+="GROUP BY payment.PayNum "
-					+"HAVING SUM(paysplit.SplitAmt) = 0 ";
+				command+="AND (MAX(payment.PayType)=0 OR SUM(ROUND(paysplit.SplitAmt,2)!=0)>0) ";//one with a type whose splits are all $0 is a declined card
 			}
 			return Db.GetListLong(command);
 		}
@@ -1303,6 +1311,9 @@ namespace OpenPmsDentalBusiness{
 		public static string GetPaymentTypeDesc(Payment payment,List<Def> listPayTypes=null) {
 			if(listPayTypes==null) {
 				listPayTypes=Defs.GetDefsForCategory(DefCat.PaymentTypes);
+			}
+			if(payment.PayType==0 && !IsIncomeTransfer(payment)) {
+				return "None";
 			}
 			return payment.PayType==0 ? "Income Transfer" : Defs.GetName(DefCat.PaymentTypes,payment.PayType,listPayTypes);
 		}

@@ -89,6 +89,7 @@ namespace OpenPmsDental.UI{
 		#region Fields - Private
 		///<summary>This is the part that comes up as a "list" to pick from.</summary>
 		private FormComboPicker _formComboPicker;
+		private readonly TypedSearch _typedSearch=new TypedSearch();
 		///<summary>True if the mouse is over the "combobox", to turn it a blue color.</summary>
 		private bool _isMouseOver;
 		///<summary>This gets set when the user sets an item that is not present in the list. Selected index is also set to -1.
@@ -289,27 +290,8 @@ namespace OpenPmsDental.UI{
 				Invalidate();
 				return;
 			}
-			char charKey=(char)e.KeyCode;
-			if(e.KeyCode>=Keys.NumPad0 && e.KeyCode<=Keys.NumPad9) {
-				charKey=e.KeyCode.ToString().Replace("NumPad","")[0];
-			}
-			bool foundMatch=false;
-			if(char.IsLetterOrDigit(charKey) && !SelectionModeMulti) {//alpha character down
-				if(_listSelectedIndices.Count<1) {
-					foundMatch=SetSearchedIndex(0,charKey);
-					if(foundMatch) {
-						SelectedIndexChanged?.Invoke(this,new EventArgs());
-						SelectionChangeCommitted?.Invoke(this,new EventArgs());
-					}
-					Invalidate();
-					return;
-				}
-				foundMatch=SetSearchedIndex(_listSelectedIndices[0]+1,charKey);
-				if(!foundMatch) {//if nothing is found, then start the search from the beginning
-					foundMatch=SetSearchedIndex(0,charKey);
-				}
-			}
-			if(foundMatch) {
+			char? charKey=SelectionModeMulti ? null : TypedSearch.GetChar(e.KeyCode);
+			if(charKey!=null && SetSearchedIndex(charKey.Value)) {
 				SelectedIndexChanged?.Invoke(this,new EventArgs());
 				SelectionChangeCommitted?.Invoke(this,new EventArgs());
 			}
@@ -864,23 +846,22 @@ namespace OpenPmsDental.UI{
 			return str;
 		}
 
-		///<summary>Used to search through a combo box to find a matching index and set it. Returns true if it found a match, otherwise false.</summary>
-		private bool SetSearchedIndex(int startIdx, char charKey) {
-			for(int i=startIdx;i<Items.Count;i++) {//loop through all of the items and only add the item if it is found
-				if(Items.GetTextShowingAt(i).ToUpper().StartsWith(charKey.ToString())) {//charKey is already uppercased
-					if(Items.GetObjectAt(i) is Def) {
-						SetSelectedDefNum(((Def)Items.GetObjectAt(i)).DefNum);
-					}
-					else if(Items.GetObjectAt(i) is Provider) {
-						SetSelectedProvNum(((Provider)Items.GetObjectAt(i)).ProvNum);
-					}
-					else {
-						SetSelected(i);
-					}
-					return true;
-				}
+		///<summary>Goes to the item that begins with what has been typed (TypedSearch). Returns true if another one is selected now.</summary>
+		private bool SetSearchedIndex(char charKey) {
+			int index=_typedSearch.Find(charKey,_listSelectedIndices.Count==0 ? -1 : _listSelectedIndices[0],Items.Count,i => Items.GetTextShowingAt(i)??"");
+			if(index==-1) {
+				return false;
 			}
-			return false;
+			if(Items.GetObjectAt(index) is Def def) {
+				SetSelectedDefNum(def.DefNum);
+			}
+			else if(Items.GetObjectAt(index) is Provider provider) {
+				SetSelectedProvNum(provider.ProvNum);
+			}
+			else {
+				SetSelected(index);
+			}
+			return true;
 		}
 		#endregion Methods - Private
 

@@ -15,8 +15,29 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsVerifyHist>>(MethodBase.GetCurrentMethod(),fKey,verifyType);
 			}
-			string command=$"SELECT * FROM insverifyhist WHERE FKey={POut.Long(fKey)} AND VerifyType={POut.Int((int)verifyType)}";
-			return Crud.InsVerifyHistCrud.SelectMany(command);
+			return SelectWhere($"FKey={POut.Long(fKey)} AND VerifyType={POut.Int((int)verifyType)}");
+		}
+
+		private static List<InsVerifyHist> SelectWhere(string condition) {
+			return Crud.InsVerifyHistCrud.SelectMany("SELECT * FROM insverifyhist WHERE "+condition);
+		}
+
+		///<summary>PARITY-WEB: every time that this coverage or plan was verified, the newest first.</summary>
+		public static List<InsVerifyHist> GetForInsVerify(long insVerifyNum) {
+			if(insVerifyNum==0) {
+				return new List<InsVerifyHist>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<InsVerifyHist>>(MethodBase.GetCurrentMethod(),insVerifyNum);
+			}
+			List<InsVerifyHist> listInsVerifyHists;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {
+				listInsVerifyHists=Api.Rows.ApiRows.List(new Api.Rows.InsVerifyHistFilter { InsVerifyNum=insVerifyNum });
+			}
+			else {
+				listInsVerifyHists=SelectWhere("InsVerifyNum="+POut.Long(insVerifyNum));
+			}
+			return listInsVerifyHists.OrderByDescending(x => x.DateLastVerified).ThenByDescending(x => x.InsVerifyHistNum).ToList();
 		}
 		#endregion
 

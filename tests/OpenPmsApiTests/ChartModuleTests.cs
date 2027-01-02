@@ -1001,6 +1001,22 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A server without the shared images refuses the whole question when it has this part.</summary>
+		[TestMethod]
+		public void BeforeAndAfter_IsAskedOnlyOfAServerThatHasIt() {
+			ScratchDb.Connect(_dbName);
+			Func<bool>? funcIsServed=OpenPmsDentalBusiness.Api.ImagesArea.ImageShareCalls.FuncIsServedOverride;
+			try {
+				foreach(bool isServed in new[] { true,false }) {
+					OpenPmsDentalBusiness.Api.ImagesArea.ImageShareCalls.FuncIsServedOverride=() => isServed;
+					Assert.AreEqual(isServed,ChartModuleQuestion.GetPartsShown(isTreatPlansShown:true,isOrthoChartShown:true,isImagesShown:true).HasFlag(ChartModuleParts.BeforeAndAfter));
+				}
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ImagesArea.ImageShareCalls.FuncIsServedOverride=funcIsServed;
+			}
+		}
+
 		private static void CheckMissingParts() {
 			JsonObject jsonObject=_chartDb.GetAnswer(_chartDb.Anna.PatNum,false,false);
 			ChartModuleQuestion chartModuleQuestion=new ChartModuleQuestion(_chartDb.Anna.PatNum,ChartModuleParts.ProgressNotes|ChartModuleParts.PlannedAppts|ChartModuleParts.PatientNote);

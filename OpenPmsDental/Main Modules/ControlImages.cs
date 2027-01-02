@@ -3,6 +3,7 @@ using CodeBase;
 using ImagingDeviceManager;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -143,6 +144,7 @@ namespace OpenPmsDental{
 			elementHostImageSelector.Child=imageSelector;
 			//imageSelector.ContextMenu=menuTree;
 			imageSelector.MenuClick+=menuTree_Click2;
+			imageSelector.AboveClicked+=(sender,num) => OpenComparison(num);
 			imageSelector.DragDropImport+=imageSelector_DragDropImport;
 			imageSelector.DraggedToCategory+=imageSelector_DraggedToCategory;
 			imageSelector.ItemDoubleClick+=imageSelector_ItemDoubleClick;
@@ -338,6 +340,7 @@ namespace OpenPmsDental{
 			contextMenuCopy.Add(new WpfControls.UI.MenuItem(Lan.g(this,"Copy without drawings"),ToolBarCopyWithoutDrawings_Click));
 			toolBarMain.Add(Lan.g(this,"Copy"),ToolBarCopy_Click,WpfControls.UI.EnumIcons.Copy,WpfControls.UI.ToolBarButtonStyle.DropDownButton,Lan.g(this,"Copy displayed image to clipboard"),contextMenuCopy,TB.Copy.ToString());
 			toolBarMain.Add(Lan.g(this,"Paste"),ToolBarPaste_Click,WpfControls.UI.EnumIcons.Paste,toolTipText:Lan.g(this,"Paste From Clipboard"));
+			AddShareButtons();
 			WpfControls.UI.ContextMenu contextMenuForms = new WpfControls.UI.ContextMenu();
 			bool isFormsServed=OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.IsServed(OpenPmsDentalBusiness.Api.ImagesArea.PracticeFolder.Forms);
 			string formDir=isFormsServed ? "" : FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Forms");
@@ -2025,6 +2028,14 @@ namespace OpenPmsDental{
 				return;
 			}
 
+			if(((WpfControls.UI.MenuItem)sender).Name=="BeforeAfter"){
+				OpenBeforeAfterOfChosen();
+				return;
+			}
+			if(((WpfControls.UI.MenuItem)sender).Name=="Share"){
+				ShareChosen();
+				return;
+			}
 			if(HandleRegroupMenu(((WpfControls.UI.MenuItem)sender).Name)){
 				return;//FB-2b-2: Split into Single Images, Group into Mount...
 			}
@@ -2647,6 +2658,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select an item first.");
 				return;
 			}
+			if(!MayEndSharing(GetControlImageDisplaySelected().GetDocNumsLeaving(isWholeMount:true,out long mountNumLeaving),mountNumLeaving)) {//a mount moves whole, also when a place in it is chosen
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.ImageCreate)) {//for the other patient, as Paste asks for the one who gets the copy
 				return;
 			}
@@ -3235,6 +3249,10 @@ namespace OpenPmsDental{
 		private void FillCameraMenu(WpfControls.UI.ContextMenu contextMenuCamera,List<MountDef> listMountDefs){
 			contextMenuCamera.ClearMenuItemsClickEvent();
 			contextMenuCamera.Items.Clear();
+			if(ImageShareCalls.IsServed()){
+				contextMenuCamera.Add(Lan.g(this,"Same views as last time"),menuCameraSameViews_Click);
+				contextMenuCamera.AddSeparator();
+			}
 			for(int i=0;i<listMountDefs.Count;i++){
 				contextMenuCamera.Add(listMountDefs[i].Description,menuCameraMount_Click,listMountDefs[i]);
 			}
@@ -3439,6 +3457,7 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"The photo mount could not be made")+": "+ex.Message);
 				return;
 			}
+			RememberLayout(mount,mountDef);
 			FillImageSelector(false);
 			SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Mount,mount.MountNum));
 			WhenSelected(() => {
@@ -3450,14 +3469,16 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Covers the module with the session for mount (null: quick photos) and opens the camera once it is painted.</summary>
-		private void StartCameraSessionCore(Mount mount,long defNumCategory){
+		private void StartCameraSessionCore(Mount mount,long defNumCategory,List<ImagingCapture.Photo.PhotoSlot> listSlotsViews=null){
 			_controlCameraSession?.End();
 			_mountNumCameraCreated=0;
 			if(_formLauncherVideo!=null && !_formLauncherVideo.IsNullDisposedOrNotVis()){
 				_formLauncherVideo.Close();//the Video window would hold the camera
 			}
 			ControlCameraSession controlCameraSession=new ControlCameraSession(new ImagingCapture.Photo.OdPhotoStore(),x => LayoutManager.Scale(x));
-			string error=controlCameraSession.Start(_patient,mount,defNumCategory);
+			controlCameraSession.SetLayoutManager(LayoutManager);
+			controlCameraSession.EarlierPhotos=GetEarlierPhotos(mount);
+			string error=listSlotsViews!=null ? controlCameraSession.StartViews(_patient,listSlotsViews,defNumCategory) : controlCameraSession.Start(_patient,mount,defNumCategory);
 			if(error!=""){
 				controlCameraSession.Dispose();
 				MessageBox.Show(error);
@@ -3465,6 +3486,7 @@ namespace OpenPmsDental{
 			}
 			controlCameraSession.EventEnded+=controlCameraSession_EventEnded;
 			controlCameraSession.EventFullScreenToggle+=controlCameraSession_EventFullScreenToggle;
+			controlCameraSession.EventFiledLater+=(senderSession,waitingSettled) => TellSettled(new List<ImagingCapture.Recovery.WaitingSettled> { waitingSettled });
 			_controlCameraSession=controlCameraSession;
 			Controls.Add(controlCameraSession);
 			LayoutControls();
@@ -4057,6 +4079,7 @@ namespace OpenPmsDental{
 			LayoutManager.Move(elementHostZoomSlider,new Rectangle(elementHostWindowingSlider.Right+itemGap,elementHostToolBarMain.Bottom,LayoutManager.Scale(231),LayoutManager.Scale(25)));
 			LayoutManager.Move(toolBarPaint,new Rectangle(elementHostZoomSlider.Right+itemGap,elementHostToolBarMain.Bottom,Width-(elementHostZoomSlider.Right+itemGap),LayoutManager.Scale(25)));
 			int yTop=toolBarPaint.Bottom+pad;
+			yTop+=LayoutReady(toolBarPaint.Bottom);
 			int yBottom=Height-pad;
 			if(_isTreeDockerCollapsed){
 				imageSelector.Visible=false;

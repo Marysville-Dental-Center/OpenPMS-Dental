@@ -13,6 +13,8 @@ namespace ImagingCapture.Video {
 		SpaceInMainWindow=2,
 		///<summary>A camera trigger (still pin or polled control) that passed the debounce gate (design 8.4).</summary>
 		Trigger=3,
+		///<summary>The live picture lay on the earlier photo of the same view for a moment (docs/specs/share-images.md, section 7).</summary>
+		EarlierPhotoMet=4,
 	}
 
 	///<summary>Why a photo request was not carried out. None means it was accepted.</summary>
@@ -126,7 +128,7 @@ namespace ImagingCapture.Video {
 		public static string GetDropText(CaptureDropReason captureDropReason) {
 			switch(captureDropReason) {
 				case CaptureDropReason.Busy:
-					return "Ignored: the previous photo is still being saved.";
+					return "Ignored: the previous photo is still being taken.";
 				case CaptureDropReason.WindowDisabled:
 					return "Ignored while another window or message is open.";
 				case CaptureDropReason.NoPatient:

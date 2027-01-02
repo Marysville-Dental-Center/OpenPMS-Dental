@@ -245,6 +245,7 @@
       "apitrialtests": {
         "type": "Project",
         "dependencies": {
+          "BCLAIMTests": "[1.0.0, )",
           "CodeBase": "[1.0.0, )",
           "DataConnectionBase": "[1.0.0, )",
           "ImagingCapture": "[1.0.0, )",
@@ -261,6 +262,19 @@
           "WindowChecksTests": "[1.0.0, )",
           "WpfControlsOD": "[1.0.0, )",
           "bblanchon.PDFium.Win32": "[161.0.8206, )"
+        }
+      },
+      "bclaimtests": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MSTest.TestAdapter": "[4.5.3, )",
+          "MSTest.TestFramework": "[4.5.3, )",
+          "Microsoft.NET.Test.Sdk": "[18.12.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "OpenPmsDentalStorage": "[1.0.0, )",
+          "UnitTestsCore": "[1.0.0, )"
         }
       },
       "CodeBase": {

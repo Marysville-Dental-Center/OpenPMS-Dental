@@ -277,7 +277,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Reports_Served_TheTimerRetrievesNothing() {
 			//The program's timer returns before it reads a preference, a clearinghouse or the database.
-			B.Clearinghouses.RetrieveReportsAutomatic(false,x => throw new InvalidOperationException("Must not be asked."));
+			B.Clearinghouses.RetrieveReportsAutomatic(false);
 		}
 
 		[TestMethod]

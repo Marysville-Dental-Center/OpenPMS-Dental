@@ -34,6 +34,13 @@
 # Added on purpose since (CRASH-FOLDER): FormPath saves the folder for crash reports by itself, after the rest of the window (CrashFolder.Save); a save, as its others, which reads nothing but what is in memory. The folder itself is looked at in the background.
 # Added on purpose since (images, 1.0.3): FrmDocInfo's Save asks for Image Edit and UnmountedBar's Delete for Image Delete (ImageSignaturePermissions.IsAuthorizedToEdit, IsAuthorizedToDelete), which are answered from the rights in memory.
 # Added on purpose since (images, 1.0.4): ControlImages reads the name of the one who gets the images before Move to Patient asks (Patients.GetLim, a single patient, after they were chosen); ImageSelector's drag out of the list asks for Image Export (Security.IsAuthorized), which is answered from the rights in memory.
+# Added on purpose (LEGACY-SEND, LS-7): FormClaimEdit, FormCanadaPaymentReconciliation and FormCanadaSummaryReconciliation read what a message to Canada's claim networks is made of behind the progress window (ClaimRunWaiting), which this scan does not see (CanadianSender.Send, CanadianOutput.GetPaymentReconciliations, CanadianOutput.GetSummaryReconciliation).
+# Added on purpose since (SHARE-IMAGES, MARKUP-WORDS): BeforeAfterL asks for rights, which are in memory; MarkupL and FormMarkupTableEdit ask MarkupEdit what is wrong with a typed text, which reads nothing but that text.
+# Added on purpose since (EFORM-SERVER): SheetImportHealth, which saves, looks with an allergy that the practice's list lacks whether the chart has it under Other already, by the names of the whole list (AllergyDefs.GetAll).
+# Added on purpose since (SHEET-FIT): FormOpenL.ReadPeople asks whose name has no room on a sheet, off the window's thread and under the progress window.
+# Added on purpose since (ERA-AGAIN): FormDeletedEras asks for its list behind its progress window (DeletedEras.Read) and for the user's rights, in memory; FormEtrans835Edit reads the rows of the claims once more before Batch makes a payment, which must not be a second, empty one.
+# Added on purpose since (ERA-TYPED-BEFORE): EtransL and FormEtrans835Edit read what stands on the claims before Finalize Payment asks (EraTypedBefore.GetQuestionFinalize), and FormEtrans835Edit for the notes under its claims. Read through the OpenPMS API, the notes come in the background (Reads_AskClaimsNow) and a double click waits behind the progress window (ReadOnNoClaim).
+# Added on purpose since (PLAN-RECKON): PayPlanL asks for the right Payment Create before it moves a plan's money to whose it is, which is answered from the rights in memory.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -42,6 +49,7 @@ ApiSettingsWindowData	1
 AppointmentL	27
 ApptEditCheck	1
 BackupBefore	1
+BeforeAfterL	1
 BesideProgramWindows	3
 BrokenApptGraphOptionsCtrl	1
 CameraButtonSetting	1
@@ -64,7 +72,7 @@ ComboClinic	1
 CommlogL	2
 ContrPerio	6
 ControlAccount	64
-ControlAppt	47
+ControlAppt	45
 ControlApptPanel	10
 ControlCameraSession	6
 ControlChart	82
@@ -101,7 +109,7 @@ EdsValidationL	8
 EmailAttachL	8
 EmailPreviewControl	14
 EmailReadsL	2
-EtransL	31
+EtransL	32
 FeeL	5
 FeeSchedSetup	1
 FileAtoZ	2
@@ -142,14 +150,14 @@ FormBillingDefaults	3
 FormBillingOptions	8
 FormBillingTypeMerge	1
 FormBlockoutCutCopyPaste	2
-FormCCDPrint	16
+FormCCDPrint	7
 FormCDSILabResult	1
 FormCDSIntervention	2
 FormCDSSetup	1
 FormCameraSettings	1
 FormCanadaOutstandingTransactions	1
-FormCanadaPaymentReconciliation	1
-FormCanadaSummaryReconciliation	1
+FormCanadaPaymentReconciliation	2
+FormCanadaSummaryReconciliation	2
 FormCardTransactions	5
 FormCareCredit	3
 FormCareCreditSetup	1
@@ -170,7 +178,7 @@ FormClaimAttachSnipDXC	1
 FormClaimAttachment	6
 FormClaimCreate	3
 FormClaimCustomTrackingUpdate	1
-FormClaimEdit	57
+FormClaimEdit	58
 FormClaimFormEdit	2
 FormClaimOverpay	2
 FormClaimPayBatch	11
@@ -213,6 +221,7 @@ FormDatabaseMaintTemp	5
 FormDatabaseMaintenance	12
 FormDatabaseMaintenancePat	4
 FormDefEditImages	1
+FormDeletedEras	2
 FormDentalSchoolSetup	1
 FormDepositEdit	13
 FormDeposits	3
@@ -294,7 +303,7 @@ FormEtrans834Preview	2
 FormEtrans835ClaimEdit	2
 FormEtrans835ClaimPay	13
 FormEtrans835ClaimSelect	10
-FormEtrans835Edit	12
+FormEtrans835Edit	16
 FormEtrans835ProcEdit	1
 FormEtrans835s	2
 FormEtransEdit	3
@@ -372,13 +381,14 @@ FormLanguageAndRegion	2
 FormLateCharges	3
 FormLetterMerges	3
 FormLimitedStatementSelect	1
-FormLogOn	7
+FormLogOn	6
 FormLoincs	1
 FormMaintBoard	7
 FormMaintHistory	7
 FormMaintItemEdit	8
 FormMaintRecordEdit	5
 FormMaintWorkDays	1
+FormMarkupTableEdit	1
 FormMaterialsUsed	7
 FormMedLabEdit	10
 FormMedLabHL7MsgText	1
@@ -394,8 +404,8 @@ FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
 FormOnlinePayments	3
-FormOpenDental	57
-FormOpenL	2
+FormOpenDental	51
+FormOpenL	3
 FormOperatories	3
 FormOperatoryEdit	5
 FormOrthoAutoClaims	10
@@ -575,7 +585,7 @@ FormScheduledProcessesEdit	2
 FormScreenEdit	2
 FormScreenGroupEdit	8
 FormScreenGroups	2
-FormSecurity	2
+FormSecurity	1
 FormSetupWizard	2
 FormSetupWizardProgress	1
 FormSheetDefEdit	2
@@ -674,20 +684,8 @@ FrmCameraSettingsControls	1
 FrmCaptureSession	2
 FrmCaptureSettings	1
 FrmChartLetterProperties	2
-FrmChildCareMap	10
-FrmChildCheckIn	5
-FrmChildCheckInBadge	1
-FrmChildEdit	4
-FrmChildMapLog	4
-FrmChildParentLinkEdit	4
-FrmChildParents	1
-FrmChildRoomLogEdit	2
-FrmChildRoomLogs	4
-FrmChildRooms	1
-FrmChildren	3
 FrmClearinghouseIntervention	1
 FrmCommItem	2
-FrmCommItemHistory	1
 FrmCountyEdit	1
 FrmCrmSettings	1
 FrmDecimalSettings	1
@@ -743,7 +741,7 @@ JazzClassicCapture	1
 LabelSingle	1
 LedgerL	7
 LegacySendL	3
-MarkupL	1
+MarkupL	2
 MaterialsUsedL	3
 MediaDent	1
 MedicalEobL	8
@@ -766,7 +764,7 @@ PaperlessTechnology	6
 PatFieldL	1
 PatRestrictionL	1
 PatientL	4
-PayPlanL	6
+PayPlanL	7
 PinBoard	7
 PluginLoader	1
 PopupHelper2	1
@@ -787,8 +785,8 @@ RiskyStepL	1
 RxAlertL	1
 ScheduleSetup	1
 SettingsWindowL	2
-Shared	3
-SheetImportHealth	3
+Shared	2
+SheetImportHealth	4
 SheetImportInsurance	9
 SheetLayoutController	1
 SheetPrinting	3

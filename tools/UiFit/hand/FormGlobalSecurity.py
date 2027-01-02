@@ -68,7 +68,6 @@ def layout(h):
         if lab == "label1":
             h.set("butChange", Fg + 82 + 6, gy, 70, H)
         gy += P
-    h.set("labelGlobalDateLockDisabled", 8 + 16, gy, gw - 8 - 24, 18)
     gy += 18 + 8
     h.set("groupBox2", 8, y, gw, gy)
     h.watch("groupBox2")

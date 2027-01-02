@@ -70,7 +70,7 @@
       <FontSize>9</FontSize>
       <FontName>Microsoft Sans Serif</FontName>
       <FontIsBold>false</FontIsBold>
-      <XPos>249</XPos>
+      <XPos>286</XPos>
       <YPos>125</YPos>
       <Width>5</Width>
       <Height>17</Height>
@@ -224,7 +224,7 @@
       <YPos>32</YPos>
       <Width>395</Width>
       <Height>30</Height>
-      <GrowthBehavior>None</GrowthBehavior>
+      <GrowthBehavior>DownGlobal</GrowthBehavior>
       <RadioButtonValue />
       <RadioButtonGroup />
       <IsRequired>false</IsRequired>
@@ -270,9 +270,9 @@
       <FontSize>9</FontSize>
       <FontName>Microsoft Sans Serif</FontName>
       <FontIsBold>false</FontIsBold>
-      <XPos>282</XPos>
+      <XPos>319</XPos>
       <YPos>125</YPos>
-      <Width>115</Width>
+      <Width>78</Width>
       <Height>17</Height>
       <GrowthBehavior>None</GrowthBehavior>
       <RadioButtonValue />
@@ -295,7 +295,7 @@
       <FontSize>9</FontSize>
       <FontName>Microsoft Sans Serif</FontName>
       <FontIsBold>false</FontIsBold>
-      <XPos>256</XPos>
+      <XPos>293</XPos>
       <YPos>125</YPos>
       <Width>24</Width>
       <Height>17</Height>
@@ -397,7 +397,7 @@
       <FontIsBold>false</FontIsBold>
       <XPos>132</XPos>
       <YPos>125</YPos>
-      <Width>115</Width>
+      <Width>152</Width>
       <Height>17</Height>
       <GrowthBehavior>None</GrowthBehavior>
       <RadioButtonValue />

@@ -18,7 +18,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///stopped part way is finished by merging the same two again.</summary>
 		public static void Merge(long provNumFrom,long provNumInto) {
 			(Rows.ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().Send<ApiProvider>(new ApiCall(ApiOperations.MergeProviders) { Timeout=_timeout,
-				Body=new MergeProvidersRequest { ProvNumFrom=provNumFrom,ProvNumInto=provNumInto } });
+				Body=new MergeProvidersRequest { ProvNumFrom=provNumFrom,ProvNumInto=provNumInto,
+					ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.Provider>(ApiOperations.MergeProviders,"provider",new[] { provNumFrom,provNumInto }) } });
 		}
 	}
 }

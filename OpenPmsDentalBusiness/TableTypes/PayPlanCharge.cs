@@ -79,9 +79,9 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore,JsonIgnore]
 		public bool IsDebitAdjustment {
 			get {
-				//Any patient payment plan debit that is negative and not attached to anything is considered an adjustment.
+				//Any patient payment plan debit that is negative and not attached to anything is considered an adjustment, unless it has interest: that is a charge (PayPlanEdit.IsAdjustment).
 				//Any dynamic payment plan debit with a LinkType of Adjustment is obviously an adjustment as well.
-				if((ChargeType==PayPlanChargeType.Debit && LinkType==PayPlanLinkType.None && CompareDouble.IsLessThanZero(Principal))
+				if((ChargeType==PayPlanChargeType.Debit && LinkType==PayPlanLinkType.None && CompareDouble.IsLessThanZero(Principal) && CompareDouble.IsZero(Interest))
 					|| (ChargeType==PayPlanChargeType.Debit && LinkType==PayPlanLinkType.Adjustment))
 				{
 					return true;

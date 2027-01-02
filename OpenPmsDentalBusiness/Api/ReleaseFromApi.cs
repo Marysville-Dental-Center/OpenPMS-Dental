@@ -70,6 +70,9 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ReleaseBusyException ex) {
 				throw new IOException("The server is not ready with the published release. Try again in a few minutes.",ex);
 			}
+			catch(InvalidDataException ex) {//no IOException, which is what everybody catches here
+				throw new IOException("The OpenPMS API's answer about the published release could not be read.",ex);
+			}
 			_timestampOpened=TimeProvider.System.GetTimestamp();
 			return _apiReleaseSource??throw new IOException("The OpenPMS API did not say which release is published.");
 		}

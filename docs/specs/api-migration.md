@@ -164,7 +164,6 @@ Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers a
   | Area | What | What it needs |
   |---|---|---|
   | [The ledger](../port-notes/MA-ROUTE-LEDGER.md#not-routed) | the window of card transactions | [its design](card-transactions-window.md) is there; the window is to be built |
-  | [Users, permissions, providers and clinics](../port-notes/MA-ROUTE-SECURITY.md#not-routed-and-why) | the Central Manager's push (`applyCentralSecurity`) | its operation's specification |
   | [Insurance setup](../port-notes/MA-ROUTE-INS.md#not-routed-and-why), [patients](../port-notes/MA-ROUTE-PAT.md#not-routed-and-why) | the marked direct blocks (`KeepDirect`: the 834 import while one of the two is on, a plan taken off appointments) | nothing: they end when the two are switched on together |
 
 - Before an area is switched on: the step-by-step review, and the program against the real service on a scratch database ([api-trial.md](api-trial.md), design).

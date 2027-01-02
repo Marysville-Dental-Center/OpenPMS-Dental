@@ -112,6 +112,24 @@ namespace M2MISCTests {
 			Assert.IsTrue(contrPerio.IsDirectionManual(0));
 		}
 
+		///<summary>A bleeding mark before anything is typed belongs to the first place, where the cursor is. It went to the second, and the cursor with it. At any other empty place after an empty one it stayed already.</summary>
+		[TestMethod]
+		[DataRow(EnumAdvanceSequence.MaxFirst)]
+		[DataRow(EnumAdvanceSequence.FacialsFirst)]
+		public void AMarkAtTheFirstPlace_StaysThere(EnumAdvanceSequence enumAdvanceSequence) {
+			ContrPerio contrPerio=LoadChart(enumAdvanceSequence);
+			int row=Row(contrPerio);
+			contrPerio.ButtonPressedLetter("b");
+			Assert.AreEqual((1,row),(Col(contrPerio),Row(contrPerio)));
+			PerioCell GetCell(int col) => contrPerio.GetPerioCellFromColRow(new WpfControls.UI.ColRow(col,row));
+			Assert.AreEqual(BleedingFlags.Blood,GetCell(1).Bleeding);
+			Assert.AreEqual(BleedingFlags.None,GetCell(2).Bleeding);
+			contrPerio.ButtonPressedNumber(3);
+			contrPerio.ButtonPressedLetter("s");//of the number just typed, as ever
+			Assert.AreEqual(BleedingFlags.Blood|BleedingFlags.Suppuration,GetCell(1).Bleeding);
+			Assert.AreEqual(2,Col(contrPerio));
+		}
+
 		[TestMethod]
 		public void FacialsFirst_ChosenDirection_HoldsInTheSection() {
 			//Before 25.4 the Facials First path set the direction again on every keystroke, so the button had no effect.

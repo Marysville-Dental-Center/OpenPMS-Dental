@@ -175,7 +175,7 @@ namespace UiRefreshTests {
 				Assert.AreEqual(BuildKind.UserControlAddUnscaled,listScanTypes.Single(x => x.Type.Name=="UserControlAccountRecAndRepCharges").Kind);
 				Assert.AreEqual(BuildKind.UserControlAdd,listScanTypes.Single(x => x.Type.Name=="ControlAccount").Kind);
 				Assert.AreEqual(BuildKind.UserControlPlain,listScanTypes.Single(x => x.Type.Name=="DashboardTabCtrl").Kind,"The graph's UserControls.");
-				Assert.IsTrue(listScanTypes.Any(x => x.Assembly=="CentralManager" && x.Kind==BuildKind.PlainWindow),"The plain exes' forms.");
+				Assert.IsTrue(listScanTypes.Any(x => x.Assembly=="MySQLManager" && x.Kind==BuildKind.PlainWindow),"The plain exes' forms.");
 				Assert.IsTrue(listScanTypes.Count(x => typeof(Form).IsAssignableFrom(x.Type))>800,"About 892 forms: "+listScanTypes.Count(x => typeof(Form).IsAssignableFrom(x.Type)));
 				Assert.IsTrue(listScanTypes.Count(x => typeof(UserControl).IsAssignableFrom(x.Type))>100,"About 153 UserControls.");
 			});

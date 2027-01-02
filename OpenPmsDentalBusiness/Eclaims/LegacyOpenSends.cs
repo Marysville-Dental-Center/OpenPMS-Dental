@@ -55,10 +55,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>The API's events after which the open claims may be others: a send begun, sent, not sent or not known, on any computer.</summary>
 		public static IReadOnlyList<string> ListEventTypes { get; }=new[] { "claim.updated","claim.sent" };
 
-		///<summary>Whether anything of this is shown: from the two rows of the setting on this computer, without asking the API. False when they could not be read.</summary>
+		///<summary>Whether anything of this is shown: from the two rows of the setting on this computer and the practice's region, without asking the API. False when they could not be read.</summary>
 		public static bool IsUsed() {
 			try {
-				return ApiClaims.IsProgramSendingForApi();
+				return ApiClaims.HasProgramSends();
 			}
 			catch(ApiAreaUnavailableException) {//the window shows nothing more than before; a send or a print asks the setting itself, and says so
 				return false;

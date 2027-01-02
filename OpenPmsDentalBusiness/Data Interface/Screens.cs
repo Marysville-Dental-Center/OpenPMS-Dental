@@ -22,37 +22,33 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ScreenCrud.SelectOne(screenNum);
 		}
 
-		///<summary>A new screening for the group, not saved: with the values of the last one ("remembers" them) and the next order number.  A copy with no number of its own, so
-		///nothing done to it, Cancel or Delete included, touches the last one.</summary>
+		///<summary>The next screening of a group, not saved yet. Of the one before it has the group, the grade and the age, which a class has in common; the age is for a person without a name (SetFromPatient has a patient's own).
+		///Nothing that was found in the person before, nor a comment, a birth date or an urgency (PARITY-WEB).</summary>
 		public static Screen CreateNext(List<Screen> listScreens) {
 			Meth.NoCheckMiddleTierRole();
-			if(listScreens.Count==0) {
-				return new Screen { ScreenGroupOrder=1 };
+			Screen screen=new Screen { ScreenGroupOrder=1,Gender=PatientGender.Unknown };
+			if(listScreens.Count>0) {
+				Screen screenBefore=listScreens[listScreens.Count-1];
+				screen.ScreenGroupNum=screenBefore.ScreenGroupNum;
+				screen.ScreenGroupOrder=screenBefore.ScreenGroupOrder+1;
+				screen.GradeLevel=screenBefore.GradeLevel;
+				screen.Age=screenBefore.Age;
 			}
-			Screen screen=listScreens[listScreens.Count-1].Copy();
-			screen.ScreenNum=0;
-			screen.ScreenGroupOrder++;
 			return screen;
 		}
 
-		///<summary>The sheet for the next anonymous person: a new one, not saved yet, with the answers of the one before to start with. A signature is not
-		///carried over: it is of the person before.</summary>
-		public static Sheet CreateNextSheet(Sheet sheet) {
+		///<summary>The sheet of the next person without a name, as its layout has it: of the one before it takes the grade and the age, as CreateNext.</summary>
+		public static void FillNextSheet(Sheet sheetNext,Sheet sheetBefore) {
 			Meth.NoCheckMiddleTierRole();
-			Sheet sheetNext=sheet.Copy();
-			sheetNext.SheetNum=0;
-			sheetNext.IsNew=true;
-			sheetNext.SheetFields.RemoveAll(x => x.FieldType==SheetFieldType.Parameter);//saved anew from Parameters
 			foreach(SheetField sheetField in sheetNext.SheetFields) {
-				sheetField.SheetFieldNum=0;
-				sheetField.SheetNum=0;
-				if(sheetField.FieldType==SheetFieldType.SigBox || sheetField.FieldType==SheetFieldType.SigBoxPractice) {
-					sheetField.FieldValue="";
-					sheetField.DateTimeSig=DateTime.MinValue;
-					sheetField.UserSigned=0;
+				if(sheetField.FieldName!="GradeLevel" && sheetField.FieldName!="Age") {
+					continue;
+				}
+				SheetField sheetFieldBefore=sheetBefore.SheetFields.Find(x => x.FieldName==sheetField.FieldName && x.FieldType==sheetField.FieldType);
+				if(sheetFieldBefore!=null) {
+					sheetField.FieldValue=sheetFieldBefore.FieldValue;
 				}
 			}
-			return sheetNext;
 		}
 
 		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing. A birth date that this user may not see is left empty; the age is
@@ -299,7 +295,8 @@ namespace OpenPmsDentalBusiness{
 		private static bool CanComplete(ScreeningProcedure screeningProcedure,double procFee,List<(string name,string reason)> listRefused) {
 			long codeNum=ProcedureCodes.GetCodeNum(screeningProcedure.ProcCode);
 			if(codeNum<1) {
-				return true;//not a code of the practice: nothing is made of it
+				listRefused.Add((screeningProcedure.GetName(),ScreeningApi.GetTextNoCode()));
+				return false;
 			}
 			string reason="";
 			if(Security.IsAuthorized(EnumPermType.ProcComplCreate,DateTime.Today,codeNum,procFee,x => reason=x)) {
@@ -431,6 +428,10 @@ namespace OpenPmsDentalBusiness{
 				}
 				if(screenChartType==ScreenChartType.TP) {//Create TP'd sealant procs if they don't already exist for this patient.
 					if(Procedures.GetProcForPatByToothSurfStat(patNum,toothNum,surf,ProcStat.TP)!=null) {
+						continue;
+					}
+					if(ProcedureCodes.GetCodeNum("D1351")<1) {
+						listRefused.Add((new ScreeningProcedure("D1351",ProcStat.TP,tooth,surf).GetName(),ScreeningApi.GetTextNoCode()));
 						continue;
 					}
 					Procedure procedure=Procedures.CreateProcForPatNum(patNum,ProcedureCodes.GetCodeNum("D1351"),surf,tooth,ProcStat.TP,provNum);

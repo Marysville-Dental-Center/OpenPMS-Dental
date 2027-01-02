@@ -90,7 +90,7 @@ The mount's own texts, with their fields, and what somebody wrote onto a mount o
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
 **As they were** (owner, 2026-12-27, and their like; clinical documents and the texts on mounts were among them until 2026-12-30): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
-Query; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
+Query; and people who are not patients: providers, referral sources that are not patients, contacts, an anonymous screening.
 
 ## 3a. Fields that staff choose
 

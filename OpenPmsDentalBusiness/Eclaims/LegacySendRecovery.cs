@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>How far this computer's clock and the API server's may be apart, and how long a begin may take.</summary>
 		private static readonly TimeSpan _timeSpanClocks=TimeSpan.FromMinutes(5);
 		public const string ReasonNotHandedOver="Open PMS stopped before the claims were handed over.";
+		public const string ReasonMessageNotHandedOver="Open PMS stopped before the message was handed over.";
+		public const string ReasonNoAnswer="Open PMS stopped before the answer came.";
 		public const string ReasonHandingOver="Open PMS stopped while the claims were handed over.";
 		public const string ReasonTaken="Open PMS stopped before it handed the claims over, but their file is gone from the export folder.";
 		public const string ReasonRejected="The clearinghouse rejected the batch as a whole.";
@@ -40,10 +42,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private readonly TimeProvider _timeProvider;
 		private readonly long _userNum;
 		private readonly Func<LegacySendEntry,LegacyTakenBatch> _funcReadTaken;
+		private readonly Func<LegacySendEntry,byte[],CdaAnswer> _funcReadCda;
+		///<summary>Of the note that is told now: CdaFound.ActionStored.</summary>
+		private Action? _actionStored;
 
 		public LegacySendRecovery(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,TimeProvider timeProvider,long userNum,
-			Func<LegacySendEntry,LegacyTakenBatch> funcReadTaken)
+			Func<LegacySendEntry,LegacyTakenBatch> funcReadTaken,Func<LegacySendEntry,byte[],CdaAnswer>? funcReadCda=null)
 		{
+			_funcReadCda=funcReadCda??ReadCda;
 			_legacySendApi=legacySendApi;
 			_legacySendJournal=legacySendJournal;
 			_timeProvider=timeProvider;
@@ -139,6 +145,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
+		///<summary>What Canada's service answered, by the connection that the message went through.</summary>
+		private static CdaAnswer ReadCda(LegacySendEntry legacySendEntry,byte[] arrayBytes) {
+			return Canadian.ReadAnswer(arrayBytes,Clearinghouses.GetClearinghouse(legacySendEntry.Request.ClearinghouseNum)??new Clearinghouse { CommBridge=legacySendEntry.CommBridge });
+		}
+
+		///<summary>Of a message to Canada's networks, whose answer is in the note or may still have come (CdaLateAnswer). Null without one. isNotHandedOver: it was never given to the service.</summary>
+		private FinishLegacyClaimSendRequest? FindCdaAnswer(LegacySendNote legacySendNote,out bool isNotHandedOver) {
+			CdaFound cdaFound=CdaLateAnswer.Look(legacySendNote,x => _funcReadCda(legacySendNote.Entry,x));
+			isNotHandedOver=cdaFound.IsNotHandedOver;
+			_actionStored=cdaFound.ActionStored;
+			return cdaFound.Answer==null ? null : CanadianFinish.Make(cdaFound.Answer,legacySendNote.Entry.Message);
+		}
+
 		///<summary>By the batch's own number, so that neither an earlier nor a later send of a claim answers for this one.</summary>
 		public static LegacyTakenBatch ReadTaken(ClearinghouseApiClient clearinghouseApiClient,LegacySendEntry legacySendEntry) {
 			if(legacySendEntry.BatchNumber==0 || legacySendEntry.Request.ClaimNums.Count==0) {
@@ -184,7 +203,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						continue;
 					}
 					isAnswering&=isDone!=null;
-					if(_timeProvider.GetUtcNow()-legacySendNote.Entry.DateTimeCreated>TimeSpanKept) {
+					if(_timeProvider.GetUtcNow()-legacySendNote.Entry.DateTimeCreated>TimeSpanKept && legacySendNote.Entry.Answer==null) {//a Canadian carrier's answer may be a payment: it is not given up
 						_legacySendJournal.Log("an old note of a send ("+legacySendNote.Entry.Step+"): the API never took it.");
 						List<string> listPathsLeft=LegacyBatchFiles.FindLeft(legacySendNote.Entry.CommBridge,legacySendNote.Entry.ListFiles);
 						if(legacySendNote.Entry.Step==LegacySendStep.Known) {
@@ -194,6 +213,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 							SetToShow(legacySendNote,LegacyFinishOutcome.Recorded,listPathsLeft);
 						}
 						else {
+							if(CdaLateAnswer.IsOfCda(legacySendNote.Entry)) {
+								CdaLateAnswer.RemoveLeft(legacySendNote.Entry);
+							}
 							legacySendNote.Delete();
 						}
 					}
@@ -306,9 +328,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>True: done, the API has it, needs nothing, or a person has to read it (the note says so). False: not now, for this one's own reason. Null: the API does not answer.</summary>
 		private bool? TellResult(LegacySendNote legacySendNote,List<LegacySendEntry> listLegacySendEntries) {
 			LegacySendEntry legacySendEntry=legacySendNote.Entry;
+			if(legacySendEntry.LegacyRequestNum!=0) {//LS-7
+				return CanadianRequester.TellLeft(_legacySendApi,legacySendNote,x => _funcReadCda(legacySendEntry,x));
+			}
+			_actionStored=null;
 			long legacySendNum=legacySendEntry.LegacySendNum;
 			bool isAckAwaited=false;
 			bool isLater;
+			bool isOfCda=CdaLateAnswer.IsOfCda(legacySendEntry);
 			FinishLegacyClaimSendRequest finishLegacyClaimSendRequest;
 			switch(legacySendEntry.Step) {
 				case LegacySendStep.Asking:
@@ -331,6 +358,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					finishLegacyClaimSendRequest=MakeNotSent();
 					break;
+				case LegacySendStep.FileNamed when RamqBatch.IsOf(legacySendEntry):
+				case LegacySendStep.Known when RamqBatch.IsOf(legacySendEntry):
+					finishLegacyClaimSendRequest=RamqBatch.MakeFinishAfterStop(legacySendEntry);
+					break;
 				case LegacySendStep.Begun:
 				case LegacySendStep.FileNamed:
 					bool mayBeTaken=LegacyBatchFiles.MayBeTaken(legacySendEntry.CommBridge,legacySendEntry.ListFiles);
@@ -340,6 +371,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					finishLegacyClaimSendRequest=Note(legacySendNote,isRemoved && !mayBeTaken ? MakeNotSent() : MakeNotKnown(legacySendEntry,mayBeTaken ? ReasonTaken : ReasonHandingOver));
 					break;
 				case LegacySendStep.HandingOver:
+					if(isOfCda) {
+						finishLegacyClaimSendRequest=FindCdaAnswer(legacySendNote,out bool isNotHandedOver)??(isNotHandedOver ? MakeNotSent()
+							: new FinishLegacyClaimSendRequest { Result=LegacyFinish.StateUnknown,Reason=ReasonHandingOver,MessageText=LegacyFinish.GetText(legacySendEntry.Message) });
+						if(legacySendEntry.Answer==null) {
+							Note(legacySendNote,finishLegacyClaimSendRequest);
+						}
+						break;
+					}
 					if(legacySendEntry.CommBridge==EclaimsCommBridge.OpenPmsApi) {
 						FinishLegacyClaimSendRequest? finishTaken=FindTaken(legacySendEntry,out isLater,out isAckAwaited);
 						if(isLater) {
@@ -355,6 +394,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					finishLegacyClaimSendRequest=Note(legacySendNote,MakeNotKnown(legacySendEntry,ReasonHandingOver));
 					break;
+				case LegacySendStep.AckAwaited when isOfCda:
+					FinishLegacyClaimSendRequest? finishLate=FindCdaAnswer(legacySendNote,out bool _);
+					if(finishLate==null) {
+						return false;//the API knows that nobody knows; looked for again until the note is old
+					}
+					finishLegacyClaimSendRequest=finishLate;
+					break;
 				case LegacySendStep.AckAwaited:
 					string? acknowledgment=_funcReadTaken(legacySendEntry).Acknowledgment;
 					if(acknowledgment==null) {
@@ -362,6 +408,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					LegacyFinishResult legacyFinishResultAck=LegacyFinish.Tell(_legacySendApi,legacySendNum,MakeSent(acknowledgment));
 					return legacyFinishResultAck.Outcome!=LegacyFinishOutcome.Later ? true : IsNoAnswer(legacyFinishResultAck.ApiException!) ? (bool?)null : false;
+				case LegacySendStep.Known when isOfCda && legacySendEntry.Result!=LegacyFinish.StateNotSent:
+					finishLegacyClaimSendRequest=FindCdaAnswer(legacySendNote,out bool _)??new FinishLegacyClaimSendRequest { Result=LegacyFinish.StateUnknown,
+						Reason=legacySendEntry.Reason,MessageText=LegacyFinish.GetText(legacySendEntry.Message) };
+					break;
 				default://Known
 					bool isAckLost=legacySendEntry.Result==LegacyFinish.StateSent && legacySendEntry.Acknowledgment==null && legacySendEntry.AckCode!="";
 					if(isAckLost || (legacySendEntry.CommBridge==EclaimsCommBridge.OpenPmsApi && legacySendEntry.Result==LegacyFinish.StateUnknown)) {
@@ -384,9 +434,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					}
 					break;
 			}
-			LegacyFinishResult legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacySendNum,finishLegacyClaimSendRequest);
+			LegacyFinishResult legacyFinishResult=CanadianFinish.Tell(_legacySendApi,legacySendNum,finishLegacyClaimSendRequest,out bool _);
 			if(legacyFinishResult.Outcome==LegacyFinishOutcome.Later) {
 				return IsNoAnswer(legacyFinishResult.ApiException!) ? (bool?)null : false;
+			}
+			if(isOfCda && legacyFinishResult.Outcome==LegacyFinishOutcome.Refused && (legacySendEntry.Answer!=null || CanadianRequester.IsOfOtherUser(legacyFinishResult.ApiException!))) {
+				return false;//a carrier's answer, here or still to come, is not given up: it may be a payment, and the API may take it after an update, or from another user
+			}
+			if(isOfCda && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded && finishLegacyClaimSendRequest.ResponseText!=null) {
+				_actionStored?.Invoke();//what the answer asks of staff is an alert of the API's
+				return true;
+			}
+			if(isOfCda && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded && finishLegacyClaimSendRequest.Result==LegacyFinish.StateUnknown && legacySendEntry.Answer==null) {
+				legacySendNote.Add(LegacySendStep.AckAwaited);
+				legacySendNote.Dispose();
+				return true;
 			}
 			//Of a send this program knows nothing of, somebody else's word on it stands, and there is nothing to tell a person. Else they have to read it, as in the window. That the claims went, by the
 			//insurance's answer or because the API's own clearinghouse has the batch, is the result, unless this program told that they did not.

@@ -583,6 +583,42 @@ namespace OpenPmsApi.Tests {
 			},AnswerNo);
 		}
 
+		///<summary>A saved plan that didn't go to eClinicalWorks could only be saved once more, which made a second plan: Save TP on a saved plan offers to send it. Without eClinicalWorks it says what it always said.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveTP_OnASavedPlan_OffersToSendIt() {
+			string Press(bool isEcw) {
+				List<string> listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:false);
+					DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isEcw)+" WHERE ProgName='"+ProgramName.eClinicalWorks+"'");
+					Programs.RefreshCache();
+					OpenPmsDental.Bridges.ECW.AptNum=isEcw ? 1 : 0;
+					try {
+						moduleRig.Show(_treatDb.Tina);
+						moduleRig.ClickPlan(_treatDb.TreatPlanNumDeclined);
+						int countPlans=moduleRig.Plans.Count;
+						//What was signed since is another PDF.
+						TreatPlan treatPlan=moduleRig.Plans.Single(x => x.TreatPlanNum==_treatDb.TreatPlanNumDeclined);
+						string content=(string)moduleRig.Call("GetContentOfPlan")!;
+						Assert.AreEqual(content,(string)moduleRig.Call("GetContentOfPlan")!);
+						treatPlan.Signature="c2FtcGxl";
+						Assert.AreNotEqual(content,(string)moduleRig.Call("GetContentOfPlan")!);
+						treatPlan.Signature="";
+						moduleRig.Call("ToolBarMainCreate_Click");
+						Assert.AreEqual(countPlans,moduleRig.Plans.Count);
+					}
+					finally {
+						OpenPmsDental.Bridges.ECW.AptNum=0;
+						DataCore.NonQ("UPDATE program SET Enabled=0 WHERE ProgName='"+ProgramName.eClinicalWorks+"'");
+						Programs.RefreshCache();
+					}
+				});
+				return string.Join(" | ",listMessages);
+			}
+			StringAssert.Contains(Press(isEcw:true),"Send it to the other program? If it was sent before, the other program then has it twice.");
+			StringAssert.Contains(Press(isEcw:false),"An Active or Inactive TP must be selected before saving a TP.");
+		}
+
 		///<summary>TYPED-TEXT: a click on the toolbar does not take the focus from the note: before, the plan was saved without the words typed last.</summary>
 		[TestMethod]
 		[Timeout(180000)]

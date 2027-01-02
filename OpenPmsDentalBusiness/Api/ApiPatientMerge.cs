@@ -57,6 +57,25 @@ namespace OpenPmsDentalBusiness.Api {
 				+"Would you like to overwrite the merge into value with the merge from value?\r\n(Cancel will abort the merge)";
 		}
 
+		///<summary>PARITY-WEB: the carriers of the coverages that came with the merged chart, which stand behind the patient's own (PatientMerged.CoveragesToOrder), in their order. Throws ApiException.</summary>
+		public static List<string> GetCarriersToOrder(long patNumInto,IReadOnlyList<long>? listPatPlanNums) {
+			if(listPatPlanNums==null || listPatPlanNums.Count==0) {
+				return new List<string>();//none, or a server that doesn't say it
+			}
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patNumInto).Where(x => listPatPlanNums.Contains(x.PatPlanNum)).OrderBy(x => x.Ordinal).ToList();
+			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
+			List<InsPlan> listInsPlans=InsPlans.GetPlans(listInsSubs.Select(x => x.PlanNum).Distinct().ToList());
+			return listPatPlans.Select(x => listInsSubs.Find(y => y.InsSubNum==x.InsSubNum)).Select(x => listInsPlans.Find(y => y.PlanNum==x?.PlanNum)).Where(x => x!=null)
+				.Select(x => Carriers.GetName(x!.CarrierNum)).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+		}
+
+		///<summary>Asked after the merge, with Yes for the way to the patient in the Family module. Without the carriers' names when they could not be read.</summary>
+		public static string GetOrderQuestion(string patientName,IReadOnlyList<string> listCarriers) {
+			string text=Lans.g("FormPatientMerge","Patients merged successfully.")+"\r\n\r\n"+Lans.g("FormPatientMerge","Look at the order of the insurances of")+" "+patientName+": ";
+			text+=listCarriers.Count==0 ? Lans.g("FormPatientMerge","insurance came with the merged chart.") : string.Join(", ",listCarriers)+" "+Lans.g("FormPatientMerge","came with the merged chart.");
+			return text+"\r\n\r\n"+Lans.g("FormPatientMerge","Go to this patient in the Family module now?");
+		}
+
 		///<summary>The idempotency key of one merge (opms-merge{From}-{Into}-{attempt}): a retry after a dropped connection replays the first answer, and
 		///each click of Merge is a new attempt.</summary>
 		public static string MakeKey(long patNumFrom,long patNumInto,Guid guidAttempt) {
@@ -75,6 +94,7 @@ namespace OpenPmsDentalBusiness.Api {
 				PatNumFrom=patNumFrom,
 				PatNumInto=patNumInto,
 				PatFieldsFromMerged=listPatFieldsFromMerged.Distinct(StringComparer.Ordinal).ToList(),
+				ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.Patient>(ApiOperations.MergePatients,"patient",new[] { patNumFrom,patNumInto }),
 			};
 			return GetSession().Send<PatientMerged>(new ApiCall(ApiOperations.MergePatients) { Body=mergePatientsRequest,
 				IdempotencyKey=MakeKey(patNumFrom,patNumInto,guidAttempt),Timeout=TimeSpan.FromMinutes(10) }).Value!;

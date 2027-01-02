@@ -33,7 +33,7 @@
     <RuntimeIdentifier Condition="'$(_ODIsHelper32)' == 'true'">win-x86</RuntimeIdentifier>
     <!--
       Every exe, shipped or not, is self-contained (decision 20): one setting for all of them, because an exe that is not self-contained
-      cannot reference one that is (NETSDK1151; CentralManager and DocumentationBuilder reference the program). The exes of one output
+      cannot reference one that is (NETSDK1151; DocumentationBuilder references the program). The exes of one output
       folder share the one runtime the build copies beside them; the helper carries its own x86 runtime into Helper32\ (S3b-4). The test
       projects stay framework-dependent and run on the build PC's machine-wide x64 runtime (the SDK skips NETSDK1151 for a test project
       that references a self-contained exe, S3b-0 item 7). UnitTests is an exe and a test project: a test project.

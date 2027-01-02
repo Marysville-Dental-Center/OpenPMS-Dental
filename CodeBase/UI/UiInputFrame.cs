@@ -194,6 +194,24 @@ namespace CodeBase {
 				g.Restore(graphicsState);
 			}
 		}
+		///<summary>The part of control's frame that lies under its child window, on the child's Graphics, for a child that has just painted itself: with Windows' visual styles the arrow buttons of an up-down box
+		///stand 1 px into the frame, and their fill took the smoothing out of its rounded corner until the next focus change painted the frame again. isPrinted: as WM_PRINT draws the frame, without the focus line.
+		///Nothing when control has no frame.</summary>
+		public static void PaintFrameOverChild(Graphics g,Control control,Control controlChild,bool isPrinted) {
+			if(control==null || !_table.TryGetValue(control,out UiInputFrame uiInputFrame) || !control.IsHandleCreated) {
+				return;
+			}
+			Point pointClient=GetClientOffset(control.Handle);
+			GraphicsState graphicsState=g.Save();
+			try {
+				g.TranslateTransform(-pointClient.X-controlChild.Left,-pointClient.Y-controlChild.Top);
+				PaintFrame(g,new Rectangle(0,0,control.Width,control.Height),control,!isPrinted && uiInputFrame.IsFocusShown());
+			}
+			finally {
+				g.Restore(graphicsState);
+			}
+		}
+
 		///<summary>UI-PLAIN fix round: true for an enabled stock DropDownList combo box that Windows draws. Windows draws its face as a read-only
 		///button (its theme's grey, (240,240,240), light blue under the mouse, the text in the highlight with focus), a grey box with the frame's
 		///white chevron strip beside the white text boxes; the program's ComboBox is white with the text in the Text token. So the frame paints that

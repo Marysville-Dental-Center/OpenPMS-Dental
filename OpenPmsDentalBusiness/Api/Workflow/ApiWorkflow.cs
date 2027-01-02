@@ -92,7 +92,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			int offsetCur=offset;
 			for(int page=0;page<(isAll ? MaxPages : 1);page++) {
 				List<KeyValuePair<string,string>> listQueryPage=new List<KeyValuePair<string,string>>(listQuery);
-				listQueryPage.Add(new KeyValuePair<string,string>("Limit",Number(PageSize)));
+				if(apiOperation!=ApiOperations.ListWorkflowJobTypes) {//the whole list in one answer: it takes no Limit
+					listQueryPage.Add(new KeyValuePair<string,string>("Limit",Number(PageSize)));
+				}
 				if(offsetCur>0) {
 					listQueryPage.Add(new KeyValuePair<string,string>("Offset",Number(offsetCur)));
 				}

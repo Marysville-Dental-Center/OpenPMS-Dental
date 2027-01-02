@@ -270,7 +270,7 @@ All are in code that the move replaces. They are fixed with it, each with its te
 
 # Part 5. Not read
 
-The service's code; the Chart's progress notes (READS-CHART); the commlog, which belongs to the modules' answers and to Edit Commlog (`getCommlog` fits); the child care windows, whose signal `Children` has rows; the Messaging and Workflow windows, which read through the API already.
+The service's code; the Chart's progress notes (READS-CHART); the commlog, which belongs to the modules' answers and to Edit Commlog (`getCommlog` fits); the Messaging and Workflow windows, which read through the API already.
 
 # Part 6. The plan for the build
 

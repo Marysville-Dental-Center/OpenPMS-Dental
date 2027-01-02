@@ -103,7 +103,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Everything that names the one billing type or image category names the other, and it is hidden: the folders shown for claims with it, all
 		///log lines and signals too.</summary>
 		public static void Merge(long defNumFrom,long defNumInto,Func<string,bool>? funcConfirm) {
-			MergeDefinitionsRequest mergeDefinitionsRequest=new MergeDefinitionsRequest { DefNumFrom=defNumFrom,DefNumInto=defNumInto };
+			MergeDefinitionsRequest mergeDefinitionsRequest=new MergeDefinitionsRequest { DefNumFrom=defNumFrom,DefNumInto=defNumInto,
+				ETags=Rows.ShownRecords.GetETags<Def>(ApiOperations.MergeDefinitions,"definition",new[] { defNumFrom,defNumInto }) };
 			SetupListCalls.SendAsking<ApiEmpty>(new object(),() => new ApiCall(ApiOperations.MergeDefinitions),mergeDefinitionsRequest,
 				SetupListCalls.ToText(mergeDefinitionsRequest),funcConfirm);
 		}

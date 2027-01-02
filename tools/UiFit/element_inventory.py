@@ -23,7 +23,7 @@ import sys
 
 # UI-PLAIN (docs/port-notes/UI-PLAIN.md): the plain windows count too: the plain exes' and the graph library's designer files (RdlDesign, the
 # report designer, is its own slice).
-PLAIN_ROOTS = ["CentralManager", "DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings", "OpenPmsDentalGraph",
+PLAIN_ROOTS = ["DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings", "OpenPmsDentalGraph",
                "OpenPmsDentalHL7", "ServiceManager", "UpdateFileCopier", "xCrudGenerator"]
 ROOTS = ["OpenPmsDental", "OpenPmsDentalBusiness", "CodeBase", "SparksToothChart"] + PLAIN_ROOTS
 OUT = "docs/port-notes/UI-13-inventory.tsv"

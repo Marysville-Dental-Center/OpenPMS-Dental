@@ -382,9 +382,12 @@ namespace BPAYTests {
 					gridRow.Cells.Add("");
 					gridMain.ListGridRows.Add(gridRow);
 					gridMain.EndUpdate();
+					LedgerWindowRig.Call(formRpDPPOvercharged,"butFix_Click");//nothing selected: it took them all
+					Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM payplancharge WHERE IsOffset=1 AND PayPlanNum="+POut.Long(payPlan.PayPlanNum)));
+					gridMain.SetSelected(0,true);
 					LedgerWindowRig.Call(formRpDPPOvercharged,"butFix_Click");
 				});
-			},text => text.Contains("offsetting debits") ? DialogResult.Yes : (DialogResult?)null);
+			},text => text.Contains("offsetting debits") ? DialogResult.Yes : text.Contains("Please select the overcharged items first.") ? DialogResult.OK : (DialogResult?)null);
 			Assert.AreEqual("-15",DataCore.GetScalar("SELECT Principal FROM payplancharge WHERE IsOffset=1 AND PayPlanNum="+POut.Long(payPlan.PayPlanNum)));
 			StringAssert.Contains(Logs(EnumPermType.PayPlanChargeEdit,patient.PatNum),"$15.00");
 		}

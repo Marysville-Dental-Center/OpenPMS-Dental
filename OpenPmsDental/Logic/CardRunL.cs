@@ -23,8 +23,10 @@ namespace OpenPmsDental {
 		///<summary>Tests only: a patient's name without a database.</summary>
 		public static Func<long,string>? FuncGetNameOverride;
 
-		internal static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK) {
-			return FuncShowOverride!=null ? FuncShowOverride(text,messageBoxButtons) : MessageBox.Show(owner,text,"",messageBoxButtons);
+		internal static DialogResult Show(IWin32Window? owner,string text,MessageBoxButtons messageBoxButtons=MessageBoxButtons.OK,
+			MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1)
+		{
+			return FuncShowOverride!=null ? FuncShowOverride(text,messageBoxButtons) : MessageBox.Show(owner,text,"",messageBoxButtons,MessageBoxIcon.None,messageBoxDefaultButton);
 		}
 
 		///<summary>Null when the card must not be run: refused by the API, not reached, or a question answered with No. The reason is shown. The results of this computer that the API does not have yet go
@@ -187,12 +189,12 @@ namespace OpenPmsDental {
 		///<summary>The API's question about the same amount in the program's own words; any other as the ledger's windows ask it.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
 			if(apiQuestion.Code==CardWait.CodePageMayBePaid) {
-				return Show(null,CardWaitL.GetPageMayBePaidText(),MessageBoxButtons.YesNo)==DialogResult.Yes ? LedgerCalls.Yes : null;
+				return Show(null,CardWaitL.GetPageMayBePaidText(),MessageBoxButtons.YesNo,MessageBoxDefaultButton.Button2)==DialogResult.Yes ? LedgerCalls.Yes : null;
 			}
 			if(apiQuestion.Code!=CardTransactionCalls.CodeSameAmountToday) {
 				return LedgerL.Ask(apiQuestion);
 			}
-			return Show(null,CardSameAmountL.GetText(),MessageBoxButtons.YesNo)==DialogResult.Yes ? LedgerCalls.Yes : null;
+			return Show(null,CardSameAmountL.GetText(),MessageBoxButtons.YesNo,MessageBoxDefaultButton.Button2)==DialogResult.Yes ? LedgerCalls.Yes : null;
 		}
 
 		///<summary>Records the card company's answer. False when the API does not have it yet: for an approval the user was asked to try again and stopped; the window keeps cardRun and tries again

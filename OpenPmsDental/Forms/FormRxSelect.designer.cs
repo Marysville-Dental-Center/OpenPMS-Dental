@@ -26,6 +26,8 @@ namespace OpenPmsDental {
 		/// </summary>
 		private void InitializeComponent()
 		{
+			this.labelAllergies = new System.Windows.Forms.Label();
+			this.textAllergies = new System.Windows.Forms.TextBox();
 			this.butOK = new OpenPmsDental.UI.Button();
 			this.labelInstructions = new System.Windows.Forms.Label();
 			this.butBlank = new OpenPmsDental.UI.Button();
@@ -149,9 +151,33 @@ namespace OpenPmsDental {
 			this.textDrug.TabIndex = 0;
 			this.textDrug.KeyDown += new System.Windows.Forms.KeyEventHandler(this.textDrug_KeyDown);
 			// 
+			// labelAllergies
+			// 
+			this.labelAllergies.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right));
+			this.labelAllergies.Location = new System.Drawing.Point(758, 189);
+			this.labelAllergies.Name = "labelAllergies";
+			this.labelAllergies.Size = new System.Drawing.Size(176, 23);
+			this.labelAllergies.TabIndex = 20;
+			this.labelAllergies.Text = "Allergies";
+			this.labelAllergies.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			// 
+			// textAllergies
+			// 
+			this.textAllergies.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right));
+			this.textAllergies.Location = new System.Drawing.Point(758, 216);
+			this.textAllergies.Multiline = true;
+			this.textAllergies.Name = "textAllergies";
+			this.textAllergies.ReadOnly = true;
+			this.textAllergies.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textAllergies.Size = new System.Drawing.Size(176, 412);
+			this.textAllergies.TabIndex = 21;
+			this.textAllergies.TabStop = false;
+			// 
 			// FormRxSelect
 			// 
 			this.ClientSize = new System.Drawing.Size(942, 674);
+			this.Controls.Add(this.labelAllergies);
+			this.Controls.Add(this.textAllergies);
 			this.Controls.Add(this.butOK);
 			this.Controls.Add(this.groupBox1);
 			this.Controls.Add(this.gridMain);
@@ -170,6 +196,8 @@ namespace OpenPmsDental {
 		}
 		#endregion
 		private OpenPmsDental.UI.Button butOK;
+		private System.Windows.Forms.Label labelAllergies;
+		private System.Windows.Forms.TextBox textAllergies;
 		private System.Windows.Forms.Label labelInstructions;
 		private OpenPmsDental.UI.Button butBlank;
 		private OpenPmsDental.UI.GridOD gridMain;

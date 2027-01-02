@@ -23,6 +23,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///written as they are (LegacyClaimFiles.AreWhole); null: the program makes them.</summary>
 		string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error);
 		ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage);
+		///<summary>Canada (CanadianClaimBatch): the file is the hand-over and is written there, not in MakeFile, and an answer comes back with it.</summary>
+		bool IsFileWrittenInHandOver => false;
+		///<summary>Once the API began the send: the numbers that it gave, and the send's note.</summary>
+		void SetBegun(LegacyClaimSend legacyClaimSend,LegacySendNote legacySendNote) { }
+		///<summary>What came back from Canada's network. Null for every other connection.</summary>
+		CdaAnswer? Answer => null;
+		///<summary>The API has the result.</summary>
+		void Stored() { }
 	}
 
 	///<summary>A batch through a clearinghouse's connection, by the code every send of the program uses (Eclaims).</summary>
@@ -74,11 +82,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return IsHandedOverByFile(eclaimsCommBridge) || eclaimsCommBridge==EclaimsCommBridge.WebMD;
 		}
 
-		///<summary>Whether the file has a name the program gives a batch's file: claims and digits (X12, Dutch), ecs (RECS), C, digits, C and digits (Renaissance).</summary>
+		///<summary>Whether the file has a name the program gives a batch's file: claims and digits (X12, Dutch), ecs (RECS), C, digits, C and digits (Renaissance), input and
+		///three digits (Canada, CdaExchange).</summary>
 		public static bool IsOwnFile(string path) {
 			string name=Path.GetFileName(path);
 			return ClaimExportFolder.IsClaimFile(path) || string.Equals(name,"ecs.txt",StringComparison.OrdinalIgnoreCase)
-				|| Regex.IsMatch(name,@"^C[0-9]{3,6}C[0-9]{3,6}\.rss\z",RegexOptions.CultureInvariant);
+				|| Regex.IsMatch(name,@"^C[0-9]{3,6}C[0-9]{3,6}\.rss\z",RegexOptions.CultureInvariant) || Regex.IsMatch(name,@"^input\.[0-9]{3}\z",RegexOptions.CultureInvariant);
 		}
 
 		///<summary>After a stop: the files of the send that are there, or somebody has open, and may still go.</summary>
@@ -146,6 +155,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private long _timestampAsked;
 		private string? _answerNextInsurance;
 		private IReadOnlyList<long> _listClaimNumsNextInsurance=Array.Empty<long>();
+		///<summary>The send as the API recorded its result. Null while it has not.</summary>
+		public LegacyClaimSend? SendRecorded { get; private set; }
 
 		///<summary>isWithFiles: the API makes the files (ApiClaims.IsMakingTheFiles).</summary>
 		public LegacySender(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,ILegacyBatch legacyBatch,TimeProvider timeProvider,Clearinghouse clearinghouseClin,
@@ -182,11 +193,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		internal static bool SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,EnumClaimMedType enumClaimMedType,
 			IFormClaimFormItemEdit? formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate? fillRenaissance,Action<string> actionShow,bool isAutomatic,ClaimLaunchReport claimLaunchReport)
 		{
-			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Ramq) {
-				//Its file has numbers that only the program's own transactions give, and nothing uploads it: it comes with Canada's network (slice LS-7).
-				actionShow(Lans.g("Eclaims",ClaimsLegacySetting.TextCanadaNotSent));
-				return false;
-			}
 			if(!Eclaims.HasFormat(clearinghouseClin)) {
 				actionShow(Eclaims.GetNoFormatMessage(clearinghouseClin));
 				return false;
@@ -199,6 +205,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				actionShow(clearinghouseClin.ExportPath+" "+Lans.g("Dutch","not found. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path."));
 				return false;
 			}
+			bool isWithFiles;
+			try {
+				isWithFiles=ApiClaims.IsMakingTheFiles();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: whether the API makes the files is not known; nothing was sent: "+ex.ToLogLine());
+				actionShow(ex.Message);
+				return false;
+			}
+			return PrepareAndMake(clearinghouseClin,listClaimSendQueueItems,new LegacyConnectionBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,fillRenaissance,isAutomatic),
+				actionShow,isAutomatic,claimLaunchReport,isWithFiles,out LegacySender? legacySender) && legacySender!.Run();
+		}
+
+		///<summary>Tells the API what an earlier send on this computer left, and makes the send of this batch. False, having said why, when nothing may be begun.</summary>
+		internal static bool PrepareAndMake(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> listClaimSendQueueItems,ILegacyBatch legacyBatch,Action<string> actionShow,bool isAutomatic,
+			ClaimLaunchReport claimLaunchReport,bool isWithFiles,out LegacySender? legacySender)
+		{
+			legacySender=null;
 			ILegacySendApi legacySendApi=MakeApi(isBackground:false);
 			LegacySendJournal legacySendJournal=MakeJournal();
 			bool isServed=true;
@@ -218,25 +242,15 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(!isAutomatic) {
 				LegacySendRecovery.ShowLeft(legacySendJournal,actionShow);
 			}
-			bool isWithFiles;
-			try {
-				isWithFiles=ApiClaims.IsMakingTheFiles();
-			}
-			catch(ApiException ex) {
-				ApiLog.Write("LEGACY-SEND: whether the API makes the files is not known; nothing was sent: "+ex.ToLogLine());
-				actionShow(ex.Message);
-				return false;
-			}
-			LegacySender legacySender=new LegacySender(legacySendApi,legacySendJournal,
-				new LegacyConnectionBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,fillRenaissance,isAutomatic),TimeProvider.System,clearinghouseClin,
-				listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,Security.CurUser.UserNum,isWithFiles);
-			return legacySender.Run();
+			legacySender=new LegacySender(legacySendApi,legacySendJournal,legacyBatch,TimeProvider.System,clearinghouseClin,listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,
+				Security.CurUser.UserNum,isWithFiles);
+			return true;
 		}
 
 		///<summary>Those of the claims that the API says are being sent or may have gone. Its own refusal names them and says what to do, so the program's question about them (UnconfirmedSends)
 		///is not asked as well. Empty when the program does not send for the API, or the API does not answer: then the question is asked.</summary>
 		public static HashSet<long> GetClaimNumsOpen(List<long> listClaimNums) {
-			if(!ApiClaims.IsProgramSendingForApi()) {
+			if(!ApiClaims.HasProgramSends()) {
 				return new HashSet<long>();
 			}
 			try {
@@ -280,6 +294,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				+Lans.g("Eclaims","Ask the clearinghouse about")+" "+batchText+". "+Lans.g("Eclaims","A claim that is not listed there may still have arrived.")+"\r\n"
 				+Lans.g("Eclaims","Until it is known, the claims stay marked and cannot be sent again.");
 		}
+		///<summary>The same for Canada's networks, which have no batch and no list of claims. isAnswered: an answer came, and could not be used: none is waited for.</summary>
+		public static string GetTextNotKnownCanada(string reason,bool isAnswered=false) {
+			return Lans.g("Eclaims","It is not known whether this claim was sent.")+(string.IsNullOrWhiteSpace(reason) ? "" : "\r\n"+reason.Trim())+"\r\n\r\n"
+				+(isAnswered ? "" : Lans.g("Eclaims","Ask the carrier or the network, or look with Outstanding in Insurance Claims. If the answer still comes, Open PMS records it by itself.")+"\r\n")
+				+Lans.g("Eclaims","Until it is known, the claim stays marked and cannot be sent again.");
+		}
 		#endregion The texts
 
 		///<summary>True when the claims went. False when they did not, after its message, or when nobody knows (ClaimLaunchReport.IsUnconfirmed).</summary>
@@ -305,15 +325,71 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return ShowSettled(legacySendNote,claimLaunchResult.LegacySendNumSettled,listMessages);
 			}
 			LegacyFinishResult legacyFinishResult=null!;
+			bool isTextAlone=false;
 			_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitTelling),false,null,
-				() => legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,finishLegacyClaimSendRequest));
-			if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later && !(IsLookedUpLater(claimLaunchResult) && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded)) {
+				() => legacyFinishResult=CanadianFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,finishLegacyClaimSendRequest,out isTextAlone));
+			if(legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded) {
+				SendRecorded=legacyFinishResult.Send;
+				_legacyBatch.Stored();
+			}
+			if(isTextAlone && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded) {//staff read what the API has: the claim is in doubt there, and its payment not entered
+				claimLaunchResult=ClaimLaunchResult.NotKnown(Lans.g("Canadian",CanadianFinish.TextNotReadable));
+				_claimLaunchReport.IsUnconfirmed=true;
+			}
+			if(IsCanadasAnswerAwaited(claimLaunchResult,legacyFinishResult)) {
+				legacySendNote.Add(LegacySendStep.AckAwaited);
+			}
+			else if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later && !(legacyFinishResult.Outcome==LegacyFinishOutcome.Refused && legacySendNote.Entry.Answer!=null) && !(IsLookedUpLater(claimLaunchResult) && legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded)) {
 				legacySendNote.Delete();
 			}
 			legacySendNote.Dispose();//before any message box, so that the heartbeat can tell the API while one stands open
 			bool isSent=ShowResult(claimLaunchResult,legacyFinishResult,legacyClaimSend.BatchNumber,listMessages);
 			exceptionDispatchInfo?.Throw();
 			return isSent;
+		}
+
+		///<summary>Canada: no answer came in time, and the API knows that. One that comes later is found by LegacySendRecovery (CdaLateAnswer).</summary>
+		private bool IsCanadasAnswerAwaited(ClaimLaunchResult claimLaunchResult,LegacyFinishResult legacyFinishResult) {
+			return _legacyBatch.IsFileWrittenInHandOver && claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown && string.IsNullOrEmpty(_legacyBatch.Answer?.Text)
+				&& legacyFinishResult.Outcome==LegacyFinishOutcome.Recorded;
+		}
+
+		///<summary>RAMQ (slice LS-7): makes a file that staff upload themselves. The claims are not sent, and the API keeps their numbers and the text.</summary>
+		public void RunForFile(RamqBatch ramqBatch,Action<string> actionShow) {
+			_claimLaunchReport.IsLoggedByApi=true;
+			using LegacySendNote legacySendNote=_legacySendJournal.Open();
+			LegacyClaimSend? legacyClaimSend=Begin(legacySendNote);
+			if(legacyClaimSend==null) {
+				return;
+			}
+			string fileName="";
+			string messageText="";
+			string error="";
+			try {
+				messageText=ramqBatch.MakeFile(legacyClaimSend.BatchNumber,null,_claimLaunchReport,x => { },out error);
+				//Its name is noted before the file is there, with its text: after a stop the API has to know that these numbers are used.
+				fileName=messageText=="" ? "" : ramqBatch.Save(messageText,path => legacySendNote.Add(LegacySendStep.FileNamed,x => {
+					x.Path=path;
+					x.Message=LegacySendJournal.Protect(messageText);
+				}) && legacySendNote.IsOnDisk,out error);
+			}
+			catch(Exception ex) when(ex is ApplicationException || ex is ODException || ex is ApiException) {//a claim that could not be read
+				error=ex.Message;
+			}
+			FinishLegacyClaimSendRequest finishLegacyClaimSendRequest=new FinishLegacyClaimSendRequest { Result=LegacyFinish.StateNotSent,Reason=LegacyFinish.GetReason(Ramq.GetNote(fileName)),
+				HandedOver=fileName=="" ? null : nameof(ClaimHandedOver.FileWritten),MessageText=LegacyFinish.GetText(messageText) };
+			legacySendNote.Add(LegacySendStep.Known,x => {
+				x.Result=finishLegacyClaimSendRequest.Result;
+				x.Reason=finishLegacyClaimSendRequest.Reason;
+				x.HandedOver=finishLegacyClaimSendRequest.HandedOver;
+			});
+			LegacyFinishResult legacyFinishResult=null!;
+			_claimLaunchReport.RunWaiting(Lans.g("Eclaims",TextWaitTelling),false,null,() => legacyFinishResult=LegacyFinish.Tell(_legacySendApi,legacyClaimSend.LegacySendNum,finishLegacyClaimSendRequest));
+			if(legacyFinishResult.Outcome!=LegacyFinishOutcome.Later) {
+				legacySendNote.Delete();
+			}
+			legacySendNote.Dispose();
+			actionShow(Ramq.GetText(_clearinghouseClin,fileName,error)+(legacyFinishResult.Outcome==LegacyFinishOutcome.Later ? "\r\n\r\n"+Lans.g("Eclaims",TextNotSentLater) : ""));
 		}
 
 		///<summary>The OpenPMS API's own clearinghouse knows whether it has a batch, once a try that broke is over: LegacySendRecovery asks it.</summary>
@@ -395,6 +471,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					x.CommBridge=_clearinghouseClin.CommBridge.ToString();
 				});
 				NoteRead();
+				_legacyBatch.SetBegun(legacyClaimSend,legacySendNote);
 				return legacyClaimSend;
 			}
 		}
@@ -495,12 +572,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			LegacySendStep legacySendStepFile=LegacyBatchFiles.IsHandedOverByFile(_clearinghouseClin.CommBridge) ? LegacySendStep.HandingOver : LegacySendStep.FileNamed;
 			bool isHandingOver=false;
 			string errorStop="";
+			string textKept="";//Canada's message, which nobody else has after a stop
 			bool MayGoOn(LegacySendStep legacySendStep,LegacySendFile? legacySendFile) {
 				bool isNoted=legacySendNote.Add(legacySendStep,x => {
 					x.Path=legacySendFile?.Path;
 					x.Size=legacySendFile?.Size;
 					x.Sha256=legacySendFile?.Sha256;
 					x.Sha256Head=legacySendFile?.Sha256Head;
+					if(textKept!="") {
+						CdaMessage cdaMessage=CdaMessage.Of("",textKept);
+						x.SequenceNumber=cdaMessage.SequenceNumber;
+						x.MessageType=cdaMessage.MessageType;
+						x.Message=LegacySendJournal.Protect(textKept);
+					}
 				});
 				if(!isNoted && legacySendStep==LegacySendStep.HandingOver) {
 					errorStop=Lans.g("Eclaims",TextNotNoted);
@@ -526,24 +610,29 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				messageText="";
 				error="";
 			}
-			finally {
+			if(!_legacyBatch.IsFileWrittenInHandOver) {
 				_claimLaunchReport.FuncBeforeFile=null;
 			}
 			if(messageText=="") {
 				claimLaunchResult=ClaimLaunchResult.Of(false,_claimLaunchReport.IsUnconfirmed,errorStop!="" ? errorStop : error);
 			}
-			else if(!isHandingOver && !MayGoOn(LegacySendStep.HandingOver,null)) {
+			else if(!isHandingOver && !_legacyBatch.IsFileWrittenInHandOver && !MayGoOn(LegacySendStep.HandingOver,null)) {
 				claimLaunchResult=ClaimLaunchResult.NotSent(errorStop);
 			}
 			else {
+				textKept=_legacyBatch.IsFileWrittenInHandOver ? messageText : "";
 				try {
 					claimLaunchResult=_legacyBatch.HandOver(legacyClaimSend.BatchNumber,messageText,_claimLaunchReport,listMessages.Add);
+					if(errorStop!="") {//the file was not written
+						claimLaunchResult=ClaimLaunchResult.NotSent(errorStop);
+					}
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//no connection throws by design; whatever this is, the receiver may have the batch
 					ApiLog.Write("LEGACY-SEND: the hand-over of send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" ended with an error: "+ex.GetType().Name);
 					claimLaunchResult=ClaimLaunchResult.NotKnown(ex.Message);
 				}
 			}
+			_claimLaunchReport.FuncBeforeFile=null;
 			if(!claimLaunchResult.IsSent && !LegacyBatchFiles.Remove(_clearinghouseClin.CommBridge,legacySendNote.Entry.ListFiles,_claimLaunchReport)
 				&& claimLaunchResult.Outcome==ClaimSendOutcome.NotSent)
 			{
@@ -557,6 +646,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		#region The result
 		private FinishLegacyClaimSendRequest MakeFinish(ClaimLaunchResult claimLaunchResult,string? handedOver,string messageText) {
+			if(_legacyBatch.Answer!=null && claimLaunchResult.Outcome!=ClaimSendOutcome.NotSent) {
+				return CanadianFinish.Make(_legacyBatch.Answer,messageText);
+			}
 			string? reason=claimLaunchResult.IsSent ? null : LegacyFinish.GetReason(claimLaunchResult.Reason);
 			FinishLegacyClaimSendRequest finishLegacyClaimSendRequest=new FinishLegacyClaimSendRequest { Result=LegacyFinish.GetName(claimLaunchResult.Outcome),HandedOver=handedOver,Reason=reason,
 				MessageText=claimLaunchResult.Outcome==ClaimSendOutcome.NotSent ? null : LegacyFinish.GetText(messageText),
@@ -597,7 +689,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return true;
 			}
 			if(claimLaunchResult.Outcome==ClaimSendOutcome.NotKnown) {
-				listMessages.Add(GetTextNotKnown(_listClaimSendQueueItems.Count,claimLaunchResult.Reason,Eclaims.GetBatchText(_clearinghouseClin,batchNum))+Eclaims.GetTextNotice(_claimLaunchReport));
+				listMessages.Add((_legacyBatch.IsFileWrittenInHandOver ? GetTextNotKnownCanada(claimLaunchResult.Reason,isAnswered:claimLaunchResult.Reason==Lans.g("Canadian",CanadianFinish.TextNotReadable))
+					: GetTextNotKnown(_listClaimSendQueueItems.Count,claimLaunchResult.Reason,Eclaims.GetBatchText(_clearinghouseClin,batchNum)))+Eclaims.GetTextNotice(_claimLaunchReport));
 				listMessages.Add(isLater ? Lans.g("Eclaims",TextNotKnownLater) : textOtherwise!="" ? textOtherwise : IsLookedUpLater(claimLaunchResult) ? Lans.g("Eclaims",TextLookedUpLater) : "");
 			}
 			else {

@@ -343,10 +343,22 @@ namespace M2DUNTests {
 		[TestMethod]
 		public void DunningOverride_InvalidHtmlFallsBackToPlainText() {
 			Patient patient=CreatePatient("Ann");
-			Dunning dunning=InsertDunning("","Balance < [StatementBalance]",EmailType.Html);
+			Dunning dunning=InsertDunning("","<b>Balance [StatementBalance]",EmailType.Html);
 			EmailMessage emailMessage=BuildEmail(InsertStatement(patient,dunning),patient);
 			Assert.AreEqual(EmailType.Regular,emailMessage.HtmlType);
-			Assert.AreEqual("Balance < 123.45",emailMessage.BodyText);
+			Assert.AreEqual("<b>Balance 123.45",emailMessage.BodyText);
+			Assert.IsTrue(string.IsNullOrEmpty(emailMessage.HtmlText));
+		}
+
+		///<summary>MARKUP-WORDS: a "&lt;" that begins no mark is text. The e-mail stays HTML, and the patient reads the whole line.</summary>
+		[TestMethod]
+		public void DunningOverride_ALessThanIsText() {
+			Patient patient=CreatePatient("Ann");
+			Dunning dunning=InsertDunning("","<b>Balance</b> < [StatementBalance]\r\nThank you",EmailType.Html);
+			EmailMessage emailMessage=BuildEmail(InsertStatement(patient,dunning),patient);
+			Assert.AreEqual(EmailType.Html,emailMessage.HtmlType);
+			StringAssert.Contains(emailMessage.HtmlText,"<p><b>Balance</b> &lt; 123.45<br />Thank you</p>");
+			StringAssert.Contains(emailMessage.HtmlText,MASTER_MARKER);
 		}
 		#endregion Dunning e-mail override in each EmailType
 

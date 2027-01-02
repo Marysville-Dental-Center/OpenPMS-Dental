@@ -70,6 +70,30 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		///<summary>SHEET-FIT: whose names are on the sheets of one print where one has no room, under one progress window when it goes through the API. When there is no answer, or it was cancelled, the others are not asked for either
+		///(SheetPeople.IsUnknown): no name is shortened then.</summary>
+		public static void ReadPeople(List<Sheet> listSheets) {
+			if(listSheets.Count==0) {
+				return;
+			}
+			SheetPeople?[] arrayPeople=new SheetPeople?[listSheets.Count];
+			bool isCancelled=false;//only ever set on this thread, and read on the other
+			if(!TryRead(() => {
+				for(int i=0;i<listSheets.Count && !System.Threading.Volatile.Read(ref isCancelled);i++) {
+					arrayPeople[i]=SheetPeople.Read(listSheets[i]);
+				}
+			},out ApiException? apiException))
+			{
+				System.Threading.Volatile.Write(ref isCancelled,true);
+				if(apiException!=null) {
+					ApiLog.Write("The names on a sheet are not shortened: "+apiException.ToLogLine());
+				}
+			}
+			for(int i=0;i<listSheets.Count;i++) {
+				listSheets[i].People=arrayPeople[i]??new SheetPeople { IsUnknown=true };
+			}
+		}
+
 		///<summary>A new sheet with the answers of an earlier one, as Sheets.PreFillSheetFromPreviousAndDatabase. False, having said why, when it is not filled.</summary>
 		public static bool TryPreFill(SheetDef sheetDef,Sheet sheetFrom,[NotNullWhen(true)] out Sheet? sheet) {
 			Sheet? sheetFilled=null;

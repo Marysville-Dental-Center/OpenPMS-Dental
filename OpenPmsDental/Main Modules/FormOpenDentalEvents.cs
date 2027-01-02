@@ -1,14 +1,12 @@
 // API-EVENTS (docs/specs/clearinghouse-followups.md, section 7): the main window's part of the OpenPMS API's event stream. At sign-in, once the
 // API session is open and the API serves the stream, the sign-in's stream (ApiConnection.GetEvents) starts: the API's alert count is read again at
-// once on workflow.alert.*, and on the computer that retrieves claim reports clearinghouse.report.available starts Get Reports for the OpenPMS API
-// clearinghouse (one at a time, one more queued, a catch-up on every connect and reset), which the claim report timer then skips while the stream
-// does it. The stream is closed while the user is inactive (the alert poll's limit) and ends at log off and exit. The timers stay as the fallback.
+// once on workflow.alert.*. The stream is closed while the user is inactive (the alert poll's limit) and ends at log off and exit. The API imports the
+// reports of its clearinghouse itself, so nothing of them is fetched here.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -20,17 +18,15 @@ using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {
-		///<summary>The sign-in's event stream once started (the claim report timer's thread reads it); null before, after log off, and when the API
+		///<summary>The sign-in's event stream once started; null before, after log off, and when the API
 		///does not serve it.</summary>
 		private volatile ApiEventStream? _apiEventStream;
-		///<summary>The report retrieval the stream starts, on the computer that retrieves claim reports only.</summary>
-		private volatile ApiEventRefresh<long,string>? _apiEventRefreshReports;
 		///<summary>READS-L5: tells the stream of the user's input and of Windows waking, and says when it is not open. Null while this build reads nothing through the API: then nothing of it runs.</summary>
 		private volatile ApiStreamWatch? _apiStreamWatch;
 		///<summary>READS-L5: the line under the menu bar while changes of other computers do not show by themselves; without height otherwise.</summary>
 		private NoticeLine _noticeLine=null!;
 		private Timer _timerNoticeLine=null!;
-		///<summary>READS-L5: this workstation's heartbeat from the program's start on. Null while this build reads nothing through the API: the heartbeat's thread (BeginComputerHeartbeatThread) then sends it from the first sign-in on.</summary>
+		///<summary>READS-L5: this workstation's heartbeat from the program's start on. Null in tests, and while no address of the API is known.</summary>
 		private WorkstationHeartbeat? _workstationHeartbeat;
 		///<summary>READS-L5: getProgramStatus, asked at the program's start beside everything else. Null when it is not asked.</summary>
 		private System.Threading.Tasks.Task<RunningProgramCheck?>? _taskProgramCheck;
@@ -132,14 +128,17 @@ namespace OpenPmsDental {
 			});
 			string computerName=CodeBase.ODEnvironment.MachineName;
 			ImagingCapture.Recovery.ImagesNotTakenCounter imagesNotTakenCounter=new ImagingCapture.Recovery.ImagesNotTakenCounter();
+			OpenPmsDentalBusiness.Api.SetupLists.KeptOnComputerCounter keptOnComputerCounter=new OpenPmsDentalBusiness.Api.SetupLists.KeptOnComputerCounter();
 			_workstationHeartbeat=new WorkstationHeartbeat(() => OpenPmsDentalBusiness.Api.SetupLists.ApiWorkstations.SendHeartbeat(computerName,Environment.MachineName,
-				imagesNotTaken:ImagesWaitingL.GetForHeartbeat(imagesNotTakenCounter)),
+				imagesNotTaken:ImagesWaitingL.GetForHeartbeat(imagesNotTakenCounter),dictKept:keptOnComputerCounter.Make(ApiConnection.GetCapabilities())),
 				ApiConnection.IsSessionOfThisProgram,isAll => InvokeIfOpen(() => InitiateShutdown(isAll)),
 				//LEGACY-SEND: what became of a claim's send that this computer could not tell the OpenPMS API: it stopped, or the API was away
 				() => {
 					imagesNotTakenCounter.Answered();
+					keptOnComputerCounter.Answered();
 					if(Security.IsUserLoggedIn) {
 						CodeBase.ODException.SwallowAnyException(LegacySendRecovery.RunInBackground);
+						CodeBase.ODException.SwallowAnyException(ComputerPrefs.RetrySaves);//this computer's settings that could not be saved
 					}
 				},TimeProvider.System,ApiLog.Write);
 			_workstationHeartbeat.Start();
@@ -180,7 +179,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>On the UI thread. Nobody was at work: as signal processing does when the user comes back (IsDbConnectionSafe). Somebody is: with the seconds to save of a shutdown.</summary>
+		///<summary>On the UI thread. Nobody was at work: a new version is taken, or the program closes with its reason. Somebody is: with the seconds to save of a shutdown.</summary>
 		private void ProgramGate_MustClose(RunningProgramCheck runningProgramCheck,bool isUserAway) {
 			if(!isUserAway) {
 				InitiateShutdown(doShutdownAll:false,runningProgramCheck.Message);
@@ -206,10 +205,6 @@ namespace OpenPmsDental {
 			}
 			long generation=_generationApiEvents;
 			long userNum=Security.CurUser.UserNum;
-			long clinicNum=Clinics.ClinicNum;
-			string claimReportComputer=PrefC.GetString(PrefName.ClaimReportComputerName);
-			bool isReportComputer=!PrefC.GetBool(PrefName.ClaimReportReceivedByService) && claimReportComputer!=""
-				&& claimReportComputer==Dns.GetHostName();
 			TimeSpan timeSpanInactive=WorkflowAlertMonitor.GetInactiveLimit(PrefC.GetInt(PrefName.AlertInactiveMinutes),
 				PrefC.GetInt(PrefName.SecurityLogOffAfterMinutes));
 			DateTime dateTimeSignIn=DateTime.Now;
@@ -222,7 +217,7 @@ namespace OpenPmsDental {
 				//READS-L5: there as soon as somebody is signed in. It waits for the session and tries again until there is one, so an API that is down now leaves nobody without it.
 				ApiEventStream? apiEventStreamOfSignIn=ApiConnection.GetEvents();
 				if(apiEventStreamOfSignIn!=null) {
-					StartApiEvents(apiEventStreamOfSignIn,generation,userNum,clinicNum,isReportComputer,funcIsActive);
+					StartApiEvents(apiEventStreamOfSignIn,generation,userNum,funcIsActive);
 				}
 				return;
 			}
@@ -240,7 +235,7 @@ namespace OpenPmsDental {
 					return;//the API does not serve it: the timers and Refresh do the work
 				}
 				try {
-					BeginInvoke(() => StartApiEvents(apiEventStream,generation,userNum,clinicNum,isReportComputer,funcIsActive));
+					BeginInvoke(() => StartApiEvents(apiEventStream,generation,userNum,funcIsActive));
 				}
 				catch(Exception ex) when(ex is InvalidOperationException || ex is ObjectDisposedException) {
 					ApiLog.Write("Events: the main window closed before the stream started.");
@@ -249,22 +244,19 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>On the UI thread: the subscriptions of the main window, then the stream. Nothing when its user logged off meanwhile.</summary>
-		private void StartApiEvents(ApiEventStream apiEventStream,long generation,long userNum,long clinicNum,bool isReportComputer,Func<bool> funcIsActive) {
+		private void StartApiEvents(ApiEventStream apiEventStream,long generation,long userNum,Func<bool> funcIsActive) {
 			if(generation!=_generationApiEvents || _apiEventStream!=null) {
 				return;
 			}
 			_apiEventStream=apiEventStream;
 			_listApiEventSubscriptions.Add(apiEventStream.Subscribe("workflow.alert.*",x => PollWorkflowAlertsNow(),PollWorkflowAlertsNow));
 			SubscribeTaskEvents(apiEventStream,userNum);//MA-ROUTE-TASKS
+			_listApiEventSubscriptions.Add(apiEventStream.Subscribe(OpenPmsDentalBusiness.Api.Workflow.PredetClient.EventUpdated,//PREDET-SERVER
+				listEvents => InvokeIfOpen(() => controlTreat.PredetStatesChanged(listEvents.Any(x => x.PatNum==null) ? null : listEvents.Select(x => x.PatNum!.Value).ToList())),
+				() => InvokeIfOpen(() => controlTreat.PredetStatesChanged(null))));
 			ApiEventSubscription? apiEventSubscriptionAccounts=AccountingEvents.SubscribeAccounts(apiEventStream,() => Accounts.RefreshCache());//MA-ROUTE-ACCT
 			if(apiEventSubscriptionAccounts!=null) {
 				_listApiEventSubscriptions.Add(apiEventSubscriptionAccounts);
-			}
-			if(isReportComputer) {
-				ApiEventRefresh<long,string> apiEventRefreshReports=OpenPmsApiClearinghouseEvents.MakeRetrieval(
-					() => OpenPmsApiClearinghouseEvents.RetrieveReports(clinicNum,userNum));
-				_apiEventRefreshReports=apiEventRefreshReports;
-				_listApiEventSubscriptions.Add(OpenPmsApiClearinghouseEvents.SubscribeRetrieval(apiEventStream,apiEventRefreshReports));
 			}
 			if(ApiRouting.IsReadOn()) {
 				//READS-L5: this workstation, or this session (Key), is to close. With no stream open the heartbeat's answer tells it.
@@ -385,15 +377,6 @@ namespace OpenPmsDental {
 			BeginInvoke(() => ApplyWorkflowStatus(workflowAlertMonitor,workflowAlertStatus));
 		}
 
-		///<summary>The claim report timer's question (on its thread): skip this clearinghouse because the stream does its retrieval?</summary>
-		private bool IsClaimReportSkipped(Clearinghouse clearinghouse) {
-			ApiEventRefresh<long,string>? apiEventRefreshReports=_apiEventRefreshReports;
-			if(apiEventRefreshReports==null) {
-				return false;
-			}
-			return OpenPmsApiClearinghouseEvents.IsSkippedByTimer(clearinghouse.CommBridge,_apiEventStream?.IsConnected==true,apiEventRefreshReports.IsBusy);
-		}
-
 		///<summary>At log off and exit, before the session ends (ApiConnection.EndSession then ends the stream): the main window's subscriptions.
 		///</summary>
 		private void EndApiEvents() {
@@ -405,8 +388,6 @@ namespace OpenPmsDental {
 			EndMyTasks();//READS-TASKS B2
 			EndMyAlerts();//B6
 			EndEventSignals();
-			_apiEventRefreshReports?.Dispose();
-			_apiEventRefreshReports=null;
 			_apiEventStream=null;
 			if(_apiStreamWatch!=null) {
 				_apiStreamWatch.Dispose();

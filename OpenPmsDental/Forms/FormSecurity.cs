@@ -26,7 +26,6 @@ namespace OpenPmsDental {
 			LayoutMenu();
 			//userControlSecurityUserGroup must start out shorter to exactly match its designer.
 			//This is because the UI.TabPage does not properly layout in designer.
-			//This control is also used in FormCentralSecurity, where vertical space is less, so we initially match it here.
 			//In addition, we had to properly anchor to all 4 sides to the TabPage.
 			LayoutManager.MoveHeight(userControlSecurityUserGroup,ClientSize.Height-userControlSecurityUserGroup.Top-LayoutManager.Scale(UiGrid.PAD));//UI-12: the grid's padding below it
 		}
@@ -35,9 +34,6 @@ namespace OpenPmsDental {
 			menuMain.BeginUpdate();
 			menuMain.Add(new MenuItemOD("Global Security Settings",globalSecuritySettingsToolStripMenuItem_Click));
 			menuMain.Add(new MenuItemOD("Windows Accounts",windowsAccountsToolStripMenuItem_Click));
-			if(Userods.HasUsersForCEMTNoCache()) {
-				menuMain.Add(new MenuItemOD("CEMT Users",CEMTUsersToolStripMenuItem_Click));
-			}
 			menuMain.EndUpdate();
 		}
 
@@ -48,11 +44,6 @@ namespace OpenPmsDental {
 
 		private void windowsAccountsToolStripMenuItem_Click(object sender,EventArgs e) {
 			FormWindowsAccounts.ShowFor(this);//no refresh needed; this form does not show the Windows accounts
-		}
-
-		private void CEMTUsersToolStripMenuItem_Click(object sender,EventArgs e) {
-			using FormSecurityCentralUserEdit formSecurityCentralUserEdit = new FormSecurityCentralUserEdit();
-			formSecurityCentralUserEdit.ShowDialog();//no refresh needed; settings changed in FormGlobalSecurity have no bearing on what displays in this form.
 		}
 
 		private void userControlSecurityTabs_AddUserClick(object sender,SecurityEventArgs e) {
@@ -78,7 +69,7 @@ namespace OpenPmsDental {
 				CopyUserRouted(userod);
 				return;
 			}
-			if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,false,out string newUserName)){//This should really never fail.
+			if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,out string newUserName)){//This should really never fail.
 				MsgBox.Show(this,"Could not generate a unique username.");
 				return;
 			}
@@ -122,7 +113,7 @@ namespace OpenPmsDental {
 		///<summary>MA-ROUTE-SECURITY: the same through the OpenPMS API, in one save.</summary>
 		private void CopyUserRouted(Userod userod) {
 			if(_userCopyKept==null || !_userCopyKept.IsOf(userod)) {
-				if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,false,out string newUserName)) {
+				if(!Userods.TryGetUniqueUsername(userod.UserName+"(Copy)",0,false,out string newUserName)) {
 					MsgBox.Show(this,"Could not generate a unique username.");
 					return;
 				}

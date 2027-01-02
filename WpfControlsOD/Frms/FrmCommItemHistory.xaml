@@ -6,11 +6,11 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="957" Height="535" 
+             Width="780" Height="435" 
              Text="Communication Item History" >
 	<Grid Background="#FFFCFDFE" >
-		<ui:Label x:Name="label2" Width="82" Height="16" Margin="486,27,0,0" Text="Note" VAlign="Bottom" />
-		<ui:TextBox x:Name="textNote" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="486,46,12,12" ColorBack="#FFF0F0F0" IsMultiline="True" ReadOnly="True" />
-		<ui:Grid x:Name="gridCommlogHist" Width="468" VerticalAlignment="Stretch" Margin="12,12,0,12" Title="Commlog History" TranslationName="TableCommlogHistory" />
+		<ui:Label x:Name="label2" Width="200" Height="16" Margin="298,27,0,0" Text="Earlier Text" VAlign="Bottom" />
+		<ui:TextBox x:Name="textNote" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="298,46,12,12" ColorBack="#FFF0F0F0" IsMultiline="True" ReadOnly="True" />
+		<ui:Grid x:Name="gridCommlogHist" Width="274" VerticalAlignment="Stretch" Margin="12,12,0,12" Title="Commlog History" TranslationName="TableCommlogHistory" />
 	</Grid>
 </local:FrmODBase>

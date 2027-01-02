@@ -124,7 +124,10 @@ namespace BPROCTests {
 		[TestMethod]
 		public void EForm_ByItself_WithoutAReason_TellsTheNumber_AndNothingWhenNothingWasDone() {
 			string allergy=Unique("Latex");
-			List<string> listTold=ImportTold(NewEForm(Typed("City","Newtown"),Typed("allergiesOther",allergy),Field("problem:"+Unique("Gout"),"X")),out List<string> listChanges,out _);
+			string problem=Unique("Gout");
+			GetAllergyDefNum(allergy);//in the lists: nothing waits of them
+			GetDiseaseDefNum(problem);
+			List<string> listTold=ImportTold(NewEForm(Typed("City","Newtown"),Typed("allergiesOther",allergy),Field("problem:"+problem,"X")),out List<string> listChanges,out _);
 			Assert.AreEqual(3,listChanges.Count);
 			Assert.AreEqual("{\"Count\":3,\"EFormNum\":71,\"Kind\":\"EFormImported\"}",listTold.Single());
 			Assert.AreEqual(0,ImportTold(NewEForm(Typed("City","Newtown"),Typed("allergiesOther",allergy)),out listChanges,out List<string> listNotImported).Count,string.Join(" | ",listNotImported));

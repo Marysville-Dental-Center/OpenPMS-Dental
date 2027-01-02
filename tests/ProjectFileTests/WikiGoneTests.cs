@@ -17,7 +17,7 @@ namespace ProjectFileTests {
 		private static IEnumerable<(string name,string text)> ReadProgram() {
 			string root=FixtureFolder.RepoRoot();
 			string separator=Path.DirectorySeparatorChar.ToString();
-			return new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness","CentralManager","CodeBase" }.SelectMany(x => Directory.GetFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
+			return new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness","CodeBase" }.SelectMany(x => Directory.GetFiles(Path.Combine(root,x),"*.cs",SearchOption.AllDirectories))
 				.Where(x => !x.Contains(separator+"obj"+separator) && !x.Contains(separator+"bin"+separator)).Select(x => (Path.GetFileName(x),x))
 				.Where(x => !x.Item1.StartsWith("ConvertDatabases",StringComparison.Ordinal)).Select(x => (x.Item1,_regexComment.Replace(File.ReadAllText(x.Item2),"")));
 		}

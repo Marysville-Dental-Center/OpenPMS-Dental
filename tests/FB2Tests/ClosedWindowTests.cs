@@ -3,10 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
-using System.Collections.Generic;
 using System.Drawing;
-using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -18,7 +15,6 @@ using OpenPmsDentalBusiness;
 namespace FB2Tests {
 	[TestClass]
 	public class ClosedWindowTests {
-		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 		private bool _isUnitTestBefore;
 
 		[TestInitialize]
@@ -36,25 +32,6 @@ namespace FB2Tests {
 		[TestMethod]
 		public void TheTasksWindow_IsGoneWhenItIsClosed() {
 			StaRunner.Run(() => AssertGone(() => Close(Open(new FormTasks())),"Tasks"));
-		}
-
-		///<summary>These two are never shown at a practice, and their tables are not in its database, so they are not opened here: each follows the signals as its Load does, and its closing ends that.</summary>
-		[TestMethod]
-		public void TheWindowsOfDaycare_FollowNoSignalsWhenTheyAreClosed() {
-			StaRunner.Run(() => {
-				foreach(FrmODBase frmODBase in new FrmODBase[] { new FrmChildCareMap(),new FrmChildCheckIn() }) {
-					string name=frmODBase.GetType().Name;
-					GlobalFormOpenDental.EventProcessSignalODs+=(EventHandler<List<Signalod>>)Delegate.CreateDelegate(typeof(EventHandler<List<Signalod>>),frmODBase,"GlobalFormOpenDental_EventProcessSignalODs");
-					Assert.IsTrue(IsFollowingSignals(frmODBase),name);
-					((EventHandler)typeof(FrmODBase).GetField("FormClosed",FLAGS)!.GetValue(frmODBase)!).Invoke(frmODBase,EventArgs.Empty);
-					Assert.IsFalse(IsFollowingSignals(frmODBase),name+": the closed window still follows the signals.");
-				}
-			});
-		}
-
-		private static bool IsFollowingSignals(FrmODBase frmODBase) {
-			Delegate? handlers=(Delegate?)typeof(GlobalFormOpenDental).GetField("EventProcessSignalODs",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null);
-			return handlers!=null && handlers.GetInvocationList().Any(x => ReferenceEquals(x.Target,frmODBase));
 		}
 
 		private static Form Open(Form form) {

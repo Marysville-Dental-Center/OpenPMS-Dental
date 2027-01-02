@@ -40,7 +40,8 @@ namespace UiRefreshTests {
 			{ EnumUiColor.Success,"the complete icon" },{ EnumUiColor.TextOnAccent,"text and glyphs on the accent and Danger" },
 			{ EnumUiColor.TextSelected,"text on a selection" },{ EnumUiColor.TitleBar,"title bar (Misc Colors 11 per item)" },
 			{ EnumUiColor.TitleBarText,"title text (Misc Colors 13 per item)" },{ EnumUiColor.TitleBarOutline,"window outline (Misc Colors 12 per item)" },
-			{ EnumUiColor.SelectionBarNoFocus,"selection bar without focus" } };
+			{ EnumUiColor.SelectionBarNoFocus,"selection bar without focus" },{ EnumUiColor.ChartBand,"perio chart, bands of the short rows" },
+			{ EnumUiColor.ChartBackground,"graphical perio chart, background" } };
 
 		private static string F(double value) {
 			return value.ToString("0.0",CultureInfo.InvariantCulture);

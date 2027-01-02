@@ -37,7 +37,7 @@ namespace OpenPmsApi.Tests {
 		private static PtTableSearchParams MakeParams(bool doLimit=true,string lName="",string patNum="",string invoiceNumber="",string phone="",string clinicNums="",long initialPatNum=0,DateTime birthdate=default,
 			string address="",int pageNum=1)
 		{
-			return new PtTableSearchParams(doLimit,lName,"",phone,address,false,"","","",patNum,"",0,false,false,birthdate,0,"","","","",clinicNums,"",invoiceNumber,initialPatNum:initialPatNum,showMerged:true,
+			return new PtTableSearchParams(doLimit,lName,"",phone,address,false,"","","",patNum,"",0,false,false,birthdate,0,"","","","",clinicNums,invoiceNumber,initialPatNum:initialPatNum,showMerged:true,
 				hasNextLastVisit:true,pageNum:pageNum);
 		}
 
@@ -48,7 +48,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EveryBox_IsAskedFor_AsTyped() {
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(true,"O'Sample","S%m ","5035550101","4145 S Court St",true,"Exampleton","OR","123-45","42","C\\7",11,true,true,new DateTime(1980,3,4),6,
-				"SUB_1","sam@example.com","Canada","","2,5","","77",initialPatNum:9,showMerged:false,hasSpecialty:true,hasNextLastVisit:true);
+				"SUB_1","sam@example.com","Canada","","2,5","77",initialPatNum:9,showMerged:false,hasSpecialty:true,hasNextLastVisit:true);
 			ptTableSearchParams.SetClaimNumber(" CLM1 ");
 			ptTableSearchParams.SortColumn=PatientSelectSortColumn.FirstName;
 			ptTableSearchParams.SortDescending=true;

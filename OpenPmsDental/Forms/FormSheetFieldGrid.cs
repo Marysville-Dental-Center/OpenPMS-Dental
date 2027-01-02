@@ -46,12 +46,10 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				List<DisplayField> listDisplayFieldsCols=SheetUtil.GetGridColumnsAvailable(SheetFieldDefCur.FieldName);
-				SheetFieldDefCur.Width=0;
-				for(int i=0;i<listDisplayFieldsCols.Count;i++){
-					SheetFieldDefCur.Width+=listDisplayFieldsCols[i].ColumnWidth;
-				}
+				SheetFieldDefCur.Width=SheetUtil.GetGridColumnsAvailable(SheetFieldDefCur.FieldName,SheetFieldDefCur.FieldValue).Sum(x => x.ColumnWidth);
 			}
+			checkPaidLeft.Visible=SheetFieldDefCur.FieldName=="PayPlanMain";//PLAN-RECKON
+			checkPaidLeft.Checked=checkPaidLeft.Visible && SheetFieldDefCur.FieldValue==SheetUtil.OptionPaidLeft;
 			//Only enable label/checkbox selection for TreatPlanBenefitsFamily and TreatPlanBenefitsIndividual grids.
 			if(SheetFieldDefCur.FieldName=="TreatPlanBenefitsFamily" || SheetFieldDefCur.FieldName=="TreatPlanBenefitsIndividual") {
 				_isTreatmentPlanGrid=true;
@@ -89,6 +87,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			comboGrowthBehavior.Enabled=false;
+		}
+
+		private void checkPaidLeft_Click(object sender,EventArgs e) {
+			textWidth.Text=SheetUtil.GetGridColumnsAvailable(SheetFieldDefCur.FieldName,checkPaidLeft.Checked ? SheetUtil.OptionPaidLeft : "").Sum(x => x.ColumnWidth).ToString();
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -132,6 +134,10 @@ namespace OpenPmsDental {
 			//User has selected a growth behavior on a treatment plan grid.
 			if(_isTreatmentPlanGrid) {
 				SheetFieldDefCur.GrowthBehavior=comboGrowthBehavior.GetSelected<GrowthBehaviorEnum>();
+			}
+			if(checkPaidLeft.Visible) {
+				SheetFieldDefCur.FieldValue=checkPaidLeft.Checked ? SheetUtil.OptionPaidLeft : "";
+				SheetFieldDefCur.Width=PIn.Int(textWidth.Text);
 			}
 			SheetFieldDefCur.IsNew=false;
 			DialogResult=DialogResult.OK;

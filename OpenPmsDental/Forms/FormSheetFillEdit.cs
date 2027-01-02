@@ -197,38 +197,15 @@ namespace OpenPmsDental {
 			//whether this is a new sheet, or one pulled from the database,
 			//it will have the extra parameter we are looking for.
 			//A new sheet will also have a PatNum parameter which we will ignore.
-			Patient patient=null;
-			string strEmailAddress="";
+			if(!MayTextBeCut(isPaper:false,isPdf:true,isReadAgain:hasSheetFromDb)) {
+				return;
+			}
 			string subject=SheetCur.Description.ToString();
-			if(SheetCur.PatNum!=0 && SheetCur.SheetType!=SheetTypeEnum.DepositSlip) {
-				patient=GetPatientOfSheet();
-				if(SheetCur.SheetType==SheetTypeEnum.LabSlip) {
-					strEmailAddress=GetLabEmail();//auto populate lab email.
-				}
-				else if(patient.Email!="") {
-					strEmailAddress=patient.Email;
-				}
+			bool isForReferral=SheetCur.SheetType==SheetTypeEnum.ReferralSlip || SheetCur.SheetType==SheetTypeEnum.ReferralLetter;
+			if(isForReferral && SheetParameter.GetParamByName(SheetCur.Parameters,"ReferralNum")!=null) {
+				subject=Lan.g(this,"RE: ")+GetPatientOfSheet()?.GetNameLF();
 			}
-			if(SheetCur.SheetType==SheetTypeEnum.ReferralSlip || SheetCur.SheetType==SheetTypeEnum.ReferralLetter) {
-				SheetParameter sheetParameter=SheetParameter.GetParamByName(SheetCur.Parameters,"ReferralNum");
-				if(sheetParameter==null) {//it can be null sometimes because of old bug in db.
-					strEmailAddress="";//This would be rare, but we would not want to send a referral to the patient when normally it is sent to the doctor.
-				}
-				else {
-					long referralNum=PIn.Long(sheetParameter.ParamValue.ToString());
-					Referral referral=null;
-					try {
-						referral=Referrals.GetReferral(referralNum);
-					}
-					catch (ApplicationException ex) {
-						MessageBox.Show(ex.Message);
-					}
-					if(referral !=null && referral.EMail!="") {
-						strEmailAddress=referral.EMail;
-					}
-					subject=Lan.g(this,"RE: ")+GetPatientOfSheet()?.GetNameLF();
-				}
-			}
+			string strEmailAddress=GetAddressForEmail(SheetCur.PatNum!=0 && SheetCur.SheetType!=SheetTypeEnum.DepositSlip ? GetPatientOfSheet() : null);
 			string pdfFile=EmailSheet(strEmailAddress,subject);
 			if(HasEmailBeenSent && SheetCur.SheetType==SheetTypeEnum.Statement && SaveStatementToDocDelegate!=null) {
 				SaveStatementToDocDelegate(StatementCur,SheetCur,DataSet_,pdfFile);
@@ -236,6 +213,39 @@ namespace OpenPmsDental {
 			if(IsAutoSaveCopyDue()) {
 				SaveAsDocument('U',"PatientForm");//could actually be any sheet, not just PatientForm
 			}
+		}
+
+		///<summary>Whom an e-mail with this sheet is for: the referral of a slip or a letter, and never the patient then; the lab of a lab slip; else the patient. "" when that one has no address.
+		///patient: null for a sheet that is no patient's.</summary>
+		private string GetAddressForEmail(Patient patient) {
+			if(SheetCur.SheetType==SheetTypeEnum.ReferralSlip || SheetCur.SheetType==SheetTypeEnum.ReferralLetter) {
+				return GetReferralEmail();
+			}
+			if(patient==null) {
+				return "";
+			}
+			return SheetCur.SheetType==SheetTypeEnum.LabSlip ? GetLabEmail() : patient.Email??"";
+		}
+
+		///<summary>The e-mail address of the referral that a slip or a letter is for. "" when there is none, or the referral is not known: a message says so, and the sender types the address.</summary>
+		private string GetReferralEmail() {
+			SheetParameter sheetParameter=SheetParameter.GetParamByName(SheetCur.Parameters,"ReferralNum");//it can be null sometimes because of old bug in db.
+			Referral referral=null;
+			try {
+				referral=sheetParameter==null ? null : Referrals.GetReferral(PIn.Long(sheetParameter.ParamValue?.ToString()??""));
+			}
+			catch(ApplicationException ex) {
+				ex.DoNothing();//not in the list: said below
+			}
+			if(referral==null) {
+				SetupListsL.Tell(Lan.g(this,"The referral of this sheet was not found. Please enter the e-mail address of the one it is for."));
+				return "";
+			}
+			if(string.IsNullOrWhiteSpace(referral.EMail)) {
+				SetupListsL.Tell(Referrals.GetNameFL(referral.ReferralNum)+" "+Lan.g(this,"has no e-mail address in Referrals. Please enter it in the message."));
+				return "";
+			}
+			return referral.EMail;
 		}
 
 		private void butFontAbout_Click(object sender,EventArgs e) {
@@ -269,6 +279,9 @@ namespace OpenPmsDental {
 				if(hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan && !TryReadSavedSheet()) {
 					return;
 				}
+			}
+			if(!MayTextBeCut(isPaper:false,isPdf:true,isReadAgain:hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan)) {
+				return;
 			}
 			string filePathAndName;
 			if(!string.IsNullOrEmpty(_tempPdfFile) && File.Exists(_tempPdfFile)) {
@@ -334,11 +347,14 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(!MayTextBeCut(isPaper:true,isPdf:false,isReadAgain:hasSheetFromDb)) {
+				return;
+			}
 			if(IsStatement) {
-				SheetPrinting.Print(SheetCur,DataSet_,1,IsRxControlled,StatementCur,MedLabCur);
+				SheetPrinting.Print(SheetCur,DataSet_,1,IsRxControlled,StatementCur,MedLabCur,isTextCutKnown:true);
 			}
 			else {
-				SheetPrinting.Print(SheetCur,1,IsRxControlled,StatementCur,MedLabCur);
+				SheetPrinting.Print(SheetCur,1,IsRxControlled,StatementCur,MedLabCur,isTextCutKnown:true);
 			}
 			if(SheetCur.SheetType==SheetTypeEnum.Statement && SaveStatementToDocDelegate!=null) {
 				SaveStatementToDocDelegate(StatementCur,SheetCur,DataSet_);
@@ -452,12 +468,15 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			if(!MayTextBeCut(isPaper:formSheetOutputFormat.QtyPaperCopies>0,isPdf:formSheetOutputFormat.IsEmailPatOrLab || formSheetOutputFormat.Email2,isReadAgain:hasSheetFromDb)) {
+				return;
+			}
 			if(formSheetOutputFormat.QtyPaperCopies>0){
 				if(IsStatement) {
-					SheetPrinting.Print(SheetCur,DataSet_,1,IsRxControlled,StatementCur,MedLabCur);
+					SheetPrinting.Print(SheetCur,DataSet_,1,IsRxControlled,StatementCur,MedLabCur,isTextCutKnown:true);
 				}
 				else {
-					SheetPrinting.Print(SheetCur,formSheetOutputFormat.QtyPaperCopies,IsRxControlled,StatementCur,MedLabCur);
+					SheetPrinting.Print(SheetCur,formSheetOutputFormat.QtyPaperCopies,IsRxControlled,StatementCur,MedLabCur,isTextCutKnown:true);
 				}
 			}
 			string pdfFile="";

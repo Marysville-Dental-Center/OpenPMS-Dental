@@ -1241,6 +1241,7 @@ namespace OpenPmsDental {
 				y+=heightBand+4;
 			}
 			Place(labelHistory,Pad,y,200,FieldHeight);
+			Place(ctrlSoundPlace,Math.Max(Pad+200,width-Pad-ctrlSoundPlace.Width),y,ctrlSoundPlace.Width,ButtonHeight);
 			y+=Pitch;
 			if(labelCallBar.Visible) {
 				Place(labelCallBar,Pad,y,widthInner,FieldHeight);
@@ -1605,7 +1606,10 @@ namespace OpenPmsDental {
 		private CommSoundPlayer GetSoundPlayer() {
 			if(_commSoundPlayer==null) {
 				_commSoundPlayer=new CommSoundPlayer(_crmUi.FuncCreateSoundOutput());
-				_commSoundPlayer.PlayingChanged+=(sender,e) => Dispatcher.BeginInvoke(new Action(() => butStop.IsEnabled=_commSoundPlayer?.IsPlaying==true));
+				_commSoundPlayer.PlayingChanged+=(sender,e) => Dispatcher.BeginInvoke(new Action(() => {
+					butStop.IsEnabled=_commSoundPlayer?.IsPlaying==true;
+					ctrlSoundPlace.Follow(_commSoundPlayer);
+				}));
 			}
 			return _commSoundPlayer;
 		}

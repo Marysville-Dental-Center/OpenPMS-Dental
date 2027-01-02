@@ -32,6 +32,30 @@ namespace OpenPmsDental {
 			return isReceived;
 		}
 
+		///<summary>ERA-TYPED-BEFORE: a procedure split off from a claim that was received before would count as entered without the ERA's money, and nothing would say so. By the rows that the claim has now, whatever was asked when the
+		///window opened. False: refused, or not known, which was said, and the window closes as without Save: the procedure was set to 0.00 for the split, and Save would leave its money on no claim as well.</summary>
+		private bool MaySplitRouted() {
+			bool isRead=false;
+			bool isReceivedOtherwise=false;
+			string reason="";
+			try {
+				isRead=ClaimL.RunWaiting(Lan.g(this,"Reading the claim..."),true,null,() => isReceivedOtherwise=EraTypedBefore.IsReceivedOtherwise(ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum }),
+					EraClaimPayRouted!.EtransNum,OpenPmsDentalBusiness.Api.ApiClaims.GetEtransNumOfAttach));
+			}
+			catch(ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("ERA: a claim is not split, as its rows were not read: "+ex.ToLogLine());
+				reason=ex.Message+"\r\n";
+			}
+			if(isRead && !isReceivedOtherwise) {
+				return true;
+			}
+			MessageBox.Show(this,isRead
+				? Lan.g(this,"This claim can't be split here, because something on it is received already that isn't from this ERA. What you typed here was not saved. Open the claim again and enter the ERA's payment on the whole claim.")
+				: reason+Lan.g(this,"The claim wasn't split, because it isn't known what stands on it now. What you typed here was not saved. Open the claim again."));
+			DialogResult=DialogResult.Cancel;
+			return false;
+		}
+
 		///<summary>Split Procs through splitEraClaim. False when refused or cancelled (the refusal shown; for a preauthorization whose rows the API set
 		///back to Preauth, the rows set so here too and the grid filled again, as ClaimL.ClaimIsValid leaves them). True when split: the claim's totals
 		///read back as Claims.InsertSplitClaim leaves them in memory.</summary>

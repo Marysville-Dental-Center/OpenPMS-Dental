@@ -12,6 +12,14 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class OrthoHardwares{
+		///<summary>PARITY-WEB: what Copy to Today asks: how many pieces, and of which day.</summary>
+		public static string GetCopyQuestion(int count,DateTime dateExam,bool isSelected) {
+			Meth.NoCheckMiddleTierRole();
+			string question=isSelected ? (count==1 ? "Copy the selected item for {1} to today?" : "Copy the {0} selected items for {1} to today?")
+				: (count==1 ? "Copy the one item shown for {1} to today?" : "Copy the {0} items shown for {1} to today?");
+			return string.Format(Lans.g("ContrChart",question),count,dateExam.ToShortDateString());
+		}
+
 		#region Methods - Get
 		///<summary></summary>
 		public static List<OrthoHardware> GetPatientData(long patNum){

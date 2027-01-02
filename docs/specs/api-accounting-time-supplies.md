@@ -117,7 +117,7 @@ accounts' entries (`DI/Accounts.cs:110-162`), in a slightly different form (bug 
 | `Insert` (171), `UpdateChanged` (26) | `F/FormEmployeeEdit.cs:89,99`, from Setup, Employees (`Setup`) and the Setup Wizard | "Must include either first name or last name". Names trimmed; an extension that is not a number becomes 0. Only changed columns. Nobody is stopped from reporting to themselves |
 | `Delete` (183) | `F/FormEmployeeEdit.cs:58` (no question); `F/FormEmployeeSelect.cs:171` for **every employee shown**: "Delete All", "Delete all unused employees", asks "Schedules may be lost.  Continue?", skips those refused without a word | `clockevent`: "Not allowed to delete employee because of attached clock events."; `timeadjust`: "Not allowed to delete employee because of attached time adjustments."; `userod`: "Not allowed to delete employee because of attached user." Then, in order: `appointment.Assistant` 0; `scheduleop` and `schedule` of the employee; the employee; their `timecardrule` rows |
 | `UpdateClockStatus` (41) | after Edit Clock Event's Save and Delete | recomputes `ClockStatus` from the events (3.5) |
-| `UpdateChanged` with a signal | clocking, `MM/ControlManage.cs:182,225`, `Frm/FrmChildCareMap.xaml.cs:506,559,728` | writes `ClockStatus` alone |
+| `UpdateChanged` with a signal | clocking, `MM/ControlManage.cs:182,225` | writes `ClockStatus` alone |
 
 Log: "Employees" (`Setup`) when Setup's window closes, whether or not anything changed. Signal `Employees` when it closes after an add or an edit (not after Delete All, bug 12).
 
@@ -280,9 +280,7 @@ changed and of no other; that the note changed, never what it says; **no line wh
 entered ahead of time is replaced by now. The last event is the newest by `TimeDisplayed1`, a finished break skipped.
 
 Log (`UserLogOnOff`, no patient): `<first> <last> clocked in from <Home|Lunch|Break>.` and `<first> <last> clocked out for <Home|Lunch|Break>.` Employee names in log lines are the
-practice's staff, as today. After it the program writes `employee.ClockStatus` ("Working", or the status's own word) and signals `Employees`; with the child daycare on, a clock-out
-in the Manage module also adds a `childroomlog` row (leaving) and both signal `Children`. It then waits one second so that two punches never have the same time.
-`Frm/FrmChildCareMap.xaml.cs:493,546,715` clocks teachers in and out the same way. When today is in no pay period, after a clock-in:
+practice's staff, as today. After it the program writes `employee.ClockStatus` ("Working", or the status's own word) and signals `Employees`. It then waits one second so that two punches never have the same time. When today is in no pay period, after a clock-in:
 "No dates exist for this pay period.  Time clock events will not display until pay periods have been created for this date range".
 
 **Edit Clock Event** (`F/FormClockEventEdit.cs:364`), in order: valid times ("Please enter a valid clock-in date and time.", "... clock-out ..."; for a break the two words change
@@ -398,7 +396,7 @@ A failure after the stock is written (dates, log lines) is logged and never answ
 Everywhere: every check before the first write; a named lock on what is written (the employee, the transaction's account, the supply, the procedure); If-Match on a change;
 `Idempotency-Key`. The tables are MyISAM: each save says what a stop part-way leaves. Texts for staff are the program's, quoted in section 3.
 
-### 4.1 Clock In, Clock Out (`MM/ControlManage.cs:155-237`, `Frm/FrmChildCareMap.xaml.cs`) → `punchClockEvent`
+### 4.1 Clock In, Clock Out (`MM/ControlManage.cs:155-237`) → `punchClockEvent`
 
 `POST /clockevents/Punch` `{EmployeeNum, Punch: In | Break | Lunch | Home, IsWorkingHome, ClinicNum, DateTime, IsLate, GiveUp}`. `DateTime` is sent only with preference
 `LocalTimeOverridesServerTime` on (this computer's time) or with `IsLate` (4.2); else the API's clock counts.
@@ -415,8 +413,6 @@ same key sent again finishes them: a row of the employee whose `TimeEntered1` or
 
 **At once.** One read, one write, no aging, no estimate: well under 100 ms. The window shows the answer and is free; it no longer waits the program's fixed second. An answer that
 does not come in **3 seconds** is treated as 4.2, with the same key.
-
-`childroomlog` and the `Children` signal stay the program's own writes after the answer: only Open Dental's own database has the daycare tables (section 8).
 
 ### 4.2 Punching while the API is away
 
@@ -702,7 +698,7 @@ seconds, as stored.
 
 | Window | Change |
 |---|---|
-| `MM/ControlManage.cs`, `Frm/FrmChildCareMap.xaml.cs` | one call for a punch, its answer shown; 4.2's file and sender; no fixed waits |
+| `MM/ControlManage.cs` | one call for a punch, its answer shown; 4.2's file and sender; no fixed waits |
 | `F/FormJournal.cs`, `F/FormTransactionEdit.cs` | nothing is stored until Save; the invoice is held in the window; Cancel leaves no trace |
 | `F/FormReconciles.cs`, `F/FormReconcileEdit.cs` | the same; Locked saves nothing by itself |
 | `F/FormSupplies.cs` | no renumbering while the list fills; Add, Up, Down one call each |
@@ -741,7 +737,6 @@ seconds, as stored.
 | `forksetting` (M-A) | `updateProgramSettings` turns tracking on and grants `InventoryAdjust` already |
 | preferences of time clock and accounting | named in 3.6, 4.5, 4.8 and 3.1; those a save here writes go with it, the rest with M-K |
 | `definition`: `TimeCardAdjTypes`, `EmployeeTitles`, `SupplyCats`, `PaymentTypes` (M-A) | read; their in-use checks are M-A's. A payment type in use by `accountingautopay.PayType` is not checked there: M-A's to decide |
-| `childroomlog` and the four other daycare tables | **in no track's list**: `DirectWriters.tsv` marks them as a removed feature's, but their windows open when preference `ChildDaycare` is on (`MM/ControlManage.cs:601`), which no window sets. A practice's database does not have them (`SchemaVerifier.ArrayHqOnlyTables`: Open Dental's own only), so there is nothing to move |
 | Patient merge | the API moves `supplyledger.PatNum` and `supplyprocpending.PatNum` already |
 | Workflow alerts for low stock and expiry | the API raises them already, from these tables |
 
@@ -897,8 +892,8 @@ fixes. Nothing recalculates stored time cards: 1 to 4 and 27 take effect at the 
 
 **Found while routing** ([MA-ROUTE-ACCT](../port-notes/MA-ROUTE-ACCT.md)); all of them only in saving code that the operations replace
 
-31. `employee.ClockStatus` is stored in the language of the computer that writes it (`DI/Employees.cs:66-80`), and `Frm/FrmChildCareMap.xaml.cs` compares it with "Working": with another language a teacher who is
-    clocked in shows as not. *API*: the English words.
+31. `employee.ClockStatus` is stored in the language of the computer that writes it (`DI/Employees.cs:66-80`), and the daycare's window, gone since
+    ([daycare-removal.md](daycare-removal.md)), compared it with "Working": with another language a teacher who was clocked in showed as not. *API*: the English words.
     **In the API.**
 32. `F/FormMaterialsUsed.cs`: a lot typed from the package is stored when it is typed, so Cancel leaves an empty lot. *API*: the lot is made with the confirmation.
     **In the API.**

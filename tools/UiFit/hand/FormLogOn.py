@@ -23,5 +23,5 @@ def layout(h):
     P = F + lu.nw + 16 + lw2 + 6
     s.span(h, "textPassword", x=P, r=s.right(h))
     s.label_before(h, "label2", "textPassword", w=lw2)
-    for n in ("labelSwipeBadge", "checkShowCEMTUsers", "checkUseDomainLogin"):
+    for n in ("labelSwipeBadge", "checkUseDomainLogin"):
         s.move(h, n, x=P)

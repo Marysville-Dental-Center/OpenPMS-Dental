@@ -51,9 +51,6 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Preferences the program sets with nobody signed in yet, or with no one's choice at its start (KeepUntilSignIn): sent when a user is signed in.</summary>
 		private static readonly Dictionary<string,Item> _dictKept=new Dictionary<string,Item>(StringComparer.Ordinal);
 
-		///<summary>True in a program that writes other databases than the one its API serves (Central Manager): it writes directly, as before.</summary>
-		public static bool IsOtherProgram { get; set; }
-
 		///<summary>Tests only: reads the preferences again, in place of the database.</summary>
 		public static Action? ActionReadAgainOverride { get; set; }
 
@@ -67,7 +64,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Whether this build of the program saves its settings through the API, answered without the API: for a window that opens, and for what is not a save. False on
 		///a Middle Tier client, whose server saves.</summary>
 		public static bool IsOn() {
-			if(IsOtherProgram || RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return false;
 			}
 			return ApiRouting.FuncIsRoutedOverride!=null ? ApiRouting.FuncIsRoutedOverride(ApiArea.Preferences) : ApiRouting.AreasInThisBuild.Contains(ApiArea.Preferences);

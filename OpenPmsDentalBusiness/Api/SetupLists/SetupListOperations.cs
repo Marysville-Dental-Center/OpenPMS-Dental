@@ -30,6 +30,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			//Definitions
 			ApiOperations.GetDefinition,ApiOperations.CreateDefinition,ApiOperations.UpdateDefinition,ApiOperations.DeleteDefinition,ApiOperations.HideDefinition,
 			ApiOperations.SetDefinitionOrder,ApiOperations.MergeDefinitions,ApiOperations.SetDefLinks,
+			//Appointment fields: the whole list is never saved, so the table's operations are named one by one
+			ApiRowTables.Get<ApptFieldDef>().Get!,ApiRowTables.Get<ApptFieldDef>().Create!,ApiRowTables.Get<ApptFieldDef>().Update!,ApiRowTables.Get<ApptFieldDef>().Delete!,
 			//Workstations and languages
 			ApiOperations.GetComputer,ApiOperations.DeleteComputer,ApiOperations.RecordComputerHeartbeat,ApiOperations.ClearComputerHeartbeats,
 			ApiOperations.SimplifyComputerGraphics,ApiOperations.ResetComputerZoom,ApiOperations.SetPrinter,ApiOperations.UseSimplePrinterSetup,

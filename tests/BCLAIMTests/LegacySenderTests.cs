@@ -114,8 +114,10 @@ namespace BCLAIMTests {
 			}
 		}
 
+		private Action<LegacySendStep>? _actionWriting;
+
 		private LegacySendJournal MakeJournal(string api=API) {
-			return new LegacySendJournal(JournalPath,api,_clock,x => { });
+			return new LegacySendJournal(JournalPath,api,_clock,x => { }) { ActionWriting=_actionWriting };
 		}
 
 		private StandInBatch MakeBatch(EclaimsCommBridge eclaimsCommBridge=EclaimsCommBridge.ClaimConnect) {
@@ -470,6 +472,7 @@ namespace BCLAIMTests {
 				StringAssert.Contains(_listShown.Single(),"Synthetic refusal: "+code);
 				Assert.AreEqual(isSentBefore,claimLaunchReport.IsSentBefore,code);
 				Assert.IsFalse(claimLaunchReport.IsUnconfirmed);
+				Assert.IsFalse(claimLaunchReport.IsBeingSent,"It may be one that nobody knows of whether it went out.");
 				Assert.AreEqual((0,"",0),(_api.ListSends.Count,standInBatch.Path_,GetNotes().Count),code);
 			}
 		}
@@ -1171,6 +1174,53 @@ namespace BCLAIMTests {
 			Assert.AreEqual(LegacyFileFound.None,legacySendFile.Find());
 		}
 
+		///<summary>The drive of the folder goes away while the file is written: the file may be there whole, and the vendor's program may take it. The claims were told as not sent, and waited to be sent once more.
+		///</summary>
+		[TestMethod]
+		public void TheFoldersDriveGoesAway_NobodyKnowsWhetherTheClaimsWent() {
+			string pathAway=_kit.ExportPath+"-away";
+			StandInBatch standInBatch=MakeBatch(EclaimsCommBridge.None);
+			standInBatch.ActionAt=x => {
+				if(x=="written") {
+					Directory.Move(_kit.ExportPath,pathAway);
+					throw new IOException("The network path is gone.");
+				}
+			};
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
+			try {
+				Assert.ThrowsExactly<IOException>(() => Send(standInBatch,claimLaunchReport,EclaimsCommBridge.None));
+				Assert.AreEqual(1,Directory.GetFiles(pathAway).Length,"It is there.");
+			}
+			finally {
+				Directory.Move(pathAway,_kit.ExportPath);
+			}
+			Assert.IsTrue(claimLaunchReport.IsUnconfirmed);
+			Assert.AreEqual("Unknown",_api.ListSends.Single().Answer.State);
+		}
+
+		///<summary>The disk is full when the claims have gone, and the API is away. The note of the hand-over was deleted, and nothing on this computer knew of the claims any more.</summary>
+		[TestMethod]
+		public void TheDiskIsFullAfterTheHandOver_TheNoteOfItStays() {
+			_actionWriting=x => {
+				if(x==LegacySendStep.Known) {
+					throw new IOException("There is not enough space on the disk.");
+				}
+			};
+			_api.ActionBefore=x => {
+				if(x=="finishLegacyClaimSend") {
+					throw FakeLegacySendApi.Away(x);
+				}
+			};
+			Assert.IsTrue(Send(MakeBatch()));
+			Assert.AreEqual(1,GetNotes().Count);
+			_actionWriting=null;
+			Recover();
+			Assert.AreEqual("Unknown",_api.ListSends.Single().Answer.State,"All that is known after a stop: they were being handed over.");
+			_actionWriting=x => throw new IOException("There is not enough space on the disk.");
+			Assert.IsTrue(Send(MakeBatch(),null,EclaimsCommBridge.ClaimConnect,CLAIM+1),"Without a note at all it goes on: the API says by its own clock that nobody knows.");
+			Assert.AreEqual(0,GetNotes().Count);
+		}
+
 		///<summary>The copy in the archive is another batch's of the same name: it is not told as this one's text.</summary>
 		[TestMethod]
 		public void AnotherBatchsCopy_IsNeverGivenAsTheText() {
@@ -1212,7 +1262,7 @@ namespace BCLAIMTests {
 
 		[TestMethod]
 		public void WhatAnAcknowledgmentSays_OfTheBatch() {
-			foreach((string? ack,string? code) in new (string?,string?)[] { (MakeAck("R"),"Rejected"),(MakeAck("A"),"Accepted"),(MakeAck("E"),"Accepted"),(MakeAck("P"),"Partly"),(null,null),("",null),("no X12",null),
+			foreach((string? ack,string? code) in new (string?,string?)[] { (MakeAck("R"),"Rejected"),(MakeAck("A"),"Accepted"),(MakeAck("E"),"Accepted"),(MakeAck("P"),"Partly"),(MakeAck(""),null),(MakeAck("Q"),null),(null,null),("",null),("no X12",null),
 				("ISA*00*          *00*          *ZZ*SYN            *ZZ*SYN            *261201*1200*^*00501*000000001*0*T*:~TA1*000000041*261201*1200*R*006~IEA*0*000000001~","Rejected") })
 			{
 				Assert.AreEqual(code,LegacyFinish.GetAckCode(ack),ack);

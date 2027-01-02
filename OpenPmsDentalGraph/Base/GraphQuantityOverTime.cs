@@ -214,6 +214,11 @@ namespace OpenPmsDentalGraph {
 			}
 		}
 
+		///<summary>Each value is a balance at its date, such as what patients owe at the end of a month. An interval then shows its last one: twelve month ends don't add up to a year's.</summary>
+		[DefaultValue(false)]
+		[Category("Graph")]
+		public bool IsBalance { get; set; }
+
 		[Description("Controls the 'Quick Range' combo box. Gets or sets date range to include.")]
 		[Category("Graph")]
 		public QuickRange QuickRangePref {
@@ -565,6 +570,9 @@ namespace OpenPmsDentalGraph {
 				default:
 					throw new Exception("Unsupported QtyType.");
 			}
+			if(IsBalance) {
+				rawDataLocal=rawDataLocal.OrderBy(x => x.DateStamp).ToList();//the last one of an interval counts
+			}
 			rawDataLocal.RemoveAll(x => _listHiddenLegendItems.Exists(y => y.ItemName==x.SeriesName));
 			//1 grouping for each series name.
 			List<string> seriesNames=rawDataLocal.Select(x => x.SeriesName).Distinct().ToList();
@@ -657,7 +665,7 @@ namespace OpenPmsDentalGraph {
 				}
 			});
 			//Now that we have established intervals, we can project the raw data into grouped DataPoints.
-			//The sum of all the DataPoints per a given group will be added to that single group.
+			//The sum of all the DataPoints per a given group will be added to that single group, or the last one of them for a balance.
 			List<GraphPointBase> groupedData=new List<GraphPointBase>();
 			switch(GroupByType) {
 				case IntervalType.Weeks:
@@ -707,7 +715,7 @@ namespace OpenPmsDentalGraph {
 					break;
 			}
 			groupedData.ForEach(x => {
-				rawDataFormatted[x.SeriesName].Dict[x.DateStamp]+=x.Val;
+				rawDataFormatted[x.SeriesName].Dict[x.DateStamp]=x.Val+(IsBalance ? 0 : rawDataFormatted[x.SeriesName].Dict[x.DateStamp]);
 			});
 			//Get the max and min y-value for the chart. The actual calculations for this are done in AddSeries().
 			_yAxisMaxVal=0;

@@ -33,6 +33,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-27&Status=Unprocessed,Partial&CarrierName=Sample Dental&TransRefNum=T1&AmountFrom=0&AmountTo=12.5&ClinicNums=0,3,5&AutomatableOnly=true"
 				+"&ControlId=77",Ask(new EraListFilter { DateFrom=_dateFrom,ListStatuses={ X835Status.Partial,X835Status.Unprocessed },CarrierName=" Sample Dental ",TransRefNum="T1",AmountFrom=0,AmountTo=12.50m,
 				ListClinicNums=new List<long> { 5,0,3 },IsAutomatableOnly=true,ControlId="77" }));
+			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-27&CarrierName=Sample&EnteredShortOnly=true",Ask(new EraListFilter { DateFrom=_dateFrom,ListStatuses={ X835Status.Partial },CarrierName="Sample",
+				IsEnteredShortOnly=true }),"The API takes no status with it.");
 			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-27&TransRefNum="+new string('7',60),Ask(new EraListFilter { DateFrom=_dateFrom,TransRefNum=new string('7',70) }));
 			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-27&AutoProcessed=SemiAutoComplete,FullAutoComplete&Acknowledged=true&Preauths=false&ZeroPayments=false",Ask(new EraListFilter {
 				DateFrom=_dateFrom,ListAutoProcessed={ X835AutoProcessed.FullAutoComplete,X835AutoProcessed.SemiAutoComplete },HasAcknowledged=true,HasPreauths=false,HasZeroPayments=false,
@@ -102,6 +104,55 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new long[] { 3,4 },eraData.ListEtrans.Select(x => x.EtransNum).ToList());
 			Assert.AreEqual(4L,eraData.HashSetInsPaidNotRead.Single());
 		}
+
+		#region Finalized, with money on no claim
+		private static JsonObject MakeShort(long claimNum,decimal missing,string kind="NotLinked",bool isSettled=false) {
+			return new JsonObject { ["ClaimNum"]=claimNum,["ClaimNums"]=new JsonArray(claimNum),["PatNum"]=7,["PatName"]="Example, Sam",["DateService"]="2026-11-02",["ErasPay"]=100+missing,["Entered"]=100,["Missing"]=missing,
+				["Kind"]=kind,["EtransNums"]=new JsonArray(3,4),["Settled"]=isSettled ? new JsonObject { ["UserNum"]=1,["DateTime"]="2026-12-30T18:00:00Z",["Missing"]=missing } : null };
+		}
+
+		private static JsonObject AnswerShort(string? next,int claims,decimal missing,int settled,int takenBack,int unreadable,params (JsonObject item,JsonObject[] arrayShort)[] arrayItems) {
+			foreach((JsonObject item,JsonObject[] arrayShort) in arrayItems) {
+				item["EnteredShort"]=new JsonArray(arrayShort);
+			}
+			JsonObject jsonObject=Answer(next,arrayItems.Select(x => x.item).ToArray());
+			jsonObject["EnteredShort"]=new JsonObject { ["Claims"]=claims,["Missing"]=missing,["SettledClaims"]=settled,["TakenBackClaims"]=takenBack,["UnreadableClaims"]=unreadable };
+			return jsonObject;
+		}
+
+		///<summary>The API gives these with the newest first; the window has the newest at its end, as the other ERAs. Each claim is in one answer, so the sums are added up.</summary>
+		[TestMethod]
+		public void WithMoneyOnNoClaim_ARowForEachClaim_AndTheSumsOfAllAnswers() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			EraListQuestion question=EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom.AddDays(7),IsEnteredShortOnly=true },false);
+			EraListRows eraListRows=new EraListRows(question,AnswerShort("2026-11-23",2,40,1,0,1,(MakeItem(4,"2026-11-24"),new[] { MakeShort(81,30),MakeShort(82,10,"SeveralEras") }),
+				(MakeItem(3,"2026-11-23"),new[] { MakeShort(83,5,isSettled:true) })));
+			CollectionAssert.AreEqual(new long[] { 83,81,82 },eraListRows.ListShort.Select(x => x.Claim.ClaimNum).ToList());
+			StringAssert.StartsWith(eraListRows.SumsShort!.GetText(),"2 claims have 40.00 less together than their ERAs pay. Not counted: 1 that somebody called right as it is. Of 1 more it isn't known");
+			StringAssert.Contains(eraListRows.SumsShort.GetText(),"stands in no ERA");
+			EraListQuestion questionOlder=eraListRows.MakeQuestionForOlder();
+			StringAssert.EndsWith(string.Join("&",questionOlder.MakeCall().Query!.Select(x => x.Key+"="+x.Value)),"&EnteredShortOnly=true&ItemsBefore=2026-11-23");
+			eraListRows.AddOlder(questionOlder,AnswerShort(null,1,2.5m,0,3,1,(MakeItem(2,"2026-11-21"),new[] { MakeShort(80,2.5m,"Linked") })));
+			CollectionAssert.AreEqual(new long[] { 80,83,81,82 },eraListRows.ListShort.Select(x => x.Claim.ClaimNum).ToList());
+			CollectionAssert.AreEqual(new long[] { 2,3,4,4 },eraListRows.ListShort.Select(x => x.Etrans.EtransNum).ToList());
+			StringAssert.StartsWith(eraListRows.SumsShort.GetText(),"3 claims have 42.50 less together than their ERAs pay. Not counted: 1 that somebody called right as it is. Not listed: 3 with less only because staff typed a "
+				+"payment below 0. Of up to 2 more it isn't known");
+			Assert.IsNull(eraListRows.Data.DictionaryOnNoClaim,"No column of open ERAs.");
+			Assert.AreEqual("2 ERAs pay this claim; of which the money is missing isn't known",EnteredShort.GetTextKind(eraListRows.ListShort[3].Claim));
+			CollectionAssert.AreEqual(new[] { false,true,false,false },eraListRows.ListShort.Select(x => x.Claim.Settled!=null).ToList());
+		}
+
+		[TestMethod]
+		public void WithMoneyOnNoClaim_AnAnswerWithoutTheSumsOrTheClaims_IsRefused() {
+			EraListQuestion question=EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom,IsEnteredShortOnly=true },false);
+			Assert.ThrowsExactly<ApiException>(() => new EraListRows(question,Answer(null)));
+			JsonObject jsonObject=AnswerShort(null,1,30,0,0,0,(MakeItem(4,"2026-11-24"),new[] { MakeShort(81,30) }));
+			jsonObject["Items"]![0]!.AsObject().Remove("EnteredShort");
+			Assert.ThrowsExactly<ApiException>(() => new EraListRows(question,jsonObject));
+			Assert.AreEqual("No claim in this list has less than its ERAs pay.",new EraListRows(question,AnswerShort(null,0,0,0,0,0)).SumsShort!.GetText());
+			Assert.IsNull(new EraListRows(EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom },false),Answer(null)).SumsShort);
+		}
+		#endregion Finalized, with money on no claim
 
 		[TestMethod]
 		public void TheReport_HasItsSums() {

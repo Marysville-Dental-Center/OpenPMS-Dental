@@ -109,9 +109,8 @@ namespace OpenPmsDentalBusiness{
 		///<summary>15</summary>
 		[Description("Outstanding Ins Report")]
 		OutstandingInsReport,
-		///<summary>16</summary>
+		///<summary>16. Reserved: of Open Dental's Central Manager, which the program does not have (docs/specs/central-manager-removal.md).</summary>
 		[Description("Patient Search")]
-		[PermissionAttribute(IsCEMT=true)]
 		CEMTSearchPatients,
 		///<summary>17 - A/R Manager Sent Grid</summary>
 		[Description("A/R Manager Sent Grid")]
@@ -136,20 +135,6 @@ namespace OpenPmsDentalBusiness{
 		ERA,
 	}
 	
-
-	///<summary>Permissions-related attributes.</summary>
-	public class PermissionAttribute:Attribute {
-		private bool _isCEMT=false;
-		///<summary></summary>
-		public bool IsCEMT {
-			get {
-				return _isCEMT;
-			}
-			set {
-				_isCEMT=value;
-			}
-		}
-	}
 
 	
 

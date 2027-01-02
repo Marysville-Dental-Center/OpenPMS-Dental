@@ -50,6 +50,8 @@ namespace OpenPmsDental {
 		private List<Def> _listRecallUnschedStatusDefs;
 		///<summary>API-READS: the conditions of listPrerequisites, row by row, as the service asks for them.</summary>
 		private readonly RawReportWhere _rawReportWhere=new RawReportWhere();
+		///<summary>What was entered for each row of listPrerequisites.</summary>
+		private readonly RawConditionInputs _rawConditionInputs=new RawConditionInputs();
 
 		///<summary></summary>
 		public FormRpPatients() {
@@ -701,6 +703,7 @@ namespace OpenPmsDental {
 			if(listPrerequisites.Items.Count>0 && listPrerequisites.SelectedIndices.Count>0) {
 				butDeleteFilter.Enabled=true;
 			}
+			butChangeFilter.Enabled=listPrerequisites.SelectedIndices.Count==1;
 		}
 
 		private void listPatientSelect_SelectedIndexChanged(object sender,System.EventArgs e) {
@@ -838,6 +841,9 @@ namespace OpenPmsDental {
 			if(ReportRuns.IsByApi("PatientsRaw") && !TryAddCondition()) {
 				return;
 			}
+			int countRowsBefore=listPrerequisites.Items.Count;
+			RawConditionInput rawConditionInput=new RawConditionInput { IdxField=DropListFilter.SelectedIndex,IdxComparison=listConditions.SelectedIndex,
+				Text=IsText ? TextBox.Text : IsDate ? TextDate.Text : IsDropDown ? "" : TextValidAge.Text,ListIndices=IsDropDown ? listBoxColumns.SelectedIndices.ToList() : new List<int>() };
 			UsingRefDent.Add(false);
 			UsingRefPat.Add(false);
 			UsingProcLogFirst.Add(false);
@@ -970,6 +976,9 @@ namespace OpenPmsDental {
 				butAddFilter.Enabled=false;
 			}
 			#endregion IsDropDown
+			_rawConditionInputs.Add(rawConditionInput,listPrerequisites.Items.Count-countRowsBefore);
+			DeleteRows(_rawConditionInputs.EndChange());//the one that was changed
+			butAddFilter.Text=Lan.g(this,"Add");
 			CreateSQL();
 			FillSQLbox();
 			TextBox.Clear();
@@ -978,7 +987,35 @@ namespace OpenPmsDental {
 		}
 
 		private void butDeleteFilter_Click(object sender,System.EventArgs e) {
-			List<int> listPlaces=listPrerequisites.SelectedIndices.OrderByDescending(x => x).ToList();
+			DeleteRows(listPrerequisites.SelectedIndices.ToList());
+			CreateSQL();
+		}
+
+		///<summary>Puts the condition back into the boxes. It stays in the list until the changed one is added in its place.</summary>
+		private void butChangeFilter_Click(object sender,EventArgs e) {
+			if(listPrerequisites.SelectedIndices.Count!=1) {
+				return;
+			}
+			RawConditionInput rawConditionInput=_rawConditionInputs.BeginChange(listPrerequisites.SelectedIndices[0]);
+			DropListFilter.SelectedIndex=rawConditionInput.IdxField;//shows the boxes of the field
+			listConditions.SelectedIndex=rawConditionInput.IdxComparison;
+			if(IsDropDown) {
+				listBoxColumns.SelectedIndices=rawConditionInput.ListIndices.ToList();
+				butAddFilter.Enabled=true;
+			}
+			else {
+				(IsText ? TextBox : IsDate ? TextDate : (System.Windows.Forms.Control)TextValidAge).Text=rawConditionInput.Text;
+			}
+			butAddFilter.Text=Lan.g(this,"Replace");
+		}
+
+		///<summary>The rows at these places, and all that goes with them.</summary>
+		private void DeleteRows(List<int> listPlacesToDelete) {
+			if(listPlacesToDelete.Count==0) {
+				return;
+			}
+			List<int> listPlaces=listPlacesToDelete.OrderByDescending(x => x).ToList();
+			_rawConditionInputs.Remove(listPlaces);
 			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPlaces);
 			if(ReportRuns.IsByApi("PatientsRaw")) {
 				_rawReportWhere.Remove(listPlaces);
@@ -995,7 +1032,8 @@ namespace OpenPmsDental {
 			}
 			listPrerequisites.Items.Clear();
 			listPrerequisites.Items.AddStrings(listRows);
-			CreateSQL();
+			butDeleteFilter.Enabled=false;
+			butChangeFilter.Enabled=false;
 		}
 
 		private void butOK_Click(object sender,System.EventArgs e) {

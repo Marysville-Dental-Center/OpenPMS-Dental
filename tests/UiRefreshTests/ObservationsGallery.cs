@@ -218,7 +218,7 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>The Chart with the tab as prepare left it (null: a practice without dictation), and the tooth chart as it is on the screen.</summary>
-		internal static Bitmap Draw(long patNum,float scale,Action<ObservationStage>? prepare,Action<ObservationStage>? check,Size sizeMain,bool isTabOpen=true) {
+		internal static Bitmap Draw(long patNum,float scale,Action<ObservationStage>? prepare,Action<ObservationStage>? check,Size sizeMain,bool isTabOpen=true,Action<ControlChart>? actionBeforeCapture=null) {
 			Rectangle rectangleTeeth=Rectangle.Empty;
 			Bitmap? bitmapTeeth=null;
 			ObservationStage? observationStage=null;
@@ -249,6 +249,10 @@ namespace UiRefreshTests {
 					observationStage.Tab.ShowLevel(0.35f);
 					DocScreenshots.Settle();
 					check?.Invoke(observationStage);
+				}
+				if(actionBeforeCapture!=null) {
+					actionBeforeCapture(controlChart);
+					DocScreenshots.Settle();
 				}
 				Control toothChartWrapper=(Control)typeof(ControlChart).GetField("toothChartWrapper",FLAGS)!.GetValue(controlChart)!;
 				rectangleTeeth=DesignSheetWindows.GetBoundsIn(toothChartWrapper,controlChart.Parent);

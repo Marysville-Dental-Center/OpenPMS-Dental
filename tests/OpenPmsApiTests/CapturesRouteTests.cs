@@ -71,12 +71,13 @@ namespace OpenPmsApi.Tests {
 
 		private static JsonObject MakeDocument(JsonObject body,JsonNode image,long docNum) {
 			return FormsKit.ToJson(new B.Document { DocNum=docNum,PatNum=(long)body["PatNum"]!,FileName="File_"+((string)image["FileKey"]!).Substring(0,8)+".png",DateCreated=_dateTime,
-				DocCategory=(long)image["DocCategory"]!,ImgType=B.ImageType.Radiograph,Description="",ToothNumbers="",Note="",Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",
+				DocCategory=(long)image["DocCategory"]!,ImgType=B.ImageType.Radiograph,Description=(string?)body["Description"]??"",ToothNumbers="",Note="",Signature="",ExternalGUID="",OcrResponseData="",RawBase64="",
 				Thumbnail="",ChartLetterHash="" });
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			CaptureSaves.FuncIsSlotDescriptionServedOverride=null;
 			_kit.Dispose();
 		}
 
@@ -98,6 +99,44 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((string?)_kit.Api.ListFiles.Single().body["FileKey"],(string?)body["Images"]![0]!["FileKey"]);
 			Assert.IsFalse(body.ContainsKey("ToothNumbers") || body.ContainsKey("Description") || body.ContainsKey("Extra") || body.ContainsKey("Recovery"),
 				"An image in a slot has the slot's.");
+		}
+
+		///<summary>"Incomplete image" of an X-ray in its slot, as it is stored: with the image, to a server that takes it there, and else with the image's own edit right after. Server 1.0.0 refuses it with the
+		///image. When the edit is refused, the image is filed all the same.</summary>
+		[TestMethod]
+		[DataRow(true,false,"Incomplete image")]
+		[DataRow(false,false,"Incomplete image")]
+		[DataRow(false,true,"")]
+		public void TheDescriptionOfAnImageInASlot_IsStored(bool isServed,bool isEditRefused,string stored) {
+			CaptureSaves.FuncIsSlotDescriptionServedOverride=() => isServed;
+			const string PATH="/documents/81";
+			_kit.Api.Documents[PATH]=MakeDocument(new JsonObject { ["PatNum"]=11L },new JsonObject { ["FileKey"]="00000000",["DocCategory"]=5L },81);
+			int countEdits=0;
+			_kit.Api.Serve(ApiOperations.UpdateDocument,call => {
+				countEdits++;
+				if(isEditRefused) {
+					throw new FakeSetupListsApi.Refusal(403,"permission_denied","You may not edit this image.");
+				}
+				Assert.AreEqual("ItemInfo",(string?)call.Body["Reason"]);
+				_kit.Api.Documents[PATH]["Description"]=call.Body["Description"]!.DeepClone();
+				return _kit.Api.Documents[PATH].DeepClone();
+			},call => PATH);
+			CaptureToFile captureToFile=Capture();
+			captureToFile.Description="Incomplete image";
+			CaptureFiled captureFiled=CaptureSaves.File(captureToFile);
+			Assert.AreEqual(81L,captureFiled.Document.DocNum);
+			Assert.AreEqual(stored,captureFiled.Document.Description);
+			Assert.AreEqual(isServed ? 0 : 1,countEdits);
+			Assert.AreEqual(isServed ? "Incomplete image" : "",(string?)_dictFiled[_captureKey.ToString("D")]["Document"]!["Description"]);
+			Assert.AreEqual(stored,isServed ? (string?)_dictFiled[_captureKey.ToString("D")]["Document"]!["Description"] : (string?)_kit.Api.Documents[PATH]["Description"]);
+		}
+
+		///<summary>An image that is whole needs no second save.</summary>
+		[TestMethod]
+		public void AnImageInASlotWithoutADescription_IsOneRequest() {
+			CaptureSaves.FuncIsSlotDescriptionServedOverride=() => false;
+			CaptureSaves.File(Capture());
+			_kit.AssertRequests("GET /documents/Store","POST /documents/Files","POST /documents/Captures");
 		}
 
 		///<summary>A photo has its own teeth, also none, and its own rotation, in its slot and beside it.</summary>

@@ -524,8 +524,6 @@ OpenPmsDental/Forms/FormApptEdit.designer.cs	OpenPmsDental.FormApptEdit	textTime
 OpenPmsDental/Forms/FormApptEdit.designer.cs	OpenPmsDental.FormApptEdit	textTimeSeated
 OpenPmsDental/Forms/FormApptEdit.designer.cs	OpenPmsDental.FormApptEdit	textTimeAskedToArrive
 OpenPmsDental/Forms/FormApptEdit.designer.cs	OpenPmsDental.FormApptEdit	textTimeDismissed
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	label17
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	label19
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	label20
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textCompSep
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textRepSep
@@ -537,8 +535,6 @@ OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	text
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textSftpUsername
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textSftpPassword
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textDescription
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textHL7Server
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textHL7ServiceName
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textInternalType
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	OpenPmsDental.FormHL7DefEdit	textInternalTypeVersion
 OpenPmsDental/Forms/FormApptViewEdit.designer.cs	OpenPmsDental.FormApptViewEdit	checkShowMirroredAppts

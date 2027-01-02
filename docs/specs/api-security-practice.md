@@ -39,7 +39,7 @@ Paths: `DI/` = `OpenPmsDentalBusiness/Data Interface/`, `B/` = `OpenPmsDentalBus
 | `securitylog` | moves, two writers until reads move | append only: the API for what it does, the program for the rest (3.8) |
 | `securityloghash` | moves | never written; its rows go with the old entries |
 | `replicationserver`, `sshhostkey` | move | the specification left both out as internal; they need operations (5.3) |
-| `activeinstance` | stays direct | a row for each running program, written every 3 minutes (7.4) |
+| `activeinstance` | stays direct | a row for each running program, written every 3 minutes (7.4); since 2027-01-01 nothing writes it, the open sessions say it |
 | `terminalactive` | stays direct | the kiosk's rows; its signals (`Kiosk`, `EClipboard`) are the program's to the end |
 | `forkreleasepart`, `updatehistory` | stay direct | the program's own release channel, written at an update, before anyone signs in |
 | `databasemaintenance`, `dbmlog` | stay direct | the Database Maintenance window's list and its log. The API writes `dbmlog` for the checks it runs: both add rows, neither changes the other's |
@@ -314,6 +314,8 @@ A clinic's own values are rows of `clinicpref` (signal ClinicPrefs 75); the prac
 | Sheet Def Defaults (`F/FormSheetDefDefaults.cs:96`) | `SheetsDefaultRx`, `SheetsDefaultChartModule`, `SheetsDefaultTreatmentPlan` | `Setup` |
 
 ### 3.10 The Central Manager
+
+**Gone since 2027-01-01** ([central-manager-removal.md](central-manager-removal.md)): the program has left the source, `applyCentralSecurity` is not built, and what it wrote into a practice is changed like everything else. This section says what it did.
 
 A program of its own, built and not shipped ([net10-plan.md](net10-plan.md)), for a group of practices. It opens its own database and each practice's. Security > Sync writes into the practices' databases
 (`CM/Db/CentralSyncHelper.cs:253`), one thread each:

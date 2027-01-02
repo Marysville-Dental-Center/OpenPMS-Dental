@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api {
 			"listEbills","createEbill","getEbill","updateEbill","deleteEbill","setEbillCredentials","getDunning","createDunning","updateDunning",
 			"deleteDunning","updateAccountAging","updateFamiliesAging","runAging","getAgingRunProgress","createBillingStatements","sendStatements",
 			"getStatementRun","getStatementRunFile","getStatementPdf","listStatementMailings","getStatementMailing","getStatementMailingDocument",
-			"markStatementMailingPrinted","markStatementMailingMailed","cancelStatementMailing","cancelWorkflowRun",
+			"markStatementMailingPrinted","cancelStatementMailing","cancelWorkflowRun",
 		};
 
 		///<summary>The job types the area's runs need, as (resource path, feature), besides StatementsArea on /statements (ApiRouting.GetFeature):

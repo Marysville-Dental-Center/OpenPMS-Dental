@@ -64,6 +64,12 @@ namespace OpenPmsDentalDbSettings {
 				DbSettingsRunner.AppendLog(dbSettingsArgs.LogFile,dbSettingsResult);
 				return dbSettingsResult.ExitCode;
 			}
+			if(dbSettingsArgs.IsOldForgotten || dbSettingsArgs.IsGoingBack) {//MOVE-PRACTICE
+				string caCopyPath=DbConnectionConfig.GetOfficeCaCopyPath(Application.StartupPath);
+				DbSettingsResult dbSettingsResult=dbSettingsArgs.IsGoingBack ? OldConnection.BeginGoingBack(caCopyPath) : OldConnection.ForgetWhenDue(configPath,caCopyPath);
+				DbSettingsRunner.AppendLog(dbSettingsArgs.LogFile,dbSettingsResult);
+				return dbSettingsResult.ExitCode;
+			}
 			if(dbSettingsArgs.IsSilent && !dbSettingsArgs.HasChanges && (dbSettingsArgs.ApiAddress!=null || dbSettingsArgs.IsApiOff)) {
 				//API-0: only the OpenPMS API's address (DbSettingsArgs.CheckCombination); with certificates RunSilent saves both. Without /silent the
 				//window opens with it (API-0b).

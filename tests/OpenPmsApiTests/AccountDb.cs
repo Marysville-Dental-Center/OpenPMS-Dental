@@ -21,6 +21,7 @@ namespace OpenPmsApi.Tests {
 		public List<AccountEntry> Entries=new List<AccountEntry>();
 		public List<AccountCommRow> CommLog=new List<AccountCommRow>();
 		public List<B.Popup> PopUps=new List<B.Popup>();
+		public List<AccountPayPlan> PayPlans=new List<AccountPayPlan>();
 	}
 
 	///<summary>getAccountModule. FuncGetFacts: null for a patient that does not exist.</summary>
@@ -79,7 +80,7 @@ namespace OpenPmsApi.Tests {
 				["PatientNote"]=ApiRowValues.ToJson(ApiRowTables.Get<B.PatientNote>(),accountFacts.PatientNote),
 				["Aging"]=ToNode(new AccountModuleAging { PatNum=patNum,Guarantor=guarantor.PatNum,DateAsOf=DateOnly.FromDateTime(DateTime.Today),Bal0To30=(decimal)guarantor.Bal_0_30,Bal31To60=(decimal)guarantor.Bal_31_60,
 					Bal61To90=(decimal)guarantor.Bal_61_90,BalOver90=(decimal)guarantor.BalOver90,BalTotal=(decimal)guarantor.BalTotal,EstBal=(decimal)guarantor.BalTotal,PatEstBal=dictBalances[patNum] }),
-				["InsEstimates"]=new JsonArray(),["Unearned"]=new JsonArray(),["ProblemProcs"]=new JsonArray(),["PayPlans"]=new JsonArray(),["RepeatCharges"]=new JsonArray(),
+				["InsEstimates"]=new JsonArray(),["Unearned"]=new JsonArray(),["ProblemProcs"]=new JsonArray(),["PayPlans"]=ToArray(accountFacts.PayPlans.Select(ToNode)),["RepeatCharges"]=new JsonArray(),
 				["Balances"]=ToArray(accountFacts.Members.Select(x => ToNode(new AccountModuleBalancesItem { PatNum=x.PatNum,Balance=dictBalances[x.PatNum] }))),
 				["Entries"]=ToArray(listOfPage.Select(ToNode)),
 			};

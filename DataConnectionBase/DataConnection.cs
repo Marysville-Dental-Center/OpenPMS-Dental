@@ -134,7 +134,7 @@ namespace DataConnectionBase {
 		// The following properties MUST first check if the thread static variables are null or empty which will cause the non thread safe static variables
 		// to be returned.  This is because the main thread of Open Dental is written in a way that SetDb is only called once (on startup) and then
 		// the static connection settings are used afterwards for subsequent connections / database calls.
-		// Individual threads that need to access different databases (CEMT) need to call SetDbT before making db calls.
+		// Individual threads that need to access different databases need to call SetDbT before making db calls.
 		//=====================================================================================================================================================
 		
 		public static int CommandTimeout {
@@ -849,21 +849,6 @@ namespace DataConnectionBase {
 				}
 				_con.Close();
 			}
-		}
-
-		public static bool GetCorruptedDatabasePref(string connectStr) {
-			MySqlConnection connection=DbConnectionSecurity.NewMySqlConnection(connectStr);
-			MySqlCommand command=new MySqlCommand();
-			command.Connection=connection;
-			command.CommandText="SELECT ValueString FROM preference WHERE PrefName='CorruptedDatabase'";
-			string result=null;//=command.ExecuteScalar().ToString();
-			connection.Open();
-			RunDbAction(new Action(() => result=command.ExecuteScalar().ToString()),connection,command);
-			connection.Close();
-			if(result=="0") {
-				return false;
-			}
-			return true;
 		}
 
 		public static string GetUpdateInProgressPref(string connectStr) {

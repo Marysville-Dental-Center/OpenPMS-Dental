@@ -289,6 +289,13 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			return PayPlans.Where(x => x.IsOvercharged==true).Select(x => new OpenPmsDentalBusiness.PayPlan { PayPlanNum=x.PayPlanNum??0 }).ToList();
 		}
 
+		///<summary>PLAN-RECKON: what the list says under a plan. "" for a plan with nothing to say, an installment plan and a server without the feature PayPlanReckoning.</summary>
+		///<param name="isDueHidden">The practice shows no amount due of its plans (PayPlanHideDueNow): then nothing is called overdue either.</param>
+		public string GetPayPlanNote(long payPlanNum,bool isDueHidden) {
+			AccountPayPlan? accountPayPlan=payPlanNum==0 ? null : PayPlans.FirstOrDefault(x => x.PayPlanNum==payPlanNum);
+			return accountPayPlan==null ? "" : Ledger.PayPlanStandingWords.GetNoteOfList(isDueHidden ? null : accountPayPlan.OverdueSince,accountPayPlan.PaidAhead,accountPayPlan.ToMove);
+		}
+
 		///<summary>A payment plan that is not of an insurance. False for an installment plan, which has no such number.</summary>
 		public bool IsPatientPayPlan(long payPlanNum) {
 			return payPlanNum!=0 && PayPlans.Any(x => x.PayPlanNum==payPlanNum && x.Type!="Insurance");

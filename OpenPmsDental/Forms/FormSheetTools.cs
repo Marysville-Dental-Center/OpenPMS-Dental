@@ -5,8 +5,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Windows.Forms;
-using System.Xml;
-using System.Xml.Serialization;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
@@ -41,22 +39,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			importFilePath=openFileDialog.FileName;
-			SheetDef sheetDef=new SheetDef();
-			XmlSerializer serializer=new XmlSerializer(typeof(SheetDef));
 			if(importFilePath=="") {
 				Cursor=Cursors.Default;
 				return;
 			}
+			ImportFile(importFilePath);
+		}
+
+		private void ImportFile(string importFilePath) {
+			SheetDef sheetDef;
 			if(!File.Exists(importFilePath)){
 				Cursor=Cursors.Default;
 				MsgBox.Show(this,"File not found");
 				return;
 			}
 			try {
-				using TextReader reader=new StreamReader(importFilePath);
-				sheetDef=(SheetDef)serializer.Deserialize(reader);
+				sheetDef=SheetDefFiles.Read(importFilePath);
 			}
-			catch {
+			catch(Exception ex) when(ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException) {
 				Cursor=Cursors.Default;
 				MsgBox.Show(this,"Invalid file format.");
 				return;

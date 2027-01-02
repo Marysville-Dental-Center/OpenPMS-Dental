@@ -55,6 +55,12 @@ namespace OpenPmsDentalDbSettings {
 		public bool IsApiOff;
 		///<summary>NO-DB-PAGES: /removedatabase: takes the old database connection out of the settings and keeps the certificates. Every other save of the certificates does so too.</summary>
 		public bool IsDatabaseRemoved;
+		///<summary>MOVE-PRACTICE: /keepold: a save that takes the old database connection out keeps it for the way back (OldConnection).</summary>
+		public bool IsOldKept;
+		///<summary>/forgetold: deletes what /keepold kept, when its time is over.</summary>
+		public bool IsOldForgotten;
+		///<summary>/goback: the first step of connect.cmd /back.</summary>
+		public bool IsGoingBack;
 
 		///<summary>PUBLIC-INSTALL (docs/specs/public-install.md, section 3): /connect: connects this computer with the server of a workstations' folder (ConnectRun): everything is asked first, and nothing is changed
 		///unless the server is right.</summary>
@@ -67,7 +73,7 @@ namespace OpenPmsDentalDbSettings {
 		public string LevelNeeded;
 
 		private static readonly string[] _arrayValueSwitches={ "server","database","user","ca","pfx","thumbprint","auth","secretsfile","log","apiaddress","replaces","level" };
-		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?","apioff","removedatabase","connect","connectother" };
+		private static readonly string[] _arrayFlagSwitches={ "silent","prompt","check","test","help","?","apioff","removedatabase","connect","connectother","keepold","forgetold","goback" };
 		///<summary>Names that would put a secret on the command line. Refused, and their values are never repeated.</summary>
 		private static readonly string[] _arraySecretSwitches={ "password","pass","pwd","dbpassword","dbpass","pfxpassword","pfxpass","secret" };
 
@@ -99,6 +105,8 @@ namespace OpenPmsDentalDbSettings {
 				+"/secretsfile=<file with a PfxPassword=... line; the caller deletes it>\r\n"
 				+"/prompt  ask for the certificate file's password\r\n"
 				+"/removedatabase  take the database connection of a version before out of the settings, which every save of a certificate does too\r\n"
+				+"/keepold  with a save that takes that connection out: keep it for the way back, readable by administrators only, for 30 days or until the next release\r\n"
+				+"/silent /forgetold  delete what was kept, when its time is over; /silent /goback  the first step of connect.cmd /back\r\n"
 				+"/silent  no window; /test  with /silent: the address is saved only when the server answers there and its certificate fits (exit code 4 otherwise)\r\n"
 				+"/check  only check whether the address, the certificate and the office CA are there (exit code 0 or 5)\r\n"
 				+"/connect  with /silent /apiaddress= /ca= /pfx= /secretsfile=: ask the server first, and change nothing unless it is right; /connectother  also when this computer is connected with another practice's server\r\n"
@@ -179,6 +187,15 @@ namespace OpenPmsDentalDbSettings {
 					break;
 				case "removedatabase":
 					dbSettingsArgs.IsDatabaseRemoved=true;
+					break;
+				case "keepold":
+					dbSettingsArgs.IsOldKept=true;
+					break;
+				case "forgetold":
+					dbSettingsArgs.IsOldForgotten=true;
+					break;
+				case "goback":
+					dbSettingsArgs.IsGoingBack=true;
 					break;
 				case "connectother":
 					dbSettingsArgs.IsConnectOther=true;
@@ -264,6 +281,17 @@ namespace OpenPmsDentalDbSettings {
 		}
 
 		private static void CheckCombination(DbSettingsArgs dbSettingsArgs) {
+			if(dbSettingsArgs.IsOldForgotten || dbSettingsArgs.IsGoingBack) {
+				if(!dbSettingsArgs.IsSilent || dbSettingsArgs.IsOldForgotten==dbSettingsArgs.IsGoingBack || dbSettingsArgs.HasChanges || dbSettingsArgs.IsOldKept || dbSettingsArgs.IsConnect || dbSettingsArgs.IsPrompt || dbSettingsArgs.IsTest
+					|| dbSettingsArgs.IsCheck || dbSettingsArgs.IsApiOff || dbSettingsArgs.ApiAddress!=null || dbSettingsArgs.SecretsFile!=null || dbSettingsArgs.FolderReplaced!=null || dbSettingsArgs.LevelNeeded!=null)
+				{
+					throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/forgetold and /goback each go with /silent and /log only.");
+				}
+				return;
+			}
+			if(dbSettingsArgs.IsOldKept && (dbSettingsArgs.IsCheck || dbSettingsArgs.FolderReplaced!=null)) {
+				throw new DbSettingsException(DbSettingsRunner.EXIT_BAD_ARGS,"/keepold goes with a save only.");
+			}
 			if(dbSettingsArgs.IsConnect && (!dbSettingsArgs.IsSilent || dbSettingsArgs.ApiAddress==null || dbSettingsArgs.CaFile==null || dbSettingsArgs.PfxFile==null || dbSettingsArgs.SecretsFile==null || dbSettingsArgs.IsPrompt
 				|| dbSettingsArgs.IsTest || dbSettingsArgs.IsCheck || dbSettingsArgs.IsDatabaseRemoved || dbSettingsArgs.Thumbprint!=null || dbSettingsArgs.FolderReplaced!=null))
 			{

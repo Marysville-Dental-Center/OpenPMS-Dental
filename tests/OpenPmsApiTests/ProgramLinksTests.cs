@@ -383,10 +383,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Transworld_StatusUpdates_FromTheArManagerAndTheAccountModule() {
 			using Rig rig=new Rig();
-			rig.Client.UpdateTransworldAccountStatus(new long[] { 4001 },"PF",88,"ArManager");
+			rig.Client.UpdateTransworldAccountStatus(new long[] { 4001 },"CN",88,"ArManager");
 			rig.Client.UpdateTransworldAccountStatus(new long[] { 4001 },"SS",null,"AccountModule");
 			SystemTransworldStatusRequest systemTransworldStatusRequestManager=rig.Fake.ListStatusUpdates[0];
-			Assert.AreEqual("PF",systemTransworldStatusRequestManager.TransType);
+			Assert.AreEqual("CN",systemTransworldStatusRequestManager.TransType);
 			Assert.AreEqual(88,systemTransworldStatusRequestManager.NewBillingType);
 			Assert.AreEqual("ArManager",systemTransworldStatusRequestManager.Source);
 			SystemTransworldStatusRequest systemTransworldStatusRequestSuspend=rig.Fake.ListStatusUpdates[1];

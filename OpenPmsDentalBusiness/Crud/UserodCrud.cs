@@ -449,18 +449,6 @@ namespace OpenPmsDentalBusiness.Crud{
 			return false;
 		}
 
-		///<summary>Updates columns that do not have the 'IsNotCemtColumn' attribute. Uses the 'UserNumCEMT' column instead of the PK column.</summary>
-		public static void UpdateCemt(Userod userod) {
-			string command="UPDATE userod SET "
-				+"UserName               = '"+POut.String(userod.UserName)+"', "
-				+"Password               = '"+POut.String(userod.Password)+"', "
-				+"IsHidden               =  "+POut.Bool  (userod.IsHidden)+", "
-				+"PasswordIsStrong       =  "+POut.Bool  (userod.PasswordIsStrong)+", "
-				+"IsPasswordResetRequired=  "+POut.Bool  (userod.IsPasswordResetRequired)+" "
-				+"WHERE UserNumCEMT = "+POut.Long(userod.UserNumCEMT);
-			Db.NonQ(command);
-		}
-
 		///<summary>Deletes one Userod from the database.</summary>
 		public static void Delete(long userNum) {
 			string command="DELETE FROM userod "

@@ -60,6 +60,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			sheet.DictGrids=FormReads.ReadGrids(ApiOperations.FillSheet,answer["Grids"]);
 			sheet.SheetFields=listSheetFields.FindAll(x => x.FieldType!=SheetFieldType.Parameter);
 			sheet.SheetFields.ForEach(x => x.IsNew=true);
+			OwnBuiltInLayout.Apply(sheet,sheet.SheetFields);
 		}
 
 		///<summary>Puts the filled fields into the eForm, in the patient's language.</summary>

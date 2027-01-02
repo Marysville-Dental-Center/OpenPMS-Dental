@@ -3813,36 +3813,11 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Happens once per minute.  It used to just move the red timebar down without querying the database.  If pref.ApptModuleRefreshesEveryMinute is on (it is by default), then this instead queries the database for appt signals so that the waiting room list shows accurately.  The update to the waiting room grid is on a different timer.</summary>
+		///<summary>Once per minute: moves the red time line.</summary>
 		public void TickRefresh(){
 			monthCalendarOD.RedrawIfNewDay(DateTime.Today);//the day that is shown stays, and is not marked as today any more
 			//dates already set
-			if(IsPeriodReadThroughApi) {//READS-S2: what changes comes by itself
-				contrApptPanel.RedrawAsNeeded();//just for the red time line
-				return;
-			}
-			if(PrefC.GetBool(PrefName.ApptModuleRefreshesEveryMinute)) {
-				if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {//Signal processing is disabled.
-					RefreshPeriod();
-				}
-				else {
-					//Calling Signalods.RefreshTimed() was causing issues for large customers. This resulted in 100,000+ rows of signalod's returned.
-					//Now we only query for the specific signals we care about. Instead of using Signalods.SignalLastRefreshed we now use Signalods.ApptSignalLastRefreshed.
-					//Signalods.ApptSignalLastRefreshed mimics the behavior of Signalods.SignalLastRefreshed but is guaranteed to not be stale from inactive sessions.
-					List<Signalod> listSignals=Signalods.RefreshTimed(Signalods.DateTApptSignalLastRefreshed,new List<InvalidType>(){ InvalidType.Appointment,InvalidType.Schedules });
-					List<long> listOpNumsVisible = contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
-					List<long> listProvNumsVisible = contrApptPanel.ListProvsVisible.Select(x => x.ProvNum).ToList();
-					bool isApptRefresh=Signalods.IsApptRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignals,listOpNumsVisible,listProvNumsVisible);
-					bool isSchedRefresh=Signalods.IsSchedRefreshNeeded(contrApptPanel.DateStart,contrApptPanel.DateEnd,listSignals,listOpNumsVisible,listProvNumsVisible);
-					//either we have signals from other machines telling us to refresh, or we aren't using signals, in which case we still want to refresh
-					RefreshPeriod(isRefreshAppointments:isApptRefresh,isRefreshSchedules:isSchedRefresh);
-				}
-			}
-			else {
-				contrApptPanel.RedrawAsNeeded();//just for the red time line
-			}
-			Signalods.DateTApptSignalLastRefreshed=MiscData.GetNowDateTime();
-			//GC.Collect();	
+			contrApptPanel.RedrawAsNeeded();//just for the red time line; what changes comes by itself
 		}
 
 		///<summary>Enables toolbar buttons if a patient is selected, otherwise disables them.</summary>

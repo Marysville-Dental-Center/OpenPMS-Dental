@@ -1,0 +1,588 @@
+[
+ {
+  "Name": "a part of it: the first ones in full, the next one in part, the last one nothing",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 6000,
+  "Splits": [
+   5000,
+   1000,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "less than the first has left",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 1234,
+  "Splits": [
+   1234,
+   null,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "exactly the first one",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 5000,
+  "Splits": [
+   5000,
+   null,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "the whole group",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 10000,
+  "Splits": [
+   5000,
+   3000,
+   2000
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "more than the group: the rest on the last one, and it is asked",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 11000,
+  "Splits": [
+   5000,
+   3000,
+   3000
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "one cent more than the group",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 10001,
+  "Splits": [
+   5000,
+   3000,
+   2001
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "one cent",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 1,
+  "Splits": [
+   1,
+   null,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "cents: nothing is divided, so nothing is rounded",
+  "Charges": [
+   {
+    "Left": 3333,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3333,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3334,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 5000,
+  "Splits": [
+   3333,
+   1667,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "the order is that of the list, not of the amounts",
+  "Charges": [
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 6000,
+  "Splits": [
+   2000,
+   4000,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "nothing",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 0,
+  "Splits": [
+   null,
+   null,
+   null
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "a credit among them gets nothing from an amount",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -1000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 7000,
+  "Splits": [
+   5000,
+   null,
+   2000
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "all that is owed, beside a credit: not asked, though it is more than the sum with the credit",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -1000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 8000,
+  "Splits": [
+   5000,
+   null,
+   3000
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "more than is owed, the last one a credit: the rest on the last one that owes",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -1000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 9000,
+  "Splits": [
+   5000,
+   4000,
+   null
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "one with nothing left gets nothing, also as the last one",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 0,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 0,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 9000,
+  "Splits": [
+   5000,
+   null,
+   4000,
+   null
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "none has anything left: the last one takes it",
+  "Charges": [
+   {
+    "Left": 0,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 0,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 500,
+  "Splits": [
+   null,
+   500
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "a negative amount goes to the credits, each up to what it has",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -1000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -2000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": -1500,
+  "Splits": [
+   null,
+   -1000,
+   null,
+   -500
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "more negative than the credits: the rest on the last credit",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": -1000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": -1500,
+  "Splits": [
+   null,
+   -1500,
+   null
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "a negative amount without a credit: on the last one",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": -500,
+  "Splits": [
+   null,
+   -500
+  ],
+  "IsAboveWhatIsLeft": true
+ },
+ {
+  "Name": "several providers, clinics and patients: each split has those of its charge, and they don't change the order",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 3000,
+    "PatNum": 2,
+    "ProvNum": 2,
+    "ClinicNum": 1
+   },
+   {
+    "Left": 2000,
+    "PatNum": 1,
+    "ProvNum": 3,
+    "ClinicNum": 2
+   }
+  ],
+  "Amount": 9000,
+  "Splits": [
+   5000,
+   3000,
+   1000
+  ],
+  "IsAboveWhatIsLeft": false
+ },
+ {
+  "Name": "one charge by itself",
+  "Charges": [
+   {
+    "Left": 5000,
+    "PatNum": 1,
+    "ProvNum": 1,
+    "ClinicNum": 1
+   }
+  ],
+  "Amount": 2500,
+  "Splits": [
+   2500
+  ],
+  "IsAboveWhatIsLeft": false
+ }
+]

@@ -213,7 +213,7 @@ namespace OpenPmsApi.Tests {
 		#region F27: the ERA window's Batch
 		[TestMethod]
 		public void EraBatch_Served_FindsTheClaimWithoutDetachingAgain() {
-			string bodyBatch=MethodBody(ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.ClaimsMove.cs"),"private bool FinalizeBatchRouted(");
+			string bodyBatch=MethodBody(ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.ClaimsMove.cs"),"private bool FinalizeBatchOfApi(");
 			AssertBefore(bodyBatch,"ClaimsEraRouted.FinalizeBatchPartial(","_x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false)");
 			Assert.AreEqual(1,bodyBatch.Split("GetClaimsForFinalization(").Length-1,"Nothing else that would detach them; with the ERA read through the API its claims are in the answer.");
 			string bodyFind=MethodBody(ReadSource("OpenPmsDentalBusiness","X12","X835.cs"),"public List<Claim> GetClaimsForFinalization(");
@@ -289,15 +289,13 @@ namespace OpenPmsApi.Tests {
 
 		#region (c) Guards: F32 Canadian Reverse, F33 the 270 window's Delete
 		[TestMethod]
-		public void CanadianReverse_Served_Disabled_TheClickRefusesBeforeAnythingIsSent() {
-			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");
-			StringAssert.Contains(source,"butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!=\"\")\r\n"
-				+"\t\t\t\t\t\t&& !IsReverseRefusedServed();");
-			string body=MethodBody(source,"private void butReverse_Click(");
-			AssertBefore(body,"if(IsReverseRefusedServed()) {","CanadianOutput.SendClaimReversal(");
-			AssertBefore(body,"if(IsReverseRefusedServed()) {","Claims.Update(_claim);");
-			string bodyGuard=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs"),"private static bool IsReverseRefusedServed(");
-			AssertBefore(bodyGuard,"return ApiClaims.IsClaimsAreaServed();","catch(ApiException) {\r\n\t\t\t\treturn true;");
+		public void CanadianReverse_Served_GoesThroughTheApi_WhichWritesTheClaim() {
+			string body=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs"),"private void butReverse_Click(");
+			AssertBefore(body,"if(!CanadaL.IsRequestAvailable(this)) {","CanadianOutput.SendClaimReversal(");
+			AssertBefore(body,"if(CanadianRequester.IsUsed()) {","CanadianOutput.SendClaimReversal(");
+			AssertBefore(body,"ReverseCanadianRouted(clearinghouseClin,insPlan,insSub);","Claims.Update(_claim);");
+			string bodyRouted=MethodBody(ReadSource("OpenPmsDental","Forms","FormClaimEdit.Canada.cs"),"private void ReverseCanadianRouted(");
+			Assert.IsFalse(bodyRouted.Contains("Claims.Update("));
 		}
 
 		[TestMethod]

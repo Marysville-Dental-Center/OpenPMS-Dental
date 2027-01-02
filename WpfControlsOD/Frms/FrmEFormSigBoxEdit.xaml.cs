@@ -33,6 +33,7 @@ namespace OpenPmsDental {
 		public FrmEFormSigBoxEdit() {
 			InitializeComponent();
 			_textLimits.Set<EFormField>(textLabel,nameof(EFormField.ValueLabel));
+			_textLimits.Set<EFormField>(textReportableName,nameof(EFormField.ReportableName));
 			Load+=FrmEFormsSigBoxEdit_Load;
 			PreviewKeyDown+=FrmEFormSigBoxEdit_PreviewKeyDown;
 		}
@@ -47,6 +48,8 @@ namespace OpenPmsDental {
 				textLabelTranslated.Text=LanguagePats.TranslateEFormField(EFormFieldCur.EFormFieldDefNum,LanguageShowing,EFormFieldCur.ValueLabel);
 			}
 			textLabel.Text=EFormFieldCur.ValueLabel;
+			textReportableName.Text=EFormFieldCur.ReportableName;
+			labelSigner.Text=Lang.g(this,"The practice signs here when the name ends in")+" "+EFormSignatureRules.GetEndingsText()+".";
 			checkIsRequired.Checked=EFormFieldCur.IsRequired;
 			checkBorder.Checked=EFormFieldCur.Border==EnumEFormBorder.ThreeD;
 			textVIntFontScale.Value=EFormFieldCur.FontScale;
@@ -129,6 +132,7 @@ namespace OpenPmsDental {
 				}
 			}
 			EFormFieldCur.ValueLabel=textLabel.Text;
+			EFormFieldCur.ReportableName=textReportableName.Text.Trim();
 			EFormFieldCur.IsRequired=checkIsRequired.Checked==true;
 			if(checkBorder.Checked==true){
 				EFormFieldCur.Border=EnumEFormBorder.ThreeD;

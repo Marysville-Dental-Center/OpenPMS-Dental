@@ -21,6 +21,12 @@ namespace OpenPmsDentalBusiness {
 		public bool MayBeEntered { get; set; }
 		public bool IsSupplemental { get; set; }
 		public EraMissing Missing { get; set; }=new EraMissing();
+		///<summary>The API says what stood on the claim before (feature TypedPayments): PaidBefore and EnterRestIn are its words then, and the program does not work them out from the rows.</summary>
+		public bool IsPaidBeforeKnown { get; set; }
+		///<summary>What was paid on the claim before this ERA is entered, of which Open PMS doesn't know the ERA. 0 for none.</summary>
+		public decimal PaidBefore { get; set; }
+		///<summary>TypedPayments.InPaymentWindow, or "Claim". "": nothing is left to enter, or the API doesn't say.</summary>
+		public string EnterRestIn { get; set; }="";
 		///<summary>Null: none is matched, or it is gone. The members that the API answers.</summary>
 		public Claim? Claim { get; set; }
 		public string CarrierName { get; set; }="";

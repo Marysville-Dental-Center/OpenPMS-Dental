@@ -21,10 +21,12 @@ namespace FORKROWSTests {
 			ForkRowsDb.Begin();
 			ForkRowsDb.Execute("DELETE FROM forkreleasepart");
 			ForkRowsDb.Execute("DELETE FROM documentmisc WHERE DocMiscType IN (100,101,102,103)");
+			SignedReleasesOnly.FuncTrustedKeyOverride=() => null;//whatever key an administrator confirmed on the computer of the tests
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			SignedReleasesOnly.FuncTrustedKeyOverride=null;
 			SignedReleasesOnly.FuncIsOnOverride=null;
 			foreach(string folder in _listFolders) {
 				try {
@@ -82,7 +84,6 @@ namespace FORKROWSTests {
 		///even downloaded.</summary>
 		[TestMethod]
 		public void Download_HandsTheSignatureOver_AndARefusedReleaseIsNotDownloaded() {
-			Assert.IsNull(SignedReleasesOnly.ReadTrustedKey(),"This test needs a computer that trusts no release key.");
 			string folder=NewFolder();
 			string folderDownload=Path.Combine(NewFolder(),"ForkRelease");
 			string pathSignature=SignedReleasesOnly.GetPathSignature(folderDownload);

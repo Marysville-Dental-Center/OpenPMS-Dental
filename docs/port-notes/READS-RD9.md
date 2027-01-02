@@ -36,7 +36,7 @@ Everything else that the start asks comes after the sign-in with the user's list
 **For the window:**
 
 - While names are typed, the box is for the Windows account, never the Open PMS name, also after a pause, and its label says so. A question by `UserNum` is refused then.
-- The list has no users of a Central Manager. So the Windows account can always be typed beside it, and that is how they get in.
+- The list of a server up to 1.0.0 has no users that a Central Manager once made. So the Windows account can always be typed beside it, and that is how they get in.
 - A badge is asked about at each swipe, never from memory. The account's name is shown and logged nowhere. When the service says to wait (429), the window says how long, and that signing in with the Windows account works.
 - eClinicalWorks: a name that it hands over signs in only when the Windows account that runs the program is linked to that user; else the window comes (`StartWithoutDatabase.GetUsersToSignIn`; the same for any `UserName=` on the command line). No user is added for a name that is not there.
 
@@ -106,6 +106,8 @@ Never reached without a database, so nothing is to be done for them: the forced 
 
 8. **What only the practice's settings can say** is asked as soon as the lists are here, before the schedule shows and before a release is published (`StartWithoutDatabase.GetProblemOfPractice`): Canada's claims with Legacy Open Dental claims on, claims that the program would still write itself, and, on the computer that is about to publish this release, HL7 messages that the service doesn't exchange and card companies whose payments the service doesn't run yet (`CardCompanyCheck`, exit code 180). The program then says why and ends, with the exit codes of a start with a database. A release that is published already goes on without the card companies: whoever has the Setup permission reads at the start which one is missing.
 9. **Help > Update and Update Setup** show the published release, its signature and the office's key from `getPublishedRelease`, asked for under the progress window (`PublishedReleaseL`). Without an answer they say so and close. After a publish or a new key they ask anew.
+   The same question stands before a publish and before the release that this computer needs is fetched. Right after the sign-in, in the middle of the start, no answer is said and can be asked again; else the start goes on and nothing is published. A computer that needs another release before it can
+   start says that it did not get it, with Retry; it ends with exit code 312 otherwise.
 
 10. **The program starts no Windows service.** With a database it starts its own ones before the sign-in, on the computer that is named as the update server. Without one it does not, on purpose: the HL7 service does not run in this
     version ([HL7-GUARD](HL7-GUARD.md)), and the updater starts with Windows by itself; its setup sets it to manual while its files are replaced, and the program would start it just then.

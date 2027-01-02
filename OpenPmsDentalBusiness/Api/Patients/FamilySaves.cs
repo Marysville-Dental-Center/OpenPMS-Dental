@@ -85,7 +85,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		public static void DisbandSuperFamily(long patNum) {
-			PatientCalls.PostPat<JsonObject>(ApiOperations.DisbandSuperFamily,patNum);
+			List<long>? listPatNumsOld=Rows.ShownRecords.GetNums(ApiOperations.DisbandSuperFamily);
+			PatientCalls.PostPat<JsonObject>(ApiOperations.DisbandSuperFamily,patNum,listPatNumsOld==null ? null : new DisbandSuperFamilyRequest { PatNumsOld=listPatNumsOld });
 		}
 
 		///<summary>The clone, in its family and super family, with the original's demographics, its specialty and the original's insurance coverage. When the coverage could
@@ -102,7 +103,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		public static void BreakClones(long patNum) {
-			PatientCalls.PostPat(ApiOperations.BreakPatientClones,patNum);
+			List<long>? listPatNumsOld=Rows.ShownRecords.GetNums(ApiOperations.BreakPatientClones);
+			PatientCalls.PostPat<ApiEmpty>(ApiOperations.BreakPatientClones,patNum,listPatNumsOld==null ? null : new BreakPatientClonesRequest { PatNumsOld=listPatNumsOld });
 		}
 	}
 }

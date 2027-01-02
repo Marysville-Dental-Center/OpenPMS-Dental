@@ -186,6 +186,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("{\"Preferences\":{\"HL7FolderIn\":\"\"},\"ProgramNum\":20}",TakeBodies().Single(),"Standalone has no folder in.");
 		}
 
+		///<summary>eClinicalWorks makes no users and no HL7 program runs on a computer any more (docs/specs/api-hl7.md, section 6): the window neither asks for the group of new users, the server and the
+		///service, nor touches what is stored of them.</summary>
+		[TestMethod]
+		public void EClinicalWorks_InTightMode_NeedsNoGroupNoServerAndNoService() {
+			FillLink(ProgramName.eClinicalWorks.ToString());
+			Dictionary<string,string> dictStored=new Dictionary<string,string> { ["DefaultUserGroup"]="7",["HL7Server"]="OLD-SERVER",["HL7ServiceName"]="OldService",["eClinicalWorksMode"]="1" };
+			ProgramProperties.FillCacheFromTable(B.Crud.ProgramPropertyCrud.ListToTable(dictStored.Select((x,i) => new ProgramProperty { ProgramPropertyNum=i+1,ProgramNum=NUM_LINK,PropertyDesc=x.Key,
+				PropertyValue=x.Value,ComputerName="" }).ToList(),"ProgramProperty"));
+			_jsonObjectWhole["Properties"]=new JsonArray(dictStored.Select(x => (JsonNode)new JsonObject { ["PropertyDesc"]=x.Key,["ClinicNum"]=0,["Value"]=x.Value,["IsSet"]=true,["IsMasked"]=false,["IsHighSecurity"]=false }).ToArray());
+			using(FormEClinicalWorks formEClinicalWorks=new FormEClinicalWorks { ProgramCur=GetLink() }) {
+				Get<Control>(formEClinicalWorks,"textProgDesc").Text="Link";
+				Get<Control>(formEClinicalWorks,"textHL7FolderIn").Text="\\\\server\\in";
+				Get<Control>(formEClinicalWorks,"textHL7FolderOut").Text="C:\\Out";
+				Get<RadioButton>(formEClinicalWorks,"radioModeTight").Checked=true;
+				Assert.IsTrue((bool)typeof(FormEClinicalWorks).GetMethod("SaveToDb",MEMBER)!.Invoke(formEClinicalWorks,null)!,string.Join("|",_listShown));
+			}
+			string body=TakeBodies().Single();
+			StringAssert.Contains(body,"eClinicalWorksMode");
+			foreach(string name in new[] { "DefaultUserGroup","HL7Server","HL7ServiceName" }) {
+				Assert.IsFalse(body.Contains(name),body);
+			}
+		}
+
 		///<summary>The other three need clinics, definitions or a connection to open: in each every write of a preference stands under the question whether it went with the link.</summary>
 		[TestMethod]
 		public void TheOtherWindows_WriteAPreferenceOnlyWhenItDidNotGoWithTheLink() {

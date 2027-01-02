@@ -337,128 +337,6 @@ namespace OpenPmsDental{
 			formPayment.DatePayOfCard=PIn.Date(textDate.Text);
 		}
 
-		///<summary>The contents of this event mimic FormPayment.panelXcharge_MouseClick().</summary>
-		private void panelXcharge_MouseClick(object sender,MouseEventArgs e) {
-			if(e.Button != MouseButtons.Left) {
-				return;
-			}
-			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
-				MsgBox.Show(this,"Please enter an amount first.");
-				textAmount.Focus();
-				return;
-			}
-			if(!IsCardAllowed()) {
-				return;
-			}
-			Payment payment=new Payment();
-			payment.ClinicNum=GetClinicNumSelected();
-			FormPayment formPayment=new FormPayment(new Patient(),new Family(),payment,false);
-			SetInsurersCard(formPayment);
-			string tranDetail=null;
-			try {
-				tranDetail=formPayment.MakeXChargeTransaction(PIn.Double(textAmount.Text));
-			}
-			catch(Exception ex) {
-				FriendlyException.Show(Lan.g(this,"Error processing transaction.\r\n\r\nPlease contact support with the details of this error:")
-					//The rest of the message is not translated on purpose because we here at HQ need to always be able to quickly read this part.
-					+"\r\nLast valid milestone reached: "+formPayment.XchargeMilestone,ex);
-			}
-			if(tranDetail!=null) {
-				if(textNote.Text!="") {
-					textNote.Text+="\r\n";
-				}
-				textNote.Text+=tranDetail;
-				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
-			}
-		}
-
-		private void butPayConnect_Click(object sender,EventArgs e) {
-			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
-				MsgBox.Show(this,"Please enter an amount first.");
-				textAmount.Focus();
-				return;
-			}
-			if(!IsCardAllowed()) {
-				return;
-			}
-			Payment payment=new Payment();
-			payment.ClinicNum=GetClinicNumSelected();
-			Patient patient=new Patient();
-			Family family=new Family();
-			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
-			SetInsurersCard(formPayment);
-			string tranDetail=formPayment.MakePayConnectTransaction(PIn.Double(textAmount.Text));
-			if(tranDetail!=null) {
-				if(textNote.Text!="") {
-					textNote.Text+="\r\n";
-				}
-				textNote.Text+=tranDetail;
-				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
-			}
-		}
-
-		private void butPaySimple_MouseClick(object sender,MouseEventArgs e) {
-			if(e.Button!=MouseButtons.Left) {
-				return;
-			}
-			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
-				MsgBox.Show(this,"Please enter an amount first.");
-				textAmount.Focus();
-				return;
-			}
-			if(!IsCardAllowed()) {
-				return;
-			}
-			Payment payment=new Payment();
-			payment.ClinicNum=GetClinicNumSelected();
-			Patient patient=new Patient();
-			Family family=new Family();
-			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
-			SetInsurersCard(formPayment);
-			string tranDetail=formPayment.MakePaySimpleTransaction(PIn.Double(textAmount.Text),textCarrierName.Text);
-			if(tranDetail!=null) {
-				if(textNote.Text!="") {
-					textNote.Text+="\r\n";
-				}
-				textNote.Text+=tranDetail;
-				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
-			}
-		}
-
-		private void panelEdgeExpress_MouseClick(object sender,MouseEventArgs e) {
-			if(e.Button!=MouseButtons.Left) {
-				return;
-			}
-			if(textAmount.Text=="" || PIn.Double(textAmount.Text)==0) {
-				MsgBox.Show(this,"Please enter an amount first.");
-				textAmount.Focus();
-				return;
-			}
-			if(!IsCardAllowed()) {
-				return;
-			}
-			Payment payment=new Payment();
-			payment.ClinicNum=GetClinicNumSelected();
-			Patient patient=new Patient();
-			Family family=new Family();
-			using FormPayment formPayment=new FormPayment(patient,family,payment,doPreferCurrentPat:false);
-			SetInsurersCard(formPayment);
-			string tranDetail=null;
-			try {
-				tranDetail=formPayment.MakeEdgeExpressTransaction(PIn.Double(textAmount.Text));
-			}
-			catch(Exception ex) {
-				FriendlyException.Show(Lan.g(this,"Error processing transaction.\r\n\r\nPlease contact support with the details of this error:")+"\r\n"+ex.Message,ex);
-			}
-			if(tranDetail!=null) {
-				if(textNote.Text!="") {
-					textNote.Text+="\r\n";
-				}
-				textNote.Text+=tranDetail;
-				ClaimPaymentCur.ProcessorNote+=tranDetail+"\n";//its numbers stay in the note (CardNote.WithoutCardNumbers)
-			}
-		}
-
 		//<summary>Will do the following things to the UI:
 		//1.  Puts an asterisk next to each label that has a required field
 		//2.  Identifies all RequiredFields that do not have their condition met.</summary>
@@ -641,24 +519,33 @@ namespace OpenPmsDental{
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {
-			if(_textLimits.IsTooLong()) {
+			if(!TrySave()) {
+				ShowCardNotSaved();
 				return;
+			}
+			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Checks and stores the payment with its deposit. False, having said why, when it is not stored.</summary>
+		private bool TrySave() {
+			if(_textLimits.IsTooLong()) {
+				return false;
 			}
 			SetRequiredFields();//Required field validation
 			if(textDate.Text=="") {
 				MsgBox.Show(this,"Please enter a date.");
-				return;
+				return false;
 			}
 			if(PIn.Date(textDate.Text).Date > DateTime.Today.Date
 				&& !PrefC.GetBool(PrefName.FutureTransDatesAllowed) 
 				&& !PrefC.GetBool(PrefName.AllowFutureInsPayments)) 
 			{
 				MsgBox.Show(this,"Payment date cannot be in the future.");
-				return;
+				return false;
 			}
 			if(textCarrierName.Text=="") {
 				MsgBox.Show(this,"Please enter a carrier.");
-				return;
+				return false;
 			}
 			if(!textDate.IsValid()
 				|| !textAmount.IsValid()
@@ -667,15 +554,15 @@ namespace OpenPmsDental{
 				|| !validDoubleDepositAmt.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
-				return;
+				return false;
 			}
 			if(!PrefC.GetBool(PrefName.AllowFutureInsPayments) && PIn.Date(textDate.Text).Date>InsurancePaymentReads.GetNow().Date) {
 				MsgBox.Show(this,"Insurance Payment Date must not be a future date.");
-				return;
+				return false;
 			}
 			if(textAmount.Text=="") {
 				textAmount.Text="0.00";
-				return;
+				return false;
 			}
 			bool isSavedWithFieldsMissing=_isMissingRequiredFields;
 			if(isSavedWithFieldsMissing) {
@@ -683,21 +570,21 @@ namespace OpenPmsDental{
 						+"finish payment information.")) {
 					_isValidating=true;
 					SetRequiredFields();
-					return;
+					return false;
 				}
 			}
 			//Purposefully get the selected DefNum which could be a PK for a hidden def.
 			long defNumPaymentType=comboPayType.GetSelectedDefNum();
 			if(defNumPaymentType==0) {
 				MsgBox.Show(this,"Payment type is required.");
-				return;
+				return false;
 			}
 			//Create an Auto Deposit if the claim payment is new or does not have an attached Auto Deposit. 
 			//Auto deposits will NOT be made for Payment Types marked 'N' (not selected for deposit).
 			Def defPaymentType=Defs.GetDef(DefCat.InsurancePaymentType,defNumPaymentType);
 			if(defPaymentType==null) {
 				MsgBox.Show(this,"The payment type of this insurance payment no longer exists. Choose one, then save again.");
-				return;
+				return false;
 			}
 			bool isDepositNeeded=_hasAutoDeposit && !_isAutoDepositDeleted && _depositOld==null && defPaymentType.ItemValue.ToLower()!="n";
 			if(isDepositNeeded || (_depositOld!=null && _depositOld.DepositNum==_depositNumInserted)) {//Checked here, stored below once nothing can stop the save any more.
@@ -705,21 +592,21 @@ namespace OpenPmsDental{
 				//Double check that there is a valid date entered into the form before trying to insert the deposit into the database.
 				if(depositCur.DateDeposit.Year < 1880) {
 					MsgBox.Show(this,"Please enter a valid Auto Deposit Date.");
-					return;
+					return false;
 				}
 				if(!Security.IsAuthorized(EnumPermType.DepositSlips,depositCur.DateDeposit)) {
-					return;
+					return false;
 				}
 			}
 			double amt=PIn.Double(textAmount.Text);
 			if(isDepositNeeded && !IsNew && !CompareDouble.IsEqual(PIn.Double(validDoubleDepositAmt.Text),amt)) {//ClaimPayments.Update refuses it, after the deposit is stored
 				MessageBox.Show(Lans.g("ClaimPayments","Not allowed to change the amount on checks attached to deposits."));
-				return;
+				return false;
 			}
 			if(IsNew){
 				//prevents backdating of initial check
 				if(!Security.IsAuthorized(EnumPermType.InsPayCreate,PIn.Date(textDate.Text))){
-					return;
+					return false;
 				}
 				//prevents attaching claimprocs with a date that is older than allowed by security.
 			}
@@ -728,17 +615,17 @@ namespace OpenPmsDental{
 				//This catches it if user changed the date to be older.
 				if(IsFinalizePayment) {//finalizing a claim payment should use the InsPayCreate permission, not InsPayEdit
 					if(!Security.IsAuthorized(EnumPermType.InsPayCreate,PIn.Date(textDate.Text))) {
-						return;
+						return false;
 					}
 				}
 				else {
 					if(!Security.IsAuthorized(EnumPermType.InsPayEdit,PIn.Date(textDate.Text))) {
-						return;
+						return false;
 					}
 				}
 				//Check that the attached payments match the payment amount.
 				if(!TryGetTotalAttached(out double insPayTotal)) {
-					return;
+					return false;
 				}
 				if(!CompareDouble.IsEqual(insPayTotal,amt)) {
 					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,"Amount entered does not match Total Payments attached.\r\n"
@@ -749,7 +636,7 @@ namespace OpenPmsDental{
 					}
 					else {
 						//FormClaimPayBatch will set IsPartial back to false.
-						return;
+						return false;
 					}
 				}
 			}
@@ -762,7 +649,7 @@ namespace OpenPmsDental{
 				if(isDepositNeeded || (!_isAutoDepositDeleted && isAmountChanged && HasAutoDeposit())) {
 					if(!ClaimPaymentsRouted.IsAutoDepositServed()) {
 						MsgBox.Show(this,"The insurance payment's automatic deposit is saved by the OpenPMS API, which does not offer it yet. Nothing was saved.");
-						return;
+						return false;
 					}
 					autoDeposit=DepositSaves.ToAutomatic(isDepositNeeded ? depositCur : _depositOld);
 				}
@@ -818,7 +705,7 @@ namespace OpenPmsDental{
 						&& (apiExceptionSince.Code==OpenPmsDentalBusiness.Api.Ledger.MoneySaves.CodeChangedSince || apiExceptionSince.Code==OpenPmsDentalBusiness.Api.Ledger.MoneySaves.CodeDeletedSince);
 					IsMaybeSaved|=ex.InnerException is OpenPmsDentalBusiness.Api.ApiException apiException && OpenPmsDentalBusiness.Api.Ledger.MoneySaves.IsMaybeUnfinished(apiException);
 					MessageBox.Show(ex.Message);
-					return;
+					return false;
 				}
 				if(!isLogTheApis)
 				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,
@@ -834,7 +721,7 @@ namespace OpenPmsDental{
 				catch(ApplicationException ex) {
 					IsChangedElsewhere|=ex.InnerException is OpenPmsDentalBusiness.Api.ApiPreconditionFailedException;
 					MessageBox.Show(ex.Message);
-					return;
+					return false;
 				}
 				if(isLogTheApis) {
 					//The API's update wrote it.
@@ -861,7 +748,7 @@ namespace OpenPmsDental{
 			if(isSavedWithFieldsMissing && !isMissingToldToApi) {//Only for a save that went through; it belongs to the payment and to no patient, as the lines above.
 				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,0,"Saved claim payment with required fields missing.",ClaimPaymentCur.ClaimPaymentNum,DateTime.MinValue);
 			}
-			DialogResult=DialogResult.OK;
+			return true;
 		}
 
 		///<summary>What the company of a card that was run in this window has answered; "" for none. It is only in the note until Save.</summary>
@@ -894,7 +781,7 @@ namespace OpenPmsDental{
 			if(DialogResult!=DialogResult.Cancel){
 				return;
 			}
-			if(e.CloseReason==CloseReason.UserClosing && !LedgerL.IsCloseConfirmed(this,IsMaybeSaved)) {
+			if(e.CloseReason==CloseReason.UserClosing && !LedgerL.IsCloseConfirmed(this,IsMaybeSaved,isNoFirst:GetCardNote()!="")) {
 				e.Cancel=true;
 				return;
 			}
@@ -903,6 +790,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			ClaimPaymentCur=_claimPaymentOld;//first: whoever opened the window gets it back also when the delete below fails
+			if(_isCardStored) {//the card was charged on the stored payment: it is not one that was never entered, and must not be deleted as such
+				DialogResult=DialogResult.OK;
+				return;
+			}
 			if(_depositNumInserted!=0 && Deposits.DeleteIfEmpty(_depositNumInserted)) {//Stored for an insurance payment that then could not be saved.
 				SecurityLogs.MakeLogEntry(EnumPermType.DepositSlips,0
 					,Lan.g(this,"Auto Deposit removed, the insurance payment was not saved:")+" "+_depositOld.DateDeposit.ToShortDateString()+" "+_depositOld.Amount.ToStringNetFx("c"));

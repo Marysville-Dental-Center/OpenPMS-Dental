@@ -116,6 +116,28 @@ namespace ImagingCapture.Tests {
 			Assert.AreEqual("Extra 1 - Incomplete image",_store.DocumentUpdated.Description);
 		}
 
+		///<summary>Through the OpenPMS API, as it is stored: in its slot, and when the slot was filled meanwhile beside it, with the slot's name too, which the one word had taken the place of.</summary>
+		[TestMethod]
+		public void IncompleteImage_ThroughTheApi_IsStoredWithItsWords() {
+			FilingStore filingStore=new FilingStore { IsDescriptionTaken=true };
+			RadiographImport radiographImport=new RadiographImport(filingStore,() => _dateTimeNow);
+			string Stored(bool isIncomplete) {
+				AcquiredImage image=Image8();
+				if(isIncomplete) {
+					image.IncompleteText="This image is incomplete: 25% of it is missing.";
+					image.CountRowsMissing=1;
+				}
+				RadiographSaveRequest request=Request(image,new RadiographTarget { Mount=Mount(),MountItem=Slot() });
+				request.CaptureKey=Guid.NewGuid();
+				RadiographSaveResult result=radiographImport.Save(request);
+				Assert.IsTrue(result.IsSaved,result.Error);
+				return result.Document.Description;
+			}
+			Assert.AreEqual("Incomplete image",Stored(isIncomplete:true));
+			Assert.AreEqual("Recovered: Slot 1 (teeth 8,9) - Incomplete image",Stored(isIncomplete:true),"The slot has an image now.");
+			Assert.AreEqual("Recovered: slot",Stored(isIncomplete:false),"The API names a whole one by its slot itself.");
+		}
+
 		[TestMethod]
 		public void Png8_FileIsLosslessGreyscalePng() {
 			AcquiredImage image=Image8();

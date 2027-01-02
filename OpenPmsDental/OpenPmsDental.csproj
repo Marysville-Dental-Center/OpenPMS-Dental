@@ -1529,6 +1529,9 @@
     <Compile Update="Forms\FormPdfPreview.Designer.cs">
       <DependentUpon>FormPdfPreview.cs</DependentUpon>
     </Compile>
+    <Compile Update="Forms\FormDeletedEras.Designer.cs">
+      <DependentUpon>FormDeletedEras.cs</DependentUpon>
+    </Compile>
     <Compile Update="Forms\FormClearinghousePayers.Designer.cs">
       <DependentUpon>FormClearinghousePayers.cs</DependentUpon>
     </Compile>
@@ -2212,9 +2215,6 @@
     </Compile>
     <Compile Update="Forms\FormSecurity.designer.cs">
       <DependentUpon>FormSecurity.cs</DependentUpon>
-    </Compile>
-    <Compile Update="Forms\FormSecurityCentralUserEdit.designer.cs">
-      <DependentUpon>FormSecurityCentralUserEdit.cs</DependentUpon>
     </Compile>
     <Compile Update="Forms\FormSecurityLock.designer.cs">
       <DependentUpon>FormSecurityLock.cs</DependentUpon>
@@ -4949,9 +4949,6 @@
     </EmbeddedResource>
     <EmbeddedResource Update="Forms\FormSecurity.resx">
       <DependentUpon>FormSecurity.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Forms\FormSecurityCentralUserEdit.resx">
-      <DependentUpon>FormSecurityCentralUserEdit.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Forms\FormSecurityLock.resx">
       <DependentUpon>FormSecurityLock.cs</DependentUpon>

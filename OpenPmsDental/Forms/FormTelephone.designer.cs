@@ -51,9 +51,9 @@ namespace OpenPmsDental {
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(512, 47);
 			this.label1.TabIndex = 2;
-			this.label1.Text = "Reformat all phone numbers in the database to (###)###-####.  Only certain matche" +
-    "s will be reformatted.  No numbers will be lost, and no trailing comments will b" +
-    "e affected.";
+			this.label1.Text = "Writes every phone number of ten digits, or of eleven with a 1 before them, as (#" +
+    "##)###-####. Any other stays as it is: one from abroad, one without an area code" +
+    ", and one with words after it.";
 			// 
 			// FormTelephone
 			// 

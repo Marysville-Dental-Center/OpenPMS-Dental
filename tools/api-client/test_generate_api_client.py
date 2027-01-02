@@ -85,6 +85,17 @@ def with_filters(filters, columns=None):
 
 
 class RowTablesTests(unittest.TestCase):
+    def test_what_a_server_from_before_leaves_out_is_not_required(self):
+        generator = gen.Generator(make_bundle())
+        generator.add_class("Case", {"type": "object", "required": ["Name", "DateDue"], "properties": {
+            "Name": {"type": "string"}, "DateDue": {"type": ["string", "null"], "description": "Null without a date. Left out by\n  a server from before it."}}})
+        self.assertEqual([("DateDue", False), ("Name", True)], [(x[0], x[3]) for x in generator.classes["Case"]])
+
+    def test_the_other_words_for_it_count_too(self):
+        generator = gen.Generator(make_bundle())
+        generator.add_class("Layout", {"type": "object", "required": ["UsedBy"], "properties": {"UsedBy": {"type": "string", "description": "Empty. An earlier version leaves it out."}}})
+        self.assertEqual([("UsedBy", False)], [(x[0], x[3]) for x in generator.classes["Layout"]])
+
     def assert_stops(self, words, call):
         with self.assertRaises(SystemExit) as caught:
             call()
@@ -427,7 +438,10 @@ class RowTablesTests(unittest.TestCase):
 
     def test_a_screen_alone_is_not_the_answer_of_a_save_without_one(self):
         alone = {"description": "x", "content": {"application/json": {"schema": {"type": "object", "properties": {"Screen": {"type": "object"}}}}}}
-        answer = lambda responses: gen.Generator(make_bundle({})).answer_schema({"operationId": "deleteShade", "responses": responses})
+        answer = lambda responses, op_id="deleteShade": gen.Generator(make_bundle({})).answer_schema({"operationId": op_id, "responses": responses})
+        both = {"200": content(ref("Preview")), "202": content(ref("Run"))}
+        self.assertEqual(ref("Preview"), answer(both))
+        self.assertEqual(ref("Run"), answer(both, "runFinanceCharges"), "the one that the program asks for")
         self.assertIsNone(answer({"204": {"description": "x"}}))
         self.assertIsNone(answer({"200": alone, "204": {"description": "x"}}))
         self.assertIsNotNone(answer({"200": alone}))

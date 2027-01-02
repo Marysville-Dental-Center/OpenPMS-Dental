@@ -267,17 +267,6 @@ namespace BDBMTests {
 			AssertFound(DateTime.MinValue,false);
 			AssertFound(birthdateReal,true);
 		}
-
-		///<summary>The Central Manager takes a permission back by all its columns.</summary>
-		[TestMethod]
-		public void DeleteNoCache_TakesBackAPermissionWithoutADate() {
-			long userGroupNum=UserGroupT.CreateUserGroup("Synthetic group EdPermission");
-			GroupPermission groupPermission=new GroupPermission { UserGroupNum=userGroupNum,PermType=EnumPermType.AppointmentEdit };
-			GroupPermissions.Insert(groupPermission);
-			SetZero("grouppermission","NewerDate","GroupPermNum",groupPermission.GroupPermNum);
-			GroupPermissions.DeleteNoCache(groupPermission);
-			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM grouppermission WHERE GroupPermNum="+groupPermission.GroupPermNum));
-		}
 		#endregion Patients and users
 
 		#region Without a caller in the program today

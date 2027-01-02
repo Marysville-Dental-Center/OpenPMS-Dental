@@ -248,18 +248,6 @@
         "resolved": "10.0.15",
         "contentHash": "rTwu9ncTbga5Nhj73WrS9Go3B54HIc0YWQLm/xAbeXM8RoCQbiJhx0qyCfeUSnRWIyB5Eju/qrVCl98Jx9+XPg=="
       },
-      "CentralManager": {
-        "type": "Project",
-        "dependencies": {
-          "CodeBase": "[1.0.0, )",
-          "DataConnectionBase": "[1.0.0, )",
-          "MySqlConnector": "[2.6.2, )",
-          "OpenPmsDental": "[1.0.0, )",
-          "OpenPmsDentalBusiness": "[1.0.0, )",
-          "PasswordVaultWrapper": "[1.0.0, )",
-          "WpfControlsOD": "[1.0.0, )"
-        }
-      },
       "CodeBase": {
         "type": "Project",
         "dependencies": {

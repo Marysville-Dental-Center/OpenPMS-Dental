@@ -1,6 +1,7 @@
 # BUGS-ACCESS: signing in, users, security settings, providers and clinics
 
-Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the windows and rules that decide who signs in and what they may do. This note says what the program does now.
+Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the windows and rules that decide who signs in and what they may do. This note says what the program does now. The Central Manager has left the source since
+([central-manager-removal.md](../specs/central-manager-removal.md)): what is said of it here is history, and its users, its groups and its lock are changed in the program like all others.
 
 ## Signing in
 
@@ -29,7 +30,7 @@ Fixes of the owner's rule of 2026-12-22, "fix all bugs as you find them", in the
 | What | The program now | Where | Tests (`AccessSettingsTests`) |
 |---|---|---|---|
 | Preferences, Enterprise - General | the settings Global Security has too, and the lock's Change button, need Security Admin here as there; they are logged, and strong passwords turned off asks and takes the users' marks off | `UserControlEnterpriseGeneral`, `SecuritySettings` | `EnterpriseGeneral_...` (3) |
-| The global lock under the Central Manager's lock | cannot be changed in either window that shows it, nor in Global Lock itself, which reads the setting again at Save | `UserControlEnterpriseGeneral`, `FormSecurityLock`; `FormGlobalSecurity` as before | `EnterpriseGeneral_UnderTheCentralLock_...` (2), `SecurityLock_UnderTheCentralLock_...`, `GlobalSecurity_UnderTheCentralLock_...` |
+| The global lock under the Central Manager's lock, until it was gone | could not be changed in either window that shows it, nor in Global Lock itself, which reads the setting again at Save | `UserControlEnterpriseGeneral`, `FormSecurityLock`; `FormGlobalSecurity` as before | `EnterpriseGeneral_UnderTheCentralLock_...` (2), `SecurityLock_UnderTheCentralLock_...`, `GlobalSecurity_UnderTheCentralLock_...` |
 | Global Security | any change reaches the other computers; the monthly backup reminder is touched only by its own box | `FormGlobalSecurity` | `GlobalSecurity_...` (5) |
 | Kiosk Manager | the closing password is shown to and changed by users with Setup; everything else is for all | `FormTerminalManager` | `KioskManager_...` (2) |
 

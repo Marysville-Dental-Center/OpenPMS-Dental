@@ -203,7 +203,8 @@ namespace M2DUNTests {
 		public void GetBodyError_OnlyHtmlBodiesAreChecked() {
 			Assert.AreEqual("",BillingEmailHtml.GetBodyError("<b>Hello [nameF]</b>\r\nBalance [StatementBalance]",EmailType.Html));
 			Assert.AreNotEqual("",BillingEmailHtml.GetBodyError("<b>Hello [nameF]",EmailType.Html));
-			Assert.AreNotEqual("",BillingEmailHtml.GetBodyError("Balance < 5",EmailType.Html));
+			Assert.AreEqual("Line 2: this mark has no end: <b>",BillingEmailHtml.GetBodyError("Hello [nameF]\r\n<b>Balance",EmailType.Html));
+			Assert.AreEqual("",BillingEmailHtml.GetBodyError("Balance < 5",EmailType.Html));
 			Assert.AreEqual("",BillingEmailHtml.GetBodyError("Balance < 5",EmailType.Regular));
 			Assert.AreEqual("",BillingEmailHtml.GetBodyError("<html><body>unclosed",EmailType.RawHtml));
 			Assert.AreEqual("",BillingEmailHtml.GetBodyError("",EmailType.Html));

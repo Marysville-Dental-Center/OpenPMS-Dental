@@ -644,6 +644,20 @@ namespace OpenPmsDentalBusiness {
 			UpdateServed(claimPayment,jsonObjectUpdate,null,actionRead);
 		}
 
+		///<summary>The note of a stored payment alone, for the answer of a card that was run on it. claimPaymentRead: as in Update.</summary>
+		public static void UpdateNote(ClaimPayment claimPayment,ClaimPayment claimPaymentRead) {
+			if(!ApiClaims.IsClaimsAreaServed()) {
+				ClaimPayments.Update(claimPayment);
+				return;
+			}
+			const string NOTE=nameof(ClaimPaymentToUpdate.Note);
+			JsonObject jsonObjectUpdate=new JsonObject { [NOTE]=ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true)[NOTE]?.DeepClone() };
+			JsonObject jsonObjectRead=new JsonObject { [NOTE]=claimPaymentRead.Note };
+			JsonObject jsonObjectNew=(JsonObject)jsonObjectUpdate.DeepClone();
+			UpdateServed(claimPayment,jsonObjectUpdate,null,x => StoredRowCheck.ThrowIfChanged(ApiOperations.UpdateClaimPayment.OperationId,"insurance payment",x,jsonObjectRead,jsonObjectNew,
+				claimPaymentRead.SecDateTEdit,x.SecDateTEdit));
+		}
+
 		private static void SetFieldsMissing(JsonObject jsonObject,bool isWithFieldsMissing) {
 			if(isWithFieldsMissing) {
 				jsonObject[nameof(ClaimPaymentToUpdate.SavedWithRequiredFieldsMissing)]=true;

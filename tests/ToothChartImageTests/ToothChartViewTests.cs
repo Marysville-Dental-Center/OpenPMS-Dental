@@ -185,6 +185,8 @@ namespace ToothChartImageTests {
 				ChartScenes.Prepare(relay,ChartScenes.Get("restored-adult"),ChartColorSet.Module);
 				wrapper.SetWatch("5",Color.Red);
 				relay.SetSelected("8",true);
+				relay.SetSealant("3",Color.Blue);
+				relay.SetSealant("30",Color.Blue);
 				relay.AddDrawingSegment(new ToothInitial { DrawingSegment="10,10;50,50",ColorDraw=Color.Blue });
 				wrapper.TcData.ListFreeTexts.Add(new ToothChartFreeText("Note",new PointF(100,100),Color.Blue,1));
 				Assert.IsTrue(wrapper.HasDrawings);
@@ -193,10 +195,10 @@ namespace ToothChartImageTests {
 				bool IsDrawn(ToothSceneItem2D item) => item.Source.StartsWith("drawing") || item.Source.StartsWith(ToothSceneBuilder.SourceFreeText);
 				Assert.AreEqual(2,listNormal.Count(IsDrawn));
 				Assert.AreEqual(0,listTurned.Count(IsDrawn));
-				bool IsFixed(ToothSceneItem2D item) => item.Source.StartsWith("number") || item.Source.StartsWith("watch") || item.Source.StartsWith("highlight") || item.Source==ToothSceneBuilder.SourceCentreLine;
+				bool IsFixed(ToothSceneItem2D item) => item.Source.StartsWith("number") || item.Source.StartsWith("sealant") || item.Source.StartsWith("watch") || item.Source.StartsWith("highlight") || item.Source==ToothSceneBuilder.SourceCentreLine;
 				string Describe(ToothSceneItem2D item) => item.Source+" "+item.Origin+" "+string.Join(";",item.Polygons.SelectMany(x => x).Select(x => x.ToString()));
 				CollectionAssert.AreEqual(listNormal.Where(IsFixed).Select(Describe).ToList(),listTurned.Where(IsFixed).Select(Describe).ToList());
-				Assert.IsTrue(listTurned.Count(IsFixed)>34);
+				Assert.IsTrue(listTurned.Count(IsFixed)>34 && listTurned.Count(x => x.Source.StartsWith("sealant"))>=2);
 			});
 		}
 
@@ -372,7 +374,7 @@ namespace ToothChartImageTests {
 		///<summary>What a chart can hold at its edges: every tooth, then with implants, extractions and watches on all, with third molars and then with permanent teeth not yet through.</summary>
 		private static IEnumerable<Tuple<string,ToothQuickPicture>> GetFullCharts(ToothChartWrapper wrapper) {
 			string[] arrayTeeth=Enumerable.Range(1,32).Select(x => x.ToString()).ToArray();
-			foreach(string name in new[] { "teeth","implants","extractions","watches","third molars not through","primary teeth" }) {
+			foreach(string name in new[] { "teeth","implants","extractions","watches","third molars not through","third molars moved away","primary teeth" }) {
 				wrapper.ResetTeeth();
 				foreach(string toothId in arrayTeeth) {
 					if(name=="implants") {
@@ -387,6 +389,9 @@ namespace ToothChartImageTests {
 					}
 					if(name=="third molars not through" && (toothId=="1" || toothId=="16" || toothId=="17" || toothId=="32")) {
 						wrapper.MoveTooth(toothId,0,0,0,0,-12,0);
+					}
+					if(name=="third molars moved away" && (toothId=="1" || toothId=="16" || toothId=="17" || toothId=="32")) {
+						wrapper.MoveTooth(toothId,0,0,0,-5,0,0);
 					}
 					if(name=="primary teeth" && Tooth.PermToPri(toothId)!="") {
 						wrapper.SetPrimary(toothId);
@@ -412,7 +417,7 @@ namespace ToothChartImageTests {
 		public void Buttons_InTheNormalView_OnlyWhereNothingEverIs() {
 			StaRunner.Run(() => {
 				foreach(Tuple<Size,float,bool> row in new[] { Tuple.Create(new Size(410,307),1f,false),Tuple.Create(new Size(615,460),1.5f,false),Tuple.Create(new Size(820,614),1f,false),Tuple.Create(new Size(1640,1228),1f,false),
-					Tuple.Create(new Size(926,858),1f,true),Tuple.Create(new Size(1389,1287),1.5f,true),Tuple.Create(new Size(926,858),1.5f,false),Tuple.Create(new Size(700,858),1f,true),Tuple.Create(new Size(1900,980),1f,false) })
+					Tuple.Create(new Size(926,858),1f,true),Tuple.Create(new Size(1389,1287),1.5f,true),Tuple.Create(new Size(926,858),1.5f,false),Tuple.Create(new Size(700,858),1f,true),Tuple.Create(new Size(1900,980),1f,true),Tuple.Create(new Size(1900,960),1.5f,true),Tuple.Create(new Size(3026,1545),1f,true),Tuple.Create(new Size(1300,900),1f,false) })
 				{
 					using ToothChartWrapper wrapper=WpfCharts.CreateWrapper(row.Item1);
 					int Scale(int pixels) => (int)Math.Round(pixels*row.Item2);

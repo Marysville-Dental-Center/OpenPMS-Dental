@@ -28,7 +28,7 @@ OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	textDescription	8,26	119,23
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label1	8,8	119,16	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	checkIsHidden	8,107	119,18	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label2	8,241	76,23	
-OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	listItems	8,266	119,237	
+OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	listItems	8,266	119,211	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	butAdd	90,241	37,23	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label4	8,511	48,23	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label5	8,538	48,23	
@@ -45,6 +45,7 @@ OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label3	8,179	48,23
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label8	8,206	48,23	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	textOffsetX	62,179	65,23	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	textOffsetY	62,206	65,23	
+OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	checkSample	8,485	119,18	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	labelInternal	8,619	119,82	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label9	8,53	48,23	
 OpenPmsDental/Forms/FormClaimFormEdit.designer.cs	label10	8,80	48,23	

@@ -34,6 +34,8 @@ namespace OpenPmsDental {
 		private ControlReportPeriod controlReportPeriod;
 		private ValidDate textPeriodFrom;
 		private ValidDate textPeriodTo;
+		///<summary>Find: the lists show the reports with these words (ReportSearch). Made in code (BuildFind).</summary>
+		private TextBox textFind;
 
 		///<summary></summary>
 		public FormReportsMore() {
@@ -41,6 +43,7 @@ namespace OpenPmsDental {
 			// Required for Windows Form Designer support
 			//
 			InitializeComponent();
+			BuildFind();
 			BuildPeriodBox();//RPT-PERIOD (docs/specs/report-periods.md, part 2)
 			InitializeLayoutManager();
 			Lan.F(this);
@@ -71,6 +74,30 @@ namespace OpenPmsDental {
 			dateFrom=dateFromBox.Value;
 			dateTo=dateToBox.Value;
 			return true;
+		}
+
+		///<summary>The box Find, at the end of the row of buttons above the lists.</summary>
+		private void BuildFind() {
+			System.Windows.Forms.Label labelFind=new System.Windows.Forms.Label { Location=new System.Drawing.Point(listLists.Left+listLists.Width/2,butLaserLabels.Top+2),
+				Size=new System.Drawing.Size(listLists.Width/2,UiGrid.FIELD_HEIGHT),Name="labelFind",Text="Find a report",TextAlign=System.Drawing.ContentAlignment.MiddleRight };
+			textFind=new TextBox { Location=new System.Drawing.Point(labelFind.Right+UiGrid.LABEL_GAP,butLaserLabels.Top+2),Size=new System.Drawing.Size(ClientSize.Width-UiGrid.PAD-labelFind.Right-UiGrid.LABEL_GAP,UiGrid.FIELD_HEIGHT),
+				Name="textFind" };
+			textFind.TextChanged+=(sender,e) => FillLists();
+			Controls.Add(labelFind);
+			Controls.Add(textFind);
+		}
+
+		///<summary>Asked of the practice's patient fields once, and not at each letter of Find. Null: not yet.</summary>
+		private bool? _isArizonaPrimaryCareUsed;
+
+		///<summary>The reports of a group that have the words of Find.</summary>
+		private List<DisplayReport> GetFound(DisplayReportCategory displayReportCategory,System.Windows.Forms.Label labelGroup) {
+			return DisplayReports.GetForCategory(displayReportCategory,false).FindAll(x => ReportSearch.IsMatch(textFind.Text,x.Description,labelGroup.Text));
+		}
+
+		///<summary>As high as its lines, but not higher than it was made (heightDesigned, at 96 dpi).</summary>
+		private void SetListHeight(OpenPmsDental.UI.ListBox listBox,int count,int heightDesigned) {
+			LayoutManager.MoveHeight(listBox,Math.Min((count+1)*LayoutManager.Scale(15),LayoutManager.Scale(heightDesigned)));
 		}
 
 		///<summary>RPT-PERIOD part 2: the box under the menu with the period row and typed From and To; everything under the menu moves down by
@@ -127,12 +154,12 @@ namespace OpenPmsDental {
 		///<summary>Takes all non-hidden display reports and displays them in their various listboxes.  
 		///Hides listboxes that have no display reports.</summary>
 		private void FillLists() {
-			_listDisplayReportsProdInc=DisplayReports.GetForCategory(DisplayReportCategory.ProdInc,false);
-			_listDisplayReportsMonthly=DisplayReports.GetForCategory(DisplayReportCategory.Monthly,false);
-			_listDisplayReportsDaily=DisplayReports.GetForCategory(DisplayReportCategory.Daily,false);
-			_listDisplayReportsList=DisplayReports.GetForCategory(DisplayReportCategory.Lists,false);
-			_listDisplayReportsPublicHealth=DisplayReports.GetForCategory(DisplayReportCategory.PublicHealth,false);
-			_listDisplayReportsArizonaPrimary=DisplayReports.GetForCategory(DisplayReportCategory.ArizonaPrimaryCare,false);
+			_listDisplayReportsProdInc=GetFound(DisplayReportCategory.ProdInc,labelProdInc);
+			_listDisplayReportsMonthly=GetFound(DisplayReportCategory.Monthly,labelMonthly);
+			_listDisplayReportsDaily=GetFound(DisplayReportCategory.Daily,labelDaily);
+			_listDisplayReportsList=GetFound(DisplayReportCategory.Lists,labelLists);
+			_listDisplayReportsPublicHealth=GetFound(DisplayReportCategory.PublicHealth,labelPublicHealth);
+			_listDisplayReportsArizonaPrimary=GetFound(DisplayReportCategory.ArizonaPrimaryCare,labelArizonaPrimaryCare);
 			_listGroupPermissions=GroupPermissions.GetPermsForReports(Security.CurUser);
 			//add the items to the list boxes and set the list box heights. (positions too?)
 			listProdInc.Items.Clear();
@@ -158,7 +185,7 @@ namespace OpenPmsDental {
 			else {
 				listProdInc.Visible=true;
 				labelProdInc.Visible=true;
-				LayoutManager.MoveHeight(listProdInc,Math.Min((_listDisplayReportsProdInc.Count+1) * LayoutManager.Scale(15),listProdInc.Height));
+				SetListHeight(listProdInc,_listDisplayReportsProdInc.Count,121);
 			}
 			//Daily----------------------------------------------------------------------------------------------------------------------------------------
 			for(int i=0;i<_listDisplayReportsDaily.Count;i++) {
@@ -176,7 +203,7 @@ namespace OpenPmsDental {
 			else {
 				listDaily.Visible=true;
 				labelDaily.Visible=true;
-				listDaily.Height=Math.Min((_listDisplayReportsDaily.Count+1) * LayoutManager.Scale(15),listDaily.Height);
+				SetListHeight(listDaily,_listDisplayReportsDaily.Count,121);
 			}
 			//Monthly--------------------------------------------------------------------------------------------------------------------------------------
 			for(int i=0;i<_listDisplayReportsMonthly.Count;i++) {
@@ -194,13 +221,14 @@ namespace OpenPmsDental {
 			else {
 				listMonthly.Visible=true;
 				labelMonthly.Visible=true;
-				listMonthly.Height=Math.Min((_listDisplayReportsMonthly.Count+1) * LayoutManager.Scale(15),listMonthly.Height);
+				SetListHeight(listMonthly,_listDisplayReportsMonthly.Count,199);
 			}
 			//Lists----------------------------------------------------------------------------------------------------------------------------------------
 			//UI-ORG-1 (docs/specs/ui-organization.md #23): inventory tracking's Supply Usage, and UNIQUE-EMAIL's Patients Sharing an E-mail Address, in
 			//their alphabetical places; they are no displayreport rows.
 			_listListsOrder=ForkStandardReports.MergeOrder(_listDisplayReportsList.Select(x => x.Description).ToList(),
 				ForkStandardReports.ListListsEntries.ToList());
+			_listListsOrder.RemoveAll(x => x<0 && !ReportSearch.IsMatch(textFind.Text,Lan.g(this,ForkStandardReports.ListListsEntries[~x]),labelLists.Text));
 			foreach(int code in _listListsOrder) {
 				if(code<0) {
 					listLists.Items.Add(Lan.g(this,ForkStandardReports.ListListsEntries[~code]));
@@ -213,9 +241,9 @@ namespace OpenPmsDental {
 					listLists.Items.Add(_listDisplayReportsList[code].Description+" [Locked]");
 				}
 			}
-			listLists.Visible=true;
-			labelLists.Visible=true;
-			listLists.Height=Math.Min((_listListsOrder.Count+1) * LayoutManager.Scale(15),listLists.Height);
+			listLists.Visible=_listListsOrder.Count>0;
+			labelLists.Visible=_listListsOrder.Count>0;
+			SetListHeight(listLists,_listListsOrder.Count,238);
 			//Public Health--------------------------------------------------------------------------------------------------------------------------------
 			for(int i=0;i<_listDisplayReportsPublicHealth.Count;i++) {
 				if(GroupPermissions.HasPermission(Security.CurUser,EnumPermType.Reports,_listDisplayReportsPublicHealth[i].DisplayReportNum,listGroupPermissions:_listGroupPermissions)) {
@@ -232,7 +260,7 @@ namespace OpenPmsDental {
 			else {
 				listPublicHealth.Visible=true;
 				labelPublicHealth.Visible=true;
-				LayoutManager.MoveHeight(listPublicHealth,Math.Min((_listDisplayReportsPublicHealth.Count+1) * LayoutManager.Scale(15),listPublicHealth.Height));
+				SetListHeight(listPublicHealth,_listDisplayReportsPublicHealth.Count,82);
 			}
 			//Arizona Primary Care-------------------------------------------------------------------------------------------------------------------------
 			//Arizona primary care list and label must only be visible when the Arizona primary
@@ -245,7 +273,7 @@ namespace OpenPmsDental {
 					listArizonaPrimaryCare.Items.Add(_listDisplayReportsArizonaPrimary[i].Description+" [Locked]");
 				}
 			}
-			if(_listDisplayReportsArizonaPrimary.Count==0 || !UsingArizonaPrimaryCare()) {
+			if(_listDisplayReportsArizonaPrimary.Count==0 || !(_isArizonaPrimaryCareUsed??=UsingArizonaPrimaryCare())) {
 				listArizonaPrimaryCare.Visible=false;
 				labelArizonaPrimaryCare.Visible=false;
 			}
@@ -905,6 +933,7 @@ namespace OpenPmsDental {
 			}
 			using FormReportSetup formReportSetup = new FormReportSetup(0,false); //no need to pass in a usergroupnum.
 			if(formReportSetup.ShowDialog()==DialogResult.OK) {
+				_isArizonaPrimaryCareUsed=null;
 				FillLists();
 			}
 		}

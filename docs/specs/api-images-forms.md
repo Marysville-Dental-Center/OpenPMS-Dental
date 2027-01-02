@@ -55,7 +55,7 @@ is `B/Imaging/ImageStore.cs`, `F/` is `OpenPmsDental/Forms/`, `MM/` is `OpenPmsD
 `Pearl.cs` (debug builds). `F/FormPerio.cs:1361-1384` is in a comment.
 
 **Central Manager's patient transfer** (`CentralManager/FormCentralPatientTransfer.cs:187-199`) opens the database of **another practice's or site's** installation and inserts
-sheets with `PatNum` 0 there (`Sheets.SaveNewSheetList`). No window reads them any more (bug 27, question 4). It can never go through one practice's API as it is.
+sheets with `PatNum` 0 there (`Sheets.SaveNewSheetList`). No window reads them any more (bug 27, question 4). It can never go through one practice's API as it is. It has left the source with the Central Manager (2027-01-01, [central-manager-removal.md](central-manager-removal.md)).
 
 ## 3. Writers
 
@@ -458,7 +458,7 @@ at any place can keep a capture from starting, and never lets one start with set
 | Sign | row, log | `signDocument` `{Note, Signature or Clear}`: the API reads the file and seals it |
 | AI results | each drawing, the request | `saveImageAnalysis` `{DocNum, RequestId, Status, Drawings: whole list of this vendor}` |
 | Fill Sheet | 3.9 | `saveSheet` (4.4) |
-| Kiosk: several layouts sent | per sheet: row, blank fields, each field, parameters | `createSheets` `{Sheets: [...]}`, also for batch letters |
+| Kiosk: several layouts sent | per sheet: row, blank fields, each field, parameters | `createSheets` `{Sheets: [...]}`, also for batch letters. The same layouts chosen again after no answer came: Patient Forms asks whether they are the same ones (`KioskSends`) |
 | Fill eForm | form, fields twice, log, imports | `saveEForm` (4.5) |
 | Sheet designer; eForm designer | 3.12 | `saveSheetDef`, `saveEFormDef` (4.6) |
 | Chart letter saved | new row, file, row, old row, log | `createChartLetter`, `saveChartLetterVersion` (file written by the client as in 4.1) |

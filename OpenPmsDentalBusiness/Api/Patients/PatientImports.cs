@@ -21,6 +21,17 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		EFormAuto,
 	}
 
+	///<summary>EFORM-SERVER: an answer of an eForm that the API did not take over by itself (Waits of importPatientForm): a person looks at it with Import on the form.</summary>
+	public sealed class PatientFormWaiting {
+		public long EFormFieldNum { get; set; }
+		///<summary>As the API says it. A later one may have more.</summary>
+		public string Reason { get; set; }="";
+		///<summary>Of an allergy, a problem or a medication.</summary>
+		public string Name { get; set; }="";
+		public long AllergyNum { get; set; }
+		public long DiseaseNum { get; set; }
+	}
+
 	///<summary>What an import takes over from a form. Insurance and the mark on the form are saves of their own.</summary>
 	public sealed class PatientFormSave {
 		///<summary>What the window holds: an import whose answer never came is sent again with the same key by it.</summary>
@@ -143,6 +154,21 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			PatientCalls.IsRouted();//throws when the API cannot be used
 			SetupListCalls.Send<PatientFormImported>(new ApiCall(ApiOperations.ImportPatientForm) { PathValues=SetupListCalls.Path("PatNum",patNum),
 				Body=new JsonObject { ["Source"]=patientFormSource.ToString(),[patientFormSource==PatientFormSource.Sheet ? "SheetNum" : "EFormNum"]=formNum,["IsImported"]=true } });
+		}
+
+		///<summary>EFORM-SERVER: the API imports the eForm as it has it stored, filling gaps and adding, and answers what waits for a person. Once: asked again it writes nothing and says what waits now. Only where
+		///EFormImport.IsImportedFromForm says so; an earlier API refuses it. Throws ApiException.</summary>
+		public static List<PatientFormWaiting> ImportFromForm(long patNum,long eFormNum) {
+			PatientCalls.IsRouted();//throws when the API cannot be used
+			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.ImportPatientForm) { PathValues=SetupListCalls.Path("PatNum",patNum),
+				Body=new JsonObject { ["Source"]=PatientFormSource.EFormAuto.ToString(),["EFormNum"]=eFormNum,["FromForm"]=true } }).Value!;
+			List<PatientFormWaiting> listWaits=new List<PatientFormWaiting>();
+			foreach(JsonObject jsonObjectWait in (jsonObject["Waits"] as JsonArray)?.OfType<JsonObject>()??Enumerable.Empty<JsonObject>()) {
+				long GetNum(string name) => jsonObjectWait[name] is JsonValue jsonValue && jsonValue.TryGetValue(out long num) ? num : 0;
+				string GetText(string name) => jsonObjectWait[name] is JsonValue jsonValue && jsonValue.TryGetValue(out string? text) ? text??"" : "";
+				listWaits.Add(new PatientFormWaiting { EFormFieldNum=GetNum("EFormFieldNum"),AllergyNum=GetNum("AllergyNum"),DiseaseNum=GetNum("DiseaseNum"),Reason=GetText("Reason"),Name=GetText("Name") });
+			}
+			return listWaits;
 		}
 
 		///<summary>isCompared: without the fields that are stored already, and refused when someone else changed one (each row is read).</summary>

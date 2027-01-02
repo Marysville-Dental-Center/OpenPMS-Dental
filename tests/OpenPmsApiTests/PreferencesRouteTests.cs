@@ -249,7 +249,7 @@ namespace OpenPmsApi.Tests {
 				"settings.IncludeAutograph=checkBillingEmailIncludeAutograph.Checked;"),
 		};
 
-		///<summary>Settings that no box of a window ticks: a button, a list, or Central Manager's own. The wiki's two were saved only in Wiki Setup, which is gone; what is stored stays.</summary>
+		///<summary>Settings that no box of a window ticks: a button, a list, or those of Open Dental's Central Manager, which the program does not have. The wiki's two were saved only in Wiki Setup, which is gone; what is stored stays.</summary>
 		private static readonly string[] _arrayWithoutTick=new[] { "EhrEmergencyNow","StatementAccountsUseChartNumber","ApptPrintIsLandscape","PayPeriodPayDateBeforeWeekend",
 			"AllocatorProvider1_ToolHasRun","AllocatorProvider1_Use","ReplicationWriteReadDelayEnabled","CentralManagerSecurityLock","CentralManagerIsAutoLogon",
 			"CentralManagerUseDynamicMode","WikiDetectLinks","WikiCreatePageFromLink" };
@@ -332,17 +332,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void AnotherProgram_AndWhatStaysWithTheProgram_WriteTheDatabase() {
+		public void WhatStaysWithTheProgram_WritesTheDatabase() {
 			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateString(PrefName.ReportingServerDbName,"synthetic"));
 			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateString(PrefName.AgingBeginDateTime,"2026-01-01 00:00:00"));
 			InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateBool(PrefName.AppointmentTypeShowPrompt,true));
-			PreferenceSave.IsOtherProgram=true;//Central Manager
-			try {
-				InsuranceKit.AssertTouchesTheDatabase(() => Prefs.UpdateInt(PrefName.SecurityLockDays,5));
-			}
-			finally {
-				PreferenceSave.IsOtherProgram=false;
-			}
 			Assert.AreEqual(0,_server.GetRequests().Count);
 		}
 		#endregion Which way

@@ -111,9 +111,9 @@ namespace OpenPmsDentalBusiness{
 		public const string NOT_WRITTEN="The message for the other program was not sent: Open PMS on this computer works without access to the database, which HL7 messages need.";
 
 		///<summary>docs/specs/api-hl7.md, section 5.1: after a save, whether a message about it goes to the other program: an HL7 definition is enabled and the message can be
-		///written (CanBeWritten). Asked before the message is built, because building it reads the database.</summary>
+		///written (CanBeWritten). Asked before the message is built, because building it reads the database. False where the OpenPMS API exchanges the messages: it writes this one with the save.</summary>
 		public static bool IsToBeSent(long patNum,long aptNum) {
-			return HL7Defs.IsExistingHL7Enabled() && CanBeWritten(patNum,aptNum);
+			return HL7Defs.IsExistingHL7Enabled() && !Api.Hl7.Hl7Calls.IsExchanged(Api.Hl7Exchange.Definition) && CanBeWritten(patNum,aptNum);
 		}
 
 		///<summary>False in a program without access to the database, with one line in the log (numbers only), so that a save that went through never ends in an error.

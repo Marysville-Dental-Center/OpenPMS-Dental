@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows.Forms;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
@@ -193,15 +194,11 @@ namespace OpenPmsDental{
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			List<OpenPmsDentalBusiness.Screen> listScreensToDelete=new List<OpenPmsDentalBusiness.Screen>();
 			for(int i=0;i<_listScreens.Count();i++) {
 				row=new GridRow();
 				ScreenPat screenPat=_listScreenPats.FirstOrDefault(x => x.ScreenPatNum==_listScreens[i].ScreenPatNum);
 				bool hasSheet=screenGroupWindowData.DictSheetPatNums.TryGetValue(_listScreens[i].ScreenNum,out long patNumSheet);
-				if(screenPat!=null && hasSheet && patNumSheet!=screenPat.PatNum) {
-					listScreensToDelete.Add(_listScreens[i]);
-					continue;
-				}
+				bool isSheetOfAnother=screenPat!=null && hasSheet && patNumSheet!=screenPat.PatNum;
 				row.Cells.Add(_listScreens[i].ScreenGroupOrder.ToString());
 				row.Cells.Add((screenPat==null)?"Anonymous":GetPatientName(screenPat.PatNum));
 				row.Cells.Add(_listScreens[i].GradeLevel.ToString());
@@ -217,30 +214,14 @@ namespace OpenPmsDental{
 					row.Cells.Add(_listScreens[i].NeedsSealants==YN.Yes ? "X":"");
 					row.Cells.Add(_listScreens[i].MissingAllTeeth==YN.Yes ? "X":"");
 				}
-				row.Cells.Add(_listScreens[i].Comments);
+				if(isSheetOfAnother) {//Nothing is deleted for it: somebody opens both and decides.
+					row.Cells.Add(Lan.g(this,"The screening's sheet is another patient's:")+" "+GetPatientName(patNumSheet)+(_listScreens[i].Comments=="" ? "" : "\r\n"+_listScreens[i].Comments));
+					row.ColorText=UiTheme.GetColor(EnumUiColor.Danger);
+				}
+				else {
+					row.Cells.Add(_listScreens[i].Comments);
+				}
 				gridMain.ListGridRows.Add(row);
-			}
-			if(listScreensToDelete.Count>0) {
-				List<long> listScreenPatNumsToShow=listScreensToDelete.Select(y=>y.ScreenPatNum).ToList();
-				//Get the PatNum from the list of ScreenPat objects.
-				List<long> listPatNumsToShow=_listScreenPats.FindAll(x=>listScreenPatNumsToShow.Contains(x.ScreenPatNum)).Select(x=>x.PatNum).ToList();
-				List<string> listNames=listPatNumsToShow.Distinct().Select(x => GetPatientName(x)).ToList();
-				string removedSheetPatientNames="";
-				for(int i=0;i<listNames.Count;i++) {
-					if(i > 0) {
-						removedSheetPatientNames+=", ";
-					}
-					if(i==listNames.Count-1) {
-						removedSheetPatientNames+=" and ";
-					}
-					removedSheetPatientNames+=listNames[i];
-				}
-				MsgBox.Show($"Screening sheet mismatch(es) encountered, removing the sheet(s) for {removedSheetPatientNames} from the screening group." );
-				List<long> listScreenNumsToRemove=listScreensToDelete.Select(x=>x.ScreenNum).ToList();
-				if(!SetupListsL.TrySave(() => Screens.DeleteScreens(listScreenNumsToRemove))) {
-					return;
-				}
-				_listScreens.RemoveAll(x=>listScreenNumsToRemove.Contains(x.ScreenNum));
 			}
 			gridMain.Title=Lan.g(this,"Screenings")+" - "+_listScreens.Count;
 			gridMain.EndUpdate();
@@ -292,13 +273,7 @@ namespace OpenPmsDental{
 		private void AddAnonymousScreensForSheets() {
 			//Get the first custom Screening sheet or use the internal one
 			SheetDef sheetDef=SheetDefs.GetInternalOrCustom(SheetInternalType.Screening);
-			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
-			sheet.IsNew=true;
-			SheetParameter.SetParameter(sheet,"ScreenGroupNum",_screenGroup.ScreenGroupNum);
-			if(!FormOpenL.TryFill(sheet)) {
-				return;
-			}
-			SheetUtil.CalculateHeights(sheet);
+			Sheet sheetBefore=null;
 			//Create a valid screen so that we can create a screening sheet with the corresponding ScreenNum.
 			OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen();
 			screen.ScreenGroupNum=_screenGroup.ScreenGroupNum;
@@ -307,7 +282,18 @@ namespace OpenPmsDental{
 				screen.ScreenGroupOrder=_listScreens.Last().ScreenGroupOrder+1;//increments for next
 			}
 			while(true) {
-				//A new screen, but keep all the other values from the previous screening. The sheet is a new one each time too (below).
+				//Each person has a screening and a sheet of their own. Only the grade and the age go along from the one before (PARITY-WEB).
+				Sheet sheet=SheetUtil.CreateSheet(sheetDef);
+				sheet.IsNew=true;
+				SheetParameter.SetParameter(sheet,"ScreenGroupNum",_screenGroup.ScreenGroupNum);
+				if(!FormOpenL.TryFill(sheet)) {
+					return;
+				}
+				if(sheetBefore!=null) {
+					Screens.FillNextSheet(sheet,sheetBefore);
+				}
+				SheetUtil.CalculateHeights(sheet);
+				screen=new OpenPmsDentalBusiness.Screen { ScreenGroupNum=screen.ScreenGroupNum,ScreenGroupOrder=screen.ScreenGroupOrder };
 				screen.IsNew=true;
 				screen.ScreenNum=0;
 				//For Anonymous patients always default to unknowns.
@@ -335,7 +321,7 @@ namespace OpenPmsDental{
 				}
 				screen.ScreenGroupOrder++;
 				FillGrid();
-				sheet=Screens.CreateNextSheet(formSheetFillEdit.SheetCur);//each person has a sheet of their own
+				sheetBefore=formSheetFillEdit.SheetCur;
 			}
 		}
 
@@ -660,6 +646,7 @@ namespace OpenPmsDental{
 			}
 			Family family=Patients.GetFamily(_listScreenPats[gridScreenPats.GetSelectedIndex()].PatNum);
 			Patient patient=family.GetPatient(_listScreenPats[gridScreenPats.GetSelectedIndex()].PatNum);
+			Patient patientOld=patient.Copy();
 			using FormPatientEdit formPatientEdit=new FormPatientEdit();
 			formPatientEdit.Patient=patient;
 			formPatientEdit.Family=family;
@@ -674,18 +661,32 @@ namespace OpenPmsDental{
 					continue;
 				}
 				OpenPmsDentalBusiness.Screen screenOpened=_listScreens[i].Copy();
-				//Don't unintelligently overwrite the screen's values.  They may have entered in patient information not pertaining to the screen such as address.
-				if (patient.IsBirthdateTold && patient.Birthdate!=DateTime.MinValue) {
-					_listScreens[i].Birthdate=patient.Birthdate;
-					_listScreens[i].Age=(byte)patient.Age;
+				if(TakeChangesOfPatient(_listScreens[i],patientOld,patient)) {
+					SetupListsL.TrySave(() => Screens.Update(_listScreens[i],screenOpened));
+					FillGrid();
 				}
-				_listScreens[i].Gender=patient.Gender;//Default value in pat edit is male. No way of knowing if it's intentional or not, just use it.
-				if (patient.GradeLevel!=0) {
-					_listScreens[i].GradeLevel=patient.GradeLevel;
-				}
-				SetupListsL.TrySave(() => Screens.Update(_listScreens[i],screenOpened));
-				FillGrid();
 			}
+		}
+
+		///<summary>What was changed in the chart goes into the screening, too, where the screening had what the chart had before, or nothing. What somebody entered differently in the screening stays. True when something changed.</summary>
+		private static bool TakeChangesOfPatient(OpenPmsDentalBusiness.Screen screen,Patient patientOld,Patient patient) {
+			bool isChanged=false;
+			if(patientOld.IsBirthdateTold && patient.IsBirthdateTold && patient.Birthdate.Date!=patientOld.Birthdate.Date && patient.Birthdate.Year>1880
+				&& (screen.Birthdate.Year<1880 || screen.Birthdate.Date==patientOld.Birthdate.Date))
+			{
+				screen.Birthdate=patient.Birthdate;
+				screen.Age=(byte)patient.Age;
+				isChanged=true;
+			}
+			if(patient.Gender!=patientOld.Gender && (screen.Gender==PatientGender.Unknown || screen.Gender==patientOld.Gender)) {
+				screen.Gender=patient.Gender;
+				isChanged=true;
+			}
+			if(patient.GradeLevel!=patientOld.GradeLevel && patient.GradeLevel!=0 && (screen.GradeLevel==0 || screen.GradeLevel==patientOld.GradeLevel)) {
+				screen.GradeLevel=patient.GradeLevel;
+				isChanged=true;
+			}
+			return isChanged;
 		}
 
 		private void butAddAnonymous_Click(object sender,System.EventArgs e) {
@@ -817,6 +818,12 @@ namespace OpenPmsDental{
 				if(_listScreens!=null && _listScreens.Count>0) {
 					if(PatientNoteL.IsLogOffForced) {
 						return;//nobody gave the screenings up: they stay
+					}
+					if(OpenPmsDentalBusiness.Api.AskedRights.IsClosed(OpenPmsDentalBusiness.Api.ApiOperations.DeleteScreenGroup)) {//the server would refuse it, and the group stay after a Yes
+						e.Cancel=MessageBox.Show(this,Lan.g(this,"This new screening group is not saved. If you close it, the group and its screenings stay as they are stored now, because you may not delete them.")
+							+"\r\n"+OpenPmsDentalBusiness.Api.AskedRights.GetText(OpenPmsDentalBusiness.Api.ApiOperations.DeleteScreenGroup)+"\r\n\r\n"
+							+Lan.g(this,"Somebody who has this permission can delete them.")+"\r\n\r\n"+Lan.g(this,"Close it?"),"",MessageBoxButtons.YesNo)!=DialogResult.Yes;
+						return;
 					}
 					if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This new screening group is not saved. If you close it, the group and all its screenings are deleted.\r\n\r\nDelete them?")) {
 						e.Cancel=true;

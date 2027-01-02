@@ -626,17 +626,19 @@ namespace BPROCTests {
 				}
 				count++;
 				SheetField sheetField=formSheetFillEdit.SheetCur.SheetFields.Single(x => x.FieldName=="Comments");
+				SheetField sheetFieldAge=formSheetFillEdit.SheetCur.SheetFields.Single(x => x.FieldName=="Age");
 				if(count==2) {
-					carried=sheetField.FieldValue;
+					carried=sheetField.FieldValue+"|"+sheetFieldAge.FieldValue;
 				}
 				sheetField.FieldValue="Answer "+count;
+				sheetFieldAge.FieldValue="9";
 				WindowRig.CallWith(formSheetFillEdit,"butOK_Click",EventArgs.Empty);
 				return true;
 			});
 			Assert.AreEqual(2,count);
 			List<OpenPmsDentalBusiness.Screen> listScreens=Screens.GetScreensForGroup(screenGroup.ScreenGroupNum);
 			Assert.AreEqual(2,listScreens.Count);
-			Assert.AreEqual("Answer 1",carried,"Carried over to start with.");
+			Assert.AreEqual("|9",carried,"The age goes along, as the grade does, and nothing else of the person before (PARITY-WEB).");
 			List<string> listAnswers=listScreens.Select(x => Sheets.GetSheet(x.SheetNum).SheetFields.Single(y => y.FieldName=="Comments").FieldValue).ToList();
 			Assert.AreEqual("Answer 1, Answer 2",string.Join(", ",listAnswers));
 			Assert.AreNotEqual(listScreens[0].SheetNum,listScreens[1].SheetNum);
@@ -725,6 +727,16 @@ namespace BPROCTests {
 			finally {
 				Security.CurUser=userod;
 			}
+		}
+
+		///<summary>A tick for a code that is not in the practice's list was left out without a word.</summary>
+		[TestMethod]
+		public void Screening_ACodeThatThePracticeDoesNotHave_IsNamed() {
+			Patient patient=NewPatient("NoCode");
+			SheetField Box(string fieldValue) => new SheetField { FieldType=SheetFieldType.CheckBox,FieldName="Proc:Z7399",FieldValue=fieldValue };
+			string text=Screens.ProcessScreenChart(NewScreening(patient,Box("X")),ScreenChartType.C,patient.PriProv,0,new List<SheetField>(),new List<SheetField> { Box("") });
+			StringAssert.EndsWith(text,"Enter them there:\r\nZ7399\r\nThe practice has no such procedure code.");
+			Assert.AreEqual(0,Procedures.Refresh(patient.PatNum).Count);
 		}
 
 		///<summary>Procedures 15: a planned sealant completed by a screening gets the code's default note in the visit's group note.</summary>

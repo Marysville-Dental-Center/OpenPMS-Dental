@@ -3,26 +3,6 @@
 # GridRulesTests.GridWindows_NeverShrink: a designer file a slice owns is at least this size in both directions (a window never shrinks, the
 # lead's decision at slice 6); code_sized (width or height) names the direction the window's code sets at run time, held to the other only.
 file	size	code_sized	why
-CentralManager/FormCentralChooseDatabase.cs	360,238		
-CentralManager/FormCentralConnectionEdit.designer.cs	688,398		
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	1106,566		
-CentralManager/FormCentralConnectionGroups.Designer.cs	457,421		
-CentralManager/FormCentralConnections.Designer.cs	859,483		
-CentralManager/FormCentralGroupPermEdit.Designer.cs	475,229		
-CentralManager/FormCentralLogOn.cs	464,378		
-CentralManager/FormCentralManager.Designer.cs	1834,953		
-CentralManager/FormCentralPasswordChange.designer.cs	448,213		
-CentralManager/FormCentralPasswordCheck.designer.cs	370,104		
-CentralManager/FormCentralPatientSearch.Designer.cs	739,566		
-CentralManager/FormCentralPatientTransfer.Designer.cs	1050,489		
-CentralManager/FormCentralProdInc.Designer.cs	481,341		
-CentralManager/FormCentralReportSetup.Designer.cs	556,681		
-CentralManager/FormCentralSecurity.Designer.cs	984,696		
-CentralManager/FormCentralUserEdit.Designer.cs	610,551		
-CentralManager/FormCentralUserGroupEdit.Designer.cs	416,154		
-CentralManager/FormCentralUserGroups.Designer.cs	296,380		
-CentralManager/FormCentralUserPasswordEdit.Designer.cs	423,174		
-CentralManager/FormCentralUserSettings.Designer.cs	294,145		
 CodeBase/Controls/PrintPanel.Designer.cs	850,1100		
 CodeBase/Progress/FormProgressExtended.designer.cs	469,262	height	UI-12 slice 14: AutoSize (GrowOnly): the window grows by the progress bars its code adds (UpdateProgress); its designer height is its height with none, main's left an empty band of 97 px under the log
 CodeBase/Progress/FormProgressStatus.designer.cs	469,117		
@@ -692,7 +672,6 @@ OpenPmsDental/Forms/FormScreenEdit.designer.cs	311,488
 OpenPmsDental/Forms/FormScreenGroupEdit.designer.cs	864,641		
 OpenPmsDental/Forms/FormScreenGroups.designer.cs	524,576		
 OpenPmsDental/Forms/FormSecurity.designer.cs	984,696		
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	437,407		
 OpenPmsDental/Forms/FormSecurityLock.designer.cs	470,321		
 OpenPmsDental/Forms/FormSetupWizard.designer.cs	411,400		
 OpenPmsDental/Forms/FormSetupWizardProgress.designer.cs	930,590		

@@ -1525,7 +1525,7 @@ namespace OpenPmsDental {
 		}
 
 		private void EligibilityCheckCanada(Clearinghouse clearinghouseHq) {
-			if(!CanadaL.IsRequestAvailable(this,CanadaL.TextEligibilityNotAvailable)) {
+			if(!CanadaL.IsRequestAvailable(this,clearinghouseHq)) {
 				return;
 			}
 			if(!FillPlanCurFromForm()) {
@@ -1547,7 +1547,7 @@ namespace OpenPmsDental {
 			Relat relat=(Relat)comboRelationship.SelectedIndex;
 			string patID=textPatID.Text;
 			try {
-				CanadianOutput.SendElegibility(clearinghouseClin,_patPlan.PatNum,_insPlan,dateToday,relat,patID,true,_insSub,false,FormCCDPrint.PrintCCD);
+				CanadianOutput.SendElegibility(clearinghouseClin,_patPlan.PatNum,_insPlan,dateToday,relat,patID,true,_insSub,false,FormCCDPrint.PrintCCD,ClaimL.RunWaiting);
 				//textSubscriberID.Text,textPatID.Text,(Relat)comboRelationship.SelectedIndex,PlanCur.Subscriber,textDentaide.Text);
 				//printout will happen in the line above.
 			}

@@ -203,8 +203,6 @@ namespace OpenPmsDentalBusiness {
 		ERA,
 		ERAGridHeader,
 		RxInstruction,
-		[SheetInternal(DoShowInInternalList=false)]
-		PatientTransferCEMT,
 		ChartModule,
 		[SheetInternal(DoShowInInternalList=false,DoShowInDashboardSetup=true)]
 		PatientDashboard,

@@ -376,6 +376,26 @@ namespace EhrTests {
 			AssertXmlMatches(@"SummaryOfCare\SummaryOfCare-PatientB-NonAscii.xml",xml);
 		}
 
+		///<summary>A problem under "Other" has the patient's words in the document for another practice; what staff wrote there themselves does not leave the practice.</summary>
+		[TestMethod]
+		public void SummaryOfCare_AnOther_HasThePatientsWords_AndNoNoteOfTheStaff() {
+			Patient patient=MakePatient("Robin","Testother","2 Example Street","Exampleton",new DateTime(1982,3,4),PatientGender.Female,Patients.GetPat(_patNumA).PriProv);
+			Patients.Insert(patient,false);
+			DiseaseDef diseaseDef=new DiseaseDef { DiseaseName="Other",ICD9Code="",Icd10Code="",SnomedCode="" };
+			DiseaseDefs.Insert(diseaseDef);
+			DiseaseDefs.RefreshCache();
+			foreach(string note in new[] { "Sleepy knee","Internal remark" }) {
+				Diseases.Insert(new Disease { PatNum=patient.PatNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote=note,ProbStatus=ProblemStatus.Active });
+			}
+			EForm eForm=new EForm { PatNum=patient.PatNum,Status=EnumEFormStatus.Filled,Description="Synthetic",DateTimeShown=DateTime.Now,DateTEdited=DateTime.Now };
+			eForm.EFormNum=EForms.Insert(eForm);
+			EFormFields.Insert(new EFormField { EFormNum=eForm.EFormNum,PatNum=patient.PatNum,FieldType=EnumEFormFieldType.TextField,DbLink="problemsOther",ValueLabel="",ValueString="sleepy knee" });
+			string xml=EhrCCD.GenerateSummaryOfCare(Patients.GetPat(patient.PatNum),out string warnings,canValidate:false);
+			StringAssert.Contains(xml,"<td>Other (Sleepy knee)</td>");
+			StringAssert.Contains(xml,"<td>Other</td>");
+			Assert.IsFalse(xml.Contains("Internal remark"));
+		}
+
 		///<summary>Bug 95: a section without anything has one empty entry, because the standard requires one: read again, it is no allergy, medication or problem, and none that was left out.</summary>
 		[TestMethod]
 		public void SummaryOfCare_OfAPatientWithNothing_IsReadAsNothing() {
@@ -387,7 +407,7 @@ namespace EhrTests {
 			}
 			List<Allergy> listAllergies=new List<Allergy>();
 			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
-			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs));
+			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs,new List<Medication>()));
 			Assert.AreEqual(0,listAllergies.Count);
 			List<MedicationPat> listMedicationPats=new List<MedicationPat>();
 			Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));

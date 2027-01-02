@@ -12,14 +12,13 @@ using OpenPmsDentalBusiness;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
-	///<summary>This form is for a HQ only feature for tracking historical Commlog data.</summary>
+	///<summary>The earlier texts of a commlog, the newest first: when each was changed, and whose entry it was until then.</summary>
 	public partial class FrmCommItemHistory:FrmODBase {
 		private List<CommlogHist> _listCommlogHists;
-		private long _commlogNum;
 
-		public FrmCommItemHistory(long commlogNum) {
+		public FrmCommItemHistory(List<CommlogHist> listCommlogHists) {
 			InitializeComponent();
-			_commlogNum=commlogNum;
+			_listCommlogHists=listCommlogHists;
 			Load+=FrmCommItemHistory_Load;
 			gridCommlogHist.CellDoubleClick+=gridCommlogHist_CellDoubleClick;
 			gridCommlogHist.SelectionCommitted+=gridCommlogHist_SelectionCommitted;
@@ -27,26 +26,24 @@ namespace OpenPmsDental {
 
 		private void FrmCommItemHistory_Load(object sender,EventArgs e) {
 			Lang.F(this);
-			_listCommlogHists=CommlogHists.GetAllForCommlog(_commlogNum);
 			FillGrid();
+			if(_listCommlogHists.Count>0) {
+				gridCommlogHist.SetSelected(0);
+				gridCommlogHist_SelectionCommitted(this,EventArgs.Empty);
+			}
 		}
 
 		private void FillGrid() {
 			gridCommlogHist.BeginUpdate();
 			gridCommlogHist.Columns.Clear();
-			GridColumn col=new GridColumn(Lang.g("TableCommlogHist","Date Time"),140,HorizontalAlignment.Center);
-			gridCommlogHist.Columns.Add(col);
-			col=new GridColumn(Lang.g("TableCommlogHist","Hist Source"),80);
-			gridCommlogHist.Columns.Add(col);
-			col=new GridColumn(Lang.g("TableCommlogHist","Cust. Phone Raw"),80){ IsPhoneNumber=true };//CRM-3c (docs/specs/click-to-call.md, section 7.3): Call <number> in the cell's menu when the softphone is on
-			gridCommlogHist.Columns.Add(col);
+			gridCommlogHist.Columns.Add(new GridColumn(Lang.g("TableCommlogHist","Changed"),150));
+			gridCommlogHist.Columns.Add(new GridColumn(Lang.g("TableCommlogHist","Entry By"),100));
 			gridCommlogHist.ListGridRows.Clear();
-			GridRow row;
 			for(int i=0;i<_listCommlogHists.Count;i++) {
-				row=new GridRow();
-				row.Cells.Add(_listCommlogHists[i].DateTStamp.ToString());//We want the time this CommlogHist 'Snapshot' was created
-				row.Cells.Add(_listCommlogHists[i].HistSource.ToString());
-				row.Cells.Add(_listCommlogHists[i].CustomerNumberRaw);
+				GridRow row=new GridRow();
+				DateTime dateTimeChanged=CommlogHists.GetChanged(_listCommlogHists[i]);
+				row.Cells.Add(dateTimeChanged.ToShortDateString()+"  "+dateTimeChanged.ToShortTimeString());
+				row.Cells.Add(Userods.GetName(_listCommlogHists[i].UserNum));
 				row.Tag=_listCommlogHists[i];
 				gridCommlogHist.ListGridRows.Add(row);
 			}

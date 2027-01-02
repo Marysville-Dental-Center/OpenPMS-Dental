@@ -57,10 +57,13 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"You must select two different Discount Plans to merge.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Merge the Discount Plan at the bottom into the Discount Plan shown at the top?")) {
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,MergeMismatches.GetText(MergeMismatches.GetForDiscountPlans(_discountPlanInto,_discountPlanFrom))
+				+Lan.g(this,"Merge the Discount Plan at the bottom into the Discount Plan shown at the top?")))
+			{
 				return;//The user chose not to merge.
 			}
 			Cursor=Cursors.WaitCursor;
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<DiscountPlan>(_discountPlanInto,_discountPlanFrom).Begin();
 			bool isMerged=InsuranceL.TrySave(() => DiscountPlans.MergeTwoPlans(_discountPlanInto,_discountPlanFrom));
 			Cursor=Cursors.Default;
 			if(!isMerged) {

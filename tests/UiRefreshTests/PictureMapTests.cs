@@ -106,7 +106,7 @@ namespace UiRefreshTests {
 			}
 		}
 
-		///<summary>The assembly of a recorded file: its project folder (OpenPmsDental, OpenPmsDentalGraph, OpenPmsDentalBusiness, CentralManager, CodeBase, ODR; RdlDesign's assembly is RdlDesigner).</summary>
+		///<summary>The assembly of a recorded file: its project folder (OpenPmsDental, OpenPmsDentalGraph, OpenPmsDentalBusiness, CodeBase, ODR; RdlDesign's assembly is RdlDesigner).</summary>
 		private static string GetAssembly(ConvertedRow row) {
 			string project=row.File.Split('/')[0];
 			return project=="RdlDesign" ? "RdlDesigner" : project;//the report designer's assembly is named RdlDesigner

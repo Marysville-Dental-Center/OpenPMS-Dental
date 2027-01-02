@@ -27,6 +27,8 @@ namespace OpenPmsDental{
 			this.textCourse = new System.Windows.Forms.TextBox();
 			this.label2 = new System.Windows.Forms.Label();
 			this.textTitle = new System.Windows.Forms.TextBox();
+			this.labelNotes = new System.Windows.Forms.Label();
+			this.textNotes = new System.Windows.Forms.TextBox();
 			this.label1 = new System.Windows.Forms.Label();
 			this.textGradeScaleName = new System.Windows.Forms.TextBox();
 			this.label4 = new System.Windows.Forms.Label();
@@ -63,7 +65,7 @@ namespace OpenPmsDental{
 			this.textCourse.MaxLength = 255;
 			this.textCourse.Name = "textCourse";
 			this.textCourse.ReadOnly = true;
-			this.textCourse.Size = new System.Drawing.Size(120, 23);
+			this.textCourse.Size = new System.Drawing.Size(222, 23);
 			this.textCourse.TabIndex = 131;
 			// 
 			// label2
@@ -271,10 +273,34 @@ namespace OpenPmsDental{
 			this.butDelete.Text = "&Delete";
 			this.butDelete.Click += new System.EventHandler(this.butDelete_Click);
 			// 
+			// labelNotes
+			// 
+			this.labelNotes.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.labelNotes.Location = new System.Drawing.Point(395, 441);
+			this.labelNotes.Name = "labelNotes";
+			this.labelNotes.Size = new System.Drawing.Size(48, 23);
+			this.labelNotes.TabIndex = 152;
+			this.labelNotes.Text = "Notes";
+			this.labelNotes.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			// 
+			// textNotes
+			// 
+			this.textNotes.AcceptsReturn = true;
+			this.textNotes.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.textNotes.Location = new System.Drawing.Point(449, 441);
+			this.textNotes.Multiline = true;
+			this.textNotes.Name = "textNotes";
+			this.textNotes.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textNotes.Size = new System.Drawing.Size(302, 51);
+			this.textNotes.TabIndex = 4;
+			// 
 			// FormEvaluationEdit
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.ClientSize = new System.Drawing.Size(842, 500);
+			this.Controls.Add(this.textNotes);
+			this.Controls.Add(this.labelNotes);
 			this.Controls.Add(this.butDelete);
 			this.Controls.Add(this.gridGrades);
 			this.Controls.Add(this.textGradeNumber);
@@ -314,6 +340,8 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.TextBox textCourse;
 		private System.Windows.Forms.Label label2;
 		private System.Windows.Forms.TextBox textTitle;
+		private System.Windows.Forms.Label labelNotes;
+		private System.Windows.Forms.TextBox textNotes;
 		private System.Windows.Forms.Label label1;
 		private System.Windows.Forms.TextBox textGradeScaleName;
 		private System.Windows.Forms.Label label4;

@@ -62,7 +62,7 @@ namespace OpenPmsDental{
 					row.Cells.Add(_listHL7DefsInternal[i].OutgoingFolder);
 				}
 				else if(_listHL7DefsInternal[i].ModeTx==ModeTxHL7.TcpIp) {
-					row.Cells.Add(_listHL7DefsInternal[i].HL7Server+":"+_listHL7DefsInternal[i].IncomingPort);
+					row.Cells.Add(_listHL7DefsInternal[i].IncomingPort);
 					row.Cells.Add(_listHL7DefsInternal[i].OutgoingIpPort);
 				}
 				else {//Sftp
@@ -101,7 +101,7 @@ namespace OpenPmsDental{
 					row.Cells.Add(_listHL7DefsCustom[i].OutgoingFolder);
 				}
 				else if(_listHL7DefsCustom[i].ModeTx==ModeTxHL7.TcpIp) {
-					row.Cells.Add(_listHL7DefsCustom[i].HL7Server+":"+_listHL7DefsCustom[i].IncomingPort);
+					row.Cells.Add(_listHL7DefsCustom[i].IncomingPort);
 					row.Cells.Add(_listHL7DefsCustom[i].OutgoingIpPort);
 				}
 				else {//Sftp

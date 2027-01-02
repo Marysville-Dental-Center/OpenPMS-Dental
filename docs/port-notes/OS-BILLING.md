@@ -70,6 +70,10 @@ program does not run it itself (it never did: Open Dental's service ran these jo
 - **Preferences**: Setup > Account > Recurring and Repeating Charges shows "Runs in the OpenPMS API." beside each run time the API
   runs; Payments' dynamic payment plan run time reads "Pay Plan run time (OpenPMS API)". The Family Balancer's automation window
   (`FrmFamilyBalancerSetup`) is unchanged; the Family Balancer window's note says the automatic run is the API's too.
+- **Delete All Transfers** (2027-01-01): an income transfer is a payment without a type, of 0, whose splits add up to 0 (`Payments.IsIncomeTransfer`, `GetPayNumsForTransfers`). Open Dental's code, and version 1.0.0 of the API after it, asked
+  for the missing type alone and deleted money. The window asks the API first what it would delete (`PreviewOnly`) and shows both numbers. Without the feature `TransfersChecked` on `/workflow/billingcharges/FamilyBalancer` a run with Delete All
+  Transfers is refused, and the automation window does not take the setting. That server passes over `PreviewOnly` and starts the run, so it is never sent there. The client has no type for the
+  answer with the numbers, as its answer is the run, so they are read by name.
 - **ERA posting**: `OpenPmsApiClearinghouse.RetrieveReports` leaves the `Remittance835` reports to the API once it lists `EraPosting` (the
   API imports, posts and acknowledges them); the other report types are picked up as before.
 - **EdgeExpress reconcile**: the vendor job host's `EdgeExpressReconcileJob` is removed; the API's `EdgeExpressReconcile` job settles the

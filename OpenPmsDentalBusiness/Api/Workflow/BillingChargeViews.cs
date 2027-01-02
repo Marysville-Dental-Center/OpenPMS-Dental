@@ -172,8 +172,55 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		}
 	}
 
+	///<summary>What the Family Balancer would do with Delete All Transfers (runFamilyBalancer with PreviewOnly). Immutable.</summary>
+	public sealed class FamilyBalancerPreview {
+		public int CountToDelete { get; }
+		///<summary>Payments without a payment type that are no transfers: they have an amount, or splits that do not add up to 0.</summary>
+		public int CountKept { get; }
+
+		public FamilyBalancerPreview(int countToDelete,int countKept) {
+			CountToDelete=countToDelete;
+			CountKept=countKept;
+		}
+	}
+
 	///<summary>The Family Balancer's requests from the window's options (runFamilyBalancer), and its buttons' words.</summary>
 	public static class FamilyBalancerRuns {
+		public const string PathTransfers="/workflow/billingcharges/FamilyBalancer";
+		///<summary>The API deletes only payments of 0 whose splits add up to 0, and says before how many (PreviewOnly). Server 1.0.0 does not.</summary>
+		public const string FeatureTransfersChecked="TransfersChecked";
+
+		#region Delete All Transfers
+		public static bool IsTransfersChecked(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,PathTransfers,FeatureTransfersChecked);
+		}
+
+		public static string GetTextNotChecked(string address) {
+			return "The OpenPMS API at "+address+" does not look at the amounts yet before it deletes transfers: it would also delete payments that have an amount and no payment type. So nothing was run. Update the "
+				+"OpenPMS API, or uncheck Delete All Transfers.";
+		}
+
+		///<summary>For the settings of the run that starts by itself, where nobody is asked. "" when they may be used.</summary>
+		public static string GetProblemOfSetting(bool isDeleteTransfers,SystemCapabilities? systemCapabilities) {
+			return !isDeleteTransfers || IsTransfersChecked(systemCapabilities) ? ""
+				: "With this version of the OpenPMS API, Delete All Transfers also deletes payments that have an amount and no payment type. Uncheck it and click Save. It can be used once the OpenPMS API is updated.";
+		}
+
+		///<summary>Before transfers are deleted.</summary>
+		public static string GetDeleteQuestion(FamilyBalancerPreview familyBalancerPreview) {
+			string text=familyBalancerPreview.CountToDelete==0 ? "There are no income transfers to delete."
+				: familyBalancerPreview.CountToDelete==1 ? "1 income transfer will be deleted, whatever its date."
+				: familyBalancerPreview.CountToDelete.ToString("N0",CultureInfo.CurrentCulture)+" income transfers will be deleted, whatever their date.";
+			if(familyBalancerPreview.CountKept>0) {
+				text+="\r\n\r\n"+(familyBalancerPreview.CountKept==1 ? "1 payment without a payment type stays. It has an amount, or splits that do not add up to 0, so it is no transfer. Please look at it: "
+					: familyBalancerPreview.CountKept.ToString("N0",CultureInfo.CurrentCulture)+" payments without a payment type stay. They have an amount, or splits that do not add up to 0, so they are no transfers. "
+						+"Please look at them: ")
+					+"in Database Maintenance, the check PaymentIncomeTransferIssues lists such payments.";
+			}
+			return text+"\r\n\r\nContinue?";
+		}
+		#endregion Delete All Transfers
+
 		///<summary>FIFO or Rigorous income transfers: patNum (0: every family, or those changed since dateChangedSince when given), the transfer date,
 		///the as-of date, Delete All Transfers, the clinic selected (null without clinics).</summary>
 		public static WorkflowFamilyBalancerRequest MakeIncomeTransfer(bool isRigorous,long patNum,DateTime dateIncomeTransfer,DateTime dateAsOf,

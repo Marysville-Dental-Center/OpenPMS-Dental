@@ -2,11 +2,14 @@
 // each exe's Main); this test process does not, so the native parts the looks leave to Windows (tree and list views, the month calendar, the
 // stock list's items) drew their Windows-classic picture in the gallery. This scope activates a comctl32 version 6 activation context on the
 // calling thread while it is open: every window created on that thread meanwhile is the version 6 control the program shows. It changes no
-// process-wide setting (Application.UseVisualStyles stays as it is), so the other tests of the run draw as before.
+// process-wide setting (Application.UseVisualStyles stays as it is). One thing is the process's and not the scope's: the window class that
+// Windows Forms registers with the first control of a kind. AssemblySetup registers those from version 6 before the first test.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using UiRefreshTests.Scan;
 
 namespace UiRefreshTests {
 	///<summary>A comctl32 version 6 activation context on this thread while open (the windows created meanwhile have Windows' visual styles).
@@ -56,6 +59,24 @@ namespace UiRefreshTests {
 				ReleaseActCtx(_hActCtx);
 				_hActCtx=IntPtr.Zero;
 			}
+		}
+
+		///<summary>Before the first test of the process. Windows Forms registers a control's window class once for the process, from the version of Windows' controls that is active then, and every later control of
+		///that kind has it, whatever scope it is made in. So these are registered from version 6 once, as the program has them (Application.EnableVisualStyles before its first window): else the first test that makes
+		///such a control outside a scope would take it from all that follow.</summary>
+		public static void RegisterWindowClasses() {
+			StaRunner.Run(() => {
+				using VisualStylesScope visualStylesScope=new VisualStylesScope();
+				if(!visualStylesScope.IsActive) {
+					throw new InvalidOperationException("Windows' visual styles could not be activated.");
+				}
+				foreach(Func<Control> funcMake in new Func<Control>[] { () => new DateTimePicker(),() => new MonthCalendar(),() => new ListView(),() => new TreeView(),() => new System.Windows.Forms.TabControl(),() => new TrackBar(),
+					() => new System.Windows.Forms.ProgressBar() })
+				{
+					using Control control=funcMake();
+					_=control.Handle;
+				}
+			});
 		}
 
 		[StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]

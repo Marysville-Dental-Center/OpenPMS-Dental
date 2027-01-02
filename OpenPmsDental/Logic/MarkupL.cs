@@ -33,37 +33,13 @@ namespace OpenPmsDental {
 		///<summary>Validates content, and keywords.  isForSaving can be false if just validating for refresh.</summary>
 		public static bool ValidateMarkup(ODcodeBox codeBox,bool isForSaving,bool showMsgBox=true) {
 			MatchCollection matchCollection;
-			//xml validation----------------------------------------------------------------------------------------------------
 			string str=codeBox.Text;
-			//"<",">", and "&"-----------------------------------------------------------------------------------------------------------
-			str=str.Replace("&","&amp;");
-			str=str.Replace("&amp;<","&lt;");//because "&" was changed to "&amp;" in the line above.
-			str=str.Replace("&amp;>","&gt;");//because "&" was changed to "&amp;" in the line above.
-			str="<body>"+str+"</body>";
-			XmlDocument xmlDocument=new XmlDocument();
-			StringReader stringReader=new StringReader(str);
-			try {
-				xmlDocument.Load(stringReader);
-			}
-			catch(Exception ex){
+			string problem=MarkupEdit.GetProblem(str);
+			if(problem!="") {
 				if(showMsgBox) {
-					MessageBox.Show(ex.Message);
+					MessageBox.Show(problem);
 				}
 				return false;
-			}
-			//We are allowing any XHTML markup in emails.
-			//Cannot have CR within tag definition---------------------------------------------------------------------------------
-			//(?<!&) means only match strings that do not start with an '&'. This is so we can continue to use '&' as an escape character for '<'.
-			//<.*?> means anything as short as possible that is contained inside a tag
-			MatchCollection matchCollectionTags=Regex.Matches(codeBox.Text,"(?<!&)<.*?>",RegexOptions.Singleline);
-			for(int i=0;i<matchCollectionTags.Count;i++) {
-				if(matchCollectionTags[i].ToString().Contains("\n")) {
-					if(showMsgBox) {
-						MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollectionTags[i].Index)+" - "
-							+Lans.g(_lanThis,"Tag definitions cannot contain a return line:")+" "+matchCollectionTags[i].Value.Replace("\n",""));
-					}
-					return false;
-				}
 			}
 			//Email image validation----------------------------------------------------------------------------------------------
 			if(isForSaving) {
@@ -74,10 +50,10 @@ namespace OpenPmsDental {
 					if(MiscUtils.IsValidHttpUri(imageName)) {
 						continue;
 					}
-					string problem=GetImageProblem(imageName);
-					if(problem!=null) {
+					string problemImage=GetImageProblem(imageName);
+					if(problemImage!=null) {
 						if(showMsgBox) {
-							MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problem);
+							MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[i].Index)+" - "+problemImage);
 						}
 						return false;
 					}

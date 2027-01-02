@@ -41,6 +41,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation; the transport notes every call's
 		///answer or its absence, and a background getHealth finds the API again (PERF-FIX, docs/specs/performance-fixes.md, 2.1).</summary>
 		public static ApiFailFast FailFast { get; }=new ApiFailFast(TimeProvider.System);
+		///<summary>PARITY-WEB: what this program has asked, for Diagnostics.</summary>
+		public static ApiRequestLog RequestLog { get; }=new ApiRequestLog();
 		///<summary>READS-RD9: the server's time, from every answer and from the event stream. ServerNow gives it to the program.</summary>
 		public static ApiServerClock ServerClock { get; }=new ApiServerClock(TimeProvider.System);
 		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): the recall syncs that follow the program's writes, run in the background in the
@@ -238,6 +240,12 @@ namespace OpenPmsDentalBusiness.Api {
 		///routes no area, so nothing opens one at sign-in yet), it has ended, or they could not be read. Never sends anything.</summary>
 		public static SystemCapabilities? GetCapabilities() {
 			return _apiSignInSession.GetCapabilities();
+		}
+
+		///<summary>The capabilities as the server says them now: what it does by itself can change while the program is open, which keeps what it read at its sign-in (GetCapabilities). Throws GetSession's exceptions, and
+		///ApiException when no answer came.</summary>
+		public static SystemCapabilities AskCapabilities() {
+			return GetSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
 		}
 
 		///<summary>The saves of this sign-in that got no answer; null when no session was opened. Never sends anything: a window that closes while the API is not there asks for them.</summary>

@@ -76,10 +76,13 @@ namespace ReleaseFlowTests {
 			Assert.IsFalse(bodyPull.Contains("Files will now be copied"));
 			StringAssert.Contains(bodyPull,"Lan.g(\"Prefs\",\"Updating this computer to\")");
 			StringAssert.Contains(bodyPull,"return OpenFileCopier(folderUpdate,Application.StartupPath,killServices:true,useLocalUpdateFileCopier,openCopiedFiles:true);");
-			//Help > Update and the re-activation decide as startup does, then pull.
-			string bodyPublished=GetMethodBody(textPrefL,"public static bool PullPublishedRelease(");
+			//Help > Update, the re-activation and a start without a database decide as startup does, then pull, by one method.
+			string bodyPublished=GetMethodBody(textPrefL,"private static bool PullPublishedRelease(");
+			foreach(string caller in new[] { "public static bool PullPublishedRelease(","public static bool PullAtStart(" }) {
+				StringAssert.Contains(GetMethodBody(textPrefL,caller),"bool isPulled=PullPublishedRelease(",caller);
+			}
 			StringAssert.Contains(bodyPublished,"ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),");
-			StringAssert.Contains(bodyPublished,"if(releaseDecision.Action!=ReleaseAction.Pull) {");
+			StringAssert.Contains(bodyPublished,"return releaseDecision.Action==ReleaseAction.Pull && PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);");
 			//The install folder is passed, so the runtime part comes along only when its key differs (S3b-7).
 			StringAssert.Contains(bodyPull,"ForkReleases.DownloadAndVerify(folderUpdate,releaseIdentityRunning,Application.StartupPath)");
 			//The architecture refusal again on what was downloaded, before the copier starts.
@@ -87,7 +90,7 @@ namespace ReleaseFlowTests {
 			Assert.IsTrue(indexRefusal>0 && indexRefusal<bodyPull.IndexOf("OpenFileCopier(",StringComparison.Ordinal),"Refused before the copier starts.");
 			StringAssert.Contains(GetMethodBody(textPrefL,"public static bool CheckProgramVersion("),
 				"ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,");
-			StringAssert.Contains(GetMethodBody(textPrefL,"public static bool CopyFromHereToUpdateFiles("),"ForkReleases.GetRefusal(");
+			StringAssert.Contains(GetMethodBody(textPrefL,"private static bool Recopy("),"ForkReleases.GetRefusal(");
 			StringAssert.Contains(GetMethodBody(textPrefL,"public static bool CheckForkVersionGuard("),"ForkReleases.GetRefusal(");
 			Assert.IsFalse(Regex.IsMatch(textPrefL,@"GetPublishedManifest\(out string _\)"),"No caller drops the reason a manifest is not readable.");
 		}

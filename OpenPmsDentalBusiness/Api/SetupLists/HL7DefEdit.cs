@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using CodeBase;
 using DbHL7Def=OpenPmsDentalBusiness.HL7Def;
@@ -19,11 +20,21 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			nameof(HL7DefSave.HL7DefNum),"HL7 definition");
 		private readonly DbHL7Def _hL7Def;
 		private readonly JsonObject? _jsonObjectOld;
+		private readonly ModeTxHL7 _modeTxOld;
+		///<summary>As they were read; null when they were not, and then none are sent.</summary>
+		private List<string>? _listAllowedAddressesOld;
+
+		///<summary>The addresses that may connect over TCP; none: nobody may. Null while they are not known, and then the stored ones stay.</summary>
+		public List<string>? ListAllowedAddresses { get; set; }
+
+		///<summary>What the API says of the connection, as it was last read or saved; null when it exchanges nothing for this definition.</summary>
+		public HL7DefWholeExchange? Exchange { get; private set; }
 
 		///<summary>hL7Def: a custom definition with its tree, or a built-in one, whose tree the program's code holds and whose row exists only while
 		///it is enabled.</summary>
 		public HL7DefEdit(DbHL7Def hL7Def) {
 			_hL7Def=hL7Def;
+			_modeTxOld=hL7Def.ModeTx;
 			if(hL7Def.HL7DefNum!=0) {
 				_jsonObjectOld=MakeBody(hL7Def);
 				if(hL7Def.IsInternal) {
@@ -32,18 +43,60 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
+		///<summary>Which messages this definition exchanges.</summary>
+		private Hl7Exchange GetExchangeKind() {
+			return _hL7Def.InternalType==HL7InternalType.MedLabv2_3 ? Hl7Exchange.MedLab : Hl7Exchange.Definition;
+		}
+
+		///<summary>Reads what the definition's row does not have: the connection and the addresses that may connect. Nothing is asked of an API that does not exchange these messages.</summary>
+		public void ReadExchange() {
+			if(!Hl7.Hl7Calls.IsExchanged(GetExchangeKind())) {
+				return;
+			}
+			if(_hL7Def.HL7DefNum==0) {
+				ListAllowedAddresses=new List<string>();
+				return;
+			}
+			JsonObject jsonObject=SetupListsApi.Read(SetupListsApi.GetSession(),Whole,_hL7Def.HL7DefNum).Value!;
+			TakeExchange(jsonObject);
+			ListAllowedAddresses=(jsonObject[nameof(HL7DefSave.AllowedAddresses)] as JsonArray??new JsonArray()).Select(x => (string?)x??"").Where(x => x!="").ToList();
+			_listAllowedAddressesOld=ListAllowedAddresses.ToList();
+		}
+
+		private void TakeExchange(JsonObject jsonObject) {
+			try {
+				Exchange=jsonObject[nameof(HL7DefWhole.Exchange)]?.Deserialize<HL7DefWholeExchange>();
+			}
+			catch(JsonException ex) {//the definition itself was read or saved
+				ApiLog.Write("HL7 definition: the state of the connection could not be read: "+ex.GetType().Name);
+				Exchange=null;
+			}
+		}
+
+		///<summary>The addresses go with the definition only over TCP, and only to an API that exchanges its messages.</summary>
+		private void AddAllowedAddresses(JsonObject jsonObject,List<string>? listAllowedAddresses,ModeTxHL7 modeTx) {
+			if(listAllowedAddresses!=null && modeTx==ModeTxHL7.TcpIp && GetExchangeKind()==Hl7Exchange.Definition && Hl7.Hl7Calls.IsExchanged(Hl7Exchange.Definition)) {
+				jsonObject[nameof(HL7DefSave.AllowedAddresses)]=new JsonArray(listAllowedAddresses.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+			}
+		}
+
 		///<summary>Saves the definition. passwordTyped: the SFTP password when it was typed, "" to clear it, null to keep the stored one. A built-in one
 		///that is not enabled any more loses its row, and its key becomes 0. funcAskSecrets: asks for the password when the server is changed (SecretsAgain.Save).</summary>
 		public void Save(string? passwordTyped,Func<IReadOnlyList<SecretNeeded>,IReadOnlyList<string>?>? funcAskSecrets=null) {
+			JsonObject? jsonObjectOld=(JsonObject?)_jsonObjectOld?.DeepClone();
+			if(jsonObjectOld!=null && ListAllowedAddresses!=null) {
+				AddAllowedAddresses(jsonObjectOld,_listAllowedAddressesOld,_modeTxOld);
+			}
 			_hL7Def.HL7DefNum=SecretsAgain.Save(dictTyped => {
 				JsonObject jsonObject=MakeBody(_hL7Def);
+				AddAllowedAddresses(jsonObject,ListAllowedAddresses,_hL7Def.ModeTx);
 				if(passwordTyped!=null) {
 					jsonObject[nameof(HL7DefSave.SftpPassword)]=passwordTyped;
 				}
 				if(dictTyped.TryGetValue(nameof(HL7DefSave.SftpPassword),out string? passwordAgain)) {
 					jsonObject[nameof(HL7DefSave.SftpPassword)]=passwordAgain;
 				}
-				return SetupListsApi.SaveWhole(Whole,this,jsonObject,_jsonObjectOld,isDeletedByIt:_hL7Def.IsInternal && !_hL7Def.IsEnabled);
+				return SetupListsApi.SaveWhole(Whole,this,jsonObject,jsonObjectOld,isDeletedByIt:_hL7Def.IsInternal && !_hL7Def.IsEnabled,actionAnswer:TakeExchange);
 			},funcAskSecrets);
 		}
 

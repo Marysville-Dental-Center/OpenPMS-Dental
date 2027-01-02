@@ -95,7 +95,8 @@ namespace OpenPmsDental {
 			string title=apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedure || apiQuestion.Code==AdjustmentSaves.CodeOverpaidProcedures
 				? Lan.g("FormAdjust","Overpaid Procedure Warning") : "";
 			if(apiQuestion.Choices.Count==2 && apiQuestion.Choices[0].value==LedgerCalls.Yes) {//a No goes back, as Cancel
-				return MessageBox.Show(ClaimsAreaRouted.GetQuestionText(apiQuestion),title,MessageBoxButtons.OKCancel)==DialogResult.OK ? LedgerCalls.Yes : null;
+				return MessageBox.Show(ClaimsAreaRouted.GetQuestionText(apiQuestion),title,MessageBoxButtons.OKCancel,MessageBoxIcon.None,
+					QuestionDefaults.IsNo(apiQuestion.Code) ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1)==DialogResult.OK ? LedgerCalls.Yes : null;
 			}
 			return ClaimsApiQuestionL.Ask(apiQuestion);
 		}
@@ -191,10 +192,10 @@ namespace OpenPmsDental {
 			List<PayPlanCharge> listPayPlanChargesDeleted=new List<PayPlanCharge> { payPlanCharge };
 			bool Send() {
 				if(isDeleted) {
-					countNotDeleted=PayPlanSaves.DeleteCharges(listPayPlanChargesDeleted).Count;
+					countNotDeleted=PayPlanSaves.DeleteCharges(listPayPlanChargesDeleted,Ask).Count;
 				}
 				else {
-					PayPlanSaves.UpdateCharge(payPlanCharge,payPlanChargeOld);
+					PayPlanSaves.UpdateCharge(payPlanCharge,payPlanChargeOld,Ask);
 				}
 				return true;
 			}
@@ -203,7 +204,7 @@ namespace OpenPmsDental {
 				return false;
 			}
 			if(countNotDeleted>0) {//paid since the window opened
-				MessageBox.Show(owner,Lan.g("FormPayPlanChargeEdit","Cannot delete charges with payments attached."));
+				MessageBox.Show(owner,Lan.g("FormPayPlanChargeEdit",PayPlanReckoning.IsServed() ? PayPlanStandingWords.TextPaidInFull : "Cannot delete charges with payments attached."));
 			}
 			return countNotDeleted==0;
 		}
@@ -219,12 +220,12 @@ namespace OpenPmsDental {
 			return IsCloseConfirmed(owner,LedgerCalls.IsUnfinished(saved),patientName);
 		}
 
-		///<summary>isUnfinished: the window's last save got no answer.</summary>
-		public static bool IsCloseConfirmed(Form owner,bool isUnfinished,string patientName="") {
+		///<summary>isUnfinished: the window's last save got no answer. isNoFirst: Enter stays in the window, as where a card was charged.</summary>
+		public static bool IsCloseConfirmed(Form owner,bool isUnfinished,string patientName="",bool isNoFirst=false) {
 			return !isUnfinished || AskClose(owner,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Press Save again to "
 				+"find out: nothing is saved twice. If you close the window and it was saved only in part, it is in Card Transactions, under To settle, after a minute. Close the window all the same?"),
 				patientName,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Look whether it is there before you enter it again. What was saved only in part is in Card "
-				+"Transactions, under To settle."));
+				+"Transactions, under To settle."),isNoFirst);
 		}
 
 		///<summary>For a window with a button beside Save that saves by itself: nameButton, as staff read it.</summary>
@@ -236,14 +237,14 @@ namespace OpenPmsDental {
 
 		///<summary>When the program logs off by itself, nobody may be there to answer: the question would keep the user signed in (Windows was locked), or be closed without an answer. The window closes, and textLater waits
 		///for the user's next sign-in here.</summary>
-		internal static bool AskClose(Form owner,string question,string patientName,string textLater) {
+		internal static bool AskClose(Form owner,string question,string patientName,string textLater,bool isNoFirst=false) {
 			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			string textLaterWhole=owner.Text+(patientName=="" ? "" : ", "+patientName)+"\r\n"+textLater;
 			if(PatientNoteL.IsLogOffForced) {
 				typedTextOwner.Tell(textLaterWhole);
 				return true;
 			}
-			if(MessageBox.Show(owner,question,"",MessageBoxButtons.YesNo)==DialogResult.Yes) {
+			if(MessageBox.Show(owner,question,"",MessageBoxButtons.YesNo,MessageBoxIcon.None,isNoFirst ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1)==DialogResult.Yes) {
 				return true;
 			}
 			if(typedTextOwner.IsGone) {//the log-off closed the question, and closes the window next

@@ -24,9 +24,11 @@ namespace ToothChartImageTests {
 		public void PerioParity_TeethAndMarks_MatchTheDirectXRecordings() {
 			List<PerioProbeOutcome> listOutcomes=new List<PerioProbeOutcome>();
 			List<string> listMissing=new List<string>();
+			List<string> listOnLineOnlyOfDirectX=new List<string>();
 			ForEachRecordedPerioPicture((scene,chartSize,wrapper,arrayDirectX,arrayWpf) => {
-				listOutcomes.AddRange(PerioParityProbes.Probe(scene.Name,chartSize.Size,PerioParityProbes.GetPoints(wrapper.TcData),arrayDirectX,arrayWpf,
-					wrapper.TcData.ColorBackground));
+				List<PerioProbePoint> listPoints=PerioParityProbes.GetPoints(wrapper.TcData);
+				listOnLineOnlyOfDirectX.AddRange(listPoints.Where(x => x.IsOnLineOnlyOfDirectX).Select(x => scene.Name+" "+x.Name));
+				listOutcomes.AddRange(PerioParityProbes.Probe(scene.Name,chartSize.Size,listPoints,arrayDirectX,arrayWpf,wrapper.TcData.ColorBackground));
 			},listMissing);
 			List<PerioProbeOutcome> listFailed=listOutcomes.Where(x => x.Failure!=null && x.Allowance==null).ToList();
 			List<PerioProbeOutcome> listAllowed=listOutcomes.Where(x => x.Failure!=null && x.Allowance!=null).ToList();
@@ -37,6 +39,7 @@ namespace ToothChartImageTests {
 				sb.AppendLine("  "+group.Key+": "+group.Count()+" probes, "+group.Count(x => x.Failure==null)+" pass, "+group.Count(x => x.Failure!=null && x.Allowance!=null)
 					+" allowed, "+group.Count(x => x.Failure!=null && x.Allowance==null)+" fail");
 			}
+			sb.AppendLine("Left out, on an MGJ line that only DirectX drew: "+string.Join("; ",listOnLineOnlyOfDirectX));
 			foreach(PerioProbeOutcome outcome in listAllowed) {
 				sb.AppendLine("Allowed: "+outcome);
 			}
@@ -50,6 +53,8 @@ namespace ToothChartImageTests {
 				Assert.IsTrue(listOutcomes.Count(x => x.Probe.Kind==kind)>=4,"Probes of "+kind+": "+listOutcomes.Count(x => x.Probe.Kind==kind));
 			}
 			Assert.IsTrue(listOutcomes.Count>2000,"Probes: "+listOutcomes.Count);
+			CollectionAssert.AreEqual(new[] { "3","5","13","15" }.Select(x => "perio-hyperplasia "+x+" maxillary lingual row").ToList(),listOnLineOnlyOfDirectX,
+				"PERIO-MGJ: these teeth's probes lie on the line that only DirectX drew on the palate, and no others are left out: "+string.Join("; ",listOnLineOnlyOfDirectX));
 			List<PerioAllowance> listUnused=PerioParityProbes.Allowances.Where(x => !listAllowed.Any(y => y.Allowance==x)).ToList();
 			Assert.AreEqual(0,listUnused.Count,"Allowances that cover nothing (remove them): "+string.Join("; ",listUnused));
 			Assert.AreEqual(0,listFailed.Count,listFailed.Count+" probes differ from DirectX:\r\n"+string.Join("\r\n",listFailed.Take(60)));
@@ -92,6 +97,9 @@ namespace ToothChartImageTests {
 						funcIsInk=color => ParityProbeTests.GetProjection(color,colorBack,colorText)>=0.4 && ParityProbeTests.GetDistanceFromLine(color,colorBack,colorText)<=48;
 					}
 					Rectangle rectangleSearch=new Rectangle(item.Origin.X-1,item.Origin.Y,item.WidthPixels+2,item.Font.Height);
+					if(kind=="mobility") {
+						rectangleSearch=WithoutPerioMarks(rectangleSearch,toothScene);
+					}
 					Rectangle? rectangleDirectX=ParityProbeTests.GetInkBounds(arrayDirectX,chartSize.Size,rectangleSearch,funcIsInk);
 					if(rectangleDirectX==null) {
 						continue;
@@ -165,6 +173,22 @@ namespace ToothChartImageTests {
 			Assert.AreEqual(0,listMissing.Count,"Pictures missing:\r\n"+string.Join("\r\n",listMissing));
 			Assert.IsTrue(countChecks>=100,"Checks: "+countChecks);
 			Assert.AreEqual(0,listFailures.Count,listFailures.Count+" differ:\r\n"+string.Join("\r\n",listFailures.Take(40)));
+		}
+
+		///<summary>PERIO-MARKS: a mark, larger than DirectX's droplet, can reach into the text's box, above its digits or below them, and has their hue when both are red. The box ends there. The digits' own place stays in it.</summary>
+		private static Rectangle WithoutPerioMarks(Rectangle rectangle,ToothScene toothScene) {
+			foreach(ToothSceneItem2D item in toothScene.Items2D.Where(x => x.Source.StartsWith(ToothSceneBuilder.SourcePerioMarkEdge))) {
+				PointF[] arrayPoints=item.Polygons.SelectMany(x => x).ToArray();
+				Rectangle rectangleMark=Rectangle.FromLTRB((int)Math.Floor(arrayPoints.Min(x => x.X)),(int)Math.Floor(arrayPoints.Min(x => x.Y)),
+					(int)Math.Ceiling(arrayPoints.Max(x => x.X)),(int)Math.Ceiling(arrayPoints.Max(x => x.Y)));
+				if(!rectangleMark.IntersectsWith(rectangle)) {
+					continue;
+				}
+				bool isAbove=rectangleMark.Top+rectangleMark.Bottom<rectangle.Top+rectangle.Bottom;
+				rectangle=isAbove ? Rectangle.FromLTRB(rectangle.Left,rectangleMark.Bottom,rectangle.Right,rectangle.Bottom)
+					: Rectangle.FromLTRB(rectangle.Left,rectangle.Top,rectangle.Right,rectangleMark.Top);
+			}
+			return rectangle;
 		}
 
 		///<summary>The run of pixels of exactly the colour through (x,y), down the column (or along the row, isHorizontal), as "first-last", or "none".</summary>

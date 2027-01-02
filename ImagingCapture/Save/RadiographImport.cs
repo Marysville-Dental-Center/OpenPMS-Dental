@@ -220,6 +220,9 @@ namespace ImagingCapture.Save {
 				}
 				catch(ApiException ex) when(ex.Status==409 && ex.Code=="slot_taken" && !captureToFile.IsExtra) {
 					captureToFile.IsExtra=true;//with its slot, whose teeth and rotation it keeps
+					if(captureToFile.Description!="") {//else the API names it by its slot itself
+						captureToFile.Description=Recovery.CaptureRecoveryText.GetRecoveredLabel(request.Target.GetLabel())+" - "+captureToFile.Description;
+					}
 					captureFiled=captureFilingStore.FileCapture(captureToFile);
 					result.IsSlotTaken=true;
 				}

@@ -337,10 +337,26 @@ namespace OpenPmsDental {
 		///<summary>Recopy (Update Setup): publishes the files of this installation as the current release, on the update server only. The parameters
 		///are those of Open Dental's update-file copy and are ignored: the fork stores only its own release rows. Returns true on success.</summary>
 		public static bool CopyFromHereToUpdateFiles(Version versionCurrent,bool isSilent,bool hasAtoZ,bool hasConcatFiles) {
+			try {
+				return Recopy(isSilent);
+			}
+			catch(IOException ex) when(ReleaseFromApi.IsOn) {//the service said what is published as Recopy began, and no more when it was asked again after a question
+				Logger.WriteLine("Recopy: the published release could not be read: "+ex.Message,"Updater");
+				if(!isSilent) {
+					MessageBox.Show(Lan.g("Prefs",ex.Message));
+				}
+				return false;
+			}
+		}
+
+		private static bool Recopy(bool isSilent) {
 			if(!IsUpdateServer()) {
 				if(!isSilent) {
 					MessageBox.Show(Lan.g("Prefs","Only the update server publishes releases:")+" "+PrefC.GetString(PrefName.WebServiceServerName));
 				}
+				return false;
+			}
+			if(!isSilent && !PublishedReleaseL.TryLoad(owner:null)) {
 				return false;
 			}
 			ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
@@ -386,13 +402,16 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			return PublishRelease(releaseIdentityRunning,isSilent,"",doAsk:false);
+			bool isPublished=false;
+			PublishRelease(releaseIdentityRunning,isSilent,"",doAsk:false,actionPublished:() => isPublished=true);
+			return isPublished;
 		}
 
 		///<summary>Stores this installation's files in the database as the published release, so the other workstations update to it on their next
 		///start. Returns false only in silent mode when publishing failed; otherwise this workstation keeps running either way. funcPublish, when
-		///given, publishes in place of ForkReleases.Publish (Recopy's replacement of a manifest that is not readable, S3a-10f).</summary>
-		private static bool PublishRelease(ReleaseIdentity releaseIdentity,bool isSilent,string reason,bool doAsk,Func<ReleaseManifest> funcPublish=null) {
+		///given, publishes in place of ForkReleases.Publish (Recopy's replacement of a manifest that is not readable, S3a-10f). actionPublished: told once
+		///the release is published, which the return value does not say.</summary>
+		private static bool PublishRelease(ReleaseIdentity releaseIdentity,bool isSilent,string reason,bool doAsk,Func<ReleaseManifest> funcPublish=null,Action actionPublished=null) {
 			if(funcPublish==null && ReleasesThroughApi.IsOn) {
 				//One for all tries: after a lost connection it goes on with what it built and sent.
 				ReleasePublisher releasePublisher=new ReleasePublisher(Application.StartupPath,releaseIdentity,ReleaseKeys.GetThisComputerName(),GetPublishSigner(isSilent));
@@ -411,6 +430,9 @@ namespace OpenPmsDental {
 			string warningUnsigned="";
 			string reminderAttestation="";
 			if(!isSilent) {
+				if(ReleasesThroughApi.IsOn && !TryLoadForPublish()) {
+					return true;//it runs on this computer only, and the next start asks again
+				}
 				ReleaseKeyRow releaseKeyRow=ReleaseKeys.GetPublishedKeyRow();
 				if(ReleaseKeys.IsUnsignedRefused && ReleaseKeys.GetUnsignedRefusal(releaseKeyRow,IsThisComputer)!="") {
 					MessageBox.Show(Lan.g("Prefs",ReleaseKeys.GetUnsignedRefusal(releaseKeyRow,IsThisComputer)));
@@ -431,7 +453,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(ReleasesThroughApi.IsOn) {
-				return PublishThroughApi(releaseIdentity,isSilent,doAsk,funcPublish);
+				return PublishThroughApi(releaseIdentity,isSilent,doAsk,funcPublish,actionPublished);
 			}
 			ReleaseManifest releaseManifest=null;
 			Prefs.UpdateString(PrefName.UpdateInProgressOnComputerName,Environment.MachineName);//Other workstations wait while the rows are replaced.
@@ -486,17 +508,33 @@ namespace OpenPmsDental {
 			if(!isSilent && doAsk) {
 				MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
 			}
+			actionPublished?.Invoke();
+			return true;
+		}
+
+		///<summary>UPDATE-API: which release and which key are published, asked before the question whether to publish. It comes right after the sign-in, in the middle of the start: without an answer the person reads
+		///why, and can ask again or go on. False: they go on, and nothing is published.</summary>
+		private static bool TryLoadForPublish() {
+			while(!PublishedReleaseL.TryLoad(out string error)) {
+				Logger.WriteLine("Publish: "+error,"Updater");
+				if(MessageBox.Show(Lan.g("Prefs",error)+"\r\n\r\n"+Lan.g("Prefs","This version is not published yet, and the other workstations keep the previous release. Try again now?"),"",
+					MessageBoxButtons.YesNo)!=DialogResult.Yes)
+				{
+					return false;
+				}
+			}
 			return true;
 		}
 
 		///<summary>UPDATE-API (docs/specs/update-through-api.md, section 6; switched off): the service writes the rows, the update history and the audit trail, and keeps the other computers waiting
 		///meanwhile. A try that failed can be repeated at once. Returns as PublishRelease.</summary>
-		private static bool PublishThroughApi(ReleaseIdentity releaseIdentity,bool isSilent,bool doAsk,Func<ReleaseManifest> funcPublish) {
+		private static bool PublishThroughApi(ReleaseIdentity releaseIdentity,bool isSilent,bool doAsk,Func<ReleaseManifest> funcPublish,Action actionPublished) {
 			while(true) {
 				string message;
 				try {
 					if(isSilent) {
 						funcPublish();
+						actionPublished?.Invoke();
 						return true;
 					}
 					ProgressWin progressWin=new ProgressWin();
@@ -505,6 +543,7 @@ namespace OpenPmsDental {
 					progressWin.ShowCancelButton=false;
 					progressWin.ShowDialog();
 					Logger.WriteLine("Release "+releaseIdentity+" published through the OpenPMS API.","Updater");
+					actionPublished?.Invoke();
 					if(doAsk) {
 						MsgBox.Show("Prefs","Release published. The other workstations update when they start.");
 					}
@@ -516,6 +555,10 @@ namespace OpenPmsDental {
 				catch(ApiException ex) {
 					Logger.WriteLine("Publish: "+ex.ToLogLine(),"Updater");
 					message=ReleasePublisher.GetMessage(ex);
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//a file of this build that can't be read, for example: the start goes on all the same
+					Logger.WriteLine("Publish: "+ex.GetType().Name+": "+ex.Message,"Updater");
+					message="Publishing the release failed: "+ex.Message;
 				}
 				FormOpenDental.ExitCode=303;//as for the database
 				if(isSilent) {
@@ -606,23 +649,39 @@ namespace OpenPmsDental {
 		///<summary>UPDATE-SVC (design section 6.2): the updater's trust step, started elevated from the program folder (UAC asks; the administrator
 		///compares the fingerprint and answers Yes or No). Returns true when it ran to its end with the key trusted.</summary>
 		public static bool RunUpdaterTrustStep() {
-			string pathUpdater=ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.UpdaterExeFileName);
+			return RunUpdaterTrustStep(ODFileUtils.CombinePaths(Application.StartupPath,ProgramNames.UpdaterExeFileName),new ShellElevatedRunner());
+		}
+
+		///<summary>With what starts the updater, for the tests. Windows can refuse to start it (a policy, for example): that is said, and the caller goes on as after a No. It can come in the middle of the
+		///start.</summary>
+		public static bool RunUpdaterTrustStep(string pathUpdater,IElevatedRunner elevatedRunner) {
 			if(!File.Exists(pathUpdater)) {
 				return false;
 			}
 			bool isTrusted=false;
+			string problem="";
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g("Prefs","Waiting for an administrator to confirm the release key...");
 			progressWin.ActionMain=() => {
-				using Process process=new ShellElevatedRunner().Start(pathUpdater,new List<string> { "trust" });
-				if(process==null) {
-					return;//UAC declined.
+				try {
+					using Process process=elevatedRunner.Start(pathUpdater,new List<string> { "trust" });
+					if(process==null) {
+						return;//UAC declined.
+					}
+					process.WaitForExit();
+					isTrusted=process.ExitCode==0;
 				}
-				process.WaitForExit();
-				isTrusted=process.ExitCode==0;
+				catch(Exception ex) when(ex is System.ComponentModel.Win32Exception || ex is InvalidOperationException || ex is IOException) {
+					problem=ex.Message;
+				}
 			};
 			progressWin.ShowCancelButton=false;
 			progressWin.ShowDialog();
+			if(problem!="") {
+				Logger.WriteLine("The updater's trust step did not run: "+problem,"Updater");
+				MessageBox.Show(Lan.g("Prefs","Windows did not run the step in which an administrator confirms the release key, so this computer does not trust the key yet.")+"\r\n"+problem+"\r\n\r\n"
+					+Lan.g("Prefs","Ask an administrator of this computer, then use Trust Release Key in Help > Update."));
+			}
 			return isTrusted;
 		}
 
@@ -651,25 +710,37 @@ namespace OpenPmsDental {
 		///published release and, when the startup rules give Pull for this computer (ForkReleases.Decide), runs the startup pull (PullRelease).
 		///Returns true when the copier was started; false when there was nothing to pull or the pull stopped (it said why).</summary>
 		public static bool PullPublishedRelease(bool isSilent) {
+			bool isPulled=PullPublishedRelease(isSilent,out string notRead,out ReleaseDecision _);
+			if(notRead!="" && !isSilent) {
+				MessageBox.Show(Lan.g("Prefs",notRead));
+			}
+			return isPulled;
+		}
+
+		///<summary>The same at the start of a program that may not go on without it. whyNot, when it was not pulled: what nobody has been told yet; "" when a message said it already, or there is no more to
+		///say.</summary>
+		public static bool PullAtStart(out string whyNot) {
+			bool isPulled=PullPublishedRelease(isSilent:false,out string notRead,out ReleaseDecision releaseDecision);
+			whyNot=isPulled ? "" : notRead!="" ? notRead : releaseDecision.Action==ReleaseAction.Pull ? "" : releaseDecision.Message;
+			return isPulled;
+		}
+
+		///<summary>notRead: why the service did not give the published release, not said yet; "" when it did. releaseDecision: null then.</summary>
+		private static bool PullPublishedRelease(bool isSilent,out string notRead,out ReleaseDecision releaseDecision) {
+			notRead="";
+			releaseDecision=null;
 			ReleaseIdentity releaseIdentityRunning=ForkReleases.GetRunningIdentity();
-			ReleaseManifest releaseManifestPublished;
-			string errorPublished;
 			try {
-				releaseManifestPublished=ForkReleases.GetPublishedManifest(out errorPublished);
+				ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
+				releaseDecision=ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),
+					ODBuild.IsDebug(),GetUpdateServerName());
+				return releaseDecision.Action==ReleaseAction.Pull && PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
 			}
-			catch(IOException ex) when(StartWithoutDatabase.IsOn) {//the service does not give it
+			catch(IOException ex) when(StartWithoutDatabase.IsOn) {//the service does not give it, or not the key any more
 				Logger.WriteLine("The published release could not be read: "+ex.Message,"Updater");
-				if(!isSilent) {
-					MessageBox.Show(Lan.g("Prefs",ex.Message));
-				}
+				notRead=ex.Message;
 				return false;
 			}
-			ReleaseDecision releaseDecision=ForkReleases.Decide(releaseManifestPublished,errorPublished,releaseIdentityRunning,GetUpdateServerRole(),
-				ODBuild.IsDebug(),GetUpdateServerName());
-			if(releaseDecision.Action!=ReleaseAction.Pull) {
-				return false;
-			}
-			return PullRelease(releaseManifestPublished,releaseIdentityRunning,isSilent);
 		}
 
 		///<summary>UPDATE-API, section 5 (SignedReleasesOnly): nobody may install this release here. Says so and enters it in the audit trail. The program goes on in its own release, and

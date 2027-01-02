@@ -24,7 +24,7 @@ SKIP_DIRS = {"tests", "UnitTests", "UnitTestsCore", "NoHqTests", "tools", "third
 # Generated readers are counted where they are called.
 SKIP_PATHS = re.compile(r"/Crud/|/Api/Generated/")
 # What the setup package installs on a workstation; the others are built and not shipped (docs/decisions/owner-questions.md, "The side programs are not shipped").
-NOT_SHIPPED = {"CentralManager", "DatabaseIntegrityCheck", "MySQLManager", "OpenPmsDentalHL7", "OpenPmsDentalServer", "PluginExample", "ODR"}
+NOT_SHIPPED = {"DatabaseIntegrityCheck", "MySQLManager", "OpenPmsDentalHL7", "OpenPmsDentalServer", "PluginExample", "ODR"}
 
 TOKEN = re.compile(r'''//[^\n]*|/\*.*?\*/|"""+.*?"""+|(?P<hole>\$@"|@\$"|\$")|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])[^'\n]{0,8}'|[{};]''', re.S)
 READ = re.compile(r"\b(?:Db|DataCore)\.(GetTable|GetTableLow|GetTableOld|GetList|GetListLong|GetListString|GetScalar|GetLong|GetInt|GetCount)\s*(?:<[^;(]*>)?\("
@@ -55,7 +55,7 @@ MODULE_METHODS = {"Appointments.GetPeriodApptsTable", "Appointments.RefreshPerio
 USER_SQL = re.compile(r"FormQuery|UserQuer|FormRdl|Rdl(?:Engine|Design|Viewer)|ReportSimpleGrid|LetterMerges|ReportingForRdl|QueryMonitor|ReportServerAudit")
 REPORT = re.compile(r"/Reports/|Forms Reports|ReportingComplex|DashboardQueries|OpenPmsDentalGraph|ForkStandardReports|/Cqm/|EhrMeasures|HouseCallsQueries|DisplayReports")
 INTERFACE = re.compile(r"/HL7|HL7old|/Bridges/|/WebBridges/|/Eclaims/|/X12/|OpenPmsDentalHL7|/VendorDirect/|TrojanQueries|/FHIR|EhrCCD|TsiMsg|ItransNCpl")
-CONNECTION = re.compile(r"^(DataConnectionBase|OpenPmsDentalDbSettings|OpenPmsDentalUpdater|ServiceManager|MySQLManager|DatabaseIntegrityCheck|ODR|CentralManager)/"
+CONNECTION = re.compile(r"^(DataConnectionBase|OpenPmsDentalDbSettings|OpenPmsDentalUpdater|ServiceManager|MySQLManager|DatabaseIntegrityCheck|ODR)/"
                         r"|MiscData|ReplicationDelay|ForkRelease|FormReplicationSetup|Computers\b|DataConnectionOld|/Remoting/|/Db/|DatabaseTime|FormBackup|LatencyMeasure")
 LOOKS_READ = re.compile(r"(Get|Refresh|List|Select|Is|Has|Count|Load|Find|Search|Are|Does)[A-Z]?")
 LOG_CLASSES = {"SecurityLogs", "Signalods", "SecurityLogHashes", "EntryLogs", "Computers", "ComputerPrefs", "ActiveInstances", "Prefs", "UserOdPrefs", "DeletedObjects"}
@@ -204,7 +204,7 @@ def load():
                 x.reads = [next(g for g in m.groups()[::-1] if g) + ("|" + m.group(2) if m.group(2) else "") + ("|user" if m.group(4) == "Reports" else "")
                            for m in READ.finditer(x.text)]
                 x.writes = bool(WRITE.search(x.text))
-                x.is_ui = x.project in ("OpenPmsDental", "WpfControlsOD", "CentralManager", "OpenPmsDentalGraph", "ImagingCapture", "RdlViewer", "RdlDesign")
+                x.is_ui = x.project in ("OpenPmsDental", "WpfControlsOD", "OpenPmsDentalGraph", "ImagingCapture", "RdlViewer", "RdlDesign")
                 methods.append(x)
     return methods
 

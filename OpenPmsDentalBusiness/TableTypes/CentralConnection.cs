@@ -5,7 +5,8 @@ using DataConnectionBase;
 
 namespace OpenPmsDentalBusiness{
 
-	///<summary>Used by the Central Manager.  Stores the information needed to establish a connection to a remote database.</summary>
+	///<summary>The information that a connection to a database needs: what the settings file and Choose Database hold. Open Dental's Central Manager kept rows of it; the program has no Central
+	///Manager any more (docs/specs/central-manager-removal.md) and neither reads nor writes the table.</summary>
 	[Serializable()]
 	[CrudTable(IsSynchable=true)]
 	public class CentralConnection:TableBase {
@@ -60,10 +61,6 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns a copy.</summary>
 		public CentralConnection Copy() {
 			return (CentralConnection)this.MemberwiseClone();
-		}
-
-		public bool IsConnectionValid() {
-			return this!=null && ConnectionStatus=="OK";
 		}
 
 		///<summary>Converts a CentralConnection to a CentralConnectionBase.</summary>

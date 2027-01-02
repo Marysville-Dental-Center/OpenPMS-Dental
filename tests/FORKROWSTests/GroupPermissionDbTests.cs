@@ -63,11 +63,9 @@ namespace FORKROWSTests {
 			GroupPermissions.Delete(grantFork);
 			Assert.AreEqual(0,CountRows(FORK,userGroupNum,EnumPermType.MaintenanceSetup));
 			Assert.AreEqual(countOdBefore,ForkRowsDb.Count(OD,"1=1"),"No grouppermission row went with it.");
-			//InsertNoCache and DeleteNoCache (the Central Manager's sync) by every column.
+			//InsertNoCache (inventory tracking).
 			GroupPermissions.InsertNoCache(NewGrant(userGroupNum,EnumPermType.CommContacts,fKey:2));
 			Assert.AreEqual(1,CountRows(FORK,userGroupNum,EnumPermType.CommContacts));
-			GroupPermissions.DeleteNoCache(NewGrant(userGroupNum,EnumPermType.CommContacts,fKey:2));
-			Assert.AreEqual(0,CountRows(FORK,userGroupNum,EnumPermType.CommContacts));
 			GroupPermissions.Delete(grantOd);
 			Assert.AreEqual(0,CountRows(OD,userGroupNum,EnumPermType.AppointmentEdit));
 		}
@@ -179,12 +177,6 @@ namespace FORKROWSTests {
 			UserGroups.Delete(new UserGroup { UserGroupNum=userGroupNum });
 			Assert.AreEqual(0,ForkRowsDb.Count(OD,"UserGroupNum="+userGroupNum));
 			Assert.AreEqual(0,ForkRowsDb.Count(FORK,"UserGroupNum="+userGroupNum));
-			long userGroupNum2=ForkRowsDb.NewUserGroup("Rows delete group no cache");
-			GroupPermissions.Insert(NewGrant(userGroupNum2,EnumPermType.AppointmentEdit));
-			GroupPermissions.Insert(NewGrant(userGroupNum2,EnumPermType.MaintenanceRecord));
-			UserGroups.DeleteNoCache(new UserGroup { UserGroupNum=userGroupNum2 });
-			Assert.AreEqual(0,ForkRowsDb.Count(OD,"UserGroupNum="+userGroupNum2));
-			Assert.AreEqual(0,ForkRowsDb.Count(FORK,"UserGroupNum="+userGroupNum2));
 		}
 
 		///<summary>Turning inventory tracking on the first time grants Inventory Adjust, in forkgrouppermission, to the groups with Supplier Edit

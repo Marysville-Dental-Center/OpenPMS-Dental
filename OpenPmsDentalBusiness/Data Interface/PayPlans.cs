@@ -665,45 +665,6 @@ namespace OpenPmsDentalBusiness{
 			return ReplaceTags.Finish(sb.ToString());
 		}
 
-		///<summary>Returns true if the patient passed in has any outstanding non-ins payment plans with them as the guarantor.</summary>
-		public static bool HasOutstandingPayPlansNoIns(long guarNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),guarNum);
-			}
-			string command="SELECT SUM(paysplit.SplitAmt) FROM paysplit "
-				+"INNER JOIN payplan ON paysplit.PayPlanNum=payplan.PayPlanNum "
-				+"WHERE payplan.PlanNum=0 "
-				+"AND payplan.Guarantor="+POut.Long(guarNum);
-			double amtPaid=PIn.Double(Db.GetScalar(command));
-			command="SELECT SUM(payplancharge.Principal+payplancharge.Interest) FROM payplancharge "
-				+"INNER JOIN payplan ON payplancharge.PayPlanNum=payplan.PayPlanNum "
-				+"WHERE payplancharge.ChargeType="+POut.Int((int)PayPlanChargeType.Debit)+" AND payplan.PlanNum=0 "
-				+"AND payplan.Guarantor="+POut.Long(guarNum);
-			double totalCost=PIn.Double(Db.GetScalar(command));
-			if(totalCost-amtPaid < .01) {
-				return false;
-			}
-			return true;
-		}
-
-		/// <summary>Gets info directly from database. Used when adding a payment.</summary>
-		public static bool PlanIsPaidOff(long payPlanNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),payPlanNum);
-			}
-			string command="SELECT SUM(paysplit.SplitAmt) FROM paysplit "
-				+"WHERE PayPlanNum = "+POut.Long(payPlanNum);// +"' "
-				//+" GROUP BY paysplit.PayPlanNum";
-			double amtPaid=PIn.Double(Db.GetScalar(command));
-			command="SELECT SUM(Principal+Interest) FROM payplancharge "
-				+"WHERE ChargeType="+POut.Int((int)PayPlanChargeType.Debit)+" AND PayPlanNum="+POut.Long(payPlanNum);
-			double totalCost=PIn.Double(Db.GetScalar(command));
-			if(totalCost-amtPaid < .01) {
-				return true;
-			}
-			return false;
-		}
-
 		public static List<long> GetDynamicPayPlanNumsWithTP(List<long> listPayPlanNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listPayPlanNums);
@@ -879,12 +840,12 @@ namespace OpenPmsDentalBusiness{
 					continue;//don't include production when calculating the total loan cost, but do include adjustments
 				}
 				countDebits++;
-				if(listPayPlanCharges[i].ChargeType==PayPlanChargeType.Debit && listPayPlanCharges[i].Principal >= 0) {//Not an adjustment
+				if(listPayPlanCharges[i].ChargeType==PayPlanChargeType.Debit && !PayPlanEdit.IsAdjustment(listPayPlanCharges[i])) {//Not an adjustment
 					totalPrincipal+=listPayPlanCharges[i].Principal;
 					totalInterest+=listPayPlanCharges[i].Interest;
 				}
 			}
-			double totalNegAdjAmt=listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal<0).Sum(x => x.Principal);
+			double totalNegAdjAmt=listPayPlanCharges.FindAll(x => PayPlanEdit.IsAdjustment(x)).Sum(x => x.Principal);
 			double totPrincIntAdj=totalPrincipal+totalInterest+totalNegAdjAmt;
 			Sheet sheetPP=SheetUtil.CreateSheet(SheetDefs.GetForPayPlan(payPlan.SheetDefNum),payPlan.PatNum);//24.4: the plan's chosen sheet (A-PAY)
 			sheetPP.Parameters.Add(new SheetParameter(true,"payplan") { ParamValue=payPlan });

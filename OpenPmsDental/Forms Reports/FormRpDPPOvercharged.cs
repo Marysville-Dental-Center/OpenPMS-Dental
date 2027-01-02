@@ -325,13 +325,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butFix_Click(object sender,EventArgs e) {
-			if(!MsgBox.Show(MsgBoxButtons.YesNo,"Selected Overcharged Productions will have offsetting debits created. Continue?")) {
+			List<GridRow> listSelectedGridRows=gridMain.SelectedGridRows;
+			if(listSelectedGridRows.Count==0) {
+				MsgBox.Show(this,"Please select the overcharged items first. Ctrl+A selects all.");
 				return;
 			}
-			List<GridRow> listSelectedGridRows=gridMain.SelectedGridRows;
-			//If no rows are selected, select them all
-			if(listSelectedGridRows.Count==0) {
-				listSelectedGridRows=gridMain.ListGridRows;
+			if(!MsgBox.Show(MsgBoxButtons.YesNo,"Selected Overcharged Productions will have offsetting debits created. Continue?")) {
+				return;
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the API works each amount out again at the save
 				List<(long,PayPlanLinkType,long)> listItems=listSelectedGridRows.Select(x => (DataRow)x.Tag)

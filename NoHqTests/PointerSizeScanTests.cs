@@ -1,5 +1,5 @@
 // S3a-12 (net10 plan, decision 19): shipped code is pointer-size-safe before the program moves to 64-bit in stage 3b. A source scan of the C#
-// projects of the solution filter (shipped, plus RdlDesign, DocumentationBuilder and CentralManager), except the tests, the tools, the third-party
+// projects of the solution filter (shipped, plus RdlDesign and DocumentationBuilder), except the tests, the tools, the third-party
 // sources, UnitTests, UnitTestsCore and xCrudGenerator; the first rule also scans the test projects. Comments are not code; string contents count
 // only where a rule reads a path or an entry point. Four rules:
 // 1. No IntPtr.Size==4 gate (nor !=4, 4==, Assert.AreEqual(4,IntPtr.Size)): code and tests choose by bitness instead.
@@ -55,7 +55,7 @@ namespace NoHqTests {
 			List<string> listFolders=GetScannedProjectFolders(pathRoot,false);
 			List<string> listNames=listFolders.Select(x => Path.GetFileName(x)).ToList();
 			foreach(string name in new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CodeBase","ImagingDeviceManager","ImagingCapture",
-				"DataConnectionBase","RdlDesign","CentralManager" })
+				"DataConnectionBase","RdlDesign" })
 			{
 				Assert.IsTrue(listNames.Contains(name),"The scan must include "+name+".");
 			}
@@ -773,7 +773,7 @@ namespace NoHqTests {
 			return arrayResult;
 		}
 
-		///<summary>The folders of the C# projects in the solution filter: the shipped ones, RdlDesign, DocumentationBuilder and CentralManager among
+		///<summary>The folders of the C# projects in the solution filter: the shipped ones, RdlDesign and DocumentationBuilder among
 		///them (not tests\, tools\, third-party\, the legacy UnitTests and UnitTestsCore, xCrudGenerator, or this project); or, with isTests, the
 		///test projects (tests\ and this project).</summary>
 		private static List<string> GetScannedProjectFolders(string pathRoot,bool isTests) {

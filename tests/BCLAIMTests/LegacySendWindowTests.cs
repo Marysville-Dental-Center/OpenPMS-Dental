@@ -105,7 +105,7 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void EditClaim_Canada_CancelAtTheWarnings_LeavesSendWorking() {
 			string send=GetMethod(EDIT_CLAIM,"private bool SendClaimCanadian(","\n\t\t}\n");
-			AssertOrder(send,"DialogResult.Cancel","_isCanadianClaimSending=true;","try {","Canadian.SendClaim(","finally {","_isCanadianClaimSending=false;");
+			AssertOrder(send,"if(!IsCanadianWarningAccepted(claimSendQueueItem)) {","_isCanadianClaimSending=true;","try {","Canadian.SendClaim(","finally {","_isCanadianClaimSending=false;");
 		}
 
 		///<summary>Bug 5, the window's part: the primary went, its secondary's send failed, and the window's Save put the primary back to Waiting to Send.</summary>
@@ -117,13 +117,14 @@ namespace BCLAIMTests {
 			AssertOrder(was,"Claims.GetClaim(_claim.ClaimNum)","claimNow.ClaimStatus!=_claim.ClaimStatus","CanadaTransRefNum");
 		}
 
-		///<summary>The API does not know Canada's rules for claims yet: said before the claim is saved, and before Resend asks what kind it is.</summary>
+		///<summary>What keeps a claim from Canada's networks (ClaimsLegacySetting.GetCanadaSendRefusal) is said before the claim is saved, and before Resend asks what kind it is.</summary>
 		[TestMethod]
 		public void EditClaim_Canada_IsRefused_BeforeAnythingIsSavedOrSent() {
 			AssertOrder(GetMethod(EDIT_CLAIM,"private void SendClaim() {","\n\t\t}\n"),"if(IsCanadaRefused(_clearinghouse)) {","return;","ClaimIsValid()","UpdateClaim();","if(IsCanadaRefused(clearinghouseClin)) {",
 				"return;","ClaimL.ConfirmUnconfirmed(","SendClaimCanadian(");
 			AssertOrder(GetMethod(EDIT_CLAIM,"private void butResend_Click(","\n\t\t}\n"),"if(IsCanadaRefused(_clearinghouse)) {","return;","new FormClaimResend()","SendClaim();");
-			AssertOrder(GetMethod(EDIT_CLAIM,"private void butReverse_Click(","\n\t\t}\n"),"if(IsReverseRefusedServed()) {","return;","CanadianOutput.SendClaimReversal(","Claims.Update(_claim);");
+			AssertOrder(GetMethod(EDIT_CLAIM,"private void butReverse_Click(","\n\t\t}\n"),"if(!CanadaL.IsRequestAvailable(this)) {","return;","if(CanadianRequester.IsUsed()) {",
+				"ReverseCanadianRouted(clearinghouseClin,insPlan,insSub);","return;","CanadianOutput.SendClaimReversal(","Claims.Update(_claim);");
 		}
 
 		///<summary>While the API sends, a connection to ClaimConnect that is still set up is not asked: its answer was written into the database past the API.</summary>
@@ -162,7 +163,7 @@ namespace BCLAIMTests {
 		[TestMethod]
 		public void TheCanadianForm_WritesNothing_WhileTheClaimsAreTheApis() {
 			string overwrite=GetMethod(@"OpenPmsDental\Forms\FormCCDPrint.cs","private void butOverride_Click(","\n\t\t}\n");
-			AssertOrder(overwrite,"ApiClaims.IsClaimsAreaServed()","return;","catch(OpenPmsDentalBusiness.Api.ApiException ex)","return;","Canadian.EOBImportHelper(");
+			AssertOrder(overwrite,"if(CanadianRequester.IsUsed()) {","PostEobRouted();","return;","Canadian.EOBImportHelper(");
 		}
 
 		///<summary>LS-4: what may wait long for the OpenPMS API or a receiver runs beside a progress window, in both windows that send; and what the API did not take reaches the screen.</summary>
@@ -202,16 +203,24 @@ namespace BCLAIMTests {
 			StringAssert.Contains(GetMethod(CLAIM_L,"internal static List<ClaimSendQueueItem> SendClaimSendQueueItems(","\n\t\t}\n"),"claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting)");
 			const string EDIT_CLAIM_MOVE=@"OpenPmsDental\Forms\FormClaimEdit.ClaimsMove.cs";
 			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private bool ResendClaimRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
-			StringAssert.Contains(GetMethod(EDIT_CLAIM_MOVE,"private static bool IsReverseRefusedServed(","\n\t\t}\n"),"ApiClaims.IsClaimsAreaServed()","Canada comes later.");
 			StringAssert.Contains(GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.ClaimsMove.cs","private bool ValidateClaimsRouted(","\n\t\t}\n"),"if(!ApiClaims.IsSendingTheApis()) {");
 			StringAssert.Contains(GetMethod(@"OpenPmsDental\Forms\FormClearinghouses.cs","private void FormClearinghouses_Load(","\n\t\t}\n"),"ApiClaims.IsSendingTheApisKept()");
 			StringAssert.Contains(GetMethod(@"OpenPmsDentalBusiness\Data Interface\PredetPreAuths.cs","public static PredetCheck Send(long claimNum) {","\n\t\t}\n"),"OpenPmsApiClearinghouse.IsSendingTheApis()");
 			string next=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static void SendClaimsChosenByQuestion(","\n\t\t}\n");
 			AssertOrder(next,"FilterQueueItemsByXConnect(","EdsValidationL.FilterQueueItemsForSend(","SendClaimSendQueueItems(");
-			AssertOrder(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs","private void BeginComputerHeartbeatThread() {","\n\t\t}\n"),"Computers.UpdateHeartBeat(",
-				"LegacySendRecovery.RunInBackground");
+			StringAssert.Contains(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDentalThreads.cs","private void BeginLegacySendRecovery() {","\n\t\t}\n"),"LegacySendRecovery.RunInBackground","At sign-in.");
+			AssertOrder(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDentalEvents.cs","private void StartWorkstation() {","\n\t\t}\n"),"if(Security.IsUserLoggedIn) {","LegacySendRecovery.RunInBackground",
+				"ComputerPrefs.RetrySaves");
 			AssertOrder(GetMethod(@"OpenPmsDental\Main Modules\FormOpenDental.cs","private bool PrefsStartup(bool isSilentUpdate,","\n\t\t}\n"),"PrefL.CheckForkVersionGuard(",
 				"ClaimsLegacySetting.GetCanadaRefusal(","return false;");
+		}
+
+		///<summary>The form of the second carrier's answer, which came inside the first one's, still has the first claim: its amounts could be written there.</summary>
+		[TestMethod]
+		public void Canada_AnAnswerInsideAnother_IsNotWrittenOnTheFirstClaim() {
+			string init=GetMethod(@"OpenPmsDental\Forms\FormCCDPrint.cs","private void Init(){","\n\t\t}\n");
+			AssertOrder(GetMethod(@"OpenPmsDental\Forms\FormCCDPrint.cs","private void butOverride_Click(","\n\t\t}\n"),"if(_isInsideAnother) {","return;","Security.IsAuthorized(");
+			StringAssert.Contains(init,"ccdFieldEmbeddedTransaction.valuestr,_copiesToPrint,_isAutoPrint,_doPrintPatientCopy,_ccdPrintData,isInsideAnother:true);");
 		}
 	}
 }

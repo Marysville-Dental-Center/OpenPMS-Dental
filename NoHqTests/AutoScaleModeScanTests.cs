@@ -35,7 +35,7 @@ namespace NoHqTests {
 			@"CodeBase\Controls\PrintPanel.Designer.cs",@"SparksToothChart\ToothChart2D.Designer.cs",@"SparksToothChart\ToothChartWrapper.Designer.cs" };
 		///<summary>Plain forms that stand for each plain exe and the graph's forms.</summary>
 		public static readonly string[] ArrayPlainForms=new string[] {
-			@"CentralManager\FormCentralManager.Designer.cs",@"CentralManager\FormCentralConnections.Designer.cs",@"ServiceManager\FormMain.Designer.cs",
+			@"ServiceManager\FormMain.Designer.cs",
 			@"MySQLManager\FormMySQLManager.Designer.cs",@"OpenPmsDentalHL7\FormDebug.Designer.cs",@"UpdateFileCopier\FormMain.Designer.cs",
 			@"DatabaseIntegrityCheck\FormDatabaseCheck.Designer.cs",@"DocumentationBuilder\Form1.Designer.cs",@"xCrudGenerator\Form1.Designer.cs",
 			@"OpenPmsDentalGraph\Dashboard\FormDashboardEditTab.Designer.cs",@"OpenPmsDentalDbSettings\FormDbSettings.cs",@"OpenPmsDentalDbSettings\FormSecretPrompt.cs" };

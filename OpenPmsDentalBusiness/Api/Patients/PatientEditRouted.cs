@@ -49,6 +49,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public PatientEditStored? Stored;
 		///<summary>Set by the save: what became of the text that confirms that the patient's texts are off. Null when the API does not say.</summary>
 		public PatientEditOptOutText? OptOutText;
+		///<summary>PARITY-WEB: set by the save: whom "Same for family" left with an address of their own. Empty when there is nobody, or when the server doesn't say it.</summary>
+		public List<long> ListPatNumsNotChanged=new List<long>();
+		///<summary>What to say of them, with their names; "" for nobody.</summary>
+		public string TextNotChanged="";
 	}
 
 	public static class PatientEditRouted {
@@ -84,6 +88,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 					request.Patient.EmployerNum=SetupListsApi.GetLong((jsonObject["Patient"] as JsonObject)?[nameof(Patient.EmployerNum)]);
 					List<long> listChanged=(jsonObject["MembersChanged"] as JsonArray??new JsonArray()).Select(x => SetupListsApi.GetLong(x)).ToList();
 					request.OptOutText=ReadOptOutText(jsonObject);
+					request.ListPatNumsNotChanged=ReadMembersNotChanged(jsonObject);
+					request.TextNotChanged=GetTextNotChanged(request.ListPatNumsNotChanged);
 					apiSession.KeptSaves.Forget(request.Patient);
 					return listChanged;
 				}
@@ -114,6 +120,34 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				ApiLog.Write("savePatientEdit: OptOutText could not be read.");
 				return new PatientEditOptOutText();
 			}
+		}
+
+		///<summary>Never throws: the patient is saved. The members by their PatNum, also where each is an object that has it.</summary>
+		private static List<long> ReadMembersNotChanged(JsonObject jsonObjectAnswer) {
+			try {
+				return (jsonObjectAnswer["MembersNotChanged"] as JsonArray??new JsonArray()).Select(x => SetupListsApi.GetLong(x is JsonObject jsonObject ? jsonObject["PatNum"] : x)).Where(x => x>0).Distinct().ToList();
+			}
+			catch(Exception ex) when(ex is FormatException || ex is InvalidOperationException) {
+				ApiLog.Write("savePatientEdit: MembersNotChanged could not be read.");
+				return new List<long>();
+			}
+		}
+
+		///<summary>What is said after the save; "" when nobody kept an address. The names are read now; when they can't be, it says so without a number.</summary>
+		private static string GetTextNotChanged(IReadOnlyList<long> listPatNums) {
+			if(listPatNums.Count==0) {
+				return "";
+			}
+			try {
+				List<string> listNames=Patients.GetLimForPats(listPatNums.ToList()).Select(x => x.GetNameLF()).Where(x => x!="").OrderBy(x => x).ToList();
+				if(listNames.Count>0) {
+					return Lans.g("FormPatientEdit","These family members kept their own address:")+"\r\n\r\n"+string.Join("\r\n",listNames);
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the patient is saved
+				ApiLog.Write("savePatientEdit: the names of MembersNotChanged were not read: "+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
+			}
+			return Lans.g("FormPatientEdit","Some family members kept their own address.");
 		}
 
 		///<summary>The parts that changed. jsonObjectStored is what getPatientEdit answered: a part someone else changed meanwhile is refused when this window

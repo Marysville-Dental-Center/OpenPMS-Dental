@@ -45,6 +45,8 @@ chart lights the lingual rows as its DirectX 9 chart did.
   the furcation marks of the row's three sites (grade 1 an open "V", 2 the outline, 3 the outline and the filled triangle; 0.38 mm lines; red
   from the red limit), the probing bars (0.6 mm, red from the red limit), the bleeding droplets and the suppuration droplets (flipped in Y on
   the mandible); then the gingival margin, CAL and MGJ lines (0.4 mm).
+  Since 2027-01-01 (PERIO-MGJ) a site whose MGJ was not measured breaks the MGJ line, as it does the other two: DirectX added the margin to the
+  missing value (-1), which drew a line on the palate.
 - **Then** the black centre line, 0.5 mm, drawn as DirectX draws it with the world matrix the last row left set, so it lands on baseY between
   the arches; the numbers 1-32 (never highlighted; no primary letters); and the legend at (-60, baseY-63) mm: bleeding, suppuration and
   probing with its two colours; gingival margin (or Recession), clinical attachment level and mucogingival junction with their 2-pixel line

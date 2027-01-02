@@ -5,6 +5,7 @@
 #nullable enable
 using System;
 using System.Globalization;
+using System.Linq;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>A frequency as the program stores it on a limitation benefit (Benefit.SetFrequencyOption): the quantity qualifier, the time period
@@ -48,6 +49,13 @@ namespace OpenPmsDentalBusiness {
 				reason="HSD02 '"+textQuantity+"' is not a whole number from 1 to 255.";
 				return null;
 			}
+			foreach(int position in new[] { 3,4,7,8 }) {//how often within the period, and on which days or at what time: the program stores none of it
+				string text=GetElement(segHsd,position,terminator);
+				if(text!="") {
+					reason="HSD0"+position+" '"+text+"' says how the services are spread, which the program can't store.";
+					return null;
+				}
+			}
 			int periods=1;
 			if(textPeriods!="" && !TryParseCount(textPeriods,out periods)) {
 				reason="HSD06 '"+textPeriods+"' is not a whole number from 1 to 255.";
@@ -85,6 +93,12 @@ namespace OpenPmsDentalBusiness {
 					reason="HSD05 time period '"+period+"' is not years, a benefit year or months.";
 					return null;
 			}
+		}
+
+		///<summary>The segment as the payer sent it, without its terminator, for staff to read.</summary>
+		public static string GetText(X12Segment segHsd) {
+			string terminator=new X12Separators().Segment;
+			return string.Join("*",segHsd.Elements.Select(x => x.Replace(terminator,"").Trim())).TrimEnd('*');
 		}
 
 		///<summary>The element, trimmed, without a segment terminator left on the last element.</summary>

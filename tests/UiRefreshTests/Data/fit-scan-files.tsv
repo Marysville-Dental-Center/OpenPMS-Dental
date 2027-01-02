@@ -19,7 +19,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 16	OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	7	17	2	0
 17	OpenPmsDental/Main Modules/ControlChart.designer.cs	17	2	7	5
 18	OpenPmsDental/Forms/FormOrthoCase.designer.cs	2	21	1	0
-19	CentralManager/FormCentralManager.Designer.cs	2	19	2	0
 20	OpenPmsDental/Forms/FormPayPlan.designer.cs	4	16	1	1
 21	OpenPmsDental/Forms/FormReportSetup.designer.cs	19	0	1	15
 22	OpenPmsDental/Forms/FormAllocationsSetup.Designer.cs	19	0	0	4
@@ -28,7 +27,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 25	OpenPmsDental/Forms/FormPayment.designer.cs	0	8	11	2
 26	OpenPmsDental/User Controls/Preferences/UserControlApptGeneral.Designer.cs	19	0	0	10
 27	OpenPmsDental/User Controls/Preferences/UserControlFamilyGeneral.Designer.cs	19	0	0	6
-28	CentralManager/FormCentralPatientSearch.Designer.cs	2	15	1	0
 29	OpenPmsDental/Forms Reports/FormRpOutstandingIns.designer.cs	5	12	1	1
 30	OpenPmsDental/Forms/FormClearinghouseEdit.designer.cs	3	15	0	2
 31	OpenPmsDental/Forms/FormRxEdit.designer.cs	12	6	0	0
@@ -100,7 +98,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 97	OpenPmsDentalGraph/Concrete/GraphQuantityOverTimeFilter.Designer.cs	7	0	2	0
 98	OpenPmsDentalGraph/Dashboard/FormPrintImage.Designer.cs	6	3	0	0
 99	OpenPmsDentalGraph/Dashboard/FormPrintSettings.Designer.cs	6	3	0	0
-100	CentralManager/FormCentralSecurity.Designer.cs	6	1	1	1
 101	OpenPmsDental/Forms Reports/FormRpInsAging.designer.cs	8	0	0	0
 102	OpenPmsDental/Forms Reports/FormRpPresentedTreatmentProduction.Designer.cs	8	0	0	0
 103	OpenPmsDental/Forms Reports/FormRpTreatPlanPresentationStatistics.Designer.cs	8	0	0	0
@@ -193,7 +190,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 190	OpenPmsDental/Forms/FormTimeAdjustEdit.designer.cs	5	0	0	0
 192	OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	4	1	0	0
 193	OpenPmsDentalGraph/Concrete/BrokenApptGraphOptionsCtrl.Designer.cs	1	4	0	3
-194	CentralManager/FormCentralConnectionGroupEdit.Designer.cs	2	0	2	0
 195	OpenPmsDental/Forms Reports/FormRpActivePatients.Designer.cs	4	0	0	0
 196	OpenPmsDental/Forms Reports/FormRpPPOwriteoffs.designer.cs	4	0	0	2
 197	OpenPmsDental/Forms Reports/FormRpWriteoffSheet.designer.cs	4	0	0	2
@@ -235,8 +231,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 233	OpenPmsDental/User Controls/Preferences/UserControlImagingGeneral.Designer.cs	4	0	0	1
 234	OpenPmsDental/User Controls/Preferences/UserControlServerConnections.Designer.cs	4	0	0	1
 235	OpenPmsDentalGraph/Base/GraphIncome.Designer.cs	1	1	2	1
-236	CentralManager/FormCentralConnectionEdit.designer.cs	3	0	0	0
-237	CentralManager/FormCentralPasswordChange.designer.cs	3	0	0	0
 238	DatabaseIntegrityCheck/FormDatabaseCheck.Designer.cs	3	0	0	0
 239	OpenPmsDental/Forms Reports/FormRpAdjSheet.designer.cs	3	0	0	1
 240	OpenPmsDental/Forms Reports/FormRpInsOverpaid.designer.cs	3	0	0	1
@@ -294,10 +288,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 293	OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizClinic.Designer.cs	2	0	1	2
 294	OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPrinter.Designer.cs	3	0	0	2
 295	OpenPmsDentalGraph/Concrete/ProductionGraphOptionsCtrl.Designer.cs	3	0	0	0
-296	CentralManager/FormCentralConnections.Designer.cs	1	0	1	0
-297	CentralManager/FormCentralPasswordCheck.designer.cs	2	0	0	0
-298	CentralManager/FormCentralPatientTransfer.Designer.cs	0	0	2	0
-299	CentralManager/FormCentralReportSetup.Designer.cs	1	0	1	1
 300	MySQLManager/FormMySQLUserEdit.Designer.cs	2	0	0	0
 301	OpenPmsDental/Bridges/FormTrophyNamePick.Designer.cs	1	0	1	0
 302	OpenPmsDental/Forms Reports/FormRpAppointments.designer.cs	2	0	0	0
@@ -428,11 +418,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 430	OpenPmsDentalGraph/Concrete/IncomeGraphOptionsCtrl.Designer.cs	2	0	0	2
 431	OpenPmsDentalHL7/FormDebug.Designer.cs	0	2	0	2
 432	xCrudGenerator/Form1.Designer.cs	1	1	0	0
-433	CentralManager/FormCentralConnectionGroups.Designer.cs	0	0	1	0
-434	CentralManager/FormCentralGroupPermEdit.Designer.cs	1	0	0	0
-435	CentralManager/FormCentralProdInc.Designer.cs	1	0	0	1
-436	CentralManager/FormCentralUserPasswordEdit.Designer.cs	1	0	0	0
-437	CentralManager/FormCentralUserSettings.Designer.cs	1	0	0	0
 438	CodeBase/Progress/ODProgressBar.designer.cs	1	0	0	0
 439	OpenPmsDental/Bridges/FormPatienteBill.designer.cs	1	0	0	0
 440	OpenPmsDental/Forms Reports/FormQuery.designer.cs	1	0	0	0
@@ -618,7 +603,6 @@ rank	designer_file	new_overflows	new_selfsizing	bounds_differences	needs_the_own
 620	OpenPmsDental/Forms/FormRxSetup.designer.cs	0	0	1	0
 621	OpenPmsDental/Forms/FormScheduleEdit.designer.cs	1	0	0	1
 622	OpenPmsDental/Forms/FormSchoolCourses.designer.cs	0	0	1	0
-623	OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	0	0	1	0
 624	OpenPmsDental/Forms/FormSetupWizard.designer.cs	0	0	1	0
 625	OpenPmsDental/Forms/FormSheetDef.designer.cs	1	0	0	0
 626	OpenPmsDental/Forms/FormSheetExport.designer.cs	0	0	1	0

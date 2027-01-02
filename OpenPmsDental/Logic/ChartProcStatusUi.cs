@@ -18,7 +18,7 @@ namespace OpenPmsDental {
 		}
 
 		public bool AskYesNo(string text) {
-			return MsgBox.Show(MsgBoxButtons.YesNo,text);
+			return OpenPmsDentalBusiness.Api.Procs.ProcedurePrompts.IsDefaultNo(text) ? MsgBox.ShowDefaultNo(MsgBoxButtons.YesNo,text) : MsgBox.Show(MsgBoxButtons.YesNo,text);
 		}
 
 		public void Changing(Procedure procedureNew,Procedure procedureOld) {

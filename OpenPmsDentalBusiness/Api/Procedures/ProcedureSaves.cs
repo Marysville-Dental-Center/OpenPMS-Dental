@@ -737,7 +737,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>Approves radiology orders. A failure throws; the callers without a user action log it (MarkCpoeInBackground).</summary>
 		public static void SetCpoe(List<long> listProcNums) {
 			foreach(long[] arrayProcNums in listProcNums.Distinct().Chunk(10000)) {//the most one request takes
-				ProcedureCalls.Save<JsonObject>(new object(),ApiOperations.SetProceduresCpoe,new JsonObject { ["ProcNums"]=ToArray(arrayProcNums) });
+				JsonObject body=new JsonObject { ["ProcNums"]=ToArray(arrayProcNums) };
+				Rows.ShownRecords.AddETags<OpenPmsDentalBusiness.Procedure>(body,ApiOperations.SetProceduresCpoe,"procedure",arrayProcNums);
+				ProcedureCalls.Save<JsonObject>(new object(),ApiOperations.SetProceduresCpoe,body);
 			}
 		}
 

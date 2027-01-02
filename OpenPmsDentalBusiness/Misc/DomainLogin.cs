@@ -215,7 +215,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The userod.DomainUser value program start signs in without asking for a password, or "" for the log-on window: always the Windows user who
 		///runs the program (windowsUserName), and only when their domain (defaultNamingContext) is the domain at the domain login path (distinguishedName).
-		///domainUserFromCmd is the command line's DomainUser, which the Central Manager passes with the user signed in there: it signs in only when it names
+		///domainUserFromCmd is the command line's DomainUser, which a program that starts this one may give: it signs in only when it names
 		///that same Windows user, under the guid of the domain login path (domainGuid); another one gets the log-on window. Without it, the stored guid
 		///(domainGuidPref) must be that of the path.</summary>
 		public static string GetStartupDomainUser(string domainUserFromCmd,string windowsUserName,string distinguishedName,string defaultNamingContext,

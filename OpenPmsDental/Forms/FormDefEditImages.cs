@@ -41,9 +41,6 @@ namespace OpenPmsDental{
 			if(_def.ItemValue.Contains("F")) {
 				checkPatientForms.Checked=true;
 			}
-			if(_def.ItemValue.Contains("L")) {
-				checkPatientPortal.Checked=true;
-			}
 			if(_def.ItemValue.Contains("P")) {
 				checkPatientPictures.Checked=true;
 			}
@@ -258,9 +255,6 @@ namespace OpenPmsDental{
 			if(checkPatientForms.Checked) {
 				itemVal+="F";
 			}
-			if(checkPatientPortal.Checked) {
-				itemVal+="L";
-			}
 			if(checkPatientPictures.Checked) {
 				itemVal+="P";
 			}
@@ -291,7 +285,7 @@ namespace OpenPmsDental{
 			if(checkClaimResponses.Checked) {
 				itemVal+="N";
 			}
-			_def.ItemValue=itemVal;
+			_def.ItemValue=ImageCategoryLetters.GetToSave(itemVal,_def.ItemValue);
 			_def.IsHidden=checkHidden.Checked;
 			bool isSaved=SetupSaveL.TrySave(() => {
 				if(IsNew){

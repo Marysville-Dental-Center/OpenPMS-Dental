@@ -149,6 +149,14 @@ namespace LibraryUpdateTests {
 			("a\"b'c","<a title=\"","a\u201Db'c"),
 			("a\"b'c","<a href=\"x\" title='","a\"b\u2019c"),
 			("a\"b'c","<a title=\"&<x&>\" name=","a\u201Db\u2019c"),
+			//a "<" that begins no mark, and a ">" between quotation marks, end no mark
+			("a\"b'c <d>","<a title=\"3 < ","a\u201Db'c &<d&>"),
+			("a\"b'c","<a title=\"3 > ","a\u201Db'c"),
+			("a\"b'c","<a title='< 3 > ","a\"b\u2019c"),
+			("a\"b'c","<a href=\"https://www.example.com/?a=<3>&b=","a%22b%27c"),
+			("a\"b'c","<a title=\"x='\" name=\"","a\u201Db'c"),
+			("a\"b'c","<a title=\"3 > 2\">","a\"b'c"),
+			("a\"b'c","<b>\"3 < ","a\"b'c"),
 			("1 Main St\r\nSuite 2\n#3","<a href=\"","1 Main St Suite 2 #3"),
 			("a\"b'c\nd","[[img:","a\u201Db'c d"),
 			("a\"b'c\nd","[[color:","a\u201Db'c d"),
@@ -159,6 +167,20 @@ namespace LibraryUpdateTests {
 		public void ToPlainMarkupValue_IsTheTable() {
 			foreach((string value,string before,string filled) in _arrayValues) {
 				Assert.AreEqual(filled.Replace('_','\u200B'),MarkupEdit.ToPlainMarkupValue(value,before),before+value);
+			}
+		}
+
+		///<summary>A name with a quotation mark ended the attribute after "3 &lt; " or "3 &gt; ", and could add one of its own.</summary>
+		[TestMethod]
+		public void AValueInAnAttribute_StaysInIt() {
+			foreach(string before in new[] { "","3 < ","3 > ","< 3 > " }) {
+				foreach((char quote,string title) in new[] { ('"',"Ann \u201DO'Neil\u201D name=\u201Dx\u201D <b>"),('\'',"Ann \"O\u2019Neil\" name=\"x\" <b>") }) {
+					StringBuilder stringBuilder=new StringBuilder("<a title="+quote+before+"[NameF]"+quote+">One</a>");
+					ReplaceTags.ReplaceOneTag(stringBuilder,"[NameF]","Ann \"O'Neil\" name=\"x\" <b>",EmailType.Html);
+					System.Xml.Linq.XElement element=System.Xml.Linq.XElement.Parse(MarkupEdit.TranslateToXhtml(ReplaceTags.Finish(stringBuilder.ToString()),canAggregate:false)).Descendants("a").Single();
+					Assert.AreEqual("title="+before+title,string.Join("|",element.Attributes().Select(x => x.Name+"="+x.Value)),before);
+					Assert.AreEqual("One",element.Value);
+				}
 			}
 		}
 

@@ -33,8 +33,11 @@ namespace OpenPmsDental {
 
 		#region Methods - Public Printing
 		///<summary>If printing a statement, use the polymorphism that takes a DataSet otherwise this method will make another call to the db.</summary>
-		public static void Print(Sheet sheet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode=false,bool isPrintRemote=false,long printerNumOverride=0) {
-			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob{IsRemotePrintingJob=isPrintRemote,PrinterNumOverride=printerNumOverride};
+		///<param name="isTextCutKnown">SheetTextCutL has asked about the text that does not fit.</param>
+		public static void Print(Sheet sheet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,bool isPrintDocument=true,bool isPreviewMode=false,bool isPrintRemote=false,long printerNumOverride=0,
+			bool isTextCutKnown=false)
+		{
+			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob{IsRemotePrintingJob=isPrintRemote,PrinterNumOverride=printerNumOverride,IsTextCutKnown=isTextCutKnown};
 			sheetPrintingJob.Print(sheet,copies,isRxControlled,stmt,medLab,isPrintDocument,isPreviewMode);
 		}
 
@@ -54,9 +57,9 @@ namespace OpenPmsDental {
 
 		///<Summary>DataSet should be prefilled with AccountModules.GetAccount() before calling this method if printing a statement.  Returns null if document failed to print.</Summary>
 		public static void Print(Sheet sheet,DataSet dataSet,int copies=1,bool isRxControlled=false,Statement stmt=null,MedLab medLab=null,
-			bool isPrintDocument=true,bool isPreviewMode=false,bool isPrintRemote=false,long printerNumOverride=0)
+			bool isPrintDocument=true,bool isPreviewMode=false,bool isPrintRemote=false,long printerNumOverride=0,bool isTextCutKnown=false)
 		{
-			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob{IsRemotePrintingJob=isPrintRemote,PrinterNumOverride=printerNumOverride};
+			SheetPrintingJob sheetPrintingJob=new SheetPrintingJob{IsRemotePrintingJob=isPrintRemote,PrinterNumOverride=printerNumOverride,IsTextCutKnown=isTextCutKnown};
 			sheetPrintingJob.Print(sheet,dataSet,copies,isRxControlled,stmt,medLab);
 		}
 
@@ -200,6 +203,24 @@ namespace OpenPmsDental {
 				SavePdfToFile(pdf,fullFileName);
 			}
 			return pdf;
+		}
+
+		///<summary>One PDF of several sheets that are laid out (SheetUtil.CalculateHeights), once the user was asked about text without room. Null when nothing is to be made. The sheets stay as they are: they may be saved.</summary>
+		public static PdfDocument CreatePdfOfSheets(List<Sheet> listSheets) {
+			List<Sheet> listCopies=listSheets.ConvertAll(x => x.Copy());
+			listCopies.ForEach(x => SheetUtil.TrimEmptyEnd(x));
+			if(!SheetTextCutL.MayGoOnLaidOut(listCopies,isPdf:true)) {
+				return null;
+			}
+			PdfDocument pdfDocument=new PdfDocument();
+			foreach(Sheet sheet in listCopies) {
+				int pageCount=Sheets.CalculatePageCount(sheet,PrintMargin);
+				int yPos=0;
+				for(int i=0;i<pageCount;i++) {
+					yPos=CreatePdfPage(sheet,pdfDocument.AddPage(),null,null,null,yPos,i);
+				}
+			}
+			return pdfDocument;
 		}
 
 		/// <summary>This has a built in try/catch that uses a FriendlyException™.

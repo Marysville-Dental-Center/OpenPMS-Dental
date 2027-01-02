@@ -498,6 +498,7 @@ namespace OpenPmsApi.Tests {
 				["Images"]=ToFacts(Crud.DocumentCrud.SelectMany("SELECT * FROM document"+ofPatient+" ORDER BY DateCreated").Select(x => new ChartModuleImagesItem { DocNum=x.DocNum,DocCategory=x.DocCategory,FileName=x.FileName,
 					Description=x.Description,DateCreated=PracticeClock.ToApi(x.DateCreated),ImgType=x.ImgType.ToString() })),
 				["ProcButtonQuicks"]=ToArray(Crud.ProcButtonQuickCrud.SelectMany("SELECT * FROM procbuttonquick ORDER BY YPos,ItemOrder")),
+				["BeforeAndAfter"]=new JsonArray(),//nothing is shared with these patients
 			};
 		}
 		#endregion The answer
@@ -541,7 +542,7 @@ namespace OpenPmsApi.Tests {
 				jsonObject[member]=null;
 			}
 			foreach(string member in new[] { "ETags","OtherPatients","ProgressNotes","ToothInitials","PlannedAppts","Appointments","OrthoHardwares","Insurance","InvalidPatPlans","Benefits","PatFields",
-				"PatRestrictions","RefAttaches","PopUps","TobaccoUses","Allergies","Problems","Medications","TreatPlans","ProcButtonQuicks" })
+				"PatRestrictions","RefAttaches","PopUps","TobaccoUses","Allergies","Problems","Medications","TreatPlans","ProcButtonQuicks","BeforeAndAfter" })
 			{
 				jsonObject[member]=new JsonArray();
 			}

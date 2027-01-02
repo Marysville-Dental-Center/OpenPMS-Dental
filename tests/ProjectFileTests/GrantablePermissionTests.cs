@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ProjectFileTests {
 	[TestClass]
 	public class GrantablePermissionTests {
-		private static readonly string[] _arrayFolders=new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD","CentralManager" };
+		private static readonly string[] _arrayFolders=new[] { "OpenPmsDentalBusiness","OpenPmsDental","WpfControlsOD" };
 		private static readonly Regex _regexCommentLine=new Regex(@"^\s*//.*$",RegexOptions.Multiline);
 		///<summary>A check itself, the CRM's (Can), or a permission put in a list that is checked later (listPerms; not that of
 		///GroupPermissions, which says what the audit trail shows).</summary>

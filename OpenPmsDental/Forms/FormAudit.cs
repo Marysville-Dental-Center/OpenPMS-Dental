@@ -187,15 +187,14 @@ namespace OpenPmsDental{
 				//user might be null due to old bugs.
 				string userName=listAuditLines[i].UserName??(Lan.g(this,"Unknown")+"("+POut.Long(listAuditLines[i].UserNum)+")");
 				row=AuditTrailGrid.MakeRow(listAuditLines[i],userName);
-				if(AuditTrailGrid.IsUserQuery(listAuditLines[i])) {
-					//Only the first snippet of a very long query is shown. User can double click to view.
-					string logText=listAuditLines[i].LogText;
-					row.Tag=(Action)(()=> {
-						MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(logText);
-						msgBoxCopyPaste.NormalizeContent();
-						msgBoxCopyPaste.Show();
-					});
-				}
+				//PARITY-WEB: every entry opens, with all its values and its whole text. Of a very long query the list has only the beginning.
+				AuditLine auditLine=listAuditLines[i];
+				row.Tag=(Action)(()=> {
+					MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(AuditTrailGrid.GetEntryText("TableAudit",auditLine,userName));
+					msgBoxCopyPaste.Text=Lan.g(this,"Audit Trail Entry");
+					msgBoxCopyPaste.NormalizeContent();
+					msgBoxCopyPaste.Show();
+				});
 				grid.ListGridRows.Add(row);
 			}
 			grid.EndUpdate();

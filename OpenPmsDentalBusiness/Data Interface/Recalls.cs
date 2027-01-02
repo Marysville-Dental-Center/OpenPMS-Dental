@@ -19,6 +19,11 @@ namespace OpenPmsDentalBusiness {
 
 	///<summary></summary>
 	public class Recalls {
+		///<summary>More than one prophy or perio recall, of which a patient should have only one: the dates go wrong otherwise.</summary>
+		public static bool HasSeveralSpecial(List<Recall> listRecalls) {
+			return listRecalls.Count(x => x.RecallTypeNum==RecallTypes.ProphyType || x.RecallTypeNum==RecallTypes.PerioType)>1;
+		}
+
 		#region Test Variables
 		///<summary>Should only be used for testing. Set to true to run all the actions of Web Sched Recall synchronously.</summary>
 		public static bool RunWebSchedSynchronously;
@@ -859,12 +864,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Deletes every recall of a recall type that has no triggers: SP-RECALL, the OpenPMS API's deleteRecallTypeRecalls, which writes the
 		///security log entry. Throws ApiException (409 recall_type_has_triggers). Returns how many were deleted.</summary>
-		public static int DeleteAllOfType(long recallTypeNum) {
+		public static int DeleteAllOfType(long recallTypeNum,RecallType recallTypeShown=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(!IsRuleRouted()) {
 				return 0;
 			}
-			return Api.ApiRecalls.DeleteRecallsOfType(recallTypeNum);
+			return Api.ApiRecalls.DeleteRecallsOfType(recallTypeNum,recallTypeShown);
 		}
 
 		///<summary>Shared table structure for Recalls and Reactivations, be careful when making changes.</summary>

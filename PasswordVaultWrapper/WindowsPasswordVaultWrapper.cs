@@ -5,7 +5,7 @@ namespace PasswordVaultWrapper {
 	///they are generic credentials in the Windows Credential Manager (advapi32.dll), which .NET 10 can call too; before, they were in the
 	///Windows Runtime PasswordVault, which needed the Windows SDK's Windows.winmd. The first use in a process moves the old vault's entries
 	///over once per Windows user (CredentialStore.EnsureMigrated), so nobody has to type a saved password again. The class keeps its name and
-	///its four methods for the callers (CentralConnections, the Central Manager). Callers keep their try-catch: every method but
+	///its four methods for the callers (CentralConnections). Callers keep their try-catch: every method but
 	///TryRetrieveUserName can throw.</summary>
 	public class WindowsPasswordVaultWrapper {
 		///<summary>Clears all Middle Tier credentials saved for this address for the currently signed in Windows user.</summary>

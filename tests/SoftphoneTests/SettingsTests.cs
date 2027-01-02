@@ -138,11 +138,13 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			}
 		}
 
-		///<summary>SRTP is a setting, Optional by default (a phone system that offers plain RTP answers 488 to a softphone that requires SRTP);
-		///Optional offers it over TLS only, Mandatory over any transport.</summary>
+		///<summary>SRTP is a setting, Off by default (owner, 2027-01-01, docs/decisions/owner-questions.md). A file written before the setting
+		///existed keeps Optional, so a workstation over TLS does not lose its encryption; a stored choice stays. Optional reaches the library over
+		///TLS only (PJSIP refuses every call otherwise), Mandatory over any transport.</summary>
 		[TestMethod]
-		public void Srtp_OptionalByDefault_RoundTrip_AndTheEngineOptions() {
-			Assert.AreEqual(SipSrtpMode.Optional,new SoftphoneSettings().SrtpMode);
+		public void Srtp_OffByDefault_RoundTrip_AndTheEngineOptions() {
+			Assert.AreEqual(SipSrtpMode.Off,new SoftphoneSettings().SrtpMode);
+			Assert.AreEqual(SipSrtpMode.Off,SoftphoneSettingsFile.Read(Path.Combine(_folder,"no-such-file.xml")).Settings.SrtpMode,"a new workstation");
 			SoftphoneSettingsReadResult readResult=SoftphoneSettingsFile.Read(WriteRaw("<Softphone><Enabled>true</Enabled><Server>pbx.example.com</Server>"
 				+"<UserName>frontdesk01</UserName></Softphone>"));
 			Assert.AreEqual(SipSrtpMode.Optional,readResult.Settings.SrtpMode,"a file without the setting");
@@ -152,9 +154,14 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 				string path=SoftphoneSettingsFile.GetPath(_folder);
 				SoftphoneSettingsFile.Write(path,settings);
 				Assert.AreEqual(srtpMode,SoftphoneSettingsFile.Read(path).Settings.SrtpMode);
-				SoftphoneEngineOptions options=SoftphoneEngineOptions.FromSettings(settings,Password);
-				Assert.AreEqual(srtpMode,options.SrtpMode);
-				Assert.AreEqual(srtpMode!=SipSrtpMode.Mandatory,options.IsSecureSignaling);
+				foreach(SipTransportKind transport in new[] { SipTransportKind.Tls,SipTransportKind.Tcp,SipTransportKind.Udp }) {
+					settings.Transport=transport;
+					SoftphoneEngineOptions options=SoftphoneEngineOptions.FromSettings(settings,Password);
+					bool isOff=srtpMode==SipSrtpMode.Optional && transport!=SipTransportKind.Tls;
+					Assert.AreEqual(isOff ? SipSrtpMode.Off : srtpMode,options.SrtpMode,srtpMode+" over "+transport);
+					Assert.AreEqual(srtpMode!=SipSrtpMode.Mandatory,options.IsSecureSignaling);
+				}
+				Assert.AreEqual(srtpMode,settings.SrtpMode,"the setting itself stays as chosen");
 			}
 			Assert.IsTrue(SoftphoneSettingsFile.Read(WriteRaw("<Softphone><Enabled>true</Enabled><Server>pbx.example.com</Server>"
 				+"<UserName>frontdesk01</UserName><Srtp>Sometimes</Srtp></Softphone>")).IsRefused);

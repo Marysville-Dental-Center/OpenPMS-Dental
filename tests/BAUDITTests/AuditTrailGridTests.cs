@@ -50,6 +50,19 @@ namespace BAUDITTests {
 			Assert.AreEqual(GridSortingStrategy.DateParse,listGridColumns[1].SortingStrategy);
 		}
 
+		///<summary>PARITY-WEB: what a double click opens. Values that the entry lacks are left out; a query is whole.</summary>
+		[TestMethod]
+		public void GetEntryText_AllValues_AndTheWholeText() {
+			SecurityLog securityLog=MakeLog(EnumPermType.ChartModule,"Synthetic line 1\r\nline 2",LogSources.FHIR);
+			securityLog.DateTPrevious=new DateTime(2026,11,19,8,0,0);
+			Assert.AreEqual("Date: 11/20/2026\r\nTime: 9:05 AM\r\nPatient: 12-Synthetic, Pat\r\nUser: synthuser\r\nPermission: ChartModuleViewed\r\nComputer: WORKSTATION1\r\nLog Source: FHIR\r\n"
+				+"Last Edit: 11/19/2026 8:00:00 AM\r\n\r\nSynthetic line 1\r\nline 2",AuditTrailGrid.GetEntryText("TableAudit",AuditTrails.FromLog(securityLog),"synthuser").Replace('\u202f',' '));
+			string query="SELECT "+new string('1',1000);
+			string text=AuditTrailGrid.GetEntryText("TableAudit",AuditTrails.FromLog(MakeLog(EnumPermType.UserQuery,query)),"synthuser");
+			StringAssert.EndsWith(text,"\r\n\r\n"+query);
+			Assert.IsFalse(text.Contains("Log Source") || text.Contains("Last Edit"),text);
+		}
+
 		[TestMethod]
 		public void MakeRow_EveryEntryInTheDefaultColour() {
 			//Entries the program wrote before SECLOGHASH (with a hash row), after it, by the OpenPMS API, or changed outside the program: the row

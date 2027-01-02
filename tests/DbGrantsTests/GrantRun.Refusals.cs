@@ -106,11 +106,9 @@ namespace DbGrantsTests {
 					() => new ForkMigrationContext(Db).AddColumnIfMissing(TABLE_PROBE,"NoAlter","int NOT NULL"));
 				Report.Refused("ForkMigrationContext.EnsureIndex (ALTER TABLE ADD INDEX)","ALTER",
 					() => new ForkMigrationContext(Db).EnsureIndex(TABLE_PROBE,"NoAlter","`Amount`"));
-				Report.Refused("MiscData.EnableIndexesIfNeeded (ALTER TABLE ENABLE KEYS)","ALTER",
-					() => MiscData.EnableIndexesIfNeeded(new List<string> { TABLE_PROBE }));
 				RunLargeTableAlter("ALTER","NoAlter",isExpectedAllowed:false);
 			});
-			Report.Allowed("MiscData.EnableIndexesIfNeeded with ALTER again",() => MiscData.EnableIndexesIfNeeded(new List<string> { TABLE_PROBE }));
+			Report.Allowed("ForkMigrationContext.EnsureIndex with ALTER again",() => new ForkMigrationContext(Db).EnsureIndex(TABLE_PROBE,"NoAlter","`Amount`"));
 			Report.Section("Office database: CREATE TEMPORARY TABLES");
 			string userQuery="CREATE TEMPORARY TABLE tmpgrant SELECT PatNum FROM patient; SELECT COUNT(*) FROM tmpgrant; "
 				+"DROP TEMPORARY TABLE IF EXISTS tmpgrant;";

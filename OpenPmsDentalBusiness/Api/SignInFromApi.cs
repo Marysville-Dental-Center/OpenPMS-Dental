@@ -84,13 +84,8 @@ namespace OpenPmsDentalBusiness.Api {
 			get { return GetScreen().IsBadgeAlone; }
 		}
 
-		///<summary>The service leaves them out: their Windows account can always be typed.</summary>
-		public bool HasUsersOfCentralManager() {
-			return false;
-		}
-
-		public List<string> GetUserNames(bool isOfCentralManager) {
-			return isOfCentralManager ? new List<string>() : GetScreen().Users.Select(x => x.UserName).ToList();
+		public List<string> GetUserNames() {
+			return GetScreen().Users.Select(x => x.UserName).ToList();
 		}
 
 		public string GetUserName(long userNum) {

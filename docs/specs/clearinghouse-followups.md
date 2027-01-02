@@ -218,23 +218,21 @@ of their own through its existing seam (`ICrmRefreshTrigger`, [crm.md](crm.md) 1
 - **State** for subscribers: Connected, or Not connected with why; a window that relies on events shows nothing new for it (Refresh stays,
   below).
 
-**What it replaces.**
+**What it replaces.** (Until 2027-01-01 the first row was the claim report timer. The API imports the reports of its clearinghouse itself now, so the program subscribes to no report event.)
 
 | Today | With the stream connected | Stream not connected |
 |---|---|---|
-| The claim report timer (`ClaimReportReceiveInterval` on the computer named in `ClaimReportComputerName`) runs Get Reports for the API connection | On that computer, `clearinghouse.report.available` starts one retrieval for the API clearinghouse (one at a time, one more queued after it); one catch-up retrieval on every connect and `reset`; the timer skips the API clearinghouse | The timer runs it as today |
 | Claims to Send reads on opening and Refresh | Also reads again on `clearinghouse.delivery.*` and `clearinghouse.mailing.*` while open | Opening and Refresh |
 | Clearinghouse Payers: opening and Refresh | Also on `clearinghouse.payer.updated` | Opening and Refresh |
 | **Workflow alerts (n)** read every "Check alerts every" interval | Also read at once on `workflow.alert.*` (a payer's site waiting on a person shows at once) | The interval, as today |
 
-The timer stays for every other clearinghouse, and as the API connection's fallback; Get Reports in Insurance Claims and every Refresh
+The claim report timer runs only for legacy Open Dental claims, and no event of the API touches it; Get Reports in Insurance Claims and every Refresh
 button stay (staff use them, and the stream can be down; U8: nothing appears or disappears). No setting: the stream is used whenever the
 API serves it (an area switches with its release). No data kept.
 
 **Tests** (`OpenPmsApiTests`; `FakeApiServer` gains an SSE endpoint): events parsed and dispatched by pattern, coalesced, resumed with
 `Last-Event-ID`, `reset` to every subscriber, the bounds (a long line, bad JSON), the read timeout, reconnect and backoff on a
-`TimeProvider`, closed while idle and reopened on input, the report retrieval started by one event and not overlapping, the catch-up on
-connect, the timer skipping the API clearinghouse only while connected. No visual change, no gallery. **Docs:** [openpms-api-mode.md](openpms-api-mode.md)
+`TimeProvider`, closed while idle and reopened on input. No visual change, no gallery. **Docs:** [openpms-api-mode.md](openpms-api-mode.md)
 3.6 and 3.7.1, [crm.md](crm.md) 11.8 (the seam's other half), the how-to's "Every day"; port note.
 
 ## 8. CH-270: the program's 270 in 5010

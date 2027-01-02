@@ -22,6 +22,11 @@
     <!-- A made-up ERA for the hidden pay tracking test (HiddenValuesDbTests). -->
     <Compile Include="..\BERATests\Era835Builder.cs" Link="Shared\Era835Builder.cs" />
     <Compile Include="..\Shared\TypedNoteCases.cs" Link="Shared\TypedNoteCases.cs" />
+    <!-- The text of a PDF. -->
+    <Compile Include="..\PdfLibraryTests\PdfRead.cs" Link="Shared\PdfRead.cs" />
+    <!-- Built-in sheets as the OpenPMS API 1.0.0 fills them. -->
+    <Compile Include="..\Shared\ServerSheet.cs" Link="Shared\ServerSheet.cs" />
+    <EmbeddedResource Include="..\Shared\server-sheets-1.0.0.json" LogicalName="server-sheets-1.0.0.json" />
     <!-- RD-8: a report's answer by the OpenPMS API, and what a report prints and exports. -->
     <Compile Include="..\Shared\ReportStandIn.cs" Link="Shared\ReportStandIn.cs" />
     <Compile Include="..\Shared\ReportPages.cs" Link="Shared\ReportPages.cs" />

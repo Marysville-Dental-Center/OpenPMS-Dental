@@ -96,7 +96,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public static bool IsPath(string path) {
-			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal);
+			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal) || path.StartsWith("/etrans835attaches/",StringComparison.Ordinal);
 		}
 
 		public FakeAnswer Answer(string method,string path,string body,string ifMatch,string query="",string idempotencyKey="") {
@@ -153,6 +153,8 @@ namespace OpenPmsApi.Tests {
 			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(value,value.GetType(),ApiJson.Options),ETag=eTag };
 		}
 
+		private static readonly JsonSerializerOptions _jsonSerializerOptionsNulls=new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never };
+
 		///<summary>The detail of a problem whose test names none: a refusal shows it on the screen, no log ever holds it.</summary>
 		public const string DetailUnnamed="Synthetic detail that must never reach the log.";
 
@@ -161,7 +163,11 @@ namespace OpenPmsApi.Tests {
 		{
 			Problem problem=new Problem { Type="https://api.example.com/problems/"+code,Title=title,Status=status,Code=code,Instance="req-"+status,
 				Detail=detail??DetailUnnamed,Question=problemQuestion,Errors=listFieldErrors };
-			return new FakeAnswer { Status=status,Body=JsonSerializer.Serialize(problem,ApiJson.Options),ContentType="application/problem+json" };
+			JsonNode jsonNode=JsonSerializer.SerializeToNode(problem,ApiJson.Options)!;
+			if(problemQuestion?.Payment!=null) {//each of its members is always there, null too
+				jsonNode["question"]!["payment"]=JsonSerializer.SerializeToNode(problemQuestion.Payment,_jsonSerializerOptionsNulls);
+			}
+			return new FakeAnswer { Status=status,Body=jsonNode.ToJsonString(ApiJson.Options),ContentType="application/problem+json" };
 		}
 	}
 }

@@ -743,6 +743,7 @@ namespace OpenPmsDentalBusiness{
 			List<PatPlan> listPatPlans=PatPlans.GetListByInsSubNums(listClaimProcsAll.Select(x => x.InsSubNum).ToList());//Only runs query if list contains items.
 			#endregion
 			List <long> listClaimNums=new List<long>(new long[listX12ClaimMatches.Count]);//Done this way to guarantee that each claimnum is initialized to 0.
+			List<(long claimNum,long patNum,DateTime dateService,string claimIdentifier)> listClaimsOfIdentifiers=null;//Read once, when the last step below finds a claim.
 			//For each provided etrans, we look at 1 group such that the key is the claimIdentifier and the value is the list of all claim matches assocaited to the claimIdentifier.
 			//This means that each entry in the list of claim matches should share many fields like, claimIdentifier, patient FName, patient LName and subscriber ID.
 			foreach(long etransNum in dictionaryMatchesPerClaimId.Keys) {//Consider a single etrans at a time.
@@ -989,6 +990,24 @@ namespace OpenPmsDentalBusiness{
 						//Multiple matches (rare).  We might be able to pick the correct claim based on the attached procedures, but we can worry about this situation later if it happens more than we expect.
 						matchClaimNum=0;
 					}
+					if(matchClaimNum!=0) {
+						//Open PMS: the message names another claim. A claim that was split has another total than the one that was sent, so the steps above did not find it, and a second claim of the same day and total was taken for it.
+						long patNumMatch=PIn.Long(listDataRowsMatches[0]["PatNum"].ToString());
+						DateTime dateServiceMatch=PIn.Date(listDataRowsMatches[0]["DateService"].ToString());
+						listClaimsOfIdentifiers??=GetClaimsOfIdentifiers(listX12ClaimMatches.Select(x => x.ClaimIdentifier).ToList());
+						//By its identifier. Another patient's claim can have the same one by chance, as identifiers of another practice do. So can one of another day: a claim that staff match by hand takes the identifier of the ERA, which
+						//may be a number that the payer repeats.
+						List<long> listClaimNumsNamed=listClaimsOfIdentifiers.FindAll(x => x.claimIdentifier==x12ClaimMatch.ClaimIdentifier && x.patNum==patNumMatch && x.dateService.Date==dateServiceMatch.Date).Select(x => x.claimNum).ToList();
+						//By its procedures. Not by CLP02: payers call their own first processing "primary" on a secondary claim too.
+						List<long> listClaimNumsOfProcs=listClaimProcsAll.FindAll(x => x.ProcNum!=0 && x.ClaimNum!=0 && x.PatNum==patNumMatch && listEraProcNums.Contains(x.ProcNum)).Select(x => x.ClaimNum).ToList();
+						if(listClaimNumsOfProcs.Contains(matchClaimNum) && !listClaimNumsNamed.Any(x => listClaimNumsOfProcs.Contains(x))) {
+							listClaimNumsNamed.Clear();//The part that a split moved to a new claim comes back with the identifier of the first one: its procedures say which it is.
+						}
+						if(new[] { listClaimNumsNamed,listClaimNumsOfProcs }.Any(x => x.Count>0 && !x.Contains(matchClaimNum))) {
+							matchClaimNum=0;//A person matches it.
+							dictionaryMatchesPerClaimId[etransNum][claimIdentifier].ForEach(x => x.IsAnotherClaimNamed=true);
+						}
+					}
 					foreach(X12ClaimMatch match in dictionaryMatchesPerClaimId[etransNum][claimIdentifier]) {
 						int index=listX12ClaimMatches.IndexOf(match);
 						listClaimNums[index]=matchClaimNum;
@@ -996,6 +1015,22 @@ namespace OpenPmsDentalBusiness{
 				}//end foreach claim identifier
 			}//end foreach etrans/835
 			return listClaimNums;
+		}
+
+		///<summary>The claims with exactly these identifiers, whatever their day and total. Not for "" and "0", which name none (a printed claim).</summary>
+		private static List<(long claimNum,long patNum,DateTime dateService,string claimIdentifier)> GetClaimsOfIdentifiers(List<string> listClaimIdentifiers) {
+			listClaimIdentifiers=listClaimIdentifiers.Where(x => !string.IsNullOrEmpty(x) && x!="0").Distinct().ToList();
+			if(listClaimIdentifiers.Count==0) {
+				return new List<(long claimNum,long patNum,DateTime dateService,string claimIdentifier)>();
+			}
+			return GetTableOfIdentifiers(listClaimIdentifiers).Select().Select(x => (PIn.Long(x["ClaimNum"].ToString()),PIn.Long(x["PatNum"].ToString()),PIn.Date(x["DateService"].ToString()),PIn.String(x["ClaimIdentifier"].ToString()))).ToList();
+		}
+
+		public static DataTable GetTableOfIdentifiers(List<string> listClaimIdentifiers) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),listClaimIdentifiers);
+			}
+			return Db.GetTable("SELECT ClaimNum,PatNum,DateService,ClaimIdentifier FROM claim WHERE ClaimIdentifier IN ("+string.Join(",",listClaimIdentifiers.Select(x => "'"+POut.String(x)+"'"))+")");
 		}
 
 		///<summary>We always require the claim fee and dates of service to match, then we use additional criteria to wisely choose from the shorter list
@@ -1006,7 +1041,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),listDateTimes,listClaimFees);
 			}
-			string command=$@"SELECT a.ClaimNum,a.ClaimIdentifier,a.ClaimStatus,a.ClaimFee,a.DateService,patient.LName,patient.FName,inssub.SubscriberID
+			string command=$@"SELECT a.ClaimNum,a.ClaimIdentifier,a.ClaimStatus,a.ClaimFee,a.DateService,a.PatNum,patient.LName,patient.FName,inssub.SubscriberID
 				FROM (
 					SELECT claim.ClaimNum,claim.ClaimIdentifier,claim.ClaimStatus,ROUND(ClaimFee, 2) ClaimFee,claim.DateService,claim.PatNum,claim.InsSubNum,claim.PlanNum
 					FROM claim
@@ -1030,7 +1065,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateMin,dateMax,listClaimFees);
 			}
-			string command=$@"SELECT a.ClaimNum,a.ClaimIdentifier,a.ClaimStatus,a.ClaimFee,a.DateService,patient.LName,patient.FName,inssub.SubscriberID
+			string command=$@"SELECT a.ClaimNum,a.ClaimIdentifier,a.ClaimStatus,a.ClaimFee,a.DateService,a.PatNum,patient.LName,patient.FName,inssub.SubscriberID
 				FROM (
 					SELECT claim.ClaimNum,claim.ClaimIdentifier,claim.ClaimStatus,ROUND(ClaimFee, 2) ClaimFee,claim.DateService,claim.PatNum,claim.InsSubNum,claim.PlanNum
 					FROM claim

@@ -1,23 +1,28 @@
-﻿// The requests to Canadian networks that the OpenPMS API has nothing for yet (docs/port-notes/PLAIN-READS.md).
+﻿// Whether a message may go to Canada's claim networks, asked before its window opens (docs/specs/canada-claims-program.md).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
-using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDental {
 	public static class CanadaL {
-		public const string TextNotAvailable="Outstanding transactions and reconciliations of Canadian networks aren't available through the OpenPMS API yet.";
-		public const string TextAttachmentsNotAvailable="Attachments cannot be sent to Canadian networks through the OpenPMS API yet.";
-		public const string TextEligibilityNotAvailable="Eligibility cannot be asked of Canadian carriers through the OpenPMS API yet.";
+		///<summary>Once, when a connection to Canada's claim networks is switched on: staff ask their network first. No claim asks.</summary>
+		public static void TellWhenSwitchedOn(IWin32Window owner,Clearinghouse? clearinghouse,bool wasOn) {
+			if(clearinghouse!=null && !wasOn && Canadian.IsConnection(clearinghouse.CommBridge)) {
+				MessageBox.Show(owner,Lan.g("Canadian",CdaCertification.TextNotCertified));
+			}
+		}
 
-		///<summary>Whether these requests can be made. False, having said so, while the program reads the claims through the API: each request reads and writes the transactions in the database.</summary>
-		public static bool IsRequestAvailable(IWin32Window owner,string text=TextNotAvailable) {
-			if(!ApiRouting.IsReadInThisBuild(ApiArea.Claims)) {
+		///<summary>False, having said why, when nothing may be sent: the OpenPMS API does not know Canada's claims, or the connection is not one that may send. clearinghouse: null for the one that the practice
+		///uses for Canada.</summary>
+		public static bool IsRequestAvailable(IWin32Window owner,Clearinghouse? clearinghouse=null) {
+			string refusal=ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse??Canadian.GetCanadianClearinghouseHq(null));
+			if(refusal=="") {
 				return true;
 			}
-			MsgBox.Show(owner,text);
+			MsgBox.Show(owner,refusal);
 			return false;
 		}
 	}

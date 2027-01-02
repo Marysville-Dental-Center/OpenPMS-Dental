@@ -25,7 +25,7 @@ namespace UiRefreshTests {
 		private static readonly (string Folder,string Name)[] _arrayAssemblies=new[] {
 			("CodeBase","CodeBase"),("OpenPmsDentalBusiness","OpenPmsDentalBusiness"),("OpenPmsDental","OpenPmsDental"),("WpfControlsOD","WpfControlsOD"),
 			("OpenPmsDentalGraph","OpenPmsDentalGraph"),("ODR","ODR"),("ImagingCapture","ImagingCapture"),("ImagingDeviceManager","ImagingDeviceManager"),
-			("SparksToothChart","SparksToothChart"),("CentralManager","CentralManager"),("ServiceManager","ServiceManager"),
+			("SparksToothChart","SparksToothChart"),("ServiceManager","ServiceManager"),
 			("OpenPmsDentalDbSettings","OpenPmsDentalDbSettings"),("OpenPmsDentalUpdater","OpenPmsDentalUpdater"),("OpenPmsDentalHL7","OpenPmsDentalHL7"),
 			("OpenPmsDentalServer","OpenPmsDentalServer") };
 		///<summary>The only type that may call Windows' box: the themed box's fallback (its lambdas' closure types are nested in it).</summary>
@@ -66,7 +66,7 @@ namespace UiRefreshTests {
 				(@"WpfControlsOD\UI\Dialogs\MessageBox.cs","OpenPmsDental","public"),(@"WpfControlsOD\UI\Dialogs\MessageBox.cs","WpfControls","internal"),
 				(@"CodeBase\Controls\MessageBox.cs","CodeBase","internal"),(@"OpenPmsDentalBusiness\MessageBox.cs","OpenPmsDentalBusiness","internal"),
 				(@"OpenPmsDentalGraph\MessageBox.cs","OpenPmsDentalGraph","internal"),(@"ODR\MessageBox.cs","ODR","internal"),
-				(@"CentralManager\MessageBox.cs","CentralManager","internal"),(@"ServiceManager\MessageBox.cs","ServiceManager","internal"),
+				(@"ServiceManager\MessageBox.cs","ServiceManager","internal"),
 				(@"OpenPmsDentalDbSettings\MessageBox.cs","OpenPmsDentalDbSettings","internal"),(@"OpenPmsDentalUpdater\MessageBox.cs","OpenPmsDentalUpdater","internal") };
 			foreach((string path,string ns,string modifier) in arrayClasses) {
 				string text=File.ReadAllText(Path.Combine(root,path));

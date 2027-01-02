@@ -92,7 +92,7 @@ namespace OpenPmsApi.Tests {
 			B.Recall recall=new B.Recall { PatNum=PAT_NUM,RecallTypeNum=TYPE_PROPHY,RecallInterval=new B.Interval(0,0,6,0) };
 			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Recalls.Insert(recall));
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NO_ADDRESS,ex.Code);
-			StringAssert.StartsWith(ex.Message,"The recalls area works through the OpenPMS API, and no OpenPMS API address is set on this computer.");
+			StringAssert.StartsWith(ex.Message,"Open PMS uses the OpenPMS API for the recalls area, and no OpenPMS API address is set on this computer.");
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Recalls.SynchAllPatients());
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.RecallTriggers.SetForType(TYPE_PROPHY,new List<B.RecallTrigger>()));
 			Assert.AreEqual(0,Fake.ListRequests.Count);

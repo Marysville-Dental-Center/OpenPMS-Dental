@@ -39,6 +39,7 @@ namespace OpenPmsDental{
 			this.textGridType = new System.Windows.Forms.TextBox();
 			this.checkBoxGrowthBehavior = new OpenPmsDental.UI.CheckBox();
 			this.labelEnableGrowthBehavior = new System.Windows.Forms.Label();
+			this.checkPaidLeft = new OpenPmsDental.UI.CheckBox();
 			this.SuspendLayout();
 			// 
 			// butSave
@@ -189,9 +190,20 @@ namespace OpenPmsDental{
 			this.labelEnableGrowthBehavior.Text = "Enable Growth Behavior Selection";
 			this.labelEnableGrowthBehavior.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
+			// checkPaidLeft
+			// 
+			this.checkPaidLeft.Location = new System.Drawing.Point(214, 200);
+			this.checkPaidLeft.Name = "checkPaidLeft";
+			this.checkPaidLeft.Size = new System.Drawing.Size(196, 20);
+			this.checkPaidLeft.TabIndex = 130;
+			this.checkPaidLeft.Text = "Columns Paid and Left";
+			this.checkPaidLeft.Visible = false;
+			this.checkPaidLeft.Click += new System.EventHandler(this.checkPaidLeft_Click);
+			// 
 			// FormSheetFieldGrid
 			// 
 			this.ClientSize = new System.Drawing.Size(424, 283);
+			this.Controls.Add(this.checkPaidLeft);
 			this.Controls.Add(this.labelEnableGrowthBehavior);
 			this.Controls.Add(this.checkBoxGrowthBehavior);
 			this.Controls.Add(this.textGridType);
@@ -234,5 +246,6 @@ namespace OpenPmsDental{
 		private System.Windows.Forms.TextBox textGridType;
 		private OpenPmsDental.UI.CheckBox checkBoxGrowthBehavior;
 		private System.Windows.Forms.Label labelEnableGrowthBehavior;
+		private OpenPmsDental.UI.CheckBox checkPaidLeft;
 	}
 }

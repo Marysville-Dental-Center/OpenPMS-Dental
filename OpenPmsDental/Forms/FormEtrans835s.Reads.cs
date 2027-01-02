@@ -11,7 +11,8 @@ namespace OpenPmsDental {
 	public partial class FormEtrans835s {
 		///<summary>Null: read from the database.</summary>
 		private ReadsPagedGrid<EraListQuestion,EraListRows>? _readsPagedGrid;
-		private List<Etrans> _listEtranssShown=new List<Etrans>();
+		///<summary>Of each row: the number of the ERA, or of a claim, below 0.</summary>
+		private List<long> _listKeysShown=new List<long>();
 		///<summary>The window opens with the next question, or with the one that has no answer yet.</summary>
 		private bool _isOpening;
 		private EraListQuestion? _eraListQuestionOpening;
@@ -22,7 +23,7 @@ namespace OpenPmsDental {
 		{
 			decimal? ToLimit(string text) => text=="" || PIn.Decimal(text)<0 ? (decimal?)null : PIn.Decimal(text);
 			return EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateTo,ListStatuses=listX835Statuses,CarrierName=carrierName,TransRefNum=checkTraceNum,AmountFrom=ToLimit(amountMin),
-				AmountTo=ToLimit(amountMax),ControlId=controlId,IsAutomatableOnly=doShowAutomatableCarriersOnly,
+				AmountTo=ToLimit(amountMax),ControlId=controlId,IsAutomatableOnly=doShowAutomatableCarriersOnly,IsEnteredShortOnly=IsShort,
 				ListClinicNums=PrefC.HasClinicsEnabled && showStatusAndClinics && !comboClinics.IsAllSelected ? listSelectedClinicNums : null },isReport:false);
 		}
 
@@ -34,9 +35,8 @@ namespace OpenPmsDental {
 						_eraListQuestionOpening.IsOpening=false;
 						_eraListQuestionOpening=null;
 					}
-					_listEtranssShown=eraListRows.Data.ListEtrans;
-					DrawGrid(eraListRows.Data,PrefC.GetBool(PrefName.EraShowStatusAndClinic));
-				},x => _listEtranssShown[x].EtransNum);
+					Short_Draw(eraListRows);
+				},x => _listKeysShown[x]);
 			if(_isOpening) {
 				eraListQuestion.IsOpening=true;
 				_eraListQuestionOpening=eraListQuestion;

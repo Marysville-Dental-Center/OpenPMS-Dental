@@ -10126,7 +10126,7 @@ INSERT INTO `preference` (`PrefName`,`ValueString`,`PrefNum`,`Comments`) VALUES
 ('ApptProvbarWidth','11',849,NULL),
 ('ODMobileCacheDurationHours','6',850,NULL),
 ('EConnectorSmsNotificationFrequency','5',851,NULL),
-('SupplementalBackupEnabled','1',852,NULL),
+('SupplementalBackupEnabled','0',852,NULL),
 ('SupplementalBackupDateLastComplete','0001-01-01 00:00:00',853,NULL),
 ('SupplementalBackupNetworkPath','',854,NULL),
 ('DynamicPayPlanRunTime','2019-01-01 09:00:00',855,NULL),

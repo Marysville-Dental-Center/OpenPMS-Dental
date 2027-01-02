@@ -29,6 +29,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRxSelect_Load(object sender, System.EventArgs e) {
+			new RxAllergiesL(this,textAllergies,_patient.PatNum).Show();
 			_arrayRxDefs=RxDefs.Refresh();
 			FillGrid();
 			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {
@@ -143,6 +144,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Alert
+			List<string> listAllergiesSaid=new List<string>();
+			List<long> listRxAlertNumsSaid=new List<long>();
 			if(ApiRouting.IsReadInThisBuild(ApiArea.Clinical)) {//READS-CLINICAL
 				List<RxAlertOfPatient> listRxAlertOfPatients=null;
 				if(!ApiListWindow.TryRead(this,() => listRxAlertOfPatients=RxAlertOfPatient.Get(_patient.PatNum,rxDef.RxDefNum))) {
@@ -151,6 +154,8 @@ namespace OpenPmsDental{
 				if(!RxAlertL.DisplayAlerts(listRxAlertOfPatients)) {
 					return;
 				}
+				listRxAlertNumsSaid=RxAlertL.GetShown(listRxAlertOfPatients).ConvertAll(x => x.RxAlertNum);
+				listAllergiesSaid=listRxAlertOfPatients.FindAll(x => x.Kind==RxAlertKind.Allergy).ConvertAll(x => x.Name);
 			}
 			else if(!RxAlertL.DisplayAlerts(_patient.PatNum,rxDef.RxDefNum)){
 				return;
@@ -175,6 +180,8 @@ namespace OpenPmsDental{
 			formRxEdit.IsNew=true;
 			formRxEdit.RxDefNum=rxDef.RxDefNum;
 			formRxEdit.RxCui=rxDef.RxCui;//can be 0
+			formRxEdit.ListAllergiesSaid=listAllergiesSaid;
+			formRxEdit.ListRxAlertNumsSaid=listRxAlertNumsSaid;
 			formRxEdit.ShowDialog();
 			if(formRxEdit.DialogResult!=DialogResult.OK){
 				return;

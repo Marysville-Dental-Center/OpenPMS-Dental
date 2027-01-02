@@ -64,6 +64,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		private List<DbAllergyDef>? _listAllergyDefs;
 		private List<Disease>? _listDiseases;
 		private List<MedicationPat>? _listMedicationPats;
+		///<summary>The problems under "Other" whose note is the staff's. Null: asked when needed.</summary>
+		private HashSet<long>? _hashSetNotesOfStaff;
 
 		private FormImportRecords() {
 		}
@@ -115,6 +117,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				formImportRecords._listMedicationPats=patientFormImportWindow.Medications.ConvertAll(x => new MedicationPat { MedicationPatNum=x.MedicationPatNum,PatNum=patNum,MedicationNum=x.MedicationNum??0,
 					MedDescript=x.MedName,PatNote=x.PatNote,RxCui=x.RxCui??0,DateStart=x.DateStart?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,DateStop=x.DateStop?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
 					DateTStamp=ToChanged(x.DateTStamp,nameof(patientFormImportWindow.Medications)) });
+				if(eFormNum>0) {//only there the window says what the patient took off
+					PatientsOwnWords patientsOwnWords=new PatientsOwnWords(patNum);
+					formImportRecords._hashSetNotesOfStaff=formImportRecords._listDiseases.Where(x => x.ProbStatus==ProblemStatus.Active && OtherEntryConverts.IsOtherProblem(x) && !patientsOwnWords.IsProblem(x.PatNote))
+						.Select(x => x.DiseaseNum).ToHashSet();
+				}
 			}
 			return formImportRecords;
 		}
@@ -237,6 +244,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		public List<Disease> GetDiseases(bool showActiveOnly) {
 			return _listDiseases==null ? Diseases.Refresh(Patient.PatNum,showActiveOnly) : _listDiseases.FindAll(x => !showActiveOnly || x.ProbStatus==ProblemStatus.Active);
+		}
+
+		///<summary>Whether an eForm shows the patient this problem under "Other": not one with a note of the staff (EFormFiller).</summary>
+		public bool IsShownToPatient(Disease disease) {
+			return _hashSetNotesOfStaff==null ? new PatientsOwnWords(Patient.PatNum).IsProblem(disease.PatNote) : !_hashSetNotesOfStaff.Contains(disease.DiseaseNum);
 		}
 
 		public List<MedicationPat> GetMedicationPats(bool includeDiscontinued) {

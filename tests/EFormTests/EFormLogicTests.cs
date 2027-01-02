@@ -131,7 +131,7 @@ namespace EFormTests {
 				string error=EForms.ValidateRequired(eForm,isMedNoneChecked:false).ErrorMsg;
 				return error!="" ? error : EForms.Validate(eForm,maskedSSNOld:null).ErrorMsg;
 			}
-			Assert.AreEqual("Others is a required field",GetError());
+			Assert.AreEqual("These fields are required:\r\n\r\nOthers\r\nOne",GetError());
 			eFormFieldNone.ValueString="X";
 			Assert.AreEqual("",GetError(),"None is the answer to all of them.");
 			eFormFieldNone.ValueString="";
@@ -391,6 +391,25 @@ namespace EFormTests {
 			Assert.AreEqual("Female",EFormFields.GetValParent(eFormFieldParent));
 		}
 
+		///<summary>"&lt;18" counts on the form's day. It went by today: a year later the answers for a minor were hidden in the signed form, and not imported.</summary>
+		[TestMethod]
+		public void ConditionalLogic_TheAgeCountsOnTheFormsDay() {
+			EFormField eFormFieldBirthdate=Field(EnumEFormFieldType.DateField,"Birthdate",new DateTime(2000,6,15).ToShortDateString(),"Birth date");
+			EFormField eFormFieldGuardian=Field(EnumEFormFieldType.TextField,"","Ann Example","Guardian");
+			eFormFieldGuardian.ConditionalParent="Birth date";
+			eFormFieldGuardian.ConditionalValue="<18";
+			List<EFormField> listEFormFields=new List<EFormField> { eFormFieldBirthdate,eFormFieldGuardian };
+			foreach((DateTime dateShown,bool isHidden) in new[] { (new DateTime(2018,6,14),false),(new DateTime(2018,6,15),true),(default(DateTime),true) }) {
+				EFormFields.SetIsHiddenConditFlags(listEFormFields,dateShown);
+				Assert.AreEqual(isHidden,eFormFieldGuardian.IsHiddenCondit,dateShown.ToString());
+			}
+			EForm eForm=Form(eFormFieldBirthdate,eFormFieldGuardian);
+			eForm.DateTimeShown=new DateTime(2018,3,1,9,0,0);
+			eFormFieldGuardian.ValueString="";
+			eFormFieldGuardian.IsRequired=true;
+			Assert.AreNotEqual("",EForms.ValidateRequired(eForm,isMedNoneChecked:false).ErrorMsg,"It was required then.");
+		}
+
 		[TestMethod]
 		public void ConditionalLogic_HiddenParentHidesGrandchildren() {
 			EFormField eFormFieldTop=Field(EnumEFormFieldType.CheckBox,"","","Top");
@@ -449,6 +468,27 @@ namespace EFormTests {
 			eFormFieldPage2.IsRequired=true;
 			EFormValidation eFormValidation=EForms.ValidateRequired(Form(eFormFieldPage1,eFormFieldBreak,eFormFieldPage2),isMedNoneChecked:false);
 			Assert.AreEqual(2,eFormValidation.PageNum);
+			Assert.AreEqual("Birthdate is a required field",eFormValidation.ErrorMsg);
+		}
+
+		///<summary>PARITY-WEB: they came one after another, each with another Save.</summary>
+		[TestMethod]
+		public void Required_AllThatIsMissing_AtOnce_WithItsPage_AndTheFirstPageIsTheOneToGoTo() {
+			EFormField Required(EnumEFormFieldType enumEFormFieldType,string label) {
+				EFormField eFormField=Field(enumEFormFieldType,"","",label);
+				eFormField.IsRequired=true;
+				return eFormField;
+			}
+			EFormField eFormFieldHidden=Required(EnumEFormFieldType.TextField,"Due date");
+			eFormFieldHidden.ConditionalParent="Pregnant";
+			eFormFieldHidden.ConditionalValue="X";
+			EFormValidation eFormValidation=EForms.ValidateRequired(Form(Field(EnumEFormFieldType.CheckBox,"","","Pregnant"),eFormFieldHidden,Field(EnumEFormFieldType.PageBreak,"",""),
+				Required(EnumEFormFieldType.TextField,"Employer"),Field(EnumEFormFieldType.PageBreak,"",""),Required(EnumEFormFieldType.RadioButtons,""),
+				Required(EnumEFormFieldType.DateField,new string('x',150)),Required(EnumEFormFieldType.InsPick,"Insurance")),isMedNoneChecked:false);
+			Assert.AreEqual("These fields are required:\r\n\r\nEmployer (page 2)\r\nA field without a label (page 3)\r\n"+new string('x',100)+"... (page 3)",eFormValidation.ErrorMsg);
+			Assert.AreEqual(2,eFormValidation.PageNum);
+			eFormValidation=EForms.ValidateRequired(Form(Enumerable.Range(1,25).Select(x => Required(EnumEFormFieldType.TextField,"Field "+x)).ToArray()),isMedNoneChecked:false);
+			StringAssert.EndsWith(eFormValidation.ErrorMsg,"Field 20\r\nand 5 more");
 		}
 		#endregion Required fields
 	}

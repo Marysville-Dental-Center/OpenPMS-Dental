@@ -32,7 +32,7 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial(BANDING) { Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
-				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },Cases=GetBandingCases };
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule,EnumPermType.ClaimView },Cases=GetBandingCases };
 			yield return new ReadTrial(CLINIC) { Operations=new[] { ApiOperations.GetClinicWhole },Rights=new[] { EnumPermType.ClinicEdit },
 				Cases=x => x.GetClinicNums().Where(y => y>0).Select(y => new ReadCase("ClinicNum "+y,() => ShowClinic(OpenPmsDentalBusiness.Crud.ClinicCrud.SelectOne(y),
 					DefLinks.GetListByFKey(y,DefLinkType.ClinicSpecialty).Select(z => z.DefNum)),() => {
@@ -46,7 +46,7 @@ namespace ApiTrialTests.Reads {
 						return ShowProvider(provider,listProviderClinics);
 					}) { Rules=new ReadRules { Keys={ [TABLE+"Numbers"]="ClinicNum" },TablesWithoutOrder=new[] { TABLE+"Numbers" } } }) };//each number is found by its clinic
 			yield return new ReadTrial(BOARD) { Operations=new[] { ApiOperations.GetMaintBoard },Cases=x => new[] { new ReadCase("every item",ShowBoardDirect,ShowBoardRouted) } };
-			yield return new ReadTrial(APPOINTMENTS) { Operations=new[] { ApiRowTables.Get<DbAppointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule },Cases=GetAppointmentCases };
+			yield return new ReadTrial(APPOINTMENTS) { Operations=new[] { ApiRowTables.Get<DbAppointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Cases=GetAppointmentCases };
 		}
 
 		private static DataTable Add(DataSet dataSet,string name,params string[] arrayColumns) {

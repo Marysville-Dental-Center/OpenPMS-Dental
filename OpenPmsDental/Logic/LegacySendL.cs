@@ -40,7 +40,7 @@ namespace OpenPmsDental {
 				return true;
 			}
 			try {
-				if(!ApiClaims.IsProgramSendingForApi()) {
+				if(!ApiClaims.HasProgramSends()) {
 					return true;
 				}
 			}

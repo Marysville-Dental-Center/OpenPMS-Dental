@@ -45,6 +45,7 @@ namespace OpenPmsDental.UI{
 		private List<int> _listSelectedOrig=new List<int>();
 		///<summary></summary>
 		private int _mouseDownIndex;
+		private readonly TypedSearch _typedSearch=new TypedSearch();
 		private System.Windows.Forms.VScrollBar vScroll;
 		#endregion Fields - Private
 
@@ -96,20 +97,9 @@ namespace OpenPmsDental.UI{
 				}
 				SetVScrollValue();
 			}
-			char charKey=(char)e.KeyCode;
-			if(e.KeyCode>=Keys.NumPad0 && e.KeyCode<=Keys.NumPad9) {
-				charKey=e.KeyCode.ToString().Replace("NumPad","")[0];
-			}
-			if(char.IsLetterOrDigit(charKey) && !_isMultiSelect) {//alpha or numeric character down
-				if(_listSelectedIndices.Count<1) {
-					SetSearchedIndex(0,charKey,true);
-					Invalidate();
-					return;
-				}
-				bool foundMatch=SetSearchedIndex(_listSelectedIndices[0]+1,charKey);
-				if(!foundMatch) {//if nothing is found, then start the search from the beginning
-					SetSearchedIndex(0,charKey);
-				}
+			char? charKey=_isMultiSelect ? null : TypedSearch.GetChar(e.KeyCode);
+			if(charKey!=null) {
+				SetSearchedIndex(charKey.Value);
 			}
 			Invalidate();
 		}
@@ -525,21 +515,19 @@ namespace OpenPmsDental.UI{
 			return str;
 		}
 
-		///<summary>Used to search through a combo box to find a matching index and set it. Returns true if it found a match, otherwise false.</summary>
-		private bool SetSearchedIndex(int startIdx, char charKey, bool addIdx=false) {
-			for(int i=startIdx;i<ListStrings.Count;i++) {//loop through the items and only add the item if it is found
-				if(ListStrings[i].ToUpper().StartsWith(charKey.ToString())) {//charKey is already uppercased
-					if(addIdx) {
-						_listSelectedIndices.Add(i);
-					}
-					else {
-						_listSelectedIndices[0]=i;
-					}
-					SetVScrollValue();
-					return true;
-				}
+		///<summary>Goes to the item that begins with what has been typed (TypedSearch).</summary>
+		private void SetSearchedIndex(char charKey) {
+			int index=_typedSearch.Find(charKey,_listSelectedIndices.Count==0 ? -1 : _listSelectedIndices[0],ListStrings.Count,i => ListStrings[i]??"");
+			if(index==-1) {
+				return;
 			}
-			return false;
+			if(_listSelectedIndices.Count==0) {
+				_listSelectedIndices.Add(index);
+			}
+			else {
+				_listSelectedIndices[0]=index;
+			}
+			SetVScrollValue();
 		}
 
 		///<summary>Sets the value of the scroll bar to a selected item that is outside of view</summary>

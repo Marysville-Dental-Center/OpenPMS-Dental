@@ -837,6 +837,66 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion While somebody is at work
 
+		#region Payment plans
+		private static AccountPayPlan NewPlan(long payPlanNum,decimal due,DateOnly? overdueSince=null,decimal? paidAhead=null,decimal? toMove=null) {
+			return new AccountPayPlan { PayPlanNum=payPlanNum,Type="Dynamic",Date=new DateOnly(2026,10,1),PatNum=_accountDb.Olga.PatNum,Guarantor=_accountDb.Olga.PatNum,Principal=1200,TotalCost=1200,Paid=300,PrincipalPaid=300,
+				Balance=900,Due=due,AccumulatedDue=300,PlanCategory=0,OverdueSince=overdueSince,PaidAhead=paidAhead,ToMove=toMove };
+		}
+
+		///<summary>PLAN-RECKON: under each plan stands what the server says about it. One that hasn't the feature says nothing, and the list is as it was.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void PaymentPlans_SayHowTheyStand() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				AccountFacts accountFacts=moduleRig.FactsOf(_accountDb.Olga);
+				string getNotes() {
+					moduleRig.Show(_accountDb.Olga);
+					return string.Join("|",moduleRig.Grid("gridPayPlan").ListGridRows.Select(x => x.Note));
+				}
+				accountFacts.PayPlans=new List<AccountPayPlan> { NewPlan(81,100),NewPlan(82,0) };
+				Assert.AreEqual("|",getNotes(),"A server 1.0.0.");
+				accountFacts.PayPlans=new List<AccountPayPlan> { NewPlan(81,100,new DateOnly(2026,11,1),0,0),NewPlan(82,0,null,150,80),NewPlan(83,0,null,0,0) };
+				Assert.AreEqual("Overdue since "+new DateTime(2026,11,1).ToShortDateString()+"|Paid ahead: "+150m.ToString("c")+"\r\n"+80m.ToString("c")+" was entered for others than it belongs to.|",getNotes());
+				Assert.AreEqual("100.00",moduleRig.Grid("gridPayPlan").ListGridRows[0].Cells[10].Text);
+				B.Prefs.UpdateBoolNoCache(B.PrefName.PayPlanHideDueNow,true);
+				B.Prefs.RefreshCache();
+				try {
+					StringAssert.StartsWith(getNotes(),"|Paid ahead");//no amount due is shown: nothing is called overdue
+				}
+				finally {
+					B.Prefs.UpdateBoolNoCache(B.PrefName.PayPlanHideDueNow,false);
+					B.Prefs.RefreshCache();
+				}
+			});
+		}
+
+		///<summary>Opt-in: OPMS_PLAN_LISTS_GALLERY names the folder. Only at 100%: this rig has the module without the main window, which scales it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Gallery_PaymentPlans() {
+			string folder=Environment.GetEnvironmentVariable("OPMS_PLAN_LISTS_GALLERY")??"";
+			if(folder=="") {
+				Assert.Inconclusive("Opt-in: OPMS_PLAN_LISTS_GALLERY names the folder.");
+			}
+			Directory.CreateDirectory(folder);
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				foreach(bool isServed in new[] { false,true }) {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.FactsOf(_accountDb.Olga).PayPlans=isServed
+						? new List<AccountPayPlan> { NewPlan(81,100,new DateOnly(2026,11,1),0,0),NewPlan(82,0,null,150,80),NewPlan(83,0,null,0,0) }
+						: new List<AccountPayPlan> { NewPlan(81,100),NewPlan(82,0),NewPlan(83,0) };
+					moduleRig.Show(_accountDb.Olga);
+					moduleRig.Pump(300);
+					using Bitmap bitmap=moduleRig.Draw();
+					using Bitmap bitmapLists=bitmap.Clone(new Rectangle(0,0,936,443),bitmap.PixelFormat);
+					bitmapLists.Save(Path.Combine(folder,"account-plans-"+(isServed ? "after" : "before")+"-100.png"),System.Drawing.Imaging.ImageFormat.Png);
+				}
+			});
+		}
+		#endregion Payment plans
+
 		#region The module's own faults
 		///<summary>Showing the completed payment plans took the account from the family to its guarantor.</summary>
 		[TestMethod]

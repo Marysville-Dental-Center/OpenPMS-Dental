@@ -79,6 +79,8 @@ namespace CodeBase {
 		///<summary>The file in the same folder that records the thumbprint of the client certificate the tool imported itself, the only one it
 		///ever removes from the computer's certificate store.</summary>
 		public const string ImportedClientCertFileName="imported-client-certificate.txt";
+		///<summary>The sub folder of that folder in which the connection settings tool keeps the connection of a version before 1.0 for the way back, for administrators only (OldConnection).</summary>
+		public const string OldConnectionFolderName="BeforeTheServer";
 		///<summary>The program's folder under %TEMP% (PrefC.GetTempFolderPath). The program empties it when it closes.</summary>
 		public const string TempFolderName="openpms-dental";
 		///<summary>UpdateFileCopier's sub folder of TempFolderName, which the close-time clean-up keeps.</summary>
@@ -102,12 +104,12 @@ namespace CodeBase {
 		///<summary>The Event Log source of the HL7 service's start and stop messages, written before the service has its name.</summary>
 		public const string EventLogSourceHL7Main=HL7ServiceName+".Main";
 		///<summary>Every Windows service of this program has a name that starts with this. ServiceManager refuses other names for a new
-		///service, and the program starts only services whose names start with it (IsProgramServiceName). Installed services are looked up and
+		///service. Installed services are looked up and
 		///listed by this prefix or LegacyServicePrefix (HasServicePrefix).</summary>
 		public const string ServicePrefix="OpenPmsDental";
 		///<summary>The service prefix of Open Dental (and of builds before the rename). It stays this value: installed services are still looked
 		///up and listed by it (HasServicePrefix), so a service installed before the rename, such as an HL7 service named OpenDentHL7, still finds
-		///its own name. A service with this prefix is Open Dental's and is never started automatically (IsLegacyServiceName).</summary>
+		///its own name. A service with this prefix is Open Dental's (IsLegacyServiceName).</summary>
 		public const string LegacyServicePrefix="OpenDent";
 		#endregion Event Log and Windows services
 
@@ -124,8 +126,8 @@ namespace CodeBase {
 			return IsProgramServiceName(serviceName) || IsLegacyServiceName(serviceName);
 		}
 
-		///<summary>True when serviceName is the name of one of this program's own services: it starts with ServicePrefix. These are the only
-		///services the program ever starts by itself (CodeBase.ServicesHelper.GetServicesToStart). Case-sensitive.</summary>
+		///<summary>True when serviceName is the name of one of this program's own services: it starts with ServicePrefix.
+		///Case-sensitive.</summary>
 		public static bool IsProgramServiceName(string serviceName) {
 			if(string.IsNullOrEmpty(serviceName)) {
 				return false;

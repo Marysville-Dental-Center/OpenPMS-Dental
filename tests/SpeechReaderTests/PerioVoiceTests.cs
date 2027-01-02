@@ -592,18 +592,32 @@ namespace SpeechReaderTests {
 			rig.Say("what was that");
 			rig.Click(9,PerioSurf.MB);
 			Assert.AreEqual(PerioTrust.Known,rig.Session.Trust);
-			//A flag that makes the chart go on: at its first cell, and with Triplets
+			//A flag at the chart's first cell stays there, for there is none before it, and is no position either
 			rig.Click(1,PerioSurf.DB);
 			Press(System.Windows.Forms.Keys.Delete);
 			rig.Say("what was that");
 			rig.Grid.ButtonPressedLetter("s");
-			Assert.AreEqual("1 B Probing",rig.Position);
+			Assert.AreEqual("1 DB Probing",rig.Position);
 			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+			//With Triplets a flag makes the chart go on
 			rig.Click(5,PerioSurf.DB);
 			rig.Grid.ThreeAtATime=true;
 			rig.Grid.ButtonPressedLetter("s");
 			Assert.AreEqual("6 DB Probing",rig.Position);
 			Assert.AreEqual(PerioTrust.None,rig.Session.Trust);
+		}
+
+		///<summary>The mark stays at the first place, so what is said next is read from there, and not from the place after it.</summary>
+		[TestMethod]
+		public void AfterAMarkAtTheFirstPlace_AReadingGoesThere() {
+			using PerioVoiceRig rig=Rig();
+			rig.Start();
+			rig.Grid.ButtonPressedLetter("s");
+			rig.BeQuiet(200);
+			Assert.AreEqual("1 DB Probing",rig.Position);
+			rig.Do("3 2 4");
+			AreSame("1F 3s-2-4",rig);
+			Assert.AreEqual("2 DB Probing",rig.Position);
 		}
 
 		///<summary>A side typed with the keys, and the chart goes on to the next by itself: "recession" said then is of the tooth just typed, and the cell is on another.</summary>

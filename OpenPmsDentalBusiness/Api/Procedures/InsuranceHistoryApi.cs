@@ -15,9 +15,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>InsHistDates.GetShown (READS-INS, piece 5), in one call. Throws ApiException.</summary>
 		internal static InsHistShown GetShown(long patNum,long insSubNum,List<InsHistCategory> listInsHistCategories) {
 			string ToText(long key) => key.ToString(CultureInfo.InvariantCulture);
-			ProcedureInsuranceHistoryEdit procedureInsuranceHistoryEdit=SetupLists.SetupListCalls.Send<ProcedureInsuranceHistoryEdit>(new ApiCall(ApiOperations.GetProcedureInsuranceHistoryEdit) {
-				Query=new[] { KeyValuePair.Create("PatNum",ToText(patNum)),KeyValuePair.Create("InsSubNum",ToText(insSubNum)) } }).Value!;
-			InsHistShown insHistShown=new InsHistShown();
+			ApiResponse<ProcedureInsuranceHistoryEdit> apiResponse=SetupLists.SetupListCalls.Send<ProcedureInsuranceHistoryEdit>(new ApiCall(ApiOperations.GetProcedureInsuranceHistoryEdit) {
+				Query=new[] { KeyValuePair.Create("PatNum",ToText(patNum)),KeyValuePair.Create("InsSubNum",ToText(insSubNum)) } });
+			ProcedureInsuranceHistoryEdit procedureInsuranceHistoryEdit=apiResponse.Value!;
+			InsHistShown insHistShown=new InsHistShown { ETag=apiResponse.ETag };
 			foreach(ProcedureInsuranceHistoryRow procedureInsuranceHistoryRow in procedureInsuranceHistoryEdit.Rows) {
 				string key=new InsHistCategory { CodeGroupNum=procedureInsuranceHistoryRow.CodeGroupNum,Quadrant=procedureInsuranceHistoryRow.Quadrant }.Key;
 				insHistShown.DictProceduresByRow[key]=procedureInsuranceHistoryRow.Dates.Take(InsHistDates.DATES_PER_CATEGORY).Select(x => ToProcedure(patNum,x)).ToList();
@@ -99,7 +100,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		private static JsonObject Send(object saved,JsonObject body) {
-			return ProcedureCalls.Save<JsonObject>(saved,ApiOperations.SaveProcedureInsuranceHistory,body).Value!;
+			return ProcedureCalls.Save<JsonObject>(saved,ApiOperations.SaveProcedureInsuranceHistory,body,funcReadETag:() => Rows.ShownRecords.GetETag(ApiOperations.SaveProcedureInsuranceHistory)).Value!;
 		}
 
 		private static List<string> GetWarnings(JsonObject jsonObject) {

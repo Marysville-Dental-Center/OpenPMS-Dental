@@ -61,6 +61,30 @@ namespace OpenPmsDental {
 			textDateFirstPay.Text=dateFirstPay;
 		}
 
+		#region How the plan stands
+		///<summary>Null where the server doesn't work it out, and while the charges here are others than the stored ones: it would speak of what isn't on the screen.</summary>
+		private PayPlanStandingShown? GetStanding() {
+			if(_apiDialog?.Data?.Standing==null || _apiDialog.Data.Stored==null) {
+				return null;
+			}
+			string getKey(PayPlanCharge payPlanCharge) {
+				return payPlanCharge.PayPlanChargeNum+" "+payPlanCharge.ChargeDate.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture)+" "+((decimal)payPlanCharge.Principal).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture)
+					+" "+((decimal)payPlanCharge.Interest).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
+			}
+			IEnumerable<string> getKeys(IEnumerable<PayPlanCharge> payPlanCharges) {
+				return payPlanCharges.Where(x => x.ChargeType==PayPlanChargeType.Debit).Select(getKey).OrderBy(x => x,System.StringComparer.Ordinal);
+			}
+			return getKeys(_listPayPlanCharges).SequenceEqual(getKeys(_apiDialog.Data.Stored.ListCharges)) ? _apiDialog.Data.Standing : null;
+		}
+
+		private void butMoveMoney_Click(object sender,System.EventArgs e) {
+			using System.IDisposable? saves=_apiDialog?.Saves();
+			if(PayPlanL.TryMoveMoney(this,_payPlan.Guarantor,_payPlan.PayPlanNum)) {
+				_apiDialog?.Ask(PayPlanEditQuestion.For(_payPlan),isAnew:true);
+			}
+		}
+		#endregion How the plan stands
+
 		#region Where the window's facts come from
 		private List<PayPlanCharge> GetChargesStored() {
 			return _apiDialog==null ? PayPlanCharges.GetForPayPlan(_payPlan.PayPlanNum) : _apiDialog.Data!.Stored!.ListCharges.Select(x => x.Copy()).ToList();

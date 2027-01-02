@@ -219,6 +219,21 @@ namespace OpenPmsDentalBusiness{
 		}
 		#endregion
 
+		///<summary>PARITY-WEB: the rules that hold now for what the patient has: listObjects are DiseaseDef, Medication, RxNorm and AllergyDef. A rule that holds for several of them with the same words is there once.</summary>
+		public static List<CDSIntervention> GetHoldingNow(IReadOnlyList<object> listObjects,Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			return TriggerMatchEach(listObjects,patient).SelectMany(x => x).GroupBy(x => (x.EhrTrigger.EhrTriggerNum,x.InterventionMessage)).Select(x => x.First()).ToList();
+		}
+
+		///<summary>PARITY-WEB: takes one condition out of the rule's list of this name (ProblemDefNumList and so on). Each list is the conditions with a space before and after each, as the windows add them.</summary>
+		public static void RemoveCondition(EhrTrigger ehrTrigger,string nameOfList,string condition) {
+			Meth.NoCheckMiddleTierRole();
+			System.Reflection.FieldInfo fieldInfo=typeof(EhrTrigger).GetField(nameOfList);
+			List<string> listConditions=((string)fieldInfo.GetValue(ehrTrigger)).Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries).ToList();
+			listConditions.RemoveAll(x => x==condition);//one that was added twice is one condition
+			fieldInfo.SetValue(ehrTrigger,string.Concat(listConditions.Select(x => " "+x+" ")));
+		}
+
 		///<summary>withRecords: false when no rule needs more than what is entered.</summary>
 		private static EhrTriggerPatient GetPatientFacts(Patient patient,long patNum,bool withRecords) {
 			Meth.NoCheckMiddleTierRole();

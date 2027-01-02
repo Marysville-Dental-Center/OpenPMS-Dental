@@ -123,6 +123,10 @@ Only write the setup files into this folder (created if missing) as a release wr
 and x86\TWAINDSM.dll (32-bit) from the approved download (-TwainDsmZip), each after the checks a release makes (SHA-256, version, PE
 machine, signature), and print each path. Exit 1 when a check fails. Nothing is built. Used by tests\ReleaseFlowTests\InstallerTests.cs.
 
+.PARAMETER CheckSoftphone
+Only check the softphone's library in this folder, as a release does with native\softphone\bin\x64\Release before it builds: that it was built
+from the sources that are here. Prints their hash. Exit 1 when it was not. Nothing is built. Used by tests\ReleaseFlowTests\InstallerTests.cs.
+
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\Build-Release.ps1 -BuildLane C:\path\to\odbuild.ps1 -CopyTo D:\releases\v0.0
 #>
@@ -144,13 +148,16 @@ param(
 	[switch]$ListFiles,
 	[string]$WriteSetupTexts='',
 	[string]$WriteSourceArchive='',
-	[string]$WriteSetupFiles=''
+	[string]$WriteSetupFiles='',
+	[string]$CheckSoftphone=''
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference='Stop'
 $RepoRoot=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 #Get-BuildToolPath and Initialize-BuildEnvironment: the MSBuild look-up and the build environment every tool script shares.
 . (Join-Path $PSScriptRoot 'Initialize-BuildEnvironment.ps1')
+#Get-SoftphoneProblem: whether opms_sip.dll is the library of the sources that are here.
+. (Join-Path $PSScriptRoot 'SoftphoneSources.ps1')
 
 #region The lists
 #The database compatibility version. Every AssemblyVersion and OpenPmsDental.exe's file version stay on it (ForkVersions.CompatVersion).
@@ -1486,6 +1493,17 @@ if($WriteSetupTexts){
 	exit 0
 }
 
+if($CheckSoftphone){
+	Write-Host "Sources: $(Get-SoftphoneSourceHash $RepoRoot)"
+	$problem=Get-SoftphoneProblem $RepoRoot $CheckSoftphone
+	if($problem){
+		Write-Host $problem
+		exit 1
+	}
+	Write-Host 'The library was built from them.'
+	exit 0
+}
+
 if($WriteSetupFiles){
 	$failed=$false
 	foreach($bits in @(64,32)){
@@ -1537,6 +1555,15 @@ Write-Host "Release version $releaseVersion (compatibility version $CompatVersio
 #pinned commits.
 Assert-SourceArchivePossible
 #endregion Submodules
+
+#region Softphone library
+#The one file of a release that the solution doesn't build: without this check an old one would ship, and nothing would say so.
+$softphoneProblem=Get-SoftphoneProblem $RepoRoot (Join-Path $RepoRoot $OwnFiles['opms_sip.dll'])
+if($softphoneProblem){
+	Write-Host $softphoneProblem
+	exit 1
+}
+#endregion Softphone library
 
 #region Build
 if(-not $SkipBuild){

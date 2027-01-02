@@ -19,6 +19,10 @@ namespace OpenPmsDentalBusiness {
 		public long ClaimNum { get; set; }
 		public bool IsSupplemental { get; set; }
 		public long InsPayPlanNum { get; set; }
+		///<summary>Staff said that it is the payment that stands on the claim already: the rows have only what is missing of it, and there may be none.</summary>
+		public bool IsSamePayment { get; set; }
+		///<summary>With IsSamePayment: what stood on the claim before and the rows leave out, for the procedures that have a row.</summary>
+		public List<(string code,decimal insPayAmt)> ListTypedBefore { get; }=new List<(string code,decimal insPayAmt)>();
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
 		///<summary>The window's payment, for ApiClaims.SaveMoney.</summary>
 		internal object Saved { get; }=new object();
@@ -264,7 +268,9 @@ namespace OpenPmsDentalBusiness {
 				ClaimNum=claim.ClaimNum,
 				IsSupplemental=eraClaimPreview.IsSupplemental,
 				InsPayPlanNum=eraClaimPreview.InsPayPlanNum??0,
+				IsSamePayment=eraClaimPreview.EnteredAs==Api.ClaimsArea.TypedPayments.SamePayment,
 			};
+			eraClaimPayRouted.ListTypedBefore.AddRange(eraClaimPreview.Rows.Where(x => x.TypedBefore!=null).Select(x => (x.CodeSent??"",x.TypedBefore!.InsPayAmt)));
 			eraClaimPayRouted.SetAnswers(dictAnswers);
 			eraClaimPayRouted.SetLinesWithoutRow(eraClaimPreview.WithoutRow);
 			eraClaimPayRouted.Facts=Api.ClaimsArea.InsurancePaymentReads.IsOn() ? new EraClaimPayFacts(eraClaimPreview) : null;
@@ -415,6 +421,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			errorText="";
 			ReceiveEraClaimRequest receiveEraClaimRequest=new ReceiveEraClaimRequest {
+				TakesSamePayment=Api.ClaimsArea.TypedPayments.GetTakesSamePayment(),
 				ClpSegmentIndex=eraClaimPayRouted.ClpSegmentIndex,
 				ClaimNum=eraClaimPayRouted.ClaimNum,
 				Payment=MakeEraPaymentEntry(eraClaimPayRouted,listClaimProcs,listClaimProcsOld),
@@ -469,6 +476,7 @@ namespace OpenPmsDentalBusiness {
 			errorText="";
 			isClaimProcsChanged=false;
 			SplitEraClaimRequest splitEraClaimRequest=new SplitEraClaimRequest {
+				TakesSamePayment=Api.ClaimsArea.TypedPayments.GetTakesSamePayment(),
 				ClpSegmentIndex=eraClaimPayRouted.ClpSegmentIndex,
 				ClaimNum=eraClaimPayRouted.ClaimNum,
 				Split=listClaimProcsSplit.Select(x => new SplitEraClaimRequestSplitItem { ClaimProcNum=x.ClaimProcNum,
@@ -512,6 +520,10 @@ namespace OpenPmsDentalBusiness {
 		///(PayPlans.GetValidInsPayPlans); its choices are the plans' numbers and 0 for none. Not asked when the total row (NewRow Total) carries a
 		///valid PayPlanNum; an invalid one is refused with 422 (the specification's session, 2026-12-17).</summary>
 		public const string CodeInsurancePaymentPlan="insurance_payment_plan";
+		///<summary>previewEraClaim's question before an ERA's payment is entered on a claim that is received.</summary>
+		public const string CodeEraSupplemental="era_supplemental";
+		///<summary>Its question before that one, when this ERA was entered on the claim already.</summary>
+		public const string CodeEraClaimAlreadyEntered="era_claim_already_entered";
 
 		///<summary>The plans the question offers, by number (0, none, left out), in its order.</summary>
 		public static List<long> GetPayPlanNums(ApiQuestion apiQuestion) {

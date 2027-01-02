@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private static readonly HashSet<string> _hashSetClaims=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.ReceiveClaimPayment.OperationId,ApiOperations.ReceiveEraClaim.OperationId,
 			ApiOperations.SplitClaim.OperationId,ApiOperations.SplitEraClaim.OperationId,ApiOperations.AutoProcessEra.OperationId,ApiOperations.FinalizeEraPayment.OperationId,
 			ApiOperations.CreateClaimPayment.OperationId,ApiOperations.CreateClaimPaymentBatch.OperationId,ApiOperations.UpdateClaimPayment.OperationId,ApiOperations.SaveTransaction.OperationId,
-			ApiOperations.DeleteTransaction.OperationId };
+			ApiOperations.DeleteTransaction.OperationId,ApiOperations.PostCanadianEob.OperationId };
 
 		///<summary>What runs a card, or says how that ended: the windows have words of their own for a server that failed there (CardStates), and only an answer that never came is told here.</summary>
 		private static readonly HashSet<string> _hashSetCards=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.StartCardTransaction.OperationId,ApiOperations.SendCardTransaction.OperationId,

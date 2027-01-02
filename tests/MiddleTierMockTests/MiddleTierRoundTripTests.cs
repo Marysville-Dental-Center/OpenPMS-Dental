@@ -1152,7 +1152,7 @@ namespace MiddleTierMockTests {
 				#region Manual Invokes & Skips
 				#region Userods
 				if(insertMethod.DeclaringType.Name=="Userods") {//Validation occurs. Must be called with unique username and one user group
-					List<Userod> listAllUsers=Userods.GetUsersNoCache();
+					List<Userod> listAllUsers=Userods.GetAll();
 					Userod userOd=new Userod();
 					do {
 						userOd.UserName=rand.Next().ToString();
@@ -1356,9 +1356,6 @@ namespace MiddleTierMockTests {
 			string retVal="";
 			if(sClassName.ToLower()=="lans") {
 				retVal="Language";
-			}
-			else if(sClassName.ToLower()=="children") {
-				retVal="Child";
 			}
 			else if(sClassName.EndsWith("ies")) {
 				retVal=sClassName.Substring(0,sClassName.Length-3)+"y";

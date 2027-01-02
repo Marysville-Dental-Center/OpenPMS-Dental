@@ -156,6 +156,7 @@ namespace OpenPmsDental{
 			this.gridMain.TabIndex = 114;
 			this.gridMain.Title = "Claim Status and Information";
 			this.gridMain.TranslationName = "FormEtrans277Edit";
+			this.gridMain.SizeChanged += new System.EventHandler(this.gridMain_SizeChanged);
 			// 
 			// butRawMessage
 			// 
@@ -190,7 +191,6 @@ namespace OpenPmsDental{
 			this.Text = "Claim Status Response From ";
 			this.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			this.Load += new System.EventHandler(this.FormEtrans277Edit_Load);
-			this.Resize += new System.EventHandler(this.FormEtrans277Edit_Resize);
 			this.ResumeLayout(false);
 			this.PerformLayout();
 

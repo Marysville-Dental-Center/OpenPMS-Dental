@@ -123,5 +123,6 @@ OpenPmsDental.FormCardTransactions	7	tool	MA-ROUTE-LEDGER (Card Transactions, ne
 OpenPmsDental.FormCardTransactionSettle	7	tool	MA-ROUTE-LEDGER (Settle Card Transaction, new)
 OpenPmsDental.FormCardWait	7	tool	READS-PAYMENTS P8 (waiting for a card at a terminal, new)
 OpenPmsDental.FormChargeRun	7	tool	MA-ROUTE-LEDGER (Charges Not Finished, new)
+OpenPmsDental.FormDeletedEras	7	tool	ERA-AGAIN (Deleted ERAs, new)
 OpenPmsDental.FormScheduleCopy	7	tool	schedule copy (Schedule Copy, new)
 OpenPmsDental.FormWindowsAccounts	7	tool	SIGNIN-1 (Windows Accounts, new)

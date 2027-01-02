@@ -70,6 +70,7 @@ tools\AdoptionValidation\bin\Debug\AdoptionValidation.exe rehearse --size medium
 | `startup-check` | Shows, for Open Dental 24.3.63, 25.3.48, 25.3.54 (a 25.3 program version), 25.4, 26.1.70 and 26.2.0 clients, what each would do at startup on the database; 26.2.0, whose schema an adopted database has, also with the classic update view. Read-only. Exit code 0 when every release client refuses the database, 6 when one would use it. |
 | `restore --dump FILE --database NEW` | Checks a backup file and restores it as a new database (see Safety). Exit code 0, or 2 when refused. Not used by the runbook. |
 | `roundtrip` | Only the data-layer round trip, on an adopted `synth*` database. |
+| `examples --source 26.2\|25.3.48 [--variant usual\|rare] --out DIR` | Made-up practices to compare another conversion with, as plain SQL files before and after the program's own steps, with a row for each rule of each step ([MOVE-PRACTICE](../../docs/port-notes/MOVE-PRACTICE.md)). Needs `mariadb-dump` and `mariadb`. Scratch databases are named `<prefix>262u_before` and so on (prefix `synth_examples_`) and dropped at the end unless `--keep`. Exit code 6 when a row did not come out as it should. |
 
 [Invoke-RunbookDryRun.ps1](Invoke-RunbookDryRun.ps1) `-Original DB -Copy NEW -Folder DIR [-AsOf yyyy-MM-dd] [-Tools DIR] [-Port 3306] [-User root]`
 runs the tool commands of runbook steps 0.2 (`float-check` and `migration-preview`, recorded), 1.1 (`connections`), 3.2 (`copy`), 3.3 (two

@@ -58,6 +58,9 @@ namespace OpenPmsDental {
 			SetCoverage(0,out _patPlan1,out _insSub1,out _insPlan1,out _relatIns1,out _carrier1);
 			SetCoverage(1,out _patPlan2,out _insSub2,out _insPlan2,out _relatIns2,out _carrier2);
 			FillRows();
+			SetRowsWithoutStored();
+			SetRowsUnderOther();
+			SetRowsUnwanted();
 			FillGrid();
 			//All the fields have been loaded on the sheet at this point.  Set the required insurance boolean if this is a patient form.
 			if(EFormCur!=null || SheetCur.SheetType==SheetTypeEnum.PatientForm) {

@@ -150,6 +150,15 @@ namespace OpenPmsApi.Tests {
 		public void Stop() {
 			CountStopped++;
 		}
+
+		public void Pause() {
+		}
+
+		public void Resume() {
+		}
+
+		public TimeSpan Position { get; set; }
+		public TimeSpan Length => TimeSpan.Zero;
 	}
 
 	///<summary>The event stream, driven by the test.</summary>

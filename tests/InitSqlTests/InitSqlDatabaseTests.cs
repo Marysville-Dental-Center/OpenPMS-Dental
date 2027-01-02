@@ -182,6 +182,7 @@ namespace InitSqlTests {
 				Assert.AreEqual("",Pref(prefName),prefName);
 			}
 			Assert.AreEqual(@"C:\OpenPmsImages\",Pref("DocPath"),"DocPath of a new database (UI-BRAND-2).");
+			Assert.AreEqual("0",Pref("SupplementalBackupEnabled"),"An upload of Open Dental's; the program doesn't turn it off at its start any more.");
 			DataTable table=DataCore.GetTable("SELECT Abbr,LName,FName,MI,SSN,StateLicense,DEANum,NationalProvID,MedicaidID FROM provider ORDER BY ProvNum");
 			Assert.IsTrue(table.Rows.Count>0,"A provider to start from.");
 			foreach(DataRow row in table.Rows) {

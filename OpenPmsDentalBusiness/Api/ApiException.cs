@@ -226,6 +226,8 @@ namespace OpenPmsDentalBusiness.Api {
 	///the value sent back in Answers under the code. Immutable.</summary>
 	public sealed class ApiQuestion {
 		public const int ChoicesMax=10;
+		///<summary>RX-ALLERGIES: the drug of a prescription is one that the patient is allergic to. Its text names the drug and the allergies.</summary>
+		public const string CodeRxAllergy="rx_allergy";
 		///<summary>The most claims a question may name (question.claimNums).</summary>
 		public const int ClaimNumsMax=500;
 		public string Code { get; }
@@ -244,6 +246,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public object? Saved { get; internal set; }
 		///<summary>NAMES: the records that Text names by number, for ClaimsAreaRouted.GetQuestionText. Their names are answer data: shown only, never logged.</summary>
 		public IReadOnlyList<RecordReference> References { get; internal set; }=Array.Empty<RecordReference>();
+		///<summary>era_supplemental: the API knows what is on the claim already (question.payment), and its text says it.</summary>
+		public bool HasPayment { get; internal set; }
 
 		public ApiQuestion(string code,string text,IReadOnlyList<(string label,string value)> choices,IReadOnlyList<long>? claimNums=null) {
 			Code=code;

@@ -25,7 +25,7 @@ namespace UiRefreshTests.Toolbars {
 		///<summary>Every Windows Forms exe's Main (as NoHqTests' DefaultFontTests lists them, which also checks that the list is complete).</summary>
 		public static readonly string[] ArrayMains=new[] {
 			@"OpenPmsDental\Main Modules\ProgramEntry.cs",@"OpenPmsDentalDbSettings\Program.cs",@"ServiceManager\Program.cs",
-			@"OpenPmsDentalHL7\Program.cs",@"UpdateFileCopier\Program.cs",@"OpenPmsDentalHelper32\Program.cs",@"CentralManager\Program.cs",
+			@"OpenPmsDentalHL7\Program.cs",@"UpdateFileCopier\Program.cs",@"OpenPmsDentalHelper32\Program.cs",
 			@"DatabaseIntegrityCheck\Program.cs",@"DocumentationBuilder\Program.cs",@"MySQLManager\Program.cs",@"xCrudGenerator\Program.cs",
 			@"RdlDesign\RdlDesigner.cs",
 		};

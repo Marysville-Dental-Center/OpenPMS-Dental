@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
@@ -199,7 +200,7 @@ namespace OpenPmsDental {
 				}
 			}
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",false,
-				"","","","","",0,false,false,DateTime.MinValue,0,"","","","","","","");
+				"","","","","",0,false,false,DateTime.MinValue,0,"","","","","","");
 			ptTableSearchParams.RowsMax=2;//only whether it is one patient
 			DataTable tablePt=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
 			if(tablePt.Rows.Count==0) {
@@ -220,14 +221,19 @@ namespace OpenPmsDental {
 			return TryDeleteEra(x835,x835Status.In(X835Status.FinalizedAllDetached,X835Status.Unprocessed));
 		}
 
-		///<summary>canDelete: none of its claims is received, as far as anybody can tell.</summary>
-		public static bool TryDeleteEra(X835 x835,bool canDelete) {
+		///<summary>canDelete: none of its claims is received, as far as anybody can tell. listOpenClaims: those that are still open, each as staff know it; asks once more then (ERA-AGAIN).</summary>
+		public static bool TryDeleteEra(X835 x835,bool canDelete,List<string> listOpenClaims=null) {
 			if(!canDelete) {
 				MsgBox.Show("X835","You cannot delete an ERA with received claims attached.  Manually change status of attached claims before trying again.");
 				return false;
 			}
 			if(!MsgBox.Show("X835",MsgBoxButtons.YesNo,"You are about to delete this ERA.\r\nContinue?")) {
 				return false;
+			}
+			if(!listOpenClaims.IsNullOrEmpty()) {
+				if(MessageBox.Show(DeletedEras.GetQuestionOpenClaims(listOpenClaims),"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+					return false;
+				}
 			}
 			try {
 				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-6: through deleteEra, which checks the same again.
@@ -254,8 +260,13 @@ namespace OpenPmsDental {
 			try {
 				//CLAIMS-MOVE-6 follow-up (G18 of docs/specs/claims-move-program.md): with the claims area served, previewEraClaim asks the program's
 				//questions and answers the window's rows without writing; the window saves through receiveEraClaim and splits through splitEraClaim.
+				bool isThisEraSaid=false;//then the rows that name an ERA can name this one: what stands on the claim was said, and nothing of another ERA
 				isClaimsAreaServed=ClaimsPaymentRouted.PreviewEraClaimIfServed(x835.EtransSource.EtransNum,hx835_ClaimPaid.ClpSegmentIndex,claim,
-					listClaimProcsForClaim,ClaimsApiQuestionL.Ask,out eraClaimPayRouted,out errorTextPreview);
+					listClaimProcsForClaim,x => {
+						OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion=isThisEraSaid ? x : AddSums(x,hx835_ClaimPaid,claim);
+						isThisEraSaid|=x.Code==ClaimsPaymentRouted.CodeEraClaimAlreadyEntered;
+						return ClaimsApiQuestionL.Ask(apiQuestion);
+					},out eraClaimPayRouted,out errorTextPreview);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//The API owns the claims area and does not answer: nothing is written.
 				MessageBox.Show(ex.Message);
@@ -268,11 +279,17 @@ namespace OpenPmsDental {
 			if(!ConfirmEraClaimNotEnteredYet(x835,hx835_ClaimPaid,listClaimProcsForClaim)) {//M2-ERA (26.1)
 				return;
 			}
+			List<Etrans835Attach> listEtrans835Attaches=Etrans835Attaches.GetForEtransNumOrClaimNums(false,x835.EtransSource.EtransNum,claim.ClaimNum);
+			bool hasThisEra=EraClaimProcLinks.GetEnteredFromEraClaim(hx835_ClaimPaid,listClaimProcsForClaim,listEtrans835Attaches).Count>0;
 			bool isSupplementalPay=(claim.ClaimStatus=="R" || listClaimProcsForClaim.All(x => x.Status.In(
 			ClaimProcStatus.Received,ClaimProcStatus.Supplemental)));
 			//Warn user if they selected a claim which is already received, so they do not accidentally enter a supplemental payment when they meant to enter a new payment.
-			if(isSupplementalPay && !MsgBox.Show("FormEtrans835Edit",MsgBoxButtons.YesNo,"You are about to post supplemental payments to this claim.\r\nContinue?")) {
-				return;
+			if(isSupplementalPay) {
+				string textSums=hasThisEra ? "" : EraTypedBefore.GetTextOfSums(hx835_ClaimPaid,listClaimProcsForClaim);
+				string question=Lan.g("FormEtrans835Edit","You are about to post supplemental payments to this claim.\r\nContinue?");
+				if(MessageBox.Show((textSums=="" ? "" : textSums+"\r\n")+question,"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+					return;
+				}
 			}
 			long insPayPlanNum=0;
 			if(claim.ClaimType!="PreAuth" && claim.ClaimType!="Cap") {//By definition, capitation insurance pays in one lump-sum, not over an extended period of time.
@@ -312,6 +329,25 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The API's question about a supplemental payment, or about one of this ERA that was entered already, with the sums before it when the claim has a payment already (EraTypedBefore). Another question stays as it is, and so does one whose sums can't be read, or to which
+		///the API has another answer than Yes and No: then it says the sums itself.</summary>
+		private static OpenPmsDentalBusiness.Api.ApiQuestion AddSums(OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion,Hx835_Claim hx835_ClaimPaid,Claim claim) {
+			bool isEnteredAlready=apiQuestion.Code==ClaimsPaymentRouted.CodeEraClaimAlreadyEntered;
+			if((!isEnteredAlready && apiQuestion.Code!=ClaimsPaymentRouted.CodeEraSupplemental) || apiQuestion.Choices.Count>2 || apiQuestion.HasPayment) {
+				return apiQuestion;
+			}
+			string textSums;
+			try {
+				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaims(new List<long> { claim.ClaimNum });
+				textSums=isEnteredAlready ? EraTypedBefore.GetTextStands(listClaimProcs) : EraTypedBefore.GetTextOfSums(hx835_ClaimPaid,listClaimProcs);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("ERA: a question before an ERA's payment is asked without the sums: "+ex.ToLogLine());
+				return apiQuestion;
+			}
+			return textSums=="" ? apiQuestion : new OpenPmsDentalBusiness.Api.ApiQuestion(apiQuestion.Code,textSums+"\r\n"+apiQuestion.Text,apiQuestion.Choices,apiQuestion.ClaimNums);
+		}
+
 		///<summary>CLAIMS-MOVE-6 follow-up (G18): ImportEraClaimData with the claims area served: the program's questions (entered already, the same
 		///payment from another ERA, a supplemental payment, the insurance payment plan) are previewEraClaim's, asked before the window; the window
 		///opens on the preview's rows and writes through receiveEraClaim and splitEraClaim.</summary>
@@ -348,15 +384,21 @@ namespace OpenPmsDental {
 			}
 			List<Etrans835Attach> listEtrans835Attaches=Etrans835Attaches.GetForEtransNumOrClaimNums(false,x835.EtransSource.EtransNum,hx835_ClaimPaid.ClaimNum);
 			if(EraClaimProcLinks.GetEnteredFromEraClaim(hx835_ClaimPaid,listClaimProcsForClaim,listEtrans835Attaches).Count>0) {
-				return MsgBox.Show("FormEtrans835Edit",MsgBoxButtons.YesNo,"Payment from this ERA claim was already entered on this claim. "
-					+"Entering it again would post the payment twice.\r\nContinue?");
+				string textStands=EraTypedBefore.GetTextStands(listClaimProcsForClaim);
+				return MessageBox.Show((textStands=="" ? "" : textStands+"\r\n")+Lan.g("FormEtrans835Edit","Payment from this ERA claim was already entered on this claim. "
+					+"Entering it again would post the payment twice.\r\nContinue?"),"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 			}
 			List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs=listClaimProcsForClaim.Select(x => new Hx835_ShortClaimProc(x)).ToList();
 			if(EraClaimProcLinks.GetEtransNumsWithSamePayment(hx835_ClaimPaid,listHx835_ShortClaimProcs,listEtrans835Attaches).Count>0) {
-				return MsgBox.Show("FormEtrans835Edit",MsgBoxButtons.YesNo,"This claim was already paid from another ERA with the same check or EFT trace "
+				return MsgBox.ShowDefaultNo("FormEtrans835Edit",MsgBoxButtons.YesNo,"This claim was already paid from another ERA with the same check or EFT trace "
 					+"number. This ERA may have been received twice.\r\nContinue?");
 			}
 			return true;
+		}
+
+		///<summary>question: EraTypedBefore.GetQuestionFinalize; "" asks nothing.</summary>
+		public static bool MayFinalize(string question) {
+			return question=="" || MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
 		///<summary>Returns false if an error is encountered and payment is not finalized.
@@ -477,6 +519,16 @@ namespace OpenPmsDental {
 				#endregion
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(msg);
 				msgBoxCopyPaste.ShowDialog();
+				return false;
+			}
+			if(Etranss.IsFinalizedAlready(listClaimProcsAll)) {
+				MsgBox.Show("X835",Etranss.TextFinalizedAlready);
+				return false;
+			}
+			x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listEtrans835Attaches,out List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs);
+			if(!MayFinalize(EraTypedBefore.GetQuestionFinalize(x835,listClaimProcsAll,x => x.IsProcessed(listHx835_ShortClaimProcs,listEtrans835Attaches),listEtrans835Attaches,
+				isFinalized:EraTypedBefore.IsFinalized(x835.GetStatus()))))
+			{
 				return false;
 			}
 			ClaimPayment claimPayment=new ClaimPayment();

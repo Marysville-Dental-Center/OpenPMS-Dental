@@ -113,6 +113,7 @@ namespace OpenPmsDental {
 					_readsNotice.Hold();
 					throw;
 				}
+				Reads_AskClaimsNow(eraRead);
 				_readsNotice.Invoke(() => {//after the drawing, as it asks for the ERA for paper and waits
 					if(!IsDisposed && !_isEraDeleted) {
 						FormEtrans835Edit_Shown(this,EventArgs.Empty);//the preview of one claim, which waited for the ERA
@@ -126,6 +127,46 @@ namespace OpenPmsDental {
 			}
 			EtransCur=eraRead.Etrans.Copy();
 			Reads_ShowClaims();
+			Reads_AskClaimsNow(eraRead);
+		}
+
+		///<summary>What the rows say that are on the claims now. Nobody waits for it: it is shown when it is there, unless the ERA was read again meanwhile. Without an answer nothing is said.</summary>
+		private void Reads_AskClaimsNow(EraRead eraRead) {
+			if(eraRead.HasTypedPayments) {//the API's own words, which came with the ERA
+				bool isShownAnewOfApi=_eraClaimsNow.DictionaryNotes.Count>0;
+				_eraClaimsNow=EraTypedBefore.OfApi(_x835!,eraRead.BatchRefusal==TypedPayments.RefusalAllOnPayments);
+				ShowNothingToFinalize();
+				ShowFinished();
+				if(isShownAnewOfApi || _eraClaimsNow.DictionaryNotes.Count>0) {
+					Reads_ShowClaims();
+				}
+				return;
+			}
+			System.Threading.Tasks.Task.Run(() => {
+				EraClaimsNow eraClaimsNow=new EraClaimsNow();
+				try {
+					eraClaimsNow=EraTypedBefore.Read(eraRead.X835!,x => x.StateOfApi!.IsEntered);
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("ERA: the rows of its claims could not be read: "+ex.ToLogLine());
+				}
+				try {
+					_readsNotice!.Invoke(() => {
+						if(IsDisposed || _isEraDeleted || _eraRead!=eraRead) {
+							return;
+						}
+						bool isShownAnew=eraClaimsNow.DictionaryNotes.Count+_eraClaimsNow.DictionaryNotes.Count>0;
+						_eraClaimsNow=eraClaimsNow;
+						ShowNothingToFinalize();
+						if(isShownAnew) {
+							Reads_ShowClaims();
+						}
+					});
+				}
+				catch(InvalidOperationException) when(IsDisposed || !IsHandleCreated) {
+					return;//closed meanwhile
+				}
+			});
 		}
 
 		private List<string> GetKeysClaims() {

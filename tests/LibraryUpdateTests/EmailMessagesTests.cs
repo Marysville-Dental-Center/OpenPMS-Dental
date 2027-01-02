@@ -302,6 +302,20 @@ Content-Transfer-Encoding: quoted-printable
 				,replyEmail.BodyText);
 		}
 
+		///<summary>Reply All: everybody once, whichever line they stood in and however they were written, and not oneself. Somebody whose address only ends like one's own stays.</summary>
+		[TestMethod]
+		public void EmailMessages_ReplyAll_NamesEverybodyOnce() {
+			EmailMessage emailMessageReceived=EmailMessageT.CreateEmailMessage(0,fromAddress:"Ann Example <ann@example.com>",toAddress:"front@example.com, ANN@example.com, ben@example.com, upfront@example.com",subject:"Visit");
+			emailMessageReceived.CcAddress="Ben <ben@example.com>, desk@example.com, cleo@example.com, cleo@example.com";
+			emailMessageReceived.RecipientAddress="front@example.com";
+			EmailAddress emailAddress=new EmailAddress { EmailUsername="front@example.com",SenderAddress="Front Desk <desk@example.com>" };
+			EmailMessage emailMessageReply=EmailMessages.CreateReply(emailMessageReceived,emailAddress,isReplyAll:true);
+			Assert.AreEqual("Ann Example <ann@example.com>,ben@example.com,upfront@example.com",emailMessageReply.ToAddress);
+			Assert.AreEqual("cleo@example.com",emailMessageReply.CcAddress);
+			Assert.AreEqual("front@example.com",emailMessageReply.FromAddress);
+			Assert.AreEqual("Ann Example <ann@example.com>",EmailMessages.CreateReply(emailMessageReceived,emailAddress).ToAddress);
+		}
+
 		///<summary>Ensures that Email Reply correctly decodes any HTML encoded characters in the response EmailMessage.</summary>
 		[TestMethod]
 		public void EmailMessages_CreateForward_HtmlEncoding() {

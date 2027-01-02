@@ -1,0 +1,37 @@
+{
+"About": [
+"Proposed for the shared table of cases (Allergies of form_gap_cases.json / eform-gap-cases.json): how the answer of a question is read by the form's own choices. Synthetic data only.",
+"The format is that of Allergies. New members of a field of Form: Vis, Db and English are its choices as the patient sees them, as they are stored and in English (PickListVis, PickListDb, PickListVisEnglish), each with | between them; left out they are empty.",
+"Says: what the program tells staff of an answer that it can't read, in the patient's words (by_hand, beside a field that imports by itself). The server has no need of it.",
+"Counted was reckoned by the rules in the table's own About; the program does not test it.",
+"Person: one case of a patient's field, for the same reason: a choice that the practice gave no stored value is stored as its word, which the chart can't hold."
+],
+"Allergies": [
+{"Name": "a Yes that is stored as its word", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Yes", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "Yes|No"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "a Yes that is stored as its word, the choices without stored values", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Yes", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "|"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "a Yes that is stored as the practice's own sign", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "1", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "1|0"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "the same, the No first", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "2", "Type": "RadioButtons", "Vis": "No|Yes", "Db": "1|2"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "a Yes in another language that is stored as Y", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Y", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "Y|N"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "a Yes in another language, by its English choice", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "1", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "1|0", "English": "Yes|No"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "choices without a text, stored as Y and N", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Y", "Type": "RadioButtons", "Vis": "|", "Db": "Y|N"}], "Adds": ["Latex"], "Waits": [], "Counted": [1, 0]},
+{"Name": "a No that is stored as its word stops nothing", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergy:Latex", "Value": "No", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "Yes|No"}], "Adds": [], "Waits": [["Latex", "would_make_inactive"]], "Counted": [1, 1]},
+{"Name": "a No that is stored as the practice's own sign stops nothing", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergy:Latex", "Value": "0", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "1|0"}], "Adds": [], "Waits": [["Latex", "would_make_inactive"]], "Counted": [1, 1]},
+{"Name": "a No as the practice's own sign, of what the chart hasn't", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "0", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "1|0"}], "Adds": [], "Waits": [], "Counted": [0, 0]},
+{"Name": "a word in another language, without an English choice", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Ja", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": ""}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Ja", "Counted": [1, 1]},
+{"Name": "the same, stored as the practice's own sign", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "1", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "1|0"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Ja", "Counted": [1, 1]},
+{"Name": "the same, its No", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "0", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "1|0"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Nein", "Counted": [1, 1]},
+{"Name": "an answer that is neither: a choice without a stored value stores its word", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Not sure", "Type": "RadioButtons", "Vis": "Yes|No|Not sure", "Db": "Y|N|"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Not sure", "Counted": [1, 1]},
+{"Name": "an answer that is neither, with a stored value", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "U", "Type": "RadioButtons", "Vis": "Yes|No|Not sure", "Db": "Y|N|U"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Not sure", "Counted": [1, 1]},
+{"Name": "a Y whose choice says No", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "Y", "Type": "RadioButtons", "Vis": "No|Yes", "Db": "Y|N"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "No, stored as Y", "Counted": [1, 1]},
+{"Name": "an N whose choice says Yes", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "N", "Type": "RadioButtons", "Vis": "No|Yes", "Db": "Y|N"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Yes, stored as N", "Counted": [1, 1]},
+{"Name": "a stored value that no choice has", "Chart": [], "Form": [{"DbLink": "allergy:Latex", "Value": "7", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "Y|N"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "7", "Counted": [1, 1]},
+{"Name": "one that is unclear waits also where the chart has the name", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergy:Latex", "Value": "1", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "1|0"}], "Adds": [], "Waits": [["Latex", "by_hand"]], "Says": "Ja", "Counted": [1, 1]},
+{"Name": "None beside one that is unclear stops nothing", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergiesNone", "Value": "X", "Type": "CheckBox"}, {"DbLink": "allergy:Latex", "Value": "1", "Type": "RadioButtons", "Vis": "Ja|Nein", "Db": "1|0"}], "Adds": [], "Waits": [["", "none_and_named"], ["Latex", "by_hand"]], "Says": "Ja", "Counted": [2, 2]},
+{"Name": "None with an answer that is no check mark stops nothing", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergiesNone", "Value": "Ja", "Type": "CheckBox"}], "Adds": [], "Waits": [["", "by_hand"]], "Says": "Ja", "Counted": [1, 1]},
+{"Name": "a question without an answer that could not show the chart's Yes: nobody took a Yes away", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergy:Latex", "Value": "", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "1|0"}], "IsShown": true, "Adds": [], "Waits": [], "Counted": [0, 0]},
+{"Name": "a question without an answer that showed the chart's Yes: the patient took it away", "Chart": [{"Name": "Latex", "Words": ""}], "Form": [{"DbLink": "allergy:Latex", "Value": "", "Type": "RadioButtons", "Vis": "Yes|No", "Db": "Y|N"}], "IsShown": true, "Adds": [], "Waits": [["Latex", "not_on_form"]], "Counted": [1, 1]}
+],
+"Person": [
+{"Name": "a choice that the practice gave no stored value", "Chart": {}, "Form": [{"DbLink": "Position", "Value": "Separated", "Type": "RadioButtons", "Vis": "Single|Married|Separated", "Db": "Single|Married|"}], "Fills": {}, "Waits": {"Position": "unreadable"}}
+]
+}

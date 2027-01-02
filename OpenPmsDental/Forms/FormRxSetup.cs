@@ -174,6 +174,7 @@ namespace OpenPmsDental{
 				listRxDefNames.Add(listRxDefs[i].Drug);
 			}
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<RxDef>(listRxDefs).Begin();
 				if(!SetupListsL.TrySave(() => RxDefs.Combine(listRxDefs.Select(x => x.RxDefNum).ToList(),rxDef.RxDefNum))) {
 					FillGrid();
 					return;

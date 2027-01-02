@@ -195,6 +195,12 @@ namespace OpenPmsDentalBusiness.Api {
 			return ClaimsLegacySetting.GetOwner()==ClaimsAreaOwner.ApiProgramSends;
 		}
 
+		///<summary>Whether some claims go out by the program while the API keeps them, so that a send of which nobody knows the end has to be shown and settled here: IsProgramSendingForApi, and a practice in Canada whatever
+		///the setting says, for only the program reaches its networks. Without asking the API. Throws as IsProgramSendingForApi does.</summary>
+		public static bool HasProgramSends() {
+			return IsProgramSendingForApi() || ClaimsLegacySetting.IsPracticeInCanadaOfApi();
+		}
+
 		///<summary>IsClaimsAreaServed with its inputs, for the tests, once the setting is known to be off: hasAddress, whether this computer has an API
 		///address; funcGetCapabilities opens the session when needed and returns what the server serves (null when they could not be read; throws
 		///ApiException when the API cannot be reached); funcGetCapabilitiesKept returns the capabilities this sign-in's session read when it opened,

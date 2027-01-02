@@ -34,6 +34,8 @@ namespace OpenPmsDental {
 
 		///<summary>The approved transaction whose payment isn't stored yet, null for none.</summary>
 		private OpenApproval? _openApproval;
+		///<summary>Of an insurer's card that was run here, for the insurance payment's window: its number and amount. Null when the card company approved nothing.</summary>
+		public CardApproval? ApprovalOfInsurer { get; private set; }
 		///<summary>A card is being run, or an approval stored: a save that belongs to that asks nothing about it.</summary>
 		private bool _isCardRunning;
 
@@ -46,6 +48,9 @@ namespace OpenPmsDental {
 			CardApproval cardApproval=new CardApproval(creditCardSource,kind,(decimal)amount,number,IsInsurersCard() ? 0 : _payment.PatNum,_payment.PayNum,isOfPayment,numberOriginal,IsInsurersCard(),
 				isWritten || LedgerCalls.IsOn());
 			_openApproval=new OpenApproval { Approval=cardApproval,IsPositiveVoid=isPositiveVoid,MerchantFee=merchantFee };
+			if(cardApproval.IsInsurers) {
+				ApprovalOfInsurer=cardApproval;
+			}
 			SetApprovalAnswer(answer,receipt);
 			cardApproval.Write();
 		}

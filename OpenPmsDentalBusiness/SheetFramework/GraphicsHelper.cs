@@ -187,6 +187,47 @@ namespace OpenPmsDentalBusiness {
 			if(str.Trim()=="") {
 				return rectangleF;//Nothing to draw.
 			}
+			List<(int start,int length)> listLines=GetLinesX(str,xfont,rectangleF,out float pixelsPerLine);
+			XStringFormat xStringFormat=new XStringFormat();//or maybe XStringFormats.Default
+			xStringFormat.Alignment=XStringAlignment.Near;
+			if(horizontalAlignment==HorizontalAlignment.Center){
+				xStringFormat.Alignment=XStringAlignment.Center;
+			}
+			if(horizontalAlignment==HorizontalAlignment.Right){
+				xStringFormat.Alignment=XStringAlignment.Far;
+			}
+			for(int i=0;i<listLines.Count;i++) {
+				//Newline characters \r\n, \r, and \n will not be recognized in Unicode PDF and will create rectangles on the screen, so since g.MeasureString has
+				//already calculated the next new line that will appear on the screen, we can remove the unneeded newline characters from the current substring.
+				string substring=str.Substring(listLines[i].start,listLines[i].length);
+				substring=substring.Replace("\r\n","");
+				substring=substring.Replace("\r","");
+				substring=substring.Replace("\n","");
+				substring=substring.Replace("\t","    ");
+				//use points here:
+				double x=PixelsToPoints(rectangleF.X);
+				if(horizontalAlignment==HorizontalAlignment.Right){
+					x=PixelsToPoints(rectangleF.Right);
+				}
+				if(horizontalAlignment==HorizontalAlignment.Center){
+					x=PixelsToPoints(rectangleF.X+rectangleF.Width/2f);
+				}
+				double y=PixelsToPoints(rectangleF.Y+pixelsPerLine*i);
+				xg.DrawString(substring,xfont,xbrush,x,y,xStringFormat);
+			}
+			//xStringFormat?.Dispose();//Does not exist
+			return rectangleF;
+		}
+
+		///<summary>How many of the text's characters DrawStringX draws: fewer than there are when the rectangle has no room for all lines.</summary>
+		public static int GetCharsDrawnX(string str,XFont xfont,RectangleF rectangleF) {
+			List<(int start,int length)> listLines=GetLinesX(str,xfont,rectangleF,out float _);
+			return listLines.Count==0 ? 0 : listLines[listLines.Count-1].start+listLines[listLines.Count-1].length;
+		}
+
+		///<summary>The lines that DrawStringX draws: those the rectangle has room for, and always the first.</summary>
+		private static List<(int start,int length)> GetLinesX(string str,XFont xfont,RectangleF rectangleF,out float pixelsPerLine) {
+			List<(int start,int length)> listLines=new List<(int start,int length)>();
 			Bitmap bitmap=new Bitmap(100,100);//only used for measurements.
 			bitmap.SetResolution(96,96);
 			Graphics g=Graphics.FromImage(bitmap);
@@ -204,15 +245,10 @@ namespace OpenPmsDentalBusiness {
 			StringFormat stringFormat=new StringFormat();
 			stringFormat.SetTabStops(0.0f, new float[] {50.0f});//helps with measurement further down.
 			stringFormat.Trimming=StringTrimming.Word;
-			float pixelsPerLine=font.GetHeight();
-			XStringFormat xStringFormat=new XStringFormat();//or maybe XStringFormats.Default
-			xStringFormat.Alignment=XStringAlignment.Near;
-			if(horizontalAlignment==HorizontalAlignment.Center){
-				xStringFormat.Alignment=XStringAlignment.Center;
-			}
-			if(horizontalAlignment==HorizontalAlignment.Right){
-				xStringFormat.Alignment=XStringAlignment.Far;
-			}
+			pixelsPerLine=font.GetHeight();
+			float pixelsPerUnit=pixelsPerLine/font.FontFamily.GetLineSpacing(fontstyle);
+			float ascent=font.FontFamily.GetCellAscent(fontstyle)*pixelsPerUnit;
+			float descent=font.FontFamily.GetCellDescent(fontstyle)*pixelsPerUnit;
 			float lineIdx=0;
 			int chars;
 			//this loop adds chars each time, which is one line's worth of text.
@@ -221,7 +257,8 @@ namespace OpenPmsDentalBusiness {
 				//For this example, with text wrap, this text will only be two lines high, so this is also the last line.
 				//lineIdx=1. if(rect.Y+(heightRow*2)>rect.Bottom) then no room so kick out.
 				//Skips checking the first line.
-				if(lineIdx!=0 && rectangleF.Y+pixelsPerLine*(lineIdx+1)>rectangleF.Bottom) {//Check if rectangleF is tall enough to show next line.
+				//As on paper (SheetTextFit.IsCut): a field is 4% higher than it says, and a line has room when half of its tails have. Nothing is cut off in a PDF.
+				if(lineIdx!=0 && pixelsPerLine*lineIdx+ascent+descent/2>rectangleF.Height*1.04f) {//Check if rectangleF is tall enough to show next line.
 					break;
 				}
 				//pixels:
@@ -229,30 +266,17 @@ namespace OpenPmsDentalBusiness {
 				//sizeLayout is a rectangle one line high, so we are measuring how much will fit in one line.
 				//_lines variable below is thrown away.
 				g.MeasureString(str.Substring(i),font,sizeLayout,stringFormat,out chars,out int _lines);
-				//Newline characters \r\n, \r, and \n will not be recognized in Unicode PDF and will create rectangles on the screen, so since g.MeasureString has
-				//already calculated the next new line that will appear on the screen, we can remove the unneeded newline characters from the current substring.
-				string substring=str.Substring(i,chars);
-				substring=substring.Replace("\r\n","");
-				substring=substring.Replace("\r","");
-				substring=substring.Replace("\n","");
-				substring=substring.Replace("\t","    ");
-				//use points here:
-				double x=PixelsToPoints(rectangleF.X);
-				if(horizontalAlignment==HorizontalAlignment.Right){
-					x=PixelsToPoints(rectangleF.Right);
+				if(chars==0) {
+					break;//the rectangle has no room for one letter: it would never end
 				}
-				if(horizontalAlignment==HorizontalAlignment.Center){
-					x=PixelsToPoints(rectangleF.X+rectangleF.Width/2f);
-				}
-				double y=PixelsToPoints(rectangleF.Y+pixelsPerLine*lineIdx);
-				xg.DrawString(substring,xfont,xbrush,x,y,xStringFormat);
+				listLines.Add((i,chars));
 				lineIdx+=1;
 			}
 			g.Dispose();
+			bitmap.Dispose();
 			stringFormat?.Dispose();
 			font?.Dispose();
-			//xStringFormat?.Dispose();//Does not exist
-			return rectangleF;
+			return listLines;
 		}
 
 		///<summary>If lineIndex is past the last line, then the information of the last line will be returned. </summary>

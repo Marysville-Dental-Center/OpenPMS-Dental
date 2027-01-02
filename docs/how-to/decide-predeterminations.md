@@ -27,13 +27,25 @@ and each procedure's state, and files the follow-up tasks.
 3. Move on. Once the patient's decisions have been left alone for the quiet time (15 minutes unless changed), or as soon as you open
    another patient or leave the module, Open PMS makes one preauthorization for the patient's primary plan with the ticked procedures and
    sends it through the clearinghouse. The cell then shows **Sent**. If Open PMS was closed before then, the next sign-in on any computer
-   makes and sends it.
+   makes and sends it, or the next time somebody opens the patient's treatment plan. The same holds for one that still waits since an
+   earlier version.
+
+Where the practice's server sends the predeterminations, nobody has to be signed in, and Open PMS may be closed: the server makes and
+sends them some minutes after the last tick. Rest the mouse on a ticked cell: it says so. With Legacy Open Dental claims on, Open PMS
+does it as described above.
+
+To keep one back, set its status to Unsent or Hold in Edit Claim: Open PMS then neither sends it nor makes another. Send it from Send
+Claims when it may go.
 
 If something stops it (no clearinghouse, a procedure marked "Do not bill to ins", procedures of different clinics), nothing is made, the
 procedures stay ticked, and an alert in the **Alerts** window says why ("A predetermination was not sent";
 [work through the alerts](use-the-workflow-window.md#work-through-the-work-list)). If the preauthorization is made but cannot be sent
 (missing claim data, a clearinghouse that does not send 837s), it waits in Send Claims and the alert says why. Fix the reason and open the
 patient again: the program sends it then, and the alert clears by itself. The alert names the patient and the procedures by number only.
+
+Where the practice's server sends the predeterminations, opening the patient is not enough: when the reason is fixed, **take the tick away
+and set it again**. The server then sends it after the quiet time. One procedure of the patient is enough. Or, if the preauthorization
+waits in Send Claims, send it there. Without either, the server tries again a day later.
 
 **Sent?** in red: the predetermination was sent, but nobody knows whether it arrived. Open PMS does not send it again by itself. Ask the payer or the clearinghouse before you send it again, even if it is not listed there yet.
 

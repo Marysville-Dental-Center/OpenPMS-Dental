@@ -29,9 +29,11 @@ reference when you need more. The screenshots show fictional data only.
 | [Set up e-mail through the OpenPMS API](set-up-email-through-the-openpms-api.md) | The practice's addresses sending and receiving through the OpenPMS API: passwords and sign-ins, the inbox, the unsubscribe page, Direct certificates |
 | [Send claims and check eligibility through the OpenPMS API](send-claims-through-the-openpms-api.md) | The OpenPMS API as the practice's clearinghouse: claims, reports and eligibility through it; held claims sent by staff; a procedure's attachments chosen by its provider when it is completed ([section](send-claims-through-the-openpms-api.md#attachments-chosen-when-the-procedure-is-completed)) |
 | [Send claims through your own clearinghouse connection](send-claims-through-your-own-clearinghouse.md) | Which clearinghouses Open PMS has a connection to, claims sent through the practice's own account there, and what to do when nobody knows whether a claim went out |
+| [Claims in a Canadian practice](claims-in-canada.md) | What works in Canada, how to set it up, sending through CDAnet without the certification by the Canadian Dental Association, claims on paper, RAMQ's file |
 | [Take claim snapshots and export CCDs to the HIE](take-claim-snapshots-and-export-to-the-hie.md) | Claim snapshots at a set time and the nightly CCD export to a shared folder, both run by the OpenPMS API |
 | [Set up dictation](set-up-dictation.md) | The dictation folder and its rights, dictation turned on, the transcription computer checked, a computer's microphone tested, the microphones and buttons the providers wear, and your procedure codes for the words said at an exam |
 | [Connect Podium, CareCredit, PaySimple and Transworld](connect-podium-carecredit-paysimple-and-transworld.md) | The vendors' credentials kept by the OpenPMS API, their tests, and the work it does for each |
+| [Exchange HL7 messages with another program](exchange-hl7-messages.md) | A definition turned on over folders, TCP/IP or a laboratory's SFTP, whether its connection runs, and a failed message processed or sent again |
 
 ## Imaging
 
@@ -42,6 +44,7 @@ reference when you need more. The screenshots show fictional data only.
 | [Share a sensor's settings between computers](share-sensor-settings.md) | A sensor's driver and image settings saved once, used by every computer |
 | [Set up the intraoral camera](set-up-the-intraoral-camera.md) | The camera's picture settings, and what each button on the handpiece does |
 | [Take intraoral photos](take-intraoral-photos.md) | Photos from the intraoral camera into a photo mount or as quick photos |
+| [Share images and a before and after with the patient](share-images-and-before-and-after.md) | Pictures in the practice's patient portal, where its website has one; two of them under one slider, and the same view taken again |
 | [Show images on a second monitor](show-images-on-a-second-monitor.md) | An image, mount, X-ray or the camera in a window of its own, on any monitor |
 | [Take images out of a mount and group images into one](take-images-out-of-and-into-mounts.md) | Images saved as single images out of their mount, and selected images grouped into a new mount |
 
@@ -50,6 +53,7 @@ reference when you need more. The screenshots show fictional data only.
 | Guide | What you get |
 |---|---|
 | [Attach images and files to a claim](attach-images-to-a-claim.md) | X-rays and photos picked from dated thumbnails with their tooth numbers, several at once, from the folders the practice chooses; PDF, Word and text files from Import |
+| [Write a prescription for a patient with allergies](prescriptions-and-allergies.md) | The patient's allergies beside the drug, what Open PMS asks before it saves or prints, and what it can't know |
 | [Type notes in Progress Notes](type-notes-in-progress-notes.md) | A visit's group note typed in its row of the Chart, an auto note that lists the visit's completed procedures, the visit's group note with its auto notes when the patient arrives, and several notes signed at once |
 | [Dictate a note](dictate-a-note.md) | A chart note spoken instead of typed, its text checked before it goes into the note, from the screen or with a worn microphone's button |
 | [Write a claim narrative](write-a-claim-narrative.md) | The narrative a payer asks for, drafted from the claim's procedures and notes, read by you, then put into the claim's note or attached |
@@ -73,8 +77,11 @@ reference when you need more. The screenshots show fictional data only.
 | [Chart a lingual Class V](chart-a-lingual-class-v.md) | A Class V at the lingual gum line charted with L5, the facial one with B5 (F5 on front teeth), and the band each paints on the tooth chart |
 | [Know what the payer allows before a visit](know-what-the-payer-allows-before-a-visit.md) | Visits where the patient owes for a procedure over the payer's frequency limit marked in the Appointments module, the reason on the Treatment Plan row, and the payer's history read again from Edit Appointment |
 | [A claim that may have been sent](a-claim-that-may-have-been-sent.md) | What the words in the claims windows mean when nobody knows whether a claim arrived, and when it may be sent again |
+| [An ERA whose payment was typed already](an-era-whose-payment-was-typed-already.md) | Only what is missing entered, an ERA marked as finished, and the finalized ERAs found that have money on no claim |
+| [Bring back a deleted ERA](bring-back-a-deleted-era.md) | An ERA deleted by mistake, back in the list with two clicks or with its file |
 | [A crown claim waiting for the seat](send-a-crown-claim-dated-on-the-seat.md) | A crown, bridge or denture claim kept until the seat code is completed, then dated on the seat and sent; Keep Waiting, Send on Prep Date and Date on Seat |
 | [Choose Initial or Replacement on a claim](choose-initial-or-replacement-on-a-claim.md) | A crown, bridge or denture marked Initial or Replacement in Edit Claim, kept on its procedures for the paper and electronic claim |
+| [Import benefits from an eligibility answer](import-benefits-from-an-eligibility-answer.md) | The payer's benefits beside the plan's before anything changes: what to take, what is replaced and what would go |
 | [Say whether a limit uses up the yearly maximum](say-whether-a-limit-uses-up-the-yearly-maximum.md) | A limit for one kind of service marked as separate from the plan's yearly maximum, so that the estimate, the insurance boxes and Treatment Finder agree |
 | [Enter an insurance payment in Edit Claim](enter-a-claim-payment.md) | What the insurance paid typed into the claim's procedure list, then saved |
 | [Work in a window beside the program](work-in-a-window-beside-the-program.md) | Perio Chart, Edit Patient, Commlog and other records kept open while you use the rest of the program |
@@ -88,10 +95,12 @@ reference when you need more. The screenshots show fictional data only.
 | [Decide predeterminations](decide-predeterminations.md) | The provider ticks which procedures get a predetermination in the Treatment Plan module; Open PMS makes and sends them, and shows the payer's answer |
 | [Release a planned appointment for scheduling](release-a-planned-appointment.md) | A planned visit booked online by the patient within the provider's options, or scheduled by staff with an urgency, and the releases followed in the tracker |
 | [Call a number from any window](call-a-number-from-any-window.md) | A click on a phone number anywhere in the program places the call through the softphone |
+| [Take a payment on a payment plan](take-a-payment-on-a-payment-plan.md) | What is paid and left of each installment, a payment ahead kept or used to pay down the plan, and money of another provider moved |
 | [Settle a card transaction that nobody knows](settle-a-card-transaction.md) | Every card that was run, also the declined ones, in Tools > Card Transactions, and a lost answer looked up at the card company and settled; a payment, adjustment or payment plan that was saved only in part, finished |
 | [Run billing charges through the OpenPMS API](run-billing-charges-through-the-openpms-api.md) | Repeating and recurring charges, the Family Balancer and dynamic payment plan charges run by the OpenPMS API, a card in doubt settled by a person |
 | [See which claim or patient an alert is about](see-which-record-an-alert-is-about.md) | Alerts and the Workflow window naming each claim by its patient, date, carrier, amount and status, and a double-click on a name opening it |
 | [Run a report for any period](run-a-report-for-any-period.md) | A report run for a day, a week, a month, a quarter, a year or any dates, and Reports > Standard giving one period to every report it opens |
+| [See how a payment plan stands](see-how-a-payment-plan-stands.md) | What is overdue, paid ahead or entered for somebody else, in the Account and where a plan is chosen; Paid and Left on the printed plan, and how a sheet of your own gets them |
 | [Send statements and age accounts](send-statements-and-age-accounts.md) | Statements made, e-mailed, sent and printed from print batches by the OpenPMS API from the Billing List, accounts aged, e-statement sign-ins kept by the API |
 
 ## Writing a guide

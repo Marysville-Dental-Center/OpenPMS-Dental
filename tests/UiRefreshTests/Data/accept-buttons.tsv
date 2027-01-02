@@ -3,10 +3,6 @@
 # OK or Save (column check=owner); a rejected one goes on Button.cs's plain list. Stock buttons (RdlDesign, RdlViewer and others) keep
 # the Windows look. ControlStateGallery.AcceptButtons_ListMatchesTheSource checks it; OPMS_UI_ACCEPT_BUTTONS_WRITE=1 writes it again.
 file	form	button	type	text	check
-CentralManager/FormCentralChooseDatabase.cs	FormCentralChooseDatabase	butOK	OpenPmsDental.UI.Button	&OK	
-CentralManager/FormCentralConnectionEdit.designer.cs	FormCentralConnectionEdit	butOK	System.Windows.Forms.Button	&OK	
-CentralManager/FormCentralConnectionGroupEdit.Designer.cs	FormCentralConnectionGroupEdit	butOK	OpenPmsDental.UI.Button	OK	
-CentralManager/FormCentralLogOn.cs	FormCentralLogOn	butOK	OpenPmsDental.UI.Button	&OK	
 OpenPmsDental/Forms Reports/FormRpAging.designer.cs	FormRpAging	butOK	OpenPmsDental.UI.Button	&OK	
 OpenPmsDental/Forms Reports/FormRpAppointments.designer.cs	FormRpAppointments	butOK	OpenPmsDental.UI.Button	&OK	
 OpenPmsDental/Forms Reports/FormRpBirthday.designer.cs	FormRpBirthday	butOK	OpenPmsDental.UI.Button	Report	
@@ -83,7 +79,6 @@ OpenPmsDental/Forms/FormQuestionDefEdit.designer.cs	FormQuestionDefEdit	butSave	
 OpenPmsDental/Forms/FormRxDefEdit.designer.cs	FormRxDefEdit	butSave	OpenPmsDental.UI.Button	&Save	
 OpenPmsDental/Forms/FormRxEdit.designer.cs	FormRxEdit	butSave	OpenPmsDental.UI.Button	&Save	
 OpenPmsDental/Forms/FormScheduleBlockEdit.designer.cs	FormScheduleBlockEdit	butSave	OpenPmsDental.UI.Button	&Save	
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	FormSecurityCentralUserEdit	butEdit	OpenPmsDental.UI.Button	Edit	owner
 OpenPmsDental/Forms/FormStatementOptions.designer.cs	FormStatementOptions	butSave	OpenPmsDental.UI.Button	&Save	
 OpenPmsDental/Forms/FormSupplyOrderItemEdit.Designer.cs	FormSupplyOrderItemEdit	butSave	OpenPmsDental.UI.Button	&Save	
 OpenPmsDental/Forms/FormTaskListSelect.designer.cs	FormTaskListSelect	butOK	OpenPmsDental.UI.Button	&OK	

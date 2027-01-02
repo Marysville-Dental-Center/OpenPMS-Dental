@@ -210,6 +210,7 @@ namespace ApiTrialTests.Actions {
 				Show(x,formRpDPPOvercharged,form => {
 					Get<ODDateRangePicker>(form,"dateRangePicker").SetDateTimeFrom(DateTime.Today.AddMonths(-3));
 					Press(form,"FillGrid");
+					Get<GridOD>(form,"gridMain").SetAll(true);
 					Press(form,"butFix_Click");
 				},"");
 				SayPlan(x,x.Keys["payplan"]);

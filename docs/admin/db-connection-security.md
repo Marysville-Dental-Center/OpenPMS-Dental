@@ -328,7 +328,7 @@ until an administrator runs the tool. The setup log (`/LOG=`) has the tool's res
 
 **The tool's exit codes:** 0 done, 1 bad switches, 2 a value that is not valid, 3 writing failed, 4 the test failed, 5 something is missing, 6 cancelled.
 
-**The old connection.** Every save in the tool, and an upgrade by setup, takes server, database, user and password of a version before out of `FreeDentalConfig.xml`. `OpenPmsDentalDbSettings.exe /removedatabase /silent` does only that. A computer that got the new version by the program's own update keeps the old connection in the file
+**The old connection.** What an upgrade by setup or `connect.cmd` takes out is kept for the way back, for administrators only, for 30 days or until the next release ([public-install.md](../specs/public-install.md#3-a-computer-is-connected)). Every save in the tool, and an upgrade by setup, takes server, database, user and password of a version before out of `FreeDentalConfig.xml`. `OpenPmsDentalDbSettings.exe /removedatabase /silent` does only that. A computer that got the new version by the program's own update keeps the old connection in the file
 until then; the program doesn't read it. Its password stays valid until the account is locked on the server.
 
 **Going back to a version before.** Its setup finds no server in the settings and opens its own tool: type server, database and user again, and the password where one was used. The certificates are still there. The database has to be [the backup of the evening](move-to-the-openpms-api.md#going-back).

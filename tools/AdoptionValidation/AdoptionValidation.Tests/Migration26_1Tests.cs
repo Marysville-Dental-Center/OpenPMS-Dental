@@ -77,6 +77,15 @@ namespace AdoptionValidation.Tests {
 				"Every 25.4, 26.1 and whole-table rule says how adopt checks it.");
 		}
 
+		///<summary>Most practices have no patient portal: step 2026120501 adds the column then, and adopt's row check refused each such practice for it.</summary>
+		[TestMethod]
+		public void ThePortalColumn_ThatTheStepAdds_IsExpected_AndNoOtherGeneratedOne() {
+			Assert.IsTrue(AdoptionRowCheck.IsPortalEmailColumn("patient","_portal_active_email"));
+			Assert.IsFalse(AdoptionRowCheck.IsPortalEmailColumn("patient","_another"));
+			Assert.IsFalse(AdoptionRowCheck.IsPortalEmailColumn("claim","_portal_active_email"));
+			StringAssert.Contains(MigrationPreview.GetPortalEmailLine(null,null),"not present; fork step 2026120501 adds it");
+		}
+
 		///<summary>The DXC Patient Credit Score step (B-SHELL) changes program.Enabled and deletes toolbutitem rows on an adopted Open Dental 25.3.48
 		///database: the allowed list has exactly one rule for each, program.Enabled as a whole column and toolbutitem as a whole table, both held row by
 		///row by adopt's check, and no other rule names either table. The reference changes neither table's schema.</summary>

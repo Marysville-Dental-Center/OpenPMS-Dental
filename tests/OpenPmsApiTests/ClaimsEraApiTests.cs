@@ -254,6 +254,36 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(listCalls[1].BodyJson!["OnlyClaimNum"]);
 		}
 
+		///<summary>Alone, without a note: a server without the feature refuses the member, so it goes only where the ERA was answered with it.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void SetEraFinished_SendsNothingElse(bool isFinished) {
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			OpenPmsDentalBusiness.Api.ClaimsArea.TypedPayments.FuncIsServedOverride=() => true;
+			try {
+				ApiClaims.SetEraFinished(41,isFinished);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ClaimsArea.TypedPayments.FuncIsServedOverride=null;
+			}
+			Assert.AreEqual("{\"EraFinished\":"+(isFinished ? "true" : "false")+"}",Fake.Calls.Single().Body);
+		}
+
+		[TestMethod]
+		public void SettleEraClaim_SendsTheClaimAndWhatWasSeen_OrTheClaimAlone() {
+			Fake.AnswerJson("updateEtransNote",new Etrans { EtransNum=41 });
+			OpenPmsDentalBusiness.Api.ClaimsArea.EnteredShort.FuncIsServedOverride=() => true;
+			try {
+				ApiClaims.SettleEraClaim(41,55,33.6m);
+				ApiClaims.SettleEraClaim(41,55,null);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ClaimsArea.EnteredShort.FuncIsServedOverride=null;
+			}
+			CollectionAssert.AreEqual(new[] { "{\"ClaimsSettled\":[{\"ClaimNum\":55,\"Missing\":33.6}]}","{\"ClaimsSettled\":[{\"ClaimNum\":55}]}" },Fake.Calls.Select(x => x.Body).ToArray());
+		}
+
 		[TestMethod]
 		public void SaveNote_EraWindowClosed_UpdateEtransNoteWithTheETag() {
 			Fake.AnswerJson("getEtrans",new Etrans { EtransNum=41 },"\"6\"");

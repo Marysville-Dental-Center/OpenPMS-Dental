@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Copied from etrans.DateTimeTrans based on EtransNum above.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public DateTime DateTimeTrans;
+		///<summary>Not a database column. The ERA's note says that its file was not complete (Etranss.NOTE_FILE_INCOMPLETE). Read with DateTimeTrans.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public bool IsFileIncomplete;
 		///<summary>Not a database column.  Copied from claim.ClinicNum for the associated ClaimNum foreign key.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public long ClinicNum;

@@ -32,6 +32,7 @@ namespace OpenPmsDental {
 			InitializeLayoutManager();
 			_textLimits.Set<Evaluation>(textGradeShowing,nameof(Evaluation.OverallGradeShowing));
 			_textLimits.Set<Evaluation>(textGradeShowingOverride,nameof(Evaluation.OverallGradeShowing));
+			_textLimits.Set<Evaluation>(textNotes,nameof(Evaluation.Notes));
 			Lan.F(this);
 			_evaluation=evaluation;
 			_listEvaluationCriterions=listEvaluationCriterionsNew;
@@ -49,6 +50,7 @@ namespace OpenPmsDental {
 			//This window fills all necessary data on load. This eliminates the need for multiple calls to the database.
 			textDate.Text=_evaluation.DateEval.ToShortDateString();
 			textTitle.Text=_evaluation.EvalTitle;
+			textNotes.Text=_evaluation.Notes;
 			List<GradingScale> listGradingScalesAll=GradingScales.RefreshList();//once: a school has a handful
 			_gradingScale=listGradingScalesAll.Find(x => x.GradingScaleNum==_evaluation.GradingScaleNum);
 			_listGradingScaleItems=GradingScaleItems.Refresh(_evaluation.GradingScaleNum);
@@ -296,13 +298,16 @@ namespace OpenPmsDental {
 
 		private void RecalculateGrades() {
 			//Grades are recalculated after every change to grade numbers. This includes choosing from the grade grid or typing it in manually.
-			//Only Criterion that match the Evaluation grading scale will be considered when calculating grades.
+			//Only Criterion that match the Evaluation grading scale will be considered when calculating grades. A category is a heading without a grade, and never counts.
 			//All other criterion will need to be manually calculated using the override function.
 			float gradeNumberDisplay=0;
 			int critCount=0;
 			float gradeSum=0;
 			float maxPoints=0;
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
+				if(_listEvaluationCriterions[i].IsCategoryName) {
+					continue;
+				}
 				GradingScale gradingScale=_listGradingScales.Find(x=>x.GradingScaleNum==_listEvaluationCriterions[i].GradingScaleNum);
 				if(gradingScale!=null && _gradingScale.ScaleType==gradingScale.ScaleType) {
 					critCount++;
@@ -397,6 +402,7 @@ namespace OpenPmsDental {
 				}
 			}
 			_evaluation.DateEval=DateTime.Parse(textDate.Text);
+			_evaluation.Notes=textNotes.Text;
 			_evaluation.StudentNum=_providerStudent.ProvNum;
 			_evaluation.OverallGradeShowing=textGradeShowing.Text;
 			_evaluation.OverallGradeNumber=gradeNumber;

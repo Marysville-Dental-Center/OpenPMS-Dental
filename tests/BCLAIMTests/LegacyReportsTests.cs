@@ -163,6 +163,31 @@ namespace BCLAIMTests {
 			Assert.AreEqual(0,GetWaiting().Count);
 		}
 
+		///<summary>ERA-AGAIN (docs/specs/deleted-era-again.md): a file that somebody puts back into the folder, because its ERA was deleted, is handed in like any other. Whether anything of it comes in is the API's answer: it
+		///knows an X12 text that is still there. Moved back from the archive it has its time and so its key, which the API must not answer from memory; a copy has a time of its own, and the archive keeps both.</summary>
+		[TestMethod]
+		public void AFilePutInAgain_IsHandedInAgain() {
+			Clearinghouse clearinghouse=InsertClearinghouse(EclaimsCommBridge.ClaimConnect);
+			string path=WriteReport("era.txt","ISA*SYNTHETIC 835~");
+			File.SetCreationTime(path,new DateTime(2026,12,1,8,30,0));
+			_api.FuncReport=x => new ImportLegacyReportResponse { Etype="ERA_835",EtransNums=new List<long> { 7+_api.ListReports.Count } };
+			WhileTheApiKeeps(() => Assert.AreEqual("",Import(clearinghouse)));
+			string pathArchived=Path.Combine(_kit.ResponsePath,"Archive_"+DateTime.Now.Year,"era.txt");
+			File.Move(pathArchived,path);
+			WhileTheApiKeeps(() => Assert.AreEqual("",Import(clearinghouse)));
+			CollectionAssert.AreEqual(new[] { "era.txt" },GetArchived());
+			File.Copy(pathArchived,path);
+			File.SetCreationTime(path,new DateTime(2026,12,2,9,0,0));
+			//The API has it: the file is archived all the same, not handed in for ever.
+			_api.FuncReport=x => new ImportLegacyReportResponse { Etype="ERA_835",EtransNums=new List<long> { 8 },AlreadyImported=true };
+			WhileTheApiKeeps(() => Assert.AreEqual("",Import(clearinghouse)));
+			CollectionAssert.AreEqual(new[] { "era.txt","era_2.txt" },GetArchived());
+			Assert.AreEqual(0,GetWaiting().Count);
+			Assert.AreEqual(3,_api.ListReports.Count(x => x.request.MessageText=="ISA*SYNTHETIC 835~"));
+			Assert.AreEqual(_api.ListReports[0].key,_api.ListReports[1].key);
+			Assert.AreNotEqual(_api.ListReports[0].key,_api.ListReports[2].key);
+		}
+
 		///<summary>A connection still writes a file; an imported one cannot be moved.</summary>
 		[TestMethod]
 		public void AFileInUse_IsLeftForTheNextTime() {

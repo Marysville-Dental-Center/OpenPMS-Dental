@@ -189,7 +189,8 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				Api.SetupLists.ApiLanguages.SetPrefTranslation(prefName.ToString(),language,translation);
+				Api.SetupLists.ApiLanguages.SetPrefTranslation(prefName.ToString(),language,translation,
+					GetFirstOrDefault(x => x.PrefName==prefName.ToString() && x.Language==language)?.Translation??"");
 				return;
 			}
 			LanguagePat languagePatNew=LanguagePats.GetPrefTranslationFromDb(prefName,language);
@@ -243,7 +244,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
 				List<LanguagePat> listLanguagePats=_languagePatCache.GetWhere(x => x.EFormFieldDefNum==eFormFieldDefNum && eFormFieldDefNum!=0);
-				listLanguagePats.ForEach(x => Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,x.Language,""));//empty deletes it
+				listLanguagePats.ForEach(x => Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,x.Language,"",x.Translation??""));//empty deletes it
 				return;
 			}
 			string command="DELETE FROM languagepat WHERE EFormFieldDefNum="+POut.Long(eFormFieldDefNum);
@@ -300,7 +301,7 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
-				Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,threeLetterISO,foreignText);//empty deletes it
+				Api.SetupLists.ApiLanguages.SetEFormFieldTranslation(eFormFieldDefNum,threeLetterISO,foreignText,languagePat?.Translation??"");//empty deletes it
 				return true;
 			}
 			if(foreignText==""){

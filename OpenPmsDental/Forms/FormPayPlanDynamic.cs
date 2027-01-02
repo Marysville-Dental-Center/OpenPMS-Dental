@@ -249,8 +249,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be deleted."));
 				return;
 			}
-			List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(listPayPlanChargeNums);
-			if(listPaySplitsForPayPlanCharges.Count > 0) {
+			if(IsPaidInFull(listPayPlanChargeNums)) {
+				MsgBox.Show(Lan.g(this,PayPlanStandingWords.TextPaidInFull));
+				return;
+			}
+			if(!PayPlanReckoning.IsServed() && GetPaySplitsOn(listPayPlanChargeNums).Count > 0) {
 				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Only a debit charge without a payment can be deleted."));
 				return;
 			}
@@ -259,12 +262,18 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<PayPlanCharge> listPayPlanChargesNotDeleted=null;
-			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true))) {
+			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanReckoning.IsServed() ? PayPlanSaves.DeleteCharges(listPayPlanCharges,LedgerL.Ask)
+				: PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges,doDelete:true)))
+			{
+				Reads_AskAnew();//paid or changed since the window read it
 				return;
 			}
 			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
 				.ForEach(x => PayPlanChargeLog.MakeEntry(x,PayPlanChargeLog.GetDeleted(x)));
-			if(listPayPlanChargesNotDeleted.Count>0) {//paid since the window read it
+			if(listPayPlanChargesNotDeleted.Count>0 && PayPlanReckoning.IsServed()) {
+				MsgBox.Show(Lan.g(this,PayPlanStandingWords.TextPaidInFull));
+			}
+			else if(listPayPlanChargesNotDeleted.Count>0) {//paid since the window read it
 				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Only a debit charge without a payment can be deleted."));
 			}
 			ShowStored(isSilent:true);
@@ -295,8 +304,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be edited."));
 				return;
 			}
-			List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(rowData.ListPayPlanChargeNums);
-			if(listPaySplitsForPayPlanCharges.Count!=0) {
+			if(IsPaidInFull(rowData.ListPayPlanChargeNums)) {
+				MsgBox.Show(Lan.g(this,PayPlanStandingWords.TextPaidInFull));
+				return;
+			}
+			if(!PayPlanReckoning.IsServed() && GetPaySplitsOn(rowData.ListPayPlanChargeNums).Count!=0) {
 				MsgBox.Show(Lan.g(this,"Charges with payments attached cannot be edited."));
 				return;
 			}
@@ -421,6 +433,8 @@ namespace OpenPmsDental {
 			gridCharges.Columns.Add(col);
 			col=new GridColumn(Lan.g("PayPlanAmortization","Balance"),70,HorizontalAlignment.Right);//6
 			gridCharges.Columns.Add(col);
+			PayPlanStandingShown payPlanStandingShown=_apiDialog?.Data?.Standing;
+			PayPlanL.AddStandingColumns(gridCharges,payPlanStandingShown);//7, 8
 			gridCharges.ListGridRows.Clear();
 			List<PayPlanCharge> listPayPlanChargesExpected=GetScheduleCharges(terms);//PAYPLAN-PROJ: the charges to come from the OpenPMS API
 			_dynamicPaymentPlanData.ListPayPlanChargesExpected=listPayPlanChargesExpected;
@@ -438,6 +452,7 @@ namespace OpenPmsDental {
 			}
 			DataTable tableBundledPayments=_dynamicPaymentPlanData.Facts?.TablePaySplits??PaySplits.GetForPayPlan(_dynamicPaymentPlanData.PayPlan.PayPlanNum);
 			List<GridRow> listRows=PayPlanL.CreateRowsForDynamicPayPlanCharges(listPayPlanChargesExpected, tableBundledPayments,ungrouped:checkUngrouped.Checked,_dynamicPaymentPlanData.Facts);
+			PayPlanL.SetStanding(listRows,payPlanStandingShown,isStoredOnly:!IsShowingSavedPlan(terms));
 			int totalsRowIndex = -1; //if -1, then don't show a bold line as the first charge showing has not come due yet.
 			#region Fill Sum Text
 			double balanceAmt=0;
@@ -487,6 +502,7 @@ namespace OpenPmsDental {
 			if(_isScheduleMissing) {
 				textTotalCost.Text="";//PAYPLAN-PROJ: the interest to come is not known.
 			}
+			PayPlanL.SetStandingNote(gridCharges,payPlanStandingShown,totalsRowIndex,PayPlanL.FillMove(butMoveMoney,payPlanStandingShown,_dynamicPaymentPlanData.ListPaySplits));
 			gridCharges.EndUpdate();
 			if(gridCharges.ListGridRows.Count>0 && totalsRowIndex != -1) {
 				gridCharges.ListGridRows[totalsRowIndex].ColorLborder=Color.Black;
@@ -494,6 +510,9 @@ namespace OpenPmsDental {
 			}
 			textAccumulatedDue.Text=PayPlans.GetAccumDue(_dynamicPaymentPlanData.PayPlan.PayPlanNum,_dynamicPaymentPlanData.ListPayPlanChargesDb).ToStringNetFx("f");
 			textPrincPaid.Text=PayPlans.GetPrincPaid(_dynamicPaymentPlanData.AmountPaid,_dynamicPaymentPlanData.PayPlan.PayPlanNum,_dynamicPaymentPlanData.ListPayPlanChargesDb).ToStringNetFx("f");
+			if(payPlanStandingShown!=null) {
+				textPrincPaid.Text=payPlanStandingShown.GetPrincipalPaid().ToString("f");
+			}
 			return true;
 		}
 
@@ -1010,8 +1029,11 @@ namespace OpenPmsDental {
 					MsgBox.Show(Lan.g(this,"The selected charge hasn't been posted yet. Only posted charges can be edited."));
 					return;
 				}
-				List<PaySplit> listPaySplitsForPayPlanCharges=GetPaySplitsOn(rowData.ListPayPlanChargeNums);
-				if(listPaySplitsForPayPlanCharges.Count!=0) {
+				if(IsPaidInFull(rowData.ListPayPlanChargeNums)) {
+					MsgBox.Show(Lan.g(this,PayPlanStandingWords.TextPaidInFull));
+					return;
+				}
+				if(!PayPlanReckoning.IsServed() && GetPaySplitsOn(rowData.ListPayPlanChargeNums).Count!=0) {
 					MsgBox.Show(Lan.g(this,"Charges with payments attached cannot be edited."));
 					return;
 				}

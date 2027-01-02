@@ -57,6 +57,13 @@ namespace OpenPmsDentalBusiness.Api {
 			return SaveMoney<ClaimSplitResult>(new object(),ApiOperations.SplitClaim,PathClaim(claimNum),new SplitClaimRequest { ProcNums=Distinct(listProcNums) },
 				funcIsThere:(x,_) => (x?.NewClaim?.ClaimNum??0)==0 || IsThere(ApiOperations.GetClaim,PathClaim(x!.NewClaim.ClaimNum!.Value)))!.Value ?? new ClaimSplitResult();
 		}
+
+		///<summary>postCanadianEob: staff post the EOB that the form of a Canadian carrier's answer shows. etransNum: the transaction whose form is open. Throws ApiException, for a refusal in the form's own
+		///words.</summary>
+		public static CanadianOutcome PostCanadianEob(long etransNum,CanadianMessage canadianMessage) {
+			return SaveMoney<CanadianOutcome>(new object(),ApiOperations.PostCanadianEob,new Dictionary<string,long> { { "EtransNum",etransNum } },new PostCanadianEobRequest { Message=canadianMessage })!.Value
+				??new CanadianOutcome();
+		}
 		#endregion Edit Claim
 
 		#region Claim procedures

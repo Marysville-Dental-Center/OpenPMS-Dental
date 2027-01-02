@@ -493,7 +493,7 @@
 			<YPos>518</YPos>
 			<Width>300</Width>
 			<Height>100</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>

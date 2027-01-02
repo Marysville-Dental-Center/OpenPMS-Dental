@@ -227,7 +227,7 @@ namespace OpenPmsDentalBusiness{
 					List<EFormField> listEFormFieldsAllergyChecks=listEFormFields.FindAll(x=>x.DbLink.StartsWith("allergy:"));
 					List<EFormField> listEFormFieldsAllergiesOther=listEFormFields.FindAll(x=>x.DbLink=="allergiesOther");
 					if(listEFormFields[i].ValueString=="X") {
-						if(listEFormFieldsAllergyChecks.Any(x=>x.ValueString=="X") || listEFormFieldsAllergiesOther.Any(x=>x.ValueString!="")) {
+						if(listEFormFieldsAllergyChecks.Any(x=>!x.IsHiddenCondit && EFormImport.GetYesNo(x)==true) || listEFormFieldsAllergiesOther.Any(x=>!x.IsHiddenCondit && x.ValueString!="")) {
 							eFormValidation.ErrorMsg="You cannot have '"+listEFormFields[i].ValueLabel+"' checked and an allergy checked or written in.";
 							eFormValidation.PageNum=pageNum;
 							return eFormValidation;
@@ -246,7 +246,7 @@ namespace OpenPmsDentalBusiness{
 					List<EFormField> listEFormFieldsProblemChecks=listEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:"));
 					List<EFormField> listEFormFieldsProblemsOther=listEFormFields.FindAll(x=>x.DbLink=="problemsOther");
 					if(listEFormFields[i].ValueString=="X") {
-						if(listEFormFieldsProblemChecks.Any(x=>x.ValueString=="X") || listEFormFieldsProblemsOther.Any(x=>x.ValueString!="")) {
+						if(listEFormFieldsProblemChecks.Any(x=>!x.IsHiddenCondit && EFormImport.GetYesNo(x)==true) || listEFormFieldsProblemsOther.Any(x=>!x.IsHiddenCondit && x.ValueString!="")) {
 							eFormValidation.ErrorMsg="You cannot have '"+listEFormFields[i].ValueLabel+"' checked and a problem checked or written in.";
 							eFormValidation.PageNum=pageNum;
 							return eFormValidation;
@@ -311,55 +311,76 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Checks the required fields. eClipboard used to be the only place they were checked; with eClipboard cut, the desktop fill window
 		///(FrmEFormFillEdit) calls this on Save. Fields hidden by conditional logic are never required. Checkboxes are only checked here when they are
-		///allergiesNone or problemsNone, and those are checked in Validate. Returns an object that stores the error message and the page number that the problem field is located on. Use the page number to go directly to the problem field. If the return object has an empty error message, everything passed validation.</summary>
+		///allergiesNone or problemsNone, and those are checked in Validate. Returns an object that stores the error message and the page number that the problem field is located on: the first of them when several are missing. Use the page number to go directly to the problem field. If the return object has an empty error message, everything passed validation.</summary>
 		public static EFormValidation ValidateRequired(EForm eForm,bool isMedNoneChecked){
 			Meth.NoCheckMiddleTierRole();
 			EFormValidation eFormValidation=new EFormValidation();
 			List<EFormField> listEFormFields=eForm.ListEFormFields;
-			EFormFields.SetIsHiddenConditFlags(listEFormFields);
+			EFormFields.SetIsHiddenConditFlags(listEFormFields,eForm.DateTimeShown);
+			List<(string label,int pageNum)> listMissing=new List<(string label,int pageNum)>();
 			int pageNum=1;
 			for(int i=0;i<listEFormFields.Count;i++) {
 				if(listEFormFields[i].FieldType==EnumEFormFieldType.PageBreak) {
 					pageNum++;
 					continue;
 				}
-				if(listEFormFields[i].IsHiddenCondit) {
-					continue;
-				}
-				if(listEFormFields[i].FieldType==EnumEFormFieldType.CheckBox) {
-					continue;//Since 25.1 only allergiesNone and problemsNone checkboxes may be required, and Validate handles those.
-				}
-				if(listEFormFields[i].FieldType==EnumEFormFieldType.MedicationList
-					&& listEFormFields[i].IsRequired)
-				{
-					if(EFormMedList.Read(listEFormFields[i].ValueString).Count==0 && !isMedNoneChecked){
-						eFormValidation.ErrorMsg="Medication List is a required field";
-						eFormValidation.PageNum=pageNum;
-						return eFormValidation;
-					}
-				}
-				if(listEFormFields[i].FieldType==EnumEFormFieldType.InsPick) {
-					continue;//An empty Ins Pick answer means None (Open Dental 25.2 docs), which is a valid answer, so Required can't apply.
-				}
-				if(listEFormFields[i].DbLink!="allergiesNone" && listEFormFields[i].DbLink!="problemsNone") {
-					//This is for all the other fields. This does work with radiobuttons, for example. A Patient List field holds the picked PatNum.
-					if(listEFormFields[i].IsRequired
-						&& string.IsNullOrWhiteSpace(listEFormFields[i].ValueString)
-						&& !listEFormFields[i].IsHiddenCondit
-						&& !IsAnsweredByNone(listEFormFields[i],listEFormFields))
-					{
-						string label=listEFormFields[i].ValueLabel;
-						if(listEFormFields[i].FieldType==EnumEFormFieldType.PatientList) {
-							label=EFormPatListLayout.Deserialize(label).Label;
-						}
-						eFormValidation.ErrorMsg=label+" is a required field";
-						eFormValidation.PageNum=pageNum;
-						return eFormValidation;
-					}
+				if(IsMissing(listEFormFields[i],listEFormFields,isMedNoneChecked)) {
+					listMissing.Add((GetLabelOfMissing(listEFormFields[i]),pageNum));
 				}
 			}
-			return eFormValidation;//If we get to here, this object should still have default values and everything passed validation.
+			if(listMissing.Count==0) {
+				return eFormValidation;
+			}
+			eFormValidation.PageNum=listMissing[0].pageNum;
+			if(listMissing.Count==1) {
+				eFormValidation.ErrorMsg=listMissing[0].label+" is a required field";
+				return eFormValidation;
+			}
+			//PARITY-WEB: all at once, and not one after another with each Save
+			eFormValidation.ErrorMsg=Lans.g("EForms","These fields are required:")+"\r\n\r\n"
+				+string.Join("\r\n",listMissing.Take(MISSING_MAX).Select(x => x.label+(pageNum==1 ? "" : " ("+Lans.g("EForms","page")+" "+x.pageNum+")")));
+			if(listMissing.Count>MISSING_MAX) {
+				eFormValidation.ErrorMsg+="\r\n"+string.Format(Lans.g("EForms","and {0} more"),listMissing.Count-MISSING_MAX);
+			}
+			return eFormValidation;
 		}
+
+		///<summary>Of the required fields that are named in one message.</summary>
+		private const int MISSING_MAX=20;
+
+		private static bool IsMissing(EFormField eFormField,List<EFormField> listEFormFields,bool isMedNoneChecked) {
+			if(eFormField.IsHiddenCondit || !eFormField.IsRequired) {
+				return false;
+			}
+			if(eFormField.FieldType==EnumEFormFieldType.CheckBox) {
+				return false;//Since 25.1 only allergiesNone and problemsNone checkboxes may be required, and Validate handles those.
+			}
+			if(eFormField.FieldType==EnumEFormFieldType.InsPick) {
+				return false;//An empty Ins Pick answer means None (Open Dental 25.2 docs), which is a valid answer, so Required can't apply.
+			}
+			if(eFormField.FieldType==EnumEFormFieldType.MedicationList && EFormMedList.Read(eFormField.ValueString).Count==0) {
+				return !isMedNoneChecked;
+			}
+			if(eFormField.DbLink=="allergiesNone" || eFormField.DbLink=="problemsNone") {
+				return false;
+			}
+			//This is for all the other fields. This does work with radiobuttons, for example. A Patient List field holds the picked PatNum.
+			return string.IsNullOrWhiteSpace(eFormField.ValueString) && !IsAnsweredByNone(eFormField,listEFormFields);
+		}
+
+		private static string GetLabelOfMissing(EFormField eFormField) {
+			if(eFormField.FieldType==EnumEFormFieldType.MedicationList) {
+				return "Medication List";//its label is the layout
+			}
+			string label=eFormField.FieldType==EnumEFormFieldType.PatientList ? EFormPatListLayout.Deserialize(eFormField.ValueLabel).Label : eFormField.ValueLabel;
+			if(string.IsNullOrWhiteSpace(label)) {
+				return Lans.g("EForms","A field without a label");
+			}
+			return label.Length<=LABEL_MAX ? label : label.Substring(0,LABEL_MAX).TrimEnd()+"...";
+		}
+
+		///<summary>A label can be a whole paragraph.</summary>
+		private const int LABEL_MAX=100;
 
 		///<summary>Whether the field asks for allergies or problems and the patient checked None of them. A None that is required is answered by any entry (Validate).</summary>
 		private static bool IsAnsweredByNone(EFormField eFormField,List<EFormField> listEFormFields) {

@@ -1,0 +1,6770 @@
+{
+ "About": [
+  "Made up. Amounts in cents. The rules are design.md, section 4; reckoning.py is their exact text.",
+  "Plan.Charges: the debits (those below 0 too). item: the procedure or adjustment a row is for, null for none. kind: 'down' a down payment, 'offset' IsOffset.",
+  "Plan.Money: the splits on the plan. prepay: of the plan's prepayment type. unearned: of another unearned type; it pays like any money, and only AboveCharged leaves it out. named: the PayPlanChargeNum on the split. It changes nothing: every case has to come out the same with 0.",
+  "AsOf: charges count until and with this day; later than Today only where the practice bills in advance. MoneyUntil: null, all money that is entered counts, whatever its date; a statement counts it until its last day. OverdueSince goes by Today. clinic: 0 where it isn't given; provider and clinic together say whose money it is.",
+  "Money.this: of the payment that is being saved, as it is to be; PaymentBefore: what it had on the plan as it is stored. AboveCharged: more than 0, staff are asked about that much (dynamic plans): what this payment adds above all that the plan has charged, also for days to come.",
+  "Remaining: what is left of the whole plan, what is stored for days to come too.",
+  "Expected.Installments: what the patient owes, one for each day. IsToCome: after AsOf; Paid there is what is paid ahead.",
+  "Expected.Charges, for each row that is due: Left is what a payment should put on it (Left of getAccountCharges), LeftAttached what its own procedure or provider has not got (only Logic PayPlan fills that; every other income transfer goes by Left), ToMove the difference, Paid what of the installment's money lies on the row (its own first: for deleting one of several), LateCharge what a late charge may count.",
+  "LeftAttached here is the reckoning's own, for the button that moves money between providers. getAccountCharges answers Left as its LeftAttached too, with Transfer or without: what is only to be moved isn't open there ('All money was entered for one dentist').",
+  "PrepaidMoves: what the run puts on the open rows from the plan's prepayment. NewSplitNames: the charge a split that is put on the plan gets from the server, for older programs.",
+  "Money.ins: what insurance paid, a claim's row with the plan's number. It pays like any money, on a patient's plan too, and is never in ToMove.",
+  "Always: the Left of the installments that are due, less PaidAhead, is Due; the Left of Charges adds up to the same. But where more was given back than paid, nothing is paid and Due is larger than they are by that amount ('More refunded than paid': 300.00 open, Due 320.00)."
+ ],
+ "Cases": [
+  {
+   "What": "Nothing paid",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": []
+   },
+   "Expected": {
+    "Due": 30000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 30000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Exactly the first",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Less than one installment",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 4000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 26000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 4000,
+      "InterestPaid": 0,
+      "Left": 6000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 26000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "$150: the first is paid, the second has $50 left",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 15000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 5000,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 5000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 15000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Three payments of $100, all of them named the first installment",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-10-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-11-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-12-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "The same payments, none of them names an installment",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-10-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-11-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-12-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A payment that names the last one, while the first is open",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 3,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A refund of $50 after all was paid: the newest opens again",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 30000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": -5000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 5000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 5000,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 5000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A payment deleted: what it covered is open, the newest first",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "More refunded than paid",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": -2000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 32000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 32000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Paid ahead: $100 over, nothing else due",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 40000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -10000,
+    "PaidAhead": 10000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Paid ahead as the plan's prepayment",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": true,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -20000,
+    "PaidAhead": 20000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A prepayment covers an installment on its day, also before the day's run",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-01-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 15000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": true,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-01-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [
+     {
+      "PayPlanChargeNum": 2,
+      "Interest": 0,
+      "Principal": 10000
+     }
+    ],
+    "Remaining": -5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Prepaid $150 while three are due: it pays the oldest first",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": true,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 15000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 5000,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 5000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [
+     {
+      "PayPlanChargeNum": 1,
+      "Interest": 0,
+      "Principal": 10000
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Interest": 0,
+      "Principal": 5000
+     }
+    ],
+    "Remaining": 15000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "One payment of $110 that names the first, with interest: $10 interest and $90, then the next day's $10",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 9000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 9000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 11000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 9000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 1000,
+      "Paid": 10000,
+      "InterestPaid": 1000,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 1000,
+      "Paid": 1000,
+      "InterestPaid": 1000,
+      "Left": 9000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 9000,
+      "InterestLeft": 0,
+      "LeftAttached": 9000,
+      "ToMove": 0,
+      "Paid": 1000,
+      "LateCharge": 9000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 9000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An insurance correction on an insurance plan counts with its sign",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 30000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 30000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": -5000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 5000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 30000,
+      "OwedInterest": 0,
+      "Paid": 25000,
+      "InterestPaid": 0,
+      "Left": 5000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 5000,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 0,
+      "Paid": 25000,
+      "LateCharge": 5000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Interest: the oldest day's interest, then its principal, then the next day",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 9000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 9000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 9000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10500,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 19500,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 1000,
+      "Paid": 10000,
+      "InterestPaid": 1000,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 1000,
+      "Paid": 500,
+      "InterestPaid": 500,
+      "Left": 9500
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 1000,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 9500,
+      "InterestLeft": 500,
+      "LeftAttached": 9500,
+      "ToMove": 0,
+      "Paid": 500,
+      "LateCharge": 9500
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 1000,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 19500,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Two procedures of two dentists, a payment for each",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 6000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 4000,
+      "date": "2026-12-31",
+      "item": "Q",
+      "prov": "B",
+      "prepay": false,
+      "named": 2,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Two procedures, a payment that names none: by its dentist",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 6000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 14000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 6000,
+      "InterestPaid": 0,
+      "Left": 4000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 14000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "All money was entered for one dentist: the patient owes nothing, $80 have to be moved",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 4000,
+      "Paid": 4000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 4000,
+      "Paid": 4000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 8000,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Part for the wrong dentist",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 2000,
+      "InterestLeft": 0,
+      "LeftAttached": 2000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An offset takes back what was charged too much, on its own procedure",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2027-01-01",
+      "principal": -2000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": "offset"
+     }
+    ],
+    "Money": []
+   },
+   "Expected": {
+    "Due": 14000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 8000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 8000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 6000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 6000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 2000,
+      "InterestLeft": 0,
+      "LeftAttached": 2000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 2000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 14000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An older plan's adjustment lowers its own day",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": -3000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 7000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 7000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 7000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 7000,
+      "InterestLeft": 0,
+      "LeftAttached": 7000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 7000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 7000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An installment changed from $100 to $80 after it was paid: $20 go to the next",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 8000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 8000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 8000,
+      "OwedInterest": 0,
+      "Paid": 8000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 2000,
+      "InterestPaid": 0,
+      "Left": 8000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 8000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 8000,
+      "InterestLeft": 0,
+      "LeftAttached": 8000,
+      "ToMove": 0,
+      "Paid": 2000,
+      "LateCharge": 8000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 8000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A payment dated ahead is entered and counts, so that no card is charged for it again",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2027-01-15",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "In a statement money counts until its last day",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": "2027-01-01",
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-20",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2027-01-15",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Down payment before the installment of the same day",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": "down"
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 6000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 19000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": true,
+      "IsToCome": false,
+      "Owed": 5000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 1000,
+      "InterestPaid": 0,
+      "Left": 9000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 9000,
+      "InterestLeft": 0,
+      "LeftAttached": 9000,
+      "ToMove": 0,
+      "Paid": 1000,
+      "LateCharge": 9000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 19000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An income transfer on the plan from one installment to another changes nothing",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": -10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 2,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Cents: three of $33.34 on $100.02",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 3334,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 3334,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 3334,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 3334,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 3333,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 3335,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 3334,
+      "OwedInterest": 0,
+      "Paid": 3334,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 3334,
+      "OwedInterest": 0,
+      "Paid": 3333,
+      "InterestPaid": 0,
+      "Left": 1
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 3334,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 3334
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 3334,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 1,
+      "InterestLeft": 0,
+      "LeftAttached": 1,
+      "ToMove": 0,
+      "Paid": 3333,
+      "LateCharge": 1
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 3334,
+      "InterestLeft": 0,
+      "LeftAttached": 3334,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 3334
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 3335,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "To come: what is paid ahead covers the next one that is stored",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2027-02-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 25000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-02-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Money of another provider on a plan without procedures: paid, and to move",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 10000,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 10000,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Another clinic of the same dentist is another one: paid, and to move",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": "",
+      "clinic": 1
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false,
+      "clinic": 2
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 10000,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 10000,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Nobody is asked: the next one was charged ahead, and the payment is for it",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-01-10",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -10000,
+    "PaidAhead": 10000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-01-10",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Staff are asked: $50 more than the plan has charged",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-01-10",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 25000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -15000,
+    "PaidAhead": 15000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-01-10",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -5000,
+    "AboveCharged": 5000
+   }
+  },
+  {
+   "What": "Staff are asked about their own payment only: $10 of it are above, though the plan has $50 more already",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-10-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 1000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -6000,
+    "PaidAhead": 6000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -6000,
+    "AboveCharged": 1000
+   }
+  },
+  {
+   "What": "An old payment that is opened and saved asks nothing",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 15000,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-10-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "An old payment that is made larger by $20: these",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 13000,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-10-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -5000,
+    "AboveCharged": 2000
+   }
+  },
+  {
+   "What": "One row of a day: P's money lies on P, and nothing on Q",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-12-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 6000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 4000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 6000,
+      "InterestPaid": 0,
+      "Left": 4000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 4000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A correction to come that is larger than its day pays the day after it",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-02-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2027-02-01",
+      "principal": -15000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2027-03-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-02-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 0,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-03-01",
+      "Charges": [
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Billed 10 days in advance: due by January 11, overdue only before today",
+   "AsOf": "2027-01-11",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-01-08",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-01",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-01-08",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Zero Out Charges: the day stays and owes nothing; money that names it goes on",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 0,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 3000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 2,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 7000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 0,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 3000,
+      "InterestPaid": 0,
+      "Left": 7000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 7000,
+      "InterestLeft": 0,
+      "LeftAttached": 7000,
+      "ToMove": 0,
+      "Paid": 3000,
+      "LateCharge": 7000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 7000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A correction to come lowers its day once, row by row",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2027-02-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2027-02-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2027-02-01",
+      "principal": -2000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2027-02-01",
+      "Charges": [
+       2,
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 8000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 8000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 8000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Every procedure's money on its own rows first: then what is over, whatever the procedures' numbers",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "R",
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "B",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 5000,
+      "date": "2026-12-31",
+      "item": "Q",
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1,
+       2,
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 15000,
+      "OwedInterest": 0,
+      "Paid": 15000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 5000,
+      "Paid": 5000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 5000,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "The same with the numbers the other way round",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "Z",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 5000,
+      "interest": 0,
+      "item": "R",
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": "Z",
+      "prov": "B",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 5000,
+      "date": "2026-12-31",
+      "item": "Q",
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1,
+       2,
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 15000,
+      "OwedInterest": 0,
+      "Paid": 15000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 5000,
+      "Paid": 5000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 5000,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Money of another unearned type pays, and staff aren't asked about it",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 13000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": true,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -3000,
+    "PaidAhead": 3000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -3000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A receipt has the section like a statement: charges and money until its last day",
+   "AsOf": "2026-12-20",
+   "Today": "2027-01-01",
+   "MoneyUntil": "2026-12-20",
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-11-05",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 10000,
+      "date": "2026-12-28",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 15000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 5000,
+      "InterestPaid": 0,
+      "Left": 5000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 5000,
+      "InterestLeft": 0,
+      "LeftAttached": 5000,
+      "ToMove": 0,
+      "Paid": 5000,
+      "LateCharge": 5000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 15000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Insurance money on a patient's plan is paid money",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": true
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Insurance money for one dentist beside the patient's for the other: all paid, and nothing to move",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 12000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": true
+     },
+     {
+      "amt": 4000,
+      "date": "2026-12-31",
+      "item": "Q",
+      "prov": "B",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     },
+     {
+      "amt": 4000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": true
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Insurance paid more than is due: paid ahead, and nobody is asked",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 15000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": true
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -5000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Insurance paid the plan, and the patient pays $50 more: staff are asked about these",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": false,
+      "ins": true
+     },
+     {
+      "amt": 5000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 0,
+      "unearned": false,
+      "this": true,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": -5000,
+    "PaidAhead": 5000,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": -5000,
+    "AboveCharged": 5000
+   }
+  },
+  {
+   "What": "A new payment on the plan names the oldest that is open",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "NewSplit": {
+    "amt": 10000,
+    "item": null,
+    "prov": "A"
+   },
+   "Expected": {
+    "Due": 20000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 20000,
+    "AboveCharged": 0,
+    "NewSplitNames": 2
+   }
+  },
+  {
+   "What": "A new payment for a procedure names that one's oldest open charge",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 6000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "NewSplit": {
+    "amt": 4000,
+    "item": "Q",
+    "prov": "B"
+   },
+   "Expected": {
+    "Due": 14000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-10-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 6000,
+      "InterestPaid": 0,
+      "Left": 4000
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 6000,
+      "InterestLeft": 0,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 14000,
+    "AboveCharged": 0,
+    "NewSplitNames": 2
+   }
+  },
+  {
+   "What": "All of its own are paid: its first",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-11-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-11-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "Q",
+      "prov": "B",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 12000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "NewSplit": {
+    "amt": 1000,
+    "item": "P",
+    "prov": "A"
+   },
+   "Expected": {
+    "Due": 8000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-11-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       3,
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 2000,
+      "InterestPaid": 0,
+      "Left": 8000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 2000,
+      "LateCharge": 4000
+     },
+     {
+      "PayPlanChargeNum": 4,
+      "Left": 4000,
+      "InterestLeft": 0,
+      "LeftAttached": 4000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 4000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 8000,
+    "AboveCharged": 0,
+    "NewSplitNames": 1
+   }
+  },
+  {
+   "What": "Money over on one procedure pays the same dentist's other one: nothing to move",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 6000,
+      "interest": 0,
+      "item": "P",
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-10-01",
+      "principal": 4000,
+      "interest": 0,
+      "item": "R",
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 10000,
+      "date": "2026-12-31",
+      "item": "P",
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1,
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 6000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 4000,
+      "LateCharge": 0
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 0,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Interest and an adjustment: $50 taken off the last day, with $10 interest on each: no interest counts into what is taken off",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2026-12-01",
+      "principal": -5000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 22000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 6000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 11000,
+      "OwedInterest": 1000,
+      "Paid": 11000,
+      "InterestPaid": 1000,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 11000,
+      "OwedInterest": 1000,
+      "Paid": 11000,
+      "InterestPaid": 1000,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 6000,
+      "OwedInterest": 1000,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 6000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 11000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 11000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 6000,
+      "InterestLeft": 1000,
+      "LeftAttached": 6000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 6000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 6000,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "A charge of -$8.01 beside $16.44 interest is no adjustment: $8.43 are due for it",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 1000,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-12-01",
+      "principal": -801,
+      "interest": 1644,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2027-02-01",
+      "principal": 10000,
+      "interest": 500,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 4,
+      "date": "2027-03-01",
+      "principal": 10801,
+      "interest": 200,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 11000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "Expected": {
+    "Due": 843,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 11000,
+      "OwedInterest": 1000,
+      "Paid": 11000,
+      "InterestPaid": 1000,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 843,
+      "OwedInterest": 843,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 843
+     },
+     {
+      "Date": "2027-02-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10500,
+      "OwedInterest": 500,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10500
+     },
+     {
+      "Date": "2027-03-01",
+      "Charges": [
+       4
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 11001,
+      "OwedInterest": 200,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 11001
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 11000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 843,
+      "InterestLeft": 843,
+      "LeftAttached": 843,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 843
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 22344,
+    "AboveCharged": 0
+   }
+  },
+  {
+   "What": "Money given back names the first",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2026-10-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 2,
+      "date": "2026-11-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     },
+     {
+      "num": 3,
+      "date": "2026-12-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": [
+     {
+      "amt": 20000,
+      "date": "2026-12-31",
+      "item": null,
+      "prov": "A",
+      "prepay": false,
+      "named": 1,
+      "unearned": false,
+      "this": false,
+      "ins": false
+     }
+    ]
+   },
+   "NewSplit": {
+    "amt": -5000,
+    "item": null,
+    "prov": "A"
+   },
+   "Expected": {
+    "Due": 10000,
+    "PaidAhead": 0,
+    "OverdueSince": "2026-12-01",
+    "Installments": [
+     {
+      "Date": "2026-10-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-11-01",
+      "Charges": [
+       2
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 10000,
+      "InterestPaid": 0,
+      "Left": 0
+     },
+     {
+      "Date": "2026-12-01",
+      "Charges": [
+       3
+      ],
+      "IsDownPayment": false,
+      "IsToCome": false,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [
+     {
+      "PayPlanChargeNum": 1,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 2,
+      "Left": 0,
+      "InterestLeft": 0,
+      "LeftAttached": 0,
+      "ToMove": 0,
+      "Paid": 10000,
+      "LateCharge": 0
+     },
+     {
+      "PayPlanChargeNum": 3,
+      "Left": 10000,
+      "InterestLeft": 0,
+      "LeftAttached": 10000,
+      "ToMove": 0,
+      "Paid": 0,
+      "LateCharge": 10000
+     }
+    ],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0,
+    "NewSplitNames": 1
+   }
+  },
+  {
+   "What": "Nothing is charged yet: it names none",
+   "AsOf": "2027-01-01",
+   "Today": "2027-01-01",
+   "MoneyUntil": null,
+   "PaymentBefore": 0,
+   "Plan": {
+    "Charges": [
+     {
+      "num": 1,
+      "date": "2027-02-01",
+      "principal": 10000,
+      "interest": 0,
+      "item": null,
+      "prov": "A",
+      "kind": ""
+     }
+    ],
+    "Money": []
+   },
+   "NewSplit": {
+    "amt": 10000,
+    "item": null,
+    "prov": "A"
+   },
+   "Expected": {
+    "Due": 0,
+    "PaidAhead": 0,
+    "OverdueSince": null,
+    "Installments": [
+     {
+      "Date": "2027-02-01",
+      "Charges": [
+       1
+      ],
+      "IsDownPayment": false,
+      "IsToCome": true,
+      "Owed": 10000,
+      "OwedInterest": 0,
+      "Paid": 0,
+      "InterestPaid": 0,
+      "Left": 10000
+     }
+    ],
+    "Charges": [],
+    "ToMove": 0,
+    "PrepaidMoves": [],
+    "Remaining": 10000,
+    "AboveCharged": 0,
+    "NewSplitNames": 0
+   }
+  }
+ ]
+}

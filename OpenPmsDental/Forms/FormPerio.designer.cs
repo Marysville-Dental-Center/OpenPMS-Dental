@@ -53,6 +53,7 @@ namespace OpenPmsDental {
 			this.butCalculus = new OpenPmsDental.UI.Button();
 			this.butPlaque = new OpenPmsDental.UI.Button();
 			this.butSkip = new OpenPmsDental.UI.Button();
+			this.butUndo = new OpenPmsDental.UI.Button();
 			this.butCount = new OpenPmsDental.UI.Button();
 			this.butPus = new OpenPmsDental.UI.Button();
 			this.butBleed = new OpenPmsDental.UI.Button();
@@ -339,6 +340,19 @@ namespace OpenPmsDental {
 			this.butPlaque.Text = "Plaque";
 			this.toolTip1.SetToolTip(this.butPlaque, "P on your keyboard. With teeth selected (click their numbers), adds plaque to every site of those teeth");
 			this.butPlaque.Click += new System.EventHandler(this.butPlaque_Click);
+			// 
+			// butUndo
+			// 
+			this.butUndo.Enabled = false;
+			this.butUndo.Icon = OpenPmsDental.UI.EnumIcons.Undo;
+			this.butUndo.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.butUndo.Location = new System.Drawing.Point(1115, 245);
+			this.butUndo.Name = "butUndo";
+			this.butUndo.Size = new System.Drawing.Size(78, 32);
+			this.butUndo.TabIndex = 18;
+			this.butUndo.Text = "Undo";
+			this.toolTip1.SetToolTip(this.butUndo, "Ctrl+Z on your keyboard. Takes back the last number or mark");
+			this.butUndo.Click += new System.EventHandler(this.butUndo_Click);
 			// 
 			// butSkip
 			// 
@@ -1211,6 +1225,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.butCalculus);
 			this.Controls.Add(this.butPlaque);
 			this.Controls.Add(this.butPrint);
+			this.Controls.Add(this.butUndo);
 			this.Controls.Add(this.butSkip);
 			this.Controls.Add(this.checkThree);
 			this.Controls.Add(this.label6);
@@ -1289,6 +1304,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butPus;
 		private OpenPmsDental.UI.CheckBox checkThree;
 		private OpenPmsDental.UI.Button butSkip;
+		private OpenPmsDental.UI.Button butUndo;
 		private OpenPmsDental.UI.Button butPrint;
 		private System.Windows.Forms.Button butColorCalculus;
 		private System.Windows.Forms.Button butColorPlaque;

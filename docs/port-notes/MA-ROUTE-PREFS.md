@@ -20,7 +20,7 @@ Routed, a save makes no direct write of the preferences that are the API's, sign
 - **No answer.** Save pressed again sends the same request with the same key. `PrefEdits.UndoSave` and `PrefsShown` count nothing as saved until the answer is there.
 - **Refused.** The API's sentence is shown with what it says of each setting, for a missing permission as well: `ApiTransport` now keeps the `errors` of a `403`, which it had dropped.
 - **A credential** goes in without its old value; its value comes back in no answer, and no log line has it.
-- **Before anybody is signed in** (`KeepUntilSignIn`): the day of the monthly backup reminder, and the switch of the supplemental backups (only to off). This computer uses them at once; they are sent in the background once a user is
+- **Before anybody is signed in** (`KeepUntilSignIn`): the day of the monthly backup reminder. (Since 2027-01-01 not the switch of Open Dental's supplemental backups: the adoption and the new database turn it off.) This computer uses it at once; it is sent in the background once a user is
   signed in, as that user. The API away, the program starts and works, and sets them again at its next start. A refusal of these is a line in the program's log, never a message.
 - **The domain's identifier** (`DomainObjectGuid`, `DomainGuid`): a domain sign-in finds it while none is stored. Whoever stores it decides which domain the practice trusts, so it takes SecurityAdmin, also while it is blank and **with the area off too**: this
   computer uses what it found, in memory and only with the login path it was found at, and stores it when a user with SecurityAdmin signs in; else it finds it again at the next start. A domain sign-in works on a computer where it is never stored.
@@ -80,7 +80,7 @@ Each is a **bug** the move fixes (its number in [section 6](../specs/api-prefere
 | 10 | A number in a culture with a decimal comma | stored as typed ("5,50"), or with a point, which was then read as 0 | stored with a point and read as the number | bug 22 |
 | 11 | The day of the backup reminder | `2026-12-24 00:00:00` | `2026-12-24` | the same: read alike |
 | 12 | The domain's identifier, found by a domain sign-in while none is stored | in memory; stored when a user with SecurityAdmin signs in (until this package: at once, by nobody) | the same, in the background | the same |
-| 13 | The backup reminder, the supplemental backups | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
+| 13 | The backup reminder | at once, before the sign-in | after it, in the background | the same: this computer uses them at once |
 | 14 | A new recall type refused for its settings | (cannot happen) | the type stays, and Save sends the settings again | the same outcome once saved |
 | 15 | A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
 | 16 | An amount typed with a comma ("1,000") in Billing Options or Finance Charges | stored as typed until bug 23 | refused as no number | Closed: it is sent as a plain number |

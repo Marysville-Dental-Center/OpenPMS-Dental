@@ -86,6 +86,16 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		public string ChoicesWords { get; }
 		///<summary>Null: it can be deleted.</summary>
 		public string? DeleteRefusal { get; }
+		///<summary>By its status as the API has it. False as well when that is not said.</summary>
+		public bool IsFinalized { get; }
+		///<summary>The API has the feature TypedPayments: what stood on a claim before, what is on no claim and who called the ERA finished are its words.</summary>
+		public bool HasTypedPayments { get; }
+		///<summary>Everything of the ERA is entered but money that is on no claim: staff may call it finished.</summary>
+		public bool MayBeFinished { get; }
+		///<summary>Null: nobody called it finished.</summary>
+		public EraFinished? Finished { get; }
+		///<summary>Why Batch makes no payment now. "": it makes one.</summary>
+		public string BatchRefusal { get; }
 
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
 		public EraRead(EraQuestion eraQuestion,JsonObject jsonObject):base(ApiOperations.GetEraEdit) {
@@ -97,6 +107,12 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			ListChoices=ReadFacts<List<EraEditDataChoicesItem>>(Need(jsonObject,"Choices"),"Choices");
 			ChoicesWords=NeedValueOrNull(jsonObject,"ChoicesWords")?.GetValue<string>()??"";
 			DeleteRefusal=NeedValueOrNull(jsonObject,"DeleteRefusal")?.GetValue<string>();
+			IsFinalized=jsonObject[nameof(EraEditData.Summary)] is JsonObject jsonObjectSummary && jsonObjectSummary[nameof(EraSummary.Status)] is JsonValue jsonValueStatus && jsonValueStatus.TryGetValue(out string? status)
+				&& EraTypedBefore.IsFinalized((X835Status)(EraNames.Status.GetValue(status!)??0));
+			HasTypedPayments=jsonObject[nameof(EraEditData.MayBeFinished)] is JsonValue;
+			MayBeFinished=HasTypedPayments && jsonObject[nameof(EraEditData.MayBeFinished)]!.GetValueKind()==System.Text.Json.JsonValueKind.True;
+			Finished=jsonObject[nameof(EraEditData.Finished)] is JsonObject jsonObjectFinished ? ReadFacts<EraFinished>(jsonObjectFinished,nameof(EraEditData.Finished)) : null;
+			BatchRefusal=jsonObject[nameof(EraEditData.BatchRefusal)] is JsonValue jsonValueRefusal && jsonValueRefusal.TryGetValue(out string? batchRefusal) ? batchRefusal! : "";
 			_dictPatients=ReadPeople(jsonObject).ToDictionary(x => x.PatNum);
 			JsonObject? jsonObjectMessage=NeedOrNull(jsonObject,"Message");
 			if(jsonObjectMessage==null) {
@@ -114,7 +130,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 
 		private EraClaimState MakeState(EraClaim eraClaim) {
 			EraClaimState eraClaimState=new EraClaimState { IsEntered=eraClaim.IsEntered,MayBeEntered=eraClaim.MayBeEntered,IsSupplemental=eraClaim.IsSupplemental,
-				Missing=new EraMissing { Amount=eraClaim.NotEnteredPaidIfKnown??0,IsNotRead=eraClaim.NotEnteredPaidIfKnown==null },DoNamesDiffer=eraClaim.DoNamesDiffer==true };
+				Missing=new EraMissing { Amount=eraClaim.NotEnteredPaidIfKnown??0,IsNotRead=eraClaim.NotEnteredPaidIfKnown==null },DoNamesDiffer=eraClaim.DoNamesDiffer==true,
+				IsPaidBeforeKnown=HasTypedPayments,PaidBefore=eraClaim.PaymentBefore?.PaidWithoutEra??0,EnterRestIn=eraClaim.EnterRestIn??"" };
 			if(eraClaim.Claim==null) {
 				return eraClaimState;
 			}
@@ -194,11 +211,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				PathValues=new Dictionary<string,long> { ["EtransNum"]=eraQuestion.EtransNum },Query=listQuery }).Value!);
 		}
 
-		///<summary>The message as this user may see it, for a print as the payer sent it.</summary>
-		public static string ReadMessageText(long etransMessageTextNum,bool isForPrint=false) {
+		///<summary>The message as this user may see it; for a print, or for a message to a payer that repeats it, as it was sent.</summary>
+		public static string ReadMessageText(long etransMessageTextNum,bool isForPrint=false,bool isForClaim=false) {
 			return EtransMessageTexts.TidyMessageTextX12(SetupLists.SetupListCalls.Send<EtransMessageText>(new ApiCall(ApiOperations.GetEtransMessageText) {
 				PathValues=new Dictionary<string,long> { ["EtransMessageTextNum"]=etransMessageTextNum },
-				Query=isForPrint ? new[] { KeyValuePair.Create("ForPrint","true") } : new KeyValuePair<string,string>[0] }).Value!.MessageText);//as EtransEditReads.ReadForPrint
+				Query=isForPrint || isForClaim ? new[] { KeyValuePair.Create(isForPrint ? "ForPrint" : "ForClaim","true") } : new KeyValuePair<string,string>[0] }).Value!.MessageText);//as EtransEditReads.ReadForPrint
 		}
 
 		///<summary>For each claim the ERAs that it is matched with, or else those that name its identifier (IsMatched false), the newest first.</summary>

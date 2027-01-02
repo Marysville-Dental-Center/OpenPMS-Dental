@@ -152,8 +152,7 @@ namespace ODOPTSTests {
 			StringAssert.Contains(code,"EFormImport.ImportAutoFields(EFormCur,out List<string> listNotImported);");
 			StringAssert.Contains(code,"string notImported=EFormImport.GetNotImportedMessage(listNotImported);");
 			string import=ScratchDb.ReadRepoFile("OpenPmsDentalBusiness","EForms","EFormImport.cs");
-			StringAssert.Contains(import,"listNotImported.Add(GetAllergyNotImportedText(listStrsInput[a]));");
-			StringAssert.Contains(import,"listNotImported.Add(GetProblemNotImportedText(listStrsInput[a]));");
+			StringAssert.Contains(import,"IsAllergiesAsOther(),IsProblemsAsOther(),listNotImported,");
 		}
 		#endregion eForm import
 

@@ -16,12 +16,12 @@ namespace ApiTrialTests.Reads {
 		private const int COUNT=8;
 
 		public static IEnumerable<ReadTrial> Get() {
-			yield return new ReadTrial("Appointments to come") { Covers=new[] { "Appointments.GetFutureSchedApts" },Operations=new[] { ApiRowTables.Get<Appointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => {
+			yield return new ReadTrial("Appointments to come") { Covers=new[] { "Appointments.GetFutureSchedApts" },Operations=new[] { ApiRowTables.Get<Appointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Cases=x => {
 				List<long> listPatNums=x.GetNums("SELECT DISTINCT PatNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Scheduled+" ORDER BY PatNum DESC LIMIT "+COUNT);
 				return listPatNums.Select(y => new ReadCase("PatNum "+y,() => Appointments.GetFutureSchedApts(y)) { Rules=GetRules<Appointment>(nameof(Appointment.AptDateTime)) })
 					.Append(new ReadCase("several patients",() => Appointments.GetFutureSchedApts(listPatNums)) { Rules=GetRules<Appointment>(nameof(Appointment.AptDateTime)) });
 			} };
-			yield return new ReadTrial("The appointment of a planned one") { Covers=new[] { "Appointments.GetScheduledPlannedApt" },Operations=new[] { ApiRowTables.Get<Appointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule },
+			yield return new ReadTrial("The appointment of a planned one") { Covers=new[] { "Appointments.GetScheduledPlannedApt" },Operations=new[] { ApiRowTables.Get<Appointment>().List! },Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },
 				//A user limited to clinics is not told of one in another clinic (the port note).
 				Cases=x => x.GetNums("SELECT AptNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Planned+(!x.User.ClinicIsRestricted ? "" : " AND NOT EXISTS(SELECT * FROM appointment a WHERE a.NextAptNum=appointment.AptNum AND a.ClinicNum NOT IN ("
 					+string.Join(",",x.GetClinicNums().Append(0))+"))")+" ORDER BY EXISTS(SELECT * FROM appointment a WHERE a.NextAptNum=appointment.AptNum) DESC,AptNum DESC LIMIT "+COUNT)
@@ -35,7 +35,7 @@ namespace ApiTrialTests.Reads {
 			} };
 			//Needs a service from 01ddcee on (Parts=MessageFacts). Every field of a template that is not of the patient's own record, filled in either way.
 			yield return new ReadTrial("E-mail template, what it says of a patient") { Operations=new[] { ApiOperations.GetPatient },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView },
 				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN (SELECT PatNum FROM ((SELECT PatNum FROM appointment WHERE AptStatus="+(int)ApptStatus.Scheduled+" AND AptDateTime>NOW() ORDER BY AptNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM recall ORDER BY RecallNum DESC LIMIT "+COUNT
 					+") UNION (SELECT PatNum FROM creditcard ORDER BY CreditCardNum DESC LIMIT "+COUNT+") UNION (SELECT PatNum FROM refattach WHERE RefType="+(int)ReferralType.RefFrom+" ORDER BY RefAttachNum DESC LIMIT "+COUNT+")) somebody)")//who is there: nobody writes to a patient who is gone
 					.Select(y => new ReadCase("PatNum "+y,() => FillTemplate(y,null),() => FillTemplate(y,OpenPmsDentalBusiness.Api.PatientsArea.MessageFactReads.Read(y)))) };

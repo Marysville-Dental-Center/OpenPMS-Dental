@@ -96,6 +96,7 @@
 					<ui:Button x:Name="butCallOpen" Width="104" Height="24" Margin="8,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Open contact" Click="butCallOpen_Click" />
 					<ui:Button x:Name="butCallPlay" Width="60" Height="24" Margin="120,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Play" Click="butCallPlay_Click" />
 					<ui:Button x:Name="butCallStop" Width="60" Height="24" Margin="188,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Stop" Click="butStop_Click" />
+					<local:CtrlSoundPlace x:Name="ctrlSoundPlaceCall" Margin="264,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 					<ui:Grid ColumnsResizable="True" x:Name="gridCalls" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,71,8,40" Title="Calls" />
 					<ui:Button x:Name="butMoreCalls" Width="60" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreCalls_Click" />
 				</Grid>
@@ -110,6 +111,7 @@
 					<ui:Button x:Name="butVmOpen" Width="104" Height="24" Margin="8,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Open contact" Click="butVmOpen_Click" />
 					<ui:Button x:Name="butVmPlay" Width="60" Height="24" Margin="120,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Play" Click="butVmPlay_Click" />
 					<ui:Button x:Name="butVmStop" Width="60" Height="24" Margin="188,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="Stop" Click="butStop_Click" />
+					<local:CtrlSoundPlace x:Name="ctrlSoundPlaceVm" Margin="264,39,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 					<ui:Grid ColumnsResizable="True" x:Name="gridVoicemail" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="8,71,8,40" Title="Voicemail" />
 					<ui:Button x:Name="butMoreVm" Width="60" Height="24" Margin="8,0,0,8" HorizontalAlignment="Left" VerticalAlignment="Bottom" Text="More" Click="butMoreVm_Click" />
 				</Grid>

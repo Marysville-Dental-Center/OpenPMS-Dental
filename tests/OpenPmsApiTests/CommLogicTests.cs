@@ -168,6 +168,46 @@ namespace OpenPmsApi.Tests {
 			public void Stop() {
 				CountStops++;
 			}
+
+			public string Waits="";
+
+			public void Pause() {
+				Waits+="P";
+			}
+
+			public void Resume() {
+				Waits+="R";
+			}
+
+			public TimeSpan Position { get; set; }
+			public TimeSpan Length => TimeSpan.FromSeconds(65);
+		}
+
+		///<summary>PARITY-WEB: what was missed is heard again without all that came before.</summary>
+		[TestMethod]
+		public void Player_WaitsAndGoesOn_AndGoesToAPlace() {
+			RecordingOutput recordingOutput=new RecordingOutput();
+			using CommSoundPlayer commSoundPlayer=new CommSoundPlayer(recordingOutput);
+			commSoundPlayer.TogglePause();
+			commSoundPlayer.Position=TimeSpan.FromSeconds(5);
+			Assert.AreEqual((false,"",TimeSpan.Zero),(commSoundPlayer.IsPaused,recordingOutput.Waits,recordingOutput.Position),"nothing plays");
+			ApiMedia apiMedia=new ApiMedia(200,"audio/wav",FakeCommApi.MakeWav());
+			Assert.AreEqual("",commSoundPlayer.Play(apiMedia));
+			commSoundPlayer.TogglePause();
+			Assert.IsTrue(commSoundPlayer.IsPaused && commSoundPlayer.IsPlaying,"it waits, and Stop is still there for it");
+			commSoundPlayer.Position=TimeSpan.FromSeconds(12);
+			Assert.AreEqual("0:12 / 1:05",CommSoundPlayer.GetPlaceText(commSoundPlayer.Position,commSoundPlayer.Length));
+			commSoundPlayer.Position=TimeSpan.FromSeconds(90);
+			Assert.AreEqual(TimeSpan.FromSeconds(65),commSoundPlayer.Position);
+			commSoundPlayer.Position=TimeSpan.FromSeconds(-3);
+			Assert.AreEqual(TimeSpan.Zero,commSoundPlayer.Position);
+			commSoundPlayer.TogglePause();
+			Assert.AreEqual("PR",recordingOutput.Waits);
+			commSoundPlayer.TogglePause();
+			commSoundPlayer.Play(apiMedia);
+			Assert.IsFalse(commSoundPlayer.IsPaused,"another one begins, and doesn't wait");
+			recordingOutput.ActionEnded!();
+			Assert.AreEqual((false,TimeSpan.Zero),(commSoundPlayer.IsPlaying,commSoundPlayer.Length));
 		}
 
 		[TestMethod]

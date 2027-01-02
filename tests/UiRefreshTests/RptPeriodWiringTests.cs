@@ -52,7 +52,7 @@ namespace UiRefreshTests {
 			string root=RepoRoot();
 			string textMore=File.ReadAllText(Path.Combine(root,"OpenPmsDental","Forms","FormReportsMore.cs"));
 			StringAssert.Contains(textMore,"public partial class FormReportsMore:FormODBase,IReportPeriodSource {");
-			StringAssert.Matches(textMore,new Regex(@"InitializeComponent\(\);\s*\r?\n\s*BuildPeriodBox\(\);.*\r?\n\s*InitializeLayoutManager\(\);"));
+			StringAssert.Matches(textMore,new Regex(@"InitializeComponent\(\);\s*\r?\n\s*BuildFind\(\);\s*\r?\n\s*BuildPeriodBox\(\);.*\r?\n\s*InitializeLayoutManager\(\);"));
 			string bodyShow=FontPinTests.GetMethodBody(textMore,"ShowNonModalReport");
 			StringAssert.Contains(bodyShow,"ReportPeriodRows.HandOver(form,dateFrom,dateTo);","a report opened after the window closes is handed the period");
 			string textMain=File.ReadAllText(Path.Combine(root,"OpenPmsDental","Main Modules","FormOpenDental.cs"));

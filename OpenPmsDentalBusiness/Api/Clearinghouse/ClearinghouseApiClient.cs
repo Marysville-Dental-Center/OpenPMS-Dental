@@ -39,7 +39,7 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 		///<summary>CH-MAIL (docs/specs/clearinghouse-followups.md, section 4): what Claims to Send's To mail calls.</summary>
 		public static IReadOnlyList<string> OperationIdsMailings { get; }=Array.AsReadOnly(new[] {
 			ApiOperations.ListClearinghouseMailings.OperationId,ApiOperations.PrintClearinghouseMailings.OperationId,
-			ApiOperations.GetClearinghouseMailing.OperationId,ApiOperations.GetClearinghouseMailingDocument.OperationId,
+			ApiOperations.GetClearinghouseMailingDocument.OperationId,
 			ApiOperations.MarkClearinghouseMailingPrinted.OperationId,ApiOperations.MarkClearinghouseMailingMailed.OperationId,
 			ApiOperations.CancelClearinghouseMailing.OperationId });
 		///<summary>CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): the report types a payer requires for procedure codes, which Send
@@ -198,6 +198,73 @@ namespace OpenPmsDentalBusiness.Api.Clearinghouse {
 			};
 			_funcSession().Send<ClearinghouseReport>(apiCall);
 		}
+
+		#region Deleted ERAs
+		///<summary>ERA-AGAIN (docs/specs/deleted-era-again.md, section 2): where the server lists that a report says how many of its ERAs were deleted, and brings them back when it is asked. One for each of its two sources.</summary>
+		public const string ResourcePathReports="/clearinghouse/reports";
+		public const string ResourcePathConnectors="/clearinghouse/connectors";
+		public const string FeatureImportAgain="ImportAgain";
+		///<summary>The report waits already, or none of its ERAs is deleted any more.</summary>
+		public const string CodeReportNotWaiting="report_not_waiting";
+		///<summary>Tests only: a server that lists it for both, or for none.</summary>
+		public static Func<bool>? FuncIsImportAgainServedOverride { get; set; }
+
+		public static bool IsImportAgainServed(SystemCapabilities? systemCapabilities,string resourcePath) {
+			return FuncIsImportAgainServedOverride?.Invoke()??(systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,resourcePath,FeatureImportAgain));
+		}
+
+		///<summary>For which of its two sources the server lists it now.</summary>
+		public (bool isReports,bool isConnectors) GetImportAgainServed() {
+			SystemCapabilities systemCapabilities=_funcSession().Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)).Value!;
+			return (IsImportAgainServed(systemCapabilities,ResourcePathReports),IsImportAgainServed(systemCapabilities,ResourcePathConnectors));
+		}
+
+		///<summary>The remittances of the server's own clearinghouse, available since then, of which an ERA was deleted. Only where GetImportAgainServed says so, as the three below.</summary>
+		public List<ClearinghouseReport> ListReportsOfDeletedEras(DateTimeOffset dateTimeSince) {
+			List<ClearinghouseReport> listReports=new List<ClearinghouseReport>();
+			ClearinghouseReportList clearinghouseReportList;
+			int offset=0;
+			do {//to the end: what is left out could be the one that somebody looks for
+				clearinghouseReportList=_funcSession().Send<ClearinghouseReportList>(new ApiCall(ApiOperations.ListClearinghouseReports) {
+					Query=new List<KeyValuePair<string,string>> {
+						new KeyValuePair<string,string>("State","Acknowledged"),
+						new KeyValuePair<string,string>("Type","Remittance835"),
+						new KeyValuePair<string,string>("From",dateTimeSince.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture)),
+						new KeyValuePair<string,string>("Offset",offset.ToString(CultureInfo.InvariantCulture)),
+						new KeyValuePair<string,string>("Limit",ReportPageSize.ToString(CultureInfo.InvariantCulture)),
+					},
+				}).Value!;
+				listReports.AddRange(clearinghouseReportList.Items.Where(x => x.DeletedEras>0));
+				offset+=ReportPageSize;
+			} while(clearinghouseReportList.Items.Count>0 && !string.IsNullOrEmpty(clearinghouseReportList.Next));
+			return listReports;
+		}
+
+		///<summary>The same of the clearinghouse connectors, imported within so many days.</summary>
+		public List<ClearinghouseConnectorReport> ListConnectorReportsOfDeletedEras(int days) {
+			ClearinghouseConnectorList clearinghouseConnectorList=_funcSession().Send<ClearinghouseConnectorList>(new ApiCall(ApiOperations.ListClearinghouseConnectors) {
+				Query=new List<KeyValuePair<string,string>> {
+					new KeyValuePair<string,string>("ReportsOnly","true"),
+					new KeyValuePair<string,string>("DecidedDays",days.ToString(CultureInfo.InvariantCulture)),
+				},
+			}).Value!;
+			return clearinghouseConnectorList.Reports.FindAll(x => x.State=="Imported" && x.DeletedEras>0);
+		}
+
+		///<summary>The report waits again, and the server imports those of its ERAs that were deleted, by itself and at once. 409 CodeReportNotWaiting when none is deleted any more.</summary>
+		public void ImportReportAgain(long reportNum,string idempotencyKey) {
+			_funcSession().Send<ClearinghouseReport>(new ApiCall(ApiOperations.AcknowledgeClearinghouseReport) {
+				PathValues=new Dictionary<string,long> { { "ReportNum",reportNum } },IdempotencyKey=idempotencyKey,
+				Body=new AcknowledgeClearinghouseReportRequest { ImportAgain=true } });
+		}
+
+		///<summary>The same for a connector's report.</summary>
+		public void ImportConnectorReportAgain(long reportNum,string idempotencyKey) {
+			_funcSession().Send<ClearinghouseConnectorReport>(new ApiCall(ApiOperations.DecideClearinghouseConnectorReport) {
+				PathValues=new Dictionary<string,long> { { "ReportNum",reportNum } },IdempotencyKey=idempotencyKey,
+				Body=new ClearinghouseConnectorDecide { Decision="Import" } });
+		}
+		#endregion Deleted ERAs
 
 		///<summary>Sends a 270 (requestClearinghouseEligibility), waiting up to EligibilityWaitSeconds for the payer. The answer has the 271 (or a 999 or
 		///TA1), or none with the inquiry's number when the payer is slow (a 202: ask GetEligibilityX12 after RetryAfterSeconds).</summary>

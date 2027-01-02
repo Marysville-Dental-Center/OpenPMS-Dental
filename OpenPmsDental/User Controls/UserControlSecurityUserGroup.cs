@@ -9,8 +9,7 @@ using System.ComponentModel;
 using CodeBase;
 
 namespace OpenPmsDental {
-	///<summary>This control contains the User and User Group edit tabs for use in FormSecurity 
-	///and FormCentralSecurity so that any changes need not be made in multiple places.
+	///<summary>This control contains the User and User Group edit tabs for use in FormSecurity.
 	///The implementing class should handle all the "Security Events" listed in the designer.</summary>
 	public partial class UserControlSecurityUserGroup:UserControl {
 		#region Private Variables
@@ -51,13 +50,6 @@ namespace OpenPmsDental {
 		#endregion
 		#region Properties
 		#region Public
-		[Category("Security Properties"), Description("Set to true when this user control is used in the CEMT tool. "+
-			"When true, includes CEMT users and user groups and hides the User Filters.")]
-		public bool IsForCEMT {
-			get;
-			set;
-		}
-
 		///<summary>The user selected in the "Users" tab. Setting the SelectedUser to null or a user that does not exist in the listbox does nothing.</summary>
 		public Userod SelectedUser {
 			get {
@@ -101,7 +93,7 @@ namespace OpenPmsDental {
 		}
 
 		private void UserControlUserGroupSecurity_Load(object sender,EventArgs e) {
-			if(CopyUserClick!=null) {//CEMT currently does not define/allow a user to be copied.
+			if(CopyUserClick!=null) {
 				contextMenuUsers.Items.Add(Lan.g(this,"Copy User"),null,new EventHandler(butCopyUser_Click));
 				gridUsers.ContextMenuStrip=contextMenuUsers;
 				gridUsers.DoAddGridItemsToContextMenuStrip=true;//Copy Cell Text, Copy Rows and the links after Copy User, as before
@@ -154,19 +146,16 @@ namespace OpenPmsDental {
 			comboGroups.Items.Clear();
 			comboGroups.Items.Add(Lan.g(this,"All Groups"));
 			comboGroups.SelectedIndex=0;
-			foreach(UserGroup groupCur in UserGroups.GetList(IsForCEMT)) {
+			foreach(UserGroup groupCur in UserGroups.GetList()) {
 				comboGroups.Items.Add(groupCur.Description,groupCur);
 			}
 		}
 
-		///<summary>Returns a filtered list of userods that should be displayed. Includes CEMT users when IsCEMT is true.</summary>
+		///<summary>Returns a filtered list of userods that should be displayed.</summary>
 		private List<Userod> GetFilteredUsersHelper() {
 			List<Userod> listUserOds = Userods.GetDeepCopy();
 			if(_dictProvNumProvs == null || listUserOds.Exists(x => x.ProvNum!=0 && !_dictProvNumProvs.ContainsKey(x.ProvNum) && Providers.GetProv(x.ProvNum)!=null)) { //fill the dictionary if needed; again for a provider who was added since
 				_dictProvNumProvs=Providers.GetMultProviders(Userods.GetDeepCopy().Select(x => x.ProvNum).ToList()).ToDictionary(x => x.ProvNum,x => x);
-			}
-			if(!IsForCEMT){
-				listUserOds.RemoveAll(x => x.IsFromCentralManager);//NEVER show CEMT users when not in the CEMT tool.
 			}
 			if(!checkShowHidden.Checked) {
 				listUserOds.RemoveAll(x => x.IsHidden);
@@ -236,7 +225,7 @@ namespace OpenPmsDental {
 		///<summary>Refreshes the UserGroups list box on the "User" tab. Also refreshes the security tree. 
 		///Public so that it can be called from the Form that implements this control.</summary>
 		public void RefreshUserTabGroups() {
-			List<UserGroup> listUserGroups=(SelectedUser==null) ? UserGroups.GetList(IsForCEMT) : SelectedUser.GetGroups(IsForCEMT);
+			List<UserGroup> listUserGroups=(SelectedUser==null) ? UserGroups.GetList() : SelectedUser.GetGroups();
 			_isFillingList=true;
 			listUserTabUserGroups.Items.Clear();
 			for(int i=0;i<listUserGroups.Count;i++) {
@@ -295,7 +284,7 @@ namespace OpenPmsDental {
 		///<summary>Fills gridUsers. Public so that it can be called from the Form that implements this control.</summary>
 		public void FillGridUsers() {
 			_dictStrengths=null;
-			if(!this.DesignMode && !IsForCEMT) {
+			if(!this.DesignMode) {
 				SecurityAreaL.TrySave(() => _dictStrengths=Userods.GetPasswordStrengths());
 			}
 			FillGridUsersShown();
@@ -390,7 +379,7 @@ namespace OpenPmsDental {
 			_isFillingList=true;
 			UserGroup selectedGroup = SelectedUserGroup; //Preserve Usergroup selection.
 			listUserGroupTabUserGroups.Items.Clear();
-			foreach(UserGroup groupCur in UserGroups.GetList(IsForCEMT)) {
+			foreach(UserGroup groupCur in UserGroups.GetList()) {
 				listUserGroupTabUserGroups.Items.Add(groupCur.Description,groupCur);
 				if(selectedGroup != null && groupCur.UserGroupNum == selectedGroup.UserGroupNum) {
 					listUserGroupTabUserGroups.SelectedItem=groupCur;

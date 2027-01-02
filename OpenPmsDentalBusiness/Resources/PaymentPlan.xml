@@ -252,7 +252,7 @@
       <SheetDefNum>84</SheetDefNum>
       <FieldType>Grid</FieldType>
       <FieldName>PayPlanMain</FieldName>
-      <FieldValue />
+      <FieldValue>PaidLeft</FieldValue>
       <FontSize>9</FontSize>
       <FontName>Tahoma</FontName>
       <FontIsBold>false</FontIsBold>

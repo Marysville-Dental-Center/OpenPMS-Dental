@@ -111,14 +111,24 @@ namespace OpenPmsDentalBusiness {
 				SheetUtil.SetDefaultValueForComboBoxes(sheet);
 			}
 			//this will set the page breaks as well as adjust for growth behavior
-			SheetUtil.CalculateHeights(sheet,dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,pat,patGuar);
-			int pageCount=Sheets.CalculatePageCount(sheet,_printMargin);
-			for(int i=0;i<pageCount;i++) {
-				_pagesPrinted=i;
-				PdfPage pdfPage=pdfDocument.AddPage();
-				_yPosPrint=CreatePdfPage(sheet,pdfPage,dataSet,pat: pat,patGuar: patGuar,_yPosPrint);
+			List<(SheetField field,float fontSize)> listFontSizes=sheet.SheetFields.ConvertAll(x => (x,x.FontSize));
+			SheetTextFit.LayOut(sheet,isPdf:true,() => SheetUtil.CalculateHeights(sheet,dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,pat,patGuar));
+			List<(SheetField field,string text)> listTexts=sheet.SheetFields.ConvertAll(x => (x,x.FieldValue));
+			try {
+				SheetTextFit.CheckPdf(sheet);//Who asks for it has been asked before (SheetTextCutL): this is for a PDF that the program makes by itself.
+				int pageCount=Sheets.CalculatePageCount(sheet,_printMargin);
+				for(int i=0;i<pageCount;i++) {
+					_pagesPrinted=i;
+					PdfPage pdfPage=pdfDocument.AddPage();
+					_yPosPrint=CreatePdfPage(sheet,pdfPage,dataSet,pat: pat,patGuar: patGuar,_yPosPrint);
+				}
 			}
-			_isPrinting=false;
+			finally {//Smaller letters and shorter names are the PDF's alone: the sheet may be saved.
+				_isPrinting=false;
+				listFontSizes.ForEach(x => x.field.FontSize=x.fontSize);
+				listTexts.ForEach(x => x.field.FieldValue=x.text);
+				SheetUtil.UntrimHeights(sheet);
+			}
 			GC.Collect();//We are done creating the pdf so we can forcefully clean up all the objects and controls that were used.
 			return pdfDocument;
 		}
@@ -381,10 +391,10 @@ namespace OpenPmsDentalBusiness {
 				odGrid.FontForSheets=new Font(sheetField.FontName,sheetField.FontSize,sheetField.FontIsBold ? FontStyle.Bold : FontStyle.Regular);
 			}
 			int _yAdjCurRow=0;//used to adjust for Titles, Headers, Rows, and footers (all considered part of the same row).
-			List<DisplayField> listDisplayFields=SheetUtil.GetGridColumnsAvailable(sheetField.FieldName);
 			if(table==null) {
 				table=SheetDataTableUtil.GetDataTableForGridType(sheet,dataSet,sheetField.FieldName,stmt,medLab,patGuar: patGuar);
 			}
+			List<DisplayField> listDisplayFields=SheetUtil.GetGridColumnsAvailable(sheetField.FieldName,sheetField.FieldValue,table);
 			if(sheet.SheetType==SheetTypeEnum.PaymentPlan) {
 				if(!table.Columns.Contains("Adjustment")) {
 					listDisplayFields.RemoveAll(x=>x.InternalName=="Adjustment");
@@ -459,6 +469,8 @@ namespace OpenPmsDentalBusiness {
 					case "PayPlanMain.payment":
 					case "PayPlanMain.balance":
 					case "PayPlanMain.Adjustment":
+					case "PayPlanMain.Paid":
+					case "PayPlanMain.Left":
 					case "EraClaimsPaid.FeeBilled":
 					case "EraClaimsPaid.PatResp":
 					case "EraClaimsPaid.Contractual":
@@ -952,10 +964,7 @@ namespace OpenPmsDentalBusiness {
 
 		public void DrawFieldLine(SheetField field,Graphics g,XGraphics gx) {
 			if(gx==null) {
-				g.DrawLine((field.ItemColor.ToArgb()==Color.FromArgb(0).ToArgb() ? Pens.Black : new Pen(field.ItemColor,1)),
-					field.XPos,field.YPos-_yPosPrint,
-					field.XPos+field.Width,
-					field.YPos-_yPosPrint+field.Height);
+				DrawLine(field,g,_yPosPrint);
 			}
 			else {
 				gx.DrawLine((field.ItemColor.ToArgb()==Color.FromArgb(0).ToArgb() ? XPens.Black : new XPen(field.ItemColor,1)),
@@ -963,6 +972,13 @@ namespace OpenPmsDentalBusiness {
 					p(field.XPos+field.Width),
 					p(field.YPos-_yPosPrint+field.Height));
 			}
+		}
+
+		private static void DrawLine(SheetField field,Graphics g,int yPosPrint) {
+			g.DrawLine((field.ItemColor.ToArgb()==Color.FromArgb(0).ToArgb() ? Pens.Black : new Pen(field.ItemColor,1)),
+				field.XPos,field.YPos-yPosPrint,
+				field.XPos+field.Width,
+				field.YPos-yPosPrint+field.Height);
 		}
 
 		public static void DrawFieldRectangle(SheetField field,Graphics g,XGraphics gx,int yPosPrint) {
@@ -1209,14 +1225,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			else{
 				XFontStyleEx xfontstyle=(field.FontIsBold?XFontStyleEx.Bold:XFontStyleEx.Regular);
-				XFont xfont;
-				try {
-					xfont=new XFont(field.FontName,field.FontSize,xfontstyle);
-				}
-				catch(Exception) {
-					//There are some fonts that PdfSharp does not support.  Instead of showing an error, use our default font.
-					xfont=new XFont("Courier New",field.FontSize,xfontstyle);
-				}
+				XFont xfont=CreateXFont(field,xfontstyle);
 				#region SheetDef.DateTCreated Bug Fix 16020
 				//-------------------------------------------------------------------------------------------------------
 				//This region was commented out while fixing a PDF text field issue for JobNum:34170.
@@ -1259,6 +1268,17 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 		}
+
+		///<summary>The font that a text field has in a PDF.</summary>
+		internal static XFont CreateXFont(SheetField field,XFontStyleEx xfontstyle) {
+			try {
+				return new XFont(field.FontName,field.FontSize,xfontstyle);
+			}
+			catch(Exception) {
+				//There are some fonts that PdfSharp does not support.  Instead of showing an error, use our default font.
+				return new XFont("Courier New",field.FontSize,xfontstyle);
+			}
+		}
 		#endregion Public Methods - Draw
 
 		#region Private Methods - Draw
@@ -1285,6 +1305,10 @@ namespace OpenPmsDentalBusiness {
 			//whiteout footer.
 			if(gx==null) {
 				g.FillRectangle(Brushes.White,0,sheet.HeightPage-_printMargin.Bottom,sheet.WidthPage,sheet.HeightPage);
+				//A line that stands exactly at the page's end belongs to this page (FieldOnCurPageHelper), and the white has just covered it.
+				foreach(SheetField field in sheet.SheetFields.Where(x => IsLevelLine(x) && x.YPos-yPosPrint==sheet.HeightPage-_printMargin.Bottom)) {
+					DrawLine(field,g,yPosPrint);
+				}
 			}
 			else {
 				gx.DrawRectangle(XPens.White,Brushes.White,0,sheet.HeightPage-_printMargin.Bottom,sheet.WidthPage,sheet.HeightPage);
@@ -1725,6 +1749,9 @@ namespace OpenPmsDentalBusiness {
 			//Even though _printMargins and _yPosPrint are available in this context they are passed in so for future compatibility with webforms.
 			int pageCount=Sheets.CalculatePageCount(sheet,margins);
 			int bottomOfPrintableArea=topOfPrintableArea+sheet.HeightPage-margins.Bottom;
+			if(field.YPos==bottomOfPrintableArea && IsLevelLine(field)) {
+				return true;//It has no height, so the next page takes it for one of this page.
+			}
 			if(field.YPos>=bottomOfPrintableArea && pagesPrinted<pageCount-1){
 				return false;//field is entirely on one of the next pages. Unless we are on the first or last page, then it could be in the bottom margin.
 			}
@@ -1732,6 +1759,10 @@ namespace OpenPmsDentalBusiness {
 				return false;//field is entirely on one of the previous pages. Unless we are on the first page, then it is in the top margin.
 			}
 			return true;//field is all or partially on current page.
+		}
+
+		private static bool IsLevelLine(SheetField field) {
+			return field.FieldType==SheetFieldType.Line && field.Height==0;
 		}
 
 		private void FilterColumnsHelper(Sheet sheet,SheetField field,List<DisplayField> Columns) {

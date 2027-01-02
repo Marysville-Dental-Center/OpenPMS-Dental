@@ -87,6 +87,12 @@ namespace OpenPmsDental {
 				}
 				else {
 					cardStart.Payment=MakeCardDraft(kind,creditCardSource,amount);
+					if(Plans_IsServed() && kind!=CardKinds.Refund) {//before the card is charged
+						if(!Plans_AskAbove(cardStart.Payment,out Dictionary<long,bool> dictAnswers)) {
+							return false;
+						}
+						cardStart.Payment.DictPlanOverpayments=dictAnswers;
+					}
 					if(kind==CardKinds.Refund && PayNumRefunded!=0 && _approvedPaymentState==null) {//Add Refund, given back to the card
 						cardStart.OriginalPayNum=PayNumRefunded;
 						cardStart.ListAdjustments=ListAdjustmentsRefund;//written with the approval

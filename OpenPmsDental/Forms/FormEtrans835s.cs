@@ -61,6 +61,7 @@ namespace OpenPmsDental {
 				listStatus.SetSelected(listStatus.Items.Count-1,isSelected);
 			}
 			#endregion
+			Short_AddControls();
 		}
 
 		private void FormEtrans835s_Shown(object sender,EventArgs e) {
@@ -140,6 +141,9 @@ namespace OpenPmsDental {
 			}
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Date"),80,GridSortingStrategy.DateParse));
 			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Amount"),80,GridSortingStrategy.AmountParse));
+			if(eraDataFiltered.DictionaryOnNoClaim!=null) {
+				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","On No Claim"),90));
+			}
 			if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
 				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Clinic"),70));
 			}
@@ -167,8 +171,11 @@ namespace OpenPmsDental {
 					string status=Lan.g(this,etrans835.Status.GetDescription());
 					row.Cells.Add(status);
 				}
-				row.Cells.Add(POut.Date(eraDataFiltered.ListEtrans[i].DateTimeTrans));
+				row.Cells.Add(eraDataFiltered.ListEtrans[i].DateTimeTrans.ToShortDateString());
 				row.Cells.Add(eraDataFiltered.HashSetInsPaidNotRead.Contains(etrans835.EtransNum) ? "" : POut.Double(etrans835.InsPaid));
+				if(eraDataFiltered.DictionaryOnNoClaim!=null) {
+					row.Cells.Add(eraDataFiltered.DictionaryOnNoClaim.TryGetValue(etrans835.EtransNum,out string onNoClaim) ? onNoClaim : "");
+				}
 #region Column: Clinic
 				if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
 					List<long> listClinicNums=eraDataFiltered.ListAttached.FindAll(x => x.EtransNum==eraDataFiltered.ListEtrans[i].EtransNum)
@@ -226,6 +233,10 @@ namespace OpenPmsDental {
 			if(index==-1) {//Clicked in empty space. 
 				return;
 			}
+			if(gridMain.ListGridRows[index].Tag is EraShortRow eraShortRow) {//a claim of a finalized ERA
+				Short_OpenClaim(eraShortRow);
+				return;
+			}
 			//Mimics FormClaimsSend.gridHistory_CellDoubleClick(...)
 			Cursor=Cursors.WaitCursor;
 			Etrans etrans=(Etrans)gridMain.ListGridRows[index].Tag;
@@ -264,6 +275,12 @@ namespace OpenPmsDental {
 			}
 			FormRpEraAutoProcessed formRpEraAutoProcessed=new FormRpEraAutoProcessed();
 			formRpEraAutoProcessed.Show();
+		}
+
+		///<summary>ERA-AGAIN (docs/specs/deleted-era-again.md)</summary>
+		private void butDeletedEras_Click(object sender,EventArgs e) {
+			FormDeletedEras formDeletedEras=new FormDeletedEras();
+			formDeletedEras.Show();
 		}
 
 	}

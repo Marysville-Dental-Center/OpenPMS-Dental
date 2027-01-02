@@ -1,5 +1,5 @@
 // The number of a new row goes into the row's own key: x.Key=Crud.XCrud.Insert(x), and x.Key=Meth.GetLong(...) in X's Insert. EhrLabSpecimens put it into the number of the lab order the specimen
-// belongs to, and ChildParentLinks into the number of the adult. Source scan only.
+// belongs to, and a class that is gone did the same in its own Insert. Source scan only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
@@ -70,15 +70,15 @@ namespace ProjectFileTests {
 
 		[TestMethod]
 		public void TheScan_FindsTheFault() {
-			Dictionary<string,string> dictKeys=new Dictionary<string,string> { { "EhrLabSpecimen","EhrLabSpecimenNum" },{ "ChildParentLink","ChildParentLinkNum" } };
+			Dictionary<string,string> dictKeys=new Dictionary<string,string> { { "EhrLabSpecimen","EhrLabSpecimenNum" } };
 			int countChecked=0;
 			foreach(string column in new[] { "EhrLabNum","EhrLabSpecimenNum" }) {
 				Assert.AreEqual(column=="EhrLabNum" ? 1 : 0,GetProblems("\t\t\tehrLabSpecimen."+column+"=Crud.EhrLabSpecimenCrud.Insert(ehrLabSpecimen);\r\n",dictKeys,ref countChecked).Count,column);
 			}
-			foreach(string column in new[] { "ChildParentNum","ChildParentLinkNum" }) {
-				string text="\r\n\t\tpublic static long Insert(ChildParentLink childParentLink){\r\n\t\t\tif(true){\r\n\t\t\t\tchildParentLink."+column+"=Meth.GetLong(MethodBase.GetCurrentMethod(),childParentLink);\r\n"
+			foreach(string column in new[] { "EhrLabNum","EhrLabSpecimenNum" }) {
+				string text="\r\n\t\tpublic static long Insert(EhrLabSpecimen ehrLabSpecimen){\r\n\t\t\tif(true){\r\n\t\t\t\tehrLabSpecimen."+column+"=Meth.GetLong(MethodBase.GetCurrentMethod(),ehrLabSpecimen);\r\n"
 					+"\t\t\t}\r\n\t\t}\r\n";
-				Assert.AreEqual(column=="ChildParentNum" ? 1 : 0,GetProblems(text,dictKeys,ref countChecked).Count,column);
+				Assert.AreEqual(column=="EhrLabNum" ? 1 : 0,GetProblems(text,dictKeys,ref countChecked).Count,column);
 				Assert.AreEqual(0,GetProblems("\t\t/*"+text+"\t\t*/\r\n",dictKeys,ref countChecked).Count,"A comment.");
 			}
 			Assert.AreEqual(4,countChecked);

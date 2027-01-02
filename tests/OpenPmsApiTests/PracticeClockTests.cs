@@ -166,6 +166,7 @@ namespace OpenPmsApi.Tests {
 				["Api/Email/EmailCertificateWindow.cs"]="the end of a certificate",
 				["Api/SetupLists/ProgramLinkSave.cs"]="the end of a token, in UTC",
 				["Api/Workflow/PredetClient.cs"]="a fixed moment",
+				["Eclaims/CdaExchange.cs"]="when an answer's file was written on this computer, in UTC: a moment",
 				["Eclaims/LegacyReports.cs"]="when a report file was made on this computer: a moment",
 				["Eclaims/LegacySendJournal.cs"]="a file's time, in UTC",
 			};

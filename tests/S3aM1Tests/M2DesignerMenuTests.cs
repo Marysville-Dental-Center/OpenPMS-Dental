@@ -105,7 +105,8 @@ namespace S3aM1Tests {
 				new ExpectedMenu("menuFilter",null),
 			} },
 			{ @"User Controls\EmailPreviewControl.Designer.cs",new[] {
-				new ExpectedMenu("contextMenuAttachments","contextMenuAttachments_Popup","Open ->menuItemOpen_Click","Rename ->menuItemRename_Click",
+				new ExpectedMenu("contextMenuAttachments","contextMenuAttachments_Popup","Open ->menuItemOpen_Click",
+					"Save to Images ->menuItemSaveToImages_Click","Rename ->menuItemRename_Click",//1.1: an attachment goes to the patient's images in one step
 					"Remove ->menuItemRemove_Click"),
 			} },
 			{ @"User Controls\UserControlSecurityUserGroup.Designer.cs",new[] {

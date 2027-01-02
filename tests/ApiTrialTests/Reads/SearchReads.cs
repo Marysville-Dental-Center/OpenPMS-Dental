@@ -69,7 +69,7 @@ namespace ApiTrialTests.Reads {
 		private static PtTableSearchParams Make(string lName="",string fName="",string phone="",string address="",string city="",string state="",string ssn="",string patNum="",string chartNumber="",
 			string email="",DateTime birthdate=default(DateTime),long billingType=0,long siteNum=0,long initialPatNum=0,string clinicNums="",bool isGuarantorsOnly=false,bool isEverybody=false,bool isPage=true,int pageNum=1)
 		{
-			return new PtTableSearchParams(isPage,lName,fName,phone,address,!isEverybody,city,state,ssn,patNum,chartNumber,billingType,isGuarantorsOnly,isEverybody,birthdate,siteNum,"",email,"","",clinicNums,"","",
+			return new PtTableSearchParams(isPage,lName,fName,phone,address,!isEverybody,city,state,ssn,patNum,chartNumber,billingType,isGuarantorsOnly,isEverybody,birthdate,siteNum,"",email,"","",clinicNums,"",
 				initialPatNum:initialPatNum,showMerged:isEverybody,hasSpecialty:true,hasNextLastVisit:true,pageNum:pageNum);
 		}
 

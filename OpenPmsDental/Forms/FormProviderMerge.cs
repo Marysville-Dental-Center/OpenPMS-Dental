@@ -82,6 +82,7 @@ namespace OpenPmsDental {
 			}
 			long rowsChanged;
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Provider>(_listProvidersActive).Begin();
 				rowsChanged=Providers.Merge(PIn.Long(textProvNumFrom.Text),PIn.Long(textProvNumInto.Text));
 			}
 			catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F2): the OpenPMS API's part failed first; nothing was merged.

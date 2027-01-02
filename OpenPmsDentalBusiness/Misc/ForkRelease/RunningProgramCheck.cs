@@ -1,5 +1,5 @@
 ﻿// READS-L5 (docs/specs/api-reads.md, sections 9 and 15.2): may a program that is running go on with the practice's database? One rule, whether the facts were read from the database
-// (FormOpenDental.IsDbConnectionSafe) or come from the OpenPMS API (getProgramStatus, Api.ProgramGate).
+// (at the start) or come from the OpenPMS API (getProgramStatus, Api.ProgramGate).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

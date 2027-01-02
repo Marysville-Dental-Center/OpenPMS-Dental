@@ -90,7 +90,7 @@ Until a computer has the new version it goes on taking cards by itself. **Leave 
 | a program that reads the database with an account of its own | it goes on for now. In the end it has to read through the OpenPMS API |
 | a program that takes its connection from this computer's `FreeDentalConfig.xml`, or uses the account of the workstations | give it settings and an account of its own before the evening. The new setup takes the connection out of that file, and later the account is locked |
 | a plug-in | ask its maker whether it works without a connection to the database. One that uses the program's own way into the database stops |
-| the Central Manager | it isn't part of the program that is installed, and it doesn't work through the OpenPMS API. Whoever built and runs it gives it a database account of its own |
+| the Central Manager | it never was part of the program that is installed, doesn't work through the OpenPMS API, and has left the source. What it wrote into the practice (users, user groups, a lock date) stays; from 1.1 on it is changed in the program like everything else ([how](../specs/central-manager-removal.md)) |
 | several database servers that copy each other, each with its own image folder | the practice's image folder counts for every computer, or the folder that is set for a computer in **Setup** > **Advanced Setup** > **Data Paths** |
 
 ## On the evening

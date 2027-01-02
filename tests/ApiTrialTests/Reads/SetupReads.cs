@@ -207,7 +207,7 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Uses of a recall type and of a field",ApiOperations.ListRecordUses,new[] { "Recalls.GetCountForType","OrthoCharts.IsInUse","OrthoCharts.GetDistinctFieldNames" },x => Each(x,"recalltype","RecallTypeNum",y => Recalls.GetCountForType(y),"recall type")
 				.Concat(EachText("SELECT DISTINCT FieldName FROM orthochart ORDER BY FieldName",y => OrthoCharts.IsInUse(y),"field")).Append(Ask("the names of the fields",() => OrthoCharts.GetDistinctFieldNames().Select(y => y.TrimEnd().ToLowerInvariant()).OrderBy(y => y,StringComparer.Ordinal).ToList())),
 				right:EnumPermType.Setup);
-			yield return Make("DiscountPlans.GetPatNamesForPlan",ApiOperations.ListDiscountPlanPatients,new[] { "DiscountPlans.GetPatNamesForPlan" },
+			yield return Make("DiscountPlans.GetPatNamesForPlan",ApiOperations.ListDiscountPlanPatients,new[] { "DiscountPlans.GetPatsForPlan" },
 				x => EachThere(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
 			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
 				.Concat(EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")),columnsLeftOut:ApiRowTables.Get<Fee>().NotServed.Keys.ToList());

@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 			}
 			_apiDialog=new ApiDialog<PaymentEditQuestion,PaymentEditData>(this,butSave.Parent!,LayoutManager,"Payment",(paymentEditQuestion,jsonObject) => new PaymentEditData(paymentEditQuestion,jsonObject),
 				Reads_Fill,Reads_Take,Lan.g(this,"The payment cannot be shown now."),Lan.g(this,"The payment has been deleted."));
-			_apiDialog.Ask(new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,null,IsIncomeTransfer || _payment.PayType==0));
+			_apiDialog.Ask(new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,null,IsIncomeTransfer || Payments.IsIncomeTransfer(_payment)));
 			return true;
 		}
 
@@ -76,6 +76,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			paymentEditData.SetCharges(_loadData,_family);
+			_keyPlansShown="";//somebody else may have paid the plan: asked anew, with the figures of before until then
+			Reads_Redraw();
+		}
+
+		///<summary>What is shown of the account, drawn anew. What is chosen stays chosen.</summary>
+		private void Reads_Redraw() {
 			bool hasUnsaved=_unsavedEditWatch?.IsChanged==true;
 			List<PaySplit> listPaySplitsSelected=gridSplits.SelectedTags<PaySplit>();
 			HashSet<string> hashSetCharges=GetSelectedKeys(gridCharges);

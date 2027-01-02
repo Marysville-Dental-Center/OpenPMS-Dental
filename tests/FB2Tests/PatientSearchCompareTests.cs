@@ -36,7 +36,7 @@ namespace FB2Tests {
 		}
 
 		private PtTableSearchParams MakeParams(string phone="",long initialPatNum=0,int pageNum=1,bool doLimit=true,string invoiceNumber="",bool hasSpecialty=false) {
-			return new PtTableSearchParams(doLimit,_prefix,"",phone,"",false,"","","","","",0,false,true,DateTime.MinValue,0,"","","","","","",invoiceNumber,initialPatNum:initialPatNum,showMerged:true,
+			return new PtTableSearchParams(doLimit,_prefix,"",phone,"",false,"","","","","",0,false,true,DateTime.MinValue,0,"","","","","",invoiceNumber,initialPatNum:initialPatNum,showMerged:true,
 				hasSpecialty:hasSpecialty,hasNextLastVisit:true,pageNum:pageNum);
 		}
 

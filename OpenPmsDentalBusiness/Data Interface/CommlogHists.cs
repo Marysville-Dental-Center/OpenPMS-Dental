@@ -6,78 +6,19 @@ using System.Reflection;
 using System.Text;
 
 namespace OpenPmsDentalBusiness {
-	///<summary></summary>
+	///<summary>The earlier versions of commlogs. The server keeps one with each change of an entry, in a table of its own: the practice's database has none, so only listCommlogHists is asked.</summary>
 	public class CommlogHists {
-		#region Methods - Get
-		///<summary></summary>
+		///<summary>The newest first.</summary>
 		public static List<CommlogHist> GetAllForCommlog(long commlogNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<CommlogHist>>(MethodBase.GetCurrentMethod(),commlogNum);
+			if(commlogNum==0) {
+				return new List<CommlogHist>();
 			}
-			string command= "SELECT * FROM commloghist WHERE CommlogNum = "+POut.Long(commlogNum);
-			return Crud.CommlogHistCrud.SelectMany(command);
-		}
-		
-		///<summary>Gets one CommlogHist from the db.</summary>
-		public static CommlogHist GetOne(long commlogHistNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<CommlogHist>(MethodBase.GetCurrentMethod(),commlogHistNum);
-			}
-			return Crud.CommlogHistCrud.SelectOne(commlogHistNum);
-		}
-		#endregion Methods - Get
-
-		#region Methods - Modify
-		///<summary></summary>
-		public static long Insert(CommlogHist commlogHist) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				commlogHist.CommlogHistNum=Meth.GetLong(MethodBase.GetCurrentMethod(),commlogHist);
-				return commlogHist.CommlogHistNum;
-			}
-			return Crud.CommlogHistCrud.Insert(commlogHist);
+			return Api.Rows.ApiRows.List(new Api.Rows.CommlogHistFilter { CommlogNum=commlogNum }).OrderByDescending(x => GetChanged(x)).ThenByDescending(x => x.CommlogHistNum).ToList();
 		}
 
-		///<summary></summary>
-		public static void Delete(long commlogHistNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),commlogHistNum);
-				return;
-			}
-			Crud.CommlogHistCrud.Delete(commlogHistNum);
+		///<summary>When the entry was changed, and this version of it kept.</summary>
+		public static DateTime GetChanged(CommlogHist commlogHist) {
+			return commlogHist.DateTEntry.Year<1880 ? commlogHist.DateTStamp : commlogHist.DateTEntry;//the specification lets it be null
 		}
-
-		public static void DeleteForCommlog(long commlogNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),commlogNum);
-				return;
-			}
-			string command="DELETE FROM commloghist WHERE CommlogNum = "+POut.Long(commlogNum);
-			Db.NonQ(command);
-		}
-		#endregion Methods - Modify
-
-		#region Methods - Misc
-		///<summary>Returns a CommlogHist object for the commlog passed in. Does not validate the commlog provided.</summary>
-		public static CommlogHist CreateFromCommlog(Commlog commlog) {
-			Meth.NoCheckMiddleTierRole();
-			CommlogHist commlogHist=new CommlogHist();
-			commlogHist.CommlogNum=commlog.CommlogNum;
-			commlogHist.PatNum=commlog.PatNum;
-			commlogHist.CommDateTime=commlog.CommDateTime;
-			commlogHist.CommType=commlog.CommType;
-			commlogHist.Note=commlog.Note;
-			commlogHist.Mode_=commlog.Mode_;
-			commlogHist.SentOrReceived=commlog.SentOrReceived;
-			commlogHist.UserNum=commlog.UserNum;
-			commlogHist.Signature=commlog.Signature;
-			commlogHist.SigIsTopaz=commlog.SigIsTopaz;
-			//DateTStamp=commlog.DateTStamp, DB timestamp, set automatically when this CommlogHist row is inserted into the db. Use cast operators if you want this pulled from the commlog.
-			commlogHist.DateTimeEnd=commlog.DateTimeEnd;
-			commlogHist.CommSource=commlog.CommSource;
-			commlogHist.ProgramNum=commlog.ProgramNum;
-			//DateTEntry=commlog.DateTEntry, DB entry date, set automatically when this CommlogHist row is inserted into the db. Use cast operators if you want this pulled from the commlog.
-			return commlogHist;
-		}
-		#endregion Methods - Misc
 	}
 }

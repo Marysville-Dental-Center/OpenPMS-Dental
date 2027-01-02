@@ -27,8 +27,7 @@ namespace OpenPmsApi.Tests {
 			["dashboardar"]="the aging of a day, no save of the accounting area",
 			["preference clinicpref"]="saved by name, each value checked by its own rule: no check over every table looks at them",
 			["securitylog securityloghash entrylog dbmlog"]="only the Audit Trail's own reader and writers touch them; a zero date in them stays as it is (DatabaseMaintenances.DatesNoZeros)",
-			["activeinstance databasemaintenance forkreleasepart loginattempt terminalactive updatehistory"]="what a running program keeps of itself",
-			["centralconnection connectiongroup conngroupattach"]="the Central Manager's, which this program does not write",
+			["databasemaintenance forkreleasepart loginattempt terminalactive updatehistory"]="what a running program keeps of itself",
 			["hl7msg"]="queued inside other areas' saves and by the HL7 service; of the setup lists only its note",
 		};
 

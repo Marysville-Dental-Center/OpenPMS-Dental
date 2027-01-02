@@ -173,6 +173,22 @@ same payment; Add Manual: for the same repeating charge), staff are asked before
   the same click made and somebody has deleted since is said, and the next click enters it.
 - **Edit Procedure** reads its adjustments anew after Add Adjustment also when the window was closed after a save without an answer.
 
+### After 23 hours (a design for the version after 1.1; not built)
+
+**What happens now.** The program forgets an unanswered save 23 hours after its first try, as the API forgets its key after 24. The same one entered again then goes with a new key and without a question; in a window that is still open it goes with the old key, which
+the API no longer knows. If the first one had arrived, it is there twice. It concerns what staff enter (`ApiKeptEntry`), the saves known by their content (`GetUnsettled`: claim payments, a claim sent again, sales tax), and a window's own kept save. It takes a sign-in of more than
+23 hours and the same one entered again, so it is rare; but it is money, and nobody is told.
+
+**What is to be built.**
+
+- **Too old is not forgotten.** The entry stays, marked as one whose key says nothing any more, as HL7's charges have it (`GetUnsettledOf` with `isTooOld`, `Hl7Calls.AskTooOld`). The key's first try counts, never a later one.
+- **The program looks first.** It reads the account, or the claim's payments, for the same kind, patient, amount and date, entered by this user since the first try. Found: staff read that it is there, and nothing more is saved unless they say that this is another one.
+- **Not found, or not to be told apart:** the same question as today, with the time of the first try, but without "Same One", which needs the key: **Another One: Save It Too**, or **Cancel** and look at the account.
+- **The window that is still open** does the same before it sends a key that is older than 23 hours.
+- **Tests:** the clock moved on by 24 hours with the first one there, not there, and deleted since; for a payment, a claim payment and an open window.
+
+Nothing is needed from the API.
+
 ### Add Charge on a dynamic plan
 
 Once the charge is there, the plan's next charge is another one, so the same button must not offer it as if it were the same. After no answer, Add Charge first reads the plan (`PayPlanSaves.FindUnanswered`), compares the date, and says

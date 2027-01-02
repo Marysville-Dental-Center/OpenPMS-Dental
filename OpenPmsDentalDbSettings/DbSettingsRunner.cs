@@ -38,6 +38,8 @@ namespace OpenPmsDentalDbSettings {
 		///<summary>NO-DB-PAGES (docs/specs/connection-settings-without-database.md): the save keeps this computer's certificate and the office CA only, and takes the old database connection out of the
 		///file. True for every request of the window and of the switches.</summary>
 		public bool IsDatabaseRemoved;
+		///<summary>MOVE-PRACTICE: what IsDatabaseRemoved takes out is kept for the way back (OldConnection).</summary>
+		public bool IsOldKept;
 		///<summary>API-0b: the OpenPMS API address the window opens with (/apiaddress=, normalized; "" for /apioff); null shows the file's. Saved only by
 		///the window's Save (DbSettingsApi.SaveAddress), never by Apply.</summary>
 		public string ApiAddress;
@@ -144,6 +146,7 @@ namespace OpenPmsDentalDbSettings {
 			dbSettingsRequest.Thumbprint=dbSettingsArgs.Thumbprint;
 			dbSettingsRequest.ApiAddress=dbSettingsArgs.IsApiOff ? "" : dbSettingsArgs.ApiAddress;
 			dbSettingsRequest.IsDatabaseRemoved=true;
+			dbSettingsRequest.IsOldKept=dbSettingsArgs.IsOldKept;
 			if(dbSettingsSecrets!=null) {
 				dbSettingsRequest.PfxPassword=dbSettingsSecrets.PfxPassword;
 				dbSettingsRequest.DbPassword=dbSettingsSecrets.DbPassword;
@@ -168,12 +171,17 @@ namespace OpenPmsDentalDbSettings {
 		///<summary>Applies the request to the file at configPath, with the office CA copied to caCopyPath (DbConnectionConfig.GetOfficeCaCopyPath
 		///in the program; tests pass their own). Checks everything first, then changes things. Never throws: the result has the exit code.</summary>
 		public static DbSettingsResult Apply(DbSettingsRequest dbSettingsRequest,string configPath,string caCopyPath) {
+			bool isOldKept=false;
 			try {
 				bool hasDatabase=dbSettingsRequest.IsDatabaseRemoved && HasDatabase(configPath);
+				if(hasDatabase && dbSettingsRequest.IsOldKept) {
+					OldConnection.Keep(configPath,caCopyPath);
+					isOldKept=true;
+				}
 				string warning=ApplyOrThrow(dbSettingsRequest,configPath,caCopyPath,out DbConnectionConfig dbConnectionConfigNew);
 				if(dbSettingsRequest.IsDatabaseRemoved) {
 					return new DbSettingsResult(EXIT_OK,AppendSentence("Saved this computer's certificate and the office CA for the OpenPMS API."
-						+(hasDatabase ? " The old database connection was taken out of "+ProgramNames.ConfigFileName+"." : ""),warning)) { IsKeyUnreadable=warning.Contains(ClientCertificateStore.USERS_MAY_NOT_USE_KEY) };
+						+(hasDatabase ? " The old database connection was taken out of "+ProgramNames.ConfigFileName+"."+(isOldKept ? OldConnection.GetTextKept() : "") : ""),warning)) { IsKeyUnreadable=warning.Contains(ClientCertificateStore.USERS_MAY_NOT_USE_KEY) };
 				}
 				string message="Saved the connection settings for the database "+dbConnectionConfigNew.Database+" on "+dbConnectionConfigNew.ServerName
 					+(dbConnectionConfigNew.IsCertificateMode ? " (client certificate)." : " (password).");
@@ -187,6 +195,9 @@ namespace OpenPmsDentalDbSettings {
 				return new DbSettingsResult(EXIT_OK,message);
 			}
 			catch(DbSettingsException ex) {
+				if(isOldKept) {
+					OldConnection.DiscardUnlessSaved(configPath,caCopyPath);
+				}
 				return new DbSettingsResult(ex.ExitCode,ex.Message);
 			}
 		}
@@ -396,6 +407,9 @@ namespace OpenPmsDentalDbSettings {
 			//of the file cannot be reset below: the saved settings use the new certificate, so the record must name it, and the replaced one goes.
 			PlanImportedCertificate(thumbprintRecorded,dbConnectionConfigCurrent.ClientCertThumbprint,dbConnectionConfigNew.ClientCertThumbprint,isPfxImport,
 				isStoreKeyImported,out string thumbprintToRecord,out string thumbprintToRemove);
+			if(dbSettingsRequest.IsOldKept && OldConnection.IsKept(caCopyPath)) {
+				thumbprintToRemove="";//The way back needs it. The kept record names it, and OldConnection.ForgetWhenDue removes it.
+			}
 			string warningRights="";
 			try {
 				ActionBeforeConfigFileRightsResetForTests?.Invoke();

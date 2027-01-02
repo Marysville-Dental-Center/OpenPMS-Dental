@@ -684,7 +684,7 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsRoutedOverride=null;
 			//With no API address on this computer, the routed area refuses rather than writing to a database.
 			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Statements.Insert(NewStatement(5024)));
-			StringAssert.StartsWith(ex.Message,"The statements area (statements and aging) works through the OpenPMS API");
+			StringAssert.StartsWith(ex.Message,"Open PMS uses the OpenPMS API for the statements area (statements and aging)");
 			Assert.ThrowsExactly<ApiAreaUnavailableException>(() => B.Ledgers.ComputeAging(5024,DateTime.Today));
 			Assert.AreEqual(0,Fake.ListRequests.Count);
 		}

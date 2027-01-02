@@ -1,0 +1,63 @@
+[
+ {
+  "Case": "EcwOlder charges",
+  "InternalType": "EcwOlder",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90701,
+   90702,
+   90703,
+   90704,
+   90705,
+   90706,
+   90707
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03||P|2.3\r\nEVN|P03|20270101120000|\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|50.00|||D0120|^\r\nFT1|2|||20260302|20260302|CG||||1.0|||||||||K02.9|E101^Able^Sarah^L|E101^Able^Sarah^L|210.50|||D2392|3^MO\r\nFT1|3|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|240.00|||D4341|^UL\r\nFT1|4|||20260302|20260302|CG||||1.0||||||||||^Cole^Ann^|^Cole^Ann^|1500.00|||D5213|2,3,4^\r\nFT1|5|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1800.00|||D5110|^U\r\nFT1|6|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1100.00|||D2740|14^\r\nFT1|7|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|75.00|||D0274|^\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "EcwOlder notes alone",
+  "InternalType": "EcwOlder",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03||P|2.3\r\nEVN|P03|20270101120000|\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "EcwOlder treatment plan of a child",
+  "InternalType": "EcwOlder",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90503,
+  "AptNum": 90601,
+  "ProcNums": [],
+  "PdfDescription": "treatment",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03||P|2.3\r\nEVN|P03|20270101120000|\r\nPID|1|A503|90503||Example^Kim^||20150930|U||Asian|1 Old St^Apt 2^Salem^OR^97301|||||Single|||\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|treatment|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "EcwOlder quadrants as tooth numbers",
+  "InternalType": "EcwOlder",
+  "IsQuadAsToothNum": true,
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90703,
+   90705,
+   90702
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03||P|2.3\r\nEVN|P03|20270101120000|\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|240.00|||D4341|UL^\r\nFT1|2|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1800.00|||D5110|^U\r\nFT1|3|||20260302|20260302|CG||||1.0|||||||||K02.9|E101^Able^Sarah^L|E101^Able^Sarah^L|210.50|||D2392|3^MO\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ }
+]

@@ -92,6 +92,7 @@ namespace AdoptionValidation {
 			public List<string> ListPrefsClearinghouse=new List<string>();
 			public List<string> ListPrefsTaskRoutine=new List<string>();
 			public List<string> ListPrefsShowSite=new List<string>();
+			public bool IsSupplementalBackupTurnedOff;
 			public long CountUpdateFileRowsDeleted;
 			public long CountLogEntriesAdded;
 			///<summary>The displayreport renames found, each "old name to new name (DisplayReportNum n)", all of them planned.</summary>
@@ -206,6 +207,11 @@ namespace AdoptionValidation {
 				return;
 			}
 			result.ListLines.Add("patient."+column+": the e-mail address of every chart but Non-patient, Archived and Deleted ones ("+countAdopted+"), as fork step "+PatientEmailRule.STEP_LEVEL+" defines it.");
+		}
+
+		///<summary>The one generated column that the fork migration adds (UNIQUE-EMAIL).</summary>
+		internal static bool IsPortalEmailColumn(string table,string column) {
+			return string.Equals(table,"patient",StringComparison.OrdinalIgnoreCase) && column==SchemaVerifier.PortalActiveEmailColumn;
 		}
 
 		public static Result Run(Db db,string original,string adopted) {
@@ -323,17 +329,22 @@ namespace AdoptionValidation {
 					result.ListPrefsTaskRoutine.Add(name);
 					continue;
 				}
+				if(name==Adoption.PREF_SUPPLEMENTAL_BACKUP && valueNew=="0") {
+					result.IsSupplementalBackupTurnedOff=true;
+					continue;
+				}
 				if(name==PREF_SHOW_SITE && valueNew=="1") {
 					result.ListPrefsShowSite.Add(name);
 					continue;
 				}
-				bool isHqPref=Adoption.ListHqUrlPrefNames.Contains(name,StringComparer.OrdinalIgnoreCase) || Adoption.IsHqWebAddress(valueOld);
+				bool isHqPref=Adoption.ListHqUrlPrefNames.Contains(name,StringComparer.OrdinalIgnoreCase) || Adoption.IsHqWebAddress(valueOld)
+					|| string.Equals(name,Adoption.PREF_UPDATE_SERVER,StringComparison.OrdinalIgnoreCase);
 				if(valueNew=="" && isHqPref) {
 					result.ListPrefsBlanked.Add(name);
 					continue;
 				}
 				result.ListFailures.Add("Preference "+name+" (PrefNum "+changed.Key+") changed; adoption only sets the version sentinels, blanks addresses of "
-					+"Open Dental's servers, marks the one-time task routine of Open Dental 5.5 done, ticks Show Site where sites are used and makes the OpenPMS API clearinghouse the dental and eligibility default.");
+					+"Open Dental's servers and the name of its update server, turns its supplemental backups off, marks the one-time task routine of Open Dental 5.5 done, ticks Show Site where sites are used and makes the OpenPMS API clearinghouse the dental and eligibility default.");
 			}
 			result.ListLines.Add("preference: "+result.ListPrefsAdded.Count+" added ("+string.Join(", ",result.ListPrefsAdded)+"); "
 				+result.ListPrefsSeeded.Count+" of the "+dictSeedDefaults.Count+" 25.4 and 26.1 preference(s) migration-preview lists added with their defaults"
@@ -342,6 +353,7 @@ namespace AdoptionValidation {
 				+result.ListPrefsBlanked.Count+" blanked ("+string.Join(", ",result.ListPrefsBlanked)+"); "
 				+result.ListPrefsClearinghouse.Count+" set to the OpenPMS API clearinghouse ("+string.Join(", ",result.ListPrefsClearinghouse)+"); "
 				+(result.ListPrefsTaskRoutine.Count==0 ? "" : "the one-time task routine of Open Dental 5.5 marked done ("+PREF_TASK_ROUTINE+"); ")
+				+(!result.IsSupplementalBackupTurnedOff ? "" : "Open Dental's supplemental backups turned off ("+Adoption.PREF_SUPPLEMENTAL_BACKUP+"); ")
 				+(result.ListPrefsShowSite.Count==0 ? "" : "Show Site in the title bar ticked, since sites are used ("+PREF_SHOW_SITE+"); ")
 				+"no other row changed or removed"
 				+(diff.CountOnlyFirst>0 || result.ListFailures.Count>0 ? " (see the failures)" : "")+".");
@@ -387,13 +399,19 @@ namespace AdoptionValidation {
 				string logText=Convert.ToString(db.Scalar("SELECT LogText FROM `"+adopted+"`.securitylog WHERE SecurityLogNum="
 					+securityLogNum.ToString(CultureInfo.InvariantCulture)))??"";
 				string kind=logText.StartsWith(ArrayLogTexts[0],StringComparison.Ordinal) ? "adoption"
-					: ClinicSettingPlan.IsEntry(logText) ? KIND_CLINIC_SETTING : null;
+					: ClinicSettingPlan.IsEntry(logText) ? KIND_CLINIC_SETTING
+					: logText==Adoption.LOG_SUPPLEMENTAL_BACKUP && !listKinds.Contains(KIND_SUPPLEMENTAL_BACKUP) ? KIND_SUPPLEMENTAL_BACKUP : null;
 				if(kind==null) {
 					//The text is not printed: it could name a patient.
 					result.ListFailures.Add("securitylog row "+securityLogNum+" was added and is not adoption's entry.");
 					continue;
 				}
 				listKinds.Add(kind);
+			}
+			if(listKinds.Contains(KIND_SUPPLEMENTAL_BACKUP)!=OpenPmsDentalBusiness.PIn.Bool(Convert.ToString(db.Scalar("SELECT ValueString FROM `"+original+"`.preference WHERE PrefName="
+				+SqlLiteral.Quote(Adoption.PREF_SUPPLEMENTAL_BACKUP)+" ORDER BY PrefNum LIMIT 1"))??"0"))
+			{
+				result.ListFailures.Add("securitylog has the entry about Open Dental's supplemental backups exactly when they were on.");
 			}
 			int countClinicSettings=listKinds.Count(x => x==KIND_CLINIC_SETTING);
 			if(countClinicSettings!=result.PlanClinicSetting.CountRows) {
@@ -424,6 +442,7 @@ namespace AdoptionValidation {
 		}
 
 		///<summary>How the check names the audit trail entries of step 2026122510.</summary>
+		private const string KIND_SUPPLEMENTAL_BACKUP="about Open Dental's supplemental backups, which were on";
 		private const string KIND_CLINIC_SETTING="for a setting stored without a clinic, which step 2026122510 removed";
 
 		///<summary>Step 2026122510 deletes the settings of clinics that were stored without a clinic (ClinicSettingPlan). No other clinicpref row changes, is added or goes.</summary>
@@ -1393,8 +1412,11 @@ namespace AdoptionValidation {
 				if(!setTablesOriginal.Contains(table) || setColumnsOriginal.Contains(table+"."+column)) {
 					continue;
 				}
+				if(IsPortalEmailColumn(table,column)) {
+					continue;//fork step 2026120501 adds it where a practice had none; CheckPortalEmail looks at its definition and at each row
+				}
 				if(Convert.ToString(row[5]??"").IndexOf("generated",StringComparison.OrdinalIgnoreCase)>=0) {
-					result.ListFailures.Add("The new column "+table+"."+column+" is generated; the fork migration adds no generated column.");
+					result.ListFailures.Add("The new column "+table+"."+column+" is generated; the fork migration adds no generated column but the patient portal's.");
 					continue;
 				}
 				LocalOnly.EnsureSafeIdentifier(table);

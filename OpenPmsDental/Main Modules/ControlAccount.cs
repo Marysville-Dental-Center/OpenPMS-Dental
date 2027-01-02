@@ -1287,8 +1287,8 @@ namespace OpenPmsDental {
 			DataTable table=_dataSetMain.Tables["account"];
 			int indexSelected = gridAccount.GetSelectedIndex();
 			long payPlanChargeNum=PIn.Long(table.Rows[indexSelected]["PayPlanChargeNum"].ToString());
-			List<PaySplit> listPaySplits=PaySplits.GetForPayPlanCharges(new List<long>{ payPlanChargeNum });
-			if(listPaySplits.Count>0) {
+			//With PayPlanReckoning the charge that a payment names says nothing: the server refuses or asks by the plan's money at the save.
+			if(!PayPlanReckoning.IsServed() && PaySplits.GetForPayPlanCharges(new List<long>{ payPlanChargeNum }).Count>0) {
 				MsgBox.Show(Lan.g(this,"Charges with payments attached cannot be edited."));
 				return;
 			}
@@ -1336,7 +1336,9 @@ namespace OpenPmsDental {
 			}
 			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetMany(listSelectedPayPlanChargeNums);
 			List<PayPlanCharge> listPayPlanChargesNotDeleted=null;
-			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges))) {
+			if(!LedgerL.TrySave(this,() => listPayPlanChargesNotDeleted=PayPlanReckoning.IsServed() ? PayPlanSaves.DeleteCharges(listPayPlanCharges,LedgerL.Ask)
+				: PayPlanCharges.DeleteDebitsWithoutPayments(listPayPlanCharges)))
+			{
 				return;
 			}
 			if(listPayPlanChargesNotDeleted.Count > 0) {
@@ -1344,7 +1346,7 @@ namespace OpenPmsDental {
 				if(listPayPlanChargesNotDeleted.Exists(x=>x.Note.ToLower().Contains("down payment"))) {
 					msgString+=" down payment charges, or";
 				}
-				msgString+=" charges with payments attached.";
+				msgString+=PayPlanReckoning.IsServed() ? " installments that are paid in full." : " charges with payments attached.";
 				MsgBox.Show(Lans.g(this,msgString));
 			}
 			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
@@ -4318,6 +4320,8 @@ namespace OpenPmsDental {
 				col=new GridColumn(Lan.g("TablePaymentPlans","Due Now"),60,HorizontalAlignment.Right);
 			}
 			gridPayPlan.Columns.Add(col);
+			gridPayPlan.NoteSpanStart=1;
+			gridPayPlan.NoteSpanStop=gridPayPlan.Columns.Count-1;
 			gridPayPlan.ListGridRows.Clear();
 			GridRow row;
 			GridCell cell;
@@ -4381,6 +4385,7 @@ namespace OpenPmsDental {
 				if(listPayPlansOvercharged.ConvertAll(x => x.PayPlanNum).Contains(PIn.Long(table.Rows[i]["PayPlanNum"].ToString()))) {
 					row.ColorBackG=Color.FromArgb(255,255,128);
 				}
+				row.Note=_accountModuleData?.GetPayPlanNote(PIn.Long(table.Rows[i]["PayPlanNum"].ToString()),PrefC.GetBool(PrefName.PayPlanHideDueNow))??"";//PLAN-RECKON
 				gridPayPlan.ListGridRows.Add(row);
 				_patientPortionBalanceTotal+=Convert.ToDecimal(PIn.Double(table.Rows[i]["balance"].ToString()));
 			}

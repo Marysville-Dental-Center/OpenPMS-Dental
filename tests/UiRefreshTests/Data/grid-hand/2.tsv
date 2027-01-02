@@ -534,8 +534,6 @@ OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecur
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	label2	TextAlign	MiddleRight	MiddleLeft	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	textDaysLock	Location	83,40	177,50	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	textDaysLock	Size	82,20	82,23	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	labelGlobalDateLockDisabled	Location	38,63	24,77	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	labelGlobalDateLockDisabled	Size	203,18	322,18	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	groupBox2	Location	90,431	8,491	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	groupBox2	Size	264,93	354,103	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	OpenPmsDental.FormGlobalSecurity	checkAuditPatientSelected	Location	1,531	8,602	by hand (layout script): on the grid

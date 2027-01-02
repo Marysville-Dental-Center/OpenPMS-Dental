@@ -12,6 +12,8 @@ namespace OpenPmsDental {
 		public EhrLabResult EhrLabResultCur;
 		public bool IsImport;
 		public bool IsViewOnly;
+		///<summary>Delete was pressed for a result that the order has: the order's window takes it out of its list, and the order is saved without it.</summary>
+		public bool IsDeleted { get; private set; }
 
 		public FormEhrLabResultEdit2014() {
 			InitializeComponent();
@@ -511,7 +513,7 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Delete Lab Result?")) {
 				return;
 			}
-			//TODO: Actually delete lab result?
+			IsDeleted=true;
 			DialogResult=DialogResult.OK;
 		}
 

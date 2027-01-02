@@ -545,36 +545,6 @@ namespace OpenPmsDentalBusiness {
 					//listDisplayFields.Add(new DisplayField("PatDOB",65,displayFieldCategory));
 					break;
 				#endregion OutstandingInsClaimsReport
-				#region CEMTSearchPatients
-				case DisplayFieldCategory.CEMTSearchPatients:
-					listDisplayFields.Add(new DisplayField("Conn",167,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("PatNum",64,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("LName",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("FName",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("SSN",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("PatStatus",60,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Age",40,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("City",80,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("State",40,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Address",167,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Hm Phone",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Email",190,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("ChartNum",70,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Country",60,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("MI",25,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Pref Name",60,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Wk Phone",94,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Bill Type",90,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Pri Prov",85,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Birthdate",70,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Site",90,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Clinic",90,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Wireless Ph",94,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("Sec Prov",85,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("LastVisit",70,displayFieldCategory));
-					//listDisplayFields.Add(new DisplayField("NextVisit",70,displayFieldCategory));
-					break;
-				#endregion CEMTSearchPatients
 				#region A/R Manager Unsent/Excluded Grids
 				case DisplayFieldCategory.ArManagerUnsentGrid:
 				case DisplayFieldCategory.ArManagerExcludedGrid:
@@ -1039,36 +1009,6 @@ namespace OpenPmsDentalBusiness {
 					listDisplayFields.Add(new DisplayField("PatDOB",65,displayFieldCategory));
 					break;
 				#endregion OutstandingInsClaimsReport
-				#region CEMTSearchPatients
-				case DisplayFieldCategory.CEMTSearchPatients:
-					listDisplayFields.Add(new DisplayField("Conn",167,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("PatNum",64,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("LName",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("FName",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("SSN",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("PatStatus",60,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Age",40,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("City",80,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("State",40,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Address",167,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Hm Phone",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Email",190,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("ChartNum",70,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Country",60,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("MI",25,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Pref Name",66,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Wk Phone",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Bill Type",90,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Pri Prov",85,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Birthdate",70,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Site",90,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Clinic",90,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Wireless Ph",94,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("Sec Prov",85,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("LastVisit",70,displayFieldCategory));
-					listDisplayFields.Add(new DisplayField("NextVisit",70,displayFieldCategory));
-					break;
-				#endregion CEMTSearchPatients
 				#region A/R Manager Unsent/Excluded Grids
 				case DisplayFieldCategory.ArManagerUnsentGrid:
 				case DisplayFieldCategory.ArManagerExcludedGrid:
@@ -1152,8 +1092,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Saves the columns a category shows, in their order; none when they are the default ones. listDisplayFieldsOld are the columns the window
-		///loaded: a routed save (MA-ROUTE-1) is refused when someone else changed them since. The Central Manager's own category is never routed: it is in
-		///another database.</summary>
+		///loaded: a routed save (MA-ROUTE-1) is refused when someone else changed them since.</summary>
 		public static void SaveListForCategory(List<DisplayField> listDisplayFieldsShowing,DisplayFieldCategory displayFieldCategory,
 			List<DisplayField> listDisplayFieldsOld)
 		{
@@ -1182,7 +1121,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			if(IsSavedByApi(displayFieldCategory)) {
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
 				Api.SetupLists.ApiSetupWholeLists.SaveDisplayFields(displayFieldCategory,listDisplayFieldsShowing,isDefault,listDisplayFieldsOld);
 				return;
 			}
@@ -1195,11 +1134,6 @@ namespace OpenPmsDentalBusiness {
 				listDisplayFieldsShowing[i].ItemOrder=i;
 				Insert(listDisplayFieldsShowing[i]);
 			}
-		}
-
-		///<summary>The Central Manager's own category is in another database.</summary>
-		private static bool IsSavedByApi(DisplayFieldCategory displayFieldCategory) {
-			return displayFieldCategory!=DisplayFieldCategory.CEMTSearchPatients && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists);
 		}
 
 		public static void SaveListForChartView(List<DisplayField> listDisplayFieldsShowing,long chartViewNum) {

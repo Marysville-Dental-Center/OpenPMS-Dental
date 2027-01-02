@@ -222,6 +222,88 @@ namespace ODOPTSTests {
 			Assert.IsTrue(isTicked);
 			Assert.IsFalse(listMessages.Any(x => x.Contains("OpenPMS API")),string.Join("|",listMessages));
 		}
+
+		///<summary>Runs the window with the API exchanging the messages, or not (version 1.0.0 of it); returns what it said.</summary>
+		private static List<string> RunWindow(bool isExchanged,Func<Form> funcMakeForm,Action<Form> actionWindow) {
+			OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=x => isExchanged;
+			try {
+				return AccessRig.Run(() => {
+					using Form form=funcMakeForm();
+					form.ShowDialog();
+				},actionWindow:form => {
+					actionWindow(form);
+					form.Close();
+				});
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=null;
+			}
+		}
+
+		///<summary>Once the API exchanges the messages its server must reach the folders, so one on this computer's own disk is refused. Before, as ever.</summary>
+		[TestMethod]
+		public void Hl7Defs_Folders_MustBeOnAShare_OnceTheApiExchangesTheMessages() {
+			(string messages,bool isValid) Validate(bool isExchanged,string folder) {
+				bool isValid=false;
+				List<string> listMessages=RunWindow(isExchanged,() => MakeHl7Def(HL7InternalType.HL7v2_6),form => {
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkEnabled").Checked=true;
+					AccessRig.Get<Control>(form,"textInPathOrSocket").Text=folder;
+					AccessRig.Get<Control>(form,"textOutPathSocketOrDir").Text=folder;
+					isValid=(bool)form.GetType().GetMethod("ValidateData",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,null)!;
+				});
+				return (string.Join("|",listMessages),isValid);
+			}
+			(string messages,bool isValid)=Validate(true,@"C:\Messages");
+			Assert.IsFalse(isValid);
+			StringAssert.StartsWith(messages,"The folder must be on a share");
+			Assert.AreEqual(("",true),Validate(true,@"\\server\messages"));
+			Assert.AreEqual(("",true),Validate(false,@"C:\Messages"));
+		}
+
+		///<summary>The older eClinicalWorks messages go through folders too. Standalone has no folder in, so what its hidden box holds doesn't count.</summary>
+		[TestMethod]
+		public void EClinicalWorks_Folders_MustBeOnAShare_OnceTheApiExchangesTheMessages() {
+			string Save(string mode,string folderIn,string folderOut) {
+				List<string> listMessages=RunWindow(true,MakeEcw,form => {
+					AccessRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkEnabled").Checked=true;
+					AccessRig.Get<RadioButton>(form,mode).Checked=true;
+					AccessRig.Get<Control>(form,"textHL7FolderIn").Text=folderIn;
+					AccessRig.Get<Control>(form,"textHL7FolderOut").Text=folderOut;
+					AccessRig.Call(form,"SaveToDb");
+				});
+				return string.Join("|",listMessages);
+			}
+			StringAssert.StartsWith(Save("radioModeTight",@"C:\In",@"\\server\out"),"The folder must be on a share");
+			StringAssert.StartsWith(Save("radioModeFull",@"\\server\in",@"D:\Out"),"The folder must be on a share");
+			StringAssert.StartsWith(Save("radioModeTight",@"\\localhost\in",@"\\server\out"),"This names whatever computer reads it");
+			Assert.AreEqual("",Save("radioModeStandalone",@"C:\In",@"\\server\out"));
+			Assert.AreEqual("",Save("radioModeTight",@"\\server\in",@"\\server\out"));
+		}
+
+		///<summary>HL7 Message Edit offers a failed message once more, by its direction, and only with an API that can do it.</summary>
+		[TestMethod]
+		public void Hl7Message_ProcessAgain_OrSendAgain_OnlyForAFailedOne() {
+			string GetButton(bool isExchanged,HL7MessageStatus hL7MessageStatus) {
+				string text="";
+				RunWindow(isExchanged,() => new FormHL7MsgEdit { HL7MsgCur=new HL7Msg { HL7MsgNum=41,HL7Status=hL7MessageStatus,MsgText="MSH|",Note="" } },form => {
+					OpenPmsDental.UI.Button button=AccessRig.Get<OpenPmsDental.UI.Button>(form,"butRetry");
+					text=button.Visible ? button.Text : "";
+				});
+				return text;
+			}
+			Assert.AreEqual("Process Again",GetButton(true,HL7MessageStatus.InFailed));
+			Assert.AreEqual("Send Again",GetButton(true,HL7MessageStatus.OutFailed));
+			Assert.AreEqual("",GetButton(true,HL7MessageStatus.InProcessed));
+			Assert.AreEqual("",GetButton(false,HL7MessageStatus.InFailed),"Version 1.0.0 of the API can't.");
+		}
+
+		///<summary>Staff read what became of a message, not the name that it has in the database.</summary>
+		[TestMethod]
+		public void AMessagesStatus_IsInWordsOfStaff() {
+			Assert.AreEqual("To Be Sent, Sent, Not Sent, Processed, Not Processed",string.Join(", ",Enum.GetValues<HL7MessageStatus>().Select(x => Hl7InterfaceL.GetTextOfStatus(x))));
+			RunWindow(true,() => new FormHL7MsgEdit { HL7MsgCur=new HL7Msg { HL7MsgNum=41,HL7Status=HL7MessageStatus.InFailed,MsgText="MSH|",Note="" } },form =>
+				Assert.AreEqual("Not Processed",AccessRig.Get<TextBox>(form,"textHL7Status").Text));
+		}
 		#endregion Windows
 
 		#region Read in the source: a service and a publish that no test can start

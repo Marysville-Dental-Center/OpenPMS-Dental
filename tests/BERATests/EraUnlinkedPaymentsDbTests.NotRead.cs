@@ -240,12 +240,13 @@ namespace BERATests {
 			Assert.IsFalse(isSecondMissing && arrayX835s[1].ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches));
 		}
 
-		///<summary>A total row is compared with the lines in the deductible, the write-off and the allowed amount too, but not in one that cannot be read.</summary>
+		///<summary>A total row is compared with the lines in the deductible, the write-off and the allowed amount too, but not in one that cannot be read. That is for automatic processing: else the sum of what was paid decides, whatever the
+		///write-off.</summary>
 		[TestMethod]
 		[DataRow("CO*45",10,true)]
 		[DataRow("CO*45",99,false)]
 		[DataRow("PR*1",10,true)]
-		public void TotalRow_IsNotComparedInWhatCannotBeRead(string adjustment,double writeOffOfTotal,bool isEnteredWhenRead) {
+		public void TotalRow_IsNotComparedInWhatCannotBeRead(string adjustment,double writeOffOfTotal,bool isMatchedWhenRead) {
 			foreach(bool isRead in new[] { true,false }) {
 				TwoEras twoEras=CreateNotRead(isClaimRead:true);
 				string file=GetFile(twoEras).Replace("CAS*CO*45*10","CAS*CO*45*10~CAS*PR*1*0");
@@ -255,7 +256,11 @@ namespace BERATests {
 				SetFile(twoEras,"'"+POut.String(file)+"'");
 				TypeFirstOrSecond(twoEras,0,40);
 				TypeTotal(twoEras,30,writeOffOfTotal,adjustment=="PR*1" && !isRead ? 50 : 0);
-				Assert.AreEqual(isRead ? isEnteredWhenRead : true,IsEntered(twoEras,1,out _),"read: "+isRead+" "+GetRows(twoEras));
+				string what="read: "+isRead+" "+GetRows(twoEras);
+				Assert.IsTrue(IsEntered(twoEras,1,out _),what);
+				X835 x835=twoEras.Load(1,out List<Etrans835Attach> listAttaches);
+				Assert.AreEqual(isRead ? isMatchedWhenRead : true,
+					x835.ListClaimsPaid[0].IsProcessedByItsRows(Hx835_ShortClaimProc.RefreshForClaims(new List<long> { twoEras.Claim.ClaimNum }),listAttaches),what);
 			}
 		}
 

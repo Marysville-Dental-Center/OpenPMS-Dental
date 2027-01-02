@@ -773,6 +773,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void OptOuts_StatementsNeverOffered_TheApiRefusesThem() {
 			PatientCommOptOutsState state=PatientCommOptOutsApi.Get(4001);
+			using IDisposable allowed=ReleasedServer.Allow("updatePatientCommOptOuts Email[]=Statements");
 			ApiException ex=Assert.ThrowsExactly<ApiException>(() => PatientCommOptOutsApi.Update(state,
 				new PatientCommOptOutsUpdate { Email=new List<string> { "Statements" } }));
 			Assert.AreEqual(422,ex.Status);

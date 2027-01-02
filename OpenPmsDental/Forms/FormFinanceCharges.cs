@@ -287,13 +287,13 @@ namespace OpenPmsDental{
 			}
 			List<string> listAnswered=new List<string>();//MA-ROUTE-LEDGER: the questions answered here
 			if(PrefC.GetDate(PrefName.FinanceChargeLastRun).AddDays(25)>date && radioFinanceCharge.Checked) {
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  Finance charges should not be run more than once per month.  Continue?")) {
+				if(!MsgBox.ShowDefaultNo(this,MsgBoxButtons.OKCancel,"Warning.  Finance charges should not be run more than once per month.  Continue?")) {
 					return;
 				}
 				listAnswered.Add(AccountChargeRuns.CodeChargedRecently);
 			} 
 			else if(PrefC.GetDate(PrefName.BillingChargeLastRun).AddDays(25)>date && radioBillingCharge.Checked) {
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Warning.  Billing charges should not be run more than once per month.  Continue?")) {
+				if(!MsgBox.ShowDefaultNo(this,MsgBoxButtons.OKCancel,"Warning.  Billing charges should not be run more than once per month.  Continue?")) {
 					return;
 				}
 				listAnswered.Add(AccountChargeRuns.CodeChargedRecently);

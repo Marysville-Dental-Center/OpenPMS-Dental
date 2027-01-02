@@ -24,8 +24,11 @@ the fork's own (no Open Dental code); nothing of the OpenPMS API (CRM-3b adds th
   `Dial(number, patNum)`).
 - **One SIP device per workstation** (owner, 2026-11-29, superseding one shared account): each workstation's own credentials; the phone
   system's ring group rings them together. Nothing assumes shared credentials; a phone system that takes several registrations of one
-  account works too (tested both ways). SRTP is a setting, **Optional** by default (Off, Mandatory): third-party phones that required SRTP
-  got 488 from a phone system that offers plain RTP (community reports, given by the coordinator); the transport is a setting (TLS preferred, TCP, UDP), and a failed
+  account works too (tested both ways). SRTP is a setting, **Off** by default (owner, 2027-01-01;
+  Optional before, which a settings file without the entry keeps), Optional or Mandatory: third-party phones that required SRTP
+  got 488 from a phone system that offers plain RTP (community reports, given by the coordinator). Optional is SRTP over TLS only: over
+  TCP and UDP the library is told Off, because PJSIP refuses a call, out or in, whose account asks for SRTP without secure signalling
+  (`PJSIP_ESESSIONINSECURE`), also when SRTP is optional. The transport is a setting (TLS preferred, TCP, UDP), and a failed
   TLS registration says so and what to try.
 - **Settings:** `softphone.xml` beside `FreeDentalConfig.xml` (its own file; `DbConnectionConfig` is not touched); the password through
   `CodeBase.MachineSecret` (DPAPI, machine scope, the database password's helper, called as it is). Each user's audio devices:
@@ -60,20 +63,20 @@ One read-only review of section 4.1 before code. Its findings and what was done 
 
 ## 3. Tests
 
-`tests/SoftphoneTests` (new; `[assembly: DoNotParallelize]`): 46 tests.
+`tests/SoftphoneTests` (new; `[assembly: DoNotParallelize]`): 48 tests.
 
-- Settings (14): round trip, the SRTP setting (Optional by default) and the engine options it gives, the password never in the file in plain text, UTF-16 or Base64, another computer's DPAPI blob, a DTD, an
+- Settings (14): round trip, the SRTP setting (Off by default) and the engine options it gives, the password never in the file in plain text, UTF-16 or Base64, another computer's DPAPI blob, a DTD, an
   oversized file, bad values refused whole, another root, the transport's default port, validation, the audio file and device lookup.
 - Dial strings and caller IDs (7), the panel state (1).
 - The engine on a fake library (8): every library call on the engine thread, events posted (never sent), a command completes while the
   program's thread is busy, continuations off the engine thread, a refused start and a start after it, commands after a stop fail, the
   placed call reported off the engine thread, the incoming call and decline (486), `SoftphoneService.Dial`.
-- The real `opms_sip.dll` (13; inconclusive when it is not built): copies of the DLL as independent softphones on 127.0.0.1 and a minimal
+- The real `opms_sip.dll` (15; inconclusive when it is not built): copies of the DLL as independent softphones on 127.0.0.1 and a minimal
   registrar in the test (`TestRegistrar`, digest MD5): registration and unregistration with the password never on the wire, a wrong
   password (403), no answer (408 after SIP's 32 seconds), two workstations each with its own device (one's password refused for the other's),
   two softphones with one account, a call with ringing, answer, hold and resume
-  (the other side sees the hold), DTMF, mute and hang-up, a declined call, a blind transfer to a third softphone, SRTP, TLS through
-  Schannel, no dialled number in the log, shutdown with a call up and a restart, the audio device list.
+  (the other side sees the hold), DTMF, mute and hang-up, a declined call, a blind transfer to a third softphone, SRTP,
+  Optional over UDP, TCP and TLS with a phone system with and without SRTP (calls out and in), TLS through Schannel, no dialled number in the log, shutdown with a call up and a restart, the audio device list.
 - The windows (3): a layout audit of six states at 100% and 150% (controls inside, no overlap, no label or button text cut); the gallery
   (`OPMS_SOFTPHONE_GALLERY`) and the how-to pictures (`OPMS_UI_DOC_SCREENSHOTS`), drawn with the windows shown off screen and taken with
   PrintWindow (a connected desktop).

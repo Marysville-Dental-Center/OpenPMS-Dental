@@ -29,6 +29,8 @@ namespace OpenPmsDental{
 		private PointF[] _pointFArrayOldItemLocs;
 		///<summary>1 to 1 with _claimForm.Items</summary>
 		private string[] _stringArrayDisplays;
+		///<summary>Amounts, and ICDindicatorAB: they end at their place.</summary>
+		private bool[] _arrayIsRight;
 		///<summary>A deep copy of the claim form passed into the constructor.  This is safe to modify.</summary>
 		private ClaimForm _claimForm;
 		///<summary>Don't modify.  A shallow copy of the claim form passed into the constructor.</summary>
@@ -216,20 +218,23 @@ namespace OpenPmsDental{
 				if(_claimForm.Items[i].ImageFileName!=""){
 					continue;
 				}
-				Color colorPanel=Color.Blue;
-				if(listItems.SelectedIndices.Contains(i)){
+				bool isSelected=listItems.SelectedIndices.Contains(i);
+				Color colorPanel=checkSample.Checked ? Color.Black : Color.Blue;
+				if(isSelected){
 					colorPanel=Color.Red;
 				}
 				using SolidBrush solidBrush=new SolidBrush(colorPanel);
 				using Pen pen=new Pen(solidBrush.Color);
 				float xPosRect=LayoutManager.ScaleF(_claimForm.Items[i].XPos);
 				float xPosText=xPosRect;
-				if(_stringArrayDisplays[i]=="1234.00" || _stringArrayDisplays[i]=="AB") {//right aligned fields: any amount field, or ICDindicatorAB
+				if(_arrayIsRight[i]) {//right aligned fields: any amount field, or ICDindicatorAB
 					xPosRect-=LayoutManager.ScaleF(_claimForm.Items[i].Width);//this aligns it to the right
 					xPosText-=g.MeasureString(_stringArrayDisplays[i],font).Width;
 				}
-				g.DrawRectangle(pen,xPosRect,LayoutManager.ScaleF(_claimForm.Items[i].YPos),
-					LayoutManager.ScaleF(_claimForm.Items[i].Width),LayoutManager.ScaleF(_claimForm.Items[i].Height));
+				if(!checkSample.Checked || isSelected) {//a claim prints without the boxes
+					g.DrawRectangle(pen,xPosRect,LayoutManager.ScaleF(_claimForm.Items[i].YPos),
+						LayoutManager.ScaleF(_claimForm.Items[i].Width),LayoutManager.ScaleF(_claimForm.Items[i].Height));
+				}
 				g.DrawString(_stringArrayDisplays[i],font,solidBrush
 					,new RectangleF(xPosText,LayoutManager.ScaleF(_claimForm.Items[i].YPos),
 					LayoutManager.ScaleF(_claimForm.Items[i].Width),LayoutManager.ScaleF(_claimForm.Items[i].Height)));
@@ -523,6 +528,10 @@ namespace OpenPmsDental{
 						break;
 				}//switch
 			}//for
+			_arrayIsRight=_stringArrayDisplays.Select(x => x=="1234.00" || x=="AB").ToArray();
+			if(checkSample.Checked) {//PARITY-WEB
+				_stringArrayDisplays=_claimForm.Items.Select(x => ClaimFormSample.GetText(x.FieldName,x.FormatString,DateTime.Today)).ToArray();
+			}
 		}
 
 		private void textFormWidth_Validated(object sender,EventArgs e) {
@@ -821,11 +830,16 @@ namespace OpenPmsDental{
 			_isMouseDown=false;
 		}
 
+		private void checkSample_Click(object sender,EventArgs e) {
+			pictureBoxClaimForm.Invalidate();
+		}
+
 		private void butPrint_Click(object sender, System.EventArgs e) {
 			if(!ValidateFields()) {
 				return;
 			}
 			LoadBackgrounds();
+			FillDisplayStrings();
 			PrinterL.TryPrint(pd2_PrintPage,
 				PrintedItem.OfRecord(PrintedKind.ClaimForm,_claimForm.ClaimFormNum,name:_claimForm.Description),
 				margins:new Margins(0,0,0,0),
@@ -840,17 +854,19 @@ namespace OpenPmsDental{
 			float xPosText;
 			for(int i=0;i<_claimForm.Items.Count;i++){
 				if(_claimForm.Items[i].ImageFileName==""){//field
-					myColor=Color.Blue;
+					myColor=checkSample.Checked ? Color.Black : Color.Blue;
 					xPosRect=_claimForm.Items[i].XPos+_claimForm.OffsetX;
 					xPosText=xPosRect;
-					if(_stringArrayDisplays[i]=="1234.00" || _stringArrayDisplays[i]=="AB") {//right aligned fields: any amount field, or ICDindicatorAB
+					if(_arrayIsRight[i]) {//right aligned fields: any amount field, or ICDindicatorAB
 						xPosRect-=_claimForm.Items[i].Width;//this aligns it to the right
 						xPosText-=grfx.MeasureString(_stringArrayDisplays[i]
 							,new Font(_claimForm.FontName,_claimForm.FontSize)).Width;
 					}
-					grfx.DrawRectangle(new Pen(myColor)
-						,xPosRect,_claimForm.Items[i].YPos+_claimForm.OffsetY
-						,_claimForm.Items[i].Width,_claimForm.Items[i].Height);
+					if(!checkSample.Checked) {
+						grfx.DrawRectangle(new Pen(myColor)
+							,xPosRect,_claimForm.Items[i].YPos+_claimForm.OffsetY
+							,_claimForm.Items[i].Width,_claimForm.Items[i].Height);
+					}
 					grfx.DrawString(_stringArrayDisplays[i]
 						,new Font(_claimForm.FontName,_claimForm.FontSize)
 						,new SolidBrush(myColor)

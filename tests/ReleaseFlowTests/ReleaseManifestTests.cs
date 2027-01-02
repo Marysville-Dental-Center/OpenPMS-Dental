@@ -183,7 +183,7 @@ namespace ReleaseFlowTests {
 
 		[TestMethod]
 		public void OnlyAWorkstationThatMayPublish_KeepsRunningAnUnpublishedBuild() {
-			//The rule IsDbConnectionSafe and Update Setup's Recopy use.
+			//The rule RunningProgramCheck and Update Setup's Recopy use.
 			Assert.IsTrue(ForkReleases.MayRunUnpublishedBuild(null,Running("0.0","x"),OTHER));
 			Assert.IsTrue(ForkReleases.MayRunUnpublishedBuild(Published("0.0","same"),Running("0.0","same"),OTHER));
 			Assert.IsTrue(ForkReleases.MayRunUnpublishedBuild(Published("0.0","new"),Running("0.0","old"),NAMED));

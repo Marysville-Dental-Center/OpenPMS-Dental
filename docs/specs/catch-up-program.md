@@ -61,7 +61,7 @@ terminal server with the report computer's name both run the thread, as they did
 
 ## 3. Task reminders that came due while the computer was idle
 
-**The code.** Each signal tick (`FormOpenDental.SignalsTick`) pops up the reminders (`PreprocessForTasks`). When the computer has been
+**The code before.** Each signal tick (`FormOpenDental.SignalsTick`) pops up the reminders (`PreprocessForTasks`). When the computer has been
 inactive for `SignalInactiveMinutes`, the tick processes only high-priority signals and skips the task pass. After that, a tick pops up
 only reminders that came due within the last `ProcessSigsIntervalInSecs`, so a reminder that came due while the computer was idle never
 popped up. Only the first pass after sign-in pops up every due reminder that is still New (or unread, when new tasks are tracked by user).
@@ -129,6 +129,9 @@ with the other sign-in threads in `FormOpenDentalThreads.SetThreads`; `PredetL.R
 6. **Never twice:** the lease, and `RunAndReport`'s guard: a preauthorization only for procedures not already in one. A procedure in a
    preauthorization made but not sent stays `Waiting` and is listed again; the next run sends it, or reports it again
    (`reportWorkflowPredeterminationNotSent`), as the module does.
+
+**Where the server sends them** (`SentByServer`, [predetermination-decision.md, section 9](predetermination-decision.md#9-who-makes-and-sends-them-the-server-or-the-program-predet-server)) there is no catch-up: the run ends before
+the lease.
 
 The per-patient catch-up (`PredetStartRunIfDue`) and the run on module close or patient change are unchanged. Claims stay on the database
 path (the area rule), so this runs in the program. The log gets numbers, status codes and counts only.

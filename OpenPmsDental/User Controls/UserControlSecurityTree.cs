@@ -10,14 +10,13 @@ using System.ComponentModel;
 using CodeBase;
 
 namespace OpenPmsDental {
-	///<summary>Security Tree control so that any changes to the security tree do not have to be made in multiple places. Only used in UserControlUserGroupSecurity (which itself is implemented in FormSecurity and FormCentralSecurity).</summary>
+	///<summary>Security Tree control. Only used in UserControlSecurityUserGroup, which stands in FormSecurity.</summary>
 	public partial class UserControlSecurityTree:UserControl {
 		public LayoutManagerForms LayoutManager;
 		private TreeNode _clickedPermNode;
 		///<summary>This should contain one item when editing permissions. Can contain multiple when viewing permissions for a user.</summary>
 		private List<long> _listUserGroupNums=new List<long>();
 		///<summary></summary>
-		public bool _isCEMT;
 		///<summary>An eventhandler that returns a DialogResult, so that the form that implements this security tree 
 		///can use their own Report Permission and Group Permission forms.</summary>
 		public delegate DialogResult SecurityTreeEventHandler(object sender,SecurityEventArgs e);
@@ -533,6 +532,8 @@ namespace OpenPmsDental {
 				node.Nodes.Add(node2);
 				node2=SetNode(EnumPermType.ImageAdjustPresets);
 				node.Nodes.Add(node2);
+				node2=SetNode(EnumPermType.ImageShare);//OpenPMS API (fork only): what the patient sees of the images in the patient portal
+				node.Nodes.Add(node2);
 			treePermissions.Nodes.Add(node);
 			#endregion
 			#region Manage Module
@@ -589,14 +590,6 @@ namespace OpenPmsDental {
 				node2=SetNode(EnumPermType.MobileWeb);
 				node.Nodes.Add(node2);
 			treePermissions.Nodes.Add(node);
-			#region HQ Only Permissions
-			#region Child Daycare
-			if(PrefC.GetBoolSilent(PrefName.ChildDaycare,false)) {
-				node=SetNode(EnumPermType.ChildDaycareEdit);
-				treePermissions.Nodes.Add(node);
-			}
-			#endregion
-			#endregion
 			treePermissions.ExpandAll();
 		}
 
@@ -877,7 +870,7 @@ namespace OpenPmsDental {
 			EnumPermType permEcEo=EnumPermType.ProcExistingEdit;
 			SecurityEventArgs securityEventArgs=new SecurityEventArgs(perm);
 			//User clicked on a check box.  Do stuff.
-			if(perm.PermType==EnumPermType.SecurityAdmin && _clickedPermNode.ImageIndex!=1 && !_isCEMT) {//about to be taken away
+			if(perm.PermType==EnumPermType.SecurityAdmin && _clickedPermNode.ImageIndex!=1) {//about to be taken away
 				bool isLast=false;
 				if(!SecurityAreaL.TrySave(() => isLast=WindowsAccountList.IsGroupOfLastAdmins(perm.UserGroupNum)) || (isLast && !RiskyStepL.ConfirmGroupOfLastAdmins())) {
 					return;
@@ -888,7 +881,7 @@ namespace OpenPmsDental {
 				CheckFKeyPermissions(perm,ReportPermissionChecked,sender,securityEventArgs);
 				return;
 			}
-			//CEMT mode AdjustmentTypeDeny permission toggles between all or no permissions selected. Non-CEMT mode does not toggle and instead opens a Definition Picker window.
+			//AdjustmentTypeDeny does not toggle: it opens a Definition Picker window.
 			else if(perm.PermType==EnumPermType.AdjustmentTypeDeny) { //AdjustmentTypeDeny permission is being checked
 				CheckFKeyPermissions(perm,AdjustmentTypeDenyPermissionChecked,sender,securityEventArgs);
 				return;

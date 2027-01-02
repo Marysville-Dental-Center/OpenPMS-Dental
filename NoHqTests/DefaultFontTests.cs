@@ -27,7 +27,7 @@ namespace NoHqTests {
 		///<summary>Every Windows Forms exe's Main, by file: the shipped programs, the helper and the tools (decision 17 keeps them all).</summary>
 		private static readonly string[] _arrayMains=new[] {
 			@"OpenPmsDental\Main Modules\ProgramEntry.cs",@"OpenPmsDentalDbSettings\Program.cs",@"ServiceManager\Program.cs",
-			@"OpenPmsDentalHL7\Program.cs",@"UpdateFileCopier\Program.cs",@"OpenPmsDentalHelper32\Program.cs",@"CentralManager\Program.cs",
+			@"OpenPmsDentalHL7\Program.cs",@"UpdateFileCopier\Program.cs",@"OpenPmsDentalHelper32\Program.cs",
 			@"DatabaseIntegrityCheck\Program.cs",@"DocumentationBuilder\Program.cs",@"MySQLManager\Program.cs",@"xCrudGenerator\Program.cs",
 			@"RdlDesign\RdlDesigner.cs",
 		};

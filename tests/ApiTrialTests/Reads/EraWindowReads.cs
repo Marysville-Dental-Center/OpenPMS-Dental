@@ -256,7 +256,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>As FormEtrans835Edit.ClaimSelectionHelper: the one with that name, 0 when nobody or more than one has it.</summary>
 		private static long FindPatient(string lName,string fName) {
-			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,lName,fName,"","",hideInactive:false,"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","","");
+			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,lName,fName,"","",hideInactive:false,"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","");
 			ptTableSearchParams.RowsMax=2;
 			DataTable table=Patients.GetPtDataTable(ptTableSearchParams);
 			return table.Rows.Count==1 ? PIn.Long(table.Rows[0]["PatNum"].ToString()) : 0;

@@ -46,6 +46,17 @@ reads its lists through the API writes no signals.
 **The kit's two image folders** must let the service and the Windows user of the trial write into what the other one made: the program makes a patient's folder as soon as it looks for pictures. When the service runs in
 Linux on this computer, a default ACL on both folders for the service's user does it.
 
+**A moved practice.** `MovedPracticeRealServerTests` is the first start after a practice has moved to the OpenPMS API: the kit's start is then the moved practice. It holds the moved practice's numbers (patients, appointments, procedures,
+payments, claims, the balances of 25 families) against those of the practice before, in the database and as the service answers them, and then starts the program without a database for `trial.admin` and for `trial.frontdesk`: the seven modules are
+opened, and an appointment, a procedure, a payment and a task are saved. `OPMS_TRIAL_MOVED` names the folder with `source-numbers.tsv`, made in the practice's database before the move; `OPMS_API_TRIAL` and `OPMS_API_TRIAL_RESET` are
+the kit's, as above. Without them it doesn't run. Build `tools/NoDatabaseWatch` first.
+
+```powershell
+mariadb -N --batch PRACTICE_BEFORE < tests\ApiTrialTests\Moved\practice-numbers.sql > C:\trial\source-numbers.tsv   # in cmd.exe
+$env:OPMS_TRIAL_MOVED='C:\trial'; $env:OPMS_API_TRIAL='C:\trial\trial-info.txt'; $env:OPMS_API_TRIAL_RESET='C:\trial\reset.cmd'
+vstest.console.exe tests\ApiTrialTests\bin\Debug\ApiTrialTests.dll /Platform:x64 "/logger:console;verbosity=normal" /TestCaseFilter:FullyQualifiedName~MovedPracticeRealServerTests
+```
+
 **Which users.** Each area runs once with the user each action names (the front desk, or the administrator for setup); the refusals of all other users are tried in that run. It runs once more with `-User trial.nopermission`. `-User trial.dayslimit`
 and `-User trial.oneclinic` are for the areas in which a limit of days or a clinic decides something, `-User trial.admin` for those of setup.
 
@@ -53,6 +64,14 @@ and `-User trial.oneclinic` are for the areas in which a limit of days or a clin
 ([the design](../../docs/specs/api-trial.md#411-refusals)). Give `-Results` a folder that only the developers of the service read, and put nothing of it into the repository.
 
 **Saves at once.** `-Together` compares nothing: each save of an action that names an ETag is sent four times at the same moment, and only one may be taken ([the design](../../docs/specs/api-trial.md#412-saves-at-once)).
+
+**Claims to Canada** have a class of their own, `CanadaRealServerTests`, which compares nothing: it saves the setup, sends two made-up claims through a stand-in of the CDA's service (files in a folder of the test; no network is called) and
+reads what the windows show of the server's answers. It runs alone, when `OPMS_API_TRIAL` names the kit's settings file and `OPMS_TRIAL_CANADA` a folder for its report `canada.txt`. The server's own setting for claims to Canada has to be on.
+It sets the practice's region to `en-CA` through the API and puts it back, and deletes what it made but for the procedure codes 99901 to 99905 and what the server wrote of its own (the Audit Trail, alerts), so reset the kit after it.
+
+```powershell
+$env:OPMS_API_TRIAL='C:\trial\trial-info.txt'; $env:OPMS_TRIAL_CANADA='C:\trial\canada'   # filter: FullyQualifiedName~CanadaRealServerTests.AgainstTheRealServer
+```
 
 **The start** without the service is a new database with the trial's practice and its old rows ([tools/ApiTrial](../../tools/ApiTrial/README.md)), or the dump that `OPMS_API_TRIAL_START` names, which has made-up patients too.
 
@@ -187,6 +206,14 @@ A report is a line in `Reads/ReportReads.cs`, `ReportReadsMore.cs`, `ReportReads
 
 The complete run: the program with its main window and every area on, which opens every window by itself and writes down how each one did. What it does and how to start it:
 [docs/specs/complete-run.md](../../docs/specs/complete-run.md). The code is in `Windows`; what is not pressed, and why, in `Windows/notpressed.tsv`.
+
+## One window alone, against the service
+
+Some classes connect the program by themselves, so each runs alone in its process, and only when its variable asks for it. Without it they say NOT RUN:
+
+- `RxAllergiesRealServerTests`, with `$env:OPMS_TRIAL_RX_ALLERGIES='1'`: Edit Rx and the server's question about the patient's allergies ([rx-allergies.md](../../docs/specs/rx-allergies.md)). It needs a debug build, which shows the preview in place of printing, and a server that
+  lists `AllergyAsked` on `/rxpats`. Its made-up patient stays in the trial's database; the prescriptions and allergies are deleted again.
+- `BuiltInSheetsRealServerTests`, with `$env:OPMS_TRIAL_SHEETS` naming a folder for its pictures: the built-in sheets.
 
 ## Two at once
 

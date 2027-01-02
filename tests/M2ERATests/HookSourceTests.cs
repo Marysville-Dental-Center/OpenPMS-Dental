@@ -39,7 +39,12 @@ namespace M2ERATests {
 		public void IsProcessed_AsksTheLinkFirst() {
 			string source=ReadSource(Path.Combine("OpenPmsDentalBusiness","X12","X835.cs"));
 			StringAssert.Contains(GetMethodBody(source,"public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches)"),
+				"return IsProcessedByItsRows(listEraClaimProcs,listAttaches) ||");
+			StringAssert.Contains(GetMethodBody(source,"public bool IsProcessedByItsRows(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches)"),
 				"if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,");
+			//A claim with a row of this ERA does not count as entered by the sum: the link has said it.
+			StringAssert.Contains(GetMethodBody(ReadSource(Path.Combine("OpenPmsDentalBusiness","X12","EraUnlinkedPayments.cs")),"public static bool IsAllThere("),
+				"listRows.Any(x => listAttachNumsThis.Contains(x.Etrans835AttachNum))");
 			string body=GetMethodBody(source,"private bool HasMatchingRows(");
 			int indexLink=body.IndexOf("EraClaimProcLinks.IsEnteredFromEraClaim(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);
 			int indexRemove=body.IndexOf("EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(this,listEraClaimProcs,listAttaches)",StringComparison.Ordinal);

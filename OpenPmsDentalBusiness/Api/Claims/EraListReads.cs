@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>Null: all that the user may see: the API knows which those are.</summary>
 		public List<long>? ListClinicNums;
 		public bool IsAutomatableOnly;
+		///<summary>The list only, and only with EnteredShort.IsServed: the finalized ones with a claim on which less stands than its ERAs pay. ListStatuses is not asked with it.</summary>
+		public bool IsEnteredShortOnly;
 		///<summary>The report only. None: all that were posted automatically.</summary>
 		public List<X835AutoProcessed> ListAutoProcessed=new List<X835AutoProcessed>();
 		public bool HasAcknowledged;
@@ -44,6 +46,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		private readonly KeyValuePair<string,string>[] _arrayParameters;
 		public ApiOperation Operation { get; }
 		public bool IsReport => Operation==ApiOperations.GetEraAutoProcessedReport;
+		public bool IsEnteredShortOnly { get; }
 		///<summary>For the older ones alone: those before this day. Year 1 for the first question.</summary>
 		public DateTime DateBefore { get; }
 		private volatile bool _isOpening;
@@ -58,6 +61,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			Operation=apiOperation;
 			_arrayParameters=arrayParameters;
 			DateBefore=dateBefore;
+			IsEnteredShortOnly=arrayParameters.Any(x => x.Key=="EnteredShortOnly");
 		}
 
 		public static EraListQuestion Of(EraListFilter eraListFilter,bool isReport) {
@@ -69,7 +73,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			}
 			Add("DateFrom",AppointmentCalls.ToDate(eraListFilter.DateFrom<_dateFirst ? _dateFirst : eraListFilter.DateFrom));
 			Add("DateTo",AppointmentCalls.ToDate(eraListFilter.DateTo));
-			Add("Status",string.Join(",",eraListFilter.ListStatuses.Distinct().OrderBy(x => x).Select(x => EraNames.Status.GetName((long)x))));
+			bool isEnteredShortOnly=eraListFilter.IsEnteredShortOnly && !isReport;
+			Add("Status",isEnteredShortOnly ? "" : string.Join(",",eraListFilter.ListStatuses.Distinct().OrderBy(x => x).Select(x => EraNames.Status.GetName((long)x))));
 			Add("CarrierName",ToText(eraListFilter.CarrierName,255));
 			Add("TransRefNum",ToText(eraListFilter.TransRefNum,60));
 			Add("AmountFrom",ToAmount(eraListFilter.AmountFrom));
@@ -84,6 +89,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			}
 			else {
 				Add("ControlId",ToText(eraListFilter.ControlId,60));
+				Add("EnteredShortOnly",isEnteredShortOnly ? "true" : "");
 			}
 			return new EraListQuestion(isReport ? ApiOperations.GetEraAutoProcessedReport : ApiOperations.GetEraList,listParameters.ToArray(),DateTime.MinValue);
 		}
@@ -148,6 +154,10 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		public EraListQuestion Question { get; }
 		///<summary>The oldest first. Each list has one entry for each ERA, in the same order; ListAttached has one for each clinic of an ERA's matched claims.</summary>
 		public EraData Data { get; private set; }
+		///<summary>Of the question with IsEnteredShortOnly: a row for each claim, the ERA that came last at the end, as in Data.</summary>
+		public List<EraShortRow> ListShort { get; }=new List<EraShortRow>();
+		///<summary>Null for the other questions.</summary>
+		public EraShortSums? SumsShort { get; private set; }
 
 		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
 		public EraListRows(EraListQuestion eraListQuestion,JsonObject jsonObject):base(eraListQuestion.Operation) {
@@ -167,11 +177,41 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				}
 				return eraData;
 			}
-			foreach(EraListItem item in ReadFacts<List<EraListItem>>(Need(jsonObject,"Items"),"Items")) {
+			List<EraListItem> listItems=ReadFacts<List<EraListItem>>(Need(jsonObject,"Items"),"Items");
+			EraListDataEnteredShort? eraListDataEnteredShort=null;
+			if(Question.IsEnteredShortOnly) {
+				eraListDataEnteredShort=ReadFacts<EraListDataEnteredShort>(Need(jsonObject,"EnteredShort"),"EnteredShort");
+				listItems.Reverse();//these come with the newest first
+			}
+			else if(TypedPayments.IsServed()) {
+				eraData.DictionaryOnNoClaim=new Dictionary<long,string>();
+			}
+			List<EraShortRow> listShort=new List<EraShortRow>();
+			foreach(EraListItem item in listItems) {
+				if(eraData.DictionaryOnNoClaim!=null && item.EtransNum!=null) {
+					eraData.DictionaryOnNoClaim[item.EtransNum.Value]=GetTextOnNoClaim(item);
+				}
 				Add(eraData,item.EtransNum,item.Etrans835Num,item.DateTimeTrans,item.Note,item.PatientName,item.PayerName,item.Status,item.InsPaidIfKnown,item.UnknownAmounts,item.PaymentMethodCode,
 					item.ControlId,item.TransRefNum,item.AutoProcessed,item.IsApproved,item.ClinicNums);
+				if(eraListDataEnteredShort!=null) {
+					DbEtrans etrans=eraData.ListEtrans[eraData.ListEtrans.Count-1];
+					listShort.AddRange((item.EnteredShort??throw MakeInvalid("EnteredShort")).Select(x => new EraShortRow(etrans,item.PayerName??"",x)));
+				}
+			}
+			if(eraListDataEnteredShort!=null) {
+				ListShort.InsertRange(0,listShort);//what is read later is older
+				(SumsShort??=new EraShortSums()).Add(eraListDataEnteredShort);
 			}
 			return eraData;
+		}
+
+		///<summary>Never 0 for an amount that is not known.</summary>
+		private static string GetTextOnNoClaim(EraListItem item) {
+			if(item.Finished!=null) {
+				return Lans.g("TableEtrans835s","Finished");
+			}
+			decimal? amount=item.NotEnteredPaidIfKnown;
+			return amount==null ? Lans.g("TableEtrans835s","open the ERA") : amount.Value==0 ? "" : amount.Value.ToString("F");
 		}
 
 		private void Add(EraData eraData,long? etransNum,long? etrans835Num,DateTimeOffset dateTimeTrans,string note,string? patientName,string? payerName,string? status,decimal? insPaid,
@@ -202,6 +242,9 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			eraData.ListAttached.AddRange(Data.ListAttached);
 			eraData.ListSums.AddRange(Data.ListSums);
 			eraData.HashSetInsPaidNotRead.UnionWith(Data.HashSetInsPaidNotRead);
+			foreach(KeyValuePair<long,string> keyValuePair in Data.DictionaryOnNoClaim??new Dictionary<long,string>()) {
+				(eraData.DictionaryOnNoClaim??=new Dictionary<long,string>())[keyValuePair.Key]=keyValuePair.Value;
+			}
 			Data=eraData;
 			_dateNext=dateNext;
 		}

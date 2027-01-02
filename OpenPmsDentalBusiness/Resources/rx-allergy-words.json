@@ -1,0 +1,181 @@
+{
+  "version": 4,
+  "about": "The words by which a drug is held against the patient's allergies. The web app, the Windows app and the server's check read this same file; what the rule does with it stands in allergy-cases.json. The version is raised by one at each change, also when a group of families is approved, so that the three see when they differ.",
+  "none": {
+    "about": "An entry with one of these names, or called Other with one of them as its words, says that there are no known allergies. Capitals and a full stop at the end don't count. The practice's own entry for it (preference AllergiesIndicateNone) counts too.",
+    "names": [
+      "none",
+      "no allergies",
+      "no allergy",
+      "no known allergies",
+      "no known allergy",
+      "no drug allergies",
+      "no drug allergy",
+      "no known drug allergies",
+      "no known drug allergy",
+      "no medication allergies",
+      "no medication allergy",
+      "no known medication allergies",
+      "no known medication allergy",
+      "nka",
+      "nkda"
+    ]
+  },
+  "shortestWord": {
+    "about": "A word with fewer letters says nothing.",
+    "letters": 3
+  },
+  "plural": {
+    "about": "An s at the end of a word with at least so many letters doesn't count. This comes before the other words for one substance.",
+    "letters": 5
+  },
+  "common": {
+    "about": "They stand in many names and say nothing of any. Two names that have no other words are compared whole.",
+    "words": [
+      "acid",
+      "all",
+      "allergic",
+      "allergies",
+      "allergy",
+      "and",
+      "any",
+      "calcium",
+      "cap",
+      "caps",
+      "capsule",
+      "capsules",
+      "cream",
+      "daily",
+      "dental",
+      "dose",
+      "doses",
+      "drops",
+      "drug",
+      "drugs",
+      "extended",
+      "for",
+      "from",
+      "gel",
+      "hcl",
+      "hydrochloride",
+      "injection",
+      "known",
+      "liquid",
+      "med",
+      "medication",
+      "medications",
+      "medicine",
+      "medicines",
+      "meds",
+      "milligram",
+      "milligrams",
+      "none",
+      "not",
+      "ointment",
+      "oral",
+      "other",
+      "patch",
+      "per",
+      "pill",
+      "pills",
+      "potassium",
+      "product",
+      "products",
+      "reaction",
+      "reactions",
+      "release",
+      "rinse",
+      "sodium",
+      "solution",
+      "spray",
+      "strength",
+      "suspension",
+      "syrup",
+      "tab",
+      "tablet",
+      "tablets",
+      "tabs",
+      "the",
+      "topical",
+      "type",
+      "with",
+      "without"
+    ]
+  },
+  "sameSubstance": {
+    "about": "Other words for one and the same substance, and the brands that say it. The first word of a group is the one that counts. A word that stands in two groups, as a brand of two substances, counts as the first words of both. Only what is beyond doubt stands here.",
+    "groups": [
+      ["penicillin", "pcn"],
+      ["amoxicillin", "augmentin"],
+      ["cephalexin", "keflex"],
+      ["azithromycin", "zithromax"],
+      ["clarithromycin", "biaxin"],
+      ["sulfamethoxazole", "smx", "smz", "bactrim", "septra"],
+      ["trimethoprim", "tmp", "bactrim", "septra"],
+      ["aspirin", "asa", "acetylsalicylic"],
+      ["ibuprofen", "advil", "motrin"],
+      ["naproxen", "aleve", "naprosyn"],
+      ["acetaminophen", "apap", "paracetamol", "tylenol", "norco", "vicodin", "percocet"],
+      ["hydrocodone", "norco", "vicodin"],
+      ["oxycodone", "percocet"]
+    ]
+  },
+  "families": {
+    "about": "Substances of one family: who is allergic to one may react to another. A group counts only when approved is true, which a dentist decides. The members are first words of sameSubstance, or words that have no others. Of two groups that hold the same pair the one with fewer members counts. The question ends with \"and amoxicillin is a penicillin\": the drug's member and oneOfThem. When oneOfThem has the drug's own word in it, as penicillin or aspirin, the allergy's member is said instead. The optional say of a mixed group stands for that sentence, with {drug} and {allergy} for the two members; a program may leave it out, and the cases are written with it.",
+    "groups": [
+      {
+        "name": "Penicillins",
+        "oneOfThem": "a penicillin",
+        "members": ["penicillin", "amoxicillin", "ampicillin", "dicloxacillin"],
+        "approved": true
+      },
+      {
+        "name": "Cephalosporins",
+        "oneOfThem": "a cephalosporin",
+        "members": ["cephalexin", "cefadroxil", "cefazolin", "cefuroxime", "cefdinir"],
+        "approved": true
+      },
+      {
+        "name": "Penicillins and cephalosporins",
+        "oneOfThem": "a penicillin or a cephalosporin",
+        "members": [
+          "penicillin",
+          "amoxicillin",
+          "ampicillin",
+          "dicloxacillin",
+          "cephalexin",
+          "cefadroxil",
+          "cefazolin",
+          "cefuroxime",
+          "cefdinir"
+        ],
+        "approved": true,
+        "say": "some people who are allergic to {allergy} also react to {drug}"
+      },
+      {
+        "name": "Macrolides",
+        "oneOfThem": "a macrolide",
+        "members": ["erythromycin", "azithromycin", "clarithromycin"],
+        "approved": true
+      },
+      {
+        "name": "Sulfa antibiotics",
+        "oneOfThem": "a sulfa antibiotic",
+        "members": ["sulfa", "sulfamethoxazole", "sulfadiazine"],
+        "approved": true
+      },
+      {
+        "name": "Aspirin and similar",
+        "oneOfThem": "a painkiller similar to aspirin",
+        "members": ["aspirin", "ibuprofen", "naproxen", "ketorolac", "diclofenac", "ketoprofen", "indomethacin"],
+        "approved": true
+      },
+      {
+        "name": "Codeine-type opioids",
+        "oneOfThem": "an opioid of the codeine kind",
+        "members": ["codeine", "hydrocodone", "oxycodone", "morphine", "hydromorphone"],
+        "approved": true
+      }
+    ]
+  }
+}

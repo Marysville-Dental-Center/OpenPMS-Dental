@@ -158,6 +158,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(isMoveAgreed) {
 				body["Answers"]=new JsonObject { [AppointmentAnswer.AppointmentsMoved]=AppointmentAnswer.Yes };
 			}
+			Rows.ShownRecords.AddETags<OpenPmsDentalBusiness.Operatory>(body,ApiOperations.MergeOperatories,"operatory",opNumsMerged.Append(opNumInto));
 			AppointmentCalls.Save<JsonObject>(new object(),ApiOperations.MergeOperatories,body,funcAsk,what:"operatory",timeout:_timeoutTool);
 		}
 

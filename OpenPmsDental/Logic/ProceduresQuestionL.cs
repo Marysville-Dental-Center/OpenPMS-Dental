@@ -24,7 +24,8 @@ namespace OpenPmsDental {
 					return ClaimsApiQuestionL.AskLabels(apiQuestion);//as Payment asks it
 				}
 				if(apiQuestion.Code!=ProcedureCalls.CodeAutoCode || apiQuestion.CodeNum==0) {
-					return MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.YesNo)==DialogResult.Yes ? ProcedureCalls.Yes : ProcedureCalls.No;
+					return MessageBox.Show(apiQuestion.Text,"",MessageBoxButtons.YesNo,MessageBoxIcon.None,
+						QuestionDefaults.IsNo(apiQuestion.Code) ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1)==DialogResult.Yes ? ProcedureCalls.Yes : ProcedureCalls.No;
 				}
 				Procedure procedure=funcGetProcedure(Math.Max(apiQuestion.Entry,0));
 				FrmAutoCodeLessIntrusive frmAutoCodeLessIntrusive=new FrmAutoCodeLessIntrusive(patient,procedure.Copy(),ProcedureCodes.GetProcCode(procedure.CodeNum),

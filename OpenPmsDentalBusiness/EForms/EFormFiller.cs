@@ -143,7 +143,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				if(eForm.ListEFormFields[i].DbLink=="Birthdate") {
-					eForm.ListEFormFields[i].ValueString=patient.Birthdate.ToShortDateString();
+					eForm.ListEFormFields[i].ValueString=SheetFiller.GetDate(patient.Birthdate);
 				}
 				if(eForm.ListEFormFields[i].DbLink=="City") {
 					eForm.ListEFormFields[i].ValueString=patient.City;
@@ -345,6 +345,7 @@ namespace OpenPmsDentalBusiness {
 					//get list of diseases already covered by checkboxes or radiobuttons
 					List<string> listStrDiseasesChecks=eForm.ListEFormFields.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
 					List<string> listStrDiseasesToAdd=new List<string>();
+					PatientsOwnWords patientsOwnWords=new PatientsOwnWords(eForm.PatNum);
 					for(int a=0;a<listDiseasesPat.Count;a++) {
 						DiseaseDef diseaseDef=DiseaseDefs.GetItem(listDiseasesPat[a].DiseaseDefNum);
 						if(diseaseDef==null){
@@ -361,6 +362,9 @@ namespace OpenPmsDentalBusiness {
 							//The disease attached to patient is "Other", probably from a previous import
 							if(listDiseasesPat[a].PatNote.Contains(",")){
 								continue;
+							}
+							if(!patientsOwnWords.IsProblem(listDiseasesPat[a].PatNote)) {
+								continue;//a note of the staff is not for the patient's eyes; none at all says nothing
 							}
 							listStrDiseasesToAdd.Add(listDiseasesPat[a].PatNote);//this is where we store the actual disease name for the Others.
 							continue;

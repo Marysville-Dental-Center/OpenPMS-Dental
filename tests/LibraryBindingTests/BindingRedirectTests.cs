@@ -24,7 +24,7 @@ namespace LibraryBindingTests {
 		[TestMethod]
 		public void Libraries_EveryReferenceBetweenThem_IsSatisfiedByTheVersionThere_InEveryProgramAndTest() {
 			List<ProjectInfo> listProjects=SolutionProjects.All.Where(x => (x.IsExe || x.IsTest) && SolutionProjects.LoadsLibraryAssemblies(x)).ToList();
-			foreach(string program in new[] { "OpenPmsDental.csproj","ServiceManager.csproj","OpenPmsDentalHL7.csproj","xCentralManager.csproj" }) {
+			foreach(string program in new[] { "OpenPmsDental.csproj","ServiceManager.csproj","OpenPmsDentalHL7.csproj" }) {
 				Assert.IsTrue(listProjects.Any(x => Path.GetFileName(x.Path).Equals(program,StringComparison.OrdinalIgnoreCase)),program+" is not checked.");
 			}
 			List<string> listProblems=new List<string>();

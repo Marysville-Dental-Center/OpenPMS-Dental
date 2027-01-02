@@ -392,7 +392,7 @@ namespace OpenPmsDentalBusiness {
 					FROM paysplit
 					INNER JOIN payment ON payment.PayNum=paysplit.PayNum
 					INNER JOIN patient ON paysplit.PatNum=patient.PatNum
-					WHERE payment.PayType!=0
+					WHERE (payment.PayType!=0 OR ROUND(payment.PayAmt,2)!=0)
 					GROUP BY paysplit.PayNum,patient.Guarantor
 					HAVING SUM(paysplit.SplitAmt)!=0
 					ORDER BY NULL
@@ -1886,7 +1886,7 @@ namespace OpenPmsDentalBusiness {
 			return GetPtDataTableFromDatabase(ptSearchArgs);
 		}
 
-		///<summary>For the Central Manager, which searches the databases of other practices; all others use GetPtDataTable.</summary>
+		///<summary>By the database itself; the program uses GetPtDataTable.</summary>
 		public static DataTable GetPtDataTableFromDatabase(PtTableSearchParams ptSearchArgs)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -2038,14 +2038,6 @@ namespace OpenPmsDentalBusiness {
 					)
 				)")
 				//jordan I don't think unassigned patients should be included.  They will usually search by name anyway
-				+(string.IsNullOrEmpty(ptSearchArgs.ClinicName)?"":$@"
-				AND (
-					EXISTS(
-						SELECT 1 FROM clinic
-						WHERE clinic.Abbr LIKE '{ptSearchArgs.ClinicName}%'
-						AND patient.ClinicNum=clinic.ClinicNum
-					)
-				)")
 				//Do a mathematical comparison for the patNumStr.
 				+$@"
 				{DbHelper.LongBetween("patient.PatNum",ptSearchArgs.PatNumStr,ptSearchArgs.IsFromMobile)}"
@@ -5903,8 +5895,6 @@ namespace OpenPmsDentalBusiness {
 		public string Country;
 		public string RegKey;
 		public string ClinicNums;
-		///<summary>Used in CEMT because we don't have access to ClinicNums</summary>
-		public string ClinicName;
 		public string InvoiceNumber="";
 		///<summary>Open PMS (CH-CLAIMSEARCH, docs/specs/find-patient-by-claim-number.md): a patient with a claim whose payer's claim number
 		///(claim.OrigRefNum) or claim identifier (claim.ClaimIdentifier) is exactly this. Trimmed and SOut'd; set through SetClaimNumber.</summary>
@@ -5934,7 +5924,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>SOut's all string values to be used in search query.</summary>
 		public PtTableSearchParams(bool doLimit,string lname,string fname,string phone,string address,bool hideInactive,string city,
 			string state,string ssn,string patNumStr,string chartNumber,long billingType,bool guarOnly,bool showArchived,DateTime birthdate,long siteNum,
-			string subscriberId,string email,string country,string regKey,string clinicNums,string clinicName,string invoiceNumber,List<long> listExplicitPatNums=null,
+			string subscriberId,string email,string country,string regKey,string clinicNums,string invoiceNumber,List<long> listExplicitPatNums=null,
 			long initialPatNum=0,bool showMerged=false,bool hasSpecialty=false,bool hasNextLastVisit=false,bool isFromMobile=false, int pageNum=1)
 		{
 			DoLimit=doLimit;//bool
@@ -5958,7 +5948,6 @@ namespace OpenPmsDentalBusiness {
 			Country=SOut.String(country);
 			RegKey=SOut.String(new string(regKey.Where(x => char.IsLetterOrDigit(x)).ToArray()));
 			ClinicNums=SOut.String(clinicNums);
-			ClinicName=SOut.String(clinicName);
 			InvoiceNumber=SOut.String(invoiceNumber);
 			InitialPatNum=initialPatNum;//long
 			ShowMerged=showMerged;//bool
@@ -6011,7 +6000,6 @@ namespace OpenPmsDentalBusiness {
 				|| Country!=pTSPOther.Country
 				|| RegKey!=pTSPOther.RegKey
 				|| ClinicNums!=pTSPOther.ClinicNums
-				|| ClinicName!=pTSPOther.ClinicName
 				|| InvoiceNumber!=pTSPOther.InvoiceNumber
 				|| ClaimNumber!=pTSPOther.ClaimNumber
 				|| InitialPatNum!=pTSPOther.InitialPatNum

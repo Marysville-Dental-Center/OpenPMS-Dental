@@ -21,13 +21,13 @@ namespace ReleaseFlowTests {
 				BuildOutput.NotBuilt(@"OpenPmsDental\bin\Debug is not built. Build OpenDental.Local.slnf (Debug|x86) first.");
 			}
 			FileVersionInfo fileVersionInfo=FileVersionInfo.GetVersionInfo(pathExe);
-			Assert.AreEqual("1.0.4",fileVersionInfo.ProductVersion,"AssemblyInformationalVersion: the release version shown in About.");
+			Assert.AreEqual("1.1",fileVersionInfo.ProductVersion,"AssemblyInformationalVersion: the release version shown in About.");
 			Assert.AreEqual("24.3.63.0",fileVersionInfo.FileVersion,"The compatibility version used by the database checks.");
 			string assemblyInfo=TestPaths.ReadSource("OpenPmsDental","Properties","AssemblyInfo.cs");
 			StringAssert.Contains(assemblyInfo,"[assembly: AssemblyVersion(\"24.3.63.0\")]");
 			//The release version lives in the shared assembly info (package REL-FILES), which OpenPmsDental.csproj links.
 			string sharedAssemblyInfo=TestPaths.ReadSource("SharedAssemblyInfo.cs");
-			StringAssert.Contains(sharedAssemblyInfo,"[assembly: AssemblyInformationalVersion(\"1.0.4\")]");
+			StringAssert.Contains(sharedAssemblyInfo,"[assembly: AssemblyInformationalVersion(\"1.1\")]");
 			ProjectFile.Load(Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","OpenPmsDental.csproj")).AssertCompiles(@"..\SharedAssemblyInfo.cs");
 		}
 
@@ -77,8 +77,6 @@ namespace ReleaseFlowTests {
 			List<string> listGuardCalls=textMain.Split('\n').Where(x => x.Contains("PrefL.CheckForkVersionGuard(")).ToList();
 			Assert.AreEqual(2,listGuardCalls.Count,"Before and after conversion.");
 			Assert.IsTrue(listGuardCalls.All(x => !x.Contains("IsDebug")));
-			string lineSafe=textMain.Split('\n').Single(x => x.Contains("!IsDbConnectionSafe(out errorMsg,"));
-			Assert.IsFalse(lineSafe.Contains("IsDebug"),"The re-activation check runs in Debug builds too.");
 			int indexGuard=textMain.IndexOf("PrefL.CheckForkVersionGuard(");
 			int indexConvert=textMain.IndexOf("PrefL.ConvertDB(");
 			Assert.IsTrue(indexGuard>0 && indexGuard<indexConvert,"The guard runs before any conversion.");

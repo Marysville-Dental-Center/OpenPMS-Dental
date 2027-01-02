@@ -159,49 +159,6 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		/// <summary>This is a wrapper for MiscData.EnableKeysIfNeeded that will show a progress window so that the user can see progress.
-		///Set isSilent to true to suppress the failure message boxes and the progress window.</summary>
-		public static void EnableIndexesIfNeeded(bool isSilent) {
-			//No RemotingRole check; No calls to DB.
-			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
-				return;
-			}
-			List<string> listTableNames=new List<string>();
-			try {
-				listTableNames=MiscData.GetTablesDisabledIndexes();
-			}
-			catch(Exception e) {
-				e.DoNothing();//Do not warn the user since it could be anybody.
-			}
-			if(listTableNames.IsNullOrEmpty()) {
-				return;
-			}
-			EnableIndexes(listTableNames,isSilent);
-		}
-
-		///<summary>Switches the indexes of these tables (MiscData.GetTablesDisabledIndexes) on, with the progress window.</summary>
-		public static void EnableIndexes(List<string> listTableNames,bool isSilent) {
-			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
-				return;
-			}
-			UI.ProgressWin progressWin=new UI.ProgressWin();
-			progressWin.StartingMessage=Lans.g("EnableIndexes","Enabling indexes...");
-			progressWin.ActionMain=()=>MiscData.EnableIndexesIfNeeded(listTableNames);
-			try{
-				if(isSilent) {
-					MiscData.EnableIndexesIfNeeded(listTableNames);
-				}
-				else {
-					progressWin.ShowDialog();
-				}
-			}
-			catch(Exception ex){
-				//Show the user that something what went wrong when not in silent mode.
-				if(!isSilent) {
-					FriendlyException.Show("Enabling Indexes Failed. Your database has not been altered.",ex);
-				}
-			}
-		}
 	}
 
 	///<summary>Used to log where a backup was initiated from.

@@ -11,7 +11,7 @@ A refresh signal is a row in `signalod` that says what changed; every program as
 | `Api/EventSignals.cs` | makes the signals that the windows know out of events; one for each sign-in |
 | `FormOpenDental.Signals.cs` | gives them to every window that listens (`ProcessSignalODs`), and draws the lights of the messages |
 | `Signalods.Insert`, `SetInvalidNoCache` | write nothing while it is on |
-| `FormOpenDental.SignalsTick` | asks for nothing while it is on; tasks and reminders go on with the timer as before |
+| `FormOpenDental.SignalsTick` | tasks and reminders go on with the timer as before. Since 2027-01-01 the way that asked the database for signals is gone from the program (`GetAndProcessSignals`, and the schedule's own question each minute) |
 
 ## What a window is told
 

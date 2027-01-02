@@ -112,9 +112,17 @@ namespace OpenPmsApi.Tests {
 				return ListNews[count-1];
 			}
 
-			public string GetHeld() => string.Join(",",ListNews.Last().Tasks.Select(x => x.TaskNum));
+			public string GetHeld() {
+				lock(ListNews) {//the next news can be added at this moment
+					return string.Join(",",ListNews.Last().Tasks.Select(x => x.TaskNum));
+				}
+			}
 
-			public string GetPopups() => string.Join(" ",ListNews.Select(x => string.Join(",",x.Popups.Select(y => y.TaskNum))).Where(x => x!=""));
+			public string GetPopups() {
+				lock(ListNews) {
+					return string.Join(" ",ListNews.Select(x => string.Join(",",x.Popups.Select(y => y.TaskNum))).Where(x => x!=""));
+				}
+			}
 
 			public string GetNumbersAsked(int index) => ListAsked[index].TaskNums==null ? "all" : string.Join(",",ListAsked[index].TaskNums!);
 

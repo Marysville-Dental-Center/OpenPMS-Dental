@@ -18,6 +18,21 @@ namespace OpenPmsDentalBusiness.Api {
 			return systemCapabilities!=null && ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureLegacyFiles);
 		}
 
+		///<summary>The API knows Canada's rules for claims, and takes what the program sends to Canada's claim networks (docs/specs/canada-claims-program.md).</summary>
+		public const string FeatureCanada="ClaimsCanada";
+
+		///<summary>Tests only: whether the API has the feature.</summary>
+		public static Func<bool>? FuncIsCanadaServedOverride { get; set; }
+
+		///<summary>Throws ApiException when the API cannot be asked.</summary>
+		public static bool IsCanadaServed() {
+			if(FuncIsCanadaServedOverride!=null) {
+				return FuncIsCanadaServedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilitiesOpening();
+			return systemCapabilities!=null && ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureCanada);
+		}
+
 		///<summary>The program sends claims that the API keeps, this build reads the claims through the API, and the API makes the files. Otherwise the program reads, checks and writes them itself.
 		///Throws ApiException when the API cannot be asked: the program does not read the claims from the database then.</summary>
 		public static bool IsMakingTheFiles() {

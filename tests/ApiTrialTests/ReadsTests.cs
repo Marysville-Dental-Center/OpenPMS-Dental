@@ -2,7 +2,7 @@
 // (Reads/ReadsStandIn.cs), without a fault and with one of each kind. Synthetic data only.
 // Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80009xx.
 //   SQL_START     80000xx, shared by several areas: appointments 8000001 to 8000016, their procedures and log entries 8000031 to 8000034; Family 8000009 to 8000013; Images 8000021;
-//                 Chart and Medical: patient 8000031, procedures 8000041 to 8000044
+//                 Chart and Medical: patient 8000031, procedures 8000041 to 8000044; the problems of patient 8000032 and the forms that say them: 8000031 to 8000033
 //   SQL_PAYMENTS  80003xx, insurance payments and deposits: 8000321 to 8000330; its claims' procedures 8000123 to 8000129 are meant to be missing
 //   SQL_ACCOUNT   80003xx, adjustments, splits and recurring charges: 8000321 to 8000335; procedures 8000121 and 8000122
 //   SQL_PLANS     80003xx, payment plans: patient 8000341, the rest 8000322 to 8000344; procedures 8000131 to 8000135
@@ -218,6 +218,14 @@ INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (800
 INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,DateEntryC,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf) VALUES
   (8000041,8000031,@month,@month,50,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'3','MO'),(8000042,8000031,@month,@month,60,2,2,6000001,(SELECT MAX(CodeNum) FROM procedurecode),'',''),
   (8000043,8000031,@month,@month,0,3,1,6000001,(SELECT CodeNum FROM procedurecode WHERE ProcCode='~GRP~'),'',''),(8000044,8000031,@month,@month,70,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'14','B');
+INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000032,'Example','Ida',8000032,1,6000001);
+INSERT INTO diseasedef (DiseaseDefNum,DiseaseName,ItemOrder) VALUES (8000031,'Other',900);
+INSERT INTO disease (DiseaseNum,PatNum,DiseaseDefNum,PatNote) VALUES (8000031,8000032,8000031,'Sample ache of the eForm'),(8000032,8000032,8000031,'Sample ache of the sheet'),(8000033,8000032,8000031,'Sample note of the staff');
+INSERT INTO eform (EFormNum,PatNum,Description,DateTimeShown,DateTEdited,Status,MaxWidth) VALUES (8000031,8000032,'Sample history',@month,@month,2,450),(8000032,8000032,'Sample history, still to be filled in',@month + INTERVAL 1 HOUR,@month,1,450);
+INSERT INTO eformfield (EFormFieldNum,EFormNum,PatNum,FieldType,DbLink,ValueLabel,ValueString,FontScale) VALUES (8000031,8000031,8000032,0,'problemsOther','Other problems','Another ache, Sample ache of the eForm',100),
+  (8000032,8000032,8000032,0,'problemsOther','Other problems','Sample note of the staff',100);
+INSERT INTO sheet (SheetNum,SheetType,PatNum,DateTimeSheet,FontSize,FontName,Width,Height,Description) VALUES (8000031,9,8000032,@month,9,'Arial',850,1100,'Sample form');
+INSERT INTO sheetfield (SheetFieldNum,SheetNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height) VALUES (8000031,8000031,2,'misc','Sample ache of the sheet',9,'Arial',50,50,200,17);
 INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (8000001,8000042,8000043),(8000002,8000041,8000043);
 INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,DateEntryC,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf) VALUES
   (8000045,8000031,@month,@month,75,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'19','L'),(8000046,8000031,@month,@month,75,1,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'20','L');
@@ -240,6 +248,8 @@ INSERT INTO imagedraw (ImageDrawNum,DocNum,MountNum,ColorDraw,ColorBack,DrawingS
   (8000001,8000001,0,-65536,0,'','10,10;Sample text',12,0,0,'',0,0),(8000002,0,8000001,-65536,0,'10,10;50,50','',0,1,0,'',0,0);
 SET @code=(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>'');
 SET @codeother=(SELECT MAX(CodeNum) FROM procedurecode);
+INSERT INTO insverifyhist (InsVerifyHistNum,InsVerifyNum,DateLastVerified,UserNum,VerifyType,FKey,Note,VerifyUserNum) VALUES (8000001,8000001,@month - INTERVAL 1 YEAR,1,2,8000001,'Sample call',1),
+  (8000002,8000001,@month,1,2,8000001,'',1),(8000003,8000001,@month,1,2,8000001,'Sample call, the same day',1),(8000004,8000002,@month,1,1,@plan,'',1);
 INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum) VALUES
   (8000001,8000009,@month,50,1,1,6000001,@code),(8000002,8000010,@month,60,1,1,6000001,@codeother),(8000003,8000011,@month,70,1,2,6000002,@code),(8000004,8000009,@month,80,1,1,6000001,@codeother);
 INSERT INTO referral (ReferralNum,LName,FName,MName) VALUES (8000001,'Specialist','Sam','T'),(8000002,'Sample Surgery','','');

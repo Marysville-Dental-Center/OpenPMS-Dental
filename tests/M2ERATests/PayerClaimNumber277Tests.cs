@@ -70,12 +70,12 @@ namespace M2ERATests {
 			X277 x277=new X277(Build277(new Status277 { Trn="SYNCLAIM1",Fee=150,Ref1K="SYN26123400001X",LName="DOE",FName="SAMPLE" },
 				new Status277 { Trn="SYNCLAIM2",Fee=75,Stc01="A7:21",Ref1K="SYN26123400002X" }));
 			CollectionAssert.AreEqual(new[] { "SYNCLAIM1","SYNCLAIM2" },x277.GetClaimTrackingNumbers());
-			string[] arrayInfo1=x277.GetClaimInfo("SYNCLAIM1");
+			string[] arrayInfo1=x277.GetClaimInfo(0);
 			Assert.AreEqual("DOE",arrayInfo1[0],"Last name first.");
 			Assert.AreEqual("SAMPLE",arrayInfo1[1]);
 			Assert.AreEqual("A",arrayInfo1[3]);
 			Assert.AreEqual("SYN26123400001X",arrayInfo1[4]);
-			string[] arrayInfo2=x277.GetClaimInfo("SYNCLAIM2");
+			string[] arrayInfo2=x277.GetClaimInfo(1);
 			Assert.AreEqual("R",arrayInfo2[3]);
 			Assert.AreEqual("SYN26123400002X",arrayInfo2[4]);
 		}
@@ -84,17 +84,16 @@ namespace M2ERATests {
 		[TestMethod]
 		public void Parse_The277_ShowsAMaskedDateAsItStands() {
 			string text=Build277(new Status277 { Trn="SYNCLAIM1",Fee=150 });
-			string[] arrayInfo=new X277(text).GetClaimInfo("SYNCLAIM1");
+			string[] arrayInfo=new X277(text).GetClaimInfo(0);
 			Assert.AreEqual(_dateService.ToShortDateString(),arrayInfo[6]);
 			X277 x277Masked=new X277(System.Text.RegularExpressions.Regex.Replace(text,"(?<=\\*D8\\*)[0-9]{8}","xxxxxxxx"));
-			arrayInfo=x277Masked.GetClaimInfo("SYNCLAIM1");
+			arrayInfo=x277Masked.GetClaimInfo(0);
 			Assert.AreEqual("xxxxxxxx",arrayInfo[6]);
 			Assert.AreEqual("xxxxxxxx",arrayInfo[7]);
 			Assert.AreEqual("xxxxxxxx",x277Masked.GetInformationSourceReceiptDateShown());
 			Assert.AreEqual("xxxxxxxx",x277Masked.GetInformationSourceProcessDateShown());
-			Assert.AreEqual(DateTime.MinValue,x277Masked.GetInformationSourceReceiptDate());
 			X277 x277Range=new X277(System.Text.RegularExpressions.Regex.Replace(text,"DTP\\*472\\*D8\\*[0-9]{8}","DTP*472*RD8*xxxxxxxx-20260903"));
-			arrayInfo=x277Range.GetClaimInfo("SYNCLAIM1");
+			arrayInfo=x277Range.GetClaimInfo(0);
 			Assert.AreEqual("xxxxxxxx",arrayInfo[6]);
 			Assert.AreEqual(new DateTime(2026,9,3).ToShortDateString(),arrayInfo[7]);
 			Assert.AreEqual(DateTime.MinValue,X12Parse.ToDate("xxxxxxxx"),"A 271's date too.");
@@ -189,7 +188,7 @@ namespace M2ERATests {
 		[TestMethod]
 		public void SelectPatient_ClaimNumberIsPartOfTheSearchArguments() {
 			PtTableSearchParams paramsA=new PtTableSearchParams(false,"Sample","","","",false,"","","","","",0,false,false,DateTime.MinValue,0,"","","","","",
-				"","");
+				"");
 			PtTableSearchParams paramsB=paramsA.Copy();
 			Assert.AreEqual(paramsA,paramsB);
 			paramsB.SetClaimNumber(" SYN1 ");
@@ -199,7 +198,7 @@ namespace M2ERATests {
 
 		private static List<long> SearchByClaimNumber(string claimNumber,string lName="") {
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,lName,"","","",false,"","","","","",0,false,false,DateTime.MinValue,0,
-				"","","","","","","");
+				"","","","","","");
 			ptTableSearchParams.SetClaimNumber(claimNumber);
 			return Patients.GetPtDataTable(ptTableSearchParams).Select().Select(x => PIn.Long(x["PatNum"].ToString())).ToList();
 		}
@@ -229,7 +228,7 @@ namespace M2ERATests {
 		}
 
 		///<summary>A patient with primary insurance and a sent claim for the given completed procedures (made-up Z codes).</summary>
-		private static Claim CreateSentClaim(params (string Code,double Fee)[] arrayProcs) {
+		internal static Claim CreateSentClaim(params (string Code,double Fee)[] arrayProcs) {
 			_countCases++;
 			string suffix=new string((char)('A'+(_countCases%26)),1)+new string((char)('A'+(_countCases/26%26)),1);
 			Patient patient=PatientT.CreatePatient(suffix,lName:"Mref"+suffix,fName:"Synth");

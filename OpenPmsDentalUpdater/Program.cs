@@ -87,6 +87,7 @@ namespace OpenPmsDentalUpdater {
 		private readonly UpdaterLog _updaterLog;
 		private PipeServer? _pipeServer;
 		private Thread? _thread;
+		private OldConnectionTimer? _oldConnectionTimer;
 
 		public UpdaterService(string folderProgram,string folderUpdater,UpdaterLog updaterLog) {
 			_folderProgram=folderProgram;
@@ -114,11 +115,14 @@ namespace OpenPmsDentalUpdater {
 			}
 			_thread=new Thread(_pipeServer.Run) { IsBackground=true,Name="UpdaterPipe" };
 			_thread.Start();
+			_oldConnectionTimer=new OldConnectionTimer(_folderProgram,_updaterLog.Write);
+			_oldConnectionTimer.Start();
 			_updaterLog.Write("start: "+new OfficeKeyTrust(new RegistryTrustedKeyStore()).Name+" trust; key "
 				+new OfficeKeyTrust(new RegistryTrustedKeyStore()).Describe());
 		}
 
 		protected override void OnStop() {
+			_oldConnectionTimer?.Dispose();
 			_pipeServer?.Stop();
 			_thread?.Join(TimeSpan.FromSeconds(30));
 			_updaterLog.Write("stop");

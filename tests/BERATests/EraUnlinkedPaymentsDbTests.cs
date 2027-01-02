@@ -351,6 +351,22 @@ namespace BERATests {
 			Assert.AreEqual(X835Status.Finalized,GetStoredStatus(twoEras));
 		}
 
+		///<summary>Batch once more: every row is on a payment, so another one would be empty.</summary>
+		[TestMethod]
+		public void FinalizePayment_OfAFinalizedEra_MakesNoEmptyPayment() {
+			TwoEras twoEras=CreateTypedInPayment(null);
+			List<Claim> listClaims=new List<Claim> { Claims.GetClaim(twoEras.Claim.ClaimNum) };
+			Assert.IsFalse(Etranss.IsFinalizedAlready(ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum)));
+			Assert.IsTrue(Etranss.TryFinalizeBatchPayment(twoEras.Load(1,out _),listClaims,ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum),0));
+			string count=DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment");
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum);
+			Assert.IsTrue(Etranss.IsFinalizedAlready(listClaimProcs));
+			Assert.IsFalse(Etranss.TryFinalizeBatchPayment(twoEras.Load(1,out _),listClaims,listClaimProcs,0));
+			Assert.AreEqual(count,DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment"));
+			listClaimProcs[0].ClaimPaymentNum=0;//a payment was added since: it is still to be finalized
+			Assert.IsFalse(Etranss.IsFinalizedAlready(listClaimProcs));
+		}
+
 		private static X835Status GetStatusInList(X835 x835) {
 			Etrans835 etrans835=Etrans835s.GetByEtransNums(x835.EtransSource.EtransNum).FirstOrDefault()??new Etrans835 { EtransNum=x835.EtransSource.EtransNum };
 			Etrans835s.Upsert(etrans835,x835);
@@ -373,7 +389,7 @@ namespace BERATests {
 		[TestMethod]
 		[DataRow(true)]
 		[DataRow(false)]
-		public void CheckNumber_TellsThePaymentWhateverTheAmounts(bool hasProcNums) {
+		public void CheckNumber_TellsThePayment_UnlessLessWasTyped(bool hasProcNums) {
 			TwoEras twoEras=CreateTyped(hasProcNums,40,20);
 			PutInCheck(twoEras,"");
 			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835));
@@ -381,7 +397,16 @@ namespace BERATests {
 			PutInCheck(twoEras,"OTHER");
 			Assert.IsFalse(IsEntered(twoEras,1,out _));
 			PutInCheck(twoEras," "+x835.TransRefNum.ToLowerInvariant()+" ");
-			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			Assert.IsTrue(IsEntered(twoEras,1,out _),"48.00 was typed where the ERA pays 40.00: nothing is missing.");
+			//The ERA pays 80.00, of which 68.00 was typed: it counted as entered, and nobody was told of the 12.00.
+			TwoEras twoErasLess=CreateTyped(hasProcNums,55,25);
+			PutInCheck(twoErasLess,twoErasLess.Load(1,out _).TransRefNum);
+			Assert.IsFalse(IsEntered(twoErasLess,1,out x835));
+			Assert.AreEqual(X835Status.Unprocessed,x835.GetStatus());
+			Assert.AreEqual(X835Status.Finalized,GetStatusForDelete(twoErasLess,1),"It may not be deleted: it is the paper of that payment.");
+			AddRow(twoErasLess,ClaimProcStatus.Supplemental,0,12);
+			//On the day on which the ERA came: lines without a procedure number are compared with supplemental rows alone then (HasPreviousSupplemental), and the sum says that nothing is missing.
+			Assert.IsTrue(IsEntered(twoErasLess,1,out _),"The rest was entered in the claim.");
 			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum("",""));
 			Assert.IsFalse(EraPaymentLookups.IsSameCheckNum(" "," "));
 			Assert.IsTrue(EraPaymentLookups.IsSameCheckNum("1234567890123456789012345","123456789012345678901234567890"),"An insurance payment holds 25 characters.");
@@ -604,7 +629,7 @@ namespace BERATests {
 		[DataRow("both",5,"entered, entered","entered, entered")]
 		[DataRow("the 5.00 missing",5,"missing, missing","missing for certain, missing")]
 		[DataRow("the 20.00 missing",5,"missing, missing for certain","missing, missing for certain")]
-		[DataRow("the earlier payment again, missing",48,"missing, missing","missing for certain, missing")]
+		[DataRow("the earlier payment again, missing",48,"missing, missing","missing, missing")]//the sum is there, and it may be the earlier ERA's: staff look
 		public void ClaimInTwoLoops_EarlierEraOfOneOfTheClaims(string way,int paidFirst,string expected,string expectedCodesOnly) {
 			foreach(bool hasProcNums in new[] { true,false }) {
 				TwoEras twoEras=CreateTwoLoops(hasProcNums,paidFirst,20);
@@ -652,7 +677,7 @@ namespace BERATests {
 					AddRow(twoEras,ClaimProcStatus.Supplemental,0,3);
 					AddRow(twoEras,ClaimProcStatus.Supplemental,0,2);
 				}
-				long claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum="THIS",CheckAmt=25,CheckDate=DateTime.Today });
+				long claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum="",CheckAmt=25,CheckDate=DateTime.Today });
 				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+" WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum)+" AND InsPayAmt IN (2,3)");
 				if(!isSamePayment) {
 					claimPaymentNum=ClaimPayments.Insert(new ClaimPayment { CheckNum="THIRD",CheckAmt=20,CheckDate=DateTime.Today });
@@ -689,6 +714,118 @@ namespace BERATests {
 			Assert.AreEqual("entered",SayLoops(twoEras));
 			AttachEarlierEra(twoEras,claimSplit.ClaimNum);
 			Assert.AreEqual("missing",SayLoops(twoEras));
+			//With its link they are the earlier ERA's for certain.
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT Etrans835AttachNum FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0])
+				+" AND ClaimNum="+POut.Long(claimSplit.ClaimNum)+") WHERE ClaimNum="+POut.Long(claimSplit.ClaimNum));
+			StringAssert.StartsWith(SayLoops(twoEras),"missing");
+		}
+
+		///<summary>The same where the claim's own 5.00 have this ERA's check number: that says nothing of the 20.00 on the claim that was split off, whatever their write-offs.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void SplitOffClaim_PaidByAnEarlierEra_BesideThisErasCheckNumber(bool hasWriteOffs) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,5,20);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Claim claimSplit=SplitOff(twoEras,1);
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			Receive(twoEras.Claim.ClaimNum,5,hasWriteOffs ? 12 : 0);
+			Receive(claimSplit.ClaimNum,20,hasWriteOffs ? 20 : 0);
+			PutInCheck(twoEras,twoEras.Load(1,out _).TransRefNum);//the claim's own row alone
+			decimal GetOnNoClaim() {
+				X835 x835=twoEras.Load(1,out List<Etrans835Attach> listAttaches);
+				return EraTypedBefore.ReadOnNoClaim(x835,x835.ListClaimsPaid,listAttaches).Values.SingleOrDefault();
+			}
+			Assert.AreEqual("entered",SayLoops(twoEras));
+			Assert.AreEqual(0m,GetOnNoClaim());
+			AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+			Assert.AreEqual("missing",SayLoops(twoEras));
+			Assert.AreEqual(20m,GetOnNoClaim());
+		}
+
+		///<summary>The other way round: the claim was split off in the earlier ERA's payment window, and its 20.00 were entered from the later ERA, which is matched with that claim alone. They are not the earlier ERA's, which pays 48.00 and
+		///20.00. Typed there, without another ERA, they are.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void SplitOffClaim_EnteredFromTheLaterEra_IsNotInTheEarlierOnesSum(bool hasWriteOffs) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,0,20);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			Claim claimSplit=SplitOff(twoEras,1);
+			AttachEarlierEra(twoEras,claimSplit.ClaimNum);
+			Receive(twoEras.Claim.ClaimNum,48,hasWriteOffs ? 12 : 0);
+			Receive(claimSplit.ClaimNum,20,hasWriteOffs ? 20 : 0);
+			bool IsEarlierEntered() {
+				X835 x835=twoEras.Load(0,out _);
+				x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+				return x835.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches);
+			}
+			Assert.IsTrue(IsEarlierEntered());
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT Etrans835AttachNum FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1])
+				+" AND ClaimNum="+POut.Long(claimSplit.ClaimNum)+") WHERE ClaimNum="+POut.Long(claimSplit.ClaimNum));
+			Assert.IsFalse(IsEarlierEntered());
+		}
+
+		///<summary>An ERA that came later is matched with the claim that was split off, and nobody entered it. The 20.00 there were typed before and are this ERA's, unless a part has this ERA's check number: then the rest is not in them. The
+		///later ERA, which pays 20.00 on that claim, never counts as entered by them: staff are asked when they open it.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void SplitOffClaim_MatchedWithALaterEra(bool hasWriteOffs) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,0,20);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			Claim claimSplit=SplitOff(twoEras,1);
+			AttachEarlierEra(twoEras,claimSplit.ClaimNum);//split off in the earlier ERA's window, which is "this" one here
+			Receive(twoEras.Claim.ClaimNum,48,hasWriteOffs ? 12 : 0);
+			Receive(claimSplit.ClaimNum,20,hasWriteOffs ? 20 : 0);
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			bool IsEraEntered(int era) {
+				X835 x835=twoEras.Load(era,out _);
+				if(era==1) {
+					Assert.AreEqual(claimSplit.ClaimNum,x835.ListClaimsPaid[0].ClaimNum);
+				}
+				x835.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+				return x835.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches);
+			}
+			Assert.IsTrue(IsEraEntered(0));
+			Assert.IsFalse(IsEraEntered(1),"The later ERA must not take them for its own.");
+			PutInCheck(twoEras,twoEras.Load(0,out _).TransRefNum);//the 48.00 alone
+			Assert.IsFalse(IsEraEntered(0));
+			Assert.IsFalse(IsEraEntered(1));
+		}
+
+		///<summary>A row that was entered from the earlier ERA goes to a new claim with its link, as a split in Edit Claim does it, while that ERA stays matched with the old claim. The new claim is matched with the later ERA alone: its 20.00 are
+		///not that one's. They are when both ERAs are the same payment received twice, and when the earlier ERA was deleted, as nothing says then whose they are.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void SplitOffClaim_ARowThatMovedWithItsLink_IsTheOtherErasStill(bool hasWriteOffs) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,0,20);
+			Receive(twoEras.Claim.ClaimNum,48,hasWriteOffs ? 12 : 0);
+			DataCore.NonQ("UPDATE claimproc SET InsPayAmt=20,WriteOff="+(hasWriteOffs ? "20" : "0")+" WHERE ProcNum="+POut.Long(twoEras.ListProcs[1].ProcNum));
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT Etrans835AttachNum FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0])
+				+") WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Claim claimSplit=SplitOff(twoEras,1);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[1]));
+			Attach(twoEras,claimSplit.ClaimNum,0);
+			ClaimProc claimProcMoved=ClaimProcs.RefreshForClaim(claimSplit.ClaimNum).Single();
+			Assert.AreNotEqual(0L,claimProcMoved.Etrans835AttachNum,"The row took its link along.");
+			X835 x835Later=null;
+			bool IsLaterEntered() {
+				x835Later=twoEras.Load(1,out _);
+				x835Later.RefreshAttachesAndClaimProcsFromDb(out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+				Assert.AreEqual(claimSplit.ClaimNum,x835Later.ListClaimsPaid[0].ClaimNum);
+				Assert.IsFalse(listAttaches.Any(x => x.Etrans835AttachNum==claimProcMoved.Etrans835AttachNum),"The match is not among those of the new claim.");
+				return x835Later.ListClaimsPaid[0].IsProcessed(listClaimProcs,listAttaches);
+			}
+			Assert.IsFalse(IsLaterEntered());
+			Etrans835s.Insert(new Etrans835 { EtransNum=twoEras.ArrayEtransNums[0],TransRefNum=x835Later.TransRefNum,PayerName=x835Later.PayerName,ControlId="",PaymentMethodCode="",PatientName="" });
+			Assert.IsTrue(IsLaterEntered(),"The same payment received twice.");
+			DataCore.NonQ("UPDATE etrans835 SET PayerName='ANOTHER PAYER' WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Assert.IsFalse(IsLaterEntered());
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Assert.IsTrue(IsLaterEntered(),"The earlier ERA was deleted.");
 		}
 
 		private static void AttachEarlierEra(TwoEras twoEras,long claimNum) {
@@ -725,6 +862,55 @@ namespace BERATests {
 				Assert.IsTrue(ClaimProcs.RefreshForClaim(claimSplit.ClaimNum).All(x => x.Status==ClaimProcStatus.NotReceived));
 				StringAssert.StartsWith(SayLoops(twoEras),isPaid ? "missing" : "entered");
 			}
+		}
+
+		///<summary>The ERA's payment was typed and is in no insurance payment yet. Another payment of the claim, on a check with another number, does not finalize the ERA.</summary>
+		[TestMethod]
+		public void AnotherChecksPayment_DoesNotFinalizeTheEra() {
+			TwoEras twoEras=CreateTyped(true,48,20);
+			AddRow(twoEras,ClaimProcStatus.Supplemental,0,5);
+			ClaimProc claimProcOther=ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum).Single(x => x.InsPayAmt==5);
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(InsertPayment("OTHER").ClaimPaymentNum)+" WHERE ClaimProcNum="+POut.Long(claimProcOther.ClaimProcNum));
+			Assert.IsTrue(IsEntered(twoEras,1,out X835 x835),"68.00 was typed, and the ERA pays 68.00.");
+			Assert.AreEqual(X835Status.NotFinalized,x835.GetStatus());
+			DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(InsertPayment(x835.TransRefNum).ClaimPaymentNum)+" WHERE ClaimPaymentNum=0 AND ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Assert.AreEqual(X835Status.Finalized,twoEras.Load(1,out _).GetStatus());
+		}
+
+		///<summary>An older ERA is matched with the claim and no row names it, as before the link. With the ERA's own check number the typed payment is this ERA's all the same, and without one staff look.</summary>
+		[TestMethod]
+		[DataRow(true,false)]
+		[DataRow(true,true)]
+		[DataRow(false,false)]
+		[DataRow(false,true)]
+		public void ItsOwnCheckNumber_CountsBesideAnOlderEra(bool hasProcNums,bool isWithoutWriteOffs) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,hasProcNums,48,20);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			if(isWithoutWriteOffs) {//and divided otherwise
+				DataCore.NonQ("UPDATE claimproc SET WriteOff=0,InsPayAmt=34 WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			}
+			Assert.IsFalse(IsEntered(twoEras,1,out X835 x835),"It may be the older ERA's payment.");
+			PutInCheck(twoEras,x835.TransRefNum);
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			PutInCheck(twoEras,"OTHER");
+			Assert.IsFalse(IsEntered(twoEras,1,out _));
+		}
+
+		///<summary>The older ERA's file was not complete. It is no earlier payment while nothing was entered from it.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void AnOlderEraWhoseFileWasNotComplete_IsNoEarlierPayment(bool hasProcNums) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,hasProcNums,48,20);
+			EraSameTimeDbTests.TypeByHand(twoEras);
+			Assert.IsFalse(IsEntered(twoEras,1,out _),"It may be the older ERA's payment.");
+			DataCore.NonQ("UPDATE etrans SET Note='Received twice. "+Etranss.NOTE_FILE_INCOMPLETE+"' WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));
+			Assert.IsTrue(IsEntered(twoEras,1,out X835 x835));
+			Assert.IsFalse(x835.ListClaimsPaid[0].GetIsSupplemental(Etrans835Attaches.GetForEtransNumOrClaimNums(false,twoEras.ArrayEtransNums[1],twoEras.Claim.ClaimNum),
+				Hx835_ShortClaimProc.RefreshForClaims(new List<long> { twoEras.Claim.ClaimNum })));
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT Etrans835AttachNum FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0])
+				+" AND ClaimNum="+POut.Long(twoEras.Claim.ClaimNum)+") WHERE ClaimNum="+POut.Long(twoEras.Claim.ClaimNum));
+			Assert.IsFalse(IsEntered(twoEras,1,out _),"Entered from the older one.");
 		}
 
 		///<summary>The same payment received twice stays entered.</summary>
@@ -896,7 +1082,8 @@ namespace BERATests {
 			Assert.IsFalse(result.IsPaymentFinalized);
 			StringAssert.Contains(result.ListClaimErrors.Single(),_reasonSplitOff);
 			Assert.AreEqual(1,result.ListClaimErrors.Single().Split("may already include").Length-1,"One reason is enough.");
-			Assert.AreEqual(X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus());
+			//With 48.00 typed beside the earlier ERA's own rows, the sum is this ERA's payment: it counts as entered, and staff finalize it.
+			Assert.AreEqual(isSupplemental && isSplitInThisEra && typed==48 ? X835Status.NotFinalized : X835Status.Unprocessed,twoEras.Load(1,out _).GetStatus());
 		}
 
 		private const string _reasonLine="The payment may be for a procedure that is on a claim that was split off from this one. Check both claims, and enter the payment from the ERA by hand on the one that it is for.";
@@ -1058,25 +1245,28 @@ namespace BERATests {
 				.Select().Select(x => string.Join(" ",x.ItemArray)).Aggregate("",(x,y) => x+y+"\r\n");
 		}
 
-		///<summary>What has to be read is read once for all claims of the ERA, and nothing is read when the amounts are there.</summary>
+		///<summary>What has to be read is read once for all claims of the ERA. Also when the amounts are there: on a check with another number they are another payment.</summary>
 		[TestMethod]
 		public void ManyClaims_AreReadOnce() {
-			X835 x835=LoadMany(3,5,3,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
+			X835 x835=LoadMany(3,5,3,"TYPED",out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs);
 			Assert.AreEqual(0,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
 			Assert.AreEqual(1,x835.PaymentLookups.CountReads,"the insurance payments");
-			x835=LoadMany(3,48,20,out listAttaches,out listClaimProcs);
+			x835=LoadMany(3,48,20,"TYPED",out listAttaches,out listClaimProcs);
+			Assert.AreEqual(0,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
+			Assert.AreEqual(1,x835.PaymentLookups.CountReads);
+			x835=LoadMany(3,48,20,"",out listAttaches,out listClaimProcs);
 			Assert.AreEqual(3,x835.ListClaimsPaid.Count(x => x.IsProcessed(listClaimProcs,listAttaches)));
-			Assert.AreEqual(0,x835.PaymentLookups.CountReads);
+			Assert.AreEqual(1,x835.PaymentLookups.CountReads);
 		}
 
 		///<summary>One ERA for several claims whose payments were typed by hand and put in a check.</summary>
-		private static X835 LoadMany(int count,decimal paidFirst,decimal paidSecond,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs) {
+		private static X835 LoadMany(int count,decimal paidFirst,decimal paidSecond,string checkNum,out List<Etrans835Attach> listAttaches,out List<Hx835_ShortClaimProc> listClaimProcs) {
 			List<TwoEras> listTwoEras=new List<TwoEras>();
 			List<string> listLoops=new List<string>();
 			string textFirst="";
 			for(int i=0;i<count;i++) {
 				TwoEras twoEras=CreateTyped(true,paidFirst,paidSecond);
-				PutInCheck(twoEras,"TYPED"+i);
+				PutInCheck(twoEras,checkNum=="" ? "" : checkNum+i);
 				listTwoEras.Add(twoEras);
 				string text=EtransMessageTexts.GetMessageText(Etranss.GetEtrans(twoEras.ArrayEtransNums[1]).EtransMessageTextNum);
 				int start=text.IndexOf("CLP*",StringComparison.Ordinal);

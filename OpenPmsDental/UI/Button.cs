@@ -99,9 +99,14 @@ namespace OpenPmsDental.UI {
 		public bool IsPrimary {
 			get {
 				//The list of AcceptButtons the owner keeps plain is UiButtonLook's (UI-PLAIN fix round: the stock buttons use it too).
-				return UiButtonLook.IsPrimary(this);
+				return IsAccent || UiButtonLook.IsPrimary(this);
 			}
 		}
+
+		///<summary>The one button of a panel inside a window or a module, where there is no AcceptButton: drawn as one. Only the look.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public bool IsAccent { get; set; }
 
 		///<summary>Whether the focus ring shows (section 3.6): the button has focus and Windows asks for keyboard cues, so a mouse click draws no
 		///ring.</summary>

@@ -23,6 +23,7 @@ using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Hl7;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDental.Bridges;
@@ -594,6 +595,9 @@ namespace OpenPmsDental {
 			}
 			if(TerminalActives.PatIsInUse(Pd.PatNum)) {
 				MsgBox.Show(this,"Patient is currently entering info at a reception terminal.  Please try again later.");
+				return;
+			}
+			if(TryOpenHealthWaiting(gridPtInfo.ListGridRows[e.Row])) {
 				return;
 			}
 			if(gridPtInfo.ListGridRows[e.Row].Tag==null || gridPtInfo.ListGridRows[e.Row].Tag.ToString()=="DOB") {
@@ -1582,6 +1586,7 @@ namespace OpenPmsDental {
 			ShowMenuItemHelper(menuItemViewMultiVisitGroup,x => CanUngroupMultiVisit(x.DataRow,isCheckDb:false,isSilent:true));
 			ChartLetters_MenuPopup();
 			NoteRow_MenuPopup();//FB-2a
+			BeforeAfter_MenuPopup();
 		}
 
 		private void menuToothChart_Popup(object sender,CancelEventArgs e) {
@@ -3775,6 +3780,9 @@ namespace OpenPmsDental {
 		}
 
 		private void trackToothProcDates_ValueChanged(object sender,EventArgs e) {
+			if(!_isPlayMoving) {
+				Play_Stop();//a hand on the slider
+			}
 			textToothProcDate.Text=_listDateTimesProcedures[trackToothProcDates.Value].ToShortDateString();
 			FillToothChart(true,_listDateTimesProcedures[trackToothProcDates.Value]);
 		}
@@ -4201,6 +4209,7 @@ namespace OpenPmsDental {
 							}
 							gridPtInfo.ListGridRows.Add(row);
 						}
+						row=AddHealthWaiting(row,HealthWaitingKind.Allergies,"tabAllergies",listDefsMiscColors[(int)DefCatMiscColors.ChartModuleMedical].ItemColor);
 						break;
 					#endregion Allergies
 					#region AskToArriveEarly
@@ -4373,6 +4382,7 @@ namespace OpenPmsDental {
 							}
 							gridPtInfo.ListGridRows.Add(row);
 						}
+						row=AddHealthWaiting(row,HealthWaitingKind.Medications,"tabMedications",listDefsMiscColors[(int)DefCatMiscColors.ChartModuleMedical].ItemColor);
 						break;
 					#endregion Medications
 					#region PatFields
@@ -4523,6 +4533,7 @@ namespace OpenPmsDental {
 							}
 							gridPtInfo.ListGridRows.Add(row);
 						}
+						row=AddHealthWaiting(row,HealthWaitingKind.Problems,"tabProblems",listDefsMiscColors[(int)DefCatMiscColors.ChartModuleMedical].ItemColor);
 						break;
 					#endregion Problems
 					#region Prov. (Pri, Sec)
@@ -5067,6 +5078,7 @@ namespace OpenPmsDental {
 		public void ModuleUnselected(bool isLoggingOff=false) {
 			NoteRow_BeforePatientOrModuleChange(0);//FB-2a: leaving the module, log off or closing saves the open note first
 			Observations_ModuleUnselected();//SCRIBE-2b: the microphone closes
+			Play_Stop();//PARITY-WEB
 			//toothChart.Dispose();?
 			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);//READS-ASOF: refused, the text is shown to be copied, as the Account's
 			if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {//a Chart in its own window is put back first, as when it is left: its question would stand there, and the user would stay signed in
@@ -5153,6 +5165,8 @@ namespace OpenPmsDental {
 				tabControlProc.Enabled=false;
 				trackToothProcDates.Enabled=false;
 				textToothProcDate.Enabled=false;
+				Play_Stop();
+				Play_Enable();
 				if(textSearch.Text!="") {
 					textSearch.Text="";
 				}
@@ -5161,6 +5175,7 @@ namespace OpenPmsDental {
 				textTreatmentNotes.Enabled=true;
 				trackToothProcDates.Enabled=true;
 				textToothProcDate.Enabled=true;
+				Play_Enable();
 				//groupShow.Enabled=true;
 				gridPtInfo.Enabled=true;
 				//groupPlanned.Enabled=true;
@@ -6664,6 +6679,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillTrackSlider() {
+			Play_Stop();//another patient, or other rows
 			//This method can be called from many places and it would be annoying to the user if their slider always reset to today's date, so allow retaining selection.
 			DateTime dateShown=_isRedrawLight && _listDateTimesProcedures!=null && trackToothProcDates.Value<_listDateTimesProcedures.Count ? _listDateTimesProcedures[trackToothProcDates.Value] : DateTime.Today;
 			trackToothProcDates.Minimum=0;
@@ -6686,6 +6702,7 @@ namespace OpenPmsDental {
 			trackToothProcDates.Value=indexShown>=0 ? indexShown : _listDateTimesProcedures.FindIndex(x => x==DateTime.Today);//Default to today's date which is guaranteed to be in our track bar
 			trackToothProcDates.ValueChanged+=trackToothProcDates_ValueChanged;//Add the ValueChanged event handler back after setting the track bar value
 			textToothProcDate.Text=_listDateTimesProcedures[trackToothProcDates.Value].ToShortDateString();
+			Play_Enable();
 		}
 
 		private void AuditTreatPlans(long patNum,TreatPlanType treatPlanType) {
@@ -8288,6 +8305,22 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"At least one of these procedures is not attached to an appointment. Send anyway?")) {
 					return;
 				}
+			}
+			if(Hl7Calls.IsChargeByApi()) {
+				Hl7ChargeSent hl7ChargeSent=Hl7InterfaceL.TrySendCharges(this,"The procedures were not sent to the other program.",
+					"The procedures may have been sent to the other program. Select the same ones and click HL7 again: they are not sent twice.",
+					() => Hl7Calls.SendCharges(Hl7ChargeSource.Chart,Pd.PatNum,aptNum,listProcedures.ConvertAll(x => x.ProcNum),isWithoutAppointmentConfirmed:true,funcAskTooOld:x => Hl7InterfaceL.AskTooOld(this,x)));
+				if(hl7ChargeSent==null) {
+					return;
+				}
+				ModuleSelected(Pd.PatNum);//the procedures are marked as sent
+				if(!hl7ChargeSent.IsSent) {
+					return;//staff have read that they were sent before
+				}
+				int countSent=listProcedures.Count(x => !hl7ChargeSent.ListProcNumsSentBefore.Contains(x.ProcNum));
+				string textBefore=Hl7InterfaceL.GetTextOfSentBefore(hl7ChargeSent,listProcedures);
+				MessageBox.Show(this,countSent+" "+(countSent==1 ? Lan.g(this,"procedure") : Lan.g(this,"procedures"))+" "+Lan.g(this,"will be sent to the other program.")+(textBefore=="" ? "" : "\r\n"+textBefore));
+				return;
 			}
 			if(!HL7Msgs.CanBeWritten(Pd.PatNum,aptNum)) {
 				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
@@ -10493,15 +10526,10 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(gridOrtho.SelectedIndices.Length>0){
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Copy selected items to today's date?")){
-					return;
-				}
-			}
-			else{
-				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Copy all hardware showing to today's date?")){
-					return;
-				}
+			bool isSelected=gridOrtho.SelectedIndices.Length>0;
+			string question=OrthoHardwares.GetCopyQuestion(isSelected ? gridOrtho.SelectedIndices.Length : gridOrtho.ListGridRows.Count,comboOrthoDate.GetSelected<DateTime>(),isSelected);
+			if(MessageBox.Show(this,question,"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
+				return;
 			}
 			//because of how the date combo works, there are always guaranteed to be hardware items for the selected date.
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: all of them in one save

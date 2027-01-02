@@ -1,0 +1,846 @@
+[
+ {
+  "name": "a label on which everything has room keeps its font",
+  "width": 346,
+  "height": 108,
+  "fields": [
+   {
+    "x": 25,
+    "y": 10,
+    "width": 300,
+    "height": 19,
+    "text": "Maria Muster",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 25,
+    "y": 29,
+    "width": 300,
+    "height": 19,
+    "text": "12 Made-up Way\nApartment 4",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 25,
+    "y": 48,
+    "width": 300,
+    "height": 19,
+    "text": "Example-upon-Longriver, WA 98000-1234",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the city line of the label",
+     "smallest": 6,
+     "refuses": true,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   }
+  ],
+  "pages": [
+   [
+    "text 27.7778 25.3646 16.6667 whole: Maria Muster",
+    "text 27.7778 44.3646 16.6667 whole: 12 Made-up Way",
+    "text 27.7778 63.2285 16.6667 whole: Apartment 4",
+    "text 27.7778 84.3646 16.6667 whole: Example-upon-Longriver, WA",
+    "text 27.7778 103.2285 16.6667 whole: 98000-1234"
+   ]
+  ],
+  "onePage": true
+ },
+ {
+  "name": "a label whose long address would move the city line off it: names and addresses get smaller together",
+  "width": 346,
+  "height": 108,
+  "fields": [
+   {
+    "x": 25,
+    "y": 10,
+    "width": 300,
+    "height": 19,
+    "text": "Maximiliana Papertrail-Longlastname",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 25,
+    "y": 29,
+    "width": 300,
+    "height": 19,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nBuilding 27, Apartment 1204B, second entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 25,
+    "y": 48,
+    "width": 300,
+    "height": 19,
+    "text": "Example-upon-Longriver, WA 98000-1234",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the city line of the label",
+     "smallest": 6,
+     "refuses": true,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   }
+  ],
+  "pages": [
+   [
+    "text 27.3148 22.8038 13.8889 whole: Maximiliana Papertrail-Longlastname",
+    "text 27.3148 41.8038 13.8889 whole: 12345 Southwest Extraordinarily Long Example",
+    "text 27.3148 57.5238 13.8889 whole: Boulevard",
+    "text 27.3148 73.2437 13.8889 whole: Building 27, Apartment 1204B, second entrance",
+    "text 27.3148 89.8038 13.8889 whole: Example-upon-Longriver, WA 98000-1234"
+   ]
+  ],
+  "onePage": true
+ },
+ {
+  "name": "a label on which a long name has no room either",
+  "width": 346,
+  "height": 108,
+  "fields": [
+   {
+    "x": 25,
+    "y": 10,
+    "width": 300,
+    "height": 19,
+    "text": "Maximiliana Wilhelmina 'Maxi' Q Papertrail-Longlastname-Hyphenated of Invented",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 25,
+    "y": 29,
+    "width": 300,
+    "height": 19,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nBuilding 27, Apartment 1204B, second entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 25,
+    "y": 48,
+    "width": 300,
+    "height": 19,
+    "text": "Example-upon-Longriver, WA 98000-1234",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the city line of the label",
+     "smallest": 6,
+     "refuses": true,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   }
+  ],
+  "pages": [
+   [
+    "text 26.5046 18.3225 9.0278 whole: Maximiliana Wilhelmina 'Maxi' Q Papertrail-Longlastname-Hyphenated of",
+    "text 26.5046 28.5404 9.0278 cut: Invented",
+    "text 27.3148 41.8038 13.8889 whole: 12345 Southwest Extraordinarily Long Example",
+    "text 27.3148 57.5238 13.8889 whole: Boulevard",
+    "text 27.3148 73.2437 13.8889 whole: Building 27, Apartment 1204B, second entrance",
+    "text 27.3148 89.8038 13.8889 whole: Example-upon-Longriver, WA 98000-1234"
+   ]
+  ],
+  "onePage": true
+ },
+ {
+  "name": "a label without room for the city line even at 6 points: there is none",
+  "width": 346,
+  "height": 108,
+  "fields": [
+   {
+    "x": 25,
+    "y": 10,
+    "width": 300,
+    "height": 19,
+    "text": "Maria Muster",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 25,
+    "y": 29,
+    "width": 300,
+    "height": 19,
+    "text": "Invented line 1\nInvented line 2\nInvented line 3\nInvented line 4\nInvented line 5\nInvented line 6\nInvented line 7\nInvented line 8\nInvented line 9\nInvented line 10\nInvented line 11",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 25,
+    "y": 48,
+    "width": 300,
+    "height": 19,
+    "text": "Example-upon-Longriver, WA 98000-1234",
+    "font": "Microsoft Sans Serif",
+    "size": 12,
+    "whole": {
+     "name": "the city line of the label",
+     "smallest": 6,
+     "refuses": true,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   }
+  ],
+  "pages": [],
+  "onePage": true,
+  "refused": [
+   "the city line of the label"
+  ]
+ },
+ {
+  "name": "a deposit slip: an amount and a date below the end keep their size, only names and addresses get smaller",
+  "width": 400,
+  "height": 100,
+  "fields": [
+   {
+    "x": 10,
+    "y": 5,
+    "width": 150,
+    "height": 14,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nBuilding 27, Apartment 1204B, second entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 10,
+    "whole": {
+     "name": "the practice's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownGlobal"
+   },
+   {
+    "x": 10,
+    "y": 30,
+    "width": 150,
+    "height": 14,
+    "text": "1/5/2026",
+    "font": "Microsoft Sans Serif",
+    "size": 10,
+    "whole": {
+     "name": "deposit.DateDeposit",
+     "smallest": 8,
+     "refuses": false,
+     "tails": false,
+     "is": "Filled"
+    }
+   },
+   {
+    "x": 200,
+    "y": 30,
+    "width": 100,
+    "height": 14,
+    "text": "$1,234.50",
+    "font": "Microsoft Sans Serif",
+    "size": 10,
+    "whole": {
+     "name": "depositTotal",
+     "smallest": 8,
+     "refuses": false,
+     "tails": false,
+     "is": "Filled"
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 11.9676 15.8832 11.8056 whole: 12345 Southwest",
+    "text 11.9676 29.2452 11.8056 whole: Extraordinarily Long",
+    "text 11.9676 42.6072 11.8056 whole: Example Boulevard",
+    "text 11.9676 55.9691 11.8056 whole: Building 27, Apartment",
+    "text 11.9676 69.3311 11.8056 whole: 1204B, second entrance",
+    "text 12.3148 96.8038 13.8889 cut: 1/5/2026",
+    "text 202.3148 96.8038 13.8889 cut: $1,234.50"
+   ]
+  ],
+  "onePage": true
+ },
+ {
+  "name": "a letter: a long name and a long city line in fields of one line get smaller, and what has room stays",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 100,
+    "y": 195,
+    "width": 320,
+    "height": 19,
+    "text": "Maximiliana Wilhelmina Q Papertrail-Longlastname-Hyphenated",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 100,
+    "y": 214,
+    "width": 200,
+    "height": 19,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nBuilding 27, Apartment 1204B, second entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 100,
+    "y": 233,
+    "width": 320,
+    "height": 19,
+    "text": "Example-upon-Longriver-in-the-Invented-Valley, WA 98000-1234",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "the patient's city, state and ZIP",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "is": "Address"
+    }
+   },
+   {
+    "x": 100,
+    "y": 309,
+    "width": 200,
+    "height": 19,
+    "text": "1/5/2026",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "today.DayDate",
+     "smallest": 8,
+     "refuses": false,
+     "tails": false,
+     "is": "Filled"
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 101.8519 205.2431 11.1111 whole: Maximiliana Wilhelmina Q Papertrail-Longlastname-Hyphenated",
+    "text 102.5463 228.0842 15.2778 whole: 12345 Southwest",
+    "text 102.5463 245.3761 15.2778 whole: Extraordinarily Long",
+    "text 102.5463 262.6681 15.2778 whole: Example Boulevard",
+    "text 102.5463 279.9600 15.2778 whole: Building 27, Apartment",
+    "text 102.5463 297.2520 15.2778 whole: 1204B, second entrance",
+    "text 101.8519 312.2431 11.1111 whole: Example-upon-Longriver-in-the-Invented-Valley, WA 98000-1234",
+    "text 102.5463 392.0842 15.2778 whole: 1/5/2026"
+   ]
+  ]
+ },
+ {
+  "name": "a lab slip: a fixed text with a name in it has two lines in its field, as its letters get smaller",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 75,
+    "y": 292,
+    "width": 200,
+    "height": 18,
+    "text": "Patient: Maximiliana Wilhelmina Theodora Alexandrina Papertrail-Longlastname-Hyphenated-Twice",
+    "font": "Microsoft Sans Serif",
+    "size": 10,
+    "whole": {
+     "name": "“Patient: Maximiliana”",
+     "smallest": 6,
+     "refuses": false,
+     "tails": false,
+     "shorter": [
+      "Patient: M. W. T. A. Papertrail-Longlastname-Hyphenated-Twice",
+      "Patient: M. Papertrail-Longlastname-Hyphenated-Twice",
+      "Patient: Papertrail-Longlastname-Hyphenated-Twice"
+     ],
+     "is": "Address"
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 76.3889 299.6823 8.3333 whole: Patient: Maximiliana Wilhelmina Theodora Alexandrina",
+    "text 76.3889 309.1143 8.3333 cut: Papertrail-Longlastname-Hyphenated-Twice"
+   ]
+  ]
+ },
+ {
+  "name": "a name without room gives way but for its first initial and its last name, once somebody has agreed",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 10,
+    "y": 10,
+    "width": 130,
+    "height": 12,
+    "text": "Maximiliana Wilhelmina Theodora Papertrail-Longlastname",
+    "font": "Arial",
+    "size": 10,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false,
+     "shorter": [
+      "Maximiliana Papertrail-Longlastname",
+      "M. Papertrail-Longlastname"
+     ],
+     "needsShortest": false
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 11.7361 19.4299 10.4167 whole: M. Papertrail-Longlastname"
+   ]
+  ],
+  "cut": [
+   "the patient's name"
+  ]
+ },
+ {
+  "name": "without room for these either its end is missing on most sheets",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 10,
+    "y": 10,
+    "width": 60,
+    "height": 12,
+    "text": "Maximiliana Wilhelmina Theodora Papertrail-Longlastname",
+    "font": "Arial",
+    "size": 10,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false,
+     "shorter": [
+      "Maximiliana Papertrail-Longlastname",
+      "M. Papertrail-Longlastname"
+     ],
+     "needsShortest": false
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 12.3148 22.5732 13.8889 cut: M. Pape"
+   ]
+  ],
+  "cut": [
+   "the patient's name"
+  ]
+ },
+ {
+  "name": "and on a label there is no paper",
+  "width": 850,
+  "height": 108,
+  "fields": [
+   {
+    "x": 10,
+    "y": 10,
+    "width": 60,
+    "height": 12,
+    "text": "Maximiliana Wilhelmina Theodora Papertrail-Longlastname",
+    "font": "Arial",
+    "size": 10,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false,
+     "shorter": [
+      "Maximiliana Papertrail-Longlastname",
+      "M. Papertrail-Longlastname"
+     ],
+     "needsShortest": true
+    }
+   }
+  ],
+  "pages": [],
+  "onePage": true,
+  "refused": [
+   "the patient's name"
+  ]
+ },
+ {
+  "name": "nor is there a label with a name that nobody knows how to shorten",
+  "width": 850,
+  "height": 108,
+  "fields": [
+   {
+    "x": 10,
+    "y": 10,
+    "width": 60,
+    "height": 12,
+    "text": "Maximiliana Wilhelmina Theodora Papertrail-Longlastname",
+    "font": "Arial",
+    "size": 10,
+    "whole": {
+     "name": "the patient's name",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false,
+     "needsShortest": true
+    }
+   }
+  ],
+  "pages": [],
+  "onePage": true,
+  "refused": [
+   "the patient's name"
+  ]
+ },
+ {
+  "name": "an empty field that a long address has moved over the end makes no second paper",
+  "width": 850,
+  "height": 650,
+  "fields": [
+   {
+    "x": 150,
+    "y": 89,
+    "width": 200,
+    "height": 17,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nApartment 3",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the referral's address",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 150,
+    "y": 106,
+    "width": 255,
+    "height": 17,
+    "text": "Ambervale, WA 98101",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the city",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    }
+   },
+   {
+    "x": 25,
+    "y": 260,
+    "width": 300,
+    "height": 17,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nApartment 3\nsecond entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    },
+    "growth": "DownGlobal"
+   },
+   {
+    "x": 25,
+    "y": 277,
+    "width": 300,
+    "height": 17,
+    "text": "Ambervale, WA 98101",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the city",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    }
+   },
+   {
+    "x": 25,
+    "y": 405,
+    "width": 400,
+    "height": 240,
+    "text": "",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "notes",
+     "smallest": 8,
+     "refuses": false,
+     "is": "Typed",
+     "tails": false
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 152.0833 100.5234 12.5000 whole: 12345 Southwest Extraordinarily",
+    "text 152.0833 114.6714 12.5000 whole: Long Example Boulevard",
+    "text 152.0833 128.8193 12.5000 whole: Apartment 3",
+    "text 152.0833 144.5234 12.5000 whole: Ambervale, WA 98101",
+    "text 27.0833 271.5234 12.5000 whole: 12345 Southwest Extraordinarily Long Example",
+    "text 27.0833 285.6714 12.5000 whole: Boulevard",
+    "text 27.0833 299.8193 12.5000 whole: Apartment 3",
+    "text 27.0833 313.9673 12.5000 whole: second entrance",
+    "text 27.0833 329.5234 12.5000 whole: Ambervale, WA 98101"
+   ]
+  ]
+ },
+ {
+  "name": "the same with a word in it: what is left of its place below the words makes none either",
+  "width": 850,
+  "height": 650,
+  "fields": [
+   {
+    "x": 150,
+    "y": 89,
+    "width": 200,
+    "height": 17,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nApartment 3",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the referral's address",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 150,
+    "y": 106,
+    "width": 255,
+    "height": 17,
+    "text": "Ambervale, WA 98101",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the city",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    }
+   },
+   {
+    "x": 25,
+    "y": 260,
+    "width": 300,
+    "height": 17,
+    "text": "12345 Southwest Extraordinarily Long Example Boulevard\nApartment 3\nsecond entrance",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the patient's address",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    },
+    "growth": "DownGlobal"
+   },
+   {
+    "x": 25,
+    "y": 277,
+    "width": 300,
+    "height": 17,
+    "text": "Ambervale, WA 98101",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "the city",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": false
+    }
+   },
+   {
+    "x": 25,
+    "y": 405,
+    "width": 400,
+    "height": 240,
+    "text": "By the end of the month",
+    "font": "Microsoft Sans Serif",
+    "size": 9,
+    "whole": {
+     "name": "notes",
+     "smallest": 8,
+     "refuses": false,
+     "is": "Typed",
+     "tails": false
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 152.0833 100.5234 12.5000 whole: 12345 Southwest Extraordinarily",
+    "text 152.0833 114.6714 12.5000 whole: Long Example Boulevard",
+    "text 152.0833 128.8193 12.5000 whole: Apartment 3",
+    "text 152.0833 144.5234 12.5000 whole: Ambervale, WA 98101",
+    "text 27.0833 271.5234 12.5000 whole: 12345 Southwest Extraordinarily Long Example",
+    "text 27.0833 285.6714 12.5000 whole: Boulevard",
+    "text 27.0833 299.8193 12.5000 whole: Apartment 3",
+    "text 27.0833 313.9673 12.5000 whole: second entrance",
+    "text 27.0833 329.5234 12.5000 whole: Ambervale, WA 98101",
+    "text 27.0833 457.5234 12.5000 whole: By the end of the month"
+   ]
+  ]
+ },
+ {
+  "name": "a last name on a signed form: smaller, and whole",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 175,
+    "y": 123,
+    "width": 155,
+    "height": 18,
+    "text": "Papertrail-Longlastname-Hyphenated",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "the last name",
+     "smallest": 6,
+     "refuses": true,
+     "is": "Address",
+     "tails": false
+    }
+   }
+  ],
+  "pages": [
+   [
+    "text 176.5046 131.3225 9.0278 whole: Papertrail-Longlastname-Hyphenated"
+   ]
+  ]
+ },
+ {
+  "name": "without room for it at 6 points either there is no paper",
+  "width": 850,
+  "height": 1100,
+  "fields": [
+   {
+    "x": 175,
+    "y": 123,
+    "width": 155,
+    "height": 18,
+    "text": "Papertrail-Longlastname-Hyphenated-Overlongname-Specialistson-Thirdname-Fourthname-Fifthname",
+    "font": "Microsoft Sans Serif",
+    "size": 11,
+    "whole": {
+     "name": "the last name",
+     "smallest": 6,
+     "refuses": true,
+     "is": "Address",
+     "tails": false
+    }
+   }
+  ],
+  "pages": [],
+  "refused": [
+   "the last name"
+  ]
+ }
+]

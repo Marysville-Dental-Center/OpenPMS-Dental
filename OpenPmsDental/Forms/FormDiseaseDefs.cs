@@ -418,6 +418,7 @@ namespace OpenPmsDental{
 			}
 			DiseaseDefMergeResult diseaseDefMergeResult;
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<DiseaseDef>(formDiseaseDefMerge.DiseaseDefKeep,formDiseaseDefMerge.DiseaseDefDiscard).Begin();
 				diseaseDefMergeResult=DiseaseDefs.Merge(formDiseaseDefMerge.DiseaseDefKeep.DiseaseDefNum,formDiseaseDefMerge.DiseaseDefDiscard.DiseaseDefNum);
 			}
 			catch(ApplicationException ex) {

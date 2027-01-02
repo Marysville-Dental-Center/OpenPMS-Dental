@@ -169,7 +169,7 @@ namespace UiRefreshTests {
 				{ EnumUiColor.Danger,"#C42B1C" },{ EnumUiColor.DangerSubtle,"#FDE7E9" },{ EnumUiColor.Warning,"#9D5D00" },{ EnumUiColor.WarningSubtle,"#FFF4CE" },
 				{ EnumUiColor.Success,"#0F7B0F" },{ EnumUiColor.TextOnAccent,"#FFFFFF" },{ EnumUiColor.TextSelected,"#1F1F1F" },{ EnumUiColor.TitleBar,"#3C5A96" },
 				{ EnumUiColor.TitleBarText,"#FFFFFF" },{ EnumUiColor.TitleBarOutline,"#2A406C" },
-				{ EnumUiColor.SelectionBarNoFocus,"#616161" } };
+				{ EnumUiColor.SelectionBarNoFocus,"#616161" },{ EnumUiColor.ChartBand,"#E2E9F3" },{ EnumUiColor.ChartBackground,"#EEF2F8" } };
 			Assert.AreEqual(UiTheme.CountColors,dictHex.Count);
 			foreach(KeyValuePair<EnumUiColor,string> pair in dictHex) {
 				Assert.AreEqual(pair.Value,UiTheme.GetHex(pair.Key),pair.Key.ToString());

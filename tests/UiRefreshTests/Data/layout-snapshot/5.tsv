@@ -64,6 +64,7 @@ OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	labelHelp	360,8	262,18
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	listBoxColumns	360,30	262,121	
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	TextDate	360,30	262,20	
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	TextValidAge	360,30	262,20	
+OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	butChangeFilter	126,371	110,26	
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	butDeleteFilter	8,371	110,26	
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	listPrerequisites	8,155	608,212	
 OpenPmsDental/Forms Reports/FormRpPatients.designer.cs	butAddFilter	664,30	75,23	
@@ -268,7 +269,7 @@ OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddSnomed	8,104	99,23
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddIcd10	8,77	99,23	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddIcd9	8,50	99,23	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddProblem	8,23	99,23	
-OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	gridMain	139,71	592,464	
+OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	gridMain	139,71	592,432	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	groupBox2	8,214	115,108	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddCvx	8,77	99,23	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butAddRxNorm	8,50	99,23	
@@ -294,6 +295,7 @@ OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	label3	151,543	76,23
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	textInstruction	233,543	498,84	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	label1	147,631	80,23	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	textBibliography	233,631	498,42	
+OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	butRemoveCondition	139,511	120,24	
 OpenPmsDental/Forms/FormCdsTriggerEdit.designer.cs	.			739,722
 OpenPmsDental/Forms/FormChartView.designer.cs	label2	124,405	213,16	
 OpenPmsDental/Forms/FormChartView.designer.cs	listAvailable	388,429	158,336	
@@ -664,7 +666,7 @@ OpenPmsDental/Forms/FormErxSetup.designer.cs	butNewCropTest	134,224	110,24
 OpenPmsDental/Forms/FormErxSetup.designer.cs	gridNewCropProviders	486,8	260,405	
 OpenPmsDental/Forms/FormErxSetup.designer.cs	.			780,629
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	label3	209,62	48,23	
-OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	textCourse	263,62	120,23	
+OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	textCourse	263,62	222,23	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	label2	491,62	36,23	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	textTitle	533,62	120,23	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	label1	217,35	40,23	
@@ -686,6 +688,8 @@ OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	butStudentPicker	659,8	24,23
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	gridCriterion	8,89	504,340	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	butSave	759,468	75,24	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	butDelete	8,468	75,24	
+OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	labelNotes	395,441	48,23	
+OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	textNotes	449,441	302,51	
 OpenPmsDental/Forms/FormEvaluationEdit.designer.cs	.			842,500
 OpenPmsDental/Forms/FormFeesForIns.designer.cs	textCarrier	240,57	180,23	
 OpenPmsDental/Forms/FormFeesForIns.designer.cs	label2	162,57	72,23	
@@ -831,6 +835,7 @@ OpenPmsDental/Forms/FormPerio.designer.cs	checkGingMarg	1112,115	85,18
 OpenPmsDental/Forms/FormPerio.designer.cs	butCalcIndex	1078,288	84,24	
 OpenPmsDental/Forms/FormPerio.designer.cs	butCalculus	1005,340	72,20	
 OpenPmsDental/Forms/FormPerio.designer.cs	butPlaque	1005,316	72,20	
+OpenPmsDental/Forms/FormPerio.designer.cs	butUndo	1115,245	78,32	
 OpenPmsDental/Forms/FormPerio.designer.cs	butSkip	1005,663	88,24	
 OpenPmsDental/Forms/FormPerio.designer.cs	butCount	90,19	84,24	
 OpenPmsDental/Forms/FormPerio.designer.cs	butPus	1005,388	72,20	
@@ -1436,8 +1441,6 @@ OpenPmsDental/Main Modules/ControlManage.designer.cs	butClockOut	342,206	108,25
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butTimeCard	342,50	108,23	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	labelTime	340,154	112,23	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	butClockIn	342,177	108,25	
-OpenPmsDental/Main Modules/ControlManage.designer.cs	butDaycare	801,132	79,25	
-OpenPmsDental/Main Modules/ControlManage.designer.cs	butDaycareCheckIn	801,161	103,25	
 OpenPmsDental/Main Modules/ControlManage.designer.cs	.		927,751	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPrinter.Designer.cs	comboDefault	214,80	252,23	
 OpenPmsDental/User Controls/SetupWizControls/UserControlSetupWizPrinter.Designer.cs	labelRxMulti	0,243	200,23	

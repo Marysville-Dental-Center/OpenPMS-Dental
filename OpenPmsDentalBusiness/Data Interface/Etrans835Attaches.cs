@@ -21,6 +21,20 @@ namespace OpenPmsDentalBusiness{
 			return 	GetForEtransNumOrClaimNums(isSimple,new List<long>() { etransNum },listClaimNums);
 		}
 		
+		///<summary>The matches with these numbers, as claimproc.Etrans835AttachNum names them, with DateTimeTrans and IsFileIncomplete. Those of a deleted ERA are not there any more.</summary>
+		public static List<Etrans835Attach> GetByAttachNums(List<long> listEtrans835AttachNums) {
+			if(listEtrans835AttachNums.Count==0) {
+				return new List<Etrans835Attach>();
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<Etrans835Attach>>(MethodBase.GetCurrentMethod(),listEtrans835AttachNums);
+			}
+			string command="SELECT DISTINCT EtransNum FROM etrans835attach WHERE Etrans835AttachNum IN ("+string.Join(",",listEtrans835AttachNums.Select(x => POut.Long(x)))+")";
+			List<long> listEtransNums=Db.GetListLong(command);
+			return listEtransNums.Count==0 ? new List<Etrans835Attach>()
+				: GetForEtransNumOrClaimNums(false,listEtransNums).FindAll(x => listEtrans835AttachNums.Contains(x.Etrans835AttachNum));
+		}
+
 		///<summary>Returns a list of Etrans835Attach for the given list of etransNums and/or listClaimNums.
 		///Set isSimple to false to run a simpiler query and if attach.DateTimeTrans is not needed.
 		///Returned list is ordered by Etrans835Attach.DateTimeEntry, this is very important when identifying claims split from an ERA.</summary>
@@ -42,7 +56,7 @@ namespace OpenPmsDentalBusiness{
 				return new List<Etrans835Attach>();
 			}
 			string command="SELECT etrans835attach.* "
-				+(isSimple?"":",etrans.DateTimeTrans ")
+				+(isSimple?"":",etrans.DateTimeTrans,LOCATE('"+POut.String(Etranss.NOTE_FILE_INCOMPLETE)+"',etrans.Note)>0 AS IsFileIncomplete ")
 				+"FROM etrans835attach "
 				+(isSimple?"":"INNER JOIN etrans ON etrans.EtransNum=etrans835attach.EtransNum ")
 				+"WHERE "+string.Join(" OR ",listWhereClauses)+" "
@@ -56,6 +70,7 @@ namespace OpenPmsDentalBusiness{
 					Etrans835Attach attach=listAttaches[i];
 					DataRow row=table.Rows[i];
 					attach.DateTimeTrans=PIn.DateT(row["DateTimeTrans"].ToString());
+					attach.IsFileIncomplete=PIn.Bool(row["IsFileIncomplete"].ToString());
 			}
 			return listAttaches;
 		}

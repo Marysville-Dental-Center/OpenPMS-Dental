@@ -23,6 +23,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=null;
 			_kit.Dispose();
 		}
 
@@ -115,6 +116,173 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(B.RxSendStatus.Printed,rxPat1.SendStatus);
 			Assert.AreEqual(B.RxSendStatus.SentElect,rxPat2.SendStatus);
 		}
+
+		#region RX-ALLERGIES
+		private const string QUESTION="Codeine 30 mg: this patient is allergic to Codeine (Hives) and Opioids. Prescribe it anyway?";
+
+		///<summary>As the API refuses a prescription until somebody has answered.</summary>
+		private static FakeSetupListsApi.Refusal MakeQuestion(string text=QUESTION) {
+			JsonObject MakeAllergy(long allergyNum,string name,string reaction) => new JsonObject { ["rxNum"]=null,["drug"]="Codeine 30 mg",["allergyNum"]=allergyNum,["name"]=name,["reaction"]=reaction,["rxAlertNums"]=new JsonArray() };
+			return new FakeSetupListsApi.Refusal(409,"question","A question",x => x["question"]=new JsonObject { ["code"]="rx_allergy",["text"]=text,
+				["choices"]=new JsonArray(new JsonObject { ["label"]="Yes",["value"]="Yes" },new JsonObject { ["label"]="No",["value"]="No" }),["wordsVersion"]=1,
+				["allergies"]=new JsonArray(MakeAllergy(11,"Codeine","Hives"),MakeAllergy(12,"Opioids","")) });
+		}
+
+		private static RxAllergyAsk MakeAsk(List<string> listAsked,bool isYes,params long[] arraySeen) {
+			return new RxAllergyAsk(arraySeen,new long[] { 801 },x => {
+				listAsked.Add(x.Text);
+				return isYes;
+			});
+		}
+
+		private List<string> TakeBodies() {
+			List<string> listBodies=_kit.Server.GetRequests().Where(x => x.Body!="").Select(x => {
+				JsonObject jsonObject=JsonNode.Parse(x.Body)!.AsObject();
+				Assert.AreEqual(jsonObject["Answers"]==null ? null : "[801]",jsonObject["RxAlertsSeen"]?.ToJsonString());
+				return jsonObject["Answers"]?.ToJsonString()+" "+jsonObject["AllergiesSeen"]?.ToJsonString();
+			}).ToList();
+			_kit.Server.ClearRequests();
+			return listBodies;
+		}
+
+		///<summary>Server 1.0.0 refuses a request with a member that it doesn't know.</summary>
+		[TestMethod]
+		public void Allergies_AServerThatDoesNotAsk_IsSentNothingOfThem() {
+			Assert.IsFalse(PrescriptionSaves.IsAllergyAsked());
+			ServeCreate("");
+			B.RxPat rxPat=MakeRx();
+			PrescriptionSaves.Insert(rxPat,0);
+			CollectionAssert.AreEqual(new[] { " " },TakeBodies());
+			_kit.Store(rxPat);
+			_kit.ServeRow<B.RxPat>(ApiRowTables.Get<B.RxPat>().Update!);
+			B.RxPat rxPatNew=rxPat.Copy();
+			rxPatNew.Drug="Codeine 30 mg";
+			Assert.IsTrue(PrescriptionSaves.Update(rxPatNew,rxPat,null));
+			CollectionAssert.AreEqual(new[] { " " },TakeBodies());
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Allergies_ANewPrescription_IsAskedAboutOnce_AndNoSavesNothing(bool isYes) {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			ServeCreate("");
+			_kit.Api.RefusalNext=MakeQuestion();
+			B.RxPat rxPat=MakeRx();
+			List<string> listAsked=new List<string>();
+			RxAllergyAsk rxAllergyAsk=MakeAsk(listAsked,isYes,13);
+			if(isYes) {
+				PrescriptionSaves.Insert(rxPat,0,rxAllergyAsk);
+			}
+			else {
+				Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException>(() => PrescriptionSaves.Insert(rxPat,0,rxAllergyAsk));
+			}
+			Assert.AreEqual(isYes ? 51 : 0,rxPat.RxNum);
+			CollectionAssert.AreEqual(new[] { QUESTION },listAsked);
+			Assert.AreEqual(isYes ? 2 : 1,_kit.Server.GetRequests().Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count());
+			CollectionAssert.AreEqual(isYes ? new[] { "{} [13]","{\"rx_allergy\":\"Yes\"} [13]" } : new[] { "{} [13]" },TakeBodies());
+		}
+
+		///<summary>Save pressed again sends the same request with its key: the prescription is there once.</summary>
+		[TestMethod]
+		public void Allergies_TheAnswerToAYesIsLost_SaveAgain_AsksAndAddsNothingTwice() {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			ServeCreate("");
+			_kit.Api.RefusalNext=MakeQuestion();
+			B.RxPat rxPat=MakeRx();
+			List<string> listAsked=new List<string>();
+			PrescriptionSaves.Insert(rxPat,0,new RxAllergyAsk(new List<long>(),new List<long>(),x => {
+				listAsked.Add(x.Text);
+				_kit.Api.CountAnswersToLose=1;
+				return true;
+			}));
+			Assert.AreEqual(51,rxPat.RxNum);
+			Assert.AreEqual(1,listAsked.Count);
+			Assert.AreEqual(1,_kit.Server.GetRequests().Where(x => x.Body.Contains("rx_allergy")).Select(x => x.GetHeader("Idempotency-Key")).Distinct().Count());
+		}
+
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Allergies_AnotherDrug_IsAskedAbout_AndNoSavesNothing(bool isYes) {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			B.RxPat rxPatOld=MakeRx();
+			rxPatOld.RxNum=51;
+			_kit.Store(rxPatOld);
+			_kit.Api.Serve(ApiRowTables.Get<B.RxPat>().Update!,call => ClinicalKit.ToJson(rxPatOld),call => "/rxpats/51");
+			_kit.Api.RefusalNext=MakeQuestion();
+			B.RxPat rxPat=rxPatOld.Copy();
+			rxPat.Drug="Codeine 30 mg";
+			List<string> listAsked=new List<string>();
+			RxAllergyAsk rxAllergyAsk=MakeAsk(listAsked,isYes);
+			if(isYes) {
+				Assert.IsTrue(PrescriptionSaves.Update(rxPat,rxPatOld,rxAllergyAsk));
+			}
+			else {
+				Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException>(() => PrescriptionSaves.Update(rxPat,rxPatOld,rxAllergyAsk));
+			}
+			CollectionAssert.AreEqual(new[] { QUESTION },listAsked);
+			CollectionAssert.AreEqual(isYes ? new[] { "{} []","{\"rx_allergy\":\"Yes\"} []" } : new[] { "{} []" },TakeBodies());
+		}
+
+		///<summary>A rule of the practice's list counts at the API however the drug was typed, and whatever its code is, the question is shown.</summary>
+		[TestMethod]
+		public void Allergies_WhateverTheServerAsks_IsShownInItsWords() {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			ServeCreate("");
+			const string TEXT="Example 500 mg: your list has an alert for this patient. Prescribe it anyway?";
+			_kit.Api.RefusalNext=MakeQuestion(TEXT);
+			_kit.Api.RefusalNext.Problem["question"]!["code"]="rx_alert";
+			List<string> listAsked=new List<string>();
+			PrescriptionSaves.Insert(MakeRx(),0,MakeAsk(listAsked,isYes:true));
+			CollectionAssert.AreEqual(new[] { TEXT },listAsked);
+			CollectionAssert.AreEqual(new[] { "{} []","{\"rx_alert\":\"Yes\"} []" },TakeBodies());
+		}
+
+		///<summary>A detail of the question that is missing or is not what the specification says takes that detail away, and never the question: staff saw "A question" as an error in place of the allergy.</summary>
+		[TestMethod]
+		[DataRow("missing")]
+		[DataRow("another kind")]
+		public void Allergies_AQuestionWithADetailThatIsWrong_IsAskedAllTheSame(string way) {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			ServeCreate("");
+			_kit.Api.RefusalNext=MakeQuestion();
+			if(way=="missing") {
+				_kit.Api.RefusalNext.Problem["question"]!["allergies"]![1]!.AsObject().Remove("rxAlertNums");
+			}
+			else {
+				_kit.Api.RefusalNext.Problem["question"]!["wordsVersion"]="four";
+			}
+			B.RxPat rxPat=MakeRx();
+			List<string> listAsked=new List<string>();
+			PrescriptionSaves.Insert(rxPat,0,MakeAsk(listAsked,isYes:true));
+			CollectionAssert.AreEqual(new[] { QUESTION },listAsked);
+			Assert.AreEqual(51,rxPat.RxNum);
+		}
+
+		///<summary>Before the printer the API is asked, and after it only told.</summary>
+		[TestMethod]
+		public void Allergies_BeforeThePrinter_OneQuestionForAll_ThatIsNotCut() {
+			PrescriptionSaves.FuncIsAllergyAskedOverride=() => true;
+			_kit.Api.Serve(ApiOperations.PrintRxPats,call => new JsonObject { ["Items"]=new JsonArray(),["Skipped"]=new JsonArray() });
+			string text=string.Concat(Enumerable.Repeat(QUESTION+" ",30)).Trim();
+			_kit.Api.RefusalNext=MakeQuestion(text);
+			B.RxPat rxPat1=MakeRx();
+			rxPat1.RxNum=51;
+			B.RxPat rxPat2=MakeRx();
+			rxPat2.RxNum=52;
+			List<string> listAsked=new List<string>();
+			RxAllergyAsk rxAllergyAsk=MakeAsk(listAsked,true,13);
+			PrescriptionSaves.AskBeforePrint(new List<B.RxPat> { rxPat1,rxPat2 },rxAllergyAsk);
+			CollectionAssert.AreEqual(new[] { text },listAsked);
+			ClinicalKit.AssertJson("{\"RxNums\":[51,52],\"CheckOnly\":true,\"Answers\":{\"rx_allergy\":\"Yes\"},\"AllergiesSeen\":[13]}",_kit.GetBody());
+			_kit.TakeRequests();
+			PrescriptionSaves.SavePrinted(new List<B.RxPat> { rxPat1,rxPat2 },rxAllergyAsk);
+			ClinicalKit.AssertJson("{\"RxNums\":[51,52],\"AllergiesSeen\":[13]}",_kit.GetBody());
+			_kit.Api.RefusalNext=MakeQuestion();
+			Assert.ThrowsExactly<OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException>(() => PrescriptionSaves.AskBeforePrint(new List<B.RxPat> { rxPat1 },MakeAsk(listAsked,false)));
+		}
+		#endregion RX-ALLERGIES
 
 		[TestMethod]
 		public void MonitoringReport_ErxOpened_AndTheServicesNumbers() {

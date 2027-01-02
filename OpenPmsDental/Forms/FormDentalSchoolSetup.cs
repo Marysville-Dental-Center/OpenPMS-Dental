@@ -126,8 +126,8 @@ namespace OpenPmsDental {
 						: Lan.g(this,"Cannot move students to the new user group because it would leave no users with the SecurityAdmin permission.  Give the SecurityAdmin permission to at least one user that is in another group or is not flagged as a student.");
 				case CODE_GROUP_ADMIN:
 					return Lan.g(this,"A user group with the Security Admin permission is not for students or instructors.");
-				case "central_user":
-					return Lan.g(this,"The users there are cannot be moved: some are users of the Central Manager, where their user groups are changed.");
+				case "central_user"://of a server before the one that treats them as all others (docs/specs/central-manager-removal.md)
+					return Lan.g(this,"The users there are cannot be moved: some came from a Central Manager, and this server does not change those. A newer one does.");
 				default:
 					return Lan.g(this,"The users there are cannot be moved.");
 			}

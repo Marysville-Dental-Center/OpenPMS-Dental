@@ -268,7 +268,6 @@ namespace ODOPTSTests {
 		///<summary>The settings that were in Preferences, Enterprise - General as well (SETTINGS-PLACES), and "Lock includes administrators" in the window of Change.</summary>
 		[TestMethod]
 		public void GlobalSecurity_SavesAndLogsEachSettingOfTheSignIn() {
-			using PrefsFor prefsFor=new PrefsFor((PrefName.CentralManagerSecurityLock,"0"));
 			PrefName[] arrayPrefNames=new[] { PrefName.PasswordsMustBeStrong,PrefName.PasswordsStrongIncludeSpecial,PrefName.PasswordsWeakChangeToStrong,PrefName.UserNameManualEntry,
 				PrefName.SecurityLogOffAfterMinutes };
 			SaveGlobalSecurity(x => {
@@ -318,61 +317,29 @@ namespace ODOPTSTests {
 
 		#endregion Preferences, Enterprise - General (7)
 
-		#region The global lock, set by the Central Manager
-		private static void AssertEnterpriseLock(UserControlEnterpriseGeneral userControlEnterpriseGeneral,bool isEnabled,bool isLabelVisible) {
-			Assert.AreEqual((isEnabled,isLabelVisible),(AccessRig.Get<Control>(userControlEnterpriseGeneral,"butChange").Enabled,
-				AccessRig.Get<Control>(userControlEnterpriseGeneral,"labelGlobalDateLockDisabled").Visible));
-		}
-
-		///<summary>The page is filled more than once: what is off follows the setting and the user of each time.</summary>
+		#region A global lock that a Central Manager once kept for itself
+		///<summary>The program has no Central Manager any more: what it set is stored, and whoever may change the lock changes it here (docs/specs/central-manager-removal.md).</summary>
 		[TestMethod]
-		public void EnterpriseGeneral_UnderTheCentralLock_TheLockIsOff() {
-			using PrefsFor prefsFor=new PrefsFor((PrefName.CentralManagerSecurityLock,"1"));
+		public void TheLockOfACentralManager_IsChangedHere() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.CentralManagerSecurityLock,"1"),(PrefName.SecurityLockDate,"0001-01-01"),(PrefName.SecurityLockDays,"0"));
+			SaveGlobalSecurity(x => Assert.IsTrue(AccessRig.Get<Control>(x,"butChange").Enabled));
 			AccessRig.Run(() => {
 				using UserControlEnterpriseGeneral userControlEnterpriseGeneral=new UserControlEnterpriseGeneral();
 				userControlEnterpriseGeneral.FillEnterpriseGeneral();
-				AssertEnterpriseLock(userControlEnterpriseGeneral,false,true);
-				ScratchDb.SetPrefRaw("CentralManagerSecurityLock","0");
-				userControlEnterpriseGeneral.FillEnterpriseGeneral();
-				AssertEnterpriseLock(userControlEnterpriseGeneral,true,false);
+				Assert.IsTrue(AccessRig.Get<Control>(userControlEnterpriseGeneral,"butChange").Enabled);
 				Userod userod=Security.CurUser;
 				SignInWith(EnumPermType.Setup);
 				userControlEnterpriseGeneral.FillEnterpriseGeneral();
-				AssertEnterpriseLock(userControlEnterpriseGeneral,false,false);
+				Assert.IsFalse(AccessRig.Get<Control>(userControlEnterpriseGeneral,"butChange").Enabled);
 				Security.CurUser=userod;
-				userControlEnterpriseGeneral.FillEnterpriseGeneral();
-				AssertEnterpriseLock(userControlEnterpriseGeneral,true,false);
-			});
-		}
-
-		[TestMethod]
-		public void SecurityLock_UnderTheCentralLock_SavesNothing_AndSaysWhy() {
-			using PrefsFor prefsFor=new PrefsFor((PrefName.CentralManagerSecurityLock,"0"),(PrefName.SecurityLockDate,"0001-01-01"),(PrefName.SecurityLockDays,"0"));
-			List<string> listMessages=AccessRig.Run(() => {
 				using FormSecurityLock formSecurityLock=new FormSecurityLock();
 				AccessRig.Call(formSecurityLock,"FormSecurityLock_Load");
 				AccessRig.Get<Control>(formSecurityLock,"textDays").Text="30";
-				SetChecked(formSecurityLock,"checkAdmin",true);
-				DataCore.NonQ("UPDATE preference SET ValueString='1' WHERE PrefName='CentralManagerSecurityLock'");//from the Central Manager, not in this computer's cache yet
 				AccessRig.Call(formSecurityLock,"butSave_Click");
-				Assert.AreEqual(DialogResult.None,formSecurityLock.DialogResult);
 			});
-			Assert.AreEqual(("0","0","0001-01-01"),(ScratchDb.GetPrefRaw("SecurityLockDays"),ScratchDb.GetPrefRaw("SecurityLockIncludesAdmin"),ScratchDb.GetPrefRaw("SecurityLockDate")));
-			Assert.AreEqual(1,listMessages.Count);
-			StringAssert.Contains(listMessages[0],"Central Management Tool");
+			Assert.AreEqual(("30","1"),(ScratchDb.GetPrefRaw("SecurityLockDays"),ScratchDb.GetPrefRaw("CentralManagerSecurityLock")));
 		}
-
-		[TestMethod]
-		public void GlobalSecurity_UnderTheCentralLock_TheLockIsOff() {
-			using PrefsFor prefsFor=new PrefsFor((PrefName.CentralManagerSecurityLock,"1"),(PrefName.SecurityLockDays,"30"),(PrefName.SecurityLockDate,"2026-11-30"));
-			SaveGlobalSecurity(x => {
-				Assert.IsFalse(AccessRig.Get<Control>(x,"butChange").Enabled);
-				AccessRig.Get<Control>(x,"textDaysLock").Text="";
-				AccessRig.Get<Control>(x,"textDateLock").Text="";
-			});
-			Assert.AreEqual(("30","2026-11-30","0"),(ScratchDb.GetPrefRaw("SecurityLockDays"),ScratchDb.GetPrefRaw("SecurityLockDate"),ScratchDb.GetPrefRaw("SecurityLockIncludesAdmin")));
-		}
-		#endregion The global lock, set by the Central Manager
+		#endregion A global lock that a Central Manager once kept for itself
 
 		#region Kiosk Manager (26)
 		private static void OpenKioskManager(string? typed,out string shown) {

@@ -61,12 +61,11 @@ namespace OpenPmsDental{
 			this.label1 = new System.Windows.Forms.Label();
 			this.textDescription = new System.Windows.Forms.TextBox();
 			this.labelDelete = new System.Windows.Forms.Label();
-			this.label16 = new System.Windows.Forms.Label();
-			this.label17 = new System.Windows.Forms.Label();
-			this.textHL7ServiceName = new System.Windows.Forms.TextBox();
-			this.label18 = new System.Windows.Forms.Label();
-			this.textHL7Server = new System.Windows.Forms.TextBox();
-			this.label19 = new System.Windows.Forms.Label();
+			this.labelAllowedAddresses = new System.Windows.Forms.Label();
+			this.textAllowedAddresses = new System.Windows.Forms.TextBox();
+			this.labelAllowedAddressesEx = new System.Windows.Forms.Label();
+			this.labelExchange = new System.Windows.Forms.Label();
+			this.textExchange = new System.Windows.Forms.TextBox();
 			this.groupShowDemographics = new OpenPmsDental.UI.GroupBox();
 			this.label20 = new System.Windows.Forms.Label();
 			this.radioChangeAndAdd = new System.Windows.Forms.RadioButton();
@@ -146,7 +145,7 @@ namespace OpenPmsDental{
 			// 
 			// textNote
 			// 
-			this.textNote.Location = new System.Drawing.Point(501, 232);
+			this.textNote.Location = new System.Drawing.Point(501, 262);
 			this.textNote.Multiline = true;
 			this.textNote.Name = "textNote";
 			this.textNote.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
@@ -254,7 +253,7 @@ namespace OpenPmsDental{
 			// 
 			// label11
 			// 
-			this.label11.Location = new System.Drawing.Point(455, 232);
+			this.label11.Location = new System.Drawing.Point(455, 262);
 			this.label11.Name = "label11";
 			this.label11.Size = new System.Drawing.Size(40, 23);
 			this.label11.TabIndex = 0;
@@ -453,57 +452,54 @@ namespace OpenPmsDental{
 			this.labelDelete.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.labelDelete.Visible = false;
 			// 
-			// label16
+			// labelAllowedAddresses
 			// 
-			this.label16.Location = new System.Drawing.Point(631, 205);
-			this.label16.Name = "label16";
-			this.label16.Size = new System.Drawing.Size(253, 23);
-			this.label16.TabIndex = 0;
-			this.label16.Text = "--Typically " + CodeBase.ProgramNames.HL7ServiceName + ".";
-			this.label16.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelAllowedAddresses.Location = new System.Drawing.Point(8, 77);
+			this.labelAllowedAddresses.Name = "labelAllowedAddresses";
+			this.labelAllowedAddresses.Size = new System.Drawing.Size(164, 23);
+			this.labelAllowedAddresses.TabIndex = 0;
+			this.labelAllowedAddresses.Text = "Allowed Addresses";
+			this.labelAllowedAddresses.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelAllowedAddresses.Visible = false;
 			// 
-			// label17
+			// textAllowedAddresses
 			// 
-			this.label17.Location = new System.Drawing.Point(631, 174);
-			this.label17.Name = "label17";
-			this.label17.Size = new System.Drawing.Size(253, 32);
-			this.label17.TabIndex = 0;
-			this.label17.Text = "--The computer name (not IP) where\r\n     the HL7 Service is running.";
-			this.label17.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.textAllowedAddresses.AutoSize = false;
+			this.textAllowedAddresses.Location = new System.Drawing.Point(178, 77);
+			this.textAllowedAddresses.Name = "textAllowedAddresses";
+			this.textAllowedAddresses.Size = new System.Drawing.Size(187, 23);
+			this.textAllowedAddresses.TabIndex = 53;
+			this.textAllowedAddresses.Visible = false;
 			// 
-			// textHL7ServiceName
+			// labelAllowedAddressesEx
 			// 
-			this.textHL7ServiceName.AutoSize = false;
-			this.textHL7ServiceName.Location = new System.Drawing.Point(501, 205);
-			this.textHL7ServiceName.Name = "textHL7ServiceName";
-			this.textHL7ServiceName.Size = new System.Drawing.Size(124, 23);
-			this.textHL7ServiceName.TabIndex = 61;
+			this.labelAllowedAddressesEx.Location = new System.Drawing.Point(371, 77);
+			this.labelAllowedAddressesEx.Name = "labelAllowedAddressesEx";
+			this.labelAllowedAddressesEx.Size = new System.Drawing.Size(182, 23);
+			this.labelAllowedAddressesEx.TabIndex = 0;
+			this.labelAllowedAddressesEx.Text = "Ex: 192.168.0.23, 10.0.0.5";
+			this.labelAllowedAddressesEx.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelAllowedAddressesEx.Visible = false;
 			// 
-			// label18
+			// labelExchange
 			// 
-			this.label18.Location = new System.Drawing.Point(387, 205);
-			this.label18.Name = "label18";
-			this.label18.Size = new System.Drawing.Size(108, 23);
-			this.label18.TabIndex = 0;
-			this.label18.Text = "HL7 Service Name";
-			this.label18.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.labelExchange.Location = new System.Drawing.Point(387, 178);
+			this.labelExchange.Name = "labelExchange";
+			this.labelExchange.Size = new System.Drawing.Size(108, 23);
+			this.labelExchange.TabIndex = 0;
+			this.labelExchange.Text = "Connection";
+			this.labelExchange.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
-			// textHL7Server
+			// textExchange
 			// 
-			this.textHL7Server.AutoSize = false;
-			this.textHL7Server.Location = new System.Drawing.Point(501, 178);
-			this.textHL7Server.Name = "textHL7Server";
-			this.textHL7Server.Size = new System.Drawing.Size(124, 23);
-			this.textHL7Server.TabIndex = 60;
-			// 
-			// label19
-			// 
-			this.label19.Location = new System.Drawing.Point(323, 178);
-			this.label19.Name = "label19";
-			this.label19.Size = new System.Drawing.Size(172, 23);
-			this.label19.TabIndex = 0;
-			this.label19.Text = "Open PMS - Dental HL7 Server";
-			this.label19.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+			this.textExchange.Location = new System.Drawing.Point(501, 178);
+			this.textExchange.Multiline = true;
+			this.textExchange.Name = "textExchange";
+			this.textExchange.ReadOnly = true;
+			this.textExchange.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
+			this.textExchange.Size = new System.Drawing.Size(383, 80);
+			this.textExchange.TabIndex = 61;
+			this.textExchange.TabStop = false;
 			// 
 			// groupShowDemographics
 			// 
@@ -512,9 +508,9 @@ namespace OpenPmsDental{
 			this.groupShowDemographics.Controls.Add(this.radioChange);
 			this.groupShowDemographics.Controls.Add(this.radioShow);
 			this.groupShowDemographics.Controls.Add(this.radioHide);
-			this.groupShowDemographics.Location = new System.Drawing.Point(323, 296);
+			this.groupShowDemographics.Location = new System.Drawing.Point(366, 326);
 			this.groupShowDemographics.Name = "groupShowDemographics";
-			this.groupShowDemographics.Size = new System.Drawing.Size(561, 123);
+			this.groupShowDemographics.Size = new System.Drawing.Size(518, 123);
 			this.groupShowDemographics.TabIndex = 0;
 			this.groupShowDemographics.TabStop = false;
 			this.groupShowDemographics.Text = "Show Demographics (Address, etc.)";
@@ -523,7 +519,7 @@ namespace OpenPmsDental{
 			// 
 			this.label20.Location = new System.Drawing.Point(172, 71);
 			this.label20.Name = "label20";
-			this.label20.Size = new System.Drawing.Size(381, 32);
+			this.label20.Size = new System.Drawing.Size(338, 32);
 			this.label20.TabIndex = 0;
 			this.label20.Text = "Changes to patient demographic information might get overwritten by incoming HL7 " +
     "messages.";
@@ -642,7 +638,7 @@ namespace OpenPmsDental{
 			this.groupDelimeters.Size = new System.Drawing.Size(271, 162);
 			this.groupDelimeters.TabIndex = 0;
 			this.groupDelimeters.TabStop = false;
-			this.groupDelimeters.Text = "Delimeters";
+			this.groupDelimeters.Text = "Delimiters";
 			// 
 			// groupHL7Comm
 			// 
@@ -660,6 +656,9 @@ namespace OpenPmsDental{
 			this.groupHL7Comm.Controls.Add(this.comboLabImageCat);
 			this.groupHL7Comm.Controls.Add(this.labelOutSocketOrDirEx);
 			this.groupHL7Comm.Controls.Add(this.labelInSocketEx);
+			this.groupHL7Comm.Controls.Add(this.labelAllowedAddresses);
+			this.groupHL7Comm.Controls.Add(this.textAllowedAddresses);
+			this.groupHL7Comm.Controls.Add(this.labelAllowedAddressesEx);
 			this.groupHL7Comm.Location = new System.Drawing.Point(323, 8);
 			this.groupHL7Comm.Name = "groupHL7Comm";
 			this.groupHL7Comm.Size = new System.Drawing.Size(561, 162);
@@ -759,15 +758,11 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.checkLongDCodes);
 			this.Controls.Add(this.groupHL7Comm);
 			this.Controls.Add(this.groupDelimeters);
-			this.Controls.Add(this.label17);
 			this.Controls.Add(this.checkShowAccount);
 			this.Controls.Add(this.checkShowAppts);
 			this.Controls.Add(this.groupShowDemographics);
-			this.Controls.Add(this.label16);
-			this.Controls.Add(this.textHL7ServiceName);
-			this.Controls.Add(this.label18);
-			this.Controls.Add(this.textHL7Server);
-			this.Controls.Add(this.label19);
+			this.Controls.Add(this.labelExchange);
+			this.Controls.Add(this.textExchange);
 			this.Controls.Add(this.butAdd);
 			this.Controls.Add(this.labelDelete);
 			this.Controls.Add(this.butSave);
@@ -846,12 +841,11 @@ namespace OpenPmsDental{
 		private UI.Button butDelete;
 		private System.Windows.Forms.Label labelDelete;
 		private UI.Button butAdd;
-		private System.Windows.Forms.Label label16;
-		private System.Windows.Forms.Label label17;
-		private System.Windows.Forms.TextBox textHL7ServiceName;
-		private System.Windows.Forms.Label label18;
-		private System.Windows.Forms.TextBox textHL7Server;
-		private System.Windows.Forms.Label label19;
+		private System.Windows.Forms.Label labelAllowedAddresses;
+		private System.Windows.Forms.TextBox textAllowedAddresses;
+		private System.Windows.Forms.Label labelAllowedAddressesEx;
+		private System.Windows.Forms.Label labelExchange;
+		private System.Windows.Forms.TextBox textExchange;
 		private OpenPmsDental.UI.GroupBox groupShowDemographics;
 		private System.Windows.Forms.RadioButton radioChangeAndAdd;
 		private System.Windows.Forms.RadioButton radioChange;

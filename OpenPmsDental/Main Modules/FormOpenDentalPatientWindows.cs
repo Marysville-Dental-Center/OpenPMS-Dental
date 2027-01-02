@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 		///<summary>SPEED step 2: whether the timer applies the changes of other computers as they happen. Not when the practice set no interval, nor while they are held back
 		///(the computer was idle, nobody is logged on) or the timer was stopped for good (a shutdown, a failed log-on through the Middle Tier).</summary>
 		private bool AreSignalsFollowed() {
-			return PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)>0 && !_onlyProcessHighPrioritySignals && timerSignals.Tag?.ToString()!="shutdown" && !RemotingClient.HasLoginFailed;
+			return PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)>0 && !_isSignalProcessingPaused && timerSignals.Tag?.ToString()!="shutdown" && !RemotingClient.HasLoginFailed;
 		}
 
 		///<summary>Rule 5 before a patient change the main window makes itself (Select Patient, the family menu): Yes, No or Cancel. False when

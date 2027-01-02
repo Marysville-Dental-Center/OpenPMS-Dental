@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness.Api.Hl7;
 using OpenPmsDentalBusiness.HL7;
 using SparksToothChart;
 using OpenPmsDentalBusiness;
@@ -1546,6 +1547,9 @@ namespace OpenPmsDental{
 					treatPlan.ListProcTPs=LoadTP(treatPlan);
 				}
 				Sheet sheetTP=TreatPlanToSheet(treatPlan);
+				if(!SheetTextCutL.MayGoOn(sheetTP,isPaper:false,isPdf:true)) {
+					return;
+				}
 				SheetPrinting.CreatePdf(sheetTP,filePathAndName,null);
 				SaveTPAsDocument(isSigSave:false,sheetTP);
 			}
@@ -2303,6 +2307,13 @@ namespace OpenPmsDental{
 			if(IsHoldingCommands) {
 				return;//no patient or no new rows yet
 			}
+			//A saved plan that did not go to the other program goes from here: saving one more would make two.
+			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved && Programs.UsingEcwTightOrFullMode() && Bridges.ECW.AptNum!=0) {
+				if(MsgBox.ShowDefaultNo(this,MsgBoxButtons.OKCancel,"This treatment plan is saved already. Send it to the other program? If it was sent before, the other program then has it twice.")) {
+					SendSavedTP(_listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum);
+				}
+				return;
+			}
 			//Cannot even click this button if user has not selected one of the treatment plans; Otherwise button is disabled.
 			if(!_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus.In(TreatPlanStatus.Active,TreatPlanStatus.Inactive)) {
 				MsgBox.Show(this,"An Active or Inactive TP must be selected before saving a TP.  You can highlight some procedures in the TP to save a TP with only those procedures in it.");
@@ -2381,9 +2392,23 @@ namespace OpenPmsDental{
 					FillMain();
 				}
 			}
+			SendSavedTP(treatPlanNum);
+		}
+
+		///<summary>What can be another in the selected plan's PDF than at an earlier try: its words, its signatures and its rows. Made once more, the same PDF has other bytes.</summary>
+		private string GetContentOfPlan() {
+			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
+			return string.Join("\n",new[] { treatPlan.Heading,treatPlan.Note,treatPlan.DateTP.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),treatPlan.Signature,treatPlan.SignatureText,
+				treatPlan.DateTSigned.ToString("s",CultureInfo.InvariantCulture),treatPlan.SignaturePractice,treatPlan.SignaturePracticeText,treatPlan.DateTPracticeSigned.ToString("s",CultureInfo.InvariantCulture) }
+				.Concat(gridMain.ListGridRows.Select(x => string.Join("\t",x.Cells.Select(y => y.Text))+"\t"+x.Note)));
+		}
+
+		///<summary>Sends the selected saved plan to eCW.</summary>
+		private void SendSavedTP(long treatPlanNum) {
 			//Send TP DFT HL7 message to ECW with embedded PDF when using tight or full integration only.
 			if(Programs.UsingEcwTightOrFullMode() && Bridges.ECW.AptNum!=0){
-				if(!HL7Msgs.CanBeWritten(PatientCur.PatNum,Bridges.ECW.AptNum)) {
+				bool isSentByApi=Hl7Calls.IsChargeByApi();
+				if(!isSentByApi && !HL7Msgs.CanBeWritten(PatientCur.PatNum,Bridges.ECW.AptNum)) {
 					MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
 					return;
 				}
@@ -2391,15 +2416,23 @@ namespace OpenPmsDental{
 				MigraDoc.Rendering.PdfDocumentRenderer pdfDocumentRenderer=new MigraDoc.Rendering.PdfDocumentRenderer();
 				pdfDocumentRenderer.Document=CreateDocument();
 				pdfDocumentRenderer.RenderDocument();
-				MemoryStream memoryStream=new MemoryStream();
-				pdfDocumentRenderer.PdfDocument.Save(memoryStream);
-				byte[] byteArrayPdf=memoryStream.GetBuffer();
+				using MemoryStream memoryStream=new MemoryStream();
+				pdfDocumentRenderer.PdfDocument.Save(memoryStream,false);
+				byte[] byteArrayPdf=memoryStream.ToArray();//GetBuffer had zeros behind the PDF
 				//#region Remove when testing is complete.
 				//string tempFilePath=Path.GetTempFileName();
 				//File.WriteAllBytes(tempFilePath,pdfBytes);
 				//#endregion
 				string pdfDataStr=Convert.ToBase64String(byteArrayPdf);
-				if(HL7Defs.IsExistingHL7Enabled()) {
+				if(isSentByApi) {
+					Hl7ChargeSent hl7ChargeSent=Hl7InterfaceL.TrySendCharges(this,"The treatment plan is saved, but it was not sent to the other program. To send it, select the saved plan and click Save TP.",
+						"The treatment plan is saved. It may have been sent to the other program. Select the saved plan and click Save TP: it is not sent twice.",
+						() => Hl7Calls.SendCharges(Hl7ChargeSource.TreatmentPlan,PatientCur.PatNum,Bridges.ECW.AptNum,pdfBase64:pdfDataStr,contentOfPdf:GetContentOfPlan(),treatPlanNum:treatPlanNum,funcAskTooOld:x => Hl7InterfaceL.AskTooOld(this,x)));
+					if(hl7ChargeSent?.IsSent==true && hl7ChargeSent.IsEarlierSent) {
+						MsgBox.Show(this,"The treatment plan was sent as it is now. The one of your earlier try, which got no answer, was sent too. The one sent now is the newer.");
+					}
+				}
+				else if(HL7Defs.IsExistingHL7Enabled()) {
 					//DFT messages that are PDF's only and do not include FT1 segments, so proc list can be empty
 					//MessageConstructor.GenerateDFT(procList,EventTypeHL7.P03,PatCur,Patients.GetPat(PatCur.Guarantor),Bridges.ECW.AptNum,"treatment",pdfDataStr);
 					MessageHL7 messageHL7=MessageConstructor.GenerateDFT(new List<Procedure>(),EventTypeHL7.P03,PatientCur,Patients.GetPat(PatientCur.Guarantor),Bridges.ECW.AptNum,"treatment",pdfDataStr);

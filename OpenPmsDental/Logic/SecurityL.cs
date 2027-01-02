@@ -63,10 +63,6 @@ namespace OpenPmsDental {
 		///OpenPMS API could not store the new one, since signing in never depends on it (MA-ROUTE-SECURITY); the old one stays, and they are asked again at the next log on.</summary>
 		public static bool ChangePassword(bool isForcedLogOff,bool willRefreshSecurityCache=true) {
 			//no security blocking because everyone is allowed to change their own password.
-			if(Security.CurUser.IsFromCentralManager) {
-				MsgBox.Show("FormOpenDental","Use the CEMT tool to change your password.");
-				return false;
-			}
 			using FormUserPassword formUserPassword=new FormUserPassword(isCreate:false,Security.CurUser.UserName);
 			formUserPassword.ShowDialog();
 			if(formUserPassword.DialogResult==DialogResult.Cancel) {

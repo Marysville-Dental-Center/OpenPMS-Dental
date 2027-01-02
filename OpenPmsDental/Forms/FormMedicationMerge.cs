@@ -93,6 +93,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			long rowsChanged=0;
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Medication>(_medicationFrom,_medicationInto).Begin();
 			if(!ClinicalL.TrySave(() => rowsChanged=Medications.Merge(_medicationFrom.MedicationNum,_medicationInto.MedicationNum))) {
 				return;
 			}

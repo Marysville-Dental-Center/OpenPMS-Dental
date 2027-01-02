@@ -16,8 +16,13 @@ namespace OpenPmsDental {
 		private DiscountPlan _discountPlanOld;
 		///<summary>FeeSched for the current DiscountPlan.  May be null if the DiscountPlan is new.</summary>
 		private FeeSched _feeSchedCur;
-		private List<string> _listPatNames;
+		///<summary>Null for more than 10,000.</summary>
+		private List<Patient> _listPatients;
 		private int _countPats;
+		///<summary>What the window had when it opened (GetEntered).</summary>
+		private string _enteredOld;
+		///<summary>The patient whom the user chose in the list, to go to once this window is closed; 0 for none.</summary>
+		public long PatNumGoTo;
 
 		public FormDiscountPlanEdit() {
 			InitializeComponent();
@@ -54,22 +59,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			textNumPatients.Text=_countPats.ToString();
+			butListPatients.Enabled=_countPats>0;//PARITY-WEB: the way to each patient
 			if(_countPats>10000) {//10,000 per Nathan. copied from FormInsPlan.cs
 				comboPatient.Visible=false;
-				butListPatients.Visible=true;
 				butListPatients.Location=comboPatient.Location;
 			}
 			else {
+				string[] arrayPatNames=_listPatients.Select(x => x.GetNameLFnoPref()).Distinct().ToArray();
 				comboPatient.Visible=true;
-				if(ODBuild.IsDebug() && Environment.MachineName.ToLower()=="danh=eng"){
-					butListPatients.Visible=true;
-				}
-				else{
-					butListPatients.Visible=false;
-				}
 				comboPatient.Items.Clear();
-				comboPatient.Items.AddList<string>(_listPatNames.ToArray());
-				if(_listPatNames.Count>0) {
+				comboPatient.Items.AddList<string>(arrayPatNames);
+				if(arrayPatNames.Length>0) {
 					comboPatient.SelectedIndex=0;
 				}
 			}
@@ -82,6 +82,13 @@ namespace OpenPmsDental {
 				checkHidden.Enabled=false;
 			}
 			textPlanNote.Text=DiscountPlanCur.PlanNote;
+			_enteredOld=GetEntered();
+		}
+
+		///<summary>What can be changed in this window, to compare.</summary>
+		private string GetEntered() {
+			return string.Join("\n",new Control[] { textDescript,textFeeSched,textAnnualMax,textDiscountExamFreq,textDiscountXrayFreq,textDiscountProphyFreq,textDiscountFluorideFreq,textDiscountPerioFreq,
+				textDiscountLimitedFreq,textDiscountPAFreq,textPlanNote }.Select(x => x.Text).Append(comboBoxAdjType.GetSelectedDefNum().ToString()).Append(checkHidden.Checked.ToString()));
 		}
 
 		///<summary>More than 10,000 are listed only in a window of their own.</summary>
@@ -90,10 +97,7 @@ namespace OpenPmsDental {
 			if(_countPats>10000) {
 				return;
 			}
-			_listPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
-				.Distinct()
-				.OrderBy(x => x)
-				.ToList();
+			_listPatients=DiscountPlans.GetPatsForPlan(DiscountPlanCur.DiscountPlanNum).OrderBy(x => x.GetNameLFnoPref()).ToList();
 		}
 
 		private void butFeeSched_Click(object sender,EventArgs e) {
@@ -120,8 +124,16 @@ namespace OpenPmsDental {
 		private void butListPatients_Click(object sender,EventArgs e) {
 			using FormPatientListDiscount formPatientListDiscount=new FormPatientListDiscount();
 			formPatientListDiscount.DiscountPlanCur=DiscountPlanCur;
-			formPatientListDiscount.ListPatNames=_listPatNames;
+			formPatientListDiscount.ListPatients=_listPatients;
 			formPatientListDiscount.ShowDialog();
+			if(formPatientListDiscount.PatNumGoTo==0) {
+				return;
+			}
+			if(GetEntered()!=_enteredOld && !MsgBox.Show(this,MsgBoxButtons.YesNo,"The changes to this plan are not saved. Close it without saving them?")) {
+				return;
+			}
+			PatNumGoTo=formPatientListDiscount.PatNumGoTo;
+			DialogResult=DialogResult.Cancel;
 		}
 
 		private int FormatUnlimitedValueToInt(string textBoxValue) {

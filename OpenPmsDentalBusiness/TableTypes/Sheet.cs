@@ -91,6 +91,16 @@ namespace OpenPmsDentalBusiness{
 		[JsonIgnore]
 		public SheetInternalType? InternalType { get; set; }
 
+		///<summary>SHEET-FIT: who can be named on it, read when a name has no room. Null: nobody has asked, or there was no answer, and no name is shortened.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public SheetPeople People { get; set; }
+
+		///<summary>A letter that was laid out so that its end stands above the bottom margin (SheetLetterEnd): then that margin counts on the first page too, where a sheet else ends at the paper's edge.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public bool IsBottomMarginKept { get; set; }
+
 		///<summary>READS-FORMS: the rows of its grids of procedures as the OpenPMS API gave them with the sheet, by the grid's name. Null: they are read from the database when they are drawn.</summary>
 		[XmlIgnore]
 		[JsonIgnore]
@@ -136,10 +146,10 @@ namespace OpenPmsDentalBusiness{
 			return SheetFields?.FirstOrDefault(x => x.FieldName==fieldName);
 		}
 
-		///<summary>Returns true if the sheet is a CEMT Transfer.</summary>
+		///<summary>Returns true if the sheet is a patient's transfer that another office's Central Manager put into this database: its dates are written as that
+		///computer wrote them.</summary>
 		public bool IsCemtTransfer {
 			get {
-				//The rules applied here should coincide with Sheets.GetTransferSheets()
 				return (SheetType==SheetTypeEnum.PatientForm 
 					&& SheetFields!=null 
 					&& SheetFields.Any(x => x.FieldName.ToLower()=="istransfer"));

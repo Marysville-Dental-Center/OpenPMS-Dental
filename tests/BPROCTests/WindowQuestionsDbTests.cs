@@ -65,7 +65,19 @@ namespace BPROCTests {
 					return true;
 				});
 				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],OpenPmsDentalBusiness.Api.AskedRights.FuncIsClosedOverride==null ? "Delete them?" : "the group and its screenings stay");
 			}
+			//A later server asks for a permission to delete a group with screenings: "Delete them?" would be refused after a Yes, and the group stay without a word of it.
+			OpenPmsDentalBusiness.Api.AskedRights.FuncIsClosedOverride=x => x.OperationId=="deleteScreenGroup";
+			try {
+				Close(isYes:false,isClosed:false);
+				Close(isYes:true,isClosed:true);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.AskedRights.FuncIsClosedOverride=null;
+			}
+			Assert.AreEqual(1,Screens.GetScreensForGroup(screenGroup.ScreenGroupNum).Count,"Nothing was tried that the server refuses.");
+			Assert.IsNotNull(ScreenGroups.GetScreenGroup(screenGroup.ScreenGroupNum));
 			Close(isYes:false,isClosed:false);
 			Assert.AreEqual(1,Screens.GetScreensForGroup(screenGroup.ScreenGroupNum).Count);
 			PatientNoteL.IsLogOffForced=true;

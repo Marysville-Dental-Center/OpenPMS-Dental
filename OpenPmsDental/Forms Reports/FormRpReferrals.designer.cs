@@ -35,6 +35,7 @@ namespace OpenPmsDental {
 			this.tabFilters = new OpenPmsDental.UI.TabPage();
 			this.label2 = new System.Windows.Forms.Label();
 			this.butDeleteFilter = new OpenPmsDental.UI.Button();
+			this.butChangeFilter = new OpenPmsDental.UI.Button();
 			this.listOptions = new OpenPmsDental.UI.ListBox();
 			this.listPrerequisites = new OpenPmsDental.UI.ListBox();
 			this.butAddFilter = new OpenPmsDental.UI.Button();
@@ -100,6 +101,7 @@ namespace OpenPmsDental {
 			// 
 			this.tabFilters.Controls.Add(this.label2);
 			this.tabFilters.Controls.Add(this.butDeleteFilter);
+			this.tabFilters.Controls.Add(this.butChangeFilter);
 			this.tabFilters.Controls.Add(this.listOptions);
 			this.tabFilters.Controls.Add(this.listPrerequisites);
 			this.tabFilters.Controls.Add(this.butAddFilter);
@@ -124,7 +126,6 @@ namespace OpenPmsDental {
 			// 
 			// butDeleteFilter
 			// 
-			this.butDeleteFilter.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
 			this.butDeleteFilter.Icon = OpenPmsDental.UI.EnumIcons.DeleteX;
 			this.butDeleteFilter.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.butDeleteFilter.Location = new System.Drawing.Point(8, 395);
@@ -133,6 +134,16 @@ namespace OpenPmsDental {
 			this.butDeleteFilter.TabIndex = 34;
 			this.butDeleteFilter.Text = "&Delete Row";
 			this.butDeleteFilter.Click += new System.EventHandler(this.butDeleteFilter_Click);
+			// 
+			// butChangeFilter
+			// 
+			this.butChangeFilter.Enabled = false;
+			this.butChangeFilter.Location = new System.Drawing.Point(126, 395);
+			this.butChangeFilter.Name = "butChangeFilter";
+			this.butChangeFilter.Size = new System.Drawing.Size(110, 26);
+			this.butChangeFilter.TabIndex = 35;
+			this.butChangeFilter.Text = "Change Row";
+			this.butChangeFilter.Click += new System.EventHandler(this.butChangeFilter_Click);
 			// 
 			// listOptions
 			// 
@@ -255,6 +266,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.TabControl tabReferrals;
 		private OpenPmsDental.UI.ListBox listSelect;
 		private OpenPmsDental.UI.Button butDeleteFilter;
+		private OpenPmsDental.UI.Button butChangeFilter;
 		private Label label2;
 	}
 }

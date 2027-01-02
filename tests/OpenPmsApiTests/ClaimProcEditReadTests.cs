@@ -184,7 +184,7 @@ namespace OpenPmsApi.Tests {
 				List<InsSub> listInsSubs=listInsSubsOpener??listPatPlans.Select(x => InsSubs.GetOne(x.InsSubNum)).ToList();
 				List<ClaimProcHist> listLoop=new List<ClaimProcHist>();
 				Window=new FormClaimProc(Row,null,Patients.GetFamily(anna.PatNum),anna,listInsSubs.Select(x => Crud.InsPlanCrud.SelectOne(x.PlanNum)).ToList(),null,ref listLoop,listPatPlans,doSaveToDb,listInsSubs) {
-					IsInClaim=Row.ClaimNum>0,IsLogTheApis=IsApi,IsOpenedFromProcEdit=Row.ClaimNum==0,AreInsPlansOfClaim=areInsPlansOfClaim };
+					IsInClaim=Row.ClaimNum>0,IsLogTheApis=true,IsOpenedFromProcEdit=Row.ClaimNum==0,AreInsPlansOfClaim=areInsPlansOfClaim };
 				ShowAway(Window);
 			}
 

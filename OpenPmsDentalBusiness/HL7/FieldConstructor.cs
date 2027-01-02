@@ -39,12 +39,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 			SegmentNameHL7 segName)
 		{
 			string retval="";
-			if(def.InternalType==HL7InternalType.eCWFull
+			_isEcwDef=def.InternalType==HL7InternalType.eCWFull
 				|| def.InternalType==HL7InternalType.eCWTight
-				|| def.InternalType==HL7InternalType.eCWStandalone)
-			{
-				_isEcwDef=true;
-			}
+				|| def.InternalType==HL7InternalType.eCWStandalone;
 			//big long list of fieldnames that we support
 			switch(fieldName) {
 				#region Appointment

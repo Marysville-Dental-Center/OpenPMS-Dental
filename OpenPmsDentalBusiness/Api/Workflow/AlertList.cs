@@ -124,6 +124,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		TreatPlan,
 		///<summary>PAYER-FREQ (section 1.2): SetupWindow PreferencesTreatPlan, Preferences on the Treatment Plan page where Freq Limit is.</summary>
 		SetupPreferencesTreatPlan,
+		///<summary>MOVE-PRACTICE (docs/specs/move-an-existing-practice.md, section 5.2): SetupWindow WindowsAccounts, Windows Accounts.</summary>
+		SetupWindowsAccounts,
 		///<summary>MA-ROUTE-LEDGER (docs/specs/card-transactions-window.md): a card transaction (/cardtransactions/{n}): Card Transactions on its row.</summary>
 		CardTransaction,
 		///<summary>MA-ROUTE-LEDGER: a recurring charge that nobody knows (/recurringcharges/{n}): Card Transactions on its row.</summary>
@@ -141,6 +143,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		PdmpCertificate,
 		///<summary>OpenMedLab (ActionKeys.MedLabNum), or the resource /medlabs/{n}: Medical Lab Edit on that lab, with its patient selected.</summary>
 		MedLab,
+		///<summary>OpenHl7Message (ActionKeys.HL7MsgNum), or the resource /hl7msgs/{n}: HL7 Messages on that message, where it is read or sent again.</summary>
+		Hl7Message,
 	}
 
 	///<summary>ALERT-OPEN (docs/specs/alert-open-targets.md, "Tabs by what to do"; owner, 2026-12-19, "By what to do"): the Alerts window's tabs,
@@ -255,6 +259,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "HIE";
 					case AlertOpenKind.SetupFrontDeskDevices:
 						return "Front Desk Devices, PINs";
+					case AlertOpenKind.SetupWindowsAccounts:
+						return "Windows Accounts";
 					case AlertOpenKind.SetupEmailAddress:
 						return "Edit Email Address";
 					case AlertOpenKind.SetupTimeSynchronization:
@@ -269,6 +275,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return "Preferences, Treat Plan - General";
 					case AlertOpenKind.MedLab:
 						return "Medical Lab Edit";
+					case AlertOpenKind.Hl7Message:
+						return "HL7 Messages";
 				}
 				return "";
 			}
@@ -419,6 +427,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string ActionOpenTreatPlan="OpenTreatPlan";
 		///<summary>alert-open-targets.md, "OpenMedLab": a medical lab whose message has another name or birth date than its chart.</summary>
 		public const string ActionOpenMedLab="OpenMedLab";
+		///<summary>An HL7 message that could not be taken or sent (docs/specs/api-hl7.md, section 4.4).</summary>
+		public const string ActionOpenHl7Message="OpenHl7Message";
 		///<summary>ALERT-OPEN: ActionKeys.SetupWindow's values (the specification's enum) and the kind each opens; compared exactly.</summary>
 		public static readonly IReadOnlyDictionary<string,AlertOpenKind> DictSetupWindows=new Dictionary<string,AlertOpenKind>(StringComparer.Ordinal) {
 			{ "Clearinghouses",AlertOpenKind.SetupClearinghouses },
@@ -439,13 +449,14 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			{ "EmailAddress",AlertOpenKind.SetupEmailAddress },
 			{ "TimeSynchronization",AlertOpenKind.SetupTimeSynchronization },
 			{ "PreferencesTreatPlan",AlertOpenKind.SetupPreferencesTreatPlan },//PAYER-FREQ (c292bee)
+			{ "WindowsAccounts",AlertOpenKind.SetupWindowsAccounts },//MOVE-PRACTICE
 		};
 		///<summary>ALERT-OPEN: the tabs' names, in AlertListTab's order.</summary>
 		public static readonly IReadOnlyList<string> ListTabNames=new[] { "All","Claims","Patients and appointments","Setup","Jobs and system" };
 		///<summary>CH-AUTO-2: Mine's line when the provider's own read failed (the list read for everyone is filtered instead).</summary>
 		public const string LineMineCouldNotRead="Your provider's workflow alerts could not be read on their own; Mine shows those read with the others: ";
 		private static readonly Regex _regexResource=new Regex(@"^(?:/api/v1)?/(clearinghouse/deliveries|clearinghouse/batches|clearinghouse/payers|workflow/runs"
-			+@"|workflow/jobs|maintitems|supplies|providers|medlabs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
+			+@"|workflow/jobs|maintitems|supplies|providers|medlabs|hl7msgs)/([1-9][0-9]{0,18})$",RegexOptions.CultureInvariant);
 		///<summary>OS-VENDOR: the program links' resources (a payment, a program link, CareCredit's rows with or without a row's number).</summary>
 		///<summary>NAMES: a Resource naming one record of the practice (/claims/{n}, /patients/{n}, ...).</summary>
 		private static readonly Regex _regexResourceRecord=new Regex(@"^(?:/api/v1)?/(claims|patients|appointments|procedures|tasks|payments|clearinghouse/deliveries|clearinghouse/mailings|supplies)/([1-9][0-9]{0,18})$",
@@ -905,6 +916,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 						return new AlertOpenTarget(AlertOpenKind.Provider,num,0);
 					case "medlabs":
 						return new AlertOpenTarget(AlertOpenKind.MedLab,num,0);
+					case "hl7msgs":
+						return new AlertOpenTarget(AlertOpenKind.Hl7Message,num,0);
 				}
 			}
 			AlertOpenTarget? alertOpenTargetVendor=GetOpenTargetVendor(resource);
@@ -970,6 +983,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					return GetTarget(AlertOpenKind.TreatPlan,workflowAlertActionKeys.PatNum,patNum);
 				case ActionOpenMedLab:
 					return GetTarget(AlertOpenKind.MedLab,workflowAlertActionKeys.MedLabNum,patNum);
+				case ActionOpenHl7Message:
+					return GetTarget(AlertOpenKind.Hl7Message,workflowAlertActionKeys.HL7MsgNum,patNum);
 			}
 			return null;
 		}
@@ -1021,6 +1036,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.Deposit://as a payment
 				case AlertOpenKind.Provider://the radiology order list
 				case AlertOpenKind.MedLab:
+				case AlertOpenKind.Hl7Message:
 					return AlertListTab.PatientsAppointments;
 				case AlertOpenKind.ProgramLink:
 				case AlertOpenKind.PdmpCertificate:
@@ -1042,6 +1058,7 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				case AlertOpenKind.SetupEmailAddress:
 				case AlertOpenKind.SetupTimeSynchronization:
 				case AlertOpenKind.SetupPreferencesTreatPlan:
+				case AlertOpenKind.SetupWindowsAccounts:
 					return AlertListTab.Setup;
 			}
 			return AlertListTab.JobsSystem;//a run or a job, maintenance, supplies, a task, nothing

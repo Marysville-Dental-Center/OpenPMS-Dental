@@ -8,12 +8,13 @@
 # Added on purpose since: procedurelog, one SQL read (READS-ORTHO, OB1): the first completed banding in the list of automatic ortho claims, by its own number. It goes with the window.
 # Added on purpose since: etrans, one SQL read (Database Maintenance, Etrans): a text whose transaction is still to come is kept. It is the API's maintenance operation when the area is routed.
 # Added on purpose since: benefit and benefityearlymax, six SQL reads (YEARLY-MAX): what staff decided about a limit and the yearly maximum, read with the benefits as long as they are read directly, and Database Maintenance's two checks of it. They go with insurance setup.
-# Not to be moved: child, childparent, childparentlink, childroom and childroomlog. Only Open Dental's own in-house database has them (SchemaVerifier.ArrayHqOnlyTables), so no practice's program asks for them (docs/specs/api-reads.md, 10).
 # Added on purpose since: schedule, one call (READS-APPT): the holidays of a range of days are read once, in place of a count for each day (Schedules.GetHolidays); it is the database's own way and goes with it.
+# Added on purpose since (the Family Balancer's Delete All Transfers): beside the OpenPMS API's way, Payments asks whether a transfer stands in the accounting module before it counts as one to delete.
+# Added on purpose since (ERA-TYPED-BEFORE): claim, one SQL read (Claims.GetTableOfIdentifiers: whether an ERA names another claim than the one that fits by name, day and total), and etrans835attach, one (Etrans835Attaches.GetByAttachNums: the match that a row's link names). Both only where the program matches and reads ERAs itself; they go with that way.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
-activeinstance	5	4
+activeinstance	1	1
 address	1	0
 adjustment	15	72
 alertcategory	2	1
@@ -46,16 +47,10 @@ carecreditwebresponse	10	14
 carrier	7	83
 cdcrec	4	11
 cdspermission	4	4
-centralconnection	4	3
 cert	3	2
 certemployee	4	4
 chartview	3	2
-child	4	0
-childparent	4	0
-childparentlink	5	0
-childroom	4	0
-childroomlog	10	0
-claim	14	89
+claim	14	90
 claimattach	2	2
 claimattachkind	0	1
 claimcondcodelog	1	1
@@ -67,19 +62,16 @@ claimsnapshot	2	27
 claimtracking	8	13
 claimvalcodelog	1	2
 clearinghouse	3	7
-clinic	4	48
+clinic	4	47
 clinicerx	3	3
 clinicpref	3	3
 clockevent	10	14
 codegroup	3	3
 codesystem	2	2
 commlog	6	21
-commloghist	2	0
 commoptout	2	2
 computer	3	8
 computerpref	0	2
-connectiongroup	1	1
-conngroupattach	2	4
 contact	1	2
 county	2	9
 covcat	1	2
@@ -94,7 +86,7 @@ dashboardcell	2	1
 dashboardlayout	3	2
 databasemaintenance	1	1
 dbmlog	2	1
-definition	3	50
+definition	3	49
 deflink	7	8
 deposit	4	12
 dictcustom	3	2
@@ -103,9 +95,9 @@ discountplansub	3	14
 disease	9	21
 diseasedef	4	18
 displayfield	1	1
-displayreport	2	2
+displayreport	1	1
 dispsupply	2	2
-document	8	35
+document	7	34
 documentadjust	2	2
 documentmisc	7	8
 documentpair	0	2
@@ -150,7 +142,7 @@ emailmessage	7	22
 emailmessageuid	1	2
 emailtemplate	1	1
 employee	2	11
-employer	5	12
+employer	4	12
 encounter	2	4
 entrylog	1	0
 eobattach	4	8
@@ -159,7 +151,7 @@ erxlog	3	2
 eservicelog	0	2
 etrans	12	44
 etrans835	3	6
-etrans835attach	2	12
+etrans835attach	2	13
 etransmessagetext	1	6
 evaluation	2	6
 evaluationcriterion	2	3
@@ -182,7 +174,7 @@ glidewellacct	2	1
 glidewellmsg	2	3
 gradingscale	3	5
 gradingscaleitem	4	2
-grouppermission	2	9
+grouppermission	2	8
 guardian	2	4
 hcpcs	5	7
 hieclinic	3	3
@@ -278,12 +270,12 @@ payconnectresponseweb	4	6
 payment	15	65
 payortype	3	2
 payperiod	1	1
-payplan	12	61
-payplancharge	14	54
+payplan	12	59
+payplancharge	14	52
 payplanlink	7	19
 payplanperiodskipped	0	1
 payplantemplate	2	2
-paysplit	16	112
+paysplit	16	110
 paysuitepayment	0	3
 payterminal	4	4
 pearlrequest	4	3
@@ -294,7 +286,7 @@ pharmclinic	4	4
 phonenumber	3	11
 plannedappt	3	0
 popup	7	8
-preference	1	27
+preference	1	26
 printer	2	3
 procapptcolor	2	1
 procbutton	1	1
@@ -354,9 +346,9 @@ screengroup	2	3
 screenpat	3	3
 securitylog	6	15
 securityloghash	3	1
-sheet	14	27
+sheet	13	26
 sheetdef	2	8
-sheetfield	4	14
+sheetfield	4	13
 sheetfielddef	3	5
 sigbutdef	1	3
 sigelementdef	1	2
@@ -401,7 +393,7 @@ toothgridcell	2	1
 toothgridcol	2	1
 toothgriddef	4	2
 toothinitial	3	6
-transaction	4	12
+transaction	4	13
 transactioninvoice	2	2
 treatplan	10	20
 treatplanattach	4	5
@@ -411,9 +403,9 @@ tsitranslog	2	6
 ucum	4	7
 updatehistory	6	6
 userclinic	1	3
-usergroup	2	5
-usergroupattach	3	12
-userod	9	44
+usergroup	1	1
+usergroupattach	2	9
+userod	9	38
 userodapptview	4	2
 userodpref	1	1
 userquery	1	1

@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Procs;
@@ -34,6 +35,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public bool IsFromCollections { get; set; }
 		///<summary>What becomes of a plan's overpayment: true for principal, false for a prepayment, null when nothing is overpaid.</summary>
 		public bool? IsOverpaymentOnPrincipal { get; set; }
+		///<summary>PLAN-RECKON: the same for each plan that the payment puts too much on: true for principal. Only with PayPlanReckoning.</summary>
+		public Dictionary<long,bool> DictPlanOverpayments { get; set; }=new Dictionary<long,bool>();
 		///<summary>Mark as Processed, for a payment from online that the office has not dealt with; null for any other.</summary>
 		public bool? IsProcessed { get; set; }
 		///<summary>The card transaction the payment follows, 0 for none.</summary>
@@ -127,6 +130,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(paymentToSave.IsOverpaymentOnPrincipal!=null) {
 				body["PlanOverpayment"]=paymentToSave.IsOverpaymentOnPrincipal.Value ? "Principal" : "Prepayment";
 			}
+			AddPlanOverpayments(body,paymentToSave);
 			if(paymentToSave.IsProcessed!=null) {
 				body["IsProcessed"]=paymentToSave.IsProcessed.Value;
 			}
@@ -137,6 +141,27 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				LedgerCalls.SetAnswer(body,code,LedgerCalls.Yes);
 			}
 			return body;
+		}
+
+		private static void AddPlanOverpayments(JsonObject jsonObject,PaymentToSave paymentToSave) {
+			if(paymentToSave.DictPlanOverpayments.Count>0) {
+				jsonObject["PlanOverpayments"]=new JsonArray(paymentToSave.DictPlanOverpayments.OrderBy(x => x.Key)
+					.Select(x => (JsonNode?)new JsonObject { ["PayPlanNum"]=x.Key,["Becomes"]=x.Value ? "Principal" : "Prepayment" }).ToArray());
+			}
+		}
+
+		///<summary>PLAN-RECKON: how each plan that a split is on would stand with the payment as it is on the screen (PayPlanReckoning). Nothing is written, and nothing is asked. Throws ApiException.</summary>
+		public static List<PayPlanStandingShown> PreviewPlans(PaymentToSave paymentToSave) {
+			ApiOperation apiOperation=ApiOperations.SavePayment;
+			JsonObject body=ToBody(paymentToSave);
+			body["PreviewOnly"]=true;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(new object(),apiOperation,body,isCreating:true,what:What).Value!;//without an ETag, also of a stored payment: nothing is written
+			try {
+				return (jsonObject["PayPlans"].Deserialize<List<PayPlanStanding>>(ApiJson.Options)??new List<PayPlanStanding>()).ConvertAll(PayPlanStandingShown.Of);
+			}
+			catch(JsonException) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"PayPlans");//the reason could quote a value
+			}
 		}
 
 		///<summary>"Apply to Recurring Charge": the mark, its date and the card, when they are not stored so already.</summary>
@@ -182,6 +207,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(paymentToSave.IsFromCollections) {
 				jsonObject["IsFromCollections"]=true;
 			}
+			AddPlanOverpayments(jsonObject,paymentToSave);
 			return jsonObject;
 		}
 
@@ -258,8 +284,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			jsonObject["ProcNum"]=ToKey(paySplit.ProcNum);
 			jsonObject["AdjNum"]=ToKey(paySplit.AdjNum);
 			jsonObject["PayPlanNum"]=ToKey(paySplit.PayPlanNum);
-			jsonObject["PayPlanChargeNum"]=ToKey(paySplit.PayPlanChargeNum);
-			jsonObject["PayPlanDebitType"]=paySplit.PayPlanDebitType.ToString();
+			if(paySplit.SplitNum!=0 || !PayPlanReckoning.IsServed()) {//the charge: else the server enters one, for programs that read it; a stored split keeps what it has
+				jsonObject["PayPlanChargeNum"]=ToKey(paySplit.PayPlanChargeNum);
+			}
+			jsonObject["PayPlanDebitType"]=paySplit.PayPlanDebitType.ToString();//the kind is always the program's: staff read "Payment (Principal)" by it
 			jsonObject["UnearnedType"]=ToKey(paySplit.UnearnedType);
 			if(isEditAnyway) {
 				jsonObject["IsEditAnyway"]=true;
@@ -316,6 +344,24 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public static List<string> Transfer(object saved,long patNum,DateTime dateAsOf,bool isRigorous,long clinicNum) {
 			JsonObject body=new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(dateAsOf),["ClinicNum"]=LedgerCalls.ToClinic(clinicNum),["Logic"]=isRigorous ? "Rigorous" : "Fifo" };
 			return LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,body,isCreating:true,what:"account").Value!.Warnings;
+		}
+
+		///<summary>PLAN-RECKON: what moving a plan's money to whose it is would write today (PayPlanReckoning). Nothing is written.</summary>
+		public static IncomeTransferMade PreviewPlanMove(long patNum,long payPlanNum,long clinicNum) {
+			JsonObject body=ToPlanMove(patNum,payPlanNum,clinicNum);
+			body["PreviewOnly"]=true;
+			return LedgerCalls.Save<IncomeTransferMade>(new object(),ApiOperations.CreateIncomeTransfer,body,what:"account").Value!;
+		}
+
+		///<summary>Makes it as it was previewed. 409 account_changed when the account has changed since. saved: the window.</summary>
+		public static void MakePlanMove(object saved,long patNum,long payPlanNum,long clinicNum,string basis) {
+			JsonObject body=ToPlanMove(patNum,payPlanNum,clinicNum);
+			body["Basis"]=basis;
+			LedgerCalls.Save<IncomeTransferMade>(saved,ApiOperations.CreateIncomeTransfer,body,isCreating:true,what:"account");
+		}
+
+		private static JsonObject ToPlanMove(long patNum,long payPlanNum,long clinicNum) {
+			return new JsonObject { ["PatNum"]=patNum,["DateAsOf"]=ToDate(DateTime.Today),["ClinicNum"]=LedgerCalls.ToClinic(clinicNum),["Logic"]="PayPlan",["PayPlanNum"]=payPlanNum };
 		}
 
 		///<summary>Edit Claim closed on a received claim whose payment was entered: the money that the claim leaves over is moved between its procedures and the family's unearned money, as

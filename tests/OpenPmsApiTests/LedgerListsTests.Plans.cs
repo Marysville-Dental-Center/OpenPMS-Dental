@@ -445,6 +445,24 @@ namespace OpenPmsApi.Tests {
 			}
 			AdjustmentEditTests.AssertSame(arrayLines);
 		}
+
+		///<summary>PLAN-RECKON: under a plan stands what is paid ahead, from the same answer. Nothing from one that hasn't the feature.</summary>
+		[TestMethod]
+		public void SelectPaymentPlan_SaysHowEachPlanStands() {
+			using Owed owed=new Owed();
+			List<PayPlan> listPayPlans=new List<PayPlan> { owed.AddOlderPlan(),owed.AddPlan(new PayPlan(),new PayPlanCharge[0]) };
+			foreach(bool isServed in new[] { false,true }) {
+				using Rig rig=new Rig(isApi:true);
+				rig.Practice.DictLists["/api/v1/payplans/Figures"]=dictQuery => ScreenPractice.ToNode(new PayPlanFigureList { Covers=new Covers { PatNums=new List<long> { owed.PatientCur.PatNum } },
+					Items=listPayPlans.Select(x => new PayPlanFigures { PayPlanNum=x.PayPlanNum,PatNum=x.PatNum,PatientName=new PatientNames { PatNum=x.PatNum,LName="Sampleton",FName="Fay" },PayPlanDate=ToDay(x.PayPlanDate),
+						TotalCost=1200,Balance=900,Due=x==listPayPlans[0] ? 100 : 0,PaidAhead=!isServed ? (decimal?)null : x==listPayPlans[0] ? 0 : 150 }).ToList() });
+				InWindow(() => new FormPayPlanSelect(listPayPlans),"FormPayPlanSelect_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					WaitUntil(() => grid.ListGridRows.Count==2 && grid.GetSelectedIndex()==0,"the plans");
+					Assert.AreEqual(isServed ? "|Paid ahead: "+150m.ToString("c") : "|",string.Join("|",grid.ListGridRows.Select(x => x.Note)));
+				});
+			}
+		}
 		#endregion Select Payment Plan
 	}
 }

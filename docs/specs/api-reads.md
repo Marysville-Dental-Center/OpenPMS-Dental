@@ -593,7 +593,7 @@ One class asks the directory, for every place below ([built](../port-notes/SIGNI
 | **"Type your present password"** | was only asked before a new password, and ends with it |
 | **The command line** | `UserName=` picks the user in the log-on window; a password there is refused, with a message. `DomainUser=` as now: only the Windows user who runs the program |
 | **eClinicalWorks** (tight and full mode) hands over a name and a hash of its own | the hash is no longer accepted. The name signs somebody in only when it is linked to the Windows account that runs the program; else the log-on window. A name that Open PMS does not know no longer becomes a user by itself: an administrator adds and links it |
-| **Central Manager** (not shipped) | its users sign in with their Windows accounts, as its domain login does now. Its push to the practices brings the link and no password |
+| **Central Manager** (not shipped) | its users sign in with their Windows accounts, as its domain login does now. Its push to the practices brings the link and no password. Gone since 2027-01-01 ([central-manager-removal.md](central-manager-removal.md)) |
 | **Middle Tier** (not shipped) | ends (section 9) |
 
 **The service refuses a session** for a user without a linked account, whatever the client says of how they signed in. `Password` ends as a way (`AuthMethod`); `Directory`, `OperatingSystem` and `Badge` stay.
@@ -728,7 +728,7 @@ Backups, repairs and the set-up of databases move to the server, and add-ons mus
 | **Jobs in the program** (threads of `FormOpenDental`) | on a workstation | jobs of the service, as decided for periodic work |
 | **Image files stored in the database** | `DataStorageType.InDatabase` | `getDocumentFile` answers the picture wherever it is kept; the program no longer needs to know |
 | **Image files in the shared folder** | the program opens the folder | no database access, so it may stay at first; then through the service, which checks the permission for each picture, once that is as fast (1.1) |
-| **Central Manager** (not shipped) | an account at each practice's database | through each practice's API (`applyCentralSecurity` is planned). Until then it keeps its account, on its own computer |
+| **Central Manager** (not shipped) | an account at each practice's database | gone since 2027-01-01 ([central-manager-removal.md](central-manager-removal.md)) |
 | **Middle Tier** (not shipped) | sends the S methods to a server | the API replaces it. Its lines in the S methods go when the direct code goes |
 | **Plug-ins** | can use the program's database classes | those refuse at the end. A plug-in reads through `ApiRows` and the screens' operations; `PluginExample` shows how |
 | **The connection settings, Choose Database** | server, database, user, password in the configuration file | the API's address and the certificate. The tool's database page ends, and the setup removes the old password from the file |
@@ -771,7 +771,6 @@ The release notes say it before a practice updates. A report that a practice mis
 4. **Up to date:** the tests of 1.2, with an answer held back, events doubled, turned round and dropped, another series, midnight, and two programs at once. Every save against every screen (4.3) in the final runs.
 5. **No database access.** `DataConnection` gets a guard for the tests that throws for any question on the tables of a routed area, later for any question. The main suites and the window tests run with it. At the end the last test starts the program with no database settings at all, signs in and opens every window of the window tests. Until then [`tools/NoDatabaseWatch`](../../tools/NoDatabaseWatch/README.md) lists, in any suite and in the trial, each question that a window still asks.
 6. **The list only gets shorter.** `DirectReaders.tsv`, like `DirectWriters.tsv`: each table with its count of direct reads. A new one fails.
-   The five tables of child care (`child`, `childparent`, `childparentlink`, `childroom`, `childroomlog`) stay in it and are no work: only Open Dental's own in-house database has them (`SchemaVerifier.ArrayHqOnlyTables`), and their windows open only with a preference that no window sets.
 
 A difference found is a bug of the program that the move fixes, a decision of the owner, or to close, as for writes ([api-migration.md](api-migration.md#8-checks)). An area with one to close is not switched on.
 

@@ -2,10 +2,12 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Hl7;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.Collections.Generic;
+using System.Linq;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
@@ -23,8 +25,6 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			_notShownBoxSftpPassword=new NotShownBox(textSftpPassword);
 			InitializeLayoutManager();
-			_textLimits.Set<HL7Def>(textHL7Server,nameof(HL7Def.HL7Server));
-			_textLimits.Set<HL7Def>(textHL7ServiceName,nameof(HL7Def.HL7ServiceName));
 			_textLimits.Set<HL7Def>(textInternalTypeVersion,nameof(HL7Def.InternalTypeVersion));
 			_textLimits.Set<HL7Def>(textDescription,nameof(HL7Def.Description));
 			_textLimits.Set<HL7Def>(textFieldSep,nameof(HL7Def.FieldSeparator));
@@ -51,6 +51,7 @@ namespace OpenPmsDental {
 			if(SetupListsApi.IsOn()) {
 				_hL7DefEdit=new HL7DefEdit(HL7DefCur);
 			}
+			FillExchange();
 			textDescription.Text=HL7DefCur.Description;
 			checkInternal.Checked=HL7DefCur.IsInternal;
 			checkEnabled.Checked=HL7DefCur.IsEnabled;
@@ -62,8 +63,6 @@ namespace OpenPmsDental {
 			textSubcompSep.Text=HL7DefCur.SubcomponentSeparator;
 			textEscChar.Text=HL7DefCur.EscapeCharacter;
 			textNote.Text=HL7DefCur.Note;
-			textHL7Server.Text=HL7DefCur.HL7Server;
-			textHL7ServiceName.Text=HL7DefCur.HL7ServiceName;
 			SetShowRadioButtons();
 			checkShowAccount.Checked=HL7DefCur.ShowAccount;
 			checkShowAppts.Checked=HL7DefCur.ShowAppts;
@@ -93,6 +92,25 @@ namespace OpenPmsDental {
 			//no need to call SetControls since the comboModeTx_SelectedIndexChanged and/or checkEnabled_CheckedChanged triggered it already
 		}
 
+		///<summary>What the OpenPMS API says of the connection, and who may connect. An API that does not exchange these messages is asked nothing, and nothing is shown.</summary>
+		private void FillExchange() {
+			string text="";
+			try {
+				_hL7DefEdit?.ReadExchange();
+				if(HL7DefCur.IsEnabled) {
+					text=Hl7Calls.GetTextOfExchange(_hL7DefEdit?.Exchange,x => PracticeClock.FromApi(x));
+				}
+			}
+			catch(ApiException ex) {//the definition can be looked at all the same; the stored addresses stay
+				ApiLog.Write("HL7 definition: the state of the connection was not read: "+ex.ToLogLine());
+				text=Lan.g(this,"Not known.")+" "+SetupListsL.GetText(ex);
+			}
+			textExchange.Text=text;
+			labelExchange.Visible=text!="";
+			textExchange.Visible=text!="";
+			textAllowedAddresses.Text=string.Join(", ",_hL7DefEdit?.ListAllowedAddresses??new List<string>());
+		}
+
 		///<summary>Sets control visibility and label/textbox text based on ModeTx and internal type.  Also sets control read only property based on enabled status.</summary>
 		private void SetControls() {
 			#region Enabled/Disabled Affected Controls
@@ -108,8 +126,7 @@ namespace OpenPmsDental {
 			groupDelimeters.Enabled=false;
 			groupShowDemographics.Enabled=false;
 			textDescription.ReadOnly=false;
-			textHL7Server.ReadOnly=false;
-			textHL7ServiceName.ReadOnly=false;
+			textAllowedAddresses.ReadOnly=false;
 			textInPathOrSocket.ReadOnly=false;
 			textOutPathSocketOrDir.ReadOnly=false;
 			textSftpPassword.ReadOnly=false;
@@ -141,6 +158,9 @@ namespace OpenPmsDental {
 			labelSftpUsername.Visible=false;
 			textSftpPassword.Visible=false;
 			textSftpUsername.Visible=false;
+			labelAllowedAddresses.Visible=false;
+			textAllowedAddresses.Visible=false;
+			labelAllowedAddressesEx.Visible=false;
 			#endregion Tx Mode Affected Controls
 			#region Set Enabled/Disabled Controls
 			if(checkEnabled.Checked) {
@@ -157,8 +177,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				textDescription.ReadOnly=true;
-				textHL7Server.ReadOnly=true;
-				textHL7ServiceName.ReadOnly=true;
+				textAllowedAddresses.ReadOnly=true;
 				textInPathOrSocket.ReadOnly=true;
 				textOutPathSocketOrDir.ReadOnly=true;
 				textSftpPassword.ReadOnly=true;
@@ -213,6 +232,9 @@ namespace OpenPmsDental {
 					labelOutSocketOrDirEx.Visible=true;
 					textInPathOrSocket.Text=HL7DefCur.IncomingPort;
 					textOutPathSocketOrDir.Text=HL7DefCur.OutgoingIpPort;
+					labelAllowedAddresses.Visible=_hL7DefEdit?.ListAllowedAddresses!=null;
+					textAllowedAddresses.Visible=labelAllowedAddresses.Visible;
+					labelAllowedAddressesEx.Visible=labelAllowedAddresses.Visible;
 					break;
 				case (int)ModeTxHL7.Sftp:
 					labelInPathOrSocket.Text="Sftp Server Address:Port";
@@ -432,14 +454,6 @@ namespace OpenPmsDental {
 			if(!checkEnabled.Checked) {
 				return true;
 			}
-			if(textHL7Server.Text=="") {
-				MsgBox.Show(this,"HL7 Server may not be blank.");
-				return false;
-			}
-			if(textHL7ServiceName.Text=="") {
-				MsgBox.Show(this,"HL7 Service Name may not be blank.");
-				return false;
-			}
 			switch(comboModeTx.SelectedIndex) {
 				case (int)ModeTxHL7.File:
 					if(textInPathOrSocket.Text=="") {
@@ -450,7 +464,13 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"The path for Outbound Folder is empty.");
 						return false;
 					}
-					//paths are checked when service starts, not when closing form, since paths are local paths but only exist on the ODHL7 server
+					if(Hl7Calls.IsExchanged(Hl7Exchange.Definition)) {
+						string problemFolder=new[] { textInPathOrSocket.Text,textOutPathSocketOrDir.Text }.Select(Hl7Calls.GetProblemOfFolder).FirstOrDefault(x => x!="");
+						if(problemFolder!=null) {
+							MessageBox.Show(this,problemFolder);
+							return false;
+						}
+					}
 					break;
 				case (int)ModeTxHL7.TcpIp:
 					if(textInPathOrSocket.Text=="") {
@@ -486,6 +506,16 @@ namespace OpenPmsDental {
 					catch {
 						MsgBox.Show(this,"The Inbound Port must be a valid integer.");
 						return false;
+					}
+					if(textAllowedAddresses.Visible) {
+						string problem=Hl7Calls.ReadAddresses(textAllowedAddresses.Text,out List<string> listAddresses);
+						if(problem!="") {
+							MessageBox.Show(this,problem);
+							return false;
+						}
+						if(listAddresses.Count==0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,"No address may connect, so the other program cannot send messages here. Save anyway?")) {
+							return false;
+						}
 					}
 					break;
 				case (int)ModeTxHL7.Sftp:
@@ -561,8 +591,6 @@ namespace OpenPmsDental {
 			}
 			#region Set Values
 			HL7Def hL7DefOld=HL7DefCur.Clone();
-			HL7DefCur.HL7Server=textHL7Server.Text;
-			HL7DefCur.HL7ServiceName=textHL7ServiceName.Text;
 			HL7DefCur.IsInternal=checkInternal.Checked;
 			//this is read-only and cannot be changed, so no need to resave it.
 			//HL7DefCur.InternalType=(HL7InternalType)Enum.Parse(typeof(HL7InternalType),textInternalType.Text);
@@ -680,13 +708,24 @@ namespace OpenPmsDental {
 				}
 			}
 			HL7DefCur.IsEnabled=checkEnabled.Checked;
+			if(textAllowedAddresses.Visible && checkEnabled.Checked) {//checked by ValidateData
+				Hl7Calls.ReadAddresses(textAllowedAddresses.Text,out List<string> listAddresses);
+				_hL7DefEdit.ListAllowedAddresses=listAddresses;
+			}
 			//The stored password stays unless another was typed; the ways that use none clear it.
 			string password=HL7DefCur.ModeTx==ModeTxHL7.Sftp ? textSftpPassword.Text.Trim() : "";
 			bool isPasswordKept=password==_sftpPasswordLoaded;
 			if(_notShownBoxSftpPassword.IsNotShown) {
 				isPasswordKept=password=="" && !_notShownBoxSftpPassword.IsTakenAway && (HL7DefCur.ModeTx==ModeTxHL7.Sftp || hL7DefOld.ModeTx!=ModeTxHL7.Sftp);
 			}
-			return SetupListsL.TrySave(() => _hL7DefEdit.Save(isPasswordKept ? null : password,SetupListsL.AskSecrets),HL7DefCur,hL7DefOld);
+			if(!SetupListsL.TrySave(() => _hL7DefEdit.Save(isPasswordKept ? null : password,SetupListsL.AskSecrets),HL7DefCur,hL7DefOld)) {
+				return false;
+			}
+			string problem=checkEnabled.Checked ? Hl7Calls.GetTextOfProblem(_hL7DefEdit.Exchange) : "";
+			if(problem!="") {
+				MessageBox.Show(this,Lan.g(this,"The definition was saved, but the connection does not work yet.")+"\r\n\r\n"+problem);
+			}
+			return true;
 		}
 
 	}

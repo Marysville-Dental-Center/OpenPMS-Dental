@@ -10,10 +10,13 @@ using OpenPmsDental.UI;
 namespace OpenPmsDentalBusiness {
 	///<summary>The columns and rows of the Audit Trail (FormAudit.FillGrid). Every row has the grid's default text colour: the program no longer
 	///checks the security log's hash, so no entry is drawn in red (SECLOGHASH). The window adds what needs it: the database read, the user names
-	///and the double-click action of a User Query row.</summary>
+	///and the window that a double click opens.</summary>
 	public static class AuditTrailGrid {
-		///<summary>A User Query's text is cut to this many characters in the grid; a double click shows all of it.</summary>
+		///<summary>A User Query's text is cut to this many characters in the grid; the entry opens with all of it.</summary>
 		public const int USER_QUERY_CHARS=200;
+
+		///<summary>The place of Log Text among the columns.</summary>
+		private const int COL_TEXT=6;
 
 		///<summary>The grid's columns in order. translationName is the grid's translation name (FormAudit: "TableAudit").</summary>
 		public static List<GridColumn> GetColumns(string translationName) {
@@ -48,9 +51,23 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Whether the entry is a User Query: its text is cut in the grid, and a double click shows all of it.</summary>
+		///<summary>Whether the entry is a User Query: its text is cut in the grid.</summary>
 		public static bool IsUserQuery(AuditLine auditLine) {
 			return auditLine.PermName==nameof(EnumPermType.UserQuery);
+		}
+
+		///<summary>What a double click opens (PARITY-WEB): each column's value of the entry on a line of its own, those without one left out, and the whole text below. It is the text that the list has, with what is masked
+		///for this user.</summary>
+		public static string GetEntryText(string translationName,AuditLine auditLine,string userName) {
+			GridRow row=MakeRow(auditLine,userName);
+			List<GridColumn> listGridColumns=GetColumns(translationName);
+			System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder();
+			for(int i=0;i<listGridColumns.Count;i++) {
+				if(i!=COL_TEXT && !string.IsNullOrEmpty(row.Cells[i].Text)) {
+					stringBuilder.Append(listGridColumns[i].Heading+": "+row.Cells[i].Text+"\r\n");
+				}
+			}
+			return stringBuilder.Append("\r\n"+auditLine.LogText).ToString();
 		}
 
 		///<summary>The row of one entry, in the columns' order. userName is the User column's text (the window has a word for an unknown one). A User Query's

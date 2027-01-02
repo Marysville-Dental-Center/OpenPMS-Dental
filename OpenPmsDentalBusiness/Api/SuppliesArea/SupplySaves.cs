@@ -219,8 +219,15 @@ namespace OpenPmsDentalBusiness.Api.SuppliesArea {
 			JsonObject ToBody(List<SupplyProcCode> list) => new JsonObject { [nameof(ReplaceSupplyProcCodesRequest.CodeNum)]=codeNum,
 				[nameof(ReplaceSupplyProcCodesRequest.Items)]=new JsonArray(list.Select(x => (JsonNode?)new JsonObject { [nameof(SupplyProcCode.SupplyNum)]=x.SupplyNum,
 					[nameof(SupplyProcCode.Quantity)]=ToQty(x.Quantity) }).ToArray()) };
-			ChangedWhole.Save(ApiOperations.ReplaceSupplyProcCodes,"code",ToBody(listSupplyProcCodes),ToBody(listShown),() => ToBody(funcReadStored()),
-				x => SupplyCalls.Area.Save<SupplyProcCodesSaved>(listSupplyProcCodes,ApiOperations.ReplaceSupplyProcCodes,x),(name,value) => {
+			List<SupplyProcCode> listStored=new List<SupplyProcCode>();
+			ChangedWhole.Save(ApiOperations.ReplaceSupplyProcCodes,"code",ToBody(listSupplyProcCodes),ToBody(listShown),() => ToBody(listStored=funcReadStored()),x => {
+				if(x[nameof(ReplaceSupplyProcCodesRequest.ItemsOld)] is JsonArray jsonArrayOld) {//the API knows a row as it was read by its number, and refuses one without it
+					for(int i=0;i<jsonArrayOld.Count;i++) {
+						jsonArrayOld[i]![nameof(SupplyProcCode.SupplyProcCodeNum)]=listStored[i].SupplyProcCodeNum;
+					}
+				}
+				SupplyCalls.Area.Save<SupplyProcCodesSaved>(listSupplyProcCodes,ApiOperations.ReplaceSupplyProcCodes,x);
+			},(name,value) => {
 				listShown.Clear();
 				listShown.AddRange(value!.AsArray().Select(x => new SupplyProcCode { CodeNum=codeNum,SupplyNum=(long)x![nameof(SupplyProcCode.SupplyNum)]!,Quantity=(double)(decimal)x[nameof(SupplyProcCode.Quantity)]! }));
 			});

@@ -96,17 +96,6 @@ OpenPmsDentalBusiness:Patient_Info	keep	the default Patient Info sheet backgroun
 OpenPmsDentalBusiness:ApptBackTest	keep	the appointment background test picture, ApptBackTest.gif (section 4.5)
 SparksToothChart:*	keep	the tooth chart's .obj models (tooth1 to toothT, implant; section 4.5)
 # UI-9a-7 (the other projects)
-FormCentralConnectionGroupEdit:butDelete.Image	EnumIcons.DeleteX	delete the group's connection list entry (red X)
-FormCentralConnectionGroupEdit:butAdd.Image	EnumIcons.ArrowLeft	add the selected connections to the group (blue arrow left)
-FormCentralConnectionGroupEdit:butRemove.Image	EnumIcons.ArrowRight	remove the selected connections from the group (blue arrow right)
-FormCentralConnectionGroups:butAdd.Image	EnumIcons.Add	add a connection group (blue plus)
-FormCentralConnections:butUp.Image	EnumIcons.Up	move a connection up (green arrow up)
-FormCentralConnections:butDown.Image	EnumIcons.Down	move a connection down (green arrow down)
-FormCentralConnections:butAdd.Image	EnumIcons.Add	add a connection (blue plus)
-FormCentralProdInc:butRight.Image	EnumIcons.ArrowRight	next period (blue arrow right)
-FormCentralProdInc:butLeft.Image	EnumIcons.ArrowLeft	previous period (blue arrow left)
-FormCentralUserGroupEdit:butDelete.Image	EnumIcons.DeleteX	delete the user group (red X)
-FormCentralUserGroups:butAddGroup.Image	EnumIcons.Add	add a user group (blue plus)
 MsgBoxCopyPaste:butPrint.Image	EnumIcons.Print	print (printer, 22 x 22): the second copy of the print button, outside OpenPmsDental/UI
 ComboBoxMulti:dropButton.Image	EnumIcons.ChevronDown	the drop-down arrow (17 x 19): drawn in a 17 px square, the box kept
 DialogAbout:pictureBox2.Image	keep	the fyiReporting logo of the report designer's About box: a third-party mark (section 4.5)
@@ -326,10 +315,6 @@ FormCDSIntervention:imageListInfoButton.ImageStream#0	EnumIcons.Info	the info bu
 FormEhrLabOrderEdit2014:imageListInfoButton.ImageStream#0	EnumIcons.Info	the info button of the grid's first column (iButton_16px.png)
 FormMedical:imageListInfoButton.ImageStream#0	EnumIcons.Info	the info button of the grid's first column (iButton_16px.png)
 FormSnomeds:imageListInfoButton.ImageStream#0	EnumIcons.Info	the info button of the grid's first column (iButton_16px.png)
-FormCentralSecurity:imageListPerm.ImageStream#0	EnumIcons.ImageSelectorFolder	a heading with no permission of its own (grayBox.gif): a folder
-FormCentralSecurity:imageListPerm.ImageStream#1	EnumIcons.CheckBoxEmpty	a permission not granted (checkBoxUnchecked.gif)
-FormCentralSecurity:imageListPerm.ImageStream#2	EnumIcons.CheckBoxChecked	a permission granted (checkBoxChecked.gif)
-FormCentralSecurity:imageListPerm.ImageStream#3	EnumIcons.CheckBoxPartial	a permission granted for some items only (checkBoxGreen.gif)
 Form4kTests:imageListMain.ImageStream#0	EnumIcons.Add	Add (plus, Add.gif)
 Form4kTests:imageListMain.ImageStream#1	EnumIcons.Edit	Edit (pencil, editPencil.gif)
 Form4kTests:imageListMain.ImageStream#2	EnumIcons.Export	Export (sheet with an arrow, butExport.gif)

@@ -42,6 +42,15 @@ The box can also say that a part of a payment is a prepayment now, because what 
 
 A yellow line at the top says that this computer still has an answer to send. It does so by itself; **Send Now** does it at once. Do not run that card again.
 
+## An alert says that a computer keeps a card company's answer
+
+The server was away when the card was run, so the answer waits on that computer, and the payment is not on the account yet.
+
+1. Sign in to Windows on the computer that the alert names, **with the Windows account that it names**, and then in Open PMS. The answer goes to the server by itself within some minutes, and the alert closes.
+2. Was it refused? Then it is under **To settle** in Card Transactions on that computer: see **Approved, refused by the server** above.
+3. Does the alert stay, and Card Transactions on that computer shows no such answer? Then Windows cannot read it any more, which can happen after the Windows account's password was reset. **Look the payment up at the card company,** by the
+   day and the time in the alert. Settle it in Card Transactions if it is listed there, else enter the payment by hand when it was charged. Then click **Resolve** on the alert in the **Alerts** window. It comes back only when there are more.
+
 ## Leave a card that is still at the terminal
 
 You can click **Stop waiting**, or close the card company's page, at any time. The transaction goes on without the window. Choose before you stop what happens **if it is still approved**:

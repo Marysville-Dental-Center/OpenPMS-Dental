@@ -167,7 +167,7 @@ namespace UnitTests.Userods_Tests {
 			List<UserClinic> listUserClinicsExpected=UserClinics.GetForUser(user.UserNum);//Mimics 
 			List<AlertSub> listAlertSubsExpected=AlertSubs.GetAllForUser(user.UserNum);
 			//Copy User
-			long copiedUserNum=Userods.CopyUser(user,loginDetails,isPasswordStrong,copiedUserName,isForCemt:false).UserNum;
+			long copiedUserNum=Userods.CopyUser(user,loginDetails,isPasswordStrong,copiedUserName).UserNum;
 			Cache.Refresh(InvalidType.AllLocal);
 			Userod copy=Userods.GetUser(copiedUserNum);
 			//Assert
@@ -221,8 +221,8 @@ namespace UnitTests.Userods_Tests {
 			Userod user=UserodT.CreateUser();
 			//Setup user
 			//Fields given by method caller
-			Userods.CopyUser(user,user.GetPasswordContainer(),false,isForCemt:false);//First copy
-			long copiedUserNum2=Userods.CopyUser(user,user.GetPasswordContainer(),false,isForCemt:false).UserNum;//Second copy
+			Userods.CopyUser(user,user.GetPasswordContainer(),false);//First copy
+			long copiedUserNum2=Userods.CopyUser(user,user.GetPasswordContainer(),false).UserNum;//Second copy
 			Cache.Refresh(InvalidType.Security);
 			Userod copy=Userods.GetUser(copiedUserNum2);
 			Assert.AreEqual(user.UserName+"(Copy)(2)",copy.UserName);

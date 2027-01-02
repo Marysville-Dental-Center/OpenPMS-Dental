@@ -360,5 +360,14 @@ namespace OpenPmsDental {
 
 		public void Stop() {
 		}
+
+		public void Pause() {
+		}
+
+		public void Resume() {
+		}
+
+		public TimeSpan Position { get; set; }
+		public TimeSpan Length => TimeSpan.Zero;
 	}
 }

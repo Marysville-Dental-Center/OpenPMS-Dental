@@ -77,6 +77,8 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(recordedRequest.Body,"\"AuthMethod\":\"Password\"");
 			StringAssert.Contains(recordedRequest.Body,"\"SessionName\":\"EXAMPLE-WS1\"");
 			StringAssert.Contains(recordedRequest.Body,"\"LogSource\":\"None\"","What is done in the session is logged as the program logs it.");
+			StringAssert.Contains(recordedRequest.Body,"\"ClientVersion\":\""+ApiSession.GetClientVersion()+"\"","The same as in the heartbeat.");
+			Assert.IsTrue(ApiSession.GetClientVersion().Length>0 && ApiSession.GetClientVersion().Length<=50);
 			Assert.IsFalse(recordedRequest.Body.Contains("LogComputerName",StringComparison.Ordinal),"The log names the computer by SessionName, unless another name is given.");
 			Assert.AreEqual(32,recordedRequest.GetHeader("Idempotency-Key").Length,"Every POST that takes one carries an Idempotency-Key.");
 		}

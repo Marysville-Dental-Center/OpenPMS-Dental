@@ -41,6 +41,7 @@
 		<Grid x:Name="gridHistory" HorizontalAlignment="Left" VerticalAlignment="Top" Width="600" Height="380" Margin="0,210,0,0">
 			<local:CtrlCrmTextBox x:Name="ctrlTextBox" Width="600" Height="137" Margin="0,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 			<ui:Label x:Name="labelHistory" Width="200" Height="23" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="History" VAlign="Center" />
+			<local:CtrlSoundPlace x:Name="ctrlSoundPlace" Margin="248,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" />
 			<ui:Label x:Name="labelCallBar" Width="580" Height="23" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 			<ui:Label x:Name="labelTextsHidden" Width="580" Height="23" Margin="8,27,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Text="" VAlign="Center" />
 			<ui:TextBox x:Name="textNote" Width="580" Height="57" Margin="8,54,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsMultiline="True" MaxLength="5000" />

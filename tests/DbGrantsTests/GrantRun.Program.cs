@@ -66,8 +66,6 @@ namespace DbGrantsTests {
 			Report.Allowed("Cache.Refresh(Prefs)",() => Cache.Refresh(InvalidType.Prefs));
 			Report.Expect("PrefL.CheckForkVersionGuard (silent) lets the program start",
 				Report.Allowed("PrefL.CheckForkVersionGuard (silent)",() => PrefL.CheckForkVersionGuard(null,true)));
-			Report.Allowed("MiscData.GetTablesDisabledIndexes and EnableIndexesIfNeeded (Shared.EnableIndexesIfNeeded)",
-				() => MiscData.EnableIndexesIfNeeded(MiscData.GetTablesDisabledIndexes()));
 			Report.Expect("PrefL.CheckMySqlVersion (silent) lets the program start",
 				Report.Allowed("PrefL.CheckMySqlVersion (silent): the version preference changes from 5.5",() => PrefL.CheckMySqlVersion(true)));
 			string sqlMode=GrantServer.ScalarRoot("SELECT @@GLOBAL.sql_mode");
@@ -324,7 +322,7 @@ namespace DbGrantsTests {
 
 		///<summary>Every helper of ForkMigrationContext on a table of the run: CREATE TABLE, INSERT, ALTER TABLE ADD COLUMN, MODIFY COLUMN with a
 		///NULL fill, CHANGE COLUMN, ADD INDEX, a replaced index (DROP INDEX and ADD INDEX in one ALTER), DROP INDEX, DROP COLUMN, CONVERT TO
-		///CHARACTER SET; then the disabled keys of a restored backup re-enabled (MiscData.EnableIndexesIfNeeded), the redundant index tool, and
+		///CHARACTER SET; then the redundant index tool, and
 		///the mixed storage engine conversion of the update chain (DatabaseMaintenances.ConvertToDefaultEngine).</summary>
 		private void RunForkMigrationContextHelpers() {
 			ForkMigrationContext context=new ForkMigrationContext(Db);
@@ -345,17 +343,8 @@ namespace DbGrantsTests {
 			Report.Allowed("ForkMigrationContext.DropColumnIfExists (ALTER TABLE DROP COLUMN)",() => context.DropColumnIfExists(TABLE_PROBE,"Remark"));
 			Report.Allowed("ForkMigrationContext.EnsureTableCharset (ALTER TABLE CONVERT TO CHARACTER SET)",
 				() => context.EnsureTableCharset(TABLE_PROBE,"utf8mb4","utf8mb4_general_ci"));
-			Report.Allowed("ALTER TABLE ... DISABLE KEYS, then MiscData.GetTablesDisabledIndexes and EnableIndexesIfNeeded (ALTER TABLE ENABLE KEYS)",
-				() => {
-					context.EnsureIndex(TABLE_PROBE,"Amount","`Amount`");
-					context.Execute("ALTER TABLE `grantprobe` DISABLE KEYS",TABLE_PROBE);
-					List<string> listTables=MiscData.GetTablesDisabledIndexes();
-					if(!listTables.Contains(TABLE_PROBE)) {
-						throw new ApplicationException("The disabled keys were not found.");
-					}
-					MiscData.EnableIndexesIfNeeded(listTables);
-				});
 			Report.Allowed("The redundant index tool: GetRedundantIndexesTable and DropRedundantIndexes (ALTER TABLE DROP INDEX)",() => {
+				context.EnsureIndex(TABLE_PROBE,"Amount","`Amount`");
 				context.EnsureIndex(TABLE_PROBE,"AmountDup","`Amount`");
 				List<DataRow> listRows=DatabaseMaintenances.GetRedundantIndexesTable().Select()
 					.Where(x => x["TABLE_NAME"].ToString()==TABLE_PROBE).ToList();

@@ -148,7 +148,7 @@ namespace ApiTrialTests.Windows {
 	public sealed class ClickRun {
 		public const string FILE="clicks.jsonl";
 		public const string CLICK_START="The program starts";
-		///<summary>So often each click is done after the first time.</summary>
+		///<summary>So often each click is done after the first time, unless the run says otherwise.</summary>
 		public const int ROUNDS=5;
 		private const string ACTION_SAVE="butSave_Click";
 		private static readonly string[] _arrayModules=new[] { "Appointments","Family","Account","TreatPlan","Chart","Imaging","Manage" };
@@ -162,6 +162,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>A process ended in them.</summary>
 		private readonly HashSet<string> _hashSetLost;
 		private int _round;
+		///<summary>After the first time.</summary>
+		public int Rounds { get; set; }=ROUNDS;
 
 		public ClickRun(Ui ui,WindowCrawl windowCrawl,RequestRecorder requestRecorder,ClickKeys clickKeys,string folder,DateTime dateTimeLimit) {
 			_ui=ui;
@@ -238,7 +240,7 @@ namespace ApiTrialTests.Windows {
 		///<summary>True when every round is done; false when the time is up.</summary>
 		public bool Run() {
 			using WindowPulse windowPulse=new WindowPulse(_ui.FormMain);
-			for(;_round<=ROUNDS;_round++) {
+			for(;_round<=Rounds;_round++) {
 				foreach((string name,Action<WindowPulse> action) in new (string,Action<WindowPulse>)[] { ("Module opened: Appointments",DoModules),("A patient chosen, with Appointments open",DoPatients),
 					("An appointment dragged to another time",DoSchedule),("Edit Procedure opened",DoProcedure),("New Payment opened",DoPayment),
 					("Edit Claim opened",x => DoClaim(x,"Edit Claim",_clickKeys.PatNumOfSent,_clickKeys.ClaimNumSent)),

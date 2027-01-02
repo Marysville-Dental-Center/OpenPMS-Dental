@@ -29,6 +29,12 @@ namespace OpenPmsDental {
 					return false;
 			}
 		}
+
+		///<summary>The same with No, or Cancel, as the default button: for a question whose Yes does something a second time (a payment, a charge, something that was sent) or that can't be undone, so that Enter pressed in passing does no
+		///harm. QuestionDefaultTests holds the questions to it.</summary>
+		public static bool ShowDefaultNo(object sender,MsgBoxButtons buttons,string question) {
+			return ShowDefaultNo(buttons,Lans.g(sender.GetType().Name,question));
+		}
 		#endregion Translated
 
 		#region Not Translated
@@ -47,6 +53,14 @@ namespace OpenPmsDental {
 				default:
 					return false;
 			}
+		}
+
+		///<summary>No language translation. As the other ShowDefaultNo.</summary>
+		public static bool ShowDefaultNo(MsgBoxButtons buttons,string question) {
+			bool isYesNo=buttons==MsgBoxButtons.YesNo;
+			System.Windows.Forms.DialogResult dialogResult=UiMessageBox.Show(question,"",isYesNo ? System.Windows.Forms.MessageBoxButtons.YesNo : System.Windows.Forms.MessageBoxButtons.OKCancel,
+				System.Windows.Forms.MessageBoxIcon.None,System.Windows.Forms.MessageBoxDefaultButton.Button2);
+			return dialogResult==(isYesNo ? System.Windows.Forms.DialogResult.Yes : System.Windows.Forms.DialogResult.OK);
 		}
 		#endregion Not Translated
 	}

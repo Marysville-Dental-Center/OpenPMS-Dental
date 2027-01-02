@@ -38,7 +38,7 @@ namespace ApiTrialTests.Reads {
 	public static class RestReads {
 		///<summary>Nobody has it.</summary>
 		private const long NOBODY=999999999;
-		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView };
 		///<summary>A kind of record, its table, the table's key and which rows are of the kind. A claim's delivery and mailing, and a card transaction, are the API's own: the database has no name for them.</summary>
 		private static readonly (RecordKind kind,string table,string key,string where)[] _arrayKinds={ (RecordKind.Claim,"claim","ClaimNum",""),(RecordKind.Patient,"patient","PatNum",""),
 			(RecordKind.Procedure,"procedurelog","ProcNum",""),(RecordKind.Appointment,"appointment","AptNum",""),(RecordKind.Task,"task","TaskNum",""),(RecordKind.TaskList,"tasklist","TaskListNum",""),

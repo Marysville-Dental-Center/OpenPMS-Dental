@@ -11,7 +11,9 @@ using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Writes eForm answers into the patient record. The office reviews and imports most answers in FormSheetImport. Fields marked Auto Import
-	///(Open Dental 25.1, eformfield.AutoImport) are written here, without review, by the save that first stores the filled form.</summary>
+	///(Open Dental 25.1, eformfield.AutoImport) are written here, without review, by the save that first stores the filled form. By itself the import only fills what is empty in the chart and adds allergies, problems and
+	///pending insurance (owner, 2027-01-01: "Only fill gaps and add"). What would replace or stop something waits for a person, who uses Import on the form. Where the server imports (IsImportedByServer), nothing is written here.
+	///</summary>
 	public class EFormImport {
 		//Any changes to the DbLinks handled here should also be duplicated in EFormFiller and EFormFieldsAvailable.
 
@@ -69,6 +71,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The starts of the lines of what stays in the chart though the form lacks it: medications that the patient did not put on a list that began empty, and medications, allergies and
 		///problems that they took off a list or box that was filled from the chart.</summary>
 		private const string MEDS_NOT_ON_FORM="Medications left in the chart (the form did not show them to the patient, and they are not on it): ";
+		///<summary>As the server says it, which does not tell whether the form showed them to the patient.</summary>
+		private const string MEDS_LEFT="Medications left in the chart (they are not on the form): ";
 		private const string MEDS_REMOVED="Medications left in the chart (the patient removed them from the form): ";
 		private const string ALLERGIES_REMOVED="Allergies left in the chart (the patient removed them from the form): ";
 		private const string PROBLEMS_REMOVED="Problems left in the chart (the patient removed them from the form): ";
@@ -77,7 +81,20 @@ namespace OpenPmsDentalBusiness {
 		private const string ALLERGIES_BOTH="Allergies: the form says both None and an allergy";
 		private const string PROBLEMS_BOTH="Problems: the form says both None and a problem";
 
+		///<summary>The starts of the lines of an answer that is neither a clear Yes nor a clear No.</summary>
+		private const string ALLERGY_UNCLEAR="Allergy not imported, to be decided: ";
+		private const string PROBLEM_UNCLEAR="Problem not imported, to be decided: ";
+
 		private const string PATIENT_REFUSED="Patient information not imported: ";
+		///<summary>The start of the line of the fields that wait: the chart has something else in them, or in another part of the same address or emergency contact. It begins as PATIENT_REFUSED, whose reason it has in the Audit Trail.</summary>
+		private const string PATIENT_WAITING=PATIENT_REFUSED+"to be compared with the chart: ";
+		///<summary>The start of the line of the answers that the chart can't hold: no date, no choice of the field.</summary>
+		private const string PATIENT_NOT_READABLE=PATIENT_REFUSED+"the form's answer can't be read: ";
+		///<summary>The starts of the lines of what the form says No or None to and the chart has.</summary>
+		private const string ALLERGIES_DENIED="Allergies left in the chart (the form says that the patient does not have them): ";
+		private const string ALLERGIES_NEWER="Allergies not imported (changed in the chart after the form was filled out): ";
+		private const string PROBLEMS_NEWER="Problems not imported (changed in the chart after the form was filled out): ";
+		private const string PROBLEMS_DENIED="Problems left in the chart (the form says that the patient does not have them): ";
 		///<summary>The start of the lines of a save of which nobody can tell what became of it.</summary>
 		private const string PATIENT_UNSURE="Patient information may be missing in the chart: ";
 		private const string HEALTH_UNSURE="Allergies and problems may be missing in the chart: ";
@@ -90,8 +107,18 @@ namespace OpenPmsDentalBusiness {
 			yield return ("PatientRefused",PATIENT_UNSURE);
 			yield return ("AllergiesNotStopped",GetAllergiesNotStoppedText());
 			yield return ("ProblemsNotStopped",GetProblemsNotStoppedText());
+			yield return ("AllergiesNotStopped",ALLERGIES_DENIED);
+			yield return ("ProblemsNotStopped",PROBLEMS_DENIED);
 			yield return ("AllergiesUnmatched",GetAllergyNotImportedText(""));//the OpenPMS API's line of it is the same (importHealthHistory)
 			yield return ("ProblemsUnmatched",GetProblemNotImportedText(""));
+			yield return ("AllergiesUnmatched",EFormUnlistedTexts.Allergies.NoOther);
+			yield return ("AllergiesUnmatched",EFormUnlistedTexts.Allergies.OtherUnsaid);
+			yield return ("ProblemsUnmatched",EFormUnlistedTexts.Problems.NoOther);
+			yield return ("ProblemsUnmatched",EFormUnlistedTexts.Problems.OtherUnsaid);
+			yield return ("AllergiesUnmatched",ALLERGY_UNCLEAR);
+			yield return ("ProblemsUnmatched",PROBLEM_UNCLEAR);
+			yield return ("AllergyNames",EFormUnlistedTexts.Allergies.AddedAsOther);
+			yield return ("ProblemNames",EFormUnlistedTexts.Problems.AddedAsOther);
 			yield return ("HealthRefused",GetHealthRefusedText());
 			yield return ("HealthRefused",HEALTH_UNSURE);
 			yield return ("AllergyNames",CHECK_NAME+"allergy \"");
@@ -111,7 +138,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>What was not imported as numbers alone, without the names that the lines have. dictCounts: how many a line names, for one that names several; any other stands for one.</summary>
 		private static List<AuditLeftOut> GetLeftOut(List<string> listNotImported,Dictionary<string,int> dictCounts) {
 			return GetReasons().Select(x => new AuditLeftOut { Reason=x.reason,Count=listNotImported.Where(y => y.StartsWith(x.start,StringComparison.Ordinal))
-				.Sum(y => dictCounts.TryGetValue(y,out int count) ? count : 1) }).Where(x => x.Count>0).ToList();
+				.Sum(y => dictCounts.TryGetValue(y,out int count) ? count : 1) }).GroupBy(x => x.Reason).Select(x => new AuditLeftOut { Reason=x.Key,Count=x.Sum(y => y.Count) })
+				.Where(x => x.Count>0).ToList();
 		}
 
 		///<summary>Whether the next try may still get it through. Beside no answer at all: the first request is still running (the transport sends one again at once when the connection breaks), or somebody else is saving
@@ -121,12 +149,57 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static bool IsLeftInChart(string line) {
-			return new[] { MEDS_NOT_ON_FORM,MEDS_REMOVED,ALLERGIES_REMOVED,PROBLEMS_REMOVED,ALLERGIES_BOTH,PROBLEMS_BOTH }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
+			return new[] { MEDS_NOT_ON_FORM,MEDS_REMOVED,MEDS_LEFT,ALLERGIES_REMOVED,PROBLEMS_REMOVED,ALLERGIES_BOTH,PROBLEMS_BOTH,ALLERGIES_DENIED,PROBLEMS_DENIED }.Any(x => line.StartsWith(x,StringComparison.Ordinal));
 		}
 
 		///<summary>The typed box of allergies or problems, when it is imported by itself. An emptied one too, which GetAutoImportFields leaves out. Null when there is none.</summary>
 		private static EFormField GetTypedField(EForm eForm,string dbLink) {
 			return eForm.ListEFormFields.Find(x => x.DbLink==dbLink && x.AutoImport && !x.IsHiddenCondit && EFormFieldsAvailable.IsAutoImportAllowed(x.DbLink));
+		}
+
+		///<summary>The questions of allergies or problems that are imported by themselves and have neither a Yes nor a No. The form had filled in a Yes for what the chart has (EFormFiller), so the patient took it away. Not "Other", of
+		///which nobody knows what it was, nor one that the patient typed as well.</summary>
+		private static List<string> GetNamesCleared(EForm eForm,string linkOther,string linkOne) {
+			string typed=HealthImportMatch.GetTyped(eForm.ListEFormFields,linkOther);
+			return eForm.ListEFormFields.FindAll(x => x.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && x.FieldType==EnumEFormFieldType.RadioButtons && x.AutoImport && !x.IsHiddenCondit
+				&& EFormFieldsAvailable.IsAutoImportAllowed(x.DbLink) && string.IsNullOrWhiteSpace(x.ValueString) && EFormYesNo.CanShowYesOfChart(x)).ConvertAll(x => x.DbLink.Substring(linkOne.Length))
+				.FindAll(x => !HealthImportMatch.IsSameName(x,HealthImportMatch.OTHER) && !HealthImportMatch.IsTypedToo(x,typed));
+		}
+
+		///<summary>What None or a No of the form would stop: a line for the allergies and one for the problems. The import by itself stops nothing. Not what the patient typed too, nor a No to "Other" of a patient with several,
+		///which has a line of its own. Call after the import.</summary>
+		private static List<string> GetDeniedTexts(EForm eForm,long patNum,Dictionary<string,int> dictCounts,out List<Allergy> listAllergiesDenied,out List<Disease> listDiseasesDenied) {
+			List<string> listLines=new List<string>();
+			List<EFormField> listEFormFields=eForm.ListEFormFields.FindAll(x => IsAutoImportField(x));
+			List<T> GetDenied<T>(string linkNone,string linkOther,string linkOne,Func<List<T>> funcGetActive,Func<List<T>,string,List<T>> funcFind,Func<T,string> funcGetText) {
+				List<string> listNames=listEFormFields.FindAll(x => x.DbLink.StartsWith(linkOne,StringComparison.Ordinal) && GetYesNo(x)==false).ConvertAll(x => x.DbLink.Substring(linkOne.Length));
+				bool isNone=listEFormFields.Exists(x => x.DbLink==linkNone && EFormYesNo.IsNone(x)) && !HealthImportMatch.SaysBoth(eForm.ListEFormFields,linkNone);
+				if(!isNone && listNames.Count==0) {
+					return new List<T>();
+				}
+				List<T> listActive=funcGetActive();
+				if(isNone) {
+					return listActive;
+				}
+				string typed=HealthImportMatch.GetTyped(eForm.ListEFormFields,linkOther);
+				return listNames.Where(x => !HealthImportMatch.IsTypedToo(x,typed)).SelectMany(x => {
+					List<T> listSame=funcFind(listActive,x);
+					return HealthImportMatch.IsWhichUnknown(x,listSame.Select(funcGetText)) ? new List<T>() : listSame;
+				}).Distinct().ToList();
+			}
+			void AddLine(string start,List<string> listNames) {
+				if(listNames.Count>0) {
+					listLines.Add(start+string.Join("; ",listNames));
+					dictCounts[listLines.Last()]=listNames.Count;
+				}
+			}
+			List<AllergyDef> listAllergyDefs=listEFormFields.Exists(x => x.DbLink=="allergiesNone" || x.DbLink.StartsWith("allergy:",StringComparison.Ordinal)) ? AllergyDefs.GetAll(includeHidden:true) : new List<AllergyDef>();
+			listAllergiesDenied=GetDenied("allergiesNone","allergiesOther","allergy:",() => Allergies.GetAll(patNum,showInactive:false),
+				(list,name) => HealthImportMatch.FindAllergies(list,listAllergyDefs,name),x => x.Reaction);
+			AddLine(ALLERGIES_DENIED,NameLikeness.GetNames(listAllergiesDenied,listAllergyDefs));
+			listDiseasesDenied=GetDenied("problemsNone","problemsOther","problem:",() => Diseases.Refresh(patNum,showActiveOnly:true),HealthImportMatch.FindProblems,x => x.PatNote);
+			AddLine(PROBLEMS_DENIED,NameLikeness.GetNames(listDiseasesDenied));
+			return listLines;
 		}
 
 		///<summary>A line for the allergies and one for the problems when the form says both None and an entry, and what None would have stopped. Call after the import.</summary>
@@ -135,22 +208,22 @@ namespace OpenPmsDentalBusiness {
 			bool IsBoth(string linkNone) => eForm.ListEFormFields.Exists(x => x.DbLink==linkNone && IsAutoImportField(x)) && HealthImportMatch.SaysBoth(eForm.ListEFormFields,linkNone);
 			void AddLine(string start,List<string> listNames) => listLines.Add(start+(listNames.Count==0 ? "" : ". Left in the chart: "+string.Join("; ",listNames)));
 			if(IsBoth("allergiesNone")) {
-				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"allergiesNone",isHiddenToo:false);
+				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"allergiesNone",isHiddenToo:false,isUnclearToo:true);
 				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
 				AddLine(ALLERGIES_BOTH,NameLikeness.GetNames(Allergies.GetAll(patNum,showInactive:false)
 					.FindAll(x => !HealthImportMatch.IsNamed(listNamed,listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)),listAllergyDefs));
 			}
 			if(IsBoth("problemsNone")) {
-				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"problemsNone",isHiddenToo:false);
+				List<string> listNamed=HealthImportMatch.GetNamed(eForm.ListEFormFields,"problemsNone",isHiddenToo:false,isUnclearToo:true);
 				AddLine(PROBLEMS_BOTH,NameLikeness.GetNames(Diseases.Refresh(patNum,showActiveOnly:true)
 					.FindAll(x => !HealthImportMatch.IsNamed(listNamed,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote))));
 			}
 			return listLines;
 		}
 
-		///<summary>What the patient took off the typed boxes of a form that is imported by itself. Nothing is stopped by it: the staff learn it, and choose. Call after the import: what None or a No has
-		///stopped is not named.</summary>
-		private static List<string> GetRemovedTexts(EForm eForm,long patNum,Dictionary<string,int> dictCounts) {
+		///<summary>What the patient took off the typed boxes of a form that is imported by itself, and the questions whose Yes they took away. Nothing is stopped by it: the staff learn it, and choose. Call after the import: what None or a No is about
+		///has been named already (GetDeniedTexts).</summary>
+		private static List<string> GetRemovedTexts(EForm eForm,long patNum,Dictionary<string,int> dictCounts,List<Allergy> listAllergiesNamed,List<Disease> listDiseasesNamed) {
 			List<string> listLines=new List<string>();
 			List<string> GetChecks(string link) => eForm.ListEFormFields.FindAll(x => x.DbLink.StartsWith(link,StringComparison.Ordinal)).ConvertAll(x => x.DbLink.Substring(link.Length));
 			void AddLine(string start,List<string> listNames) {
@@ -160,17 +233,25 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			EFormField eFormFieldAllergies=GetTypedField(eForm,"allergiesOther");
-			if(eFormFieldAllergies!=null) {
+			List<string> listAllergiesCleared=GetNamesCleared(eForm,"allergiesOther","allergy:");
+			if(eFormFieldAllergies!=null || listAllergiesCleared.Count>0) {
 				List<string> listChecks=GetChecks("allergy:");
 				List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-				AddLine(ALLERGIES_REMOVED,NameLikeness.GetNames(Allergies.GetAll(patNum,showInactive:false).FindAll(x => HealthImportMatch.WasShown(eForm,x.DateTStamp)
-					&& HealthImportMatch.IsNotTyped(eFormFieldAllergies.ValueString,listChecks,listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)),listAllergyDefs));
+				bool IsTakenOff(string name,string words) => listAllergiesCleared.Exists(x => HealthImportMatch.IsSameName(x,name))
+					|| (eFormFieldAllergies!=null && HealthImportMatch.IsNotTyped(HealthImportMatch.GetTyped(eForm.ListEFormFields,"allergiesOther"),listChecks,name,words));
+				AddLine(ALLERGIES_REMOVED,NameLikeness.GetNames(Allergies.GetAll(patNum,showInactive:false).FindAll(x => !listAllergiesNamed.Exists(y => y.AllergyNum==x.AllergyNum) && HealthImportMatch.WasShown(eForm,x.DateTStamp)
+					&& IsTakenOff(listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)?.Description,x.Reaction)),listAllergyDefs));
 			}
 			EFormField eFormFieldProblems=GetTypedField(eForm,"problemsOther");
-			if(eFormFieldProblems!=null) {
-				List<string> listChecks=GetChecks("problem:");
-				AddLine(PROBLEMS_REMOVED,NameLikeness.GetNames(Diseases.Refresh(patNum,showActiveOnly:true).FindAll(x => HealthImportMatch.WasShown(eForm,x.DateTStamp)
-					&& HealthImportMatch.IsNotTyped(eFormFieldProblems.ValueString,listChecks,DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote))));
+			List<string> listProblemsCleared=GetNamesCleared(eForm,"problemsOther","problem:");
+			if(eFormFieldProblems!=null || listProblemsCleared.Count>0) {
+				bool IsTakenOff(string name,string words) => listProblemsCleared.Exists(x => HealthImportMatch.IsSameName(x,name))
+					|| (eFormFieldProblems!=null && HealthImportMatch.IsNotTyped(HealthImportMatch.GetTyped(eForm.ListEFormFields,"problemsOther"),GetChecks("problem:"),name,words));
+				PatientsOwnWords patientsOwnWords=new PatientsOwnWords(patNum);
+				AddLine(PROBLEMS_REMOVED,NameLikeness.GetNames(Diseases.Refresh(patNum,showActiveOnly:true).FindAll(x => !listDiseasesNamed.Exists(y => y.DiseaseNum==x.DiseaseNum)
+					&& HealthImportMatch.WasShown(eForm,x.DateTStamp)
+					&& IsTakenOff(DiseaseDefs.GetName(x.DiseaseDefNum),x.PatNote)
+					&& (!OtherEntryConverts.IsOtherProblem(x) || patientsOwnWords.IsProblem(x.PatNote)))));//EFormFiller shows the patient no note of the staff
 			}
 			return listLines;
 		}
@@ -179,8 +260,8 @@ namespace OpenPmsDentalBusiness {
 		///name.</summary>
 		private static List<string> GetMedsLeftTexts(EForm eForm,long patNum,Dictionary<string,int> dictCounts) {
 			List<string> listLines=new List<string>();
-			EFormField eFormField=eForm.ListEFormFields.Find(x => x.FieldType==EnumEFormFieldType.MedicationList);
-			if(eFormField==null || eFormField.IsHiddenCondit || !EFormMedList.IsList(eFormField.ValueString)) {
+			EFormField eFormField=EFormMedList.GetFirst(eForm.ListEFormFields,out List<EFormMed> listEFormMeds,out bool isList);
+			if(eFormField==null || eFormField.IsHiddenCondit || !isList) {
 				return listLines;//no list, one that was never filled in, or text: it says nothing of what is not on it
 			}
 			EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eFormField.ValueLabel);
@@ -190,7 +271,7 @@ namespace OpenPmsDentalBusiness {
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);
 			List<string> listNames=NameLikeness.GetNames(listMedicationPats);
 			HealthImportMatch.MatchMeds(Enumerable.Range(0,listNames.Count).Select(x => (listNames[x],listMedicationPats[x].PatNote)).ToList(),
-				EFormMedList.Read(eFormField.ValueString),out List<EFormMedMatch> listEFormMedMatches);
+				listEFormMeds,out List<EFormMedMatch> listEFormMedMatches);
 			void AddLine(string start,bool wasShown) {
 				List<string> listNamesLeft=Enumerable.Range(0,listNames.Count).Where(x => !listEFormMedMatches[x].IsOnForm && !string.IsNullOrWhiteSpace(listNames[x])
 					&& HealthImportMatch.WasShown(eForm,eFormMedListLayout,listMedicationPats[x])==wasShown).Select(x => listNames[x]).ToList();
@@ -213,14 +294,21 @@ namespace OpenPmsDentalBusiness {
 			if(!listEFormFields.Exists(x => x.DbLink.StartsWith("allerg",StringComparison.Ordinal) || x.DbLink.StartsWith("problem",StringComparison.Ordinal))) {
 				return listLines;
 			}
-			List<Allergy> listAllergies=Allergies.GetAll(patNum,showInactive:false);
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-			List<Disease> listDiseases=Diseases.Refresh(patNum,showActiveOnly:true);
-			Api.ImportHealthHistoryRequest request=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,eForm.ListEFormFields,listAllergies,listAllergyDefs,listDiseases,
-				DiseaseDefs.GetDeepCopy(),IsAllergiesAsOther(),IsProblemsAsOther());
-			AddNamesToCheck(listLines,"allergy",request.Allergies.Select(x => x.Name),() => HealthNames.ForAllergies(Allergies.GetAll(patNum,showInactive:true),AllergyDefs.GetAll(includeHidden:true)));
-			AddNamesToCheck(listLines,"problem",request.Problems.Select(x => x.Name),() => HealthNames.ForProblems(Diseases.Refresh(patNum,showActiveOnly:false)));
+			List<string> listNamesAllergies=new List<string>();
+			List<string> listNamesProblems=new List<string>();
+			MakeHealthRequest(eForm,listEFormFields,patNum,new List<string>(),listNamesAllergies,listNamesProblems);
+			AddNamesToCheck(listLines,"allergy",listNamesAllergies,() => HealthNames.ForAllergies(Allergies.GetAll(patNum,showInactive:true),AllergyDefs.GetAll(includeHidden:true)));
+			AddNamesToCheck(listLines,"problem",listNamesProblems,() => HealthNames.ForProblems(Diseases.Refresh(patNum,showActiveOnly:false)));
 			return listLines;
+		}
+
+		///<summary>What of the form's allergies and problems goes into the chart (HealthImports.MakeEFormAuto), by the patient's chart and the practice's lists as they are now.</summary>
+		private static Api.ImportHealthHistoryRequest MakeHealthRequest(EForm eForm,List<EFormField> listEFormFields,long patNum,List<string> listNotImported,List<string> listNamesAllergies=null,
+			List<string> listNamesProblems=null)
+		{
+			return Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),
+				AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),
+				IsAllergiesAsOther(),IsProblemsAsOther(),listNotImported,listNamesAllergies,listNamesProblems);
 		}
 
 		private static void AddNamesToCheck(List<string> listLines,string kind,IEnumerable<string> names,Func<HealthNames> funcGetHealthNames) {
@@ -237,12 +325,6 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>The fields that stop something before those that add, so that nothing is stopped that the same form adds.</summary>
-		internal static List<EFormField> OrderStopsFirst(List<EFormField> listEFormFields) {
-			return listEFormFields.OrderBy(x => x.DbLink.In("allergiesNone","problemsNone")
-				|| ((x.DbLink.StartsWith("allergy:",StringComparison.Ordinal) || x.DbLink.StartsWith("problem:",StringComparison.Ordinal)) && GetYesNo(x)==false) ? 0 : 1).ToList();
-		}
-
 		///<summary>The line of an e-mail address that auto import left out because another patient's chart has it (UNIQUE-EMAIL). It goes in the Audit
 		///Trail too, so it names neither the address nor the other patient; Import on the form names them.</summary>
 		public static string GetEmailNotImportedText() {
@@ -257,7 +339,21 @@ namespace OpenPmsDentalBusiness {
 			List<string> listNamesToCheck=listNotImported.FindAll(x => x.StartsWith(CHECK_NAME,StringComparison.Ordinal));
 			List<string> listMessages=new List<string>();
 			List<string> listLeftInChart=listNotImported.FindAll(x => IsLeftInChart(x));
-			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x) && !listLeftInChart.Contains(x))));
+			List<string> listWaiting=listNotImported.FindAll(x => new[] { PATIENT_WAITING,ALLERGIES_NEWER,PROBLEMS_NEWER }.Any(y => x.StartsWith(y,StringComparison.Ordinal)));
+			List<string> listAsOther=listNotImported.FindAll(x => IsAddedAsOther(x));
+			List<string> listUnclear=listNotImported.FindAll(x => x.StartsWith(ALLERGY_UNCLEAR,StringComparison.Ordinal) || x.StartsWith(PROBLEM_UNCLEAR,StringComparison.Ordinal));
+			if(listUnclear.Count>0) {
+				listMessages.Add(Lans.g("EFormImport","The form's answer to these is neither a clear Yes nor a clear No:")+"\r\n"+string.Join("\r\n",listUnclear)+"\r\n"
+					+Lans.g("EFormImport","Ask the patient, then use Import on the form to decide."));
+			}
+			listMessages.Add(GetSkippedMessage(listNotImported.FindAll(x => !listNamesToCheck.Contains(x) && !listLeftInChart.Contains(x) && !listWaiting.Contains(x) && !listAsOther.Contains(x) && !listUnclear.Contains(x))));
+			if(listAsOther.Count>0) {
+				listMessages.Add(Lans.g("EFormImport","The practice's list does not have these names. They are in the chart as Other, in the patient's words:")+"\r\n"+string.Join("\r\n",listAsOther)+"\r\n"
+					+Lans.g("EFormImport","Open each one in the patient's medical history and use Convert to put it under its right name."));
+			}
+			if(listWaiting.Count>0) {
+				listMessages.Add(string.Join("\r\n",listWaiting)+"\r\n"+Lans.g("EFormImport","Compare the two, then use Import on the form for what the chart is to have."));
+			}
 			if(listNamesToCheck.Count>0) {
 				listMessages.Add(Lans.g("EFormImport","These names may be misspelled, or be in the chart twice:")+"\r\n"+string.Join("\r\n",listNamesToCheck));
 			}
@@ -265,6 +361,10 @@ namespace OpenPmsDentalBusiness {
 				listMessages.Add(string.Join("\r\n",listLeftInChart)+"\r\n"+Lans.g("EFormImport","Ask the patient, then use Import on the form to stop the ones that no longer apply."));
 			}
 			return string.Join("\r\n\r\n",listMessages.Where(x => x!=""));
+		}
+
+		private static bool IsAddedAsOther(string line) {
+			return line.StartsWith(EFormUnlistedTexts.Allergies.AddedAsOther,StringComparison.Ordinal) || line.StartsWith(EFormUnlistedTexts.Problems.AddedAsOther,StringComparison.Ordinal);
 		}
 
 		private static string GetSkippedMessage(List<string> listNotImported) {
@@ -281,6 +381,107 @@ namespace OpenPmsDentalBusiness {
 					: "Use Import on the form to add them as Other, or add them by hand.");
 		}
 		#endregion Unmatched allergies and problems (ODOPTS)
+
+		#region Import by the server (EFORM-SERVER)
+		///<summary>Whether the practice's server takes the answers of a new form over by itself: it fills what is empty in the chart and adds allergies and problems, and an alert tells what waits for a person. Then the program
+		///imports nothing by itself. False for capabilities that are not known.</summary>
+		public static bool IsImportedByServer(Api.SystemCapabilities systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/eforms","ImportsUnasked");
+		}
+
+		///<summary>Whether the server imports a stored form by itself when it is asked to (ImportFromForm).</summary>
+		public static bool IsImportedFromForm(Api.SystemCapabilities systemCapabilities) {
+			return IsImportedByServer(systemCapabilities) || (systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/eforms","ImportsByItself"));
+		}
+
+		///<summary>Asks the server to import the form as it stored it, by the same rule as ImportAutoFields, and returns the lines of what waits for a person (GetNotImportedMessage). It imports once: asked again, or when it
+		///did it unasked, it only says what waits. Throws ApiException.</summary>
+		public static List<string> ImportFromForm(EForm eForm) {
+			return GetTextsOfWaits(PatientImports.ImportFromForm(eForm.PatNum,eForm.EFormNum),eForm.ListEFormFields);
+		}
+
+		///<summary>The lines of what waits, as ImportAutoFields has them. Not of answers that the practice did not set to import by themselves: Import on the form is for those, as ever.</summary>
+		public static List<string> GetTextsOfWaits(List<PatientFormWaiting> listWaits,List<EFormField> listEFormFields) {
+			List<string> listFieldNames=new List<string>();
+			List<string> listLines=new List<string>();
+			Dictionary<string,List<string>> dictNames=new Dictionary<string,List<string>>();
+			void AddName(string start,string name) {
+				if(!dictNames.ContainsKey(start)) {
+					dictNames.Add(start,new List<string>());
+				}
+				dictNames[start].Add(name);
+			}
+			foreach(PatientFormWaiting wait in listWaits) {
+				string link=listEFormFields.Find(x => x.EFormFieldNum==wait.EFormFieldNum)?.DbLink??"";
+				bool isAllergy=wait.AllergyNum!=0 || link.StartsWith("allerg",StringComparison.Ordinal);
+				bool isProblem=wait.DiseaseNum!=0 || link.StartsWith("problem",StringComparison.Ordinal);
+				switch(wait.Reason) {
+					case "by_hand":
+						string textUnclear=listEFormFields.FindAll(x => x.EFormFieldNum==wait.EFormFieldNum).ConvertAll(x => GetUnclearText(x)).Find(x => x!=null);
+						EFormField eFormFieldNo=listEFormFields.Find(x => (isAllergy || isProblem) && wait.Name!="" && HealthImportMatch.IsNoAndTyped(x,isAllergy ? "allergy:" : "problem:",
+							HealthImportMatch.GetTyped(listEFormFields,isAllergy ? "allergiesOther" : "problemsOther")) && HealthImportMatch.IsSameName(x.DbLink.Substring(x.DbLink.IndexOf(':')+1),wait.Name));
+						textUnclear??=eFormFieldNo==null ? null : GetNoAndTypedText(eFormFieldNo);
+						if(textUnclear!=null) {
+							listLines.Add(textUnclear);
+						}
+						break;
+					case "would_overwrite":
+					case "differs":
+					case "belongs_together":
+						if(isAllergy || isProblem) {
+							AddName(isAllergy ? ALLERGIES_DENIED : PROBLEMS_DENIED,wait.Name);
+						}
+						else {
+							listFieldNames.Add(link);
+						}
+						break;
+					case "newer_in_chart"://staff made it inactive since, or wrote another value
+						if(isAllergy || isProblem) {
+							AddName(isAllergy ? ALLERGIES_NEWER : PROBLEMS_NEWER,wait.Name);
+						}
+						else {
+							listFieldNames.Add(link);
+						}
+						break;
+					case "would_make_inactive":
+					case "none_while_active":
+						AddName(isAllergy ? ALLERGIES_DENIED : PROBLEMS_DENIED,wait.Name);
+						break;
+					case "not_on_form":
+						AddName(isAllergy ? ALLERGIES_REMOVED : isProblem ? PROBLEMS_REMOVED : MEDS_LEFT,wait.Name);
+						break;
+					case "none_and_named":
+						listLines.Add(isAllergy ? ALLERGIES_BOTH : PROBLEMS_BOTH);
+						break;
+					case "other":
+						EFormUnlistedTexts eFormUnlistedTexts=isAllergy ? EFormUnlistedTexts.Allergies : EFormUnlistedTexts.Problems;
+						EFormField eFormField=listEFormFields.Find(x => x.EFormFieldNum==wait.EFormFieldNum);
+						listLines.Add(eFormField!=null && GetYesNo(eFormField)!=false ? eFormUnlistedTexts.OtherUnsaid : eFormUnlistedTexts.NotStopped);//a Yes, or the word in the typed list; else a No
+						break;
+					case "not_in_list":
+					case "almost_in_list":
+						listLines.Add(wait.AllergyNum!=0 ? EFormUnlistedTexts.Allergies.AddedAsOther+wait.Name : wait.DiseaseNum!=0 ? EFormUnlistedTexts.Problems.AddedAsOther+wait.Name
+							: (isAllergy ? "Allergy" : "Problem")+" not imported (the list has no such name): "+wait.Name);
+						break;
+					case "email_on_other_chart":
+						listLines.Add(GetEmailNotImportedText());
+						break;
+					case "insurance_incomplete":
+					case "insurance_gone":
+						listLines.Add("Insurance not imported"+(wait.Name=="" ? "" : ": "+wait.Name));
+						break;
+					default://an answer that could not be read, a medication, and what a later server says
+						listLines.Add("Not imported: "+(wait.Name!="" ? wait.Name : link!="" ? link : "an answer of the form")+(wait.Reason=="" ? "" : " ("+wait.Reason.Replace('_',' ')+")"));
+						break;
+				}
+			}
+			if(listFieldNames.Count>0) {
+				listLines.Insert(0,PATIENT_WAITING+string.Join(", ",listFieldNames.Distinct()));
+			}
+			listLines.AddRange(dictNames.Select(x => x.Key+string.Join("; ",x.Value.Distinct())));
+			return listLines.Distinct().ToList();
+		}
+		#endregion Import by the server (EFORM-SERVER)
 
 		///<summary>Call before the save. Auto import runs once, on the save that first inserts the form, and only for a form tied to a patient. A form
 		///already in the database (saved earlier on the desktop, or filled and handled by Open Dental) is never imported again by opening and saving
@@ -313,10 +514,40 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		///<summary>The fields of the form that auto import would write. Sets the conditional-logic flags on the form's fields.</summary>
+		///<summary>The fields of the form that auto import would write. Of two fields for one thing the first counts, as in the import window; but of typed allergies or problems each does. Sets the conditional-logic flags on the form's fields.</summary>
 		public static List<EFormField> GetAutoImportFields(EForm eForm) {
-			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields);
-			return eForm.ListEFormFields.FindAll(x => IsAutoImportField(x));
+			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields,eForm.DateTimeShown);
+			List<EFormField> listAnswers=GetAnswers(eForm);
+			return eForm.ListEFormFields.FindAll(x => IsAutoImportField(x) && (x.DbLink=="allergiesOther" || x.DbLink=="problemsOther" || !listAnswers.Exists(y => y.DbLink==x.DbLink) || listAnswers.Contains(x)));
+		}
+
+		///<summary>The fields that showed and have an answer, whether they import by themselves or not; of two with the same link the first. Call EFormFields.SetIsHiddenConditFlags first.</summary>
+		private static List<EFormField> GetAnswers(EForm eForm) {
+			return eForm.ListEFormFields.FindAll(x => !x.IsHiddenCondit && !string.IsNullOrEmpty(x.DbLink) && !string.IsNullOrWhiteSpace(x.ValueString)).GroupBy(x => x.DbLink).Select(x => x.First()).ToList();
+		}
+
+		///<summary>The fields of the patient whose answer says nothing that the chart can hold: no date, or no choice of the field.</summary>
+		private static List<string> GetNamesNotReadable(List<EFormField> listEFormFields) {
+			bool IsReadable(EFormField eFormField) {
+				string value=eFormField.ValueString;
+				switch(eFormField.DbLink) {
+					case "Birthdate":
+						return PIn.Date(value).Year>=1880;
+					case "Gender":
+						return Enum.TryParse(value,out PatientGender patientGender) && Enum.IsDefined(typeof(PatientGender),patientGender);
+					case "Position":
+						return Enum.TryParse(value,out PatientPosition patientPosition) && Enum.IsDefined(typeof(PatientPosition),patientPosition);
+					case "PreferConfirmMethod":
+					case "PreferContactMethod":
+					case "PreferRecallMethod":
+						return TryParseContactMethod(value,out ContactMethod _);
+					case "StudentStatus":
+						return value.In("N","P","F");
+					default:
+						return true;
+				}
+			}
+			return listEFormFields.FindAll(x => !IsReadable(x)).ConvertAll(x => x.DbLink);
 		}
 
 		///<summary>Copies the patient and patient-note answers of these fields onto the objects passed in. Fields with other links are ignored. Returns
@@ -406,7 +637,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						string ssn=value;
 						if(CultureInfo.CurrentCulture.Name=="en-US") {
-							ssn=ssn.Replace("-","");//stored without dashes
+							ssn=new string(ssn.Where(x => x!='-' && !char.IsWhiteSpace(x)).ToArray());//stored without punctuation
 						}
 						if(patient.IsSsnMasked || patient.SSN!=ssn) {//a masked one is compared by the OpenPMS API
 							listChanges.Add(patient.IsSsnMasked ? dbLink+" taken from the form" : "SSN changed");//the number itself is not written to the audit trail
@@ -451,6 +682,93 @@ namespace OpenPmsDentalBusiness {
 			actionSet(valueNew);
 		}
 
+		///<summary>The import by itself replaces nothing: puts back each field in which the chart has something else, and returns their names. An address is one thing, and so are an emergency contact's name and phone: when one
+		///part waits, all of it does, so that no address is put together of two. A part waits when the chart has something else in it, and when the practice did not set it to import by itself and the chart doesn't have that answer
+		///(listAnswers: all answers of the form). All of it waits, too, while the chart has a street that the form doesn't give: an empty city beside it may be another address's. Without a
+		///street in the chart the form has to give all parts that are there. So it is with the name of the emergency contact. What differs only in capitals, blanks or the punctuation of a number is the same: the chart's stays, and nothing waits. listSame: the names of those.</summary>
+		private static List<string> KeepWhatTheChartHas(Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld,List<EFormField> listAnswers,out List<string> listSame) {
+			List<string> listKept=new List<string>();
+			List<string> listFieldsSame=new List<string>();
+			void KeepAsOne(string nameFirst,Dictionary<string,string> dictChart,params (string name,bool hasOld,bool isChanged,Action actionPutBack)[] arrayFields) {
+				bool IsAsInChart(EFormField eFormField) {
+					return IsSameAnswer(dictChart[eFormField.DbLink],eFormField.ValueString,isNumber:eFormField.DbLink=="ICEPhone");
+				}
+				List<EFormField> listParts=listAnswers.FindAll(x => dictChart.ContainsKey(x.DbLink));
+				List<string> listNamesByHand=listParts.FindAll(x => !IsAutoImportField(x) && !IsAsInChart(x)).ConvertAll(x => x.DbLink);
+				//The street, or the contact's name, says which address or whose number it is. Where the chart has none of these, the form has to say everything that is there.
+				List<string> listNamesToSay=dictChart.Where(x => !string.IsNullOrWhiteSpace(x.Value)).Select(x => x.Key).ToList();
+				if(listNamesToSay.Contains(nameFirst)) {
+					listNamesToSay=new List<string> { nameFirst };
+				}
+				bool isAnotherOne=listNamesToSay.Exists(x => !listParts.Exists(y => y.DbLink==x && IsAsInChart(y)));
+				if(!arrayFields.Any(x => x.isChanged) || (listNamesByHand.Count==0 && !isAnotherOne && !arrayFields.Any(x => x.hasOld && x.isChanged))) {
+					return;
+				}
+				foreach((string name,bool hasOld,bool isChanged,Action actionPutBack) in arrayFields.Where(x => x.isChanged || listNamesByHand.Contains(x.name))) {
+					if(isChanged) {
+						actionPutBack();
+					}
+					listKept.Add(name);
+				}
+			}
+			void Keep((string,bool,bool,Action) field) {
+				KeepAsOne("",new Dictionary<string,string>(),field);
+			}
+			(string,bool,bool,Action) Text(string name,string valueOld,string valueNew,Action<string> actionSet,bool isNumber=false) {
+				bool isChanged=(valueOld??"")!=(valueNew??"");
+				if(isChanged && !string.IsNullOrWhiteSpace(valueOld) && IsSameAnswer(valueOld,valueNew,isNumber)) {
+					actionSet(valueOld);
+					listFieldsSame.Add(name);
+					isChanged=false;
+				}
+				return (name,!string.IsNullOrWhiteSpace(valueOld),isChanged,() => actionSet(valueOld));
+			}
+			(string,bool,bool,Action) Choice<T>(string name,T valueOld,T valueNew,T valueNone,Action<T> actionSet) where T:struct {
+				return (name,!valueOld.Equals(valueNone),!valueOld.Equals(valueNew),() => actionSet(valueOld));
+			}
+			Keep(Text("LName",patientOld.LName,patient.LName,x => patient.LName=x));
+			Keep(Text("FName",patientOld.FName,patient.FName,x => patient.FName=x));
+			Keep(Text("MiddleI",patientOld.MiddleI,patient.MiddleI,x => patient.MiddleI=x));
+			Keep(Text("Preferred",patientOld.Preferred,patient.Preferred,x => patient.Preferred=x));
+			KeepAsOne("Address",new Dictionary<string,string> { ["Address"]=patientOld.Address,["Address2"]=patientOld.Address2,["City"]=patientOld.City,["State"]=patientOld.State,["Zip"]=patientOld.Zip },
+				Text("Address",patientOld.Address,patient.Address,x => patient.Address=x),Text("Address2",patientOld.Address2,patient.Address2,x => patient.Address2=x),
+				Text("City",patientOld.City,patient.City,x => patient.City=x),Text("State",patientOld.State,patient.State,x => patient.State=x),Text("Zip",patientOld.Zip,patient.Zip,x => patient.Zip=x));
+			Keep(Text("HmPhone",patientOld.HmPhone,patient.HmPhone,x => patient.HmPhone=x,isNumber:true));
+			Keep(Text("WirelessPhone",patientOld.WirelessPhone,patient.WirelessPhone,x => patient.WirelessPhone=x,isNumber:true));
+			Keep(Text("WkPhone",patientOld.WkPhone,patient.WkPhone,x => patient.WkPhone=x,isNumber:true));
+			Keep(Text("Email",patientOld.Email,patient.Email,x => patient.Email=x));
+			KeepAsOne("ICEName",new Dictionary<string,string> { ["ICEName"]=patientNoteOld.ICEName,["ICEPhone"]=patientNoteOld.ICEPhone },
+				Text("ICEName",patientNoteOld.ICEName,patientNote.ICEName,x => patientNote.ICEName=x),Text("ICEPhone",patientNoteOld.ICEPhone,patientNote.ICEPhone,x => patientNote.ICEPhone=x,isNumber:true));
+			Keep(Text("StudentStatus",patientOld.StudentStatus,patient.StudentStatus,x => patient.StudentStatus=x));
+			Keep(Text("SSN",patientOld.SsnShown,patient.SsnShown,x => patient.SSN=x,isNumber:true));//a masked one is one that the chart has
+			//Of a birth date that this user may not see, nobody knows here whether the chart has one.
+			Keep(("Birthdate",!patientOld.IsBirthdateTold || patientOld.Birthdate.Year>=1880,patient.IsBirthdateTold && (!patientOld.IsBirthdateTold || patient.Birthdate.Date!=patientOld.Birthdate.Date),
+				() => patient.Birthdate=patientOld.IsBirthdateTold ? patientOld.Birthdate : DateTime.MinValue));
+			Keep(Choice("Gender",patientOld.Gender,patient.Gender,PatientGender.Unknown,x => patient.Gender=x));
+			//Single is what every new chart has, so it may be nobody's answer. It is still one that staff can have chosen.
+			Keep(("Position",true,patientOld.Position!=patient.Position,() => patient.Position=patientOld.Position));
+			Keep(Choice("PreferConfirmMethod",patientOld.PreferConfirmMethod,patient.PreferConfirmMethod,ContactMethod.None,x => patient.PreferConfirmMethod=x));
+			Keep(Choice("PreferContactMethod",patientOld.PreferContactMethod,patient.PreferContactMethod,ContactMethod.None,x => patient.PreferContactMethod=x));
+			Keep(Choice("PreferRecallMethod",patientOld.PreferRecallMethod,patient.PreferRecallMethod,ContactMethod.None,x => patient.PreferRecallMethod=x));
+			listSame=listFieldsSame;
+			return listKept;
+		}
+
+		///<summary>Two answers that differ only in capitals and blanks. isNumber: also in the punctuation of a phone number or a Social Security number.</summary>
+		private static bool IsSameAnswer(string value1,string value2,bool isNumber) {
+			string Simplify(string value) {
+				return string.Join(" ",(value??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
+			}
+			string GetDigits(string value) {
+				return new string((value??"").Where(x => x>='0' && x<='9').ToArray());
+			}
+			if(string.Equals(Simplify(value1),Simplify(value2),StringComparison.OrdinalIgnoreCase)) {
+				return true;
+			}
+			//Letters are not punctuation: an extension, or the X of a masked number.
+			return isNumber && GetDigits(value1)!="" && GetDigits(value1)==GetDigits(value2) && !value1.Concat(value2).Any(x => char.IsLetter(x));
+		}
+
 		private static bool TryParseContactMethod(string value,out ContactMethod contactMethod) {
 			return Enum.TryParse(value,out contactMethod) && Enum.IsDefined(typeof(ContactMethod),contactMethod);
 		}
@@ -476,7 +794,9 @@ namespace OpenPmsDentalBusiness {
 			listNotImported=new List<string>();
 			List<string> listChangesAll=new List<string>();
 			List<EFormField> listEFormFields=GetAutoImportFields(eForm);
-			if(listEFormFields.Count==0 && GetTypedField(eForm,"allergiesOther")==null && GetTypedField(eForm,"problemsOther")==null) {
+			if(listEFormFields.Count==0 && GetTypedField(eForm,"allergiesOther")==null && GetTypedField(eForm,"problemsOther")==null && GetNamesCleared(eForm,"allergiesOther","allergy:").Count==0
+				&& GetNamesCleared(eForm,"problemsOther","problem:").Count==0)
+			{
 				return listChangesAll;
 			}
 			Patient patientOld=Patients.GetPat(eForm.PatNum);
@@ -485,7 +805,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			string strSource="eForm #"+eForm.EFormNum+" ("+eForm.Description+")";
 			Dictionary<string,int> dictCounts=new Dictionary<string,int>();
-			if(listEFormFields.Count==0) {//only a typed box that the patient emptied
+			if(listEFormFields.Count==0) {//only a typed box that the patient emptied, or a question whose answer they took away
 				AddLeftInChart(eForm,patientOld.PatNum,listNotImported,dictCounts);
 				LogAutoImport(eForm,strSource,listChangesAll,listNotImported,dictCounts);
 				return listChangesAll;
@@ -503,6 +823,15 @@ namespace OpenPmsDentalBusiness {
 				PatientNote patientNoteOld=patientNote.Copy();
 				List<string> listNotImportedPatient=new List<string>();
 				List<string> listChangesPatient=ApplyPatientFields(listEFormFields,patient,patientNote);
+				List<string> listWaiting=KeepWhatTheChartHas(patient,patientOld,patientNote,patientNoteOld,GetAnswers(eForm),out List<string> listSame);
+				listChangesPatient.RemoveAll(x => listWaiting.Concat(listSame).Any(y => x.StartsWith(y+" ",StringComparison.Ordinal)));
+				if(listWaiting.Count>0) {
+					listNotImportedPatient.Add(PATIENT_WAITING+string.Join(", ",listWaiting));
+				}
+				List<string> listNotReadable=GetNamesNotReadable(listEFormFields);
+				if(listNotReadable.Count>0) {
+					listNotImportedPatient.Add(PATIENT_NOT_READABLE+string.Join(", ",listNotReadable));
+				}
 				//UNIQUE-EMAIL: checked before anything is saved. An address on another patient's chart is left out and reported; the rest is imported.
 				if(PatientEmailRule.KeepEmailIfTaken(patient,patientOld.Email)) {
 					listChangesPatient.RemoveAll(x => x.StartsWith("Email changed from '",StringComparison.Ordinal));
@@ -530,12 +859,13 @@ namespace OpenPmsDentalBusiness {
 					progress.ListChanges.AddRange(ImportHealthRouted(eForm,listEFormFields,patient.PatNum,listNotImportedHealth,progress));
 				}
 				else {
-					List<string> listChangesAllergies=ImportAllergies(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImportedHealth);
+					Api.ImportHealthHistoryRequest request=MakeHealthRequest(eForm,listEFormFields,patient.PatNum,listNotImportedHealth);
+					List<string> listChangesAllergies=ImportAllergies(request,patient.PatNum);
 					if(listChangesAllergies.Count>0) {
 						SecurityLogs.MakeLogEntry(EnumPermType.PatAllergyListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesAllergies));
 						progress.ListChanges.AddRange(listChangesAllergies);
 					}
-					List<string> listChangesProblems=ImportProblems(listEFormFields,eForm.ListEFormFields,patient.PatNum,listNotImportedHealth);
+					List<string> listChangesProblems=ImportProblems(request,patient.PatNum);
 					if(listChangesProblems.Count>0) {
 						SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,patient.PatNum,"Auto import from "+strSource+":\r\n"+string.Join("\r\n",listChangesProblems));
 						progress.ListChanges.AddRange(listChangesProblems);
@@ -569,8 +899,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>After the import: what the form lacks and the chart still has.</summary>
 		private static void AddLeftInChart(EForm eForm,long patNum,List<string> listNotImported,Dictionary<string,int> dictCounts) {
+			listNotImported.AddRange(GetUnclearTexts(eForm));
 			listNotImported.AddRange(GetBothTexts(eForm,patNum));
-			listNotImported.AddRange(GetRemovedTexts(eForm,patNum,dictCounts));
+			listNotImported.AddRange(GetDeniedTexts(eForm,patNum,dictCounts,out List<Allergy> listAllergiesDenied,out List<Disease> listDiseasesDenied));
+			listNotImported.AddRange(GetRemovedTexts(eForm,patNum,dictCounts,listAllergiesDenied,listDiseasesDenied));
 			listNotImported.AddRange(GetMedsLeftTexts(eForm,patNum,dictCounts));
 		}
 
@@ -596,9 +928,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				if(progress.HealthAsked==null) {
 					List<string> listLeft=new List<string>();
-					progress.HealthAsked=Api.Clinical.HealthImports.MakeEFormAuto(eForm.EFormNum,listEFormFields,
-						eForm.ListEFormFields,Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true).OrderBy(x => x.IsHidden).ToList(),Diseases.Refresh(patNum,showActiveOnly:true),
-						DiseaseDefs.GetDeepCopy().OrderBy(x => x.IsHidden).ToList(),IsAllergiesAsOther(),IsProblemsAsOther(),listLeft);
+					progress.HealthAsked=MakeHealthRequest(eForm,listEFormFields,patNum,listLeft);
 					progress.ListHealthLeft.AddRange(listLeft);
 				}
 				listNotImported.AddRange(progress.ListHealthLeft);
@@ -610,270 +940,66 @@ namespace OpenPmsDentalBusiness {
 				return healthImportResult.Changes;
 			}
 			catch(Api.ApiException ex) when(!IsToTryAgain(ex)) {
+				listNotImported.RemoveAll(x => IsAddedAsOther(x));//it was not
 				listNotImported.Add(ex.IsMaybeSaved ? HEALTH_UNSURE+UNSURE : GetHealthRefusedText()+" "+ex.Message);
 				return new List<string>();
 			}
 		}
 
-		///<summary>allergiesNone, allergiesOther and allergy: fields. listEFormFieldsAll is every field of the form; typed-in allergies already covered
-		///by an allergy: field are skipped. listNotImported gets a line (GetAllergyNotImportedText) for each typed allergy that matches no allergy in
-		///the list while EFormImportAllergiesAsOther is off.</summary>
-		private static List<string> ImportAllergies(List<EFormField> listEFormFields,List<EFormField> listEFormFieldsAll,long patNum,
-			List<string> listNotImported)
-		{
+		///<summary>What HealthImports.MakeEFormAuto asks the OpenPMS API to add, added in the database. Returns the lines of the changes.</summary>
+		private static List<string> ImportAllergies(Api.ImportHealthHistoryRequest request,long patNum) {
 			List<string> listChanges=new List<string>();
-			if(!listEFormFields.Exists(x => x.DbLink.In("allergiesNone","allergiesOther") || x.DbLink.StartsWith("allergy:"))) {
-				return listChanges;
-			}
-			listEFormFields=OrderStopsFirst(listEFormFields);
-			string allergiesTyped=listEFormFieldsAll.Find(x=>x.DbLink=="allergiesOther")?.ValueString;
-			List<string> listStrAllergiesChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("allergy:")).Select(x=>x.DbLink.Substring(8)).ToList();
-			List<Allergy> listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);//just active allergies
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);//AllergyDefs are not cached
-			for(int i=0;i<listEFormFields.Count;i++) {
-				EFormField eFormField=listEFormFields[i];
-				if(eFormField.DbLink=="allergiesNone") {
-					if(eFormField.ValueString!="X" || HealthImportMatch.SaysBoth(listEFormFieldsAll,"allergiesNone")) {
-						continue;
-					}
-					for(int a=0;a<listAllergiesPat.Count;a++) {
-						listAllergiesPat[a].StatusIsActive=false;
-						Allergies.Update(listAllergiesPat[a]);
-						listChanges.Add("Allergy set inactive: "+GetAllergyName(listAllergiesPat[a],listAllergyDefs));
-					}
-					listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-					continue;
-				}
-				if(eFormField.DbLink=="allergiesOther") {
-					List<string> listStrsInput=HealthImportMatch.SplitTyped(eFormField.ValueString);
-					for(int a=0;a<listStrsInput.Count;a++) {
-						if(listStrAllergiesChecks.Contains(listStrsInput[a])) {
-							continue;//covered by a checkbox or radio button
-						}
-						if(HealthImportMatch.HasTypedAllergy(listAllergiesPat,listAllergyDefs,listStrsInput[a])) {
-							continue;//the patient has it already
-						}
-						AllergyDef allergyDef=AllergyDefs.GetForName(listStrsInput[a]);//also a hidden one, whose alerts the patient needs too
-						if(allergyDef==null && !IsAllergiesAsOther()) {
-							//ODOPTS: EFormImportAllergiesAsOther off, an unmatched allergy is not imported, but it is recorded and shown.
-							listNotImported.Add(GetAllergyNotImportedText(listStrsInput[a]));
-							continue;
-						}
-						if(allergyDef==null) {
-							//No matching definition: the catch-all "Other" definition, with the typed text in Reaction.
-							AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");//also a hidden one, instead of making a second one
-							if(allergyDefOther==null) {
-								allergyDefOther=new AllergyDef();
-								allergyDefOther.Description="Other";
-								AllergyDefs.Insert(allergyDefOther);
-								listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-							}
-							Allergy allergyOther=new Allergy();
-							allergyOther.PatNum=patNum;
-							allergyOther.AllergyDefNum=allergyDefOther.AllergyDefNum;
-							allergyOther.Reaction=listStrsInput[a];
-							allergyOther.StatusIsActive=true;
-							Allergies.Insert(allergyOther);
-							listChanges.Add("Allergy added: Other ("+listStrsInput[a]+")");
-							listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-							continue;
-						}
-						Allergy allergyMatch=new Allergy();
-						allergyMatch.PatNum=patNum;
-						allergyMatch.AllergyDefNum=allergyDef.AllergyDefNum;
-						allergyMatch.StatusIsActive=true;
-						Allergies.Insert(allergyMatch);
-						listChanges.Add("Allergy added: "+allergyDef.Description);
-						listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-					}
-					continue;
-				}
-				if(eFormField.DbLink.StartsWith("allergy:")) {
-					bool? hasAllergy=GetYesNo(eFormField);
-					if(hasAllergy==null) {
-						continue;//no answer means no change
-					}
-					string strAllergy=eFormField.DbLink.Substring(8);
-					AllergyDef allergyDef=AllergyDefs.GetForName(strAllergy);//also a hidden one, instead of making a second one of the name
-					List<Allergy> listAllergiesSame=HealthImportMatch.FindAllergies(listAllergiesPat,listAllergyDefs,strAllergy);
-					if(hasAllergy.Value && listAllergiesSame.Count==0) {
-						if(allergyDef==null) {
-							//The definition was renamed or never existed in this database. Add it so the answer is kept.
-							allergyDef=new AllergyDef();
-							allergyDef.Description=strAllergy;
-							AllergyDefs.Insert(allergyDef);
-							listAllergyDefs=AllergyDefs.GetAll(includeHidden:true);
-						}
-						Allergy allergyPat=new Allergy();
-						allergyPat.PatNum=patNum;
-						allergyPat.AllergyDefNum=allergyDef.AllergyDefNum;
-						allergyPat.StatusIsActive=true;
-						Allergies.Insert(allergyPat);
-						listChanges.Add("Allergy added: "+allergyDef.Description);
-						listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-					}
-					else if(!hasAllergy.Value && listAllergiesSame.Count>0) {
-						if(HealthImportMatch.IsTypedToo(strAllergy,allergiesTyped,listStrAllergiesChecks)) {
-							continue;//the patient typed it, in another spelling than the box
-						}
-						if(HealthImportMatch.IsWhichUnknown(strAllergy,listAllergiesSame.Select(x=>x.Reaction))) {
-							listNotImported.Add(GetAllergiesNotStoppedText());
-							continue;
-						}
-						foreach(Allergy allergy in listAllergiesSame) {
-							allergy.StatusIsActive=false;
-							Allergies.Update(allergy);
-							listChanges.Add("Allergy set inactive: "+allergyDef.Description);
-						}
-						listAllergiesPat=Allergies.GetAll(patNum,showInactive:false);
-					}
-				}
+			foreach(Api.HealthImportAllergy healthImportAllergy in request.Allergies) {
+				bool isOther=healthImportAllergy.Unlisted==Api.Clinical.HealthImports.UnlistedOther;
+				AllergyDef allergyDef=AllergyDefs.GetForName(isOther ? HealthImportMatch.OTHER : healthImportAllergy.Name);//also a hidden one, whose alerts the patient needs too
+				Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDef.AllergyDefNum,Reaction=isOther ? healthImportAllergy.Name : "",StatusIsActive=true });
+				listChanges.Add("Allergy added: "+(isOther ? "Other ("+healthImportAllergy.Name+")" : allergyDef.Description));
 			}
 			return listChanges;
 		}
 
-		private static string GetAllergyName(Allergy allergy,List<AllergyDef> listAllergyDefs) {
-			AllergyDef allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==allergy.AllergyDefNum);
-			if(allergyDef==null) {
-				return "#"+allergy.AllergyDefNum;
-			}
-			if(allergyDef.Description=="Other" && !string.IsNullOrEmpty(allergy.Reaction)) {
-				return "Other ("+allergy.Reaction+")";
-			}
-			return allergyDef.Description;
-		}
-
-		///<summary>For allergy: and problem: fields. True for a checked box or a "Y" radio button, false for an unchecked box or "N", null for a
-		///radio group with no answer.</summary>
+		///<summary>For allergy: and problem: fields. True for a checked box or a Yes, false for an unchecked box or a No, null for a radio group with no answer, and for an answer that staff have to
+		///read (EFormYesNo.IsUnclear): whoever asks here has to say that one too.</summary>
 		public static bool? GetYesNo(EFormField eFormField) {
-			if(eFormField.ValueString=="X" || eFormField.ValueString=="Y") {
-				return true;
-			}
-			if(eFormField.ValueString=="N") {
-				return false;
-			}
-			if(eFormField.FieldType==EnumEFormFieldType.CheckBox && string.IsNullOrEmpty(eFormField.ValueString)) {
-				return false;
-			}
-			return null;
+			EnumEFormYesNo enumEFormYesNo=EFormYesNo.Read(eFormField);
+			return enumEFormYesNo==EnumEFormYesNo.Yes ? true : enumEFormYesNo==EnumEFormYesNo.No ? false : (bool?)null;
 		}
 
-		///<summary>problemsNone, problemsOther and problem: fields. Same rules as allergies (GetProblemNotImportedText for listNotImported).</summary>
-		private static List<string> ImportProblems(List<EFormField> listEFormFields,List<EFormField> listEFormFieldsAll,long patNum,
-			List<string> listNotImported)
-		{
-			List<string> listChanges=new List<string>();
-			if(!listEFormFields.Exists(x => x.DbLink.In("problemsNone","problemsOther") || x.DbLink.StartsWith("problem:"))) {
-				return listChanges;
+		///<summary>The lines of the answers that staff have to read: neither a clear Yes nor a clear No, or a No to what the patient also typed.</summary>
+		private static List<string> GetUnclearTexts(EForm eForm) {
+			List<string> listTexts=eForm.ListEFormFields.FindAll(x => IsAutoImportField(x)).ConvertAll(x => GetUnclearText(x)).FindAll(x => x!=null);
+			foreach((string linkOne,string linkOther) in new[] { ("allergy:","allergiesOther"),("problem:","problemsOther") }) {
+				bool isTypedImported=GetTypedField(eForm,linkOther)!=null;
+				string typed=HealthImportMatch.GetTyped(eForm.ListEFormFields,linkOther,isHiddenToo:false);
+				listTexts.AddRange(eForm.ListEFormFields.FindAll(x => (isTypedImported || IsAutoImportField(x)) && HealthImportMatch.IsNoAndTyped(x,linkOne,typed)).ConvertAll(x => GetNoAndTypedText(x)));
 			}
-			listEFormFields=OrderStopsFirst(listEFormFields);
-			string problemsTyped=listEFormFieldsAll.Find(x=>x.DbLink=="problemsOther")?.ValueString;
-			List<string> listStrProbsChecks=listEFormFieldsAll.FindAll(x=>x.DbLink.StartsWith("problem:")).Select(x=>x.DbLink.Substring(8)).ToList();
-			List<Disease> listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-			for(int i=0;i<listEFormFields.Count;i++) {
-				EFormField eFormField=listEFormFields[i];
-				if(eFormField.DbLink=="problemsNone") {
-					if(eFormField.ValueString!="X" || HealthImportMatch.SaysBoth(listEFormFieldsAll,"problemsNone")) {
-						continue;
-					}
-					for(int a=0;a<listDiseasesPat.Count;a++) {
-						listDiseasesPat[a].ProbStatus=ProblemStatus.Inactive;
-						listDiseasesPat[a].DateStop=DateTime.Today.AddDays(-1);//yesterday
-						Diseases.Update(listDiseasesPat[a]);
-						listChanges.Add("Problem set inactive: "+DiseaseDefs.GetName(listDiseasesPat[a].DiseaseDefNum));
-					}
-					listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-					continue;
-				}
-				if(eFormField.DbLink=="problemsOther") {
-					List<string> listStrsInput=HealthImportMatch.SplitTyped(eFormField.ValueString);
-					for(int a=0;a<listStrsInput.Count;a++) {
-						if(listStrProbsChecks.Contains(listStrsInput[a])) {
-							continue;
-						}
-						if(HealthImportMatch.HasTypedProblem(listDiseasesPat,listStrsInput[a])) {
-							continue;//the patient has it already
-						}
-						DiseaseDef diseaseDef=DiseaseDefs.GetForName(listStrsInput[a]);
-						if(diseaseDef==null && !IsProblemsAsOther()) {
-							//ODOPTS: EFormImportProblemsAsOther off, an unmatched problem is not imported, but it is recorded and shown.
-							listNotImported.Add(GetProblemNotImportedText(listStrsInput[a]));
-							continue;
-						}
-						if(diseaseDef==null) {
-							DiseaseDef diseaseDefOther=GetOrInsertDiseaseDef("Other");
-							Disease diseaseOther=new Disease();
-							diseaseOther.PatNum=patNum;
-							diseaseOther.DiseaseDefNum=diseaseDefOther.DiseaseDefNum;
-							diseaseOther.PatNote=listStrsInput[a];
-							diseaseOther.ProbStatus=ProblemStatus.Active;
-							Diseases.Insert(diseaseOther);
-							listChanges.Add("Problem added: Other ("+listStrsInput[a]+")");
-							listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-							continue;
-						}
-						Disease diseaseMatch=new Disease();
-						diseaseMatch.PatNum=patNum;
-						diseaseMatch.DiseaseDefNum=diseaseDef.DiseaseDefNum;
-						diseaseMatch.ProbStatus=ProblemStatus.Active;
-						Diseases.Insert(diseaseMatch);
-						listChanges.Add("Problem added: "+diseaseDef.DiseaseName);
-						listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-					}
-					continue;
-				}
-				if(eFormField.DbLink.StartsWith("problem:")) {
-					bool? hasProblem=GetYesNo(eFormField);
-					if(hasProblem==null) {
-						continue;
-					}
-					string strProblem=eFormField.DbLink.Substring(8);
-					DiseaseDef diseaseDef=DiseaseDefs.GetForName(strProblem);
-					List<Disease> listDiseasesSame=HealthImportMatch.FindProblems(listDiseasesPat,strProblem);
-					if(hasProblem.Value && listDiseasesSame.Count==0) {
-						if(diseaseDef==null) {
-							diseaseDef=GetOrInsertDiseaseDef(strProblem);
-						}
-						Disease diseasePat=new Disease();
-						diseasePat.PatNum=patNum;
-						diseasePat.DiseaseDefNum=diseaseDef.DiseaseDefNum;
-						diseasePat.ProbStatus=ProblemStatus.Active;
-						Diseases.Insert(diseasePat);
-						listChanges.Add("Problem added: "+diseaseDef.DiseaseName);
-						listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-					}
-					else if(!hasProblem.Value && listDiseasesSame.Count>0) {
-						if(HealthImportMatch.IsTypedToo(strProblem,problemsTyped,listStrProbsChecks)) {
-							continue;//the patient typed it, in another spelling than the box
-						}
-						if(HealthImportMatch.IsWhichUnknown(strProblem,listDiseasesSame.Select(x=>x.PatNote))) {
-							listNotImported.Add(GetProblemsNotStoppedText());
-							continue;
-						}
-						foreach(Disease disease in listDiseasesSame) {
-							disease.ProbStatus=ProblemStatus.Inactive;
-							disease.DateStop=DateTime.Today.AddDays(-1);//yesterday
-							Diseases.Update(disease);
-							listChanges.Add("Problem set inactive: "+diseaseDef.DiseaseName);
-						}
-						listDiseasesPat=Diseases.Refresh(patNum,showActiveOnly:true);
-					}
-				}
+			return listTexts.Distinct().ToList();
+		}
+
+		private static string GetNoAndTypedText(EFormField eFormField) {
+			return (eFormField.DbLink.StartsWith("allerg",StringComparison.Ordinal) ? ALLERGY_UNCLEAR : PROBLEM_UNCLEAR)+eFormField.DbLink.Substring(eFormField.DbLink.IndexOf(':')+1)
+				+" (the form says: "+HealthImportMatch.NO_AND_TYPED+")";
+		}
+
+		///<summary>The line of an answer that is neither a clear Yes nor a clear No, with the patient's words. Null for any other.</summary>
+		private static string GetUnclearText(EFormField eFormField) {
+			if(!EFormYesNo.IsUnclear(eFormField)) {
+				return null;
+			}
+			string name=eFormField.DbLink.EndsWith("None",StringComparison.Ordinal) && !eFormField.DbLink.Contains(":") ? "None" : eFormField.DbLink.Substring(eFormField.DbLink.IndexOf(':')+1);
+			return (eFormField.DbLink.StartsWith("allerg",StringComparison.Ordinal) ? ALLERGY_UNCLEAR : PROBLEM_UNCLEAR)+name+" (the form says: "+EFormYesNo.GetWords(eFormField)+")";
+		}
+
+		///<summary>The same as ImportAllergies, for problems.</summary>
+		private static List<string> ImportProblems(Api.ImportHealthHistoryRequest request,long patNum) {
+			List<string> listChanges=new List<string>();
+			foreach(Api.HealthImportProblem healthImportProblem in request.Problems) {
+				bool isOther=healthImportProblem.Unlisted==Api.Clinical.HealthImports.UnlistedOther;
+				DiseaseDef diseaseDef=DiseaseDefs.GetForName(isOther ? HealthImportMatch.OTHER : healthImportProblem.Name);
+				Diseases.Insert(new Disease { PatNum=patNum,DiseaseDefNum=diseaseDef.DiseaseDefNum,PatNote=isOther ? healthImportProblem.Name : "",ProbStatus=ProblemStatus.Active });
+				listChanges.Add("Problem added: "+(isOther ? "Other ("+healthImportProblem.Name+")" : diseaseDef.DiseaseName));
 			}
 			return listChanges;
-		}
-
-		private static DiseaseDef GetOrInsertDiseaseDef(string diseaseName) {
-			DiseaseDef diseaseDef=DiseaseDefs.GetFirstOrDefault(x=>x.DiseaseName==diseaseName);
-			if(diseaseDef!=null) {
-				return diseaseDef;
-			}
-			diseaseDef=new DiseaseDef();
-			diseaseDef.DiseaseName=diseaseName;
-			DiseaseDefs.Insert(diseaseDef);
-			Signalods.SetInvalid(InvalidType.Diseases);
-			DiseaseDefs.RefreshCache();
-			return diseaseDef;
 		}
 
 		///<summary>The referral named in a referredFrom answer is attached as "referred from" only when the patient has no referral source yet and
@@ -1130,7 +1256,7 @@ namespace OpenPmsDentalBusiness {
 			if(listEFormFieldsInsPick.Count==0 || eForm.PatNum==0) {
 				return listResults;
 			}
-			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields);
+			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields,eForm.DateTimeShown);
 			Family family=Patients.GetFamily(eForm.PatNum);
 			List<PatPlan> listPatPlans=PatPlans.Refresh(eForm.PatNum);
 			for(int i=0;i<listEFormFieldsInsPick.Count;i++) {

@@ -45,6 +45,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		TreatPlans=2097152,
 		Images=4194304,
 		Buttons=8388608,
+		///<summary>Only of a server that has the feature (ImageShareCalls.IsServed).</summary>
+		BeforeAndAfter=16777216,
 	}
 
 	///<summary>The question for one patient. Two are equal when they ask the same.</summary>
@@ -83,6 +85,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 			if(isImagesShown) {
 				parts|=ChartModuleParts.Images;
+			}
+			if(ImagesArea.ImageShareCalls.IsServed()) {
+				parts|=ChartModuleParts.BeforeAndAfter;
 			}
 			foreach(DisplayField displayField in DisplayFields.GetForCategory(DisplayFieldCategory.ChartPatientInformation)) {
 				parts|=displayField.InternalName switch {
@@ -203,6 +208,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public string Specialty { get; }
 		///<summary>What the Scheduling column says of a planned appointment, by its number; those without a release are not here.</summary>
 		public IReadOnlyDictionary<long,string> DictReleaseTexts { get; }
+		private readonly Dictionary<long,ChartModuleBeforeAndAfterItem> _dictBeforeAfters;
 		///<summary>The subscriptions of the patient's coverage whose plan is gone: the coverage is not in the answer, and they are to be repaired.</summary>
 		public IReadOnlyList<long> ListInsSubNumsToRepair { get; }
 		///<summary>The documents, by number, that have a small picture that shows them as they look now.</summary>
@@ -249,7 +255,13 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			List<ChartModulePlanned> listPlanned=chartModule.PlannedAppts??new List<ChartModulePlanned>();
 			_patientData.TablePlannedAppts=ChartModules.MakePlannedApt(listPlanned.OrderBy(x => x.ItemOrder).Select(ToPlannedAptRaw).ToList());
 			DictReleaseTexts=listPlanned.Where(x => x.Release!=null).ToDictionary(x => x.AptNum,x => GetReleaseText(x.Release!));
+			_dictBeforeAfters=(chartModule.BeforeAndAfter??new List<ChartModuleBeforeAndAfterItem>()).ToDictionary(x => x.ProcNum);
 			FillFacts();
+		}
+
+		///<summary>Of a completed procedure that changes how teeth look: its before and after, or which picture is missing. Null for any other, and without the feature.</summary>
+		public ChartModuleBeforeAndAfterItem? GetBeforeAfter(long procNum) {
+			return _dictBeforeAfters.TryGetValue(procNum,out ChartModuleBeforeAndAfterItem? item) ? item : null;
 		}
 
 		#region The answer
@@ -290,6 +302,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				(ChartModuleParts.TreatPlans,nameof(ChartModule.TreatPlans),false),
 				(ChartModuleParts.Images,nameof(ChartModule.Images),false),
 				(ChartModuleParts.Buttons,nameof(ChartModule.ProcButtonQuicks),false),
+				(ChartModuleParts.BeforeAndAfter,nameof(ChartModule.BeforeAndAfter),false),
 			}) {
 				if(chartModuleQuestion.Has(part) && (isNullAllowed ? !jsonObject.ContainsKey(name) : jsonObject[name]==null)) {
 					throw ApiRowValues.MakeInvalidAnswer(_operationId,name);
@@ -375,7 +388,15 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				DateTimeService=PracticeClock.FromApi(x.DateTimeService),UserNum=x.UserNum??0,ProvNum=x.ProvNum??0,Signature=x.Signature??"" }).ToList();
 		}
 
+		private HealthWaiting? _healthWaiting;
+
+		///<summary>What the patient's eForms say and somebody still has to look at.</summary>
+		public List<HealthWaitingLine> GetHealthWaiting(HealthWaitingKind healthWaitingKind) {
+			return HealthWaitingLines.Get(_healthWaiting,healthWaitingKind);
+		}
+
 		private void FillHealth(ChartModule chartModule) {
+			_healthWaiting=chartModule.HealthWaiting;
 			long patNum=Question.PatNum;
 			_patientData.ListAllergies=new List<Allergy>();
 			foreach(ChartModuleAllergiesItem allergy in chartModule.Allergies??new List<ChartModuleAllergiesItem>()) {

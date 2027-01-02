@@ -172,6 +172,11 @@ namespace OpenPmsDental {
 			if(PaySplitCur.PayPlanNum!=0 && PaySplitPayPlanAttach.MustDetachForUnearnedType(payPlan,PaySplitCur.UnearnedType)) {
 				DetachPayPlan();
 			}
+			if(PayPlanReckoning.IsServed()) {//no installment is chosen here
+				PaySplitCur.PayPlanChargeNum=PaySplitPayPlanAttach.IsPrepayType(PaySplitCur.UnearnedType) ? 0 : GetChargeNumAsRead();
+				SetUnearnedByProvider();
+				return;
+			}
 			//B-PAY: a plan prepayment pays no charge, and a split that stops being one pays a due charge again: of the split's plan as AttachPayPlan gets them, or none when the plan is gone.
 			bool isRead=true;
 			PaySplitPayPlanAttach.SetPayPlanChargeAfterTypeChange(PaySplitCur,paySplitBefore.UnearnedType,() => {
@@ -186,6 +191,11 @@ namespace OpenPmsDental {
 				comboUnearnedTypes.SetSelectedDefNum(paySplitBefore.UnearnedType);
 				return;
 			}
+			SetUnearnedByProvider();
+		}
+
+		///<summary>What can be chosen beside the unearned type.</summary>
+		private void SetUnearnedByProvider() {
 			if(_isEditAnyway || PrefC.GetBool(PrefName.AllowPrepayProvider)) {
 				return;
 			}
@@ -635,6 +645,13 @@ namespace OpenPmsDental {
 		///<summary>Attaches this payment split to the payment plan passed in. Also attaches the split to the oldest payment plan charge due if present. False: the charges cannot be read, which was said, and the
 		///split stays as it is: on the plan without its charge, the payment would not count for what is due.</summary>
 		private bool AttachPayPlan(PayPlan payPlan) {
+			if(PayPlanReckoning.IsServed()) {
+				PaySplitCur.PayPlanNum=payPlan.PayPlanNum;
+				PaySplitCur.PayPlanChargeNum=GetChargeNumAsRead();
+				PaySplitCur.PatNum=PayPlanL.GetPayer(payPlan,PaySplitCur.PatNum);
+				FillPatient();
+				return true;
+			}
 			//Get all charges that are due for that payment plan.
 			List<PayPlanCharge> listPayPlanChargesCurrent=GetChargesDue(payPlan);
 			if(listPayPlanChargesCurrent==null) {
@@ -646,6 +663,35 @@ namespace OpenPmsDental {
 			//0 when none are due.
 			PaySplitCur.PayPlanChargeNum=PaySplitPayPlanAttach.GetPayPlanChargeNum(listPayPlanChargesCurrent,PaySplitCur.UnearnedType,
 				_procedure?.ProcNum??0,_adjustment?.AdjNum??0);
+			return true;
+		}
+
+		///<summary>PLAN-RECKON: which installment a split names makes no difference, and none is chosen here. A stored split keeps the one it has while it stays on its plan, so that an old payment that is opened and saved is
+		///unchanged.</summary>
+		private long GetChargeNumAsRead() {
+			return _paySplitCopy!=null && _paySplitCopy.PayPlanNum==PaySplitCur.PayPlanNum ? _paySplitCopy.PayPlanChargeNum : 0;
+		}
+
+		///<summary>Somebody chose another patient than the one who pays the plan: the payment would be on that one's account. A split that was so when the window opened is not asked about.</summary>
+		private bool AskPayer() {
+			if(!PayPlanReckoning.IsServed() || PaySplitCur.PayPlanNum==0 || (PaySplitCur.PayPlanNum==_paySplitCopy.PayPlanNum && PaySplitCur.PatNum==_paySplitCopy.PatNum)) {
+				return true;
+			}
+			if(!TryGetPayPlan(PaySplitCur.PayPlanNum,out PayPlan payPlan)) {//told already
+				return false;
+			}
+			long patNumPayer=PayPlanL.GetPayer(payPlan,PaySplitCur.PatNum);
+			if(patNumPayer==PaySplitCur.PatNum) {
+				return true;
+			}
+			string namePayer=GetPatientLim(patNumPayer).GetNameFL();
+			string nameChosen=GetPatientLim(PaySplitCur.PatNum).GetNameFL();
+			DialogResult dialogResult=CodeBase.UiMessageBox.ShowLabels(this,string.Format(Lan.g(this,"The plan is paid by {0}. This payment would count on {1}'s account, and on the plan."),namePayer,nameChosen),"",
+				MessageBoxButtons.YesNo,new[] { string.Format(Lan.g(this,"Enter it for {0}"),namePayer),string.Format(Lan.g(this,"Keep {0}"),nameChosen) },MessageBoxIcon.None,MessageBoxDefaultButton.Button1);
+			if(dialogResult==DialogResult.Yes) {
+				PaySplitCur.PatNum=patNumPayer;
+				FillPatient();
+			}
 			return true;
 		}
 
@@ -768,7 +814,7 @@ namespace OpenPmsDental {
 				IsOverpaidConfirmed=true;
 			}
 			if(PrefC.GetInt(PrefName.RigorousAccounting)==(int)RigorousAccounting.EnforceFully && _procedure==null && PaySplitCur.UnearnedType==0 
-					&& _adjustment==null && PaySplitCur.PayPlanChargeNum==0) 
+					&& _adjustment==null && (PayPlanReckoning.IsServed() ? PaySplitCur.PayPlanNum==0 : PaySplitCur.PayPlanChargeNum==0)) 
 			{
 				MsgBox.Show(this,"You must attach a procedure, adjustment, or payment plan to this payment.");
 				return false;
@@ -799,7 +845,7 @@ namespace OpenPmsDental {
 			}
 			//B-PAY 25.2: the unearned type is final here. A plan prepayment never saves paying a charge (for example one kept from before the type change).
 			PaySplitPayPlanAttach.ClearChargeForPrepayment(PaySplitCur);
-			return true;
+			return AskPayer();
 		}
 
 		private void butSave_Click(object sender, System.EventArgs e) {

@@ -7,6 +7,7 @@
 // read, the report too. Withdraw files a task: a sent predetermination is withdrawn with the payer by a person. The log gets numbers only.
 // Section 8 (F7): a procedure only treatment options the patient declined hold (TreatPlanDeclines.GetDeclinedOnlyForPat) is never made, sent or
 // reported; the API's 409 declined_option to a report is expected.
+// Section 9 (PREDET-SERVER): where the practice's server makes and sends them, a run does nothing. Every way goes through RunAndReport, which asks.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -27,32 +28,87 @@ namespace OpenPmsDentalBusiness {
 		public List<PredetNotSent> ListNotSent { get; }=new List<PredetNotSent>();
 		///<summary>Procedures left alone: an earlier run reported their preauthorization as one that may have been sent, so only a person sends it. Not reported again.</summary>
 		public List<long> ListProcNumsMayHaveGone { get; }=new List<long>();
+		///<summary>PREDET-SERVER: the server makes and sends them, so the run did nothing.</summary>
+		public bool IsLeftToServer { get; set; }
+		///<summary>PREDET-SERVER: something of what this run could not make or send was made or sent by another meanwhile, or is the server's now: the states on the screen are old.</summary>
+		public bool IsDoneMeanwhile { get; set; }
 		///<summary>What became of each report, in ListNotSent's order (empty until Report).</summary>
 		public List<PredetReportOutcome> ListReportOutcomes { get; }=new List<PredetReportOutcome>();
 
 		public bool IsChanged {
 			get {
-				return ListClaimNumsCreated.Count>0 || ListClaimNumsSent.Count>0;
+				return ListClaimNumsCreated.Count>0 || ListClaimNumsSent.Count>0 || IsDoneMeanwhile;
 			}
 		}
 	}
 
 	public static class PredetPreAuths {
 		#region Run
+		///<summary>Tests only: in place of Run, which needs a database.</summary>
+		public static Func<long,List<WorkflowPredetermination>,List<long>,List<long>,PredetRunResult>? FuncRunOverride { get; set; }
+
 		///<summary>Reads the patient's states from the API, makes and sends its predeterminations (Run), then reports each one not made or not sent to
 		///the API (Report). When every report was taken, the patient's alerts of PREDET-2 still in the Alerts menu are removed: the API's alert now
-		///says it. Throws ApiException when the states cannot be read (nothing is made then). Needs the database; runs on the thread that calls it.</summary>
+		///says it. PREDET-SERVER: nothing of it where the server does it, asked each time something is to be made.
+		///Throws ApiException when the states, or who sends, cannot be read (nothing is made then). Needs the database; runs on the thread that calls it.</summary>
 		public static PredetRunResult RunAndReport(PredetClient predetClient,long patNum,List<long> listProcNumsRenewed,DateTimeOffset dateTimeAttempt) {
 			Meth.NoCheckMiddleTierRole();
 			(List<WorkflowPredetermination> listStates,List<long> listProcNumsMayHaveGone)=predetClient.ReadToRun(patNum);
-			PredetRunResult predetRunResult=Run(patNum,listStates,listProcNumsRenewed,listProcNumsMayHaveGone);
+			if((listProcNumsRenewed.Count>0 || listStates.Any(PredetLogic.IsToSend)) && predetClient.AskIsSentByServer()) {
+				Logger.WriteLine("PREDET: the predeterminations of patient "+patNum.ToString(CultureInfo.InvariantCulture)+" are left to the server.","OpenPmsApi");
+				return new PredetRunResult { IsLeftToServer=true };
+			}
+			PredetRunResult predetRunResult=(FuncRunOverride??((patient,states,renewed,mayHaveGone) => Run(patient,states,renewed,mayHaveGone)))(patNum,listStates,listProcNumsRenewed,
+				listProcNumsMayHaveGone);
+			LeaveOutDoneMeanwhile(predetClient,predetRunResult,patNum,listStates);
 			Report(predetClient,predetRunResult,dateTimeAttempt);
+			predetRunResult.IsDoneMeanwhile|=predetRunResult.ListReportOutcomes.Contains(PredetReportOutcome.SentMeanwhile);
 			if(predetRunResult.ListReportOutcomes.Count>0
-				&& predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported || x==PredetReportOutcome.DeclinedOption))
+				&& predetRunResult.ListReportOutcomes.All(x => x==PredetReportOutcome.Reported || x==PredetReportOutcome.DeclinedOption || x==PredetReportOutcome.SentMeanwhile))
 			{
 				ClearAlerts(patNum);
 			}
 			return predetRunResult;
+		}
+
+		///<summary>PREDET-SERVER: in the minutes in which the server begins to send, or another computer does, a refusal says only that this run was second. So the states are read once more, and what is made or sent by now is
+		///not reported as not sent: staff who read that could send it again. Nothing is reported either once the server does them: it reports its own. That one may have been sent is always reported. When the
+		///states can't be read, all is reported.</summary>
+		private static void LeaveOutDoneMeanwhile(PredetClient predetClient,PredetRunResult predetRunResult,long patNum,List<WorkflowPredetermination> listStatesBefore) {
+			if(predetRunResult.ListNotSent.All(x => x.Reason==PredetReasons.MAY_HAVE_BEEN_SENT)) {
+				return;
+			}
+			bool isServers;
+			List<WorkflowPredetermination> listStatesNow;
+			try {
+				isServers=predetClient.AskIsSentByServer();
+				listStatesNow=predetClient.List(patNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("PREDET: the states were not read again after a refusal: "+ex.ToLogLine());
+				return;
+			}
+			bool isDone(PredetNotSent predetNotSent,long procNum) {
+				WorkflowPredetermination? before=listStatesBefore.Find(x => x.ProcNum==procNum);
+				WorkflowPredetermination? now=listStatesNow.Find(x => x.ProcNum==procNum);
+				if(now==null) {
+					return false;
+				}
+				//The one that this run has made is nobody else's, also when the report has no number of it (PreauthorizationMissing).
+				return (PredetLogic.IsToSend(before) && !PredetLogic.IsToSend(now)) || ((now.ClaimNum??0)!=0 && now.ClaimNum!=before?.ClaimNum && now.ClaimNum!=predetNotSent.ClaimNum
+					&& !predetRunResult.ListClaimNumsCreated.Contains(now.ClaimNum!.Value));
+			}
+			foreach(PredetNotSent predetNotSent in predetRunResult.ListNotSent.FindAll(x => x.Reason!=PredetReasons.MAY_HAVE_BEEN_SENT)) {
+				int count=isServers ? predetNotSent.ProcNums.Count : predetNotSent.ProcNums.Count(x => isDone(predetNotSent,x));
+				if(count==0) {
+					continue;
+				}
+				predetRunResult.IsDoneMeanwhile=true;
+				Logger.WriteLine("PREDET: "+count.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "+patNum.ToString(CultureInfo.InvariantCulture)
+					+" not reported: "+(isServers ? "the server makes and sends them now." : "another has made or sent their preauthorization meanwhile."),"OpenPmsApi");
+				predetNotSent.ProcNums=predetNotSent.ProcNums.FindAll(x => !isServers && !isDone(predetNotSent,x));
+			}
+			predetRunResult.ListNotSent.RemoveAll(x => x.ProcNums.Count==0);
 		}
 
 		///<summary>Makes and sends the patient's predeterminations (design section 3): the plan from the API's states (listStates) and the procedures the
@@ -123,7 +179,11 @@ namespace OpenPmsDentalBusiness {
 			if(predetPlan.ListProcNumsToCreate.Count>0) {
 				PreAuthClaimResult preAuthClaimResult=PreAuthClaims.Create(patient,family,predetPlan.ListProcNumsToCreate,predetPlan.PlanNum,predetPlan.InsSubNum,
 					x => true,isTickedByProvider:true);//The provider's yes answers the button's $0 question.
-				if(preAuthClaimResult.Claim==null) {
+				if(preAuthClaimResult.IsAnotherAtIt) {
+					predetRunResult.IsDoneMeanwhile=true;
+					Logger.WriteLine("PREDET: no preauthorization made for patient "+patNum.ToString(CultureInfo.InvariantCulture)+": another is at it.","OpenPmsApi");
+				}
+				else if(preAuthClaimResult.Claim==null) {
 					AddNotSent(predetRunResult,patNum,predetPlan.PlanNum,predetPlan.ListProcNumsToCreate,
 						new PredetCheck(preAuthClaimResult.ReasonCode,preAuthClaimResult.Reason),0);
 				}
@@ -264,6 +324,7 @@ namespace OpenPmsDentalBusiness {
 			if(mayBeWithPayer!="") {//Only a person sends it again.
 				return new PredetCheck(PredetReasons.MAY_HAVE_BEEN_SENT,mayBeWithPayer);
 			}
+			PreAuthClaims.FillClaimIdentifier(claim);//nobody opened Edit Claim, whose Save does it; also for one that waits since an earlier run
 			long clinicNum=PrefC.HasClinicsEnabled ? claim.ClinicNum : 0;
 			ClaimSendQueueItem? claimSendQueueItem=Claims.GetQueueList(claimNum,0,0).FirstOrDefault();
 			if(claimSendQueueItem==null) {
@@ -295,6 +356,10 @@ namespace OpenPmsDentalBusiness {
 			Eclaims.ClaimLaunchReport claimLaunchReport=new Eclaims.ClaimLaunchReport { IsNobodyAsked=true,Context=Eclaims.LegacySendContext.Predetermination };
 			bool isSent=Eclaims.Eclaims.SendBatch(clearinghouseClin,new List<ClaimSendQueueItem> { claimSendQueueItem },claim.MedType,null,null,
 				x => listMessages.Add(x),isAutomatic:true,claimLaunchReport:claimLaunchReport);
+			if(!isSent && IsSentMeanwhile(claimLaunchReport)) {
+				Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" was sent by another meanwhile.","OpenPmsApi");
+				return PredetCheck.None;
+			}
 			if(!isSent) {
 				Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" was not sent.","OpenPmsApi");
 				string reason=string.Join(" ",listMessages.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -307,6 +372,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
 			return PredetCheck.None;
+		}
+
+		///<summary>PREDET-SERVER: the API refused the send because this one preauthorization is sent, or just being sent. In the minutes in which the server's own sending is turned on or off both may begin with it, and the API lets one through. It
+		///went, so nothing is reported and nobody is told.</summary>
+		public static bool IsSentMeanwhile(Eclaims.ClaimLaunchReport claimLaunchReport) {
+			return (claimLaunchReport.IsAlreadySent || claimLaunchReport.IsBeingSent) && !claimLaunchReport.IsUnconfirmed;
 		}
 
 		///<summary>What is reported of a preauthorization that did not go: that the clearinghouse did not take it only when that is sure. When the answer was lost, or it may be with the

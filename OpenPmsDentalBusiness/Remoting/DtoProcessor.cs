@@ -86,7 +86,7 @@ namespace OpenPmsDentalBusiness {
 				#region Initialize Database Connection
 				//Always attempt to set the database connection settings from the config file if they haven't been set yet.
 				//We use to ONLY load in database settings when Security.LogInWeb was called but that is not good enough now that we have more services.
-				//E.g. We do not want to manually call "Security.LogInWeb" from the CEMT when all we want is a single preference value.
+				//E.g. We do not want to manually call "Security.LogInWeb" when all we want is a single preference value.
 				if(string.IsNullOrEmpty(DataConnection.GetServerName()) && string.IsNullOrEmpty(DataConnection.GetConnectionString())) {
 					RemotingClient.MiddleTierRole=MiddleTierRole.ServerMT;
 					//the application virtual path is usually /OpenDentalServer, but may be different if hosting multiple databases on one IIS server

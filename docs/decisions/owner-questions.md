@@ -736,7 +736,8 @@ for 64bit as well".
   clean-up stage.
 - **Projects that are not shipped.** The legacy UnitTests project, the report designer (RdlDesign), DocumentationBuilder and Central
   Manager are kept and moved to .NET 10. Changed by the standing rule; before, the first three were to be deleted and Central Manager
-  retired. The legacy UnitTests project becomes a running test suite, and its developer windows stay.
+  retired. The legacy UnitTests project becomes a running test suite, and its developer windows stay. **For the Central Manager superseded
+  on 2027-01-01:** it leaves the source ([below](#the-old-central-manager-goes-a-new-one-comes-in-both-programs-2027-01-01)).
 - **The XmlSerializers files** (`OpenPmsDental.XmlSerializers.dll`, `OpenPmsDentalBusiness.XmlSerializers.dll`). Kept (standing rule):
   they ship again, and on .NET 10 they are built with Microsoft's serializer generator for .NET.
 - **The old 2020 Imaging module.** Retired completely. Its code also draws the window behind Scan EOB / View EOB on insurance payments and
@@ -1471,7 +1472,7 @@ Scribing:
 - **The softphone's SIP devices, 2026-11-29:** asked to "Check [the phone system's] documentation": it documents one third-party device,
   with its own SIP credentials, per phone, ringing together through a ring group; several registrations of one account are not documented
   and may conflict, and a third-party phone that requires SRTP fails inbound calls. The owner chose "One device per workstation": a third-party
-  device per workstation in a ring group, each workstation keeping its own credentials; SRTP optional by default and the transport a
+  device per workstation in a ring group, each workstation keeping its own credentials; SRTP optional by default (Off since 2027-01-01, below) and the transport a
   setting ([specs/crm.md](../specs/crm.md), section 4).
 - **Sensor settings per device, DEVSET's calls, 2026-11-29:** all three confirmed as built: shared settings changed outside Open PMS (or
   unreadable) refuse capture until reviewed and saved ("Refuse until fixed"); every Capture settings save stores the device ("Yes, every
@@ -2863,7 +2864,8 @@ Changed on 2026-12-28 for the calls that need no workstation: [the server calls 
   carry no card data (Transworld's A/R Manager sends and status updates).
 - **Open Dental's name sent to outside parties:** "Open PMS's name; CDAnet as is (Recommended)". EHG statement uploads, Direct mail
   acknowledgements and HL7 messages name Open PMS (HL7's sending application becomes a setting, so an interface expecting the old name
-  can be set); CDAnet's certified software ID stays until Open PMS has its own certification.
+  can be set); CDAnet's certified software ID stays until Open PMS has its own certification (until [2027-01-01](#canadas-claims-go-out-without-the-certification-2027-01-01): the practice types in
+  the one its network gives it).
 
 ## Recurring charges in doubt (2026-12-12)
 
@@ -3705,7 +3707,8 @@ Asked as cards after the inventories of chart and clinical, images and forms, an
 - **The wiki**, asked whether the API may create wiki lists' tables: **"Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki."** So the present
   wiki is not moved to the API as it is; a new one is designed, which also holds a practice's documents.
 - **Images in Dropbox or on an SFTP server**, asked whether that should keep working although the API cannot reach them: **"Have API integrate with Dropbox and SFTP"**.
-- **Central Manager's patient transfer** between offices, which cannot be finished in the receiving program: **"redesign it and make it fully functional"**.
+- **Central Manager's patient transfer** between offices, which cannot be finished in the receiving program: **"redesign it and make it fully functional"**. Since 2027-01-01
+  it is a part of the new program for several offices ([decision](#the-old-central-manager-goes-a-new-one-comes-in-both-programs-2027-01-01)).
 
 ## Social Security numbers already in the Audit Trail (2026-12-22)
 
@@ -4162,3 +4165,104 @@ list of controls: "What you said above sound good. Build it".
 - **The right mouse button dragged tilts and turns the teeth on the screen,** and a click of it opens the chart's menu; the left button chooses teeth as before. The wheel zooms at the pointer, and held it moves the zoomed chart.
 - **One button turns the front rows to the tongue side** and back. **Normal View** shows only while the view is changed; a double-click where no tooth is does the same.
 - **The next patient, and leaving the module, bring the normal view back. Nothing is saved,** and what is printed or saved as a picture is always the normal view ([tooth-chart-view.md](../specs/tooth-chart-view.md)).
+
+## Files dropped on an open mount need Image Create (2027-01-01)
+
+Asked whether files dropped on an open mount should need the same permission as Import and Paste (Image Create): "Yes, same permission (Recommended)".
+
+- **Dropping files on an open mount needs the permission Image Create,** as Import, Paste and files dropped on the list of images do.
+
+## The daycare goes; HL7 and Canadian claims come (2027-01-01)
+
+Both for the version after 1.0.5.
+
+- **The daycare leaves the program.** Asked whether it may be left out of the web app for good: "Yes, and remove it from Windows too". What a database stores of it stays
+  ([daycare-removal.md](../specs/daycare-removal.md)).
+- **HL7 messages and Canadian claims come through the OpenPMS API now:** "Do the porting for hl7 and Canada now" ([api-hl7.md](../specs/api-hl7.md),
+  [legacy-claims-sending.md, LS-7](../specs/legacy-claims-sending.md)). Canada was to come later before ([2026-12-22](#legacy-open-dental-claims-is-for-sending-only-2026-12-22)).
+
+## Canada's claims go out without the certification (2027-01-01)
+
+- **"Write the files anyway".** Open PMS isn't certified by the Canadian Dental Association. It writes the files for the networks all the same, and says so where a Canadian connection is set up, and once when it is switched on: "Open PMS isn't
+  certified by the Canadian Dental Association. Ask your network before you send." No claim asks. ITRANS 1, which was retired, stays refused.
+- **The software number in each message: "The practice types it in".** It is the one that the practice's network gives it, entered in Edit Clearinghouse; without one no file is written. It takes the place of Open Dental's, which was to stay until Open
+  PMS had its own certification (OS-VENDOR, above) ([canada-claims-program.md, section 5](../specs/canada-claims-program.md#5-open-choices)).
+
+## The old Central Manager goes; a new one comes in both programs (2027-01-01)
+
+- **The old Central Manager leaves the source,** in the version after 1.0.5. Asked "The Central Manager, which shows several offices together, isn't part of what we ship and can't work with the new server. Shall the old one leave
+  the source now, and a new one be built later in the web app?": "yes" ([central-manager-removal.md](../specs/central-manager-removal.md)). It takes the place of the decision to keep it and move it to .NET 10.
+- **The new one is built later in the web app and in the Windows program,** over the offices' own servers. On the two programs: "no windows app and web app need to be parity".
+- **It has to have the patient transfer between offices,** made fully functional, as decided on [2026-12-22](#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22).
+
+## Payment plans: one reckoning (2027-01-01)
+
+A payment names an installment, and the windows read that name in several ways, so they can disagree about what is paid. The owner: "existing behavior is flawed. design it and fix it."
+
+Decided: all money on a plan pays the oldest installment first, and the rest carries over; the server works it out in one place, and every window, statement and card charge uses it. It comes with server 1.1, the program 1.1 and the web program together.
+Paying ahead: "Always ask", with or without interest. An installment that was paid for another provider: "Yes, it's paid", without a late charge; staff get a note to move the money. Design: [payment-plans-reckoning.md](../specs/payment-plans-reckoning.md).
+
+## Images shared with the patient, and before and after (2027-01-01)
+
+The owner: "provider can select which images or x-ray to share with patient. Those just show up in the patient portal. Provider can also create before and after. It's shown as a slider between before and after. Those can also be
+shared with patient via the portal." Then: "make it as easy as possible for provider to create before and after"; "the feature need to minimal work for staff. they just take pictures. the program does all of the alignment and
+processing"; "this feature need to exist in both the windows and webapp" ([share-images.md](../specs/share-images.md)).
+
+- **A provider shares images, X-rays, mounts and before and afters with the patient,** one by one, in the patient portal. The OpenPMS API finds the two pictures of a before and after, lines them up and crops them; a person only presses
+  Share. Nothing is shared without that.
+- **Who may share: "Dentists and hygienists (Recommended)".** A permission of its own, Share Images With Patients; nobody has it by the update, the administrator gives it to them.
+- **The patient is told: "E-mail, ticked from the start (Recommended)",** without any content, once for everything new; a text for who prefers texts.
+- **The patient may save a picture: "Yes, with a Save button (Recommended)".**
+- **The box "(L) Show in Patient Portal" of an image category goes.** Nothing read it. What a patient sees is decided image by image; a stored letter stays as it is.
+
+## A practice with Open Dental can move to Open PMS (2027-01-01)
+
+Asked "Shall I build it with all nine recommended answers?": "yes" ([move-an-existing-practice.md, section 11](../specs/move-an-existing-practice.md#11-decided-owner-2027-01-01)).
+
+- **The practice keeps its own clearinghouse,** and the program sends by it (*Legacy Open Dental claims*).
+- **It can come from Open Dental 26.2 and 25.3.48.** Any other version is updated first.
+- **The old connection is kept on each computer for the way back,** readable by administrators only, for 30 days or until the next release.
+- **The script that connects a computer replaces the old version without asking once more.** Open Dental stays installed until the practice removes it.
+- **Saved queries come over as one text file** in a folder that only administrators can read. Open Dental's archive database doesn't come at first.
+- **The Windows conversion tool isn't offered for download.** It stays as the developers' measure for the server's conversion.
+- **"You can move" is said only after a first practice has moved with one of the makers beside it,** and somebody has followed the guide alone with made-up data.
+
+## A payment typed from paper, and its ERA (2027-01-01)
+
+An ERA came after somebody had typed the same payment from the payer's paper. Both programs proposed the whole payment on top of it, and closed an ERA whose write-offs had been typed though some of its money was on no claim. The same in
+both programs, with the next version of the server:
+
+- **Asked what the program does when a claim has such a payment already: "Ask which it is".** *Same payment* enters only what is missing, by procedure; *Additional payment* enters all of it; nothing is selected at first.
+- **Asked about an ERA that pays more than was typed: "Keep it open".** It stays in the list with the difference until somebody enters the rest or marks it as finished.
+- **Who enters insurance payments may bring back a deleted ERA.**
+
+## Three things need a permission (2027-01-01)
+
+The same in both programs, and the OpenPMS API checks it:
+
+- **Combining employers needs the permission for combining carriers,**
+- **deleting a whole screening group that for deleting sheets,**
+- **and importing a health history from another office's message that of each list it writes to.** The forms that patients fill in stay open to everyone.
+
+## Imported frequency limits count in the estimates (2027-01-01)
+
+Limits that an eligibility answer brought into a plan were stored in a form that the estimates didn't read. Asked whether they shall count from the next version on: yes.
+
+## The softphone's encrypted calls are off by default (2027-01-01)
+
+"just default to off is fine." *Encrypted calls (SRTP)* starts as Off on a workstation that is set up from now on. A stored choice stays, and a settings file without one is still read as Optional, so
+no workstation loses its encryption unnoticed ([crm.md](../specs/crm.md), section 4.1).
+
+## A prescription and related drugs (2027-01-01)
+
+A prescription is compared with the patient's allergies by names, and a name doesn't tell that amoxicillin is a penicillin. Asked which families of drugs are compared too, with a list of seven groups: "Yes, use this list. I turn on all the groups in both
+programs, as listed" ([rx-allergies.md, section 3](../specs/rx-allergies.md#3-when-two-names-have-something-in-common)).
+
+## The charts' background: soft blue-gray (2027-01-01)
+
+"in the windows app, refresh the background color for the tooth chart and prio chat". Of three pictures with new colors: "Soft blue-gray".
+
+- **Perio Chart:** the bands of the short rows and the skipped teeth are blue-gray on the screen (`ChartBand`, 226,233,243); the rows of numbers stay white.
+- **Graphical Perio Chart:** the background on the screen is a very light blue-gray (`ChartBackground`, 238,242,248).
+- **Printouts and saved pictures stay as they were:** gray bands, white background.
+- **Tooth chart:** its background is each practice's own definition (Chart Graphic Colors, Main Background) and stays as the practice has it.

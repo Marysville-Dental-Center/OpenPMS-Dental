@@ -78,7 +78,7 @@ namespace OpenPmsDental {
 				Clearinghouse clearinghouseHq=Canadian.GetCanadianClearinghouseHq(carrier);
 				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum); 
 				CanadianOutput.GetPaymentReconciliations(clearinghouseClin,carrier,_listProviders[listTreatingProvider.SelectedIndex],
-					_listProviders[listBillingProvider.SelectedIndex],reconciliationDate,Clinics.ClinicNum,false,FormCCDPrint.PrintCCD);
+					_listProviders[listBillingProvider.SelectedIndex],reconciliationDate,Clinics.ClinicNum,false,FormCCDPrint.PrintCCD,ClaimL.RunWaiting);
 				Cursor=Cursors.Default;
 				MsgBox.Show(this,"Done.");
 			}

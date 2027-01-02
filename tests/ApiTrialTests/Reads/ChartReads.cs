@@ -54,7 +54,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("The links of a group note") { Covers=new[] { "ProcGroupItems.GetForGroup" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).Select(groupNum => new ReadCase("ProcNum "+groupNum,() => string.Join(",",ProcGroupItems.GetForGroup(groupNum).Select(y => y.ProcGroupItemNum+" "+y.ProcNum)))) };
 			yield return new ReadTrial("The laboratory procedures of procedures") { Covers=new[] { "Procedures.GetCanadianLabFees" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
-				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule,EnumPermType.ClaimView },
 				Cases=x => {
 					List<long> listProcNums=x.GetNums("SELECT DISTINCT ProcNumLab FROM procedurelog WHERE ProcNumLab>0 ORDER BY ProcNumLab DESC LIMIT 5").Concat(GetProcNumsThere(x).Take(2)).ToList();
 					return new[] { new ReadCase("of several",() => FamilyReads.MakeRows("Procedures",Procedures.GetCanadianLabFees(listProcNums).OrderBy(y => y.ProcNum))) }
@@ -81,7 +81,7 @@ namespace ApiTrialTests.Reads {
 					}) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,ProcNum,Group" },TablesWithoutOrder=new[] { ReadResult.NAME } } };
 				}) };
 			yield return new ReadTrial("What claims have of procedures that may need a preauthorization") { Covers=new[] { "CarrierPreAuths.GetClaimProcsForNeeds" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
-				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule },
 				Cases=x => new[] { new ReadCase("the newest",() => string.Join("\n",CarrierPreAuths.GetClaimProcsForNeeds(GetProcNumsThere(x)).Select(y => y.ProcNum+" "+y.PlanNum+" "+y.InsSubNum+" "+y.Status+" "+y.NoBillIns).Order(StringComparer.Ordinal))) } };
 			yield return new ReadTrial("The providers who are scheduled today") { Covers=new[] { "Providers.GetProvsScheduledToday" },Operations=new[] { ApiRowTables.Get<Schedule>().List! },
 				Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.Schedules },
@@ -90,14 +90,14 @@ namespace ApiTrialTests.Reads {
 				Cases=x => x.GetNums("SELECT RxDefNum FROM rxdef ORDER BY RxDefNum LIMIT 4").Select(rxDefNum => new ReadCase("RxDefNum "+rxDefNum,
 					() => FamilyReads.MakeRows("Alerts",RxAlerts.Refresh(rxDefNum).OrderBy(y => y.RxAlertNum)))) };
 			yield return new ReadTrial("Which are a lingual Class V") { Covers=new[] { "ProcLingualClassVs.GetProcNumsForProcs" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
-				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule,EnumPermType.ClaimView },
 				Cases=x => new[] { new ReadCase("the newest",() => string.Join(",",ProcLingualClassVs.GetProcNumsForProcs(GetProcNumsThere(x)).Order())) } };
 			yield return new ReadTrial("Teeth that will be missing") { Covers=new[] { "Procedures.WillBeMissing" },Operations=new[] { ApiRowTables.Get<ToothInitial>().List!,ApiRowTables.Get<DbProcedure>().List! },
 				Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM toothinitial ORDER BY PatNum DESC LIMIT 2").Select(patNum => new ReadCase("PatNum "+patNum,
 					() => string.Join(",",new[] { "1","3","14","16","19","30","32" }.Where(y => Procedures.WillBeMissing(y,patNum))))) };
 			yield return new ReadTrial("What claims have of procedures") { Covers=new[] { "ClaimProcs.RefreshForProcs","ClaimProcs.RefreshForProc" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
-				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule },
 				Cases=x => new[] { new ReadCase("the newest",() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProcs(GetProcNumsThere(x)).OrderBy(y => y.ClaimProcNum))) }
 					.Concat(GetProcNumsThere(x).Take(3).Select(procNum => new ReadCase("of ProcNum "+procNum,() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProc(procNum).OrderBy(y => y.ClaimProcNum))))) };
 			yield return new ReadTrial("What payments have of procedures") { Covers=new[] { "PaySplits.GetPaySplitsFromProcs" },Operations=new[] { ApiRowTables.Get<PaySplit>().List! },Rights=new[] { EnumPermType.AccountModule },

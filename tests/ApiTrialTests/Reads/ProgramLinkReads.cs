@@ -52,9 +52,9 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Program link credentials, for one start of the other program") { Operations=new[] { ApiOperations.ShowProgramLinkCredentials },
 				Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetLinks };
 			yield return new ReadTrial("Program links, the patient that one sends") { Covers=new[] { "BridgeReads.IsOn" },Operations=new[] { ApiRowTables.Get<Patient>().Get! },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },Cases=GetPatientsSent };
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView },Cases=GetPatientsSent };
 			yield return new ReadTrial("Program links, what is sent beside the patient") { Operations=new[] { ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<PatPlan>().List!,ApiRowTables.Get<InsSub>().Get!,
-				ApiRowTables.Get<InsPlan>().Get! },Rights=new[] { EnumPermType.FamilyModule },Cases=x =>
+				ApiRowTables.Get<InsPlan>().Get! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },Cases=x =>
 				x.GetNums("SELECT PatNum FROM refattach WHERE RefType=1 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)
 					.Concat(x.GetNums("SELECT PatNum FROM patplan GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)).Distinct().Select(patNum =>
 						new ReadCase("PatNum "+patNum,() => {
@@ -69,7 +69,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Trophy, the folders that patients have") { Operations=new[] { ApiOperations.ListTrophyFoldersInUse },Cases=x => new[] { new ReadCase("three",() =>
 				BridgeReads.GetTrophyFoldersInUse(new[] { "S0000001","S_000001","S%" }).OrderBy(y => y).Select(y => new { Name="Folder",Folder=y }).ToArray()) } };
 			//Not for a user who is limited to clinics: the API gives the appointments of theirs (READS-LINKS.md).
-			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=new[] { ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<Patient>().List! },Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => x.User.ClinicIsRestricted
+			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=new[] { ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<Patient>().List! },Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Cases=x => x.User.ClinicIsRestricted
 				? Array.Empty<ReadCase>() : x.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE AptStatus=1 GROUP BY DATE(AptDateTime) ORDER BY COUNT(*) DESC,DATE(AptDateTime) LIMIT "+COUNT).Select(date =>
 					new ReadCase(date.ToString("yyyy-MM-dd"),() => ShowCalls(HouseCallsQueries.GetHouseCalls(date,date.AddDays(1)))) {
 						Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };

@@ -132,6 +132,29 @@ namespace OpenPmsDental {
 		///the program's payment windows on the payment it made (their saves and Cancel are the claim payment operations, CLAIMS-MOVE-7; the date
 		///finalized is finalizeClaimPaymentDates). True when the windows ran, as EtransL.FinalizeBatchPayment returns.</summary>
 		private bool FinalizeBatchRouted() {
+			string question="";
+			if(_eraRead?.HasTypedPayments==true) {//the API refuses an empty payment, and asks about money on no claim itself
+				return EtransL.MayFinalize(EraTypedBefore.GetQuestionFinalize("",_eraRead.IsFinalized)) && FinalizeBatchOfApi();
+			}
+			try {//the OpenPMS API would make a second, empty payment
+				List<OpenPmsDentalBusiness.ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaims(_x835.ListClaimsPaid.Where(x => !x.IsPreauth && x.IsAttachedToClaim && x.ClaimNum!=0).Select(x => x.ClaimNum).Distinct().ToList());
+				if(Etranss.IsFinalizedAlready(listClaimProcs)) {
+					MessageBox.Show(this,Lan.g("X835",Etranss.TextFinalizedAlready));
+					return false;
+				}
+				//A claim that is not received is refused by the API, in its words.
+				if(_x835.ListClaimsPaid.All(x => x.StateOfApi!=null && (x.IsPreauth || x.ClaimNum==0 || x.StateOfApi.Claim?.ClaimStatus=="R"))) {
+					question=EraTypedBefore.GetQuestionFinalize(_x835,listClaimProcs,x => x.StateOfApi!.IsEntered,isFinalized:_eraRead?.IsFinalized==true);
+				}
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return false;
+			}
+			return EtransL.MayFinalize(question) && FinalizeBatchOfApi();
+		}
+
+		private bool FinalizeBatchOfApi() {
 			ClaimPayment? claimPayment=ClaimsEraRouted.FinalizeBatchPartial(EtransCur.EtransNum,ClaimsApiQuestionL.Ask,ClaimPayments.GetOne,out string errorText);
 			if(claimPayment==null) {
 				if(errorText!="") {

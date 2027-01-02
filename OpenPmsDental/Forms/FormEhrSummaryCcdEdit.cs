@@ -180,7 +180,7 @@ namespace OpenPmsDental {
 			formRA.ListAllergiesNew=new List<Allergy>();
 			formRA.ListAllergyDefsNew=new List<AllergyDef>();
 			int countNotTaken=0;
-			if(!ClinicalL.TrySave(() => countNotTaken=EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew))) {//It adds medications that the list does not have.
+			if(!ClinicalL.TrySave(() => countNotTaken=EhrCCD.GetListAllergies(xmlDocCcd,formRA.ListAllergiesNew,formRA.ListAllergyDefsNew,formRA.ListMedicationsNew))) {
 				return;
 			}
 			ShowNotTaken(countNotTaken);

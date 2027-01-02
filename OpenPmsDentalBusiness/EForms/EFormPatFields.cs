@@ -287,7 +287,7 @@ namespace OpenPmsDentalBusiness {
 			if(!eForm.ListEFormFields.Exists(x => IsPatFieldLink(x.DbLink))) {
 				return listImports;
 			}
-			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields);
+			EFormFields.SetIsHiddenConditFlags(eForm.ListEFormFields,eForm.DateTimeShown);
 			for(int i=0;i<eForm.ListEFormFields.Count;i++) {
 				EFormField eFormField=eForm.ListEFormFields[i];
 				if(!IsPatFieldLink(eFormField.DbLink) || eFormField.IsHiddenCondit) {

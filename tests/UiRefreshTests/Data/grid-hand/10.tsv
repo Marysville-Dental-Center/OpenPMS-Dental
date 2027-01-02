@@ -126,9 +126,6 @@ OpenPmsDental/Forms/FormProgramLinkHideClinics.designer.cs	OpenPmsDental.FormPro
 OpenPmsDental/Forms/FormProgramLinkHideClinics.designer.cs	OpenPmsDental.FormProgramLinkHideClinics	butLeft	Location	204,188	203,188	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormReqStudentOne.designer.cs	OpenPmsDental.FormReqStudentOne	gridMain	Location	12,8	8,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormReqStudentOne.designer.cs	OpenPmsDental.FormReqStudentOne	gridMain	Size	736,641	744,649	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	OpenPmsDental.FormSecurityCentralUserEdit	butEdit	Location	345,8	354,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	OpenPmsDental.FormSecurityCentralUserEdit	gridCentralUsers	Location	12,8	8,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormSecurityCentralUserEdit.designer.cs	OpenPmsDental.FormSecurityCentralUserEdit	gridCentralUsers	Size	327,386	338,391	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormReqStudentsMany.designer.cs	OpenPmsDental.FormReqStudentsMany	comboClass	Location	432,8	449,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormReqStudentsMany.designer.cs	OpenPmsDental.FormReqStudentsMany	comboCourse	Location	432,35	449,35	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormReqStudentsMany.designer.cs	OpenPmsDental.FormReqStudentsMany	label1	Location	386,8	403,8	by hand (layout script): on the grid

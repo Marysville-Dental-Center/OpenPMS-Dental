@@ -2,7 +2,6 @@
 # block (one grid's columns, or one display-field category of DisplayFields) of the file that has a column with this heading, or for
 # DisplayFields.cs the method and category.
 file	title
-CentralManager/FormCentralPatientTransfer.cs	Status
 OpenPmsDental/Forms/FormAdjMulti.cs	Rem Before
 OpenPmsDental/Forms/FormAdvertisingPatientList.cs	Last Appointment
 OpenPmsDental/Forms/FormAdvertisingPatientList.cs	Next Appointment

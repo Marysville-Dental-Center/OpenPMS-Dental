@@ -101,7 +101,9 @@ The design and the reference: [clearinghouse-followups.md](../specs/clearinghous
 2. To add one, click **Add** and pick its kind. A new job is saved **off**.
 3. Select a job and click **Edit**. The form shows the job's name, when it starts acting, its trigger (a schedule in the practice's time
    zone, or events) and its **Settings**, drawn from what the API says that kind of job takes. A setting this version does not know is
-   shown greyed and kept as it is. Lists of steps (a follow-up sequence, the quiet hours) have **Edit...**.
+   shown greyed and kept as it is. A list has **Edit...** when the API says what one of its rows holds. Where it doesn't say that of a
+   follow-up sequence's **Steps**, they are shown as text and stay as they are. A new sequence then has the API's own steps, and a step
+   that files a task has no task list: leave such a job off.
 4. Click **Preview** to see what the job would send now, to whom, with which template, or why it would skip someone. Nothing is sent.
    Not every kind of job has a preview; where it has none, the button is grey.
 5. Click **Turn on** (or **Turn off**). **Run now** starts a run at once, under the same rules as a scheduled one. **Last run** shows by

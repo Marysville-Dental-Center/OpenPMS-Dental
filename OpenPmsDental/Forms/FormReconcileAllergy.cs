@@ -8,6 +8,8 @@ using OpenPmsDental.UI;
 namespace OpenPmsDental {
 	public partial class FormReconcileAllergy:FormODBase {
 		public List<AllergyDef> ListAllergyDefsNew;
+		///<summary>Those of ListAllergyDefsNew that the practice's list does not have yet (EhrCCD.GetListAllergies). Save adds the ones that are needed.</summary>
+		public List<Medication> ListMedicationsNew=new List<Medication>();
 		public List<Allergy> ListAllergiesNew;
 		private List<Allergy> _listAllergiesReconcile;
 		private List<AllergyDef> _listAllergyDefs;
@@ -471,6 +473,10 @@ namespace OpenPmsDental {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"The reconcile list is empty which will cause all existing allergies to be removed.  Continue?")) {
 					return;
 				}
+			}
+			List<AllergyDef> listAllergyDefsChosen=_listAllergiesReconcile.FindAll(x => x.IsNew).ConvertAll(x => ListAllergyDefsNew[ListAllergiesNew.IndexOf(x)]);
+			if(!ClinicalL.TrySave(() => EhrCCD.AddMedications(listAllergyDefsChosen,ListMedicationsNew))) {
+				return;
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: one save, with its lines in the security log
 				if(!ClinicalL.TrySave(() => HealthSaves.Reconcile(_patient.PatNum,_listAllergiesReconcile,_listAllergies,() => Allergies.GetAll(_patient.PatNum,false),ListAllergiesNew,

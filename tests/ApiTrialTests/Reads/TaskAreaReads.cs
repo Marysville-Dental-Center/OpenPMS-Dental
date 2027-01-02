@@ -43,7 +43,7 @@ namespace ApiTrialTests.Reads {
 					new ReadCase("new, TaskNum "+taskNum,() => TaskUnreads.IsUnread(x.User.UserNum,new Task { TaskNum=taskNum }).ToString()),
 					new ReadCase("gone, TaskNum "+taskNum,() => Tasks.IsTaskDeleted(taskNum).ToString()) }) };
 			yield return new ReadTrial("Commlogs.GetOne") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Commlog>().Get! },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.AppointmentsModule,EnumPermType.TPModule },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.AppointmentsModule,EnumPermType.TPModule,EnumPermType.ReferralEdit,EnumPermType.ImagingModule,EnumPermType.ManageModule },
 				Cases=x => MakeByNumber(x,"commlog","CommlogNum",Commlogs.GetOne) };
 			//The main window's alerts, and the windows of payments
 			yield return new ReadTrial("Payments.GetPayment") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<OpenPmsDentalBusiness.Payment>().Get! },Rights=new[] { EnumPermType.AccountModule },

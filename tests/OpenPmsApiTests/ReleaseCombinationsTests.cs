@@ -173,7 +173,7 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual((isKept ? ClaimsLegacySetting.TextCanadaNotStarted : "",0),(problem,exitCode));
 				}
 				foreach(string text in new[] { ClaimsLegacySetting.TextCanadaNotStarted,ClaimsLegacySetting.TextCanadaNotInstalled,ClaimsLegacySetting.TextCanadaNotAdopted }) {
-					StringAssert.Contains(text,"does not start on a computer set to Canada: the OpenPMS API keeps the claims now, and it does not know Canada's rules for them yet.");
+					StringAssert.Contains(text,"does not start on a computer set to Canada with this OpenPMS API: it keeps the claims, and it does not take Canada's. Either it needs a newer version, or claims to Canada are not turned on in it.");
 				}
 			}
 			finally {

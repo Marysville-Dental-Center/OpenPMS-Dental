@@ -93,6 +93,19 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(new EraRead(_question,jsonObject).X835!.ListClaimsPaid[1].StateOfApi.Missing.IsNotRead);
 		}
 
+		///<summary>Finalize Payment asks by it (EraTypedBefore.GetQuestionFinalize). An answer without a summary says nothing.</summary>
+		[TestMethod]
+		[DataRow("Finalized",true)]
+		[DataRow("FinalizedSomeDetached",true)]
+		[DataRow("NotFinalized",false)]
+		[DataRow("Partial",false)]
+		[DataRow("",false)]
+		public void WhetherTheEraCountsAsFinalized_IsTheStatusOfItsSummary(string status,bool isFinalized) {
+			JsonObject jsonObject=EraRig.MakeAnswer(EraRig.Read(EraRig.MESSAGE));
+			jsonObject["Summary"]=status=="" ? null : new JsonObject { ["Status"]=status };
+			Assert.AreEqual(isFinalized,new EraRead(_question,jsonObject).IsFinalized);
+		}
+
 		///<summary>The rows of the window stand for the claims of the first answer: a later one changes their match and state, and nothing else.</summary>
 		[TestMethod]
 		public void ALaterAnswer_IsTakenOver() {

@@ -95,7 +95,7 @@ namespace UiRefreshTests {
 		///<summary>The folders of the scan, relative to the repository root. UI-2a-4 slice 1: OpenPmsDental\Forms and OpenPmsDental\Forms Reports.
 		///UI-2a-5: the other OpenPmsDental folders of UI-9a-6 (Main Modules, User Controls, UI, UIManagement, Logic, Bridges, ReportingForRdl,
 		///ReportingComplex, SheetFramework, SmartCards, Misc, Tables Old Grids), OpenPmsDentalBusiness, OpenPmsDentalGraph and SparksToothChart.
-		///UI-2a-6, the last slice: the other projects of UI-9a-7 (CentralManager, RdlDesign, ServiceManager, MySQLManager, xCrudGenerator, OpenPmsDentalDbSettings,
+		///UI-2a-6, the last slice: the other projects of UI-9a-7 (RdlDesign, ServiceManager, MySQLManager, xCrudGenerator, OpenPmsDentalDbSettings,
 		///OpenPmsDentalHL7, DatabaseIntegrityCheck, DocumentationBuilder, UpdateFileCopier, OpenPmsDentalHelper32, CodeBase, ODR and WpfControlsOD).
 		///Each later slice (the other projects) adds its folders here and its rows to the allow list.</summary>
 		public static readonly string[] ArrayFolders=new string[] {
@@ -116,7 +116,6 @@ namespace UiRefreshTests {
 			@"OpenPmsDentalBusiness",
 			@"OpenPmsDentalGraph",
 			@"SparksToothChart",
-			@"CentralManager",
 			@"RdlDesign",
 			@"ServiceManager",
 			@"MySQLManager",

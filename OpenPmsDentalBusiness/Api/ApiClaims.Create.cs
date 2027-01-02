@@ -75,14 +75,16 @@ namespace OpenPmsDentalBusiness.Api {
 		public const string ChoiceYes="Yes";
 		///<summary>409 of a send: the claim was sent before, or the API is still at it.</summary>
 		public const string CodeAlreadySent="already_sent";
+		///<summary>sendClaims: another sent it between the API's question and its send.</summary>
+		public const string CodeSentMeanwhile="sent_meanwhile";
 		///<summary>The questions that are prompts of the program's own windows and keep their default button, the first. The rest have a box of their own (ClaimsApiQuestionL.Ask).
 		///</summary>
 		private static readonly HashSet<string> _hashSetQuestionsOfTheProgram=new HashSet<string>(StringComparer.Ordinal) { "zero_fee_procedure","zero_fee_procedures",
 			"zero_fee_procedures_secondary","zero_fee_procedures_tertiary","zero_fee_procedures_medical","zero_fee_procedures_other",
-			"era_claim_already_entered","era_eob_totals","detach_era_preauths","save_allowed_fees" };
+			"era_eob_totals","detach_era_preauths","save_allowed_fees" };
 
-		///<summary>Whether the button that does nothing is the question's default (No, or Cancel): for one this version of the program does not know, and for a claim that may be with the
-		///payer. Enter pressed in passing then does no harm.</summary>
+		///<summary>Whether the button that does nothing is the question's default (No, or Cancel): for one this version of the program does not know, for a claim that may be with the
+		///payer, and for a payment of an ERA that was entered already. Enter pressed in passing then does no harm.</summary>
 		public static bool IsQuestionDefaultNo(ApiQuestion apiQuestion) {
 			return !_hashSetQuestionsOfTheProgram.Contains(apiQuestion.Code) && !apiQuestion.Code.StartsWith("medical_eob",StringComparison.Ordinal);
 		}

@@ -179,21 +179,7 @@ namespace OpenPmsDentalBusiness {
 		///text of the Teeth box; it shows only for types that use teeth.</summary>
 		public static string GetPreviewText(Benefit benefit,string categoryName,string procCode,string codeGroupName,string teeth,bool isPat) {
 			Meth.NoCheckMiddleTierRole();
-			List<string> listParts=new List<string>();
-			if(benefit.Percent!=-1) {
-				listParts.Add(benefit.Percent.ToString()+"%");
-			}
-			if(benefit.MonetaryAmt!=-1) {
-				listParts.Add(benefit.MonetaryAmt.ToStringNetFx("c"));
-			}
-			string timePeriod=GetTimePeriodName(benefit.TimePeriod);
-			string quantity=GetQuantityText(benefit,timePeriod,out bool isTimePeriodUsed);
-			if(quantity!="") {
-				listParts.Add(quantity);
-			}
-			if(timePeriod!="" && !isTimePeriodUsed) {
-				listParts.Add(timePeriod);
-			}
+			List<string> listParts=GetValueParts(benefit);
 			if(benefit.CoverageLevel!=BenefitCoverageLevel.None) {
 				listParts.Add(Lans.g("enumBenefitCoverageLevel",benefit.CoverageLevel.ToString()));
 			}
@@ -223,6 +209,31 @@ namespace OpenPmsDentalBusiness {
 				listParts.Add(yearlyMaximum);
 			}
 			return GetTypeName(benefit.BenefitType)+": "+string.Join(", ",listParts);
+		}
+
+		///<summary>The value alone, as the preview line says it: percent, amount, quantity and time period.</summary>
+		public static string GetValueText(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return string.Join(", ",GetValueParts(benefit));
+		}
+
+		private static List<string> GetValueParts(Benefit benefit) {
+			List<string> listParts=new List<string>();
+			if(benefit.Percent!=-1) {
+				listParts.Add(benefit.Percent.ToString()+"%");
+			}
+			if(benefit.MonetaryAmt!=-1) {
+				listParts.Add(benefit.MonetaryAmt.ToStringNetFx("c"));
+			}
+			string timePeriod=GetTimePeriodName(benefit.TimePeriod);
+			string quantity=GetQuantityText(benefit,timePeriod,out bool isTimePeriodUsed);
+			if(quantity!="") {
+				listParts.Add(quantity);
+			}
+			if(timePeriod!="" && !isTimePeriodUsed) {
+				listParts.Add(timePeriod);
+			}
+			return listParts;
 		}
 
 		///<summary>The quantity in words: "2 per Calendar Year", "through age 18", "every 6 months", "1 visit". A waiting period reads "6 months".

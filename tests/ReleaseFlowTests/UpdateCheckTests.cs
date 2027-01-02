@@ -225,11 +225,12 @@ namespace ReleaseFlowTests {
 		[TestMethod]
 		public void Program_ReactivationPulls_CheckRuns_NoticeCounts() {
 			string main=FileCopierStartTests.StripComments(TestPaths.ReadSource("OpenPmsDental","Main Modules","FormOpenDental.cs"));
-			int indexPull=main.IndexOf("this.Invoke(() => PrefL.PullPublishedRelease(isSilent:false));",StringComparison.Ordinal);
-			int indexKill=main.IndexOf("ProcessKillCommand();",indexPull<0 ? 0 : indexPull,StringComparison.Ordinal);
+			string events=FileCopierStartTests.StripComments(TestPaths.ReadSource("OpenPmsDental","Main Modules","FormOpenDentalEvents.cs"));
+			int indexPull=events.IndexOf("PrefL.PullPublishedRelease(isSilent:false);",StringComparison.Ordinal);
+			int indexKill=events.IndexOf("ProcessKillCommand();",indexPull<0 ? 0 : indexPull,StringComparison.Ordinal);
 			Assert.IsTrue(indexPull>0 && indexKill>indexPull,"The re-activation pulls first, and ends only if the copier did not take over.");
-			//READS-L5: the rule is in one place for the database's facts and for the OpenPMS API's.
-			StringAssert.Contains(main,"isNewBuildPublished=runningProgramCheck.IsNewBuildPublished;");
+			//READS-L5: by what the OpenPMS API says of this program.
+			StringAssert.Contains(events,"if(runningProgramCheck.IsNewBuildPublished) {");
 			StringAssert.Contains(TestPaths.ReadSource("OpenPmsDentalBusiness","Misc","ForkRelease","RunningProgramCheck.cs"),"new RunningProgramCheck { IsNewBuildPublished=true,");
 			StringAssert.Contains(main,"AlertList.GetProgramUnread(_alertLines.Items.Count,_alertLines.Reads.Count)+GetUpdateNoticeCount()");
 			StringAssert.Contains(main,"_formAlerts.UpdateNotice=_updateNotice;");

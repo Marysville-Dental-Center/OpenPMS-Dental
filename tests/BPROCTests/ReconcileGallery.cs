@@ -56,6 +56,15 @@ namespace BPROCTests {
 		///<summary>The window without its frame, shown off the screen for a moment (not as a dialog, which the rig would close). The zoom is this computer's setting, in memory only: the lists take
 		///it from there, and not from the zoom that a test can set.</summary>
 		internal static void Draw(FormODBase form,string path,int percent) {
+			ShowFor(form,percent,() => {
+				using Bitmap bitmap=new Bitmap(form.PanelClient.Width,form.PanelClient.Height);
+				form.PanelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.PanelClient.Size));
+				bitmap.Save(path,ImageFormat.Png);
+			});
+		}
+
+		///<summary>As long as the action takes.</summary>
+		internal static void ShowFor(FormODBase form,int percent,Action action) {
 			form.StartPosition=FormStartPosition.Manual;
 			form.Location=new Point(-8000,0);
 			form.ShowInTaskbar=false;
@@ -64,9 +73,7 @@ namespace BPROCTests {
 			try {
 				form.Show();
 				Application.DoEvents();
-				using Bitmap bitmap=new Bitmap(form.PanelClient.Width,form.PanelClient.Height);
-				form.PanelClient.DrawToBitmap(bitmap,new Rectangle(Point.Empty,form.PanelClient.Size));
-				bitmap.Save(path,ImageFormat.Png);
+				action();
 				form.Close();
 			}
 			finally {

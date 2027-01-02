@@ -70,6 +70,10 @@ namespace M2HISTTests {
 			AssertRefused("HSD*VS*1.5***23*1","HSD02 '1.5'");
 			AssertRefused("HSD*VS*1***21*300","HSD06 '300'");
 			AssertRefused("HSD*VS*1***21*x","HSD06 'x'");
+			AssertRefused("HSD*VS*12*WK*3*34*1","HSD03 'WK'");//12 visits in a month, 3 a week: came as 12 in 1 month
+			AssertRefused("HSD*VS*1**2*21*5","HSD04 '2'");
+			AssertRefused("HSD*VS*2***23*1*1","HSD07 '1'");
+			AssertRefused("HSD*VS*2***23*1**A","HSD08 'A'");
 			string reason;
 			Assert.IsNull(X12HsdFrequency.Read(null,out reason));
 			Assert.IsNull(X12HsdFrequency.Read(Seg("MSG*X"),out reason));
@@ -126,12 +130,56 @@ namespace M2HISTTests {
 			Assert.AreNotEqual("",eb271Refused.GetDescription(false,false),"The line is still shown with its description.");
 		}
 
+		///<summary>Each whole percent of an answer arrives as itself, whether the payer says what it pays or what the patient pays. 0.29, 0.57 and 0.58 came as 28, 56 and 57, and turned around one too high.</summary>
+		[TestMethod]
+		public void Constructor_Percentages_ArriveWhole() {
+			BeginDb();
+			for(int percent=0;percent<=100;percent++) {
+				string text=(percent/100m).ToString(System.Globalization.CultureInfo.InvariantCulture);
+				X12Segment segEb=Seg("EB*A*IND*41*****"+text);
+				Assert.AreEqual(text,segEb.Get(8),"EB08 is element 8.");
+				Assert.AreEqual(percent,new EB271(segEb,false,true).Benefitt.Percent,"The insurance pays "+text);
+				Assert.AreEqual(100-percent,new EB271(segEb,false,false).Benefitt.Percent,"The patient pays "+text);
+			}
+			Assert.AreEqual(67,new EB271(Seg("EB*A*IND*41*****.333"),false,false).Benefitt.Percent,"A third.");
+		}
+
+		///<summary>A frequency with the level Individual, as many payers send it, was stored with it. The estimates and the frequencies of Edit Benefits know a frequency without a level only, so it had no effect.</summary>
+		[TestMethod]
+		public void AFrequencyForEachPerson_IsStoredAsAPersonEntersIt() {
+			BeginDb();
+			foreach(string level in new[] { "","IND" }) {
+				Benefit benefit=new EB271(Seg("EB*F*"+level+"*41**********AD:"+CODE_PROPHY),false,false,Seg("HSD*VS*2***23*1")).Benefitt;
+				Assert.AreEqual(BenefitCoverageLevel.None,benefit.CoverageLevel,level);
+				Assert.IsTrue(Benefits.IsFrequencyLimitation(benefit,isQuantityRequired:true),level);
+			}
+			EB271 eb271=new EB271(Seg("EB*F*FAM*41**********AD:"+CODE_PROPHY),false,false,Seg("HSD*VS*2***23*1"));
+			Assert.IsNull(eb271.Benefitt,"Twice for the whole family is not twice for each person.");
+			StringAssert.Contains(eb271.GetNotReadText(),"for the whole family");
+			Assert.AreEqual(BenefitCoverageLevel.Individual,new EB271(Seg("EB*F*IND*30***23*1500"),false,false).Benefitt.CoverageLevel,"An amount keeps its level.");
+		}
+
 		[TestMethod]
 		public void Constructor_UnknownPeriod_NotImported_NoException() {
 			BeginDb();
 			EB271 eb271=Line("41",CODE_PROPHY,"HSD*VS*1***99*1",false);
 			Assert.IsNull(eb271.Benefitt);
 			StringAssert.Contains(eb271.HsdRefusal,"'99'");
+		}
+
+		///<summary>What is not taken over is said, with the payer's own segment. A limit without a procedure was imported without its frequency.</summary>
+		[TestMethod]
+		public void WhatIsNotRead_IsSaid() {
+			BeginDb();
+			Assert.AreEqual("Not read: HSD*VS*2***21*3. 2 in 3 year(s) is not a frequency the program can store.",Line("36",CODE_CROWN,"HSD*VS*2***21*3",false).GetNotReadText());
+			StringAssert.StartsWith(Line("36",CODE_CROWN,"HSD*VS*999***7",false).GetNotReadText(),"Not read: HSD*VS*999***7. HSD02 '999'");
+			Assert.AreEqual("",Line("41",CODE_PROPHY,"HSD*VS*2***23*1",false).GetNotReadText());
+			EB271 eb271=new EB271(Seg("EB*F**41"),false,false,Seg("HSD*VS*2***23*1"));
+			Assert.IsNull(eb271.Benefitt,"It was a limit of nothing.");
+			StringAssert.Contains(eb271.GetNotReadText(),"names no procedure");
+			eb271=new EB271(Seg("EB*F**41**23**500"),false,false,Seg("HSD*VS*2***23*1"));
+			Assert.IsNull(eb271.Benefitt,"$500 a year, and only twice: not without the second part.");
+			Assert.AreEqual(500,new EB271(Seg("EB*F**41**23**500"),false,false).Benefitt.MonetaryAmt);
 		}
 
 		[TestMethod]
@@ -143,6 +191,7 @@ namespace M2HISTTests {
 				+"HL*3*2*22*0~NM1*IL*1*DOE*JANE****MI*X0000001~"
 				+"EB*F**36**********AD:"+CODE_CROWN+"~HSD*VS*1***21*5~"
 				+"EB*F**41**********AD:"+CODE_PROPHY+"~HSD*VS*2***23*1~"
+				+"EB*F**23**********AD:"+CODE_FMX+"~HSD*VS*2***23*1~HSD*VS*1***34*6~"
 				+"SE*12*0001~GE*1*1~IEA*1*000000001~";
 			X271 x271=new X271(text);
 			List<EB271> listEb271s=x271.GetListEB(false,false);
@@ -154,6 +203,9 @@ namespace M2HISTTests {
 			Assert.IsNotNull(benefitProphy);
 			Assert.AreEqual(2,(int)benefitProphy.Quantity);
 			Assert.AreEqual(BenefitTimePeriod.CalendarYear,benefitProphy.TimePeriod);
+			EB271 eb271Two=listEb271s.Find(x => x.Segment.Get(13,2)==CODE_FMX);
+			Assert.IsNull(eb271Two.Benefitt,"Two frequencies: the second was left out without a word.");
+			StringAssert.Contains(eb271Two.GetNotReadText(),"a second frequency");
 		}
 		#endregion Whole lines
 	}

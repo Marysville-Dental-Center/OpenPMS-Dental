@@ -149,7 +149,8 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>What the program reports of a preauthorization that did not go now: "the clearinghouse did not take it" only when that is sure.</summary>
 		[TestMethod]
-		[DataRow(409,"already_sent","MayHaveBeenSent")]
+		[DataRow(409,"already_sent","")]
+		[DataRow(409,"claim_received","MayHaveBeenSent")]
 		[DataRow(409,"may_be_with_payer","MayHaveBeenSent")]
 		[DataRow(422,"claims_invalid","SendFailed")]
 		[DataRow(409,"attachments_incomplete","SendFailed")]
@@ -157,7 +158,11 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("sendClaims",status,code,"The API's title.");
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { IsNobodyAsked=true };
 			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string _));
-			Assert.AreEqual(reason,B.PredetPreAuths.GetNotSentReason(claimLaunchReport));
+			//Sent by another, the server by itself for example: it went, so nothing is reported.
+			Assert.AreEqual(reason=="",B.PredetPreAuths.IsSentMeanwhile(claimLaunchReport));
+			if(reason!="") {
+				Assert.AreEqual(reason,B.PredetPreAuths.GetNotSentReason(claimLaunchReport));
+			}
 		}
 
 		///<summary>A sent claim whose letter waits to be printed or mailed (specification 4e7c43a, 2026-12-25): Send is refused, and staff read which letter it is about. Nothing of the
@@ -191,6 +196,20 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new List<long> { 82 },claimLaunchReport.ListClaimNumsNotWaiting);
 			StringAssert.StartsWith(_listShown.Single(),"A claim is not waiting to be sent any more.\r\nChanged meanwhile: "+NAME+".");
 			StringAssert.EndsWith(_listShown.Single(),"\r\n\r\nNothing was sent. The other claims are still selected: click Send E-Claims to send them.");
+		}
+
+		///<summary>The API is sending the claim for another one just now: not sent here, and a predetermination is not reported as not sent either (PREDET-SERVER).</summary>
+		[TestMethod]
+		[DataRow("claim_being_sent",true)]
+		[DataRow("already_sent",true)]
+		[DataRow("sent_meanwhile",true)]
+		[DataRow("claim_not_waiting",false)]
+		[DataRow("may_be_with_payer",false)]
+		public void JustBeingSentByAnother_IsNotNotSent(string code,bool isSentMeanwhile) {
+			Fake.AnswerProblem("sendClaims",409,code,"Refused.");
+			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport { IsNobodyAsked=true };
+			Assert.IsFalse(SendThree(claimLaunchReport,x => null,out string _));
+			Assert.AreEqual(isSentMeanwhile,B.PredetPreAuths.IsSentMeanwhile(claimLaunchReport));
 		}
 
 		///<summary>Without references the claims are known by their numbers in the API's words, and named by the program.</summary>

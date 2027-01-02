@@ -183,6 +183,86 @@ namespace UiRefreshTests {
 			Assert.AreEqual(4+_arrayStates.Length*2+4,listSaved.Count);
 		}
 
+		///<summary>The owner's choice of 2027-01-01, "Soft blue-gray": the Perio Chart and the Graphical Perio Chart with the colors they had and with the new
+		///ones, at 100% and 150%, and the new bands with readings just dictated. Opt-in: OPMS_PERIO_COLORS_GALLERY names the folder.</summary>
+		[TestMethod]
+		public void Gallery_PerioColors() {
+			string? folder=Environment.GetEnvironmentVariable("OPMS_PERIO_COLORS_GALLERY");
+			if(string.IsNullOrEmpty(folder)) {
+				Assert.Inconclusive("Opt-in: OPMS_PERIO_COLORS_GALLERY names the folder.");
+			}
+			string? skipReason=DocScreenshotDb.GetSkipReason();
+			if(skipReason!=null) {
+				Assert.Inconclusive(skipReason);
+			}
+			Directory.CreateDirectory(folder!);
+			List<string> listFailed=new List<string>();
+			List<string> listSaved=new List<string>();
+			string dbName=DocScreenshotDb.NewName();
+			bool isUnitTestBefore=ODBuild.IsUnitTest;
+			CultureInfo cultureInfo=new CultureInfo("en-US",false);
+			Color[] arrayColors=(Color[])typeof(UiTheme).GetField("_arrayColorsLight",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;
+			Color colorBand=arrayColors[(int)EnumUiColor.ChartBand];
+			Color colorBackground=arrayColors[(int)EnumUiColor.ChartBackground];
+			try {
+				StaRunner.Run(() => {
+					ODBuild.IsUnitTest=true;
+					Thread.CurrentThread.CurrentCulture=cultureInfo;
+					Thread.CurrentThread.CurrentUICulture=cultureInfo;
+					DocScreenshotDb.Create(dbName);
+					Patient patient=InsertPatient(DocSampleData.Insert().PatNumSelected);
+					PerioExam perioExam=PerioExams.Refresh(patient.PatNum).Last();
+					for(int tooth=2;tooth<=13;tooth++) {
+						OpenPmsDentalBusiness.Crud.PerioMeasureCrud.Insert(new PerioMeasure { PerioExamNum=perioExam.PerioExamNum,SequenceType=PerioSequenceType.GingMargin,
+							IntTooth=tooth,ToothValue=-1,MBvalue=tooth%3,Bvalue=1,DBvalue=tooth%2,MLvalue=1,Lvalue=tooth%2,DLvalue=1 });
+					}
+					FormOpenDental.PatNumCur=patient.PatNum;
+					DesignSheetWindows.IsPrintingWithoutChildren=true;
+					try {
+						foreach((float scale,string suffix,Size sizeFull) in new[] { (1f,"100",new Size(1904,1006)),(1.5f,"150",new Size(2856,1510)) }) {
+							foreach(bool isBefore in new[] { true,false }) {
+								arrayColors[(int)EnumUiColor.ChartBand]=isBefore ? Color.FromArgb(225,225,225) : colorBand;
+								arrayColors[(int)EnumUiColor.ChartBackground]=isBefore ? Color.White : colorBackground;
+								string when=isBefore ? "before" : "after";
+								Draw(folder!,"perio-chart-"+when+"-"+suffix,listSaved,listFailed,patient,scale,sizeFull,null);
+								FB3Gallery.Save(folder!,"graphical-perio-chart-"+when+"-"+suffix,listSaved,listFailed,
+									() => FB3Gallery.DrawDialogAt(new FormPerioGraphical(perioExam,patient),scale,ShowChartPicture));
+							}
+							Draw(folder!,"perio-chart-dictated-"+suffix,listSaved,listFailed,patient,scale,sizeFull,(stage,form) => {
+								stage.Start(form);
+								stage.Say(form,"tooth 14 facial 3 2 3","recession 2 2 1");
+							});
+						}
+					}
+					finally {
+						DesignSheetWindows.IsPrintingWithoutChildren=false;
+					}
+				},TimeSpan.FromMinutes(10));
+			}
+			finally {
+				arrayColors[(int)EnumUiColor.ChartBand]=colorBand;
+				arrayColors[(int)EnumUiColor.ChartBackground]=colorBackground;
+				ODBuild.IsUnitTest=isUnitTestBefore;
+				FormOpenDental.PatNumCur=0;
+				DocScreenshotDb.Drop(dbName);
+				DocScreenshotDb.RestoreNoDatabaseGuard();
+			}
+			Assert.AreEqual("",string.Join("; ",listFailed));
+			Assert.AreEqual(10,listSaved.Count);
+		}
+
+		///<summary>A chart in a window that is never shown draws nothing by itself: the picture it would show lies over it.</summary>
+		private static void ShowChartPicture(FormODBase formODBase) {
+			Control toothChartWrapper=(Control)typeof(FormPerioGraphical).GetField("toothChartWrapper",BindingFlags.Instance|BindingFlags.NonPublic)!
+				.GetValue(formODBase)!;
+			PictureBox pictureBox=new PictureBox { Image=(Bitmap)toothChartWrapper.GetType().GetMethod("GetBitmap",Type.EmptyTypes)!.Invoke(toothChartWrapper,null)!,
+				Bounds=toothChartWrapper.Bounds,SizeMode=PictureBoxSizeMode.StretchImage };
+			pictureBox.Disposed+=(sender,e) => pictureBox.Image?.Dispose();
+			toothChartWrapper.Parent!.Controls.Add(pictureBox);
+			pictureBox.BringToFront();
+			DocScreenshots.Settle();
+		}
+
 		///<summary>size: of the whole window; empty for the smallest it gets. action null: before, without a host.</summary>
 		private static void Draw(string folder,string name,List<string> listSaved,List<string> listFailed,Patient patient,float scale,Size size,
 			Action<PerioVoiceStage,FormPerio>? action)

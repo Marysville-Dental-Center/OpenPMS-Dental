@@ -140,10 +140,10 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class WindowsAccountList {
-		///<summary>Those whose accounts are linked here. Those of the Central Manager are linked there.</summary>
+		///<summary>All users, with their accounts.</summary>
 		public static List<Userod> GetUserods() {
 			Meth.NoCheckMiddleTierRole();
-			List<Userod> listUserods=Userods.GetDeepCopy().FindAll(x => !x.IsFromCentralManager);
+			List<Userod> listUserods=Userods.GetDeepCopy();
 			if(ApiRouting.IsReadRouted(ApiArea.Security)) {//READS-SETUP: the list in memory is without the accounts
 				Dictionary<long,Userod> dictUserods=Api.Rows.ApiRows.List<Userod>().ToDictionary(x => x.UserNum);
 				listUserods.RemoveAll(x => !dictUserods.ContainsKey(x.UserNum));//deleted or made in this very moment

@@ -48,6 +48,43 @@ namespace OpenPmsDental {
 			}
 		}
 
+		public void Pause() {
+			lock(_lock) {
+				_wasapiOut?.Pause();
+			}
+		}
+
+		public void Resume() {
+			lock(_lock) {
+				if(_wasapiOut?.PlaybackState==PlaybackState.Paused) {
+					_wasapiOut.Play();
+				}
+			}
+		}
+
+		public TimeSpan Position {
+			get {
+				lock(_lock) {
+					return _streamMediaFoundationReader?.CurrentTime??TimeSpan.Zero;
+				}
+			}
+			set {
+				lock(_lock) {
+					if(_streamMediaFoundationReader!=null) {
+						_streamMediaFoundationReader.CurrentTime=value;
+					}
+				}
+			}
+		}
+
+		public TimeSpan Length {
+			get {
+				lock(_lock) {
+					return _streamMediaFoundationReader?.TotalTime??TimeSpan.Zero;
+				}
+			}
+		}
+
 		public void Stop() {
 			WasapiOut? wasapiOut;
 			lock(_lock) {

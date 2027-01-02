@@ -1,5 +1,4 @@
-// Package S3a-M3a: the remaining forms' designer menus (Forms, Forms Reports, ReportingForRdl, CentralManager) are ContextMenuStrips (CentralManager's
-// main menu a MenuStrip) with the items of the WinForms ContextMenus and MainMenu they replace. The expected lists were written from the designer
+// Package S3a-M3a: the remaining forms' designer menus (Forms, Forms Reports, ReportingForRdl) are ContextMenuStrips with the items of the WinForms ContextMenus and MainMenu they replace. The expected lists were written from the designer
 // files on main before the conversion (the WinForms menu, its MenuItems in the order of MenuItems.AddRange, their Text, Click handler, Visible,
 // Enabled, Checked and submenus, and the menu's Popup handler), the way M2DesignerMenuTests does for the program modules. The grids that had a
 // caller's WinForms ContextMenu (in the designer or in code) keep the grid's own items (DoAddGridItemsToContextMenuStrip).
@@ -28,9 +27,6 @@ namespace S3aM1Tests {
 
 		///<summary>The designer files with their menus, from main before S3a-M3a. Paths from the repository root.</summary>
 		public static readonly Dictionary<string,ExpectedMenu[]> DictExpected=new Dictionary<string,ExpectedMenu[]> {
-			{ @"CentralManager\FormCentralManager.Designer.cs",new[] {
-				new ExpectedMenu("mainMenu",null,"Logoff ->menuItemLogoff_Click","File {Change Password ->menuItemPassword_Click, User Settings ->menuItemUserSettings_Click (hidden)}","Setup {Connections ->menuConnSetup_Click, Display Fields ->menuItemDisplayFields_Click, Groups ->menuGroups_Click, Report Permissions ->menuItemReportSetup_Click, Security ->menuItemSecurity_Click}","Reports {Production and Income ->menuProdInc_Click}","Transfer {Patient ->menuTransferPatient_Click}","Help {Query Monitor ->menuItemQueryMonitor_Click, Payload Monitor ->menuItemPayloadMonitor_Click}"),
-			} },
 			{ @"OpenPmsDental\Forms Reports\FormRpDPPOvercharged.designer.cs",new[] {
 				new ExpectedMenu("contextMenuGrid",null,"Go To Account ->menuItemGridGoToAccount_Click"),
 			} },
@@ -175,7 +171,7 @@ namespace S3aM1Tests {
 
 		[TestMethod]
 		public void DesignerMenus_AreToolStripMenus_WithTheItemsOfTheWinFormsMenus() {
-			Assert.AreEqual(23,DictExpected.Count,"Every designer file with a WinForms menu on main (FormMedical's designer has none), but the wiki's, which is gone.");
+			Assert.AreEqual(22,DictExpected.Count,"Every designer file with a WinForms menu on main (FormMedical's designer has none), but those of the wiki and the Central Manager, which are gone.");
 			foreach(KeyValuePair<string,ExpectedMenu[]> keyValuePair in DictExpected) {
 				string designer=ReadFile(keyValuePair.Key);
 				Assert.IsFalse(Regex.IsMatch(designer,@"System\.Windows\.Forms\.(ContextMenu|MenuItem|MainMenu)\b(?!Strip)"),keyValuePair.Key+": no WinForms menu type.");
@@ -225,24 +221,6 @@ namespace S3aM1Tests {
 				string code=ReadFile(file);
 				Assert.IsFalse(Regex.IsMatch(Regex.Replace(code,@"//.*",""),@"\.DropDownMenu\b"),file+": no DropDownMenu (removed in S3a-M3).");
 				Assert.IsTrue(code.Contains(".ContextMenuStripDropDown="),file);
-			}
-		}
-
-		[TestMethod]
-		public void CentralManager_MainMenuIsAMenuStrip_AboveTheControls() {
-			string designer=ReadFile(@"CentralManager\FormCentralManager.Designer.cs");
-			StringAssert.Contains(designer,"this.Controls.Add(this.mainMenu);");
-			StringAssert.Contains(designer,"this.MainMenuStrip = this.mainMenu;");
-			Assert.IsFalse(designer.Contains("this.Menu = "),"No WinForms MainMenu on the form.");
-			Assert.IsFalse(ReadFile(@"CentralManager\FormCentralManager.cs").Contains("this.Menu=mainMenu;"));
-			//The menu strip takes 24 pixels of the client area that the MainMenu took outside it: the controls stand below it. The exact positions are
-			//UI-12 slice 12's layout grid, so the test checks that every top-level control is under the strip, not the numbers.
-			StringAssert.Contains(designer,"this.ClientSize = new System.Drawing.Size(1834, 953);");
-			StringAssert.Contains(designer,"this.mainMenu.Size = new System.Drawing.Size(1834, 24);");
-			foreach(string control in new[] { "groupBox1","gridConns","gridPats","comboConnectionGroups","label1","labelVersion","butRefreshStatuses","groupBox2" }) {
-				Match match=Regex.Match(designer,@"this\."+control+@"\.Location = new System\.Drawing\.Point\(\d+, (\d+)\);");
-				Assert.IsTrue(match.Success,control+" has a location.");
-				Assert.IsTrue(int.Parse(match.Groups[1].Value)>=24,control+" stands below the 24 px menu strip (y "+match.Groups[1].Value+").");
 			}
 		}
 	}

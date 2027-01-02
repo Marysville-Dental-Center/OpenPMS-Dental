@@ -38,6 +38,19 @@ namespace M2CARRIERTests {
 			Assert.AreEqual("Sent",PredetLogic.GetCell(true,workflowPredetermination,_cultureUs,isInDoubt:true).Text);
 		}
 
+		///<summary>PREDET-SERVER: a ticked one says who sends it; one that somebody made by hand, and one in doubt, read as before.</summary>
+		[TestMethod]
+		public void Cell_TheServerSendsIt_SaysSo() {
+			WorkflowPredetermination ticked=State(PredetLogic.STATE_WAITING);
+			PredetCell predetCell=PredetLogic.GetCell(true,ticked,_cultureUs,isSentByServer:true);
+			Assert.AreEqual(("☑",true),(predetCell.Text,predetCell.IsToggleable));
+			StringAssert.Contains(predetCell.ToolTip,"the practice's server sends it by itself");
+			Assert.IsFalse(PredetLogic.GetCell(true,ticked,_cultureUs).ToolTip.Contains("server"));
+			Assert.AreEqual("Sent?",PredetLogic.GetCell(true,ticked,_cultureUs,isInDoubt:true,isSentByServer:true).Text);
+			WorkflowPredetermination byHand=State(PredetLogic.STATE_WAITING,x => x.Decision=null);
+			StringAssert.Contains(PredetLogic.GetCell(true,byHand,_cultureUs,isSentByServer:true).ToolTip,"send it from Insurance Claims");
+		}
+
 		[TestMethod]
 		public void Candidate_CarrierOrPracticeList_CodeOrRange() {
 			Assert.IsTrue(PredetLogic.IsCandidateCode("D2740","D2740",""));
@@ -363,6 +376,45 @@ namespace M2CARRIERTests {
 			CollectionAssert.AreEqual(new long[] { 900 },predetPlan.ListClaimNumsToSend);
 			Assert.AreEqual(70,predetPlan.InsSubNum);
 			Assert.AreEqual(PLAN_PRI,predetPlan.PlanNum);
+		}
+
+		///<summary>A procedure in a preauthorization that a person holds back is left alone: neither sent nor made a second time.</summary>
+		[TestMethod]
+		public void Plan_OneHeldBack_IsNotMadeAgain() {
+			PatPlan patPlan=new PatPlan { PatPlanNum=7,PatNum=5,InsSubNum=70,Ordinal=1 };
+			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => x.ProcNum=11) };
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> { new ClaimProc { ProcNum=11,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=900 } };
+			foreach(string claimStatus in new[] { "U","H","I" }) {
+				List<Claim> listClaims=new List<Claim> { new Claim { ClaimNum=900,ClaimType="PreAuth",ClaimStatus=claimStatus } };
+				Assert.IsTrue(PredetLogic.GetPlan(listStates,Array.Empty<long>(),new List<Procedure> { Proc(11) },patPlan,PLAN_PRI,listClaimProcs,listClaims).IsEmpty,claimStatus);
+			}
+		}
+
+		///<summary>The primary plan answered, and somebody made one for the secondary plan, which waits: OpenPMS API 1.0 says Waiting again then. The primary plan is not asked a second time, unless its answer lapsed and the
+		///provider said yes again.</summary>
+		[TestMethod]
+		public void Plan_Answered_BesideANewerOneOfAnotherPlan_IsNotMadeAgain() {
+			PatPlan patPlan=new PatPlan { PatPlanNum=7,PatNum=5,InsSubNum=70,Ordinal=1 };
+			List<Procedure> listProcedures=new List<Procedure> { Proc(11) };
+			List<ClaimProc> listClaimProcs=new List<ClaimProc> { new ClaimProc { ProcNum=11,PlanNum=PLAN_PRI,Status=ClaimProcStatus.Preauth,ClaimNum=900 },
+				new ClaimProc { ProcNum=11,PlanNum=PLAN_PRI+1,Status=ClaimProcStatus.Preauth,ClaimNum=901 } };
+			List<Claim> listClaims=new List<Claim> { new Claim { ClaimNum=900,ClaimType="PreAuth",ClaimStatus="R" },new Claim { ClaimNum=901,ClaimType="PreAuth",ClaimStatus="W" } };
+			PredetPlan Plan(Action<WorkflowPredetermination> actionMore,params long[] arrayProcNumsRenewed) {
+				return PredetLogic.GetPlan(new List<WorkflowPredetermination> { State(PredetLogic.STATE_WAITING,x => {
+					x.ProcNum=11;
+					x.DateTDecided=new DateTimeOffset(2026,12,10,12,0,0,TimeSpan.Zero);
+					actionMore(x);
+				}) },arrayProcNumsRenewed,listProcedures,patPlan,PLAN_PRI,listClaimProcs,listClaims);
+			}
+			Assert.IsTrue(Plan(x => x.ClaimNum=901).IsEmpty);
+			Assert.IsTrue(Plan(x => (x.ClaimNum,x.DateLapses)=(901,new DateOnly(2027,6,1))).IsEmpty,"still good");
+			CollectionAssert.AreEqual(new long[] { 11 },Plan(x => (x.ClaimNum,x.DateLapses)=(901,new DateOnly(2026,12,1))).ListProcNumsToCreate,"lapsed, and yes again after that");
+			CollectionAssert.AreEqual(new long[] { 11 },Plan(x => x.ClaimNum=901,11).ListProcNumsToCreate,"asked again here");
+			CollectionAssert.AreEqual(new long[] { 11 },Plan(x => x.ClaimNum=null).ListProcNumsToCreate,"as the API says it of a lapsed one that is asked again");
+			listClaims[0].ClaimStatus="W";
+			CollectionAssert.AreEqual(new long[] { 900 },Plan(x => x.ClaimNum=901).ListClaimNumsToSend,"not sent yet: that one goes");
+			listClaimProcs.RemoveAt(0);
+			CollectionAssert.AreEqual(new long[] { 11 },Plan(x => x.ClaimNum=901).ListProcNumsToCreate,"the primary plan was never asked");
 		}
 
 		///<summary>The API says Waiting also for a procedure in an unsent preauthorization that somebody made by hand, with no decision: a person sends

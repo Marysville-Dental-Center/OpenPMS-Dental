@@ -512,12 +512,10 @@ namespace OpenPmsDental {
 		}
 
 		private void buttonUpdateCustomTrack_Click(object sender,EventArgs e) {			
-			List<long> listClaimNum=new List<long>();
-			for(int i = 0;i<gridMain.ListGridRows.Count;i++) {
-				listClaimNum.Add(((RpOutstandingIns.OutstandingInsClaim)gridMain.ListGridRows[i].Tag).ClaimNum);
-			}
+			//Only the selected ones: who wants all of them presses Ctrl+A.
+			List<long> listClaimNum=gridMain.SelectedTags<RpOutstandingIns.OutstandingInsClaim>().Select(x => x.ClaimNum).ToList();
 			if(listClaimNum.Count==0) {
-				MsgBox.Show(this,"No claims in list. Must have at least one claim.");
+				MsgBox.Show(this,"Please select the claims first. Ctrl+A selects all.");
 				return;
 			}
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNum);
@@ -888,7 +886,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(gridMain.SelectedIndices.Count()==0) {
-				gridMain.SetAll(true);
+				MsgBox.Show(this,"Please select the claims first. Ctrl+A selects all.");
+				return;
 			}
 			List<long> listClaimNums=gridMain.SelectedTags<RpOutstandingIns.OutstandingInsClaim>().Select(x => x.ClaimNum).ToList();
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);

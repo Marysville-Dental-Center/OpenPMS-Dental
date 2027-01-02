@@ -2,12 +2,14 @@
 using System.Linq;
 using System.Windows;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Ledger;
 using System;
 using CodeBase;
 using OpenPmsDental.UI;
 using System.Data;
 using System.Text;
 using System.Drawing;
+using IncomeTransferMade=OpenPmsDentalBusiness.Api.IncomeTransferMade;
 
 namespace OpenPmsDental {
 	/// <summary>Provides a central location for both PayPlan and PayPlanDynamic to use the same, or similar methods.</summary>
@@ -108,6 +110,126 @@ namespace OpenPmsDental {
 			return 0;
 		}
 
+		#region How the plan stands
+		///<summary>PLAN-RECKON (docs/specs/payment-plans-reckoning.md): two more columns, after the others. payPlanStandingShown: null adds none.</summary>
+		public static void AddStandingColumns(GridOD gridOD,PayPlanStandingShown payPlanStandingShown) {
+			if(payPlanStandingShown==null) {
+				return;
+			}
+			gridOD.Columns.Add(new GridColumn(Lan.g("PayPlanAmortization","Paid"),60,System.Windows.Forms.HorizontalAlignment.Right));
+			gridOD.Columns.Add(new GridColumn(Lan.g("PayPlanAmortization","Left"),60,System.Windows.Forms.HorizontalAlignment.Right));
+		}
+
+		///<summary>The two cells of each row, in the order in which the rows are shown. isStoredOnly: the charges to come are the window's own, for terms that are not saved.</summary>
+		public static void SetStanding(List<GridRow> listGridRows,PayPlanStandingShown payPlanStandingShown,bool isStoredOnly) {
+			if(payPlanStandingShown==null) {
+				return;
+			}
+			List<PayPlanLineShown> listLines=listGridRows.ConvertAll(x => {
+				List<PayPlanCharge> listPayPlanCharges=x.Tag is DynamicPayPlanRowData rowData ? rowData.ListPayPlanCharges : x.Tag is PayPlanCharge payPlanCharge ? new List<PayPlanCharge> { payPlanCharge } : new List<PayPlanCharge>();
+				return new PayPlanLineShown { Date=listPayPlanCharges.Count==0 ? (DateTime?)null : listPayPlanCharges[0].ChargeDate.Date,
+					ListPayPlanChargeNums=listPayPlanCharges.Select(y => y.PayPlanChargeNum).Where(y => y!=0).ToList() };
+			});
+			Dictionary<int,(decimal paid,decimal left)> dictLines=PayPlanStandingWords.GetOfLines(payPlanStandingShown.ListInstallments.Where(x => !isStoredOnly || x.ListPayPlanChargeNums.Count>0),listLines);
+			for(int i=0;i<listGridRows.Count;i++) {
+				bool isNamed=dictLines.TryGetValue(i,out (decimal paid,decimal left) line);
+				listGridRows[i].Cells.Add(isNamed ? line.paid.ToString("n") : "");
+				listGridRows[i].Cells.Add(isNamed ? line.left.ToString("n") : "");
+			}
+		}
+
+		///<summary>Under the last line that is due, or the first one: overdue since, paid ahead, money for another one. Before the grid's EndUpdate.</summary>
+		public static void SetStandingNote(GridOD gridOD,PayPlanStandingShown payPlanStandingShown,int indexLastDue,string textToMove) {
+			if(payPlanStandingShown==null || gridOD.ListGridRows.Count==0) {
+				return;
+			}
+			gridOD.NoteSpanStart=1;
+			gridOD.NoteSpanStop=gridOD.Columns.Count-1;
+			gridOD.ListGridRows[Math.Max(indexLastDue,0)].Note=string.Join("\r\n",new[] { PayPlanStandingWords.GetOverdue(payPlanStandingShown.DateOverdueSince),
+				PayPlanStandingWords.GetPaidAhead(payPlanStandingShown.PaidAhead,payPlanStandingShown.ListInstallments),textToMove }.Where(x => x!=""));
+		}
+
+		///<summary>The line about money for another provider or clinic, and the button that moves it, which is there only then.</summary>
+		public static string FillMove(OpenPmsDental.UI.Button butMove,PayPlanStandingShown payPlanStandingShown,List<PaySplit> listPaySplits) {
+			butMove.Visible=payPlanStandingShown?.ToMove>0;
+			if(!butMove.Visible) {
+				return "";
+			}
+			(string from,string to)=PayPlanStandingWords.GetWhose(payPlanStandingShown,listPaySplits.Where(x => x.SplitAmt>0).Select(x => (x.ProvNum,x.ClinicNum)),x => Providers.GetAbbr(x),x => Clinics.GetAbbr(x));
+			butMove.Text=PayPlanStandingWords.GetButtonMove(to);
+			if(System.Windows.Forms.TextRenderer.MeasureText(butMove.Text,butMove.Font).Width>butMove.Width-8) {
+				butMove.Text=PayPlanStandingWords.GetButtonMove("");//the line names them
+			}
+			return PayPlanStandingWords.GetToMove(payPlanStandingShown.ToMove,from,to);
+		}
+
+		///<summary>Moves the plan's money to whose it is, after a preview. Dated today. patNum: who pays the plan. True when it was moved.</summary>
+		public static bool TryMoveMoney(System.Windows.Forms.Form formOwner,long patNum,long payPlanNum) {
+			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
+				return false;
+			}
+			IncomeTransferMade incomeTransferMade=null;
+			if(!LedgerL.TrySave(formOwner,() => incomeTransferMade=PaymentSaves.PreviewPlanMove(patNum,payPlanNum,Clinics.ClinicNum))) {
+				return false;
+			}
+			if(incomeTransferMade.Splits.Count==0) {
+				MsgBox.Show(formOwner,"There is nothing to move any more.");
+				return true;//the window reads the plan again
+			}
+			List<string> listLines=incomeTransferMade.Splits.GroupBy(x => (x.ProvNum??0,x.ClinicNum??0)).Select(x => (name:Providers.GetAbbr(x.Key.Item1)+(PrefC.HasClinicsEnabled ? ", "+Clinics.GetAbbr(x.Key.Item2) : ""),
+				amount:x.Sum(y => y.SplitAmt))).Where(x => x.amount!=0).OrderBy(x => x.amount).Select(x => x.name+": "+x.amount.ToString("c")).ToList();
+			if(MessageBox.Show(formOwner,Lan.g("PayPlanStanding","This is entered today, as an income transfer:")+"\r\n"+string.Join("\r\n",listLines)+"\r\n\r\n"
+				+Lan.g("PayPlanStanding","What the patient owes stays the same. Move it?"),"",System.Windows.Forms.MessageBoxButtons.YesNo)!=System.Windows.Forms.DialogResult.Yes)
+			{
+				return false;
+			}
+			return LedgerL.TrySave(formOwner,() => PaymentSaves.MakePlanMove(formOwner,patNum,payPlanNum,Clinics.ClinicNum,incomeTransferMade.Basis));
+		}
+
+		///<summary>For whom a split on the plan is entered: who pays the plan. With version 4 of the plans' setting, and without a plan, it stays who it is.</summary>
+		public static long GetPayer(PayPlan payPlan,long patNum) {
+			return payPlan==null || payPlan.Guarantor==0 || PrefC.GetInt(PrefName.PayPlansVersion)==(int)PayPlanVersions.NoCharges ? patNum : payPlan.Guarantor;
+		}
+
+		///<summary>One question for all plans on which a payment puts more than they have charged. True for a plan: it is paid down; false: kept for its next payments. False: back to the payment.</summary>
+		public static bool TryAskAbove(System.Windows.Forms.Form formOwner,List<PayPlanStandingShown> listAbove,Func<long,DateTime> funcGetDate,out Dictionary<long,bool> dictAnswers) {
+			dictAnswers=new Dictionary<long,bool>();
+			string keep=Lan.g("PayPlanStanding",PayPlanStandingWords.AnswerKeep);
+			string payDown=Lan.g("PayPlanStanding",PayPlanStandingWords.AnswerPayDown);
+			if(listAbove.Count==1) {
+				System.Windows.Forms.DialogResult dialogResult=UiMessageBox.ShowLabels(formOwner,PayPlanStandingWords.GetAbove(listAbove[0].AboveCharged),"",System.Windows.Forms.MessageBoxButtons.YesNoCancel,
+					new[] { keep,payDown,Lan.g("PayPlanStanding",PayPlanStandingWords.AnswerBack) },System.Windows.Forms.MessageBoxIcon.None,System.Windows.Forms.MessageBoxDefaultButton.Button3);
+				if(dialogResult==System.Windows.Forms.DialogResult.Cancel) {
+					return false;
+				}
+				dictAnswers[listAbove[0].PayPlanNum]=dialogResult==System.Windows.Forms.DialogResult.No;
+				return true;
+			}
+			List<InputBoxParam> listInputBoxParams=listAbove.ConvertAll(x => new InputBoxParam { InputBoxType_=InputBoxType.ComboSelect,LabelText=PayPlanStandingWords.GetAboveOfOne(x.AboveCharged,funcGetDate(x.PayPlanNum)),
+				ListSelections=new List<string> { keep,payDown } });
+			while(true) {
+				InputBox inputBox=new InputBox(listInputBoxParams);
+				inputBox.SetTitle(Lan.g("PayPlanStanding","The patient pays more than the plans have charged"));
+				inputBox.ShowDialog();
+				if(inputBox.IsDialogCancel) {
+					return false;
+				}
+				List<int> listIndices=inputBox.ListControls.OfType<WpfControls.UI.ComboBox>().Select(x => x.SelectedIndex).ToList();
+				for(int i=0;i<listAbove.Count;i++) {
+					listInputBoxParams[i].SelectedIndex=listIndices[i];
+				}
+				if(listIndices.Contains(-1)) {
+					MsgBox.Show("PayPlanStanding","Please choose for each plan.");
+					continue;
+				}
+				for(int i=0;i<listAbove.Count;i++) {
+					dictAnswers[listAbove[i].PayPlanNum]=listIndices[i]==1;
+				}
+				return true;
+			}
+		}
+		#endregion How the plan stands
+
 		public static GridRow CreateRowForPayPlanCharge(PayPlanCharge payPlanCharge,int payPlanChargeOrdinal,bool isDynamic=false,PayPlanFacts payPlanFacts=null) {
 			string descript="#"+payPlanChargeOrdinal;
 			if(isDynamic && payPlanCharge.LinkType==PayPlanLinkType.Procedure) {
@@ -145,7 +267,7 @@ namespace OpenPmsDental {
 				row.Cells.Add("");//due
 				row.Cells.Add("");//payment
 			}
-			else if(payPlanCharge.Principal<0) {//adjustment
+			else if(PayPlanEdit.IsAdjustment(payPlanCharge)) {
 				row.Cells.Add("");//principal
 				row.Cells.Add("");//interest
 				row.Cells.Add("");//due

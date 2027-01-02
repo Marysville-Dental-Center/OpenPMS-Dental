@@ -160,6 +160,33 @@ namespace OpenPmsApi.Tests.DatabasePaths {
 			return GetMethodName(MetadataTokens.EntityHandle(token));
 		}
 
+		///<summary>The types that a call gives its method or its class: Patient of Get&lt;Patient&gt;() and of Adapter&lt;Patient&gt;.Get(). "!0" and "!!0" stand for the caller's own.</summary>
+		public IReadOnlyList<string> GetTypeArguments(int token) {
+			EntityHandle handle=MetadataTokens.EntityHandle(token);
+			List<string> listTypes=new List<string>();
+			if(handle.Kind==HandleKind.MethodSpecification) {
+				MethodSpecification methodSpecification=_metadataReader.GetMethodSpecification((MethodSpecificationHandle)handle);
+				listTypes.AddRange(methodSpecification.DecodeSignature(_nameProvider,null));
+				handle=methodSpecification.Method;
+			}
+			if(handle.Kind==HandleKind.MemberReference) {
+				EntityHandle parent=_metadataReader.GetMemberReference((MemberReferenceHandle)handle).Parent;
+				if(parent.Kind==HandleKind.TypeSpecification) {
+					string name=_metadataReader.GetTypeSpecification((TypeSpecificationHandle)parent).DecodeSignature(_nameProvider,null);
+					string stripped=StripArguments(name);
+					if(stripped.Length<name.Length) {
+						listTypes.AddRange(name.Substring(stripped.Length+1,name.Length-stripped.Length-2).Split(','));
+					}
+				}
+			}
+			return listTypes;
+		}
+
+		///<summary>The text of an ldstr.</summary>
+		public string GetText(int token) {
+			return _metadataReader.GetUserString((UserStringHandle)MetadataTokens.Handle(token));
+		}
+
 		private MethodName GetMethodName(EntityHandle handle) {
 			switch(handle.Kind) {
 				case HandleKind.MethodSpecification:

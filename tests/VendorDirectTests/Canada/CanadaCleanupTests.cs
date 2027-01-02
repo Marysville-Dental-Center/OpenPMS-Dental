@@ -249,6 +249,10 @@ namespace VendorDirectTests.Canada {
 			string msgText="123456789012000001".PadRight(64,'0');//Field A02 (office sequence number) is characters 12-17.
 			string response=Canadian.PassToIca(msgText,clearinghouse,Network("TELUS B"),false,out string errorMsg);
 			Assert.AreEqual("",response);
+			StringAssert.Contains(errorMsg,"No software number is entered","Nothing goes out without a software number.");
+			clearinghouse.ISA08="Z9x";
+			response=Canadian.PassToIca(msgText,clearinghouse,Network("TELUS B"),false,out errorMsg);
+			Assert.AreEqual("",response);
 			StringAssert.Contains(errorMsg,"No software-vendor certificate is installed");
 			Assert.AreEqual(0,Directory.GetFiles(networkFolder).Length,"No input file may be written.");
 		}

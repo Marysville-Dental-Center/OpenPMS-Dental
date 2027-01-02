@@ -26,6 +26,8 @@ namespace UiRefreshTests {
 	[TestClass]
 	public class NewMessagesGallery {
 		public const string VARIABLE_FOLDER="OPMS_NEW_MESSAGES_GALLERY";
+		///<summary>Draws only the messages whose names begin so.</summary>
+		private const string VARIABLE_ONLY="OPMS_NEW_MESSAGES_ONLY";
 
 		private sealed class Box {
 			public string Name="";
@@ -96,9 +98,14 @@ namespace UiRefreshTests {
 					"The client certificate is in a computer's own certificate store, where the server can't use it. Import it in Setup > Program Links > Bamboo, Client Certificate."),
 				//Not there yet
 				Given("13-measures-not-yet",FormEhrMeasureCalc.TEXT_NOT_THROUGH_API),
-				Given("13-canada-not-yet",CanadaL.TextNotAvailable),
-				Written("13-canada-form-not-yet",MessageBoxButtons.OK,"OpenPmsDental/Forms/FormCCDPrint.cs","{0}",
-					"The form for a Canadian payer's answer isn't available through the OpenPMS API yet. The answer's text is in the window of its transaction.") };
+				//Once, when a connection to Canada's claim networks is switched on
+				Given("13-canada-ask-your-network",OpenPmsDentalBusiness.Eclaims.CdaCertification.TextNotCertified),
+				//Why nothing was sent to Canada's networks, and the number that was typed wrongly
+				Given("13-canada-no-software-number",OpenPmsDentalBusiness.Eclaims.CdaCertification.TextNoSoftwareNumber),
+				Given("13-canada-software-number-invalid",OpenPmsDentalBusiness.Eclaims.CdaCertification.TextSoftwareNumberInvalid),
+				Given("13-canada-itrans-1",OpenPmsDentalBusiness.Eclaims.CdaCertification.TextItransRetired),
+				Given("13-canada-server-does-not-take-them",OpenPmsDentalBusiness.ClaimsLegacySetting.TextCanadaNotSent),
+				Given("13-canada-region",OpenPmsDentalBusiness.ClaimsLegacySetting.TextCanadaRegion) };
 		}
 
 		private static List<Box> MakeBoxesInEnglish() {
@@ -142,7 +149,7 @@ namespace UiRefreshTests {
 			int countBoxes=0;
 			StaRunner.Run(() => {
 				NoDatabaseGuard.Install();
-				List<Box> listBoxes=MakeBoxesInEnglish();
+				List<Box> listBoxes=MakeBoxesInEnglish().Where(x => x.Name.StartsWith(Environment.GetEnvironmentVariable(VARIABLE_ONLY)??"",StringComparison.Ordinal)).ToList();
 				countBoxes=listBoxes.Count;
 				foreach(float scale in new[] { 1f,1.5f }) {
 					FitGallery.SetGalleryFont("program");

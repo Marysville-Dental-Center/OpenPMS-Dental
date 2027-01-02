@@ -38,6 +38,7 @@ namespace OpenPmsDental{
 			this.textHL7Status = new System.Windows.Forms.TextBox();
 			this.labelHL7MsgNum = new System.Windows.Forms.Label();
 			this.textHL7MsgNum = new System.Windows.Forms.TextBox();
+			this.butRetry = new OpenPmsDental.UI.Button();
 			this.SuspendLayout();
 			// 
 			// butOK
@@ -49,6 +50,17 @@ namespace OpenPmsDental{
 			this.butOK.TabIndex = 3;
 			this.butOK.Text = "&Save";
 			this.butOK.Click += new System.EventHandler(this.butSave_Click);
+			// 
+			// butRetry
+			// 
+			this.butRetry.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butRetry.Location = new System.Drawing.Point(8,509);
+			this.butRetry.Name = "butRetry";
+			this.butRetry.Size = new System.Drawing.Size(100,24);
+			this.butRetry.TabIndex = 4;
+			this.butRetry.Text = "Process Again";
+			this.butRetry.Visible = false;
+			this.butRetry.Click += new System.EventHandler(this.butRetry_Click);
 			// 
 			// labelPatient
 			// 
@@ -161,7 +173,7 @@ namespace OpenPmsDental{
 			this.textHL7Status.Location = new System.Drawing.Point(132,89);
 			this.textHL7Status.Name = "textHL7Status";
 			this.textHL7Status.ReadOnly = true;
-			this.textHL7Status.Size = new System.Drawing.Size(72,23);
+			this.textHL7Status.Size = new System.Drawing.Size(100,23);
 			this.textHL7Status.TabIndex = 49;
 			// 
 			// labelHL7MsgNum
@@ -186,6 +198,7 @@ namespace OpenPmsDental{
 			// 
 			this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Inherit;
 			this.ClientSize = new System.Drawing.Size(884,541);
+			this.Controls.Add(this.butRetry);
 			this.Controls.Add(this.butOK);
 			this.Controls.Add(this.textHL7MsgNum);
 			this.Controls.Add(this.labelHL7MsgNum);
@@ -214,6 +227,7 @@ namespace OpenPmsDental{
 		}
 		#endregion
 
+		private OpenPmsDental.UI.Button butRetry;
 		private OpenPmsDental.UI.Button butOK;
 		private System.Windows.Forms.Label labelPatient;
 		private System.Windows.Forms.TextBox textMsgTxt;

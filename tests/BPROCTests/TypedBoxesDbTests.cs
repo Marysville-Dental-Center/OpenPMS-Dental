@@ -147,19 +147,6 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
-		public void Child_Birthdate() {
-			Child child=new Child { FName="Sam",LName="Sample",BirthDate=new DateTime(2023,5,1),Notes="",BadgeId="" };
-			AssertMessages(WindowRig.Run(() => {
-				FrmChildEdit frmChildEdit=new FrmChildEdit { ChildCur=child };
-				WindowRig.Get<WpfControls.UI.TextBox>(frmChildEdit,"textFirstName").Text=child.FName;//its Load reads tables that no practice's database has
-				WindowRig.Get<WpfControls.UI.TextVDate>(frmChildEdit,"textBirthdate").Text="13/45/2023";
-				WindowRig.Call(frmChildEdit,"butSave_Click");
-				Assert.IsFalse(frmChildEdit.IsDialogOK);
-			}),"Please enter a valid date.");
-			Assert.AreEqual(new DateTime(2023,5,1),child.BirthDate);
-		}
-
-		[TestMethod]
 		public void Paragraph_LeftMargin() {
 			AssertMessages(WindowRig.Run(() => {
 				FrmParagraph frmParagraph=new FrmParagraph { TextIndent=5,LeftMargin=10 };

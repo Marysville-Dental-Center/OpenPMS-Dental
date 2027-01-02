@@ -66,6 +66,7 @@ namespace M2INSPLANTests {
 			StringAssert.Contains(source,"longpatNumAnswer=EtransCur.PatNum==0?_patNum:EtransCur.PatNum;");
 			StringAssert.Contains(source,"isForItsPatient:IsInitialResponse||patNumAnswer==PatNumPlan,");
 			StringAssert.Contains(source,"BenefitImport.GetTextLeftOut(");
+			StringAssert.Contains(source,"if(!TakeIntoPlan(ListEB271sImported)){ListEB271sImported=listEB271sBefore;return;}");
 		}
 	}
 }

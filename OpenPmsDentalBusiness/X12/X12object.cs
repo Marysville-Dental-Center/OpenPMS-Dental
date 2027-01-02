@@ -195,36 +195,20 @@ namespace OpenPmsDentalBusiness
 		}
 
 		public bool Is997() {
-			//There is only one transaction set (ST/SE) per functional group (GS/GE), but I think there can be multiple functional groups
-			//if acking multiple 
-			if(this.FunctGroups.Count!=1) {
-				return false;
-			}
-			if(this.FunctGroups[0].Transactions[0].Header.Get(1)=="997") {
-				return true;
-			}
-			return false;
+			return IsOnly("997");
 		}
 
 		public bool Is999() {
-			//There is only one transaction set (ST/SE) per functional group (GS/GE).
-			if(this.FunctGroups.Count!=1) {
-				return false;
-			}
-			if(this.FunctGroups[0].Transactions[0].Header.Get(1)=="999") {
-				return true;
-			}
-			return false;
+			return IsOnly("999");
 		}
 
 		public bool Is271() {
-			if(this.FunctGroups.Count!=1) {
-				return false;
-			}
-			if(this.FunctGroups[0].Transactions[0].Header.Get(1)=="271") {
-				return true;
-			}
-			return false;
+			return this.FunctGroups.Count==1 && IsOnly("271");
+		}
+
+		///<summary>True when every group of the file begins with a transaction set of the kind. False for a group without one.</summary>
+		private bool IsOnly(string transactionId) {
+			return FunctGroups.Count>0 && FunctGroups.TrueForAll(x => x.Transactions!=null && x.Transactions[0].Header.Get(1)==transactionId);
 		}
 
 		private X12FunctionalGroup LastGroup(){
@@ -1072,6 +1056,8 @@ namespace OpenPmsDentalBusiness
 		public List<Hx835_Proc> List835Procs=new List<Hx835_Proc>();
 		///<summary>Indicates Primary, Secondary, or Preauth.  Claim type from CLP segment element 02.</summary>
 		public string CodeClp02="";
+		///<summary>Set by Claims.GetClaimFromX12: a claim fits by name, subscriber, day and total, and the message names another one. So none is taken.</summary>
+		public bool IsAnotherClaimNamed;
 	}
 
 	///<summary></summary>

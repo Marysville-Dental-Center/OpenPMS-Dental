@@ -982,7 +982,7 @@ namespace BPROCTests {
 		public void NoScreen_WritesABirthDateByItself() {
 			string root=Path.GetDirectoryName(TestDb.FindRepoFile("CLAUDE.md"))!;
 			List<string> listFound=new List<string>();
-			foreach(string folder in new[] { "OpenPmsDental","WpfControlsOD","CentralManager" }) {
+			foreach(string folder in new[] { "OpenPmsDental","WpfControlsOD" }) {
 				foreach(string path in Directory.EnumerateFiles(Path.Combine(root,folder),"*.cs",SearchOption.AllDirectories)) {
 					if(path.Contains("\\obj\\") || path.Contains("\\bin\\") || path.Contains("\\Bridges\\") || _arrayWhole.Contains(Path.GetFileName(path))) {
 						continue;

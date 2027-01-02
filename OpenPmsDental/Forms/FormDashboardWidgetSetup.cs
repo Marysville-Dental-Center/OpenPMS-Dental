@@ -46,7 +46,7 @@ namespace OpenPmsDental {
 		private void InitializeOnStartup() {
 			_listUserGroups=UserGroups.GetList();
 			comboUserGroup.Items.AddList(_listUserGroups,x => x.Description);
-			UserGroup userGroup=UserGroups.GetForUser(Security.CurUser.UserNum,false).FirstOrDefault();
+			UserGroup userGroup=UserGroups.GetForUser(Security.CurUser.UserNum).FirstOrDefault();
 			if(userGroup!=null) {
 				comboUserGroup.SetSelectedKey<UserGroup>(userGroup.UserGroupNum,x => x.UserGroupNum);
 			}

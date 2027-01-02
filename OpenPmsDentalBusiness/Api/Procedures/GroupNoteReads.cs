@@ -8,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbProcedure=OpenPmsDentalBusiness.Procedure;
@@ -71,7 +72,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public GroupNoteData(GroupNoteQuestion groupNoteQuestion,JsonObject jsonObject) {
 			Question=groupNoteQuestion;
 			foreach(PropertyInfo propertyInfo in typeof(ProcedureGroupNoteWindow).GetProperties(BindingFlags.Public|BindingFlags.Instance)) {//missing is not empty
-				if(!_arrayNullable.Contains(propertyInfo.Name) && jsonObject[propertyInfo.Name]==null) {
+				if(propertyInfo.IsDefined(typeof(JsonRequiredAttribute)) && !_arrayNullable.Contains(propertyInfo.Name) && jsonObject[propertyInfo.Name]==null) {
 					throw ApiRowValues.MakeInvalidAnswer(_operationId,propertyInfo.Name);
 				}
 			}

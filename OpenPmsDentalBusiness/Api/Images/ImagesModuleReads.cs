@@ -18,13 +18,16 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 	public sealed class ImagesModuleQuestion:IApiScreenAsked,IEquatable<ImagesModuleQuestion> {
 		private const string PARTS="List";
 		public long PatNum { get; }
+		///<summary>What is shared with the patient, and the before and afters (docs/specs/share-images.md): only of a server that has them (ImageShareCalls.IsServed).</summary>
+		public bool IsWithShares { get; }
 
-		public ImagesModuleQuestion(long patNum) {
+		public ImagesModuleQuestion(long patNum,bool isWithShares=false) {
 			PatNum=patNum;
+			IsWithShares=isWithShares;
 		}
 
 		public ApiCall MakeCall() {
-			return new ApiCall(ApiOperations.GetImagesModule) { PathValues=ImagesCalls.Path(nameof(PatNum),PatNum),Query=new[] { KeyValuePair.Create("Parts",PARTS) } };
+			return new ApiCall(ApiOperations.GetImagesModule) { PathValues=ImagesCalls.Path(nameof(PatNum),PatNum),Query=new[] { KeyValuePair.Create("Parts",IsWithShares ? PARTS+","+ImageShareCalls.PartShares : PARTS) } };
 		}
 
 		public ApiNamedScreen? ToNamed() {
@@ -36,7 +39,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		public bool Equals(ImagesModuleQuestion? other) {
-			return other!=null && PatNum==other.PatNum;
+			return other!=null && PatNum==other.PatNum && IsWithShares==other.IsWithShares;
 		}
 
 		public override bool Equals(object? obj) {
@@ -56,6 +59,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public DbPatient Patient { get; }
 		///<summary>What the list takes (ImagesTable). In the practice's order, by date up or down.</summary>
 		public DataTable TableImages { get; }
+		///<summary>These three are null when they were not asked for.</summary>
+		public IReadOnlyList<ImageShare>? Shares { get; }
+		public IReadOnlyList<ImageComparison>? Comparisons { get; }
+		public IReadOnlyList<ImagesModulePortalReadersItem>? PortalReaders { get; }
 
 		///<summary>Throws ApiException when a part is missing or cannot be read.</summary>
 		public ImagesModuleData(ImagesModuleQuestion imagesModuleQuestion,JsonObject jsonObject) {
@@ -70,6 +77,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			Family=FamilyAnswers.ReadFamily(jsonObject,imagesModule.MemberFacts,_operationId);
 			Patient=Family.GetPatient(imagesModuleQuestion.PatNum)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"the patient");
 			TableImages=ImagesTable.Make(imagesModule.Images??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Images)),PrefC.GetBool(PrefName.ImagingOrderDescending));
+			if(imagesModuleQuestion.IsWithShares) {
+				Shares=imagesModule.Shares??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Shares));
+				Comparisons=imagesModule.Comparisons??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.Comparisons));
+				PortalReaders=imagesModule.PortalReaders??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ImagesModule.PortalReaders));
+			}
 		}
 
 		///<summary>The newest document of a category, for the patient's picture where no answer has it already (Picture of getFamilyModule, PictureDocNum of the schedule): with its numbers and its file's name alone. Null when there is

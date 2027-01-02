@@ -21,7 +21,7 @@ import os
 import re
 import sys
 
-PLAIN_ROOTS = ["CentralManager", "DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings", "OpenPmsDentalGraph",
+PLAIN_ROOTS = ["DatabaseIntegrityCheck", "DocumentationBuilder", "MySQLManager", "OpenPmsDentalDbSettings", "OpenPmsDentalGraph",
                "OpenPmsDentalHL7", "ServiceManager", "UpdateFileCopier", "xCrudGenerator"]
 ROOTS = ["OpenPmsDental", "OpenPmsDentalBusiness", "CodeBase", "SparksToothChart", "WpfControlsOD", "RdlDesign", "ODR",
          "ImagingDeviceManager"] + PLAIN_ROOTS

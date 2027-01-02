@@ -170,9 +170,7 @@ namespace OpenPmsDental {
 				IsDialogOK=false;
 				return;
 			}
-			if(DocumentCur.CropW>0
-				&& DocumentCur.CropX!=0 && DocumentCur.CropY!=0)//but if cropped and centered,then we do allow rotate.
-			{
+			if(OpenPmsDental.UI.ImageTools.IsCropOffCenter(DocumentCur)) {
 				if(_degreesRotated!=DocumentCur.DegreesRotated){
 					MsgBox.Show(this,"Remove crop before attempting to change rotation.");
 					return;

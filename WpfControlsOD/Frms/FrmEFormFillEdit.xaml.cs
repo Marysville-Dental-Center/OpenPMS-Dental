@@ -68,6 +68,7 @@ namespace OpenPmsDental {
 			_isSignedAtOpen=!EFormCur.IsNew && EFormCur.ListEFormFields.Exists(EFormFields.IsSigned);
 			Lang.F(this);
 			ctrlEFormFill.ListEFormFields=EFormCur.ListEFormFields;//two references to same list of objects
+			ctrlEFormFill.DateShown=EFormCur.DateTimeShown;
 			ctrlEFormFill.PatNum=EFormCur.PatNum;//Patient List and Ins Pick fields read this patient's family
 			ctrlEFormFill.ShowLabelsBold=EFormCur.ShowLabelsBold;
 			ctrlEFormFill.SpaceBelowEachField=EFormCur.SpaceBelowEachField;

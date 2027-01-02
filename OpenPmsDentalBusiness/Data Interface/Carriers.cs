@@ -693,6 +693,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Queries the database for all carriers that are flagged as IsCDA that have at least one etrans request message present.</summary>
 		public static List<Carrier> GetCdaCarriersInUse() {
+			if(Api.ClaimsArea.CanadaRows.IsOn()) {//LEGACY-SEND (LS-7)
+				return Api.ClaimsArea.CanadaRows.GetCarriersAskedBefore();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Carrier>>(MethodBase.GetCurrentMethod());
 			}

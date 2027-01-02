@@ -45,6 +45,7 @@
 			this.checkAutomatableCarriersOnly = new OpenPmsDental.UI.CheckBox();
 			this.checkShowFinalizedOnly = new OpenPmsDental.UI.CheckBox();
 			this.butAutoProcessedEras = new OpenPmsDental.UI.Button();
+			this.butDeletedEras = new OpenPmsDental.UI.Button();
 			this.groupBox2.SuspendLayout();
 			this.SuspendLayout();
 			// 
@@ -265,9 +266,21 @@
 			this.butAutoProcessedEras.UseVisualStyleBackColor = true;
 			this.butAutoProcessedEras.Click += new System.EventHandler(this.butAutoProcessedEras_Click);
 			// 
+			// butDeletedEras
+			// 
+			this.butDeletedEras.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+			this.butDeletedEras.Location = new System.Drawing.Point(163, 664);
+			this.butDeletedEras.Name = "butDeletedEras";
+			this.butDeletedEras.Size = new System.Drawing.Size(105, 24);
+			this.butDeletedEras.TabIndex = 273;
+			this.butDeletedEras.Text = "Deleted ERAs";
+			this.butDeletedEras.UseVisualStyleBackColor = true;
+			this.butDeletedEras.Click += new System.EventHandler(this.butDeletedEras_Click);
+			// 
 			// FormEtrans835s
 			// 
 			this.ClientSize = new System.Drawing.Size(1071, 696);
+			this.Controls.Add(this.butDeletedEras);
 			this.Controls.Add(this.butAutoProcessedEras);
 			this.Controls.Add(this.checkShowFinalizedOnly);
 			this.Controls.Add(this.checkAutomatableCarriersOnly);
@@ -316,5 +329,6 @@
 		private OpenPmsDental.UI.CheckBox checkAutomatableCarriersOnly;
 		private OpenPmsDental.UI.CheckBox checkShowFinalizedOnly;
 		private UI.Button butAutoProcessedEras;
+		private UI.Button butDeletedEras;
 	}
 }

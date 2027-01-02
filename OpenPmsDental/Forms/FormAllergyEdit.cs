@@ -60,9 +60,7 @@ namespace OpenPmsDental {
 				textReaction.Text=AllergyCur.Reaction;
 				checkActive.Checked=AllergyCur.StatusIsActive;
 			}
-			else {
-				comboAllergies.SelectedIndex=0;
-			}
+			//For a new one nothing is selected: Save without a choice would store the first allergy of the list (butSave_Click says that one has to be selected).
 			if(!Security.IsAuthorized(EnumPermType.PatAllergyListEdit)) {
 				butOK.Enabled=false;
 				butDelete.Enabled=false;

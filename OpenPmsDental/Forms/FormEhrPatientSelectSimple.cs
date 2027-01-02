@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 			butSearch.Enabled=false;
 			try {
 				PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(false,textLName.Text,textFName.Text,"","",false,"","","","","",0,false,false,
-					DateTime.MinValue,0,"","","","","","","");
+					DateTime.MinValue,0,"","","","","","");
 				DataTable tableRead=await Task.Run(() => Patients.GetPtDataTable(ptTableSearchParams));
 				if(IsDisposed) {
 					return;

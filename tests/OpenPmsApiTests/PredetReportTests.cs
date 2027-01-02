@@ -196,7 +196,7 @@ namespace OpenPmsApi.Tests {
 			rig.Fake.ProcNumsNotPlanned.Add(15);
 			rig.Fake.ProcNumsUnknown.Add(16);
 			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,12),"k12"),"Decided no: 409.");
-			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,13),"k13"),"Sent: 409.");
+			Assert.AreEqual(PredetReportOutcome.SentMeanwhile,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,13),"k13"),"Sent: 409, and nothing left to report.");
 			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,14),"k14"),"Not decided: 409.");
 			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,15),"k15"),"Not treatment planned: 422.");
 			Assert.AreEqual(PredetReportOutcome.Refused,rig.Client.ReportNotSent(NotSent(PredetReasons.OTHER,16),"k16"),"Unknown: 404.");

@@ -12,7 +12,7 @@ namespace OpenPmsDental {
 		///<summary>The dashboard that has been selected.</summary>
 		public SheetDef SheetDefDashboardWidget;
 
-		public FormDashboardWidgets(bool isCEMT=false) {
+		public FormDashboardWidgets() {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);

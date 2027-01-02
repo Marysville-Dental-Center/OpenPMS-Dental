@@ -173,7 +173,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Opens a session for the user the program signed in. sessionName is the computer's name as computerpref has it. logComputerName: as the program's Audit Trail
 		///names the computer, two names on a remote desktop (Security.GetComplexComputerName); sessionName without it. What is done in the session is logged as the program
 		///logs it itself (LogSource None), with the dates and amounts of this computer's culture (ApiLogFormats), en-US too: its short date is the program's own. An API
-		///from before these ignores them. withCapabilities (READS-L5): the answer brings what the server serves (CapabilitiesIssued), so that a start needs no getCapabilities. isSignInLogged (RD-9): the API
+		///from before these ignores them. ClientVersion, this program's version as in the heartbeat: what the API leaves to a program goes by it, for each session. It goes at every sign-in, to server 1.0.0
+		///too, which leaves aside what it doesn't know in this body. withCapabilities (READS-L5): the answer brings what the server serves (CapabilitiesIssued), so that a start needs no getCapabilities. isSignInLogged (RD-9): the API
 		///writes the Audit Trail's lines that the user logged on, and off when the session ends. Throws
 		///ApiException.</summary>
 		public static ApiSession Open(ApiTransport apiTransport,TimeProvider timeProvider,long userNum,ApiAuthMethod apiAuthMethod,string sessionName,
@@ -193,6 +194,7 @@ namespace OpenPmsDentalBusiness.Api {
 				LogComputerName=string.IsNullOrEmpty(logComputerName) ? null : TrimTo(logComputerName,255),
 				LogCulture=ApiLogFormats.GetName(CultureInfo.CurrentCulture),
 				LogFormat=ApiLogFormats.Make(CultureInfo.CurrentCulture),
+				ClientVersion=GetClientVersion(),
 				WithCapabilities=withCapabilities ? true : (bool?)null,
 				LogSignIn=isSignInLogged ? true : (bool?)null,
 			};
@@ -201,6 +203,11 @@ namespace OpenPmsDentalBusiness.Api {
 			apiSession.Keep(apiResponse);
 			apiSession.CapabilitiesIssued=apiResponse.Value!.Capabilities;
 			return apiSession;
+		}
+
+		///<summary>The release version as the API takes it, at a sign-in and with each heartbeat: at most 50 characters.</summary>
+		public static string GetClientVersion() {
+			return ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);
 		}
 
 		///<summary>The access token, refreshed first when it expires within RefreshMargin. Throws ApiException when the session cannot be refreshed

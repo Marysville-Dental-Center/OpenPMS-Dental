@@ -141,6 +141,10 @@ InsPending
 InsPending+EFormNum the eForm that the insurance was typed in, for the line of the audit trail
 InsVerify
 InsVerify.SecurityHash the hash is no longer checked; no window changes it
+# Each time that a coverage or a plan was verified: read alone, the server writes it.
+InsVerifyHist
+InsVerifyHist!save the server writes it with the verification
+InsVerifyHist.SecurityHash the hash is no longer checked; no window changes it
 ClaimFormItem
 ClaimForm
 # MA-ROUTE-TP: treatment plans and the rows of the saved ones (docs/specs/api-treatment-plans.md, section 6). A plan is never saved as a plain row.
@@ -160,6 +164,9 @@ FamilyHealth
 Vitalsign
 RxPat
 RxPat+RxDefNum the template it is made from (PrescriptionSaves)
+RxPat+Answers what a person said to the question about the patient's allergies (PrescriptionSaves)
+RxPat+AllergiesSeen the allergies that were shown for this drug (PrescriptionSaves)
+RxPat+RxAlertsSeen the alerts that were shown for this drug (PrescriptionSaves)
 PerioExam
 PerioExam+Kind Add, Default or Copy Previous (PerioSaves)
 PerioExam+CopyFrom the exam copied (PerioSaves)
@@ -200,6 +207,7 @@ PayPlan+ProcNums the procedures the plan covers
 PayPlan+AdjNums the adjustments the plan covers
 PayPlan?ConcernsPatNums The plans of one of these patients, or guaranteed by one of them (PatNum or Guarantor)
 PayPlanCharge
+PayPlanCharge+Answers the answer to the question about a charge that is paid in part (the payment plan's own save)
 PayPlanLink
 Deposit
 Deposit+PayNums the payments on it
@@ -279,6 +287,11 @@ Commlog
 Commlog+Autosave a draft of a note that is still being written (CommlogSaves)
 Commlog+Drawn the strokes of a signature (CommlogSaves)
 Commlog+OfNewEntry the change of an entry that the window's own autosave made (CommlogSaves)
+# The earlier versions of a commlog: read alone, the server writes one with each change.
+CommlogHist
+CommlogHist.CustomerNumberRaw of the vendor's own office
+CommlogHist.SigIsTopaz not served: an earlier version's signature isn't shown
+CommlogHist!save the server writes it with the change
 
 # Only read: the claims' tables, in getClaimEdit, getClaimPaymentEdit and the other windows' answers.
 Claim

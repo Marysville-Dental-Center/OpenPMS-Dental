@@ -267,7 +267,7 @@ namespace OpenPmsDentalUpdater {
 					SignerProtocol.WriteLine(namedPipeServerStream,updaterAnswer.Format());
 					namedPipeServerStream.WaitForPipeDrain();
 				}
-				catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is Win32Exception) {
+				catch(Exception ex) when(ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException || ex is Win32Exception || ex is InvalidOperationException) {//ObjectDisposedException: the service stops
 					_actionLog("pipe: request closed ("+ex.GetType().Name+")");
 				}
 				finally {
@@ -292,14 +292,13 @@ namespace OpenPmsDentalUpdater {
 			_namedPipeServerStream?.Dispose();
 		}
 
+		///<summary>Also after a client that left before its answer: IsConnected is false then, and a pipe that was not disconnected takes nobody any more.</summary>
 		private static void DisconnectQuietly(NamedPipeServerStream namedPipeServerStream) {
 			try {
-				if(namedPipeServerStream.IsConnected) {
-					namedPipeServerStream.Disconnect();
-				}
+				namedPipeServerStream.Disconnect();
 			}
-			catch(IOException) {
-				//The client went away.
+			catch(Exception ex) when(ex is IOException || ex is InvalidOperationException) {
+				//Disconnected already, or the service stops (ObjectDisposedException).
 			}
 		}
 

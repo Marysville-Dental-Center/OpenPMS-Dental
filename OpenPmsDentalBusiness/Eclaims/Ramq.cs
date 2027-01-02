@@ -17,14 +17,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///the upload to RAMQ was never written, and until this release its claims were marked sent all the same. The claims stay as they are. Each gets
 		///its transaction as before, for the sequence numbers in the file and the copy of its text, with a note that says it was not sent.</summary>
 		public static string MakeBatchFile(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum) {
-			string textNotSent=Lans.g("Ramq","These claims were not sent: Open PMS cannot upload claims to RAMQ.")+"\r\n";
 			if(!Directory.Exists(clearinghouseClin.ExportPath)) {
-				return textNotSent+Lans.g("Ramq","Their file could not be saved either. There is no folder")+" "+clearinghouseClin.ExportPath+"\r\n"
-					+Lans.g("Ramq","Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+				return GetTextNoFolder(clearinghouseClin);
 			}
-			//STEP 1 - Build XML output.
-			List <DP_RACINDP> listDps=new List<DP_RACINDP>();
-			List <ProcedureCode> listProcCodes=ProcedureCodes.GetAllCodes();
 			List <Etrans> listEtrans=new List<Etrans>();
 			foreach(ClaimSendQueueItem queueItem in queueItems) {
 				Etrans etrans=Etranss.CreateEtransForClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.Claim_Ramq,batchNum,
@@ -33,6 +28,50 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Etranss.Insert(etrans);
 				etrans=Etranss.GetEtrans(etrans.EtransNum);//Since the DateTimeTrans is set upon insert, we need to read the record again in order to get the date.
 				listEtrans.Add(etrans);
+			}
+			string xml=MakeXml(clearinghouseClin,queueItems,x => listEtrans.Find(y => y.ClaimNum==x).CarrierTransCounter);
+			//Save a copy of the batch xml to each etrans entry (one per claim).
+			EtransMessageText etransMsgText=new EtransMessageText();
+			etransMsgText.MessageText=xml;
+			EtransMessageTexts.Insert(etransMsgText);
+			string fileName=SaveFile(clearinghouseClin,xml,out string errorFile);
+			foreach(Etrans etrans in listEtrans) {
+				etrans.EtransMessageTextNum=etransMsgText.EtransMessageTextNum;
+				etrans.Note=GetNote(fileName);
+				Etranss.Update(etrans);
+			}
+			return GetText(clearinghouseClin,fileName,errorFile);
+		}
+
+		private static string GetTextNotSent() {
+			return Lans.g("Ramq","These claims were not sent: Open PMS cannot upload claims to RAMQ.")+"\r\n";
+		}
+
+		public static string GetTextNoFolder(Clearinghouse clearinghouseClin) {
+			return GetTextNotSent()+Lans.g("Ramq","Their file could not be saved either. There is no folder")+" "+clearinghouseClin.ExportPath+"\r\n"
+				+Lans.g("Ramq","Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
+		}
+
+		///<summary>What each claim's transaction says. fileName: "" when no file was saved.</summary>
+		public static string GetNote(string fileName) {
+			return "Not sent: Open PMS cannot upload claims to RAMQ. "+(fileName!="" ? "File: "+fileName : "No file was saved.");
+		}
+
+		///<summary>What staff read of the file.</summary>
+		public static string GetText(Clearinghouse clearinghouseClin,string fileName,string errorFile) {
+			if(fileName=="") {
+				return GetTextNotSent()+Lans.g("Ramq","Their file could not be saved either:")+" "+errorFile;
+			}
+			return GetTextNotSent()+Lans.g("Ramq","Their file was saved, for you to upload:")+" "+Path.Combine(clearinghouseClin.ExportPath,fileName)+"\r\n"
+				+Lans.g("Ramq","Once it is uploaded, open each claim and set Claim Status to Sent. Until then they stay Waiting to Send.");
+		}
+
+		///<summary>LEGACY-SEND: the text of the claims' file. funcGetCounter: the carrier's transaction counter that the claim got. Saves nothing.</summary>
+		public static string MakeXml(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,Func<long,int> funcGetCounter) {
+			List <DP_RACINDP> listDps=new List<DP_RACINDP>();
+			List <ProcedureCode> listProcCodes=ProcedureCodes.GetAllCodes();
+			foreach(ClaimSendQueueItem queueItem in queueItems) {
+				int carrierTransCounter=funcGetCounter(queueItem.ClaimNum);
 				Claim claim=Claims.GetClaim(queueItem.ClaimNum);
 				Provider provClaimTreat=Providers.GetProv(claim.ProvTreat);
 				DP_RACINDP dp=new DP_RACINDP();
@@ -48,8 +87,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				JulianCalendar calendar=new JulianCalendar();
 				dp.ATTES=(DateTime.Now.Year%10).ToString()//One digit for year
 					+calendar.GetDayOfYear(DateTime.Now).ToString().PadLeft(3,'0')//3 digits for Julian day of year.
-					+(etrans.CarrierTransCounter%1000).ToString().PadLeft(3,'0');//3 digits for sequence number.
-				dp.NCE=(etrans.CarrierTransCounter%10000).ToString().PadLeft(4,'0');
+					+(carrierTransCounter%1000).ToString().PadLeft(3,'0');//3 digits for sequence number.
+				dp.NCE=(carrierTransCounter%10000).ToString().PadLeft(4,'0');
 				dp.DISP_REFNT=claim.CanadianReferralProviderNum.Trim();
 				//dp.DIAGN=;//Diagnostic code.  Not currently used.
 				dp.ETAB=provClaimTreat.CanadianOfficeNum;//Usually empty.
@@ -67,7 +106,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				InsSub insSub=InsSubs.GetOne(claim.InsSubNum);
 				dp.PERS_ASSU=new DP_RACINDPPERS_ASSU();
 				dp.PERS_ASSU.NAM=insSub.SubscriberID;
-				Patient pat=Patients.GetPat(claim.PatNum);
+				Patient pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.GetForCanadianClaim(Patients.GetPat(claim.PatNum));//the claim is begun
 				dp.PERS_ASSU.PRE=TidyStr(pat.FName,20);
 				dp.PERS_ASSU.NOM=TidyStr(pat.LName,30);
 				if(pat.Birthdate.Year > 1880) {
@@ -157,36 +196,30 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			StringWriter sw=new StringWriter();
 			XmlSerializer serializer=new XmlSerializer(typeof(DP_RACIN));
 			serializer.Serialize(sw,batch);
-			string xml=sw.ToString();
-			//Save a copy of the batch xml to each etrans entry (one per claim).
-			EtransMessageText etransMsgText=new EtransMessageText();
-			etransMsgText.MessageText=xml;
-			EtransMessageTexts.Insert(etransMsgText);
-			//Step 2 - ZIP XML and save to report path.  The zip file name and file name within the zip file do not matter.
-			string errorFile="";
+			return sw.ToString();
+		}
+
+		///<summary>LEGACY-SEND: ZIP XML and save to report path. The zip file name and file name within the zip file do not matter. Returns the file's name; "" with errorFile when it could not be saved.</summary>
+		public static string SaveFile(Clearinghouse clearinghouseClin,string xml,out string errorFile,Func<string,bool> funcBeforeFile=null) {
+			errorFile="";
 			string zipFilePath=CodeBase.ODFileUtils.CreateRandomFile(clearinghouseClin.ExportPath,".zip","claims");
 			try {
+				if(funcBeforeFile!=null && !funcBeforeFile(zipFilePath)) {//after a stop the API would not hear that the file's numbers are used
+					throw new IOException(Lans.g("Ramq","The file could not be noted on this computer. Is the disk full?"));
+				}
 				//The text is stored in the system's default code page, as DotNetZip stored a string entry. DotNetZip was also told to always write
 				//Zip64 headers; System.IO.Compression writes them only when needed, which unzip programs accept.
 				ODZip.CreateArchiveFile(zipFilePath,new[] { new KeyValuePair<string,byte[]>("claims"+DateTime.Now.ToString("yyyyMMddHHmmss")+".xml",
 					ODZip.GetDefaultEncodingBytes(xml)) });
+				return Path.GetFileName(zipFilePath);
 			}
 			catch(Exception ex) {
 				errorFile=ex.Message;
 				if(File.Exists(zipFilePath)) {
 					ClaimExportFolder.TryDelete(zipFilePath);
 				}
+				return "";
 			}
-			foreach(Etrans etrans in listEtrans) {
-				etrans.EtransMessageTextNum=etransMsgText.EtransMessageTextNum;
-				etrans.Note="Not sent: Open PMS cannot upload claims to RAMQ. "+(errorFile=="" ? "File: "+Path.GetFileName(zipFilePath) : "No file was saved.");
-				Etranss.Update(etrans);
-			}
-			if(errorFile!="") {
-				return textNotSent+Lans.g("Ramq","Their file could not be saved either:")+" "+errorFile;
-			}
-			return textNotSent+Lans.g("Ramq","Their file was saved, for you to upload:")+" "+zipFilePath+"\r\n"
-				+Lans.g("Ramq","Once it is uploaded, open each claim and set Claim Status to Sent. Until then they stay Waiting to Send.");
 		}
 
 		private static string TidyStr(string str,int maxwidth){

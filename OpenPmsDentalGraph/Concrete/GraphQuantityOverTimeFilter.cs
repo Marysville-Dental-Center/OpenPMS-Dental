@@ -119,6 +119,7 @@ namespace OpenPmsDentalGraph {
 						graph.QtyType=QuantityType.count;
 						break;
 					case DashboardCellType.AccountsReceivableGraph:
+						graph.IsBalance=true;
 						graph.GraphTitle="Accounts Receivable";
 						graph.MoneyItemDescription="Receivable $";
 						graph.RemoveQuantityType(QuantityType.count);

@@ -392,7 +392,7 @@
 			<FontIsBold>false</FontIsBold>
 			<XPos>700</XPos>
 			<YPos>911</YPos>
-			<Width>100</Width>
+			<Width>115</Width>
 			<Height>19</Height>
 			<GrowthBehavior>None</GrowthBehavior>
 			<RadioButtonValue/>
@@ -1087,7 +1087,7 @@
 			<YPos>911</YPos>
 			<Width>125</Width>
 			<Height>19</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>
@@ -1120,7 +1120,7 @@
 			<YPos>911</YPos>
 			<Width>225</Width>
 			<Height>19</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>
@@ -1450,7 +1450,7 @@
 			<YPos>759</YPos>
 			<Width>125</Width>
 			<Height>19</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>
@@ -4319,7 +4319,7 @@
 			<FontIsBold>false</FontIsBold>
 			<XPos>700</XPos>
 			<YPos>759</YPos>
-			<Width>100</Width>
+			<Width>115</Width>
 			<Height>19</Height>
 			<GrowthBehavior>None</GrowthBehavior>
 			<RadioButtonValue/>
@@ -4354,7 +4354,7 @@
 			<YPos>759</YPos>
 			<Width>225</Width>
 			<Height>19</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>
@@ -4849,7 +4849,7 @@
 			<YPos>607</YPos>
 			<Width>175</Width>
 			<Height>19</Height>
-			<GrowthBehavior>None</GrowthBehavior>
+			<GrowthBehavior>DownLocal</GrowthBehavior>
 			<RadioButtonValue/>
 			<RadioButtonGroup/>
 			<IsRequired>false</IsRequired>

@@ -31,6 +31,7 @@ namespace OpenPmsDental{
 			this.butAddIcd9 = new OpenPmsDental.UI.Button();
 			this.butAddProblem = new OpenPmsDental.UI.Button();
 			this.gridMain = new OpenPmsDental.UI.GridOD();
+			this.butRemoveCondition = new OpenPmsDental.UI.Button();
 			this.groupBox2 = new OpenPmsDental.UI.GroupBox();
 			this.butAddCvx = new OpenPmsDental.UI.Button();
 			this.butAddRxNorm = new OpenPmsDental.UI.Button();
@@ -153,7 +154,7 @@ namespace OpenPmsDental{
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.gridMain.Location = new System.Drawing.Point(139, 71);
 			this.gridMain.Name = "gridMain";
-			this.gridMain.Size = new System.Drawing.Size(592, 464);
+			this.gridMain.Size = new System.Drawing.Size(592, 432);
 			this.gridMain.TabIndex = 202;
 			this.gridMain.Title = "Trigger Conditions";
 			this.gridMain.WrapText = false;
@@ -432,6 +433,15 @@ namespace OpenPmsDental{
 			this.textBibliography.Size = new System.Drawing.Size(498, 42);
 			this.textBibliography.TabIndex = 219;
 			// 
+			// butRemoveCondition
+			// 
+			this.butRemoveCondition.Location = new System.Drawing.Point(139, 511);
+			this.butRemoveCondition.Name = "butRemoveCondition";
+			this.butRemoveCondition.Size = new System.Drawing.Size(120, 24);
+			this.butRemoveCondition.TabIndex = 203;
+			this.butRemoveCondition.Text = "Remove Condition";
+			this.butRemoveCondition.Click += new System.EventHandler(this.butRemoveCondition_Click);
+			// 
 			// FormCdsTriggerEdit
 			// 
 			this.ClientSize = new System.Drawing.Size(739, 722);
@@ -451,6 +461,7 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.groupBox3);
 			this.Controls.Add(this.groupBox2);
 			this.Controls.Add(this.groupBox1);
+			this.Controls.Add(this.butRemoveCondition);
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butDelete);
 			this.Name = "FormCdsTriggerEdit";
@@ -476,6 +487,7 @@ namespace OpenPmsDental{
 		private UI.Button butAddIcd9;
 		private UI.Button butAddProblem;
 		private UI.GridOD gridMain;
+		private UI.Button butRemoveCondition;
 		private OpenPmsDental.UI.GroupBox groupBox2;
 		private UI.Button butAddCvx;
 		private UI.Button butAddRxNorm;

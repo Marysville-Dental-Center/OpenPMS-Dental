@@ -17,7 +17,6 @@ namespace ReleaseFlowTests {
 		///<summary>Every shipped project: its folder, project file, and the AssemblyVersion and AssemblyFileVersion (null when the project sets none)
 		///it had before the shared assembly info. These stay as they are: 24.3.63.0 is the compatibility version.</summary>
 		private static readonly List<ShippedProject> _listShippedProjects=new List<ShippedProject>() {
-			new ShippedProject("CentralManager","xCentralManager.csproj","1.0.0.0","1.0.0.0"),
 			new ShippedProject("CodeBase","xCodeBase.csproj","24.3.63.0",null),
 			new ShippedProject("DatabaseIntegrityCheck","xDatabaseIntegrityCheck.csproj","1.0.0.0","1.0.0.0"),
 			new ShippedProject("DataConnectionBase","xDataConnectionBase.csproj","24.3.63.0",null),
@@ -56,7 +55,7 @@ namespace ReleaseFlowTests {
 		public void SharedAssemblyInfo_NamesTheProductTheReleaseAndBothCopyrights() {
 			string text=StripComments(TestPaths.ReadSource("SharedAssemblyInfo.cs"));
 			StringAssert.Contains(text,"[assembly: AssemblyProduct(\"Open PMS - Dental\")]");
-			StringAssert.Contains(text,"[assembly: AssemblyInformationalVersion(\"1.0.4\")]");
+			StringAssert.Contains(text,"[assembly: AssemblyInformationalVersion(\"1.1\")]");
 			Match matchCopyright=Regex.Match(text,@"\[assembly: AssemblyCopyright\((.*?)\)\]",RegexOptions.Singleline);
 			Assert.IsTrue(matchCopyright.Success,"AssemblyCopyright");
 			string copyright=string.Concat(Regex.Matches(matchCopyright.Groups[1].Value,"\"((?:[^\"\\\\]|\\\\.)*)\"").Cast<Match>().Select(x => x.Groups[1].Value));
@@ -113,7 +112,7 @@ namespace ReleaseFlowTests {
 				Assert.IsTrue(File.Exists(path),"Missing from the output: "+fileName);
 				FileVersionInfo fileVersionInfo=FileVersionInfo.GetVersionInfo(path);
 				Assert.AreEqual("Open PMS - Dental",fileVersionInfo.ProductName,fileName);
-				Assert.AreEqual("1.0.4",fileVersionInfo.ProductVersion,fileName);
+				Assert.AreEqual("1.1",fileVersionInfo.ProductVersion,fileName);
 				StringAssert.Contains(fileVersionInfo.LegalCopyright,"Jordan Sparks",fileName);
 				StringAssert.Contains(fileVersionInfo.LegalCopyright,"Open PMS - Dental contributors",fileName);
 			}
@@ -128,7 +127,7 @@ namespace ReleaseFlowTests {
 			string rc=TestPaths.ReadSource("Direct2dWrapper","xDirect2dWrapper.rc");
 			StringAssert.Contains(rc,"VALUE \"CompanyName\", \"Open PMS - Dental contributors\"");
 			StringAssert.Contains(rc,"VALUE \"ProductName\", \"Open PMS - Dental\"");
-			StringAssert.Contains(rc,"VALUE \"ProductVersion\", \"1.0.4\"");
+			StringAssert.Contains(rc,"VALUE \"ProductVersion\", \"1.1\"");
 			StringAssert.Contains(rc,"VALUE \"FileVersion\", \"24.3.63.0\"");
 			StringAssert.Contains(rc," FILEVERSION 24,3,63,0");
 			Assert.IsFalse(rc.Contains("\"Open Dental Software\"") || rc.Contains("\"Open Dental\""),"The version resource still names Open Dental as the company or product.");
@@ -139,7 +138,7 @@ namespace ReleaseFlowTests {
 			FileVersionInfo fileVersionInfo=FileVersionInfo.GetVersionInfo(path);
 			Assert.AreEqual("Open PMS - Dental contributors",fileVersionInfo.CompanyName);
 			Assert.AreEqual("Open PMS - Dental",fileVersionInfo.ProductName);
-			Assert.AreEqual("1.0.4",fileVersionInfo.ProductVersion);
+			Assert.AreEqual("1.1",fileVersionInfo.ProductVersion);
 			Assert.AreEqual("24.3.63.0",fileVersionInfo.FileVersion);
 			StringAssert.Contains(fileVersionInfo.LegalCopyright,"Jordan Sparks");
 			StringAssert.Contains(fileVersionInfo.LegalCopyright,"Open PMS - Dental contributors");

@@ -15,6 +15,7 @@ namespace OpenPmsApi.Tests {
 	public class ProcedureChangedElsewhereTests {
 		[TestMethod]
 		public void OnlyWhatTheUserGoesBy_IsNews() {
+			using PrefsFilled prefsFilled=new PrefsFilled();//a new Procedure asks for a preference
 			foreach((string expected,Action<Procedure> action) in new (string,Action<Procedure>)[] {
 				("",x => { }),
 				("",x => { x.Note="Typed";x.DateTStamp=DateTime.Today;x.Surf=null;x.ProcFee=100.001;x.AptNum=9; }),

@@ -52,7 +52,7 @@
 ; the program needs (/check). The files are installed; setup's /LOG has the tool's result line and exit code. Run the tool as an
 ; administrator to finish (docs/admin/db-connection-security.md, section 6). Interactive installs show the failure and end with 0.
 
-#define AppVersion "1.0.4"
+#define AppVersion "1.1"
 #define AppName "Open PMS - Dental"
 #define ExeName "OpenPmsDental.exe"
 #define ConfigFileName "FreeDentalConfig.xml"
@@ -91,10 +91,10 @@ AppPublisherURL={#SourceUrl}
 AppSupportURL={#SourceUrl}/issues
 AppUpdatesURL={#SourceUrl}/releases
 AppCopyright=Copyright (C) 2026 and later years, Open PMS - Dental contributors. Portions copyright (C) 2003 and later years, Jordan Sparks, D.M.D., Open Dental Software, Inc. and contributors. GNU AGPL v3 or later; the portions: GNU GPL v2 or later, conveyed as GNU GPL v3.
-VersionInfoVersion=1.0.4.0
+VersionInfoVersion=1.1.0.0
 VersionInfoTextVersion={#AppVersion}
 VersionInfoProductName={#AppName}
-VersionInfoProductVersion=1.0.4.0
+VersionInfoProductVersion=1.1.0.0
 VersionInfoProductTextVersion={#AppVersion}
 VersionInfoCompany=Open PMS - Dental contributors
 VersionInfoDescription={#AppName} Setup
@@ -769,7 +769,8 @@ end;
 
 { After the files are installed. With values: the tool saves them, silent only an address where the server answers. Without: the window for a
   new computer, the tool's /check for an upgrade; when that finds everything, the database connection of a version before leaves the
-  settings (/removedatabase), and what is missing is for the tool's window. }
+  settings (/removedatabase), and what is missing is for the tool's window. /keepold: what leaves the settings there is kept for the way back,
+  for administrators only and for 30 days or until the next release (connect.cmd /back). }
 procedure SetUpConnection;
 var
   ToolExit: Integer;
@@ -777,9 +778,9 @@ begin
   LogIgnoredSwitches;
   if HasConnectionValues then begin
     if WizardSilent then
-      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /silent /test', False)
+      ToolExit := RunDbSettings(DbSettingsParams + ' /removedatabase /keepold /silent /test', False)
     else
-      ToolExit := RunDbSettings(DbSettingsParams, True);
+      ToolExit := RunDbSettings(DbSettingsParams + ' /keepold', True);
     ReportDbSettingsFailure(ToolExit);
     Exit;
   end;
@@ -792,7 +793,7 @@ begin
   end;
   ToolExit := RunDbSettings('/check', False);
   if ToolExit = 0 then begin
-    ReportDbSettingsFailure(RunDbSettings('/removedatabase /silent', False));
+    ReportDbSettingsFailure(RunDbSettings('/removedatabase /keepold /silent', False));
     Exit;
   end;
   if WizardSilent then begin
@@ -807,7 +808,7 @@ begin
     Exit;
   if SuppressibleMsgBox('The connection settings of this computer lack something this version needs:' + #13#10#13#10 +
     DbSettingsLogText + #13#10#13#10 + 'Set them up now?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
-    RunDbSettings('', True);
+    RunDbSettings('/keepold', True);
 end;
 
 function ConfigExistsInFolder: Boolean;

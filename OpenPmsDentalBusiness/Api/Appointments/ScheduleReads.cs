@@ -64,9 +64,12 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public ScheduleCalendarQuestion Question { get; }
 		///<summary>As Schedules.GetPeriod: 7 columns, a row for each week.</summary>
 		public DataTable Table { get; }
+		///<summary>What the table is made of.</summary>
+		public IReadOnlyList<SchedulePeriodRow> ListRows { get; }
 
 		internal ScheduleCalendar(ScheduleCalendarQuestion scheduleCalendarQuestion,List<SchedulePeriodRow> listRows) {
 			Question=scheduleCalendarQuestion;
+			ListRows=listRows;
 			Table=Schedules.MakePeriodTable(scheduleCalendarQuestion.DateFrom,scheduleCalendarQuestion.DateTo,listRows);
 		}
 	}
@@ -135,6 +138,21 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				});
 			}
 			return new ScheduleCalendar(scheduleCalendarQuestion,listRows);
+		}
+
+		///<summary>The rows of the days that a copy reads and fills, each once. The notes come whatever the boxes say: a holiday there has to be told. It waits for the answers, one for each 1,100 days.</summary>
+		public static List<SchedulePeriodRow> ReadRows(IEnumerable<DateTime> enumerableDates,ScheduleScope scheduleScope) {
+			List<DateTime> listDates=enumerableDates.Distinct().OrderBy(x => x).ToList();
+			ScheduleScope scheduleScopeNotes=new ScheduleScope(scheduleScope.ProvNums,scheduleScope.EmployeeNums,scheduleScope.ClinicNum) { HasPracticeNotes=true,HasClinicNotes=true };
+			List<SchedulePeriodRow> listRows=new List<SchedulePeriodRow>();
+			for(int i=0;i<listDates.Count;) {
+				DateTime dateFrom=listDates[i];
+				int last=listDates.FindLastIndex(x => !ScheduleCalendarQuestion.IsTooLong(dateFrom,x));
+				ScheduleCalendarQuestion scheduleCalendarQuestion=new ScheduleCalendarQuestion(dateFrom,listDates[last],scheduleScopeNotes,isInClinicOnly:false);
+				listRows.AddRange(ReadCalendar(scheduleCalendarQuestion,AppointmentCalls.Send<JsonObject>(scheduleCalendarQuestion.MakeCall()).Value!).ListRows);
+				i=last+1;
+			}
+			return listRows;
 		}
 
 		private static TimeSpan ReadTime(string text,ApiOperation apiOperation,string name) {

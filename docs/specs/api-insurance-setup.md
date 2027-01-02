@@ -983,6 +983,7 @@ Found while comparing the program with the API for parity ([port note](../port-n
     else updates them. (Not after the super family's insurance, which did it already, nor Add Family, whose patients are new.) The API updates them with the coverage.
     **Fixed** in the program too.
 49. Move Subscribers, run again after it stopped, adds a second subscription for a subscriber already moved. The API uses the one that is there.
+    Version 1.0.0 of the API also took one that was there for years and had ended. The program asks for a move only where the API lists the feature `NewSubscriptions` on `/insplans/{PlanNum}/MoveSubscribers`.
 50. The coordination rule set on every plan is logged by its number. The API writes the name (8.2).
 51. A claim form's fields are saved while the form is open, so Cancel does not undo them (S25).
 52. Two fee tools can run on one schedule at once and undo each other's work. The API refuses the second.

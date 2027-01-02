@@ -5,7 +5,7 @@
     the preference documentation. The SDK's default globs compile every .cs file and embed every .resx file under this folder (bin\ and obj\
     excepted); only items with their own metadata are listed: the form's designer file and its class-based resource name (DependentUpon),
     the generated Resources and Settings files.
-    The program is a project reference, as in CentralManager, so the tool always gets the OpenPmsDental build of its own configuration (and
+    The program is a project reference, so the tool always gets the OpenPmsDental build of its own configuration (and
     OpenPmsDental.dll on .NET 10); the legacy UnitTests project stays a project reference too.
     AutoGenerateBindingRedirects is left to its default, on for an exe, as for the classic project.
   -->

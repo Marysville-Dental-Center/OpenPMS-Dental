@@ -311,7 +311,6 @@ OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	textPassword	L
 OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	textPassword	Size	216,23	203,23	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	label2	Location	222,35	251,35	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	labelSwipeBadge	Location	292,62	321,62	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	checkShowCEMTUsers	Location	292,82	321,82	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormLogOn.designer.cs	OpenPmsDental.FormLogOn	checkUseDomainLogin	Location	292,106	321,106	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormOperatoryPick.Designer.cs	OpenPmsDental.FormOperatoryPick	gridMain	Location	19,8	8,8	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormOperatoryPick.Designer.cs	OpenPmsDental.FormOperatoryPick	gridMain	Size	849,449	864,457	by hand (layout script): on the grid

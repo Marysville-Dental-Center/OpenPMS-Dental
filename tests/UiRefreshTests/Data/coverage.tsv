@@ -82,6 +82,7 @@ OpenPmsDental/UI/FolderBrowserDialog	keeps	the Windows look (section 1)
 OpenPmsDental/UI/ControlDoubleBuffered	no-drawing	a double-buffered base control
 OpenPmsDental/UI/ControlReportPeriod	no-drawing	the period row of the reports (RPT-PERIOD): the program's button and combo box, made in code
 OpenPmsDental/UI/ReportPeriodRows	no-drawing	puts the period row of the reports (RPT-PERIOD) into each report window and binds it; draws nothing
+OpenPmsDental/UI/TypedSearch	no-drawing	what is typed on a combo box, as one text (TYPED-IN-LISTS); draws nothing
 OpenPmsDental/UI/ControlItalic	no-drawing	a control's own font in italic and back (Edit Claim's status box)
 OpenPmsDental/UI/KeptFont	no-drawing	a control's font put back after a printout or a saved picture (Perio Chart)
 OpenPmsDental/UI/SecondClick	no-drawing	a double click whose second click falls on what lies over the list (Family)

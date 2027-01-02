@@ -131,6 +131,8 @@ submitClearinghouseBatch
 listClearinghouseReports
 getClearinghouseReportX12
 acknowledgeClearinghouseReport
+listClearinghouseConnectors
+decideClearinghouseConnectorReport
 requestClearinghouseEligibility
 getClearinghouseEligibilityX12
 # HELD-CLAIMS (docs/specs/held-claims.md): held claims sent by a person, and each payer's ElectronicClaims setting.
@@ -575,6 +577,8 @@ getHL7DefWhole
 saveHL7Def
 deleteHL7Def
 setHL7MsgNote
+retryHL7Msg
+sendHl7Charges
 getImagingDeviceSettings
 saveImagingDeviceSettings
 reorderImagingDevices
@@ -934,6 +938,8 @@ settleLegacyClaimSend
 beginLegacyRequest
 finishLegacyRequest
 importLegacyReport
+# Canada's claims (docs/specs/canada-claims-program.md): a stored EOB posted by hand; the sends and requests are those above. Served with the feature ClaimsCanada.
+postCanadianEob
 # Insurance setup: what the program read and called by hand until now (docs/port-notes/MA-ROUTE-INS.md).
 addSuperFamilyInsurance
 copyCoverageToClone
@@ -1659,3 +1665,5 @@ listAutomationsToRun
 resetAccountsReceivableMonths
 # A patient's races and ethnicities with the names of their codes, which the API works out: no columns of the row.
 listPatientRaces
+# SHARE-IMAGES (docs/specs/share-images.md): what a patient sees of the images, and before and afters. What is shown of them comes with getImagesModule, getChartModule and getAppointmentPeriod.
+saveImageShares

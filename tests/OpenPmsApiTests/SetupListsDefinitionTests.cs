@@ -267,14 +267,18 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void Heartbeat_IsBackground_AndSaysWhoseComputerItIs() {
-			B.ForkSettings.ClearCache();//a database of another test has the row that also has the version said (Heartbeat_SaysTheVersion_OnceTheProgramsOnlySend)
+			JsonObject GetBodyWithoutVersion() {
+				JsonObject body=_kit.GetBody();
+				Assert.IsTrue(body.Remove("ProgramVersion"));//in every heartbeat (below)
+				return body;
+			}
 			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
 			ApiWorkstations.RecordHeartbeat(COMPUTER,"workstation-1");
-			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",GetBodyWithoutVersion().ToJsonString());
 			ApiWorkstations.RecordHeartbeat(COMPUTER,"APPSERVER-1");
-			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\"}",_kit.GetBody().ToJsonString(),"A remote-desktop client.");
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\"}",GetBodyWithoutVersion().ToJsonString(),"A remote-desktop client.");
 			B.Computers.ClearHeartBeat(COMPUTER);
-			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"Stopping\":true}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"Stopping\":true}",GetBodyWithoutVersion().ToJsonString());
 			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Openpms-Background")=="true"),"None is the user's activity.");
 			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Authorization")==""),"The computer's certificate alone: also at the log-on window.");
 		}
@@ -286,13 +290,89 @@ namespace OpenPmsApi.Tests {
 			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
 			ApiWorkstations.SendHeartbeat(COMPUTER,"APPSERVER-1",imagesNotTaken:new RecordComputerHeartbeatRequestImagesNotTaken { Count=2,PatNums=new List<long> { 10,11 },
 				Oldest=new DateTimeOffset(2026,3,4,10,15,0,TimeSpan.FromHours(-8)) });
-			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\",\"ImagesNotTaken\":{\"Count\":2,\"Oldest\":\"2026-03-04T10:15:00-08:00\",\"PatNums\":[10,11]}}",_kit.GetBody().ToJsonString());
+			JsonObject body=_kit.GetBody();
+			body.Remove("ProgramVersion");//in every heartbeat (below)
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\",\"ImagesNotTaken\":{\"Count\":2,\"Oldest\":\"2026-03-04T10:15:00-08:00\",\"PatNums\":[10,11]}}",body.ToJsonString());
+		}
+
+		///<summary>KEPT-HERE: how many answers of a card company and punches wait on this computer, only to a server that takes the members. 0 is said once, after an answer, and again after there were some.</summary>
+		[TestMethod]
+		public void Heartbeat_SaysWhatIsKeptOnTheComputer() {
+			using IDisposable played=ReleasedServer.PlayLater("recordComputerHeartbeat CardAnswersKept","recordComputerHeartbeat ClockPunchesKept","recordComputerHeartbeat KeptBy");
+			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
+			SystemCapabilities MakeCapabilities(params string[] arrayFeatures) {
+				SystemCapabilities systemCapabilities=new SystemCapabilities();
+				systemCapabilities.Parts.Add(new SystemPart { Name="setup",Enabled=true });
+				systemCapabilities.Parts[0].Resources.Add(new SystemPartResourcesItem { Path="/computers",Since="1.0",Features=arrayFeatures.ToList() });
+				return systemCapabilities;
+			}
+			List<DateTime> listCards=new List<DateTime> { new DateTime(2026,3,4,11,0,0),new DateTime(2026,3,4,10,15,0),DateTime.MinValue };
+			List<DateTime> listPunches=new List<DateTime>();
+			bool isFolderAway=false;
+			KeptOnComputerCounter keptOnComputerCounter=new KeptOnComputerCounter(() => listCards,() => isFolderAway ? throw new System.IO.IOException() : listPunches,() => @"EXAMPLE\frontdesk");
+			string Say(SystemCapabilities? systemCapabilities,bool isAnswered=true) {
+				ApiWorkstations.SendHeartbeat(COMPUTER,COMPUTER,dictKept:keptOnComputerCounter.Make(systemCapabilities));
+				if(isAnswered) {
+					keptOnComputerCounter.Answered();
+				}
+				JsonObject body=_kit.GetBody();
+				Assert.IsTrue(body.Remove("CompName") && body.Remove("ProgramVersion"));
+				Assert.AreEqual(body.Count>0 ? @"EXAMPLE\frontdesk" : null,(string?)body["KeptBy"],"The Windows account whose they are, with each count and never alone.");
+				body.Remove("KeptBy");
+				string oldest=(string?)body["CardAnswersKept"]?["Oldest"]??"";
+				Assert.AreEqual(body["CardAnswersKept"]?["Count"]?.GetValue<int>()==3,oldest.StartsWith("2026-03-04T10:15:00",StringComparison.Ordinal),oldest);
+				(body["CardAnswersKept"] as JsonObject)?.Remove("Oldest");
+				return body.ToJsonString();
+			}
+			SystemCapabilities capabilities=MakeCapabilities("ImagesNotTaken","KeptOnComputer");
+			Assert.AreEqual("{}",Say(null),"Nobody was signed in yet.");
+			Assert.AreEqual("{}",Say(MakeCapabilities("ImagesNotTaken")),"An earlier server.");
+			Assert.AreEqual("{\"CardAnswersKept\":{\"Count\":3},\"ClockPunchesKept\":{\"Count\":0}}",Say(capabilities,isAnswered:false));
+			Assert.AreEqual("{\"CardAnswersKept\":{\"Count\":3},\"ClockPunchesKept\":{\"Count\":0}}",Say(capabilities),"No answer came.");
+			Assert.AreEqual("{\"CardAnswersKept\":{\"Count\":3}}",Say(null),"Signed out: the server is the same.");
+			listCards.Clear();
+			isFolderAway=true;
+			Assert.AreEqual("{\"CardAnswersKept\":{\"Count\":0}}",Say(capabilities));
+			Assert.AreEqual("{}",Say(capabilities));
+			isFolderAway=false;
+			listPunches.Add(new DateTime(2026,3,4,8,0,0));
+			StringAssert.StartsWith(Say(capabilities),"{\"ClockPunchesKept\":{\"Count\":1,\"Oldest\":\"2026-03-04T08:00:00");
+			listPunches.Clear();
+			Assert.AreEqual("{\"ClockPunchesKept\":{\"Count\":0}}",Say(capabilities));
+		}
+
+		///<summary>KEPT-HERE: a file that Windows can't unprotect any more is still an answer, or a punch, that the API does not have.</summary>
+		[TestMethod]
+		public void WhatIsKept_FilesThatCannotBeReadCount() {
+			string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"opms-kept-"+Guid.NewGuid().ToString("N"));
+			string? folderBefore=OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.FolderOverride;
+			string? practiceBefore=OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.PracticeOverride;
+			try {
+				System.IO.Directory.CreateDirectory(folder);
+				OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.FolderOverride=folder;
+				OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.PracticeOverride="server/practice";
+				string suffix=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("server/practice"))).Substring(0,12);
+				byte[] arrayBytes=new byte[] { 1,2,3,4 };
+				System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"7-"+suffix+".json"),arrayBytes);
+				System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,"8-0123456789AB.json"),arrayBytes);//another practice's
+				Assert.AreEqual(1,OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.GetTimesKept().Count);
+				Assert.AreEqual(0,OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.GetKept().Count);
+				System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,Guid.NewGuid().ToString("N")+".punch"),arrayBytes);
+				OpenPmsDentalBusiness.Api.TimeClock.Punches punches=new OpenPmsDentalBusiness.Api.TimeClock.Punches(folder,"server/practice",TimeProvider.System,() => new DateTime(2026,3,4));
+				Assert.AreEqual(1,punches.GetTimesKept().Count);
+				Assert.AreEqual(0,punches.GetWaiting().Count);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.FolderOverride=folderBefore;
+				OpenPmsDentalBusiness.Api.Ledger.CardResultsKept.PracticeOverride=practiceBefore;
+				System.IO.Directory.Delete(folder,recursive:true);
+			}
 		}
 
 		///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 12, 6): a computer that says no version is taken for one that still writes claims itself, and closes the
-		///claims area. Until the setting's second row is there nothing is said, as before.</summary>
+		///claims area. The API also goes by the version at the save of an eForm. So every heartbeat says it, whatever the settings are, the last one too.</summary>
 		[TestMethod]
-		public void Heartbeat_SaysTheVersion_OnceTheProgramsOnlySend() {
+		public void Heartbeat_AlwaysSaysTheVersion() {
 			Lists.Serve(ApiOperations.RecordComputerHeartbeat,x => new JsonObject { ["ComputerNum"]=3,["CompName"]=COMPUTER });
 			JsonObject Beat(bool isStopping,params (string key,string value)[] arrayRows) {
 				B.ForkSettings.FillCacheFromTable(B.Crud.ForkSettingCrud.ListToTable(arrayRows.Select((x,i) => new B.ForkSetting { ForkSettingNum=i+1,SettingKey=x.key,SettingValue=x.value }).ToList(),
@@ -301,12 +381,10 @@ namespace OpenPmsApi.Tests {
 				return _kit.GetBody();
 			}
 			try {
-				Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\"}",Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,"1")).ToJsonString());
-				foreach(string legacy in new[] { "0","1" }) {//whatever the setting is: it may be changed while this program runs
-					string version=(string)Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,legacy),(B.ClaimsLegacySetting.KEY_SENDING_ONLY,"1"))["ProgramVersion"]!;
+				foreach(JsonObject body in new[] { Beat(false),Beat(true),Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,"1")),Beat(false,(B.ClaimsLegacySetting.KEY_LEGACY,"0"),(B.ClaimsLegacySetting.KEY_SENDING_ONLY,"1")) }) {
+					string version=(string)body["ProgramVersion"]!;
 					Assert.IsTrue(version.Length>0 && version.Length<=50,version);
 				}
-				Assert.IsNull(Beat(true,(B.ClaimsLegacySetting.KEY_LEGACY,"1"),(B.ClaimsLegacySetting.KEY_SENDING_ONLY,"1"))["ProgramVersion"]);
 			}
 			finally {
 				B.ForkSettings.ClearCache();
@@ -487,6 +565,89 @@ namespace OpenPmsApi.Tests {
 			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
 			actionWaiting!();
 			Assert.AreEqual("{\"TaskDock\":1}",_kit.GetBody().ToJsonString());
+		}
+
+		///<summary>What could not be saved for a while goes later without undoing what somebody changed elsewhere since, such as a zoom that was reset. What was changed here after that wins.</summary>
+		[TestMethod]
+		public void Settings_ThatWaited_DoNotUndoANewerChangeFromElsewhere() {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			B.ComputerPref? computerPrefStored=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x,(sent,stored) => computerPrefStored=stored);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=120;
+			computerPref.TaskDock=1;
+			ApiRouting.FuncIsRoutedOverride=x => throw ApiAreaUnavailableException.MakeNotAnswering(x,"");
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"Zoom",90);
+			workstationSettingsQueue.Retry();
+			actionWaiting!();
+			Assert.AreEqual("{\"TaskDock\":1}",_kit.GetBody().ToJsonString());
+			Assert.AreEqual(90,computerPrefStored!.Zoom);
+			computerPref.Zoom=130;
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			Assert.AreEqual(130,(int)_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!["Zoom"]!);
+		}
+
+		///<summary>Another computer's value won, and is known here. Setting the value from before once more is a new change: it was taken for the stored one, and never saved.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void Settings_TheValueFromBefore_SetAgainOnceTheOtherOneIsKnown_IsSaved(bool isLate) {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			B.ComputerPref? computerPrefSent=null;
+			B.ComputerPref? computerPrefStored=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x,(sent,stored) => {
+				computerPrefSent=sent;
+				computerPrefStored=stored;
+			});
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=120;
+			if(isLate) {
+				ApiRouting.FuncIsRoutedOverride=x => throw ApiAreaUnavailableException.MakeNotAnswering(x,"");
+			}
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			_kit.Rows.ChangeElsewhere(ApiRowTables.Get(typeof(B.ComputerPref)),key,"Zoom",90);
+			if(isLate) {
+				workstationSettingsQueue.Retry();
+			}
+			else {
+				computerPref.TaskDock=1;
+				workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			}
+			actionWaiting!();
+			Assert.AreEqual(90,computerPrefStored!.Zoom,"The other one is newer.");
+			//As ComputerPrefs.TakeSaved
+			ApiWorkstations.TakeStored(computerPref,computerPrefSent!,computerPrefStored);
+			B.ComputerPref computerPrefOld=computerPrefStored.Copy();
+			Assert.AreEqual(90,computerPref.Zoom);
+			computerPref.Zoom=120;
+			workstationSettingsQueue.Save(computerPref,computerPrefOld);
+			actionWaiting!();
+			Assert.AreEqual(120,(int)_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!["Zoom"]!);
+		}
+
+		///<summary>A server that is starting or in trouble refuses nothing: the settings go later.</summary>
+		[TestMethod]
+		public void Settings_WhileTheServerIsInTrouble_WaitToo() {
+			long key=AddSettings();
+			Action? actionWaiting=null;
+			WorkstationSettingsQueue workstationSettingsQueue=new WorkstationSettingsQueue(x => actionWaiting=x);
+			B.ComputerPref computerPref=MakeSettings(key);
+			computerPref.Zoom=120;
+			ApiRouting.FuncIsRoutedOverride=x => throw new ApiException("getComputerPref",500,"internal_error","","An error.");
+			workstationSettingsQueue.Save(computerPref,MakeSettings(key));
+			actionWaiting!();
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.SetupLists;
+			workstationSettingsQueue.Retry();
+			actionWaiting!();
+			Assert.AreEqual(120,(int)_kit.Rows.Get(ApiRowTables.Get(typeof(B.ComputerPref)),key)!["Zoom"]!);
 		}
 
 		[TestMethod]

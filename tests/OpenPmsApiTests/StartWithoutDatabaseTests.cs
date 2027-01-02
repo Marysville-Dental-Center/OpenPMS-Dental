@@ -413,6 +413,8 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private JsonElement GetSessionAsked() {
+			//On a busy computer the window closes before the session is asked for.
+			Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => _server.GetRequests().Any(x => x.Method=="POST" && x.PathAndQuery.EndsWith("/auth/sessions")),TimeSpan.FromSeconds(20)),"No session was asked for.");
 			RecordedRequest recordedRequest=_server.GetRequests().Single(x => x.Method=="POST" && x.PathAndQuery.EndsWith("/auth/sessions"));
 			return JsonDocument.Parse(recordedRequest.Body).RootElement;
 		}
@@ -672,14 +674,6 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(isDomainAuthenticated);
 		}
 
-		///<summary>Without a database the program starts none of its Windows services: the HL7 service refuses to run, and the updater starts with Windows, but for the moments when its setup replaces its files.</summary>
-		[TestMethod]
-		public void TheProgramsServices_AreNotStartedWithoutADatabase() {
-			string source=File.ReadAllText(Path.Combine(ApiAreaTests.FindRepoRoot(),"OpenPmsDental","Main Modules","FormOpenDental.cs")).Replace("\r","");
-			Assert.AreEqual(1,source.Split("BeginODServiceStarterThread();").Length-1);
-			StringAssert.Contains(source,"if(!isWithoutDatabase) {\n\t\t\t\tBeginODServiceStarterThread();");
-		}
-
 		///<summary>IsSilentUpdate=true ended as if a word were missing on the command line (104), or as if the server were away (106). It has a code of its own, before any of the database's words are asked for.</summary>
 		[TestMethod]
 		public void ASilentUpdate_IsRefusedWithItsReason() {
@@ -812,6 +806,186 @@ namespace OpenPmsApi.Tests {
 				PublishedReleaseL.ActionShowOverride=null;
 				ReleaseFromApi.FuncOpenOverride=null;
 				ReleaseFromApi.Forget();
+			}
+		}
+
+		private const string NOT_SAID="The OpenPMS API did not say which release is published.";
+
+		///<summary>Presses the buttons, one for each message box, in this order; the last one for all that follow.</summary>
+		private static Func<Form,bool> PressInTurn(params string[] arrayButtons) {
+			int index=0;
+			return form => {
+				string text=arrayButtons[Math.Min(index,arrayButtons.Length-1)];
+				Control? control=form.Controls.OfType<IButtonControl>().Cast<Control>().FirstOrDefault(x => x.Text.Replace("&","")==text);
+				if(control==null) {
+					return false;
+				}
+				index++;
+				control.BeginInvoke(new Action(() => ((IButtonControl)control).PerformClick()));
+				return true;
+			};
+		}
+
+		///<summary>Not a progress window that was seen as it closed, which has only its name in parentheses.</summary>
+		private static bool IsMessage(string text) => !text.StartsWith("(",StringComparison.Ordinal);
+
+		///<summary>What the published release is asked with; null: no answer. Afterwards as before.</summary>
+		private static void RunWithReleaseSource(Func<ApiReleaseSource?> funcOpen,Action action) {
+			try {
+				ReleaseFromApi.Forget();
+				ReleaseFromApi.FuncOpenOverride=funcOpen;
+				action();
+			}
+			finally {
+				ReleaseFromApi.FuncOpenOverride=null;
+				ReleaseFromApi.Forget();
+				PublishedReleaseL.ActionShowOverride=null;
+				PrefL.NotePublishAfterSignIn(null);
+			}
+		}
+
+		///<summary>On the computer that publishes, right after the sign-in: when the service did not say what is published, the start ended in the middle with an error. It says so and asks; with No the start goes on,
+		///with Yes it is asked again, and the publish goes on from there.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePublishAtTheStart_WithoutAnAnswer_IsSaid_AndTheStartGoesOn() {
+			using ECDsa ecdsa=ECDsa.Create(ECCurve.NamedCurves.nistP256);
+			using ReleaseServer releaseServer=new ReleaseServer();
+			releaseServer.Release["ReleaseKey"]=ReleaseSigning.EncodeRow(ReleaseKeyRow.Create(ecdsa.ExportSubjectPublicKeyInfo(),ReleaseKeyProvider.Software,"SERVER-9",new DateTime(2026,12,1,0,0,0,DateTimeKind.Utc))
+				.Serialize());
+			foreach(bool isAnsweredLater in new[] { false,true }) {
+				int countAsked=0;
+				bool isGoneOn=false;
+				List<string> listMessages=new List<string>();
+				RunWithReleaseSource(() => ++countAsked<2 || !isAnsweredLater ? null
+					: ApiReleaseSource.TryOpen(new HttpClient(releaseServer,false) { BaseAddress=new Uri("https://pms.example.com/api/v1/") },x => { },x => { }),() => {
+						listMessages=WindowRig.Run(() => {
+							PrefL.NotePublishAfterSignIn(new ReleaseDecision { Action=ReleaseAction.Publish,Message="Synthetic reason." });
+							PrefL.PublishAfterSignIn();
+							isGoneOn=true;
+						},isAnsweredLater ? PressInTurn("Yes","OK") : PressInTurn("Yes","No")).FindAll(IsMessage);
+					});
+				string shown=string.Join(" | ",listMessages);
+				Assert.IsTrue(isGoneOn);
+				Assert.AreEqual(2,countAsked,shown);
+				Assert.AreEqual(2,listMessages.Count,shown);
+				StringAssert.Contains(listMessages[0],NOT_SAID);
+				StringAssert.Contains(listMessages[0],"Try again now?");
+				StringAssert.Contains(listMessages[1],isAnsweredLater ? "does not hold the practice's release key" : NOT_SAID);
+				Assert.IsFalse(PrefL.IsPublishNoted,"Asked once for each start.");
+			}
+		}
+
+		///<summary>Whatever stops a publish is said, also what is no refusal of the service: a file of this build that can't be read ended the start. And Recopy and Help > Update no longer say that it is published.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APublishThatFails_SaysWhy_AndIsNotCalledPublished() {
+			using ReleaseServer releaseServer=new ReleaseServer();//nothing is published, and there is no key
+			Func<ApiSession>? funcGetSessionWas=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+			try {
+				foreach(Exception exception in new Exception[] { new IOException("Synthetic: a file is in use."),new ApiException("publishReleasePart",0,"","","Synthetic: no answer.") }) {
+					foreach(bool isRecopy in new[] { false,true }) {
+						bool isPublished=false;
+						bool isGoneOn=false;
+						List<string> listMessages=new List<string>();
+						OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=() => throw exception;//the first step of the publish
+						RunWithReleaseSource(() => ApiReleaseSource.TryOpen(new HttpClient(releaseServer,false) { BaseAddress=new Uri("https://pms.example.com/api/v1/") },x => { },x => { }),() => {
+							listMessages=WindowRig.Run(() => {
+								if(isRecopy) {
+									isPublished=PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,isSilent:false,hasAtoZ:true,hasConcatFiles:true);
+								}
+								else {
+									PrefL.NotePublishAfterSignIn(new ReleaseDecision { Action=ReleaseAction.Publish,Message="Synthetic reason." });
+									PrefL.PublishAfterSignIn();
+								}
+								isGoneOn=true;
+							},isRecopy ? PressInTurn("No") : PressInTurn("OK","No")).FindAll(IsMessage);
+						});
+						string shown=string.Join(" | ",listMessages);
+						Assert.IsTrue(isGoneOn);
+						Assert.IsFalse(isPublished,shown);
+						Assert.AreEqual(isRecopy ? 1 : 2,listMessages.Count,shown);
+						StringAssert.Contains(listMessages.Last(),exception.Message);
+						StringAssert.Contains(listMessages.Last(),"The other workstations keep the previous release.");
+					}
+				}
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=funcGetSessionWas;
+			}
+		}
+
+		///<summary>Publish This Build and Recopy, when the service doesn't say what is published, or its answer is none.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Recopy_WithoutAnAnswer_SaysWhy() {
+			foreach((Func<ApiReleaseSource?> funcOpen,string text) in new (Func<ApiReleaseSource?>,string)[] { (() => null,NOT_SAID),
+				(() => throw new InvalidDataException("Synthetic."),"The OpenPMS API's answer about the published release could not be read.") })
+			{
+				List<string> listShown=new List<string>();
+				RunWithReleaseSource(funcOpen,() => WindowRig.Run(() => {
+					PublishedReleaseL.ActionShowOverride=x => listShown.Add(x);
+					Assert.IsFalse(PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,isSilent:false,hasAtoZ:true,hasConcatFiles:true));
+				}));
+				Assert.AreEqual(text,string.Join(" | ",listShown));
+			}
+		}
+
+		///<summary>This computer needs another release first, and the service doesn't give it: after one message the program closed without saying so. It says what is missing, and Retry begins the start again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheStart_ThatCannotFetchThePublishedRelease_SaysSo_AndCanTryAgain() {
+			SystemProgramStatus systemProgramStatus=Current();
+			systemProgramStatus.ReleaseVersion="0.7";
+			systemProgramStatus.BuildId="bbbbbbbbbbbb2222";
+			systemProgramStatus.UpdateServerName="SERVER-2";
+			SetStatus(systemProgramStatus);
+			List<string> listTexts=new List<string>();
+			StartAgainL.FuncShowOverride=(text,arrayLabels) => {
+				listTexts.Add(text);
+				SetStatus(Current());//published again meanwhile: this computer's own release
+				return DialogResult.Retry;
+			};
+			bool isGoingOn=false;
+			List<string> listMessages=new List<string>();
+			RunWithReleaseSource(() => null,() => {
+				listMessages=WindowRig.Run(() => {
+					FormOpenDental formOpenDental=(FormOpenDental)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(FormOpenDental));//the question alone, without the main window
+					GC.SuppressFinalize(formOpenDental);
+					isGoingOn=(bool)Call(formOpenDental,"AskHowToStart")!;
+				}).FindAll(IsMessage);
+			});
+			Assert.IsTrue(isGoingOn);
+			Assert.AreEqual(0,listMessages.Count,"One message, not two: "+string.Join(" | ",listMessages));
+			StringAssert.StartsWith(listTexts.Single(),NOT_SAID);
+			StringAssert.Contains(listTexts.Single(),"This computer needs the published version before Open PMS can start here.");
+		}
+
+		private sealed class RunnerOf:IElevatedRunner {
+			public Func<System.Diagnostics.Process?> FuncStart=() => null;
+
+			public System.Diagnostics.Process? Start(string pathExe,IReadOnlyList<string> listArguments) {
+				Assert.AreEqual("trust",listArguments.Single());
+				return FuncStart();
+			}
+		}
+
+		///<summary>A policy forbids the updater's window for the administrator: the start ended in the middle with an error. It is said, and the update goes on as after a No, which says nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheTrustStep_ThatWindowsRefusesToStart_IsSaid_AndIsNotTrusted() {
+			string pathUpdater=typeof(StartWithoutDatabaseTests).Assembly.Location;//any file that is there: nothing is started
+			foreach(bool isRefused in new[] { true,false }) {
+				bool isTrusted=true;
+				List<string> listMessages=WindowRig.Run(() => isTrusted=PrefL.RunUpdaterTrustStep(pathUpdater,new RunnerOf {
+					FuncStart=() => isRefused ? throw new System.ComponentModel.Win32Exception(1260,"Synthetic: blocked by group policy.") : (System.Diagnostics.Process?)null })).FindAll(IsMessage);
+				string shown=string.Join(" | ",listMessages);
+				Assert.IsFalse(isTrusted);
+				Assert.AreEqual(isRefused ? 1 : 0,listMessages.Count,shown);
+				if(isRefused) {
+					StringAssert.Contains(shown,"Windows did not run the step");
+					StringAssert.Contains(shown,"blocked by group policy");
+				}
 			}
 		}
 

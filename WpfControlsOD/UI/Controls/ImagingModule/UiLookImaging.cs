@@ -17,6 +17,7 @@ namespace WpfControls.UI {
 		public static SolidColorBrush BrushSurfaceRaised => UiTheme.GetBrushWpf(EnumUiColor.SurfaceRaised);
 		public static SolidColorBrush BrushSurfaceSubtle => UiTheme.GetBrushWpf(EnumUiColor.SurfaceSubtle);
 		public static SolidColorBrush BrushText => UiTheme.GetBrushWpf(EnumUiColor.Text);
+		public static SolidColorBrush BrushSuccess => UiTheme.GetBrushWpf(EnumUiColor.Success);
 		///<summary>The Fluent subtract glyph for a SIZE_GLYPH slot: the zoom slider's minus.</summary>
 		public static Geometry GeometryMinus => UiIcons.GetGeometryWpf(UiGlyph.Subtract,UiSliderPaint.SIZE_GLYPH);
 

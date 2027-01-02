@@ -24,6 +24,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			PlanTools.FuncIsNewSubscriptionsOverride=null;
 			_kit.Dispose();
 		}
 
@@ -196,6 +197,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void MoveSubscribers_IsFollowedToItsEnd() {
+			PlanTools.FuncIsNewSubscriptionsOverride=() => true;
 			string Run(string state,int moved,string message="") => "{\"Done\":"+moved+",\"Message\":\""+message+"\",\"RunNum\":61,\"State\":\""+state+"\",\"SubscribersMoved\":"+moved+",\"Total\":3}";
 			_kit.Serve(ApiOperations.MoveInsPlanSubscribers,Run("Running",0));
 			_kit.Lists.Documents["/insplans/MoveRuns/61"]=JsonNode.Parse(Run("Done",3))!.AsObject();
@@ -205,6 +207,25 @@ namespace OpenPmsApi.Tests {
 			_kit.Lists.Documents["/insplans/MoveRuns/61"]=JsonNode.Parse(Run("Failed",1,"Stopped after one."))!.AsObject();
 			ApplicationException ex=Assert.Throws<ApplicationException>(() => InsSubs.MoveSubscribers(5,6));
 			Assert.AreEqual("Stopped after one.",InsuranceCalls.GetUserText(ex));
+		}
+
+		///<summary>Server 1.0.0 gives somebody who had the other plan before the old subscription back, with the day on which it ended. Such a server is asked for nothing.</summary>
+		[TestMethod]
+		public void MoveSubscribers_OnlyWhereEverybodyGetsANewSubscription() {
+			_kit.Serve(ApiOperations.MoveInsPlanSubscribers);
+			SystemCapabilities systemCapabilities=new SystemCapabilities();
+			SystemPart systemPart=new SystemPart { Name="insurance",Enabled=true };
+			systemCapabilities.Parts.Add(systemPart);
+			SystemPartResourcesItem systemPartResourcesItem=new SystemPartResourcesItem { Path="/insplans/{PlanNum}/MoveSubscribers",Operations=new List<string>(),Features=new List<string>() };
+			systemPart.Resources.Add(systemPartResourcesItem);
+			StringAssert.StartsWith(PlanTools.GetProblemOfMove(null),"This version of the OpenPMS API can give a subscriber an old coverage back that has ended.");
+			Assert.AreNotEqual("",PlanTools.GetProblemOfMove(systemCapabilities));
+			systemPartResourcesItem.Features.Add("NewSubscriptions");
+			Assert.AreEqual("",PlanTools.GetProblemOfMove(systemCapabilities));
+			PlanTools.FuncIsNewSubscriptionsOverride=() => false;
+			_kit.TakeRequests();
+			StringAssert.Contains(Assert.Throws<ApplicationException>(() => InsSubs.MoveSubscribers(5,6)).Message,"Nothing was moved.");
+			_kit.AssertRequests();
 		}
 	}
 }

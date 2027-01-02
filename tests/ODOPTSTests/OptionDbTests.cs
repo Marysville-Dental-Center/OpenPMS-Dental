@@ -176,6 +176,18 @@ namespace ODOPTSTests {
 			//The MGJ row keeps its own threshold.
 			Assert.AreEqual(PrefC.GetInt(PrefName.PerioRedMGJ)>=3 ? 1 : 0,contrPerio.CountTeeth(PerioSequenceType.MGJ).Count(x => x==Tooth.Display("3")));
 		}
+
+		///<summary>Count Teeth counts what the chart draws red. A margin above the enamel is stored as 100 and its millimeters: 103 is -3.</summary>
+		[TestMethod]
+		public void PerioChart_AMarginAboveTheEnamel_IsNotCountedAsRed() {
+			Patient patient=PatientT.CreatePatient(NewSuffix(),lName:"Odopts",fName:"Perio");
+			long perioExamNum=PerioExams.Insert(new PerioExam { PatNum=patient.PatNum,ExamDate=DateTime.Today,DateTMeasureEdit=new DateTime(2026,1,5,8,30,0) });
+			int red=PrefC.GetInt(PrefName.PerioRedGing);
+			Assert.IsTrue(red>1 && red<10,"The margin that is red: "+red);
+			InsertMeasure(perioExamNum,PerioSequenceType.GingMargin,3,mb:103,b:102,db:101);
+			InsertMeasure(perioExamNum,PerioSequenceType.GingMargin,19,mb:red,b:0,db:0);
+			CollectionAssert.AreEqual(new[] { Tooth.Display("19") },LoadChart(patient.PatNum).CountTeeth(PerioSequenceType.GingMargin));
+		}
 		#endregion PerioRedAttGing: the Perio Chart
 
 		#region ClaimUpdateFeeForSecondary
@@ -313,6 +325,17 @@ namespace ODOPTSTests {
 			return eFormField;
 		}
 
+		///<summary>The import by itself adds nothing to the practice's lists, not even "Other".</summary>
+		private static void AddOtherToTheLists() {
+			if(AllergyDefs.GetForName("Other")==null) {
+				AllergyDefs.Insert(new AllergyDef { Description="Other" });
+			}
+			if(DiseaseDefs.GetForName("Other")==null) {
+				DiseaseDefs.Insert(new DiseaseDef { DiseaseName="Other" });
+				DiseaseDefs.RefreshCache();
+			}
+		}
+
 		///<summary>Auto imports an eForm whose typed allergy and problem match no list entry (made-up names), and returns the patient.</summary>
 		private static Patient ImportUnmatched(out string allergyTyped,out string problemTyped) {
 			return ImportUnmatched(out allergyTyped,out problemTyped,out _);
@@ -360,18 +383,20 @@ namespace ODOPTSTests {
 			Assert.AreEqual(0,GetLogTexts(patient.PatNum,EnumPermType.PatProblemListEdit).Count);
 			//With changes, the skipped entry follows the count, which counts only the changes.
 			EFormImport.SetProblemsAsOther(true);
+			AddOtherToTheLists();
 			patient=ImportUnmatched(out allergyTyped,out problemTyped,out listNotImported);
-			Assert.AreEqual(1,listNotImported.Count);
+			Assert.AreEqual(2,listNotImported.Count);
 			logText=GetLogTexts(patient.PatNum,EnumPermType.EFormImport).Single().Replace("\r\n","\n");
-			Assert.AreEqual("Auto import from eForm #0 (Synthetic history): 1 change(s).\n"+EFormImport.GetAllergyNotImportedText(allergyTyped),logText);
+			Assert.AreEqual("Auto import from eForm #0 (Synthetic history): 1 change(s).\n"+EFormImport.GetAllergyNotImportedText(allergyTyped)+"\n"+EFormUnlistedTexts.Problems.AddedAsOther+problemTyped,logText);
 		}
 
 		[TestMethod]
-		public void EFormImport_On_NothingIsListedAsNotImported() {
-			Patient patient=ImportUnmatched(out _,out _,out List<string> listNotImported);
-			Assert.AreEqual(0,listNotImported.Count);
+		public void EFormImport_On_TheyAreInTheChartAsOther_AndWaitForTheirRightName() {
+			AddOtherToTheLists();
+			Patient patient=ImportUnmatched(out string allergyTyped,out string problemTyped,out List<string> listNotImported);
+			CollectionAssert.AreEqual(new[] { EFormUnlistedTexts.Allergies.AddedAsOther+allergyTyped,EFormUnlistedTexts.Problems.AddedAsOther+problemTyped },listNotImported);
 			string logText=GetLogTexts(patient.PatNum,EnumPermType.EFormImport).Single();
-			Assert.AreEqual("Auto import from eForm #0 (Synthetic history): 2 change(s).",logText);
+			StringAssert.StartsWith(logText,"Auto import from eForm #0 (Synthetic history): 2 change(s).");
 		}
 
 		[TestMethod]

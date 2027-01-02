@@ -53,7 +53,7 @@ The fields of a template (`[NameF]` and the others) are filled in for the kind o
 | The text | The value |
 |---|---|
 | plain: a plain body, every subject, texts, letters, program links | as it is stored |
-| the markup of an HTML body | markup that shows the value (`MarkupEdit.ToPlainMarkupValue`): as `ToPlainMarkup`, with a zero-width space on both sides of each `[ ] { | }`, and after a `!` or `&` at its end; `{{nbsp}}` before a `*` or `#` only where a line or a cell of a table's row starts. Inside a tag, and in the name part of `[[img:...]]`, `[[color:...|` and `[[font:...|`, a line break is a space; quotation marks are `%22` and `%27` in an address (`href`, `src`), and elsewhere the one that would end the attribute is the typographic one |
+| the markup of an HTML body | markup that shows the value (`MarkupEdit.ToPlainMarkupValue`): as `ToPlainMarkup`, with a zero-width space on both sides of each `[ ] { | }`, and after a `!` or `&` at its end; `{{nbsp}}` before a `*` or `#` only where a line or a cell of a table's row starts. Inside a tag, and in the name part of `[[img:...]]`, `[[color:...|` and `[[font:...|`, a line break is a space; quotation marks are `%22` and `%27` in an address (`href`, `src`), and elsewhere the one that would end the attribute is the typographic one. A `<` that begins no mark, and a `>` between quotation marks, end no tag: in `<a title="3 < [NameF]">` and `<a title="3 > [NameF]">` the name stands inside |
 | a raw HTML body | encoded for HTML, and `[` as `&#91;` |
 
 - That goes for the templates of the e-mail window and for statements (Billing Defaults and dunning messages). Reminders, confirmations, recalls and the message about a declined card are plain text.

@@ -72,7 +72,6 @@ namespace UiRefreshTests.Toolbars {
 			Spec(F+"FormEhrLabOrderEdit2014.cs","ArrayIconsImageListInfoButton","imageListInfoButton",16,new string[0],"Info"),
 			Spec(F+"FormMedical.cs","ArrayIconsImageListInfoButton","imageListInfoButton",16,new string[0],"Info"),
 			Spec(F+"FormSnomeds.cs","ArrayIconsImageListInfoButton","imageListInfoButton",16,new string[0],"Info"),
-			Spec("CentralManager/FormCentralSecurity.cs","ArrayIconsImageListPerm","imageListPerm",15,new string[0],"ImageSelectorFolder,CheckBoxEmpty,CheckBoxChecked,CheckBoxPartial"),
 			Spec("UnitTests/UI Testing/Form4kTests.cs","ArrayIconsImageList","imageListMain",22,new[] { "ToolBarMain" },"Add,Edit,Export"),
 			Spec("UnitTests/UI Testing/FormTestAllControls.cs","ArrayIconsImageList","imageList",22,new string[0],"Edit"),
 		};
@@ -178,7 +177,7 @@ namespace UiRefreshTests.Toolbars {
 					Assert.IsTrue(IconLibrary.GetDesigns((EnumIcons)Enum.Parse(typeof(EnumIcons),member)).Length>0,spec.File+": "+member+" has no design.");
 				}
 			}
-			//The compiled arrays are the source's (the program's own windows; CentralManager and UnitTests are checked by their source).
+			//The compiled arrays are the source's (the program's own windows; UnitTests' are checked by their source).
 			Assembly assembly=typeof(FormAccounting).Assembly;
 			foreach(ListSpec spec in ArrayLists.Where(x => x.File.StartsWith("OpenPmsDental/"))) {
 				string name=Path.GetFileNameWithoutExtension(spec.File);

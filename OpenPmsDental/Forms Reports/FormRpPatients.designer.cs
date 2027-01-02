@@ -40,6 +40,7 @@ namespace OpenPmsDental {
 			this.TextDate = new OpenPmsDental.ValidDate();
 			this.TextValidAge = new OpenPmsDental.ValidNum();
 			this.butDeleteFilter = new OpenPmsDental.UI.Button();
+			this.butChangeFilter = new OpenPmsDental.UI.Button();
 			this.listPrerequisites = new OpenPmsDental.UI.ListBox();
 			this.butAddFilter = new OpenPmsDental.UI.Button();
 			this.listConditions = new OpenPmsDental.UI.ListBox();
@@ -163,6 +164,7 @@ namespace OpenPmsDental {
 			this.tabFilters.Controls.Add(this.TextDate);
 			this.tabFilters.Controls.Add(this.TextValidAge);
 			this.tabFilters.Controls.Add(this.butDeleteFilter);
+			this.tabFilters.Controls.Add(this.butChangeFilter);
 			this.tabFilters.Controls.Add(this.listPrerequisites);
 			this.tabFilters.Controls.Add(this.butAddFilter);
 			this.tabFilters.Controls.Add(this.listConditions);
@@ -228,6 +230,16 @@ namespace OpenPmsDental {
 			this.butDeleteFilter.TabIndex = 8;
 			this.butDeleteFilter.Text = "      Delete Row";
 			this.butDeleteFilter.Click += new System.EventHandler(this.butDeleteFilter_Click);
+			// 
+			// butChangeFilter
+			// 
+			this.butChangeFilter.Enabled = false;
+			this.butChangeFilter.Location = new System.Drawing.Point(126, 371);
+			this.butChangeFilter.Name = "butChangeFilter";
+			this.butChangeFilter.Size = new System.Drawing.Size(110, 26);
+			this.butChangeFilter.TabIndex = 9;
+			this.butChangeFilter.Text = "Change Row";
+			this.butChangeFilter.Click += new System.EventHandler(this.butChangeFilter_Click);
 			// 
 			// listPrerequisites
 			// 
@@ -327,6 +339,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butOK;
 		private OpenPmsDental.UI.Button butAddFilter;
 		private OpenPmsDental.UI.Button butDeleteFilter;
+		private OpenPmsDental.UI.Button butChangeFilter;
 		private System.Windows.Forms.TextBox TextSQL;
 		private System.Windows.Forms.TextBox TextBox;
 		private OpenPmsDental.ValidNum TextValidAge;

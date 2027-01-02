@@ -21,6 +21,8 @@ namespace OpenPmsDental{
 		private ArrayList ALrefFilter;
 		///<summary>API-READS: the conditions of listPrerequisites, row by row, as the service asks for them.</summary>
 		private readonly RawReportWhere _rawReportWhere=new RawReportWhere();
+		///<summary>What was entered for each row of listPrerequisites.</summary>
+		private readonly RawConditionInputs _rawConditionInputs=new RawConditionInputs();
 
 		///<summary></summary>
 		public FormRpReferrals(){
@@ -234,6 +236,9 @@ namespace OpenPmsDental{
 			if(ReportRuns.IsByApi("ReferralsRaw") && !TryAddCondition()) {
 				return;
 			}
+			int countRowsBefore=listPrerequisites.Items.Count;
+			RawConditionInput rawConditionInput=new RawConditionInput { IdxField=DropListFilter.SelectedIndex,IdxComparison=listConditions.SelectedIndex,Text=isText ? textBox.Text : "",
+				ListIndices=isDropDown ? listOptions.SelectedIndices.ToList() : new List<int>() };
 			if(isText){
 				if(listConditions.SelectedIndex==0){
 					listPrerequisites.Items.Add(DropListFilter.SelectedItem.ToString()+" LIKE '%"+POut.String(textBox.Text)+"%'");
@@ -252,18 +257,20 @@ namespace OpenPmsDental{
 				listOptions.SelectedIndex=-1;
 				butAddFilter.Enabled=false;
 			}//end else if(isDropDown)
+			_rawConditionInputs.Add(rawConditionInput,listPrerequisites.Items.Count-countRowsBefore);
+			DeleteRows(_rawConditionInputs.EndChange());//the one that was changed
+			butAddFilter.Text=Lan.g(this,"Add");
 			createSQLwhere();
 			listConditions.Enabled=true;
 			textBox.Clear();
 		}
 
 		private void butDeleteFilter_Click(object sender, System.EventArgs e) {
-			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPrerequisites.SelectedIndices);
-			if(ReportRuns.IsByApi("ReferralsRaw")) {
-				_rawReportWhere.Remove(listPrerequisites.SelectedIndices);
-			}
-			listPrerequisites.Items.Clear();
-			listPrerequisites.Items.AddStrings(listRows);
+			DeleteRows(listPrerequisites.SelectedIndices.ToList());
+			ShowWhere();
+		}
+
+		private void ShowWhere() {
 			if(listPrerequisites.Items.Count>0){
 				createSQLwhere();
 			}
@@ -271,6 +278,41 @@ namespace OpenPmsDental{
 				SQLwhere="";
 			}
 			fillSQLbox();
+		}
+
+		///<summary>Puts the condition back into the boxes. It stays in the list until the changed one is added in its place.</summary>
+		private void butChangeFilter_Click(object sender,EventArgs e) {
+			if(listPrerequisites.SelectedIndices.Count!=1) {
+				return;
+			}
+			RawConditionInput rawConditionInput=_rawConditionInputs.BeginChange(listPrerequisites.SelectedIndices[0]);
+			DropListFilter.SelectedIndex=rawConditionInput.IdxField;
+			DropListFilter_SelectedIndexChanged(this,EventArgs.Empty);//shows the boxes of the field: it answers only the user's own choice by itself
+			listConditions.SelectedIndex=rawConditionInput.IdxComparison;
+			if(isDropDown) {
+				listOptions.SelectedIndices=rawConditionInput.ListIndices.ToList();
+				butAddFilter.Enabled=true;
+			}
+			else {
+				textBox.Text=rawConditionInput.Text;
+			}
+			butAddFilter.Text=Lan.g(this,"Replace");
+		}
+
+		///<summary>The rows at these places, and all that goes with them.</summary>
+		private void DeleteRows(List<int> listPlaces) {
+			if(listPlaces.Count==0) {
+				return;
+			}
+			_rawConditionInputs.Remove(listPlaces);
+			List<string> listRows=RawReportConditions.Remove(listPrerequisites.Items.GetAll<string>(),listPlaces);
+			if(ReportRuns.IsByApi("ReferralsRaw")) {
+				_rawReportWhere.Remove(listPlaces);
+			}
+			listPrerequisites.Items.Clear();
+			listPrerequisites.Items.AddStrings(listRows);
+			butDeleteFilter.Enabled=false;
+			butChangeFilter.Enabled=false;
 		}
 
 		private void butAll_Click(object sender, System.EventArgs e){		
@@ -297,6 +339,7 @@ namespace OpenPmsDental{
 			if(listPrerequisites.Items.Count>0 && listPrerequisites.SelectedIndices.Count>0){
 				butDeleteFilter.Enabled=true;
 			}
+			butChangeFilter.Enabled=listPrerequisites.SelectedIndices.Count==1;
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {

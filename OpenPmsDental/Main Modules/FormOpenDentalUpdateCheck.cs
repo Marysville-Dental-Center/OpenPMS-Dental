@@ -1,7 +1,7 @@
 // UPDATE-CHECK (docs/specs/update-check.md section 5; owner, 2026-12-12, "Auto + alert"): while someone works, the main window checks the
 // database every UpdateCheckMinutes (the program's setting, default 30, 0 = off, edited in Update Setup) for a build the startup rules would
 // update this computer to, and puts "A new version is available" in Alerts (n): a row of this computer's own, not stored, whose Open opens
-// Help > Update. It never updates by itself while someone works; startup and re-activation do (PrefL.PullRelease, IsDbConnectionSafe).
+// Help > Update. It never updates by itself while someone works; startup and re-activation do (PrefL.PullRelease, ProgramGate).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

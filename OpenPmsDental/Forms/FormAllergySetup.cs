@@ -125,14 +125,17 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Select two allergies.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Combine the two selected allergies? This cannot be reversed.")) {
-				return;
-			}
 			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
 			//Only two will be selected
 			listAllergyDefs.Add(_listAllergyDefs[gridMain.SelectedIndices[0]]);
 			listAllergyDefs.Add(_listAllergyDefs[gridMain.SelectedIndices[1]]);
+			if(!MsgBox.Show(MsgBoxButtons.OKCancel,MergeMismatches.GetText(MergeMismatches.GetForAllergies(listAllergyDefs[0],listAllergyDefs[1]))
+				+Lan.g(this,"Combine the two selected allergies? This cannot be reversed.")+"\r\n"+Lan.g(this,"The one that stays:")+" "+listAllergyDefs[0].Description))
+			{
+				return;
+			}
 			try{
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<AllergyDef>(listAllergyDefs).Begin();
 				AllergyDefs.Combine(allergyDefNumKeep:listAllergyDefs[0].AllergyDefNum,allergyDefNumCombine:listAllergyDefs[1].AllergyDefNum);
 			}
 			catch(ApplicationException ex) {

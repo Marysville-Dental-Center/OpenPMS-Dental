@@ -91,22 +91,27 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns an empty list if planNum is 0.</summary>
 		public static List<string> GetPatNamesForPlan(long discountPlanNum) {
+			Meth.NoCheckMiddleTierRole();
+			return GetPatsForPlan(discountPlanNum).Select(x => x.GetNameLFnoPref()).ToList();//no MiddleI, as in FormInsPlan: it isn't read
+		}
+
+		///<summary>PARITY-WEB: who has the plan, each patient once: PatNum, LName and FName alone. Not the deleted and the deceased. Through the OpenPMS API the first 10,000 by name.</summary>
+		public static List<Patient> GetPatsForPlan(long discountPlanNum) {
 			if(discountPlanNum==0) {
-				return new List<string>();
+				return new List<Patient>();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),discountPlanNum);
+				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),discountPlanNum);
 			}
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
-				return DiscountPlanReads.GetPatients(discountPlanNum).Select(x => Patients.GetNameLFnoPref(x.LName,x.FName,"")).ToList();
+				return DiscountPlanReads.GetPatients(discountPlanNum).Select(x => new Patient { PatNum=x.PatNum,LName=x.LName,FName=x.FName }).ToList();
 			}
-			string command="SELECT patient.LName,patient.FName "
+			string command="SELECT DISTINCT patient.PatNum,patient.LName,patient.FName "
 				+"FROM discountplansub "
 				+"LEFT JOIN patient ON discountplansub.PatNum=patient.PatNum "
 				+"WHERE discountplansub.DiscountPlanNum="+POut.Long(discountPlanNum)+" "
 				+"AND patient.PatStatus NOT IN ("+POut.Int((int)PatientStatus.Deleted)+","+POut.Int((int)PatientStatus.Deceased)+") ";
-			//No Preferred or MiddleI needed because this logic needs to match FormInsPlan.
-			return Db.GetTable(command).Select().Select(x => Patients.GetNameLFnoPref(x["LName"].ToString(),x["FName"].ToString(),"")).ToList();
+			return Db.GetTable(command).Select().Select(x => new Patient { PatNum=PIn.Long(x["PatNum"].ToString()),LName=x["LName"].ToString(),FName=x["FName"].ToString() }).ToList();
 		}
 
 		public static int GetPatCountForPlan(long discountPlanNum) {

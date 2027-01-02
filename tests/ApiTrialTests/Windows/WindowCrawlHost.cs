@@ -44,6 +44,8 @@ namespace ApiTrialTests.Windows {
 		public ClickKeys? Clicks { get; set; }
 		///<summary>With Clicks: the start alone.</summary>
 		public bool IsStartOnly { get; set; }
+		///<summary>With Clicks: so often each is done after the first time.</summary>
+		public int Rounds { get; set; }=ClickRun.ROUNDS;
 	}
 
 	public static class WindowCrawlHost {
@@ -242,7 +244,7 @@ namespace ApiTrialTests.Windows {
 					return windowCrawl.Run() ? ANSWER_DONE : ANSWER_TIME;
 				}
 				ClickRun clickRun=new ClickRun(_programDriver.UiCur,windowCrawl,_requestRecorder??throw new InvalidOperationException("The clicks need the kit's service."),_windowCrawlOrder.Clicks,
-					_windowCrawlOrder.Folder,_windowCrawlOrder.Limit);
+					_windowCrawlOrder.Folder,_windowCrawlOrder.Limit) { Rounds=_windowCrawlOrder.Rounds };
 				clickRun.NoteStart(_timestampStart,_timestampShown);
 				if(_windowCrawlOrder.IsStartOnly) {
 					if(!System.IO.File.Exists(Path.Combine(_windowCrawlOrder.Folder,"Lists.tsv"))) {

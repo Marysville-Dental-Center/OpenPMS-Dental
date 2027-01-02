@@ -28,7 +28,7 @@ namespace ApiTrialTests.Reads {
 						+" GROUP BY document.PatNum ORDER BY COUNT(*) DESC,document.PatNum LIMIT 5")
 					.Select(y => new ReadCase("PatNum "+y,() => ChartLetters.GetHashTableForPatient(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return new ReadTrial("ProcLingualClassVs.GetProcNumsForProcs") { Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
-				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule,EnumPermType.ClaimView },
 				Cases=x => new[] { new ReadCase("lingual surfaces",() => ShowNums(ProcLingualClassVs.GetProcNumsForProcs(x.GetNums("(SELECT ProcNum FROM proclingualclassv ORDER BY ProcNum DESC LIMIT 20) UNION "
 					+"(SELECT ProcNum FROM procedurelog WHERE Surf LIKE '%L%' AND ProcStatus!="+(int)ProcStat.D+" ORDER BY ProcNum DESC LIMIT 20)").ToList()))) } };
 		}

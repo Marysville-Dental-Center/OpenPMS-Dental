@@ -582,17 +582,17 @@ namespace OpenPmsDentalBusiness {
 		CanadaODAMemberNumber,
 		///<summary>For Ontario Dental Association fee schedules.</summary>
 		CanadaODAMemberPass,
-		///<summary>Boolean.  0 by default.  If enabled, only CEMT can edit certain security settings.  Currently only used for global lock date.</summary>
+		///<summary>Reserved: whether a Central Manager kept the global lock date for itself. The program has no Central Manager any more (docs/specs/central-manager-removal.md): whoever has Security Admin changes the lock.</summary>
 		CentralManagerSecurityLock,
-		///<summary>This is the hash of the password that is needed to open the Central Manager tool.</summary>
+		///<summary>Reserved, as the four below: of Open Dental's Central Manager. The hash of its password.</summary>
 		CentralManagerPassHash,
 		///<summary>This is the salt that is prepended to the password when hashing.  It provides an extra layer of security.</summary>
 		CentralManagerPassSalt,
-		///<summary>Blank by default.  Contains a key for the CEMT.  Each CEMT database contains a unique sync code.  Syncing from the CEMT will skip any databases without the correct sync code.</summary>
+		///<summary>Reserved: the code of the Central Manager that wrote users and groups into this database.</summary>
 		CentralManagerSyncCode,
-		///<summary>Connections initiated from within CEMT will use dynamic mode, allowing connection to db of mismatched version.</summary>
+		///<summary>Reserved.</summary>
 		CentralManagerUseDynamicMode,
-		///<summary>Connections initiated from within CEMT will automatically log on the CEMT user.</summary>
+		///<summary>Reserved.</summary>
 		CentralManagerIsAutoLogon,
 		///<summary>Deprecated.</summary>
 		ChartQuickAddHideAmalgam,
@@ -604,7 +604,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>If true, then checkboxes for Tooth Chart Ortho Mode and Show Ortho Grids will get automatically checked and unchecked</summary>
 		[PrefName(ValueType=PrefValueType.BOOL)]
 		ChartOrthoTabAutomaticCheckboxes,
-		///<summary>Used by internal daycare only. True if this is the Daycare database.</summary>
+		///<summary>Reserved: the daycare left the program (docs/specs/daycare-removal.md); nothing reads it, also where it is stored as true.</summary>
 		[PrefName(ValueType=PrefValueType.BOOL)]
 		ChildDaycare,
 		ClaimAttachExportPath,
@@ -764,7 +764,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The message that goes out to patients when doing a batch confirmation.</summary>
 		ConfirmTextMessage,
 		ConfirmTextFamMessage,
-		///<summary>Selected connection group within the CEMT.</summary>
+		///<summary>Reserved: of Open Dental's Central Manager.</summary>
 		ConnGroupCEMT,
 		///<summary>Missing in general.  No longer used.  Open Dental HQ's JSON serialized connection settings for its own databases (DataAction's HQ helpers,
 		///which were removed).</summary>

@@ -290,12 +290,14 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		#region The practice's lists
 		public static void MergeAllergyDefs(long allergyDefNumKeep,long allergyDefNumMerged) {
 			ClinicalCalls.Save<JsonObject>(new object(),ApiOperations.MergeAllergyDefs,
-				new MergeAllergyDefsRequest { IntoNum=allergyDefNumKeep,FromNums=new List<long> { allergyDefNumMerged } });
+				new MergeAllergyDefsRequest { IntoNum=allergyDefNumKeep,FromNums=new List<long> { allergyDefNumMerged },
+					ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.AllergyDef>(ApiOperations.MergeAllergyDefs,"allergy",new[] { allergyDefNumKeep,allergyDefNumMerged }) });
 		}
 
 		public static DiseaseDefMergeResult MergeDiseaseDefs(long diseaseDefNumKeep,long diseaseDefNumDiscard) {
 			ApiDiseaseDefMergeResult result=ClinicalCalls.Save<ApiDiseaseDefMergeResult>(new object(),ApiOperations.MergeDiseaseDefs,
-				new MergeDiseaseDefsRequest { IntoNum=diseaseDefNumKeep,FromNum=diseaseDefNumDiscard }).Value!;
+				new MergeDiseaseDefsRequest { IntoNum=diseaseDefNumKeep,FromNum=diseaseDefNumDiscard,
+					ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.DiseaseDef>(ApiOperations.MergeDiseaseDefs,"problem",new[] { diseaseDefNumKeep,diseaseDefNumDiscard }) }).Value!;
 			return new DiseaseDefMergeResult { DiseaseDefNumKept=result.DiseaseDefNumKept??diseaseDefNumKeep,DiseaseNameKept=result.DiseaseNameKept??"",
 				DiseaseDefNumDiscarded=result.DiseaseDefNumDiscarded??diseaseDefNumDiscard,DiseaseNameDiscarded=result.DiseaseNameDiscarded??"",
 				CountProblemsMoved=result.CountProblemsMoved??0,CountPatientsWithBoth=result.CountPatientsWithBoth??0,CountRxAlertsMoved=result.CountRxAlertsMoved??0,
@@ -313,7 +315,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>Returns how many rows named the merged medication.</summary>
 		public static long MergeMedications(long medicationNumFrom,long medicationNumInto) {
 			return ClinicalCalls.Save<MergeMedicationsResponse>(new object(),ApiOperations.MergeMedications,
-				new MergeMedicationsRequest { FromNum=medicationNumFrom,IntoNum=medicationNumInto }).Value!.RowsChanged;
+				new MergeMedicationsRequest { FromNum=medicationNumFrom,IntoNum=medicationNumInto,
+					ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.Medication>(ApiOperations.MergeMedications,"medication",new[] { medicationNumFrom,medicationNumInto }) }).Value!.RowsChanged;
 		}
 
 		///<summary>The medications of an import file, generics first. Returns how many were added.</summary>

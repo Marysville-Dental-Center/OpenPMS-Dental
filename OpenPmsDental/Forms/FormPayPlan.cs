@@ -275,6 +275,8 @@ namespace OpenPmsDental{
 			gridCharges.Columns.Add(col);
 			col=new GridColumn(Lan.g("PayPlanAmortization","Balance"),60,HorizontalAlignment.Right);//8
 			gridCharges.Columns.Add(col);
+			PayPlanStandingShown payPlanStandingShown=GetStanding();
+			PayPlanL.AddStandingColumns(gridCharges,payPlanStandingShown);//9, 10
 			gridCharges.ListGridRows.Clear();
 			List<GridRow> listGridRowsPayPlan=new List<GridRow>();
 			int numCharges=1;
@@ -304,6 +306,7 @@ namespace OpenPmsDental{
 				}
 			}
 			listGridRowsPayPlan.Sort(PayPlanL.ComparePayPlanRows);
+			PayPlanL.SetStanding(listGridRowsPayPlan,payPlanStandingShown,isStoredOnly:true);
 			int totalsRowIndex = -1; //if -1, then don't show a bold line as the first charge showing has not come due yet.
 			double balanceAmt=0;
 			double negAdjAmt=0;
@@ -354,7 +357,7 @@ namespace OpenPmsDental{
 					continue;//don't include credits when calculating the total loan cost, but do include adjustments
 				}
 				countDebits++;
-				if(_listPayPlanCharges[i].ChargeType==PayPlanChargeType.Debit && _listPayPlanCharges[i].Principal >= 0) {//Not an adjustment
+				if(_listPayPlanCharges[i].ChargeType==PayPlanChargeType.Debit && !PayPlanEdit.IsAdjustment(_listPayPlanCharges[i])) {//Not an adjustment
 					_totPrinc+=_listPayPlanCharges[i].Principal;
 					_totInt+=_listPayPlanCharges[i].Interest;
 				}
@@ -378,13 +381,14 @@ namespace OpenPmsDental{
 			else {
 				//don't damage what's already in textDateFirstPay.Text
 			}
+			PayPlanL.SetStandingNote(gridCharges,payPlanStandingShown,totalsRowIndex,PayPlanL.FillMove(butMoveMoney,payPlanStandingShown,_listPaySplits??new List<PaySplit>()));
 			gridCharges.EndUpdate();
 			if(gridCharges.ListGridRows.Count>0 && totalsRowIndex != -1) {
 				gridCharges.ListGridRows[totalsRowIndex].ColorLborder=Color.Black;
 				gridCharges.ListGridRows[totalsRowIndex].Cells[6].Bold=YN.Yes;
 			}
 			textAccumulatedDue.Text=PayPlans.GetAccumDue(_payPlan.PayPlanNum,_listPayPlanCharges).ToStringNetFx("f");
-			textPrincPaid.Text=PayPlans.GetPrincPaid(_amtPaid,_payPlan.PayPlanNum,_listPayPlanCharges).ToStringNetFx("f");
+			textPrincPaid.Text=payPlanStandingShown!=null ? payPlanStandingShown.GetPrincipalPaid().ToString("f") : PayPlans.GetPrincPaid(_amtPaid,_payPlan.PayPlanNum,_listPayPlanCharges).ToStringNetFx("f");
 		}
 
 		private void butGoToPat_Click(object sender,System.EventArgs e) {
@@ -615,7 +619,7 @@ namespace OpenPmsDental{
 				PayPlanCharge payPlanCharge=(PayPlanCharge)gridCharges.ListGridRows[e.Row].Tag;
 				double payPlanChargeOldAmt=payPlanCharge.Principal;
 				PayPlanCharge payPlanChargeOld=payPlanCharge.Copy();
-				using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanCharge,_payPlan);//This automatically takes care of our in-memory list because the Tag is referencing our list of objects.
+				using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanCharge,_payPlan) { PaidOnCharge=_apiDialog?.Data?.Standing?.GetPaid(payPlanCharge.PayPlanChargeNum) };//This automatically takes care of our in-memory list because the Tag is referencing our list of objects.
 				formPayPlanChargeEdit.ShowDialog();
 				if(formPayPlanChargeEdit.DialogResult==DialogResult.Cancel) {
 					return;
@@ -623,14 +627,14 @@ namespace OpenPmsDental{
 				if(formPayPlanChargeEdit.PayPlanChargeCur==null) {//The user deleted the payplancharge.
 					_listPayPlanCharges.Remove(payPlanCharge);//We know the payPlanCharge object is inside _listPayPlanCharges.
 					_listLogs.Add((payPlanChargeOld,PayPlanChargeLog.GetDeleted(payPlanChargeOld)));
-					if(payPlanCharge.Principal<0) {//adjustment
+					if(PayPlanEdit.IsAdjustment(payPlanChargeOld)) {
 						textAmount.Text=(PIn.Double(textAmount.Text)-(payPlanChargeOldAmt)).ToStringNetFx("f");//charge will be negative, - to add the amount back
 					}
 					FillCharges();
 					return;
 				}
 				//modifying the existing charge
-				if(payPlanCharge.Principal<0) {//adjustment
+				if(PayPlanEdit.IsAdjustment(payPlanCharge)) {
 					double amtChanged=0;
 					if(payPlanCharge.Principal>payPlanChargeOldAmt) {
 						//negative amounts. We decreased the adjustment amount. Total Amount needs to grow.
@@ -1023,11 +1027,13 @@ namespace OpenPmsDental{
 		private void CreateOrRecalculateScheduleCharges(bool isRecalculate) {
 			PayPlanTerms payPlanTerms=GetTermsFromUI();
 			_isNewSchedule=true;//MA-ROUTE-LEDGER
+			double interestFallenAway=0;
 			if(isRecalculate) {
 				PayPlanEdit.PayPlanRecalculationData payPlanRecalculationData=PayPlanEdit.PayPlanRecalculationData.CreateRecalculationData(payPlanTerms,_payPlan,_family
 					,comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(0),_listPayPlanCharges,_listPaySplits,_formPayPlanRecalculate.IsPrepay,
 					_formPayPlanRecalculate.IsRecalculateInterest);
 				PayPlanEdit.RecalculateScheduleCharges(payPlanTerms,payPlanRecalculationData);
+				interestFallenAway=payPlanRecalculationData.InterestFallenAway;
 			}
 			else{
 				PayPlanEdit.CreateScheduleCharges(payPlanTerms,_payPlan,_family,comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(0),_listPayPlanCharges);
@@ -1035,6 +1041,10 @@ namespace OpenPmsDental{
 			AreTermsValid(payPlanTerms.AreTermsValid);
 			FillCharges();
 			SetNote();
+			if(interestFallenAway>0) {
+				MsgBox.Show(string.Format(Lan.g(this,"{0} of interest was still to come. It falls away, because the plan now ends before its interest begins on {1}."),interestFallenAway.ToStringNetFx("c"),
+					payPlanTerms.DateInterestStart.ToShortDateString()));
+			}
 		}
 
 		///<summary>Creates helper object to store pay plan terms.</summary>
@@ -1199,7 +1209,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Cannot add an adjustment totaling more than remaining balance due");
 				return;
 			}
-			double totalNegFutureAdjs=_listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal<0 && x.ChargeDate > DateTime.Today).Sum(x => x.Principal);
+			double totalNegFutureAdjs=_listPayPlanCharges.FindAll(x => PayPlanEdit.IsAdjustment(x) && x.ChargeDate > DateTime.Today).Sum(x => x.Principal);
 			_listPayPlanCharges=PayPlanEdit.CreatePayPlanAdjustments(negAdjAmt,_listPayPlanCharges,totalNegFutureAdjs);
 			if(inputBox.BoolResult) {//Make adjustment visible in account module.
 				//set the information here, insert to the db upon saving
@@ -1456,7 +1466,7 @@ namespace OpenPmsDental{
 
 		///<summary>Keep a total of our negative adjustments for this payment plan.</summary>
 		private double GetTotalNegAdjAmt() {
-			return _listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal<0).Sum(x => x.Principal);
+			return _listPayPlanCharges.FindAll(x => PayPlanEdit.IsAdjustment(x)).Sum(x => x.Principal);
 		}
 
 

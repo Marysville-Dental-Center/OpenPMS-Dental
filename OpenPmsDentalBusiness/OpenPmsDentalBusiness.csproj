@@ -154,6 +154,9 @@
     <!-- MA-ROUTE-PREFS: which preferences the OpenPMS API saves and what the windows call them (Api/Preferences/PreferenceKeys.cs), the list the API's own is made from. -->
     <!-- What each text column of the database holds (TEXT-LENGTHS, docs/specs/text-lengths.md, section 2). -->
     <EmbeddedResource Include="Misc\TextLengths\column-widths.txt" LogicalName="OpenPmsDentalBusiness.column-widths.txt" />
+    <!-- Names and addresses on sheets, and staff's words for the fields: the same file as in the web app (SHEET-FIT). -->
+    <EmbeddedResource Include="SheetFramework\sheet-names.json" LogicalName="OpenPmsDentalBusiness.sheet-names.json" />
+    <EmbeddedResource Include="Resources\rx-allergy-words.json" LogicalName="OpenPmsDentalBusiness.rx-allergy-words.json" />
     <EmbeddedResource Include="..\docs\specs\api-preferences.tsv" LogicalName="OpenPmsDentalBusiness.api-preferences.tsv" />
     <EmbeddedResource Update="Properties\Resources.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>

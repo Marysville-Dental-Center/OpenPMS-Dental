@@ -11,8 +11,6 @@ namespace OpenPmsDentalBusiness {
 			this.isNotDbColumn=false;
 			this.isPriKeyMobile1=false;
 			this.isPriKeyMobile2=false;
-			this.isNotCemtColumn=false;
-			this.isCemtSyncKey=false;
 			this.defaultEnumAsString=0;
 			this.decimalPlaces=2;
 		}
@@ -47,20 +45,6 @@ namespace OpenPmsDentalBusiness {
 		public bool IsPriKeyMobile2 {
 			get { return isPriKeyMobile2; }
 			set { isPriKeyMobile2=value; }
-		}
-
-		private bool isNotCemtColumn;
-		///<summary>A userod column that is not synced to remote databases for CEMT.</summary>
-		public bool IsNotCemtColumn {
-			get { return isNotCemtColumn; }
-			set { isNotCemtColumn=value; }
-		}
-
-		private bool isCemtSyncKey;
-		///<summary>A field that is used instead of the PK to update remote databases for CEMT. Required when there is at least one field flagged as IsNotCemtColumn.</summary>
-		public bool IsCemtSyncKey {
-			get { return isCemtSyncKey; }
-			set { isCemtSyncKey=value; }
 		}
 
 		private int defaultEnumAsString;

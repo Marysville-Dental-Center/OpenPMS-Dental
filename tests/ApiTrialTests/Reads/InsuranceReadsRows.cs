@@ -19,6 +19,11 @@ namespace ApiTrialTests.Reads {
 			string columns="EtransNum,DateTimeTrans,ClearingHouseNum,Etype,PatNum,PlanNum,InsSubNum,Note,AckCode,EtransMessageTextNum,AckEtransNum";
 			return @"
 INSERT INTO etransmessagetext (EtransMessageTextNum,MessageText) VALUES (8000601,'"+TEXT_270+"'),(8000602,'"+TEXT_271+@"'),(8000603,'<html><body>Benefits</body></html>');
+INSERT INTO carrier (CarrierNum,CarrierName,ElectID,IsCDA,CDAnetVersion) VALUES (8000601,'Synthetic Canadian Carrier','770001',1,'04'),(8000602,'Synthetic Canadian Carrier, never asked','770002',1,'04'),
+  (8000603,'Synthetic Carrier, no longer of CDAnet','770003',0,'04');
+INSERT INTO etrans (EtransNum,DateTimeTrans,Etype,PatNum,ClaimNum,CarrierNum,OfficeSequenceNumber,CarrierTransCounter) VALUES
+  (8000611,@reportday,"+(int)EtransType.Claim_CA+@",8000501,8000699,8000601,345,1),(8000612,@reportday,"+(int)EtransType.ClaimReversal_CA+@",8000501,8000699,8000601,345,2),
+  (8000613,@reportday,"+(int)EtransType.EmailResponse_CA+@",0,0,8000602,0,0),(8000614,@reportday,"+(int)EtransType.RequestSumm_CA+@",0,0,8000603,0,0);
 INSERT INTO etrans ("+columns+@") VALUES
   (8000601,@reportday,"+clearinghouse+","+(int)EtransType.BenefitInquiry270+@",8000501,7000903,8000503,'Sample note','',8000601,8000602),
   (8000602,@reportday,"+clearinghouse+","+(int)EtransType.BenefitResponse271+@",8000501,7000903,8000503,'','',8000602,8000603),

@@ -195,7 +195,7 @@ namespace OpenPmsDentalBusiness {
 				return dictValues;
 			}
 			decimal amount=GetAmount(journalEntryCheck);
-			dictValues["date"]=journalEntryCheck.DateDisplayed.ToShortDateString();
+			dictValues["date"]=SheetFiller.GetDate(journalEntryCheck.DateDisplayed);
 			dictValues["checkNumber"]=journalEntryCheck.CheckNumber.Trim();
 			dictValues["payee"]=journalEntryCheck.Payee;
 			dictValues["amount"]=GetAmountFilled(amount);

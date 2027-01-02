@@ -111,6 +111,21 @@ namespace FeeTests {
 			Assert.AreEqual(2,GetLogs().Count,"The same copy again changes nothing.");
 		}
 
+		///<summary>A dated fee that has begun hid the one without a date: the copy wanted to add that one again, "already exists" stopped it, and the codes after it had their old fees.</summary>
+		[TestMethod]
+		public void Copy_WithoutADate_OverAFeeWithADateThatHasBegun_ReplacesBoth() {
+			FeeDbTests.InsertFee(_feeSchedTo.FeeSchedNum,_listCodeNums[1],201,new DateTime(2020,1,1));
+			FeeDbTests.InsertFee(_feeSchedTo.FeeSchedNum,_listCodeNums[2],30,new DateTime(2021,1,1));
+			List<Fee> listFeesBefore=GetTarget();
+			FeeScheds.CopyFeeSchedule(_feeSchedFrom,0,0,_feeSchedTo,null,0);
+			Assert.AreEqual("10,20,30,",GetAmounts());
+			List<Fee> listFees=GetTarget();
+			Assert.IsTrue(listFees.All(x => x.DateEffective.Year<1880),"Each is always in effect.");
+			for(int i=0;i<3;i++) {
+				Assert.AreEqual(listFeesBefore.Single(x => x.CodeNum==_listCodeNums[i] && x.DateEffective.Year<1880).FeeNum,listFees.Single(x => x.CodeNum==_listCodeNums[i]).FeeNum,"Changed in its place.");
+			}
+		}
+
 		[TestMethod]
 		public void Copy_AFeeThatIsThereTwice_LeavesTheCopiedOne() {
 			OpenPmsDentalBusiness.Crud.FeeCrud.Insert(new Fee { FeeSched=_feeSchedTo.FeeSchedNum,CodeNum=_listCodeNums[0],Amount=110 });//as an old database can have it

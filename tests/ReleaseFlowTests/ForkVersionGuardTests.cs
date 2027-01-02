@@ -284,7 +284,7 @@ namespace ReleaseFlowTests {
 			string buildIdBefore=new string('a',64);
 			string buildId=new string('b',64);
 			string versionBefore="0.5.3";
-			foreach(string version in new[] { "1.0","1.0.1","1.0.2","1.0.3","1.0.4" }) {
+			foreach(string version in new[] { "1.0","1.0.1","1.0.2","1.0.3","1.0.4","1.0.5","1.1" }) {
 				ReleaseManifest releaseManifest=new ReleaseManifest { ReleaseVersion=version,BuildId=buildId };
 				StringAssert.Contains(releaseManifest.Serialize(),"\nReleaseVersion="+version+"\n");
 				ReleaseIdentity releaseIdentity=new ReleaseIdentity { ReleaseVersion=version,BuildId=buildId };

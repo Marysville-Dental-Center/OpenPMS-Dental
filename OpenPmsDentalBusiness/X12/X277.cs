@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -7,388 +8,214 @@ using CodeBase;
 
 namespace OpenPmsDentalBusiness
 {
-	///<summary>X12 277 Unsolicited Claim Status Notification. There is only one type of 277, but a 277 can be sent out unsolicited (without sending a request) or as a response to a 276 request.</summary>
+	///<summary>X12 277 Unsolicited Claim Status Notification. There is only one type of 277, but a 277 can be sent out unsolicited (without sending a request) or as a response to a 276 request.
+	///A file may hold several transaction sets (ST), groups and interchanges: all are read. The claim statuses are numbered over the whole file, since several may have one claim identifier.</summary>
 	public class X277:X12object {
 
-		private List<X12Segment> segments;
-		///<summary>NM1 of loop 2100A.</summary>
-		private int segNumInfoSourceNM101;
-		///<summary>NM1 of loop 2100B.</summary>
-		private int segNumInfoReceiverNM101;
-		///<summary>NM1 of loop 2100C.</summary>
-		private List<int> segNumsBillingProviderNM1;
-		///<summary>NM1 of loop 2100D.</summary>
-		private List<int> segNumsPatientDetailNM1;
-		///<summary>TRN of loop 2200D.</summary>
-		private List<int> segNumsClaimTrackingNumberTRN;
+		///<summary>Loop 2100A of each transaction set, up to the next level: who answers (NM1), and its days (DTP).</summary>
+		private readonly List<List<X12Segment>> _listSources=new List<List<X12Segment>>();
+		///<summary>Loop 2100B of each transaction set, up to the next level: who gets the answer (NM1), with the totals (QTY, AMT).</summary>
+		private readonly List<List<X12Segment>> _listReceivers=new List<List<X12Segment>>();
+		private readonly List<ClaimStatusLoop> _listClaimStatusLoops=new List<ClaimStatusLoop>();
 
+		///<summary>One loop 2200D: what is said of one claim.</summary>
+		private class ClaimStatusLoop {
+			///<summary>NM1 of loop 2100D. Several claims of one patient share it.</summary>
+			public X12Segment Nm1;
+			///<summary>The TRN and what follows it, without the service lines (loop 2220D).</summary>
+			public List<X12Segment> ListSegments=new List<X12Segment>();
+
+			///<summary>The first one with the ID, and with one of the qualifiers when any are given. Null when there is none.</summary>
+			public X12Segment Find(string segmentId,params string[] arrayQualifiers) {
+				return ListSegments.Find(x => x.IsType(segmentId,arrayQualifiers));
+			}
+		}
+
+		///<summary>True when every group of the file is one of claim statuses. A file that holds something else too is none.</summary>
 		public static bool Is277(X12object xobj) {
-			if(xobj.FunctGroups.Count!=1) {//Exactly 1 GS segment in each 277.
-				return false;
-			}
-			if(xobj.FunctGroups[0].Header.Get(1)=="HN") {//GS01 (pgs. 139 & 7)
-				return true;
-			}
-			return false;
+			return xobj.FunctGroups.Count>0 && xobj.FunctGroups.All(x => x.Header.Get(1)=="HN" && x.Transactions!=null);//GS01 (pgs. 139 & 7)
 		}
 
 		public X277(string messageText)
 			: base(messageText) {
-			segments=FunctGroups[0].Transactions[0].Segments;//The GS segment contains exactly one ST segment below it.
-			segNumInfoSourceNM101=-1;
-			segNumInfoReceiverNM101=-1;
-			segNumsBillingProviderNM1=new List<int>();
-			segNumsPatientDetailNM1=new List<int>();
-			segNumsClaimTrackingNumberTRN=new List<int>();
-			for(int i=0;i<segments.Count;i++) {
-				X12Segment seg=segments[i];
-				if(seg.SegmentID=="NM1") {
-					string entityIdentifierCode=seg.Get(1);
-					if(entityIdentifierCode=="AY" || entityIdentifierCode=="PR") {
-						segNumInfoSourceNM101=i;
-						i+=4;
-					}
-					else if(entityIdentifierCode=="41") {
-						segNumInfoReceiverNM101=i;
-						i+=3;
-						seg=segments[i];
-						while(seg.SegmentID=="STC") {
-							i++;
-							seg=segments[i];
-						}
-						i+=4;
-					}
-					else if(entityIdentifierCode=="85") {
-						segNumsBillingProviderNM1.Add(i);
-					}
-					else if(entityIdentifierCode=="QC") {
-						segNumsPatientDetailNM1.Add(i);
-						//Loop 2200D: There can be multiple TRN segments for each NM1*QC.
-						do {
-							i++;
-							segNumsClaimTrackingNumberTRN.Add(i);//a TRN segment is required at this location.
-							i++;
-							seg=segments[i];//at least one STC segment is required at this location.
-							while(seg.SegmentID=="STC") {//there may be multiple STC segments.
-								i++;
-								if(i>=segments.Count) {
-									return;//End of file
-								}
-								seg=segments[i];
-							}
-							//Followed by 0 to 3 situational REF segments.
-							for(int j=0;j<3 && (seg.SegmentID=="REF");j++) {
-								i++;
-								if(i>=segments.Count) {
-									return;//End of file
-								}
-								seg=segments[i];
-							}
-							//Followed by 0 or 1 DTP segments. 
-							if(seg.SegmentID=="DTP") {
-								i++;
-								if(i>=segments.Count) {
-									return;//End of file
-								}
-								seg=segments[i];
-							}
-							//An entire iteration of loop 2200D is now finished. If another iteration is present, it will begin with a TRN segment.
-						} while(seg.SegmentID=="TRN");
-					}
-				}
+			List<X12Transaction> listTransactions=FunctGroups.Where(x => x.Transactions!=null).SelectMany(x => x.Transactions).ToList();
+			if(listTransactions.Count==0) {//Nothing in it is no answer: who asked must not take it for one without a complaint.
+				throw new ApplicationException("No transaction set found.");
+			}
+			foreach(X12Transaction transaction in listTransactions) {
+				ReadTransaction(transaction.Segments??new List<X12Segment>());
 			}
 		}
 
-		///<summary>NM101 of loop 2100A.</summary>
-		public string GetInformationSourceType() {
-			if(segNumInfoSourceNM101!=-1) {
-				if(segments[segNumInfoSourceNM101].Get(1)=="AY") {
-					return "Clearinghouse";
+		private void ReadTransaction(List<X12Segment> listSegments) {
+			X12Segment nm1Patient=null;
+			List<X12Segment> listLoop=null;//the loop that the segments belong to now; null: one that nobody reads
+			foreach(X12Segment seg in listSegments) {
+				if(seg.SegmentID=="HL") {//the next level
+					nm1Patient=null;
+					listLoop=null;
 				}
-				return "Payor";
+				else if(seg.SegmentID=="NM1") {
+					nm1Patient=null;
+					listLoop=null;
+					if(seg.IsType("NM1","AY","PR")) {
+						listLoop=new List<X12Segment>();
+						_listSources.Add(listLoop);
+					}
+					else if(seg.IsType("NM1","41")) {
+						listLoop=new List<X12Segment>();
+						_listReceivers.Add(listLoop);
+					}
+					else if(seg.IsType("NM1","QC")) {
+						nm1Patient=seg;
+					}
+				}
+				else if(seg.SegmentID=="TRN" && nm1Patient!=null) {//Loop 2200D: There can be multiple TRN segments for each NM1*QC.
+					ClaimStatusLoop claimStatusLoop=new ClaimStatusLoop { Nm1=nm1Patient };
+					_listClaimStatusLoops.Add(claimStatusLoop);
+					listLoop=claimStatusLoop.ListSegments;
+				}
+				else if(seg.SegmentID=="SVC") {//Loop 2220D: a service line has an STC, REF and DTP of its own.
+					listLoop=null;
+				}
+				listLoop?.Add(seg);
 			}
-			return "";
 		}
 
-		///<summary>NM103 of loop 2100A.</summary>
-		public string GetInformationSourceName() {
-			if(segNumInfoSourceNM101!=-1) {
-				return segments[segNumInfoSourceNM101].Get(3);
-			}
-			return "";
+		///<summary>NM101 and NM103 of loop 2100A: who answers. Each once, when the file holds the answers of several.</summary>
+		public string GetInformationSources() {
+			return string.Join(", ",_listSources.Select(x => (x[0].Get(1)=="AY" ? "Clearinghouse" : "Payor")+" "+x[0].Get(3)).Distinct());
 		}
 
-		///<summary>DTP03 of loop 2200A.</summary>
-		public DateTime GetInformationSourceReceiptDate() {
-			if(segNumInfoSourceNM101!=-1) {
-				try {
-					string dateStr=segments[segNumInfoSourceNM101+2].Get(3);
-					int dateYear=PIn.Int(dateStr.Substring(0,4));
-					int dateMonth=PIn.Int(dateStr.Substring(4,2));
-					int dateDay=PIn.Int(dateStr.Substring(6,2));
-					return new DateTime(dateYear,dateMonth,dateDay);
-				}
-				catch {
-				}
-			}
-			return DateTime.MinValue;
-		}
-
-		///<summary>As a window shows it: empty when the message has none, and a masked one as it stands.</summary>
+		///<summary>DTP03 of loop 2200A, as a window shows it: empty when the message has none, and one that is no date (also a masked one) as it stands. Several when the file holds several days.</summary>
 		public string GetInformationSourceReceiptDateShown() {
-			string dateStr=segNumInfoSourceNM101!=-1 && segNumInfoSourceNM101+2<segments.Count ? segments[segNumInfoSourceNM101+2].Get(3) : "";
-			if(X12Parse.IsMasked(dateStr)) {
-				return dateStr;
-			}
-			DateTime date=GetInformationSourceReceiptDate();
-			return date.Year<1880 ? "" : date.ToShortDateString();
+			return GetInformationSourceDateShown("050");
 		}
 
-		///<summary>DTP03 of loop 2200A.</summary>
-		public DateTime GetInformationSourceProcessDate() {
-			if(segNumInfoSourceNM101!=-1) {
-				try {
-					string dateStr=segments[segNumInfoSourceNM101+3].Get(3);
-					int dateYear=PIn.Int(dateStr.Substring(0,4));
-					int dateMonth=PIn.Int(dateStr.Substring(4,2));
-					int dateDay=PIn.Int(dateStr.Substring(6,2));
-					return new DateTime(dateYear,dateMonth,dateDay);
-				}
-				catch {
-				}
-			}
-			return DateTime.MinValue;
-		}
-
-		///<summary>As a window shows it: empty when the message has none, and a masked one as it stands.</summary>
+		///<summary>DTP03 of loop 2200A, as GetInformationSourceReceiptDateShown.</summary>
 		public string GetInformationSourceProcessDateShown() {
-			string dateStr=segNumInfoSourceNM101!=-1 && segNumInfoSourceNM101+3<segments.Count ? segments[segNumInfoSourceNM101+3].Get(3) : "";
-			if(X12Parse.IsMasked(dateStr)) {
-				return dateStr;
-			}
-			DateTime date=GetInformationSourceProcessDate();
-			return date.Year<1880 ? "" : date.ToShortDateString();
+			return GetInformationSourceDateShown("009");
 		}
 
-		///<summary>Last STC segment in loop 2200B. Returns -1 on error.</summary>
-		private int GetSegNumLastSTC2200B() {
-			if(segNumInfoReceiverNM101!=-1) {
-				int segNum=segNumInfoReceiverNM101+2;
-				X12Segment seg=segments[segNum];
-				while(seg.SegmentID=="STC") {
-					segNum++;
-					//End of message can happen because the QTY and AMT segments are situational, and so are the two HL segments after this.
-					if(segNum>=segments.Count) {
-						return segNum-1;
-					}
-					seg=segments[segNum];
-				}
-				return segNum-1;
-			}
-			return -1;
+		private string GetInformationSourceDateShown(string qualifier) {
+			List<string> listDates=_listSources.Select(x => x.Find(y => y.IsType("DTP",qualifier))?.Get(3)??"").Where(x => x!="").Distinct().ToList();
+			return listDates.Count==0 ? "" : listDates.Count==1 ? GetDateShown(listDates[0]) : "Several";
 		}
 
-		///<summary>QTY02 of loop 2200B.</summary>
+		///<summary>QTY02 of loop 2200B, over all transaction sets.</summary>
 		public long GetQuantityAccepted() {
-			int segNum=GetSegNumLastSTC2200B();
-			if(segNum!=-1) {
-				segNum++;
-				if(segNum<segments.Count) {
-					X12Segment seg=segments[segNum];
-					if(seg.SegmentID=="QTY" && seg.Get(1)=="90") {
-						return long.Parse(seg.Get(2));
-					}
-				}
-			}
-			return 0;
+			return (long)GetTotal("QTY","90");
 		}
 
-		///<summary>QTY02 of loop 2200B.</summary>
+		///<summary>QTY02 of loop 2200B, over all transaction sets.</summary>
 		public long GetQuantityRejected() {
-			int segNum=GetSegNumLastSTC2200B();
-			if(segNum!=-1) {
-				segNum++;
-				if(segNum<segments.Count) {
-					X12Segment seg=segments[segNum];
-					if(seg.SegmentID=="QTY") {
-						try {
-							if(seg.Get(1)=="AA") {
-								return long.Parse(seg.Get(2));
-							}
-							else {
-								segNum++;
-								if(segNum<segments.Count) {
-									seg=segments[segNum];
-									if(seg.SegmentID=="QTY" && seg.Get(1)=="AA") {
-										return long.Parse(seg.Get(2));
-									}
-								}
-							}
-						}
-						catch {
-						}
-					}
-				}
-			}
-			return 0;
+			return (long)GetTotal("QTY","AA");
 		}
 
-		///<summary>AMT02 of loop 2200B.</summary>
+		///<summary>AMT02 of loop 2200B, over all transaction sets.</summary>
 		public double GetAmountAccepted() {
-			int segNum=GetSegNumLastSTC2200B();
-			if(segNum!=-1) {
-				segNum++;
-				if(segNum<segments.Count) {
-					X12Segment seg=segments[segNum];
-					while(seg.SegmentID=="QTY") {
-						segNum++;
-						if(segNum>=segments.Count) {
-							return 0;
-						}
-						seg=segments[segNum];
-					}
-					if(seg.SegmentID=="AMT" && seg.Get(1)=="YU") {
-						return double.Parse(seg.Get(2));
-					}
-				}
-			}
-			return 0;
+			return (double)GetTotal("AMT","YU");
 		}
 
-		///<summary>AMT02 of loop 2200B.</summary>
+		///<summary>AMT02 of loop 2200B, over all transaction sets.</summary>
 		public double GetAmountRejected() {
-			int segNum=GetSegNumLastSTC2200B();
-			if(segNum!=-1) {
-				segNum++;
-				if(segNum<segments.Count) {
-					X12Segment seg=segments[segNum];
-					while(seg.SegmentID=="QTY") {
-						segNum++;
-						if(segNum>=segments.Count) {
-							return 0;
-						}
-						seg=segments[segNum];
-					}
-					if(seg.SegmentID=="AMT") {
-						if(seg.Get(1)=="YY") {
-							return double.Parse(seg.Get(2));
-						}
-						else {
-							segNum++;
-							if(segNum<segments.Count) {
-								seg=segments[segNum];
-								if(seg.SegmentID=="AMT" && seg.Get(1)=="YY") {
-									return double.Parse(seg.Get(2));
-								}
-							}
-						}
-					}
-				}
-			}
-			return 0;
+			return (double)GetTotal("AMT","YY");
 		}
 
-		///<summary>TRN02 in loop 2200D. Do this first to get a list of all claim tracking numbers that are contained within this 277.  Then, for each claim tracking number, we can later retrieve the AckCode for that single claim. The claim tracking numbers correspond to CLM01 exactly as submitted in the 837. We refer to CLM01 as the claim identifier on our end. We allow more than just digits in our claim identifiers, so we must return a list of strings.</summary>
+		private decimal GetTotal(string segmentId,string qualifier) {
+			return _listReceivers.Sum(x => GetNumber(x.Find(y => y.IsType(segmentId,qualifier))?.Get(2)));
+		}
+
+		///<summary>0 for none, and for what is no number.</summary>
+		private static decimal GetNumber(string number) {
+			return decimal.TryParse(number,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out decimal value) ? value : 0;
+		}
+
+		///<summary>TRN02 in loop 2200D of each claim status, in the order of the file. The claim tracking numbers correspond to CLM01 exactly as submitted in the 837. Several claim statuses may have the
+		///same one, so what is said of a claim is read by its place in this list: GetClaimInfo, GetClaimDates, GetClaimAmount, GetStatusShown.</summary>
 		public List<string> GetClaimTrackingNumbers() {
-			List<string> retVal=new List<string>();
-			for(int i=0;i<segNumsClaimTrackingNumberTRN.Count;i++) {
-				X12Segment seg=segments[segNumsClaimTrackingNumberTRN[i]];//TRN segment.
-				retVal.Add(seg.Get(2));
-			}
-			return retVal;
+			return _listClaimStatusLoops.Select(x => x.ListSegments[0].Get(2)).ToList();
 		}
 
-		///<summary>Result will contain strings in the following order: 0 Patient Last Name (NM103), 1 Patient First Name (NM104), 2 Patient Middle Name (NM105), 
+		///<summary>Of the claim status at the place in GetClaimTrackingNumbers. Result will contain strings in the following order: 0 Patient Last Name (NM103), 1 Patient First Name (NM104), 2 Patient Middle Name (NM105), 
 		///3 Claim Status (STC03), 4 Payor's Claim Control Number (REF02), 5 Institutional Type of Bill (REF02), 6 Claim Date Service Start (DTP03), 
-		///7 Claim Date Service End (DTP03), 8 Reason (STC01-2), 9 Amount (STC04), 10 SubscriberId (NM109)</summary>
-		public string[] GetClaimInfo(string trackingNumber) {
+		///7 Claim Date Service End (DTP03), 8 Reason (STC01-2), 9 Amount (STC04), 10 SubscriberId (NM109).
+		///The dates are as a window shows them: one that is no date stands as it came. GetClaimDates has those to work with.</summary>
+		public string[] GetClaimInfo(int idx) {
+			ClaimStatusLoop claimStatusLoop=_listClaimStatusLoops[idx];
 			string[] result=new string[11];
-			for(int i=0;i<result.Length;i++) {
-				result[i]="";
-			}
-			for(int i=0;i<segNumsClaimTrackingNumberTRN.Count;i++) {
-				int segNum=segNumsClaimTrackingNumberTRN[i];
-				X12Segment seg=segments[segNum];//TRN segment.
-				if(seg.Get(2)==trackingNumber) { //TRN02
-					//Locate the NM1 segment corresponding to the claim tracking number. One NM1 segment can be shared with multiple TRN segments.
-					//The strategy is to locate the NM1 segment furthest down in the message that is above the TRN segment for the tracking number.
-					int segNumNM1=segNumsPatientDetailNM1[segNumsPatientDetailNM1.Count-1];//very last NM1 segment
-					for(int j=0;j<segNumsPatientDetailNM1.Count-1;j++) {
-						if(segNum>segNumsPatientDetailNM1[j] && segNum<segNumsPatientDetailNM1[j+1]) {
-							segNumNM1=segNumsPatientDetailNM1[j];
-							break;
-						}
-					}
-					seg=segments[segNumNM1];//NM1 segment.
-					result[0]=seg.Get(3);//NM103 Last Name
-					result[1]=seg.Get(4);//NM104 First Name
-					result[2]=seg.Get(5);//NM105 Middle Name
-					result[10]=seg.Get(9);//NM109 Identification Code.  Technically can be either patinet ID or subscriber ID from the original claim, but we never send patinet ID, so this will always end up being the subscriber ID.
-					segNum++;
-					seg=segments[segNum];//STC segment. At least one, maybe multiple, but we only care about the first one.
-					string[] stc01=seg.Get(1).Split(new string[] { Separators.Subelement },StringSplitOptions.None);
-					result[3]=GetStringForExternalSourceCode507(stc01[0]);
-					if(stc01.Length>1) {
-						result[8]=GetStringForExternalSourceCode508(stc01[1]);//STC01-2
-					}
-					result[9]=seg.Get(4);
-					//Skip the remaining STC segments (if any).
-					segNum++;
-					if(segNum>=segments.Count) {
-						return result;//End of file
-					}
-					seg=segments[segNum];
-					while(seg.SegmentID=="STC") {
-						segNum++;
-						seg=segments[segNum];
-					}
-					while(seg.SegmentID=="REF") {
-						string refIdQualifier=seg.Get(1);
-						if(refIdQualifier=="1K") {
-							result[4]=seg.Get(2);//REF02 Payor's Claim Control Number.
-						}
-						else if(refIdQualifier=="D9") {
-							//REF02 Claim Identifier Number for Clearinghouse and Other Transmission Intermediary from the 837.
-							//When we send this it is the same as the claim identifier/claim tracking number, so we don't use this for now.
-						}
-						else if(refIdQualifier=="BLT") {
-							//REF02 Institutional Type of Bill that was sent in the 837.
-							result[5]=seg.Get(2);
-						}
-						segNum++;
-						if(segNum>=segments.Count) {
-							return result;//End of file
-						}
-						seg=segments[segNum];
-					}
-					//The DTP segment for the date of service will not be present when an invalid date was originally sent to the carrier (even though the specifications have it marked as a required segment).
-					if(seg.SegmentID=="DTP") {
-						string dateServiceStr=seg.Get(3);
-						result[6]=GetDateShown(dateServiceStr.Substring(0,8));
-						result[7]=result[6];//End date equals start date if the end date is not specifically defined.
-						if(dateServiceStr.Length==17) { //Date range.
-							result[7]=GetDateShown(dateServiceStr.Substring(9,8));
-						}
-					}
-				}
-			}
+			result[0]=claimStatusLoop.Nm1.Get(3);//NM103 Last Name
+			result[1]=claimStatusLoop.Nm1.Get(4);//NM104 First Name
+			result[2]=claimStatusLoop.Nm1.Get(5);//NM105 Middle Name
+			result[10]=claimStatusLoop.Nm1.Get(9);//NM109 Identification Code.  Technically can be either patinet ID or subscriber ID from the original claim, but we never send patinet ID, so this will always end up being the subscriber ID.
+			X12Segment stc=claimStatusLoop.Find("STC");//At least one, maybe multiple, but we only care about the first one.
+			string[] stc01=stc?.GetSubelements(1)??new string[] { "" };
+			result[3]=GetStringForExternalSourceCode507(stc01[0]);
+			result[8]=stc01.Length>1 ? GetStringForExternalSourceCode508(stc01[1]) : "";//STC01-2
+			result[9]=stc?.Get(4)??"";
+			//REF*D9, the Claim Identifier Number for Clearinghouse, is the same as the claim identifier/claim tracking number when we send it, so we don't use this for now.
+			result[4]=claimStatusLoop.Find("REF","1K")?.Get(2)??"";//REF02 Payor's Claim Control Number.
+			result[5]=claimStatusLoop.Find("REF","BLT")?.Get(2)??"";//REF02 Institutional Type of Bill that was sent in the 837.
+			//The DTP segment for the date of service will not be present when an invalid date was originally sent to the carrier (even though the specifications have it marked as a required segment).
+			GetClaimDatesRaw(claimStatusLoop,out string dateStart,out string dateEnd);
+			result[6]=GetDateShown(dateStart);
+			result[7]=GetDateShown(dateEnd);
 			return result;
+		}
+
+		///<summary>The days of service of the claim status at the place in GetClaimTrackingNumbers. Both are DateTime.MinValue when there is none, or when one of them is no date.</summary>
+		public void GetClaimDates(int idx,out DateTime dateStart,out DateTime dateEnd) {
+			GetClaimDatesRaw(_listClaimStatusLoops[idx],out string textStart,out string textEnd);
+			if(!TryGetDate(textStart,out dateStart) || !TryGetDate(textEnd,out dateEnd)) {
+				dateStart=DateTime.MinValue;
+				dateEnd=DateTime.MinValue;
+			}
+		}
+
+		///<summary>STC04 of the claim status at the place in GetClaimTrackingNumbers. 0 when there is none.</summary>
+		public decimal GetClaimAmount(int idx) {
+			return GetNumber(_listClaimStatusLoops[idx].Find("STC")?.Get(4));
+		}
+
+		///<summary>The status as a window shows it, for the claim status at the place in GetClaimTrackingNumbers. A code that is not in the list stands as it came.
+		///A denied claim (F2) says so, though it is an accepted one wherever claims are counted or stored: the payer took it and decided.</summary>
+		public string GetStatusShown(int idx) {
+			string code=_listClaimStatusLoops[idx].Find("STC")?.GetSubelements(1)[0]??"";
+			if(code=="F2") {
+				return "Denied";
+			}
+			switch(GetStringForExternalSourceCode507(code)) {
+				case "A":
+					return "Accepted";
+				case "R":
+					return "Rejected";
+			}
+			return code=="P0" || code=="P1" || code=="P2" || code=="P3" || code=="P4" || code=="P5" ? "Pending" : code;
+		}
+
+		private static void GetClaimDatesRaw(ClaimStatusLoop claimStatusLoop,out string dateStart,out string dateEnd) {
+			X12Segment dtp=claimStatusLoop.Find("DTP");
+			dateStart=dtp?.Get(3)??"";
+			dateEnd=dateStart;//End date equals start date if the end date is not specifically defined.
+			if(dateStart.Length==17 && dateStart[8]=='-') {//Date range.
+				dateEnd=dateStart.Substring(9,8);
+				dateStart=dateStart.Substring(0,8);
+			}
 		}
 
 		public string GetHumanReadable() {
 			string result=
-				"Claim Status Reponse From "+GetInformationSourceType()+" "+GetInformationSourceName()+Environment.NewLine
-				+"Receipt Date: "+GetInformationSourceReceiptDate().ToShortDateString()+Environment.NewLine
-				+"Process Date: "+GetInformationSourceProcessDate().ToShortDateString()+Environment.NewLine
+				"Claim Status Reponse From "+GetInformationSources()+Environment.NewLine
+				+"Receipt Date: "+GetInformationSourceReceiptDateShown()+Environment.NewLine
+				+"Process Date: "+GetInformationSourceProcessDateShown()+Environment.NewLine
 				+"Quantity Accepted: "+GetQuantityAccepted()+Environment.NewLine
 				+"Quantity Rejected: "+GetQuantityRejected()+Environment.NewLine
 				+"Amount Accepted: "+GetAmountAccepted().ToStringNetFx()+Environment.NewLine
 				+"Amount Rejected: "+GetAmountRejected().ToStringNetFx()+Environment.NewLine
 				+"Individual Claim Status List: "+Environment.NewLine
 				+"Tracking Num  LName  FName  MName  Status  PayorControlNum  InstBillType DateServiceStart  DateServiceEnd";
-			List<string> claimTrackingNumbers=GetClaimTrackingNumbers();
-			for(int i=0;i<claimTrackingNumbers.Count;i++) {
-				string[] claimInfo=GetClaimInfo(claimTrackingNumbers[i]);
+			for(int i=0;i<_listClaimStatusLoops.Count;i++) {
+				string[] claimInfo=GetClaimInfo(i);
 				for(int j=0;j<claimInfo.Length;j++) {
 					result+=claimInfo[j]+"\\t";
 				}
@@ -397,12 +224,13 @@ namespace OpenPmsDentalBusiness
 			return result;
 		}
 
-		///<summary>YYYYMMDD as a date of this computer; a masked one (xxxxxxxx) as it stands. Throws for one that is no date, as before.</summary>
+		///<summary>YYYYMMDD as a date of this computer. What is no date stands as it came, also a masked one (xxxxxxxx).</summary>
 		private static string GetDateShown(string date) {
-			if(X12Parse.IsMasked(date)) {
-				return date;
-			}
-			return new DateTime(PIn.Int(date.Substring(0,4)),PIn.Int(date.Substring(4,2)),PIn.Int(date.Substring(6,2))).ToShortDateString();
+			return TryGetDate(date,out DateTime dateTime) ? dateTime.ToShortDateString() : date;
+		}
+
+		private static bool TryGetDate(string date,out DateTime dateTime) {
+			return DateTime.TryParseExact(date,"yyyyMMdd",CultureInfo.InvariantCulture,DateTimeStyles.None,out dateTime);
 		}
 
 		///<summary>Code source 507. Since we only send batches, we can only get status codes starting with "A" returned to us.  Returns empty string if no matches. 

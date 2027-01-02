@@ -118,6 +118,7 @@ namespace OpenPmsDental {
 		///<summary>False when the OpenPMS API refused it, which the user has been told: they stay in the list.</summary>
 		private bool Approve(List<Procedure> listProcedures) {
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Procedure>(listProcedures).Begin();
 				Procedures.UpdateCpoeForProcs(listProcedures.Select(x => x.ProcNum).Distinct().ToList(),true);
 				return true;
 			}

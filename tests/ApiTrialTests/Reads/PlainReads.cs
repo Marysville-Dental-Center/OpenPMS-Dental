@@ -31,7 +31,7 @@ namespace ApiTrialTests.Reads {
 	public static class PlainReads {
 		///<summary>Nobody has it.</summary>
 		private const long NOBODY=999999999;
-		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView };
 
 		public static IEnumerable<ReadTrial> Get() {
 			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger()).Concat(GetOfAutomations()).Concat(GetSheets());
@@ -43,7 +43,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakePatients("Patients.GetLim",Array.Empty<string>(),new[] { ApiRowTables.Get<Patient>().Get! },x => ToList(Patients.GetLim(x)),PatientRows.ColumnsLim.ToArray());
 			yield return MakePatients("Family.GetLim",Array.Empty<string>(),new[] { ApiRowTables.Get<Patient>().Get! },x => ToList(Family.GetLim(x)),GetColumnsLim(false));
 			//The other rights that a patient's own row is given for are not enough for the family (PLAIN-READS, "Rights").
-			yield return new ReadTrial("Patients.GetFamily") { Operations=new[] { ApiOperations.GetPatientFamily },Rights=new[] { EnumPermType.FamilyModule },
+			yield return new ReadTrial("Patients.GetFamily") { Operations=new[] { ApiOperations.GetPatientFamily },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView },
 				Cases=x => FamilyReads.GetPatNums(x).Select(y => MakeCase("PatNum "+y,() => Patients.GetFamily(y).ListPats)) };
 			yield return new ReadTrial("Patients.GetFamilies") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,false,y => Patients.GetFamilies(y).SelectMany(z => z.ListPats)) };
@@ -55,7 +55,7 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Patients.GetBySuperFamily") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => x.GetNums("SELECT DISTINCT SuperFamily FROM patient WHERE SuperFamily>0 ORDER BY SuperFamily DESC LIMIT 3").Append(NOBODY).SelectMany(y => new[] {
 					MakeCase("SuperFamily "+y,() => Patients.GetBySuperFamily(y)),MakeCase("SuperFamily "+y+", its guarantors",() => Patients.GetSuperFamilyGuarantors(y)) }) };
-			yield return new ReadTrial("PatientLinks.GetLinks, merges") { Operations=new[] { ApiOperations.GetPatientMergedInto,ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("PatientLinks.GetLinks, merges") { Operations=new[] { ApiOperations.GetPatientMergedInto,ApiRowTables.Get<Patient>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },
 				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN (SELECT PatNumFrom FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+") OR PatNum IN (SELECT PatNumTo FROM patientlink WHERE LinkType="
 					+(int)PatientLinkType.Merge+") OR PatNum=(SELECT MIN(PatNum) FROM patient) ORDER BY PatNum DESC LIMIT 7").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };//of patients who are there: nobody opens one who is gone
 			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
@@ -129,8 +129,8 @@ namespace ApiTrialTests.Reads {
 		#endregion Patients
 
 		#region Insurance
-		private static readonly EnumPermType[] _arrayRightsInsSub={ EnumPermType.FamilyModule,EnumPermType.ClaimView };
-		private static readonly EnumPermType[] _arrayRightsInsPlan={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsInsSub={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.InsuranceVerification };
+		private static readonly EnumPermType[] _arrayRightsInsPlan=_arrayRightsInsSub;
 
 		private static IEnumerable<ReadTrial> GetInsurance() {
 			yield return MakeByKey("InsSubs.GetOne","inssub","InsSubNum",ApiRowTables.Get<InsSub>().Get!,_arrayRightsInsSub,InsSubs.GetOne,"InsuranceRows.IsOn");
@@ -147,11 +147,11 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
 			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List! },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
 			//Asked with the patient's coverage and its subscriptions: the rights are those that all three lists have.
-			yield return MakeByPatient("Benefits.Refresh","BenefitNum",new[] { ApiRowTables.Get<Benefit>().List!,ApiRowTables.Get<InsSub>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },x => {
+			yield return MakeByPatient("Benefits.Refresh","BenefitNum",new[] { ApiRowTables.Get<Benefit>().List!,ApiRowTables.Get<InsSub>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule,EnumPermType.InsuranceVerification },x => {
 				List<PatPlan> listPatPlans=PatPlans.Refresh(x);
 				return Benefits.Refresh(listPatPlans,InsSubs.GetMany(listPatPlans.ConvertAll(y => y.InsSubNum)));
 			});
-			yield return MakeByKeys("Benefits.GetForPlanOrPatPlan","insplan","PlanNum",ApiRowTables.Get<Benefit>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView },
+			yield return MakeByKeys("Benefits.GetForPlanOrPatPlan","insplan","PlanNum",ApiRowTables.Get<Benefit>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule,EnumPermType.InsuranceVerification },
 				x => x.SelectMany(y => Benefits.GetForPlanOrPatPlan(y,0)).OrderBy(y => y.BenefitNum),"BenefitNum");
 			yield return MakeByKeys("SubstitutionLinks.GetAllForPlans","insplan","PlanNum",ApiRowTables.Get<SubstitutionLink>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
 				x => SubstitutionLinks.GetAllForPlans(x.ToArray()),"SubstitutionLinkNum");
@@ -162,8 +162,8 @@ namespace ApiTrialTests.Reads {
 		#endregion Insurance
 
 		#region Procedures, claim procedures, appointments and referrals
-		private static readonly EnumPermType[] _arrayRightsProcedure={ EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule };
-		private static readonly EnumPermType[] _arrayRightsClaimProc={ EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsProcedure={ EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule,EnumPermType.ClaimView };
+		private static readonly EnumPermType[] _arrayRightsClaimProc={ EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ChartModule,EnumPermType.AppointmentsModule };
 
 		private static IEnumerable<ReadTrial> GetProcedures() {
 			yield return MakeByKey("Procedures.GetOneProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().Get!,_arrayRightsProcedure,x => OrNull(Procedures.GetOneProc(x,includeNote:false)),"ProcedureRows.IsOn");
@@ -176,7 +176,7 @@ namespace ApiTrialTests.Reads {
 			//The words on a sheet that the program fills (StaticTextData), and which X-rays are kept twice
 			yield return MakeByPatient("TreatPlans.Refresh","TreatPlanNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.TreatPlan>().List! },new[] { EnumPermType.TPModule,EnumPermType.ChartModule },TreatPlans.Refresh,
 				"TreatPlans.Refresh");
-			yield return MakeByPatient("Appointments.GetOneOrderedByItemOrder","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },
+			yield return MakeByPatient("Appointments.GetOneOrderedByItemOrder","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },
 				x => Appointments.GetOneOrderedByItemOrder(x) is Appointment appointment ? new[] { appointment } : Array.Empty<Appointment>(),"Appointments.GetOneOrderedByItemOrder");
 			//Everybody may read the popups, but who has none of the modules can choose no patient
 			yield return new ReadTrial("Popups.GetForFamily") { Covers=new[] { "Popups.GetForFamily" },Operations=new[] { ApiOperations.ListFamilyPopups },
@@ -229,12 +229,12 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Procedures.GetProcsMultApts") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => new[] { MakeRowsCase("several, planned ones too","ProcNum",() => Procedures.GetProcsMultApts(
 				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
 			//With a benefit of the whole family, what the others used counts, whatever clinic it was in: a user who is limited to clinics must get the same sums as everybody.
-			yield return new ReadTrial("ClaimProcs.GetHistList") { Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List! },Rights=new[] { EnumPermType.AccountModule,EnumPermType.TPModule },Cases=x =>
+			yield return new ReadTrial("ClaimProcs.GetHistList") { Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List! },Rights=new[] { EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ClaimView,EnumPermType.ChartModule,EnumPermType.AppointmentsModule },Cases=x =>
 				x.GetNums("(SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum INNER JOIN benefit ON benefit.PlanNum=inssub.PlanNum AND benefit.CoverageLevel="+(int)BenefitCoverageLevel.Family
 					+" INNER JOIN claimproc ON claimproc.InsSubNum=patplan.InsSubNum AND claimproc.PatNum!=patplan.PatNum AND claimproc.Status="+(int)ClaimProcStatus.Received+" ORDER BY patplan.PatNum DESC LIMIT 5)"
 					+" UNION (SELECT MAX(PatNum) FROM claimproc WHERE Status="+(int)ClaimProcStatus.Received+")").Where(y => y>0).Select(y => new ReadCase("PatNum "+y,() => ShowHistory(y,x.Now))) };
-			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
-			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
+			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetForPat);
+			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetPatientData);
 			yield return new ReadTrial("ProcGroupItems.Refresh") { Operations=new[] { ApiOperations.ListProcedureGroupNotes },Rights=new[] { EnumPermType.ChartModule },Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY)
 				.Concat(x.GetNums("SELECT DISTINCT procedurelog.PatNum FROM procgroupitem INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum ORDER BY procedurelog.PatNum DESC LIMIT 5")).Distinct()
 				.Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",ProcGroupItems.Refresh(y).Select(z => z.GroupNum+" "+z.ProcNum).OrderBy(z => z,StringComparer.Ordinal)))) };
@@ -242,7 +242,7 @@ namespace ApiTrialTests.Reads {
 				.Select(y => MakeValueCase("PatNum "+y,() => Procedures.AreAnyComplete(y).ToString())) };
 			yield return new ReadTrial("What a claim's carriers, codes and patient's part are") { Covers=new[] { "Carriers.GetForClaim","ProcedureCodes.GetForClaim","ClaimProcs.GetPatPortionForClaim" },
 				Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List!,ApiRowTables.Get<InsPlan>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Adjustment>().List! },
-				IsForUser=() => Security.IsAuthorized(EnumPermType.AccountModule,DateTime.Today,true) && Security.IsAuthorized(EnumPermType.TPModule,DateTime.Today,true),//no right that all four take
+				Rights=new[] { EnumPermType.AccountModule },//the one right that all four take
 				Cases=x => x.GetNums("SELECT ClaimNum FROM claim ORDER BY ClaimNum DESC LIMIT 6").Select(y => new { ClaimNum=y,PatNum=x.GetNums("SELECT PatNum FROM claim WHERE ClaimNum="+y).First() })
 					.Select(y => MakeValueCase("ClaimNum "+y.ClaimNum,() => {
 						Claim claim=new Claim { ClaimNum=y.ClaimNum,PatNum=y.PatNum };
@@ -258,7 +258,7 @@ namespace ApiTrialTests.Reads {
 						return appointment.ProvNum+" "+appointment.ProvHyg+" "+appointment.IsHygiene+" "+appointment.ClinicNum;
 					});
 				}) };
-			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetAppointmentsForPat(x));
+			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },x => Appointments.GetAppointmentsForPat(x));
 			EnumPermType[] arrayRightsRecall={ EnumPermType.AppointmentsModule,EnumPermType.FamilyModule };
 			yield return MakeByKey("Recalls.GetRecall","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().Get!,arrayRightsRecall,Recalls.GetRecall);
 			yield return MakeByKeys("Recalls.GetMultRecalls","recall","RecallNum",ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,arrayRightsRecall,Recalls.GetMultRecalls);
@@ -270,10 +270,10 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByRow("Diseases.GetDiseasesForPatient","disease","PatNum",ApiRowTables.Get<OpenPmsDentalBusiness.Disease>().List!,new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },
 				x => Diseases.Refresh(x).Select(y => y.DiseaseDefNum).Distinct().OrderBy(y => y).SelectMany(y => Diseases.GetDiseasesForPatient(x,y,showActiveOnly:true).Concat(Diseases.GetDiseasesForPatient(x,y,showActiveOnly:false)))
 					.OrderBy(y => y.DiseaseNum).DistinctBy(y => y.DiseaseNum),"DiseaseNum");
-			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetFutureSchedApts(x));
-			yield return MakeByPatient("Appointments.GetTodaysApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetTodaysApptsForPat);
-			yield return MakeByPatient("Appointments.GetUnschedApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetUnschedApptsForPat);
-			yield return MakeByPatient("Appointments.GetAppointmentsForProcs","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },
+			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },x => Appointments.GetFutureSchedApts(x));
+			yield return MakeByPatient("Appointments.GetTodaysApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetTodaysApptsForPat);
+			yield return MakeByPatient("Appointments.GetUnschedApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetUnschedApptsForPat);
+			yield return MakeByPatient("Appointments.GetAppointmentsForProcs","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },
 				x => Appointments.GetAppointmentsForProcs(Procedures.Refresh(x)));
 			yield return MakeByPatient("Claims.Refresh","ClaimNum",new[] { ApiRowTables.Get<Claim>().List! },new[] { EnumPermType.ClaimView },Claims.Refresh);
 			yield return MakeByKeys("Claims.GetClaimsFromClaimNums","claim","ClaimNum",ApiRowTables.Get<Claim>().List!,new[] { EnumPermType.ClaimView },Claims.GetClaimsFromClaimNums);
@@ -282,6 +282,17 @@ namespace ApiTrialTests.Reads {
 				x => RefAttaches.RefreshFiltered(x,true,0));
 			yield return MakeByPatient("Recalls.GetList","RecallNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.FamilyModule },
 				x => Recalls.GetList(x).OrderBy(y => y.RecallNum));
+			yield return new ReadTrial("The messages to Canada's claim networks") { Covers=new[] { "CanadaRows.IsOn" },Operations=new[] { ApiRowTables.Get<Etrans>().List! },Rights=new[] { EnumPermType.ClaimView },Cases=x =>
+				x.GetNums("SELECT DISTINCT ClaimNum FROM etrans WHERE ClaimNum>0 ORDER BY ClaimNum DESC LIMIT 20").Append(NOBODY).SelectMany(claimNum => new[] {
+					MakeRowsCase("all of claim "+claimNum,"EtransNum",() => Etranss.GetAllForOneClaim(claimNum)),MakeRowsCase("sent of claim "+claimNum,"EtransNum",() => Etranss.GetHistoryOneClaim(claimNum)) })
+				.Concat(x.GetNums("SELECT DISTINCT OfficeSequenceNumber FROM etrans WHERE OfficeSequenceNumber>0 ORDER BY OfficeSequenceNumber DESC LIMIT 20").Append(999998).SelectMany(number => new[] {
+					MakeRowsCase("with the number "+number,"EtransNum",() => Etranss.GetManyForSequenceNumberCanada((int)number)),
+					MakeValueCase("the newest with the number "+number,() => (Etranss.GetForSequenceNumberCanada(number.ToString(System.Globalization.CultureInfo.InvariantCulture))?.EtransNum??0).ToString()) })) };
+			yield return new ReadTrial("The texts of messages") { Covers=new[] { "CanadaRows.IsOn" },Operations=new[] { ApiOperations.GetEtransMessageText },Rights=new[] { EnumPermType.ClaimView },Cases=x =>
+				x.GetNums("SELECT EtransMessageTextNum FROM etransmessagetext ORDER BY EtransMessageTextNum DESC LIMIT 20").Select(num => MakeValueCase("text "+num,() => EtransMessageTexts.GetMessageText(num))) };
+			yield return new ReadTrial("The CDAnet carriers that were asked before") { Covers=new[] { "CanadaRows.IsOn" },Operations=new[] { ApiRowTables.Get<Carrier>().List! },
+				Rights=ApiRowTables.Get<Carrier>().List!.Permission.Split(',').Select(y => System.Enum.Parse<EnumPermType>(y)).ToArray(),
+				Cases=x => new[] { MakeRowsCase("all","CarrierNum",() => Carriers.GetCdaCarriersInUse().OrderBy(y => y.CarrierNum)) } };
 			yield return new ReadTrial("When claims were sent, and of which ones nobody knows it") { Covers=new[] { "Etranss.GetClaimNumsSentWithin","UnconfirmedSends.GetForClaims" },
 				Operations=new[] { ApiRowTables.Get<Etrans>().List! },Rights=new[] { EnumPermType.ClaimView },Cases=x => {
 					const int SECONDS_SIXTY_YEARS=60*365*24*3600;

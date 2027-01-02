@@ -30,13 +30,19 @@ namespace ToothChartImageTests {
 				"g.DrawString(birthdateStr,font,Brushes.Black,new PointF(rectangleMarginBounds.Width/2f-sizeF.Width/2f,y));",
 				"g.DrawString(examDateStr,font,Brushes.Black,new PointF(rectangleMarginBounds.Width/2f-sizeF.Width/2f,y));",
 				"SizeF sizeFAvailable=new SizeF(rectangleMarginBounds.Width,rectangleMarginBounds.Height-y);",
-				"using Bitmap bitmapToothChart=_toothChartRelay.GetBitmap();",
+				"using Bitmap bitmapToothChart=GetBitmapForPaper();",
 				"float ratioBitmapToOutput=(float)bitmapToothChart.Height/(float)sizeFAvailable.Height;",
 				"ratioBitmapToOutput=(float)bitmapToothChart.Width/(float)sizeFAvailable.Width;",
 				"SizeF sizeFBitmapToOut=new SizeF((float)bitmapToothChart.Width/ratioBitmapToOutput,(float)bitmapToothChart.Height/ratioBitmapToOutput);",
 				"g.DrawImage(bitmapToothChart,",
 				"x:sizeFAvailable.Width/2f-sizeFBitmapToOut.Width/2f,",
 				"y:y,");
+			//White on paper and in the saved picture, whatever the screen has behind the teeth, which comes back afterwards.
+			SourceText.AssertInOrder(SourceText.GetMethod(code,"private Bitmap GetBitmapForPaper("),"GetBitmapForPaper",
+				"Color colorScreen=toothChartWrapper.ColorBackground;",
+				"toothChartWrapper.ColorBackground=Color.White;",
+				"return _toothChartRelay.GetBitmap();",
+				"toothChartWrapper.ColorBackground=colorScreen;");
 			//The print: the margin bounds of a page with margins of 50 (Letter at 100 per inch: 750x1000, PerioPrintout.SizePage), origin at the margin.
 			string methodPrint=SourceText.GetMethod(code,"private void butPrint_Click(");
 			StringAssert.Contains(methodPrint,"margins:new Margins(50,50,50,50),");

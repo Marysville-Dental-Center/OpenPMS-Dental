@@ -38,11 +38,11 @@ namespace OpenPmsApi.Tests {
 			+"Api.ReportsArea.ReportRuns.IsByApi Api.ReportsArea.ReportLists.IsByApi Api.Procs.ProcedureMaintenance.IsRouted Api.Clinical.ClinicalMaintenance.IsRouted "
 			+"Api.InsuranceSetup.InsuranceMaintenance.IsFixRouted Api.PatientsArea.PatientImports.IsMaintenanceRouted Api.AppointmentsArea.AppointmentMaintenance.IsRouted Api.Ledger.LedgerMaintenance.IsRouted "
 			+"Api.SecurityArea.SecurityMaintenance.IsRouted Api.ApiRouting.IsFeatureServed Api.ApiRouting.IsServed Api.ApiRouting.IsAreaServed Api.ApiRouting.IsApiVersionSupported "
-			+"Api.ApiClaims.IsProgramSendingForApi Api.ProviderMergeApi.IsOn DisplayFields.IsSavedByApi").Split(' ');
+			+"Api.ApiClaims.IsProgramSendingForApi Api.ApiClaims.HasProgramSends Api.ProviderMergeApi.IsOn").Split(' ');
 		///<summary>No, none or null: no test's own way, no debug build, no Middle Tier, no eClinicalWorks, no HL7 messages.</summary>
 		private static readonly string[] _arrayNo=(
 			"RemotingClient.get_MiddleTierRole Api.ApiRouting.get_FuncIsRoutedOverride Api.ApiRouting.get_FuncIsReadRoutedOverride Api.PatientsArea.PatientCalls.get_IsKeptDirect "
-			+"Api.InsuranceSetup.InsuranceCalls.get_IsKeptDirect Api.PatientsArea.PatientRows.IsSomethingHidden Api.PatientsArea.PatientCalls.IsDirect Api.PreferencesArea.PreferenceSave.get_IsOtherProgram "
+			+"Api.InsuranceSetup.InsuranceCalls.get_IsKeptDirect Api.PatientsArea.PatientRows.IsSomethingHidden Api.PatientsArea.PatientCalls.IsDirect "
 			+"Api.ApiClaims.IsSendingTheApisKept HL7Defs.IsExistingHL7Enabled HL7Msgs.IsToBeSent Programs.UsingEcwTightOrFullMode Programs.UsingEcwTightMode Programs.UsingEcwFullMode").Split(' ');
 		///<summary>Stand for the two lists of areas, where the program looks into them itself.</summary>
 		private const int LIST_SAVED=1001;

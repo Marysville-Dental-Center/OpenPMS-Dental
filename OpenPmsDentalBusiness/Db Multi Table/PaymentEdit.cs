@@ -96,7 +96,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(loadData.IsServed) {
 				ConstructResults constructResults=LinkToAccountCharges(loadData.ChargeRows,loadData.PatCur.PatNum,loadData.ListPatNumsServed,loadData.ListSplits,loadData.PaymentCur,
-					listPayFirstAcctEntries,isIncomeTxfr,isPatPrefer,doIncludeExplicitCreditsOnly);
+					listPayFirstAcctEntries,isIncomeTxfr,isPatPrefer,doIncludeExplicitCreditsOnly,listPlanStandings:loadData.ListPlanStandings);
 				initData.AutoSplitData=AutoSplitForPayment(constructResults,doAutoSplit,listAccountEntriesPayFirst:listPayFirstAcctEntries);
 			}
 			else {
@@ -589,13 +589,19 @@ namespace OpenPmsDentalBusiness {
 		///<param name="accountChargeRows">Asked without the splits of the payment. Null while they are not there: then nothing is owed yet.</param>
 		///<param name="listPatNums">The family or the super family.</param>
 		public static ConstructResults LinkToAccountCharges(Api.Ledger.AccountChargeRows accountChargeRows,long patNum,List<long> listPatNums,List<PaySplit> listPaySplitsScreen,Payment payment,
-			List<AccountEntry> listAccountEntriesPayFirst,bool isIncomeTxfr,bool isPreferCurPat,bool doIncludeExplicitCreditsOnly,bool isAllocateUnearned=false)
+			List<AccountEntry> listAccountEntriesPayFirst,bool isIncomeTxfr,bool isPreferCurPat,bool doIncludeExplicitCreditsOnly,bool isAllocateUnearned=false,
+			List<Api.Ledger.PayPlanStandingShown> listPlanStandings=null)
 		{
 			ConstructResults constructResults=new ConstructResults(patNum,payment.ClinicNum,payment.PayAmt,payment.PayNum,payment.PayDate);
 			if(accountChargeRows==null) {
 				return constructResults;
 			}
 			constructResults.ListAccountEntries=accountChargeRows.GetEntriesOfPayment(listPatNums);
+			if(Api.Ledger.PayPlanReckoning.IsServed()) {
+				//PLAN-RECKON: a plan's money stays on the plan, and what a split on the screen does to it is the server's alone: nothing of it is linked here.
+				listPaySplitsScreen=listPaySplitsScreen.FindAll(x => x.PayPlanNum==0);
+				SetPlanStandings(constructResults.ListAccountEntries,listPlanStandings);
+			}
 			if(isIncomeTxfr) {
 				List<long> listHiddenUnearnedTypes=PaySplits.GetHiddenUnearnedDefNums();
 				HashSet<long> hashSetProcNums=constructResults.ListAccountEntries.Where(x => x.GetType()==typeof(Procedure)).Select(x => x.ProcNum).ToHashSet();
@@ -621,7 +627,7 @@ namespace OpenPmsDentalBusiness {
 						paySplit.SplitAmt=-(double)x.AmountEnd;
 						return paySplit;
 					}).ToList()
-					: accountChargeRows.GetSplitsLeft();
+					: accountChargeRows.GetSplitsLeft().FindAll(x => x.PayPlanNum==0 || !Api.Ledger.PayPlanReckoning.IsServed());
 				listPaySplitsLeft.AddRange(isIncomeTxfr ? new List<PaySplit>() : listPaySplits.FindAll(x => x.SplitNum>0));//one that is not stored yet pays nothing by itself
 				listPaySplitsLeft=OrderPaySplits(listPaySplitsLeft.FindAll(x => !CompareDouble.IsZero(x.SplitAmt)),listPatNums);
 				constructResults.ListAccountEntries=ImplicitlyLinkCredits(ref listPaySplitsLeft,accountChargeRows.GetInsuranceLeft(),constructResults.ListAccountEntries,listPaySplitsScreen,
@@ -630,6 +636,19 @@ namespace OpenPmsDentalBusiness {
 			constructResults.ListAccountEntries.ForEach(x => x.IncomeAmt=(decimal)x.AmountPaid);
 			CombineUnallocatedAndUnearned(constructResults);
 			return constructResults;
+		}
+
+		///<summary>PLAN-RECKON: of the plans that the payment on the screen pays: what each charge has left with it. A plan that isn't among them keeps what the account says.</summary>
+		internal static void SetPlanStandings(List<AccountEntry> listAccountEntries,List<Api.Ledger.PayPlanStandingShown> listPlanStandings) {
+			if(listPlanStandings==null) {
+				return;
+			}
+			foreach(FauxAccountEntry fauxAccountEntry in listAccountEntries.OfType<FauxAccountEntry>()) {
+				Api.Ledger.PayPlanStandingShown payPlanStandingShown=listPlanStandings.Find(x => x.PayPlanNum==fauxAccountEntry.PayPlanNum);
+				if(payPlanStandingShown!=null) {
+					fauxAccountEntry.AmountEnd=payPlanStandingShown.GetLeft(fauxAccountEntry.PayPlanChargeNum,isInterest:fauxAccountEntry.Interest!=0);
+				}
+			}
 		}
 
 		///<summary>Suggests splits on what was selected before the window opened, before anything else pays it.</summary>
@@ -1000,6 +1019,29 @@ namespace OpenPmsDentalBusiness {
 			return listFauxAccountEntriesAllocatedDebits;
 		}
 
+		///<summary>What an older plan charges below 0 comes off where it belongs, before its principal is shared out: of a charge with interest off that interest (Recalculate makes -8.01 beside 16.44 where a prepayment pays all
+		///but a part of the interest: 8.43 are owed for it), and the rest of it, as an adjustment, off the charges of its day, the principal before the interest. What is more than its day stays below 0.</summary>
+		private static void TakeNegativesOffTheirDay(List<FauxAccountEntry> listFauxAccountEntriesDebits) {
+			void take(FauxAccountEntry negative,IEnumerable<FauxAccountEntry> debits) {
+				foreach(FauxAccountEntry fauxAccountEntry in debits.Where(x => CompareDecimal.IsGreaterThanZero(x.AmountEnd)).ToList()) {
+					decimal amount=Math.Min(-negative.AmountEnd,fauxAccountEntry.AmountEnd);
+					if(CompareDecimal.IsLessThanOrEqualToZero(amount)) {
+						return;
+					}
+					negative.AmountEnd+=amount;
+					fauxAccountEntry.AmountEnd-=amount;
+				}
+			}
+			List<FauxAccountEntry> listNegatives=listFauxAccountEntriesDebits.FindAll(x => CompareDecimal.IsLessThanZero(x.AmountEnd));
+			foreach(FauxAccountEntry negative in listNegatives.Where(x => x.PayPlanChargeNum!=0)) {
+				take(negative,listFauxAccountEntriesDebits.Where(x => x.PayPlanChargeNum==negative.PayPlanChargeNum && !CompareDecimal.IsZero(x.Interest)));
+			}
+			foreach(FauxAccountEntry negative in listNegatives) {
+				List<FauxAccountEntry> listOfDay=listFauxAccountEntriesDebits.FindAll(x => x.Date.Date==negative.Date.Date);
+				take(negative,listOfDay.Where(x => CompareDecimal.IsZero(x.Interest)).Concat(listOfDay.Where(x => !CompareDecimal.IsZero(x.Interest))));
+			}
+		}
+
 		private static List<FauxAccountEntry> AllocatePatientPayPlanDebitsToCredits(List<FauxAccountEntry> listFauxAccountEntriesCredits,List<FauxAccountEntry> listFauxAccountEntriesDebits) {
 			List<FauxAccountEntry> listFauxAccountEntriesAllocatedDebits=new List<FauxAccountEntry>();
 			#region Procedure Credits (consume procedure value)
@@ -1094,7 +1136,9 @@ namespace OpenPmsDentalBusiness {
 			//Patient payment plan debits are never directly associated with production.
 			//Therefore, blindly sum up all of the debits (including negative adjustment debits).
 			//The sum of all the debits will be the amount that needs to be used in order to 'fill up' the credits up to their PrincipalAdjusted value.
-			decimal amountTotalDebits=listFauxAccountEntriesDebits.Sum(x => x.AmountEnd);//Purposefully include negative debits (adjustments).
+			//Of the principal alone: interest stands beside it as an entry of its own and never counts into that sum. What is left of an adjustment, after the charges of its day, still does.
+			TakeNegativesOffTheirDay(listFauxAccountEntriesDebits);
+			decimal amountTotalDebits=listFauxAccountEntriesDebits.Where(x => CompareDecimal.IsZero(x.Interest)).Sum(x => x.AmountEnd);
 			//Debits are the AccountEntries that the user interacts with. We are nice to the user and create FauxAccountEntry objects for production (even though they aren't technically associated).
 			//Therefore, we need to make at least one FauxAccountEntry object for each debit in the database.
 			for(int i=0;i<listFauxAccountEntriesDebits.Count;i++) {
@@ -2055,6 +2099,29 @@ namespace OpenPmsDentalBusiness {
 			return splitData;
 		}
 
+		///<summary>One amount for several charges, as staff type it for a group: each charge in the order of the list gets up to what it has left, and what is more goes on the last one that still owes; when none does, on the last of the
+		///group. A credit in the group gets nothing from an amount above 0, and an amount below 0 goes to the credits the same way. 0 for a charge that gets no split. isAbove: it is more than the charges of its kind have left together,
+		///which staff are asked about before. The same rule as in the web program.</summary>
+		public static List<decimal> ShareAmongCharges(List<decimal> listLeft,decimal amount,out bool isAbove) {
+			Meth.NoCheckMiddleTierRole();
+			List<decimal> listAmounts=listLeft.ConvertAll(x => 0m);
+			decimal rest=amount;
+			int indexLast=listLeft.Count-1;
+			for(int i=0;i<listLeft.Count;i++) {
+				if(listLeft[i]==0 || Math.Sign(listLeft[i])!=Math.Sign(amount)) {
+					continue;
+				}
+				indexLast=i;
+				listAmounts[i]=amount>0 ? Math.Min(rest,listLeft[i]) : Math.Max(rest,listLeft[i]);
+				rest-=listAmounts[i];
+			}
+			isAbove=rest!=0;
+			if(isAbove && indexLast>=0) {
+				listAmounts[indexLast]+=rest;
+			}
+			return listAmounts;
+		}
+
 		public static PayResults CreatePaySplit(AccountEntry charge,decimal payAmt,Payment payCur,decimal textAmount,List<AccountEntry> listCharges,
 			bool isManual=false)
 		{
@@ -2458,8 +2525,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Attempts to delete income transfer payments for the PatNums passed in. 
 		///Payments with hidden unearned or splits associated to patients not present within listPatNums will not be deleted.
-		///Set isPayTypeIgnored to true to ignore payment.PayType and instead delete all payments that sum to $0.
-		///Set isPayTypeIgnored to false to only delete payments where the PayType is 0.</summary>
+		///isPayTypeIgnored: Payments.GetPayNumsForTransfers, which never has a payment with an amount. Each one that is deleted has a line in the Audit Trail.</summary>
 		public static void DeleteTransfersForFamily(List<long> listPatNums,bool isPayTypeIgnored=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),listPatNums,isPayTypeIgnored);
@@ -2491,7 +2557,11 @@ namespace OpenPmsDentalBusiness {
 			for(int i=0;i<listPayNumsToDelete.Count;i++) {
 				//Some income transfers will not be able to be deleted. Do not let one failure spoil the entire batch.
 				//Users will be able to manually try and delete these income transfers and will get a warning message as to why it can't be deleted.
-				ODException.SwallowAnyException(() => Payments.Delete(listPayNumsToDelete[i]));
+				ODException.SwallowAnyException(() => {
+					Payment payment=Payments.GetPayment(listPayNumsToDelete[i]);
+					Payments.Delete(listPayNumsToDelete[i]);
+					SecurityLogs.MakeLogEntry(EnumPermType.PaymentEdit,payment.PatNum,"Income transfer deleted by the Family Balancer tool: "+RecordReferenceText.Of(RecordKind.Payment,payment.PayNum)+".");
+				});
 			}
 		}
 
@@ -4010,6 +4080,9 @@ namespace OpenPmsDentalBusiness {
 			///<summary>What is owed, without the splits of this payment. Null while it is being read.</summary>
 			[XmlIgnore]
 			public Api.Ledger.AccountChargeRows ChargeRows;
+			///<summary>PLAN-RECKON: how the plans of this payment's splits stand with them, as the server worked it out. Null where it doesn't, and while it is not known.</summary>
+			[XmlIgnore]
+			public List<Api.Ledger.PayPlanStandingShown> ListPlanStandings;
 			///<summary>The family or the super family that ChargeRows were asked for.</summary>
 			[XmlIgnore]
 			public List<long> ListPatNumsServed;

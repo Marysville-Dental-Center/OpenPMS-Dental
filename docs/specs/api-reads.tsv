@@ -260,9 +260,6 @@ OpenPmsDentalBusiness	yes	joined	read	Claims	OpenPmsDentalBusiness/Data Interfac
 OpenPmsDentalBusiness	yes	list	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Cdcrecs.cs	108	Cdcrecs.GetAll	1	cdcrec	1	FrmPatientRaceEthnicity	listCdcrecs	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Cdcrecs.cs	117	Cdcrecs.GetAllCodes	1	cdcrec	0		listCdcrecs	yes	
 OpenPmsDentalBusiness	yes	one value	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/Cdcrecs.cs	131	Cdcrecs.GetCodeCount	1	cdcrec	1	FormCodeSystemsImport	listCdcrecs	yes	
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/CentralConnections.cs	22	CentralConnections.GetConnections	1	centralconnection	2	FormCentralConnections FormCentralManager			no resource
-OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/CentralConnections.cs	33	CentralConnections.GetForGroup	1	conngroupattach centralconnection	1	FormCentralConnectionGroupEdit			no operation
-OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/CentralConnections.cs	46	CentralConnections.GetNotForGroup	1	centralconnection conngroupattach	1	FormCentralConnectionGroupEdit			no operation
 OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/CentralConnections.cs	175	CentralConnections.GetDatabases	1		1	FormChooseDatabase			no operation
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/CertEmployees.cs	12	CertEmployees.GetAll	1	certemployee	1	FormCertificationEdit	listCertEmployees	yes	
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/CertEmployees.cs	23	CertEmployees.GetAllForEmployee	1	certemployee	1	FormCertifications	listCertEmployees	yes	
@@ -275,25 +272,6 @@ OpenPmsDentalBusiness	yes	list	no caller	Images, sheets and forms	OpenPmsDentalB
 OpenPmsDentalBusiness	yes	list	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/ChartLetters.cs	134	ChartLetters.GetTableForProgNotes	1	document	2	ControlChart ControlTreat	listDocuments	yes	filter ChartLetterStatus
 OpenPmsDentalBusiness	yes	list	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/ChartLetters.cs	354	ChartLetters.GetHashTableForPatient	1	document	1	ChartLetterL	listDocuments	yes	filter ChartLetterStatus
 OpenPmsDentalBusiness	yes	cache	read	Setup lists	OpenPmsDentalBusiness/Data Interface/ChartViews.cs	14	ChartViews.GetCacheFromDb	1	chartview	0		listChartViews	yes	
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParentLinks.cs	126	ChildParentLinks.GetChildParentLinksByChildNum	1	childparentlink	3	FrmChildEdit FrmChildParentLinkEdit FrmChildren			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParentLinks.cs	137	ChildParentLinks.GetAllByChildParentNum	1	childparentlink	1	FrmChildCheckIn			no resource
-OpenPmsDentalBusiness	yes	one row by key	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParents.cs	131	ChildParents.GetOne	1	childparent	2	FrmChildEdit FrmChildParentLinkEdit			no resource
-OpenPmsDentalBusiness	yes	one row by key	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParents.cs	138	ChildParents.GetName	1	childparent	1	FrmChildParentLinkEdit			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParents.cs	149	ChildParents.GetAll	1	childparent	1	FrmChildParents			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildParents.cs	158	ChildParents.GetByBadgeId	1	childparent	1	FrmChildCheckIn			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	128	ChildRoomLogs.GetChildRoomLogs	1	childroomlog	1	FrmChildMapLog			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	139	ChildRoomLogs.GetChildRoomLogsForDate	1	childroomlog	2	FrmChildCareMap FrmChildRoomLogs			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	149	ChildRoomLogs.GetAllChildrenForDate	1	childroomlog	3	FrmChildCareMap FrmChildCheckIn FrmChildCheckInBadge			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	159	ChildRoomLogs.GetAllEmployeesForDate	1	childroomlog	1	FrmChildCareMap			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	169	ChildRoomLogs.GetAllLogsForChild	1	childroomlog	1	FrmChildCareMap			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	179	ChildRoomLogs.GetAllLogsForEmployee	1	childroomlog	1	FrmChildCareMap			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRoomLogs.cs	189	ChildRoomLogs.GetPreviousRatio	1	childroomlog	1	FrmChildRoomLogs			no resource
-OpenPmsDentalBusiness	yes	one row by key	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRooms.cs	104	ChildRooms.GetRoomId	1	childroom	3	FrmChildCareMap FrmChildEdit FrmChildMapLog			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRooms.cs	146	ChildRooms.GetAll	1	childroom	7	FrmChildCareMap FrmChildEdit FrmChildMapLog FrmChildRoomLogEdit			no resource
-OpenPmsDentalBusiness	yes	one row by key	read	Removed features	OpenPmsDentalBusiness/Data Interface/ChildRooms.cs	155	ChildRooms.GetOne	1	childroom	1	FrmChildCareMap			no resource
-OpenPmsDentalBusiness	yes	one row by key	read	Removed features	OpenPmsDentalBusiness/Data Interface/Children.cs	121	Children.GetOne	1	child	3	FrmChildCareMap FrmChildParentLinkEdit FrmChildRoomLogEdit			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/Children.cs	129	Children.GetAll	1	child	5	FrmChildCareMap FrmChildCheckIn FrmChildMapLog FrmChildRoomLogs			no resource
-OpenPmsDentalBusiness	yes	list	read	Removed features	OpenPmsDentalBusiness/Data Interface/Children.cs	147	Children.GetUserByBadgeId	1	child	1	FrmChildCheckIn			no resource
 OpenPmsDentalBusiness	yes	list	read	Other	OpenPmsDentalBusiness/Data Interface/ClaimAttachKinds.cs	63	ClaimAttachKinds.GetRadiographFileNames	1		1	FormClaimsSend			no operation
 OpenPmsDentalBusiness	yes	list	read	Claims	OpenPmsDentalBusiness/Data Interface/ClaimAttachKinds.cs	93	ClaimAttachKinds.GetAttachmentsForClaims	1	claimattach	1	FormClaimsSend	listClaimAttaches	no	filter ClaimNum
 OpenPmsDentalBusiness	yes	list	read	Claims	OpenPmsDentalBusiness/Data Interface/ClaimCondCodeLogs.cs	11	ClaimCondCodeLogs.GetByClaimNum	1	claimcondcodelog	3	ClaimL FormClaimEdit FormClaimPrint	listClaimCondCodeLogs	no	
@@ -422,8 +400,6 @@ OpenPmsDentalBusiness	yes	list	no caller	Procedures	OpenPmsDentalBusiness/Data I
 OpenPmsDentalBusiness	yes	list	read	Chart and clinical	OpenPmsDentalBusiness/Data Interface/CodeSystems.cs	21	CodeSystems.GetForCurrentVersion	1	codesystem	1	FormCodeSystemsImport	listCodeSystems	yes	filter CodeSystemName
 OpenPmsDentalBusiness	yes	list	read	E-mail	OpenPmsDentalBusiness/Data Interface/CommOptOuts.cs	25	CommOptOuts.GetForPat	1	commoptout	1	FormPatientEdit			no resource
 OpenPmsDentalBusiness	yes	list	read	E-mail	OpenPmsDentalBusiness/Data Interface/CommOptOuts.cs	33	CommOptOuts.GetForPats	1	commoptout	2	FormBillingOptions FormFinanceCharges			no resource
-OpenPmsDentalBusiness	yes	list	read	Tasks, commlog and alerts	OpenPmsDentalBusiness/Data Interface/CommlogHists.cs	11	CommlogHists.GetAllForCommlog	1	commloghist	1	FrmCommItemHistory	listCommlogHists	yes	
-OpenPmsDentalBusiness	yes	one row by key	no caller	Tasks, commlog and alerts	OpenPmsDentalBusiness/Data Interface/CommlogHists.cs	22	CommlogHists.GetOne	1	commloghist	0		getCommlogHist	yes	
 OpenPmsDentalBusiness	yes	one value	read	Tasks, commlog and alerts	OpenPmsDentalBusiness/Data Interface/Commlogs.cs	25	Commlogs.HasAnyLongNotes	1	commlog	1	ClassConvertDatabase	listCommlogs	yes	
 OpenPmsDentalBusiness	yes	one value	no caller	Tasks, commlog and alerts	OpenPmsDentalBusiness/Data Interface/Commlogs.cs	39	Commlogs.GetDateTimeOfLastEntryForPat	1	commlog	0		listCommlogs	yes	
 OpenPmsDentalBusiness	yes	list	read	Tasks, commlog and alerts	OpenPmsDentalBusiness/Data Interface/Commlogs.cs	55	Commlogs.GetForReferral	1	commlog	1	FrmReferralEdit	listCommlogs	yes	
@@ -442,9 +418,6 @@ OpenPmsDentalBusiness	yes	connection and tools	read	Setup lists	OpenPmsDentalBus
 OpenPmsDentalBusiness	yes	connection and tools	read	Setup lists	OpenPmsDentalBusiness/Data Interface/Computers.cs	175	Computers.GetRunningComputers	1	computer	1	FormDatabaseMaintenance			no operation
 OpenPmsDentalBusiness	yes	connection and tools	read	Setup lists	OpenPmsDentalBusiness/Data Interface/Computers.cs	234	Computers.UpdateHeartBeatDirect	1	computer	1	FormOpenDental			no operation
 OpenPmsDentalBusiness	yes	connection and tools	read	Other	OpenPmsDentalBusiness/Data Interface/Computers.cs	309	Computers.GetServiceInfo	3		2	FormAbout FormComputers			no operation
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/ConnGroupAttaches.cs	11	ConnGroupAttaches.GetAll	1	conngroupattach	1	FormCentralConnectionGroups			no resource
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/ConnGroupAttaches.cs	20	ConnGroupAttaches.GetForGroup	1	conngroupattach	2	FormCentralConnections FormCentralManager			no resource
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/ConnectionGroups.cs	11	ConnectionGroups.GetAll	1	connectiongroup	3	FormCentralConnectionGroups FormCentralConnections FormCentralManager			no resource
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/Contacts.cs	14	Contacts.Refresh	1	contact	1	FormContacts	listContacts	yes	
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/Counties.cs	11	Counties.Refresh	1	county	2	FormCounties FormPatientEdit	listCounties	yes	filter CountyName
 OpenPmsDentalBusiness	yes	list	no caller	Setup lists	OpenPmsDentalBusiness/Data Interface/Counties.cs	27	Counties.GetAll	1	county	0		listCounties	yes	
@@ -790,7 +763,6 @@ OpenPmsDentalBusiness	yes	list	no caller	Chart and clinical	OpenPmsDentalBusines
 OpenPmsDentalBusiness	yes	joined	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DispSupplies.cs	11	DispSupplies.RefreshDispensary	1	dispsupply supply	1	FormDispensary			no operation
 OpenPmsDentalBusiness	yes	cache	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DisplayFields.cs	17	DisplayFields.GetCacheFromDb	1	displayfield	0		listDisplayFields	yes	
 OpenPmsDentalBusiness	yes	cache	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DisplayReports.cs	23	DisplayReports.GetCacheFromDb	1	displayreport	0		listDisplayReports	yes	
-OpenPmsDentalBusiness	yes	report	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DisplayReports.cs	113	DisplayReports.GetDisplayReportsNoCache	1	displayreport	1	CentralSyncHelper			no operation
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DocumentAdjusts.cs	12	DocumentAdjusts.GetForDoc	1	documentadjust	18	ClaimAttachDicomL ControlApptPanel ControlChart ControlFamily	listDocumentAdjusts	yes	
 OpenPmsDentalBusiness	yes	list	read	Setup lists	OpenPmsDentalBusiness/Data Interface/DocumentAdjusts.cs	31	DocumentAdjusts.GetForDocs	1	documentadjust	1	ControlImageDisplay	listDocumentAdjusts	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/DocumentMiscs.cs	15	DocumentMiscs.GetByTypeAndFileName	1	documentmisc	0				no resource
@@ -814,7 +786,6 @@ OpenPmsDentalBusiness	yes	list	part of a save	Images, sheets and forms	OpenPmsDe
 OpenPmsDentalBusiness	yes	joined	part of a save	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Documents.cs	308	Documents.GetPaths	1	document patient	22	AutomationL ControlAccount ControlChart ControlTreat			no operation
 OpenPmsDentalBusiness	yes	list	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Documents.cs	343	Documents.GetPatPictFromDb	1	document	4	ControlApptPanel ControlChart ControlFamily FrmCaptureSession	listDocuments	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Setup lists	OpenPmsDentalBusiness/Data Interface/Documents.cs	375	Documents.GetStatementsForPat	2	definition document	0				no operation
-OpenPmsDentalBusiness	yes	list	no caller	Setup lists	OpenPmsDentalBusiness/Data Interface/Documents.cs	399	Documents.GetPatientPortalDocsForPat	2	definition document	0				no operation
 OpenPmsDentalBusiness	yes	list	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Documents.cs	573	Documents.GetDocumentsForMountItems	1	document	11	ControlImageDisplay ControlImages DashPatPicture EmailAttachL	listDocuments	yes	filter MountItemNum
 OpenPmsDentalBusiness	yes	list	part of a save	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Documents.cs	592	Documents.GetDocumentForMountItem	1	document	4	ControlImageDisplay ControlImages FrmMountItemEdit FrmMountLayoutEdit	listDocuments	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Documents.cs	602	Documents.GetDocumentForDXC	1	document	0		listDocuments	yes	
@@ -929,13 +900,12 @@ OpenPmsDentalBusiness	yes	list	part of a save	Accounting, time clock and supplie
 OpenPmsDentalBusiness	yes	cache	read	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	95	Employees.GetCacheFromDb	1	employee	0		listEmployees	yes	
 OpenPmsDentalBusiness	yes	list	read	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	154	Employees.GetForTimeCard	1	employee	2	FormTimeCardManage FormTimeCardRuleEdit	listEmployees	yes	
 OpenPmsDentalBusiness	yes	joined	part of a save	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	197	Employees.Delete	4	clockevent timeadjust userod schedule scheduleop employee timecardrule	2	FormEmployeeEdit FormEmployeeSelect			no operation
-OpenPmsDentalBusiness	yes	one row by key	read	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	319	Employees.GetEmpFromDB	1	employee	1	FrmChildCareMap	getEmployee	yes	
+OpenPmsDentalBusiness	yes	one row by key	read	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	319	Employees.GetEmpFromDB	1	employee	0		getEmployee	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Accounting, time clock and supplies	OpenPmsDentalBusiness/Data Interface/Employees.cs	403	Employees.GetEmployeesForApi	1	employee	0		listEmployees	yes	
 OpenPmsDentalBusiness	yes	cache	read	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	16	Employers.GetCacheFromDb	1	employer	0		listEmployers	yes	
 OpenPmsDentalBusiness	yes	list	no caller	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	77	Employers.GetEmployersForApi	1	employer	0		listEmployers	yes	
 OpenPmsDentalBusiness	yes	list	read	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	150	Employers.DependentPatients	1	patient	1	FormEmployers	listPatients	yes	
 OpenPmsDentalBusiness	yes	joined	read	Insurance setup and fees	OpenPmsDentalBusiness/Data Interface/Employers.cs	168	Employers.DependentInsPlans	1	insplan inssub patient carrier	1	FormEmployers			no operation
-OpenPmsDentalBusiness	yes	one row by key	part of a save	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	221	Employers.GetEmployerNoCache	1	employer	1	FormCentralPatientTransfer	getEmployer	yes	
 OpenPmsDentalBusiness	yes	list	read	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	232	Employers.GetEmployerNum	1	employer	4	FormInsPlan FormPatientEdit FrmPatientAddAll SheetImportInsurance	listEmployers	yes	
 OpenPmsDentalBusiness	yes	list	read	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	258	Employers.GetByName	1	employer	2	FormInsPlan SheetImportInsurance	listEmployers	yes	
 OpenPmsDentalBusiness	yes	list	read	Patients and family	OpenPmsDentalBusiness/Data Interface/Employers.cs	267	Employers.GetAllByName	1	employer	1	EtransL	listEmployers	yes	
@@ -1996,7 +1966,6 @@ OpenPmsDentalBusiness	yes	joined	read	Images, sheets and forms	OpenPmsDentalBusi
 OpenPmsDentalBusiness	yes	list	part of a save	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/SheetFields.cs	77	SheetFields.GetFieldFromExamSheet	1	sheetfield	29	AutomationL ControlAccount ControlChart ControlTreat	listSheetFields	yes	filter RadioButtonGroup
 OpenPmsDentalBusiness	yes	one row by key	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	18	Sheets.GetOne	1	sheet	6	ControlAccount ControlChart FormPatientForms FormScreenGroupEdit	getSheet	yes	
 OpenPmsDentalBusiness	yes	list	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	37	Sheets.GetSheets	1	sheet	6	ClaimL FormAlerts FormInsPlansMergeWarning FormScreenGroupEdit	listSheets	yes	filter SheetNum
-OpenPmsDentalBusiness	yes	joined	no caller	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	89	Sheets.GetTransferSheets	1	sheet sheetfield	0				no operation
 OpenPmsDentalBusiness	yes	joined	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	144	Sheets.GetReferralSlips	1	sheet sheetfield	1	FrmRefAttachEdit			no operation
 OpenPmsDentalBusiness	yes	joined	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	161	Sheets.GetLabSlip	1	sheet sheetfield	1	FormLabCaseEdit			no operation
 OpenPmsDentalBusiness	yes	joined	read	Images, sheets and forms	OpenPmsDentalBusiness/Data Interface/Sheets.cs	177	Sheets.GetRx	1	sheet sheetfield	1	FormRxEdit			no operation
@@ -2235,11 +2204,7 @@ OpenPmsDentalBusiness	yes	one value	no caller	Security and practice	OpenPmsDenta
 OpenPmsDentalBusiness	yes	cache	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserClinics.cs	14	UserClinics.GetCacheFromDb	1	userclinic	0		listUserClinics	no	
 OpenPmsDentalBusiness	yes	cache	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroupAttaches.cs	20	UserGroupAttaches.GetCacheFromDb	1	usergroupattach	0		listUserGroupAttachs	no	
 OpenPmsDentalBusiness	yes	list	no caller	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroupAttaches.cs	88	UserGroupAttaches.GetGroupAttachesForApi	1	usergroupattach	0		listUserGroupAttachs	no	
-OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroupAttaches.cs	106	UserGroupAttaches.GetForCEMTUsersAndUserGroups	1	usergroupattach userod usergroup	1	CentralSyncHelper			no operation
-OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroupAttaches.cs	121	UserGroupAttaches.GetPracticeUserNumsNoCache	1	usergroupattach userod	1	CentralSyncHelper			no operation
 OpenPmsDentalBusiness	yes	cache	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroups.cs	15	UserGroups.GetCacheFromDb	1	usergroup	0		listUserGroups	yes	
-OpenPmsDentalBusiness	yes	list	no caller	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroups.cs	85	UserGroups.GetListForApi	1	usergroup	0		listUserGroups	yes	
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroups.cs	132	UserGroups.GetCEMTGroupsNoCache	1	usergroup	1	CentralSyncHelper	listUserGroups	yes	
 OpenPmsDentalBusiness	yes	joined	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/UserGroups.cs	165	UserGroups.Delete	1	usergroupattach usergroup grouppermission	2	FormCentralUserGroupEdit FrmUserGroupEdit			no operation
 OpenPmsDentalBusiness	yes	cache	read	Security and practice	OpenPmsDentalBusiness/Data Interface/UserOdPrefs.cs	29	UserOdPrefs.GetCacheFromDb	1	userodpref	0		listUserOdPrefs	yes	
 OpenPmsDentalBusiness	yes	cache	read	Setup lists	OpenPmsDentalBusiness/Data Interface/UserQueries.cs	184	UserQueries.GetCacheFromDb	1	userquery	0		listUserQueries	yes	
@@ -2251,14 +2216,11 @@ OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	68	Userods.GetUserNoCache	1	userod	3	CentralPasswordReset FormCentralManager FormOpenDental	listUserods	yes	filter UserNum
 OpenPmsDentalBusiness	yes	one value	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	77	Userods.GetUserNameNoCache	1	userod	1	FormLogOn	listUserods	yes	filter UserNum
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	87	Userods.GetUserNamesNoCache	1	userod	1	FormLogOn	listUserods	yes	
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	99	Userods.GetUserNamesAllNoCache	1	userod	1	FormCentralLogOn	listUserods	yes	
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	110	Userods.GetUsersByDomainUserNameNoCache	1	userod	2	FormCentralManager FormOpenDental	listUserods	yes	
 OpenPmsDentalBusiness	yes	joined	no caller	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	152	Userods.GetListByJobTeams	1	userod	0				no operation
 OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	167	Userods.HasSecurityAdminUserNoCache	1	userod usergroupattach grouppermission	1	FormOpenDental			no operation
-OpenPmsDentalBusiness	yes	one value	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	185	Userods.HasUsersForCEMTNoCache	1	userod	2	FormLogOn FormSecurity	listUserods	yes	
 OpenPmsDentalBusiness	yes	cache	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	212	Userods.GetCacheFromDb	1	userod	0		listUserods	yes	
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	288	Userods.GetAll	1	userod	3	FormOpenDental FormRpPresentedTreatmentProduction FormRpTreatPlanPresentationStatistics	listUserods	yes	
-OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	338	Userods.GetUsersNoCache	1	userod	1	CentralSyncHelper	listUserods	yes	
 OpenPmsDentalBusiness	yes	list	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	363	Userods.GetUserByNameNoCache	1	userod	10	FormCentralChooseDatabase FormCentralLogOn FormCentralManager FormCentralUserPasswordEdit	listUserods	yes	
 OpenPmsDentalBusiness	yes	one row by key	no caller	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	373	Userods.GetUserByUserNumNoCache	1	userod	0		getUserod	yes	
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	388	Userods.GetUsersByBadgeId	1	userod	4	FormLogOn FormOpenDental FormUserEdit FrmBadgeEdit	listUserods	yes	
@@ -2266,7 +2228,6 @@ OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	582	Userods.GetSecurityAdminsNoCache	1	userod	2	FormCentralLogOn FormLogOn	listUserods	yes	
 OpenPmsDentalBusiness	yes	joined	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	827	Userods.UpdateUserGroupsForDentalSchools	2	userod provider	1	FormDentalSchoolSetup			no operation
 OpenPmsDentalBusiness	yes	one row by key	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	911	Userods.UpdateColumns	1	userod	15	CentralPasswordReset FormCentralChooseDatabase FormCentralLogOn FormCentralManager	getUserod	yes	
-OpenPmsDentalBusiness	yes	joined	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	1029	Userods.GetNamesInNoGroupNoCache	1	userod usergroupattach usergroup	1	CentralSyncHelper			no operation
 OpenPmsDentalBusiness	yes	one value	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	1129	Userods.Validate	2	grouppermission	17	CentralPasswordReset FormCentralChooseDatabase FormCentralLogOn FormCentralManager	listGroupPermissions	yes	
 OpenPmsDentalBusiness	yes	joined	part of a save	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	1181	Userods.IsSomeoneElseSecurityAdmin	1	userod usergroupattach grouppermission	17	CentralPasswordReset FormCentralChooseDatabase FormCentralLogOn FormCentralManager			no operation
 OpenPmsDentalBusiness	yes	list	read	Security and practice	OpenPmsDentalBusiness/Data Interface/Userods.cs	1202	Userods.IsUserNameUnique	1	userod	2	FormProviderSetup FormSecurity	listUserods	yes	filter UserNum

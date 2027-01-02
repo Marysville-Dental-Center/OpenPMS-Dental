@@ -12,10 +12,8 @@ using CodeBase;
 namespace OpenPmsDental{
 	/// <summary></summary>
 	public partial class FormDisplayFieldCategories:FormODBase {
-		private bool _isCemtMode;
-
 		///<summary></summary>
-		public FormDisplayFieldCategories(bool isCemtMode=false)
+		public FormDisplayFieldCategories()
 		{
 			//
 			// Required for Windows Form Designer support
@@ -23,7 +21,6 @@ namespace OpenPmsDental{
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
-			_isCemtMode=isCemtMode;
 		}
 
 		private void FormDisplayFields_Load(object sender,EventArgs e) {
@@ -34,8 +31,7 @@ namespace OpenPmsDental{
 				if(listDisplayFieldCategories[i]==DisplayFieldCategory.None) {//skip None because user not allowed to select that
 					continue;
 				}
-				bool isDisplayCemtOnly=EnumTools.GetAttributeOrDefault<PermissionAttribute>(listDisplayFieldCategories[i]).IsCEMT;
-				if(_isCemtMode!=isDisplayCemtOnly) {
+				if(listDisplayFieldCategories[i]==DisplayFieldCategory.CEMTSearchPatients) {//of a window that is gone (docs/specs/central-manager-removal.md)
 					continue;
 				}
 				if(!DisplayFields.HasAvailableFields(listDisplayFieldCategories[i])) {//B-ERA: placeholders for later versions have no fields yet.

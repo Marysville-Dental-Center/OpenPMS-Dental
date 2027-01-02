@@ -24,6 +24,7 @@ namespace OpenPmsDental{
 		/// </summary>
 		private void InitializeComponent() {
 			this.butPerio = new OpenPmsDental.UI.Button();
+			this.labelSeveral = new System.Windows.Forms.Label();
 			this.butAdd = new OpenPmsDental.UI.Button();
 			this.gridMain = new OpenPmsDental.UI.GridOD();
 			this.SuspendLayout();
@@ -65,9 +66,22 @@ namespace OpenPmsDental{
 			this.gridMain.TranslationName = "TableRecallsPat";
 			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);
 			// 
+			// labelSeveral
+			// 
+			this.labelSeveral.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+			this.labelSeveral.Location = new System.Drawing.Point(180, 399);
+			this.labelSeveral.Name = "labelSeveral";
+			this.labelSeveral.Size = new System.Drawing.Size(660, 36);
+			this.labelSeveral.TabIndex = 34;
+			this.labelSeveral.Text = "This patient has more than one prophy or perio recall. There should be only one of them: otherwise the dates are not calculated correctly.";
+			this.labelSeveral.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+			this.labelSeveral.Visible = false;
+			// 
 			// FormRecallsPat
 			// 
 			this.ClientSize = new System.Drawing.Size(848, 439);
+			this.Controls.Add(this.labelSeveral);
 			this.Controls.Add(this.butPerio);
 			this.Controls.Add(this.butAdd);
 			this.Controls.Add(this.gridMain);
@@ -83,5 +97,6 @@ namespace OpenPmsDental{
 		private OpenPmsDental.UI.GridOD gridMain;
 		private OpenPmsDental.UI.Button butAdd;
 		private OpenPmsDental.UI.Button butPerio;
+		private System.Windows.Forms.Label labelSeveral;
 	}
 }

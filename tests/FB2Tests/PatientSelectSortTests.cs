@@ -81,7 +81,7 @@ namespace FB2Tests {
 			int pageNum=1,string phone="")
 		{
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit,lName,"",phone,"",false,"","","","","",0,false,true,DateTime.MinValue,0,
-				"","","","","","","",showMerged:true,pageNum:pageNum);
+				"","","","","","",showMerged:true,pageNum:pageNum);
 			ptTableSearchParams.SortColumn=column;
 			ptTableSearchParams.SortDescending=isDescending;
 			return ptTableSearchParams;

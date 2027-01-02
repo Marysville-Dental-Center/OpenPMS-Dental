@@ -5,9 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
+using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 
 namespace OpenPmsDental {
@@ -16,6 +19,8 @@ namespace OpenPmsDental {
 		private ApiListWindow<ScheduleCalendar>? _apiList;
 		///<summary>That of the calendar that is drawn; null while there is none.</summary>
 		private ScheduleCalendarQuestion? _scheduleCalendarQuestionDrawn;
+		///<summary>What is drawn, for counting.</summary>
+		private IReadOnlyList<SchedulePeriodRow>? _listSchedulePeriodRows;
 
 		///<summary>The dates of the text boxes and what is chosen in the lists; the answer is drawn when it is there.</summary>
 		private void Reads_Ask(List<long> listProvNums,List<long> listEmployeeNums) {
@@ -38,6 +43,7 @@ namespace OpenPmsDental {
 
 		private void Reads_Draw(ScheduleCalendar scheduleCalendar) {
 			_scheduleCalendarQuestionDrawn=scheduleCalendar.Question;
+			_listSchedulePeriodRows=scheduleCalendar.ListRows;
 			_dateFromDate=scheduleCalendar.Question.DateFrom;
 			_dateToDate=scheduleCalendar.Question.DateTo;
 			_tableScheds=scheduleCalendar.Table;
@@ -46,10 +52,44 @@ namespace OpenPmsDental {
 
 		private void Reads_Clear() {
 			_scheduleCalendarQuestionDrawn=null;
+			_listSchedulePeriodRows=null;
 			_tableScheds=null;
 			gridMain.BeginUpdate();
 			gridMain.ListGridRows.Clear();
 			gridMain.EndUpdate();
 		}
+
+		#region PARITY-WEB (docs/specs/parity-web.md, section 2): how many entries come and go
+		///<summary>Whether the numbers can be told: the server reads and saves the schedules, and the calendar is there.</summary>
+		private bool Reads_HasRows() {
+			return AppointmentCalls.IsOn() && _listSchedulePeriodRows!=null;
+		}
+
+		///<summary>Reads the days copied from and to, and counts. Null when they can't be read, which is said: then nothing is copied either.</summary>
+		private ScheduleCounts? Counts_ReadCopy(DateTime dateTo,int? repeat,ScheduleScope scheduleScope) {
+			List<(DateTime dateFrom,DateTime dateTo)> listDays=ScheduleCounts.GetDays(_dateCopyStart,_dateCopyEnd,dateTo,repeat,Routed_GetView());
+			Cursor=Cursors.WaitCursor;
+			try {
+				return ScheduleCounts.OfCopy(ScheduleReads.ReadRows(listDays.SelectMany(x => new[] { x.dateFrom,x.dateTo }),scheduleScope),listDays,scheduleScope,checkReplace.Checked);
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+		}
+
+		///<summary>Whether it is done. With nothing to do it says so, and it isn't.</summary>
+		private bool Counts_Ask(ScheduleCounts scheduleCounts,string text) {
+			if(scheduleCounts.IsNothing) {
+				MessageBox.Show(this,text);
+				return false;
+			}
+			return MessageBox.Show(this,text,"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+		}
+		#endregion
 	}
 }

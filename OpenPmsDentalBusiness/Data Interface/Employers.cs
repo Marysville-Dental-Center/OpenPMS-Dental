@@ -226,16 +226,6 @@ namespace OpenPmsDentalBusiness{
 			return employer;
 		}
 
-		public static Employer GetEmployerNoCache(long employerNum) {
-			if(employerNum==0) {
-				return null;
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Employer>(MethodBase.GetCurrentMethod(),employerNum);
-			}
-			return Crud.EmployerCrud.SelectOne(employerNum);
-		}
-
 		///<summary>Gets an employerNum from the database based on the supplied name.  If that empName does not exist, then a new employer is created, and the employerNum for the new employer is returned.</summary>
 		public static long GetEmployerNum(string empName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

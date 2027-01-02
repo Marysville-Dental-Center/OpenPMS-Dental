@@ -97,6 +97,7 @@ namespace OpenPmsDental {
 			}
 			bool isNoteKept=!string.IsNullOrWhiteSpace(textSubNote.Text) && MsgBox.Show(MsgBoxButtons.YesNo,Lan.g("Commlogs","Save Subscriber Note to Commlog?"));
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<DiscountPlanSub>(_discountPlanSubRead).Begin();
 				if(!InsuranceL.TrySave(() => DiscountPlanCalls.DropSub(DiscountPlanSubCur.DiscountSubNum,isNoteKept,textSubNote.Text))) {
 					return;
 				}

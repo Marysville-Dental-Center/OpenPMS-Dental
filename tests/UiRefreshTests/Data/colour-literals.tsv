@@ -82,11 +82,6 @@ WpfControlsOD/UI/Controls/UserControls/CtrlEFormFill.xaml.cs	Color.FromRgb(255,2
 # a row the source no longer has as often. python tools/UiFit/colour_literals.py writes it (--check compares), with the reasons of its rules.
 # file: relative, forward slashes. control: the designer's field ("." the window), or the code's expression. count: how often.
 file	control	property	value	count	why
-CentralManager/FormCentralManager.Designer.cs	labelFetch	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
-CentralManager/FormCentralManager.Designer.cs	labelFetch	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
-CentralManager/FormCentralPatientSearch.Designer.cs	labelFetch	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
-CentralManager/FormCentralPatientSearch.Designer.cs	labelFetch	ForeColor	Color.Red	1	a deliberate status colour: a warning, an error or a note in colour
-CentralManager/FormCentralUserEdit.Designer.cs	securityTreeUser	BackColor	Color.Transparent	1	transparent: shows the colour behind it (its parent's token)
 CodeBase/Controls/PrintPanel.Designer.cs	.	BackColor	Color.White	1	a print page: content (printouts keep their look, UQ-5)
 CodeBase/Progress/FormProgressStatus.cs	labelMinimize	BackColor	SystemColors.ControlDark	1	the minimize label's hover state
 CodeBase/Utilities/MsgBoxCopyPaste.cs	textMain	BackColor	SystemColors.Window	1	an input's box: SurfaceRaised's value (SystemColors.Window is also its high-contrast partner); the input frame draws the box in it
@@ -804,8 +799,9 @@ OpenPmsDental/User Controls/ControlCameraSession.cs	(initializer)	BackColor	Colo
 OpenPmsDental/User Controls/ControlCameraSession.cs	(initializer)	ForeColor	Color.FromArgb(232,236,241)	1	the camera view's dark surface and its captions over the live picture: content (the imaging design)
 OpenPmsDental/User Controls/ControlCameraSession.cs	(initializer)	ForeColor	Color.FromArgb(255,107,107)	1	the camera view's dark surface and its captions over the live picture: content (the imaging design)
 OpenPmsDental/User Controls/ControlCameraSession.cs	(initializer)	ForeColor	Color.White	1	the camera view's dark surface and its captions over the live picture: content (the imaging design)
-OpenPmsDental/User Controls/ControlCameraSession.cs	panelLive	BackColor	Color.FromArgb(14,16,18)	1	the camera view's dark surface, yellow while the picture is frozen: content (the imaging design)
+OpenPmsDental/User Controls/ControlCameraSession.cs	panelLive	BackColor	Color.FromArgb(14,16,18))	1	the camera view's dark surface, yellow while the picture is frozen: content (the imaging design)
 OpenPmsDental/User Controls/ControlCameraSession.cs	panelLive	BackColor	Color.FromArgb(255,210,74)	1	the camera view's dark surface, yellow while the picture is frozen: content (the imaging design)
+OpenPmsDental/User Controls/ControlCameraSession.cs	panelLive	BackColor	Color.FromArgb(64,196,99)	1	the camera view's dark surface, yellow while the picture is frozen: content (the imaging design)
 OpenPmsDental/User Controls/ControlImageDisplay.cs	labelHover	ForeColor	Color.Black	1	the caption over a picture: content
 OpenPmsDental/User Controls/ControlImageDisplay.cs	labelHover	ForeColor	Color.White	1	the caption over a picture: content
 OpenPmsDental/User Controls/ControlVideoPlayer.cs	(initializer)	BackColor	Color.Black	1	the video's black: content

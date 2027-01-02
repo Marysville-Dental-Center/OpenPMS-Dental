@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using ImagingDeviceManager.Capture;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -83,7 +85,18 @@ namespace ImagingCapture.Settings {
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText,imagingDeviceNum,DateTime.MinValue);
 				return;
 			}
-			SetupListCalls.Send<CaptureChecksSaved>(new ApiCall(ApiOperations.SaveCaptureChecks) { Body=new SaveCaptureChecksRequest { Items=new List<SaveCaptureChecksRequestItemsItem> { item } } });
+			SetupListCalls.Send<CaptureChecksSaved>(new ApiCall(ApiOperations.SaveCaptureChecks) { Body=ToBody(item) });
+		}
+
+		///<summary>What a test capture doesn't know (a device without shared settings, a depth or a highest value that the driver doesn't tell) is said as null: the API refuses a test that leaves it out.</summary>
+		internal static JsonObject ToBody(SaveCaptureChecksRequestItemsItem item) {
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(new SaveCaptureChecksRequest { Items=new List<SaveCaptureChecksRequestItemsItem> { item } },ApiJson.Options)!.AsObject();
+			if(jsonObject[nameof(SaveCaptureChecksRequest.Items)]![0]![nameof(SaveCaptureChecksRequestItemsItem.Test)] is JsonObject jsonObjectTest) {
+				foreach(string name in new[] { nameof(CaptureTest.DeviceSettingsHash),nameof(CaptureTest.BitDepthInEffect),nameof(CaptureTest.MaxValue) }.Where(x => !jsonObjectTest.ContainsKey(x))) {
+					jsonObjectTest[name]=null;
+				}
+			}
+			return jsonObject;
 		}
 
 		///<summary>Null for a line that says nothing a capture is compared with.</summary>

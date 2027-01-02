@@ -316,9 +316,6 @@ namespace OpenPmsDental {
 			if(itemValue.Contains("R")) {
 				listDescriptions.Add(Lan.g(_lanThis,"TreatPlans"));
 			}
-			if(itemValue.Contains("L")) {
-				listDescriptions.Add(Lan.g(_lanThis,"PatientPortal"));
-			}
 			if(itemValue.Contains("A")) {
 				listDescriptions.Add(Lan.g(_lanThis,"PayPlans"));
 			}

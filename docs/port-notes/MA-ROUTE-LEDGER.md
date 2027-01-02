@@ -19,6 +19,11 @@ Routed, a save makes no direct write of these tables, signals nothing, works out
   amount alone. A card that was to be saved can't be kept: staff are told once, with the patient's name, to add it again.
   A result goes only to the database it was made with. One that the API refuses for good (400, 404, 422) is not sent by itself any more, and staff are told at once, with the patient, the amount, the company's number and the
   time, to enter it by hand. Nothing is written beside the API.
+- **How many answers a computer keeps** goes to the API with its heartbeat (`KeptOnComputerCounter`: `CardAnswersKept`, with the time of the oldest; the refused ones too), where `/computers` lists `KeptOnComputer`. The API tells staff when
+  the number doesn't fall. 0 is said once. An earlier server would refuse the whole heartbeat, so nothing is said to it. The answers are in the profile of the Windows account, which no other can read; so the heartbeat names the
+  account (`KeptBy`), the API counts by computer and account, and the alert says under which one somebody has to sign in to Windows. A kept file that Windows can't unprotect any more counts too; no window shows it, so staff look the payment up at the card company and
+  resolve the alert ([how-to](../how-to/settle-a-card-transaction.md#an-alert-says-that-a-computer-keeps-a-card-companys-answer)). An answer that the API refused
+  counts until somebody takes it off in Card Transactions, under the same Windows account.
 - **A save sent again is the same save.** Each keeps its Idempotency-Key until its answer came; an insert changed since is refused rather than made twice. A card's result is known by the transaction's reference.
 - **Nobody knows** (no answer, or a window closed on a payment form) is recorded as that, with the API's alert; it is never a decline.
 - Permissions, dates, locks, Transworld and the amounts are asked by the windows as before, before anything is sent, and the answers go with the save. The one question that moved is the same amount twice in a day: the API

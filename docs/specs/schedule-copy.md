@@ -14,7 +14,7 @@ Two days: today, and the next day on which the practice is open. That is the fir
 | time and length, operatory, provider and hygienist, status and confirmation | Social Security number, address, e-mail |
 | patient: name, number, phone numbers; the birth date only when a view of the practice's schedule shows it, and for a user who may see birth dates | insurance, amounts, balances |
 | procedures, the appointment's note | the chart, X-rays, forms |
-| medical: active allergies with their reactions, active problems, the urgent medical note, premedication | patient notes beyond that |
+| medical: active allergies with their reactions, active problems, of a problem under "Other" the note that says which, the urgent medical note, premedication | patient notes beyond that |
 
 - **As the user may see it.** The copy is the API's answer for the user who is signed in. For a user from whom birth dates are masked (`PatientDOBView`, or the practice's setting "Mask patient date of birth") it has none: not in the window, not in the file, not on paper. When that changes while they are signed in, the copy is made new at once.
 - **Every operatory that they may see,** whatever view and clinic is on the screen. The question says so with the view "none" (`ApptViewNum` 0: every operatory that is not hidden); without a view or operatories the API would answer with no appointments. For a user who is limited to clinics it names the operatories of
@@ -26,7 +26,7 @@ Two days: today, and the next day on which the practice is open. That is the fir
 
 | The API says | The copy says |
 |---|---|
-| Listed | the entries, an allergy with its reaction; an entry whose definition is gone: "unknown entry, see the chart" |
+| Listed | the entries, an allergy with its reaction, a problem under "Other" with its note: on the screen always, on paper only when it is exactly what the patient wrote (`IsPatientsWords`); an entry whose definition is gone: "unknown entry, see the chart" |
 | None | "None": the chart says so. An active entry beside it is listed instead |
 | NoneActive | "None active": there were some, all resolved or inactive |
 | NotEntered | "Not entered": nobody ever entered anything |

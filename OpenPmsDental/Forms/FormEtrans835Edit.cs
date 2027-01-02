@@ -7,6 +7,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Eclaims;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans835Edit:FormODBase {
@@ -25,6 +26,9 @@ namespace OpenPmsDental {
 		///Also contains SplitClaim attaches so that we can query for the associated claimProcs via the attach.ClaimNum.
 		///Used to identify processed ERAs.</summary>
 		private List<Etrans835Attach> _listEtrans835Attaches; 
+		///<summary>What is said of the claims, and whether there is something to finalize, by the rows that are on them now (EraTypedBefore).</summary>
+		private EraClaimsNow _eraClaimsNow=new EraClaimsNow();
+		private System.Windows.Forms.Label _labelNothingToFinalize;
 		private long _preLoadedPrintPreviewClaimNum;
 		private bool _hasPrintPreviewOnLoad=false;
 		///<summary>The ERA was deleted here: closing writes nothing more about it.</summary>
@@ -92,6 +96,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			_x835.RefreshAttachesAndClaimProcsFromDb(out _listEtrans835Attaches,out _listHx835_ShortClaimProcs);
+			_eraClaimsNow=EraTypedBefore.Read(_x835,x => x.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches),_listEtrans835Attaches);
+			ShowNothingToFinalize();
 		}
 
 		private void FormEtrans835Edit_Resize(object sender,EventArgs e) {
@@ -179,6 +185,7 @@ namespace OpenPmsDental {
 				gridClaimDetails.Columns.Add(col);
 				widthSum+=col.ColWidth;
 			}
+			gridClaimDetails.NoteSpanStop=gridClaimDetails.Columns.Count-1;//EraClaimsNow.DictionaryNotes
 			//When the office's columns are wider than the grid, scroll sideways instead of squeezing the free-width columns.
 			gridClaimDetails.HScrollVisible=LayoutManager.Scale(widthSum)>gridClaimDetails.Width;
 			gridClaimDetails.ListGridRows.Clear();
@@ -227,7 +234,24 @@ namespace OpenPmsDental {
 				for(int j=0;j<_listDisplayFieldsClaimPaid.Count;j++) {
 					row.Cells.Add(new UI.GridCell(DisplayFields.EraClaimPaid.GetCellText(_listDisplayFieldsClaimPaid[j].InternalName,hx835_Claim,claimStatus)));
 				}
+				row.Note=_eraClaimsNow.DictionaryNotes.TryGetValue(hx835_Claim.ClpSegmentIndex,out string note) ? note : X835.GetTextNotMatched(hx835_Claim);
 			}
+		}
+
+		///<summary>Finalize Payment is closed while it would make an empty payment, with the reason above it.</summary>
+		private void ShowNothingToFinalize() {
+			butBatch.Enabled=!_eraClaimsNow.IsNothingToFinalize;
+			if(_labelNothingToFinalize==null) {
+				if(butBatch.Enabled) {
+					return;
+				}
+				int top=butDetachClaim.Top-LayoutManager.Scale(3);
+				int left=buttonFindClaimMatch.Right+LayoutManager.Scale(8);
+				_labelNothingToFinalize=new System.Windows.Forms.Label { Name="labelNothingToFinalize",Font=butBatch.Font,Text=Lan.g("X835",Etranss.TextFinalizedAlready),TextAlign=System.Drawing.ContentAlignment.BottomLeft,UseMnemonic=false,Anchor=AnchorStyles.Bottom | AnchorStyles.Left,
+					Bounds=new System.Drawing.Rectangle(left,top,labelPaymentAmount.Left-LayoutManager.Scale(4)-left,butBatch.Top-LayoutManager.Scale(2)-top) };
+				LayoutManager.Add(_labelNothingToFinalize,butBatch.Parent);
+			}
+			_labelNothingToFinalize.Visible=!butBatch.Enabled;
 		}
 
 		///<summary>B-ERA: the index of the Recd column in gridClaimDetails. Recd is always in the grid, but the office can move it.</summary>
@@ -383,9 +407,17 @@ namespace OpenPmsDental {
 			}
 			bool isProcessed=hx835_Claim.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches);
 			//The rest belongs on another claim: the payment window would enter the same lines on this one again.
-			bool isPartEntered=!isProcessed && EraClaimProcLinks.IsEnteredFromEraClaim(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
+			bool isPartEntered=!isProcessed && hx835_Claim.StateOfApi?.EnterRestIn!=OpenPmsDentalBusiness.Api.ClaimsArea.TypedPayments.InPaymentWindow
+				&& EraClaimProcLinks.IsEnteredFromEraClaim(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
 			if(isPartEntered) {
-				MessageBox.Show(this,EraAmountMissing.GetText(EraAmountMissing.Get(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches)));
+				MessageBox.Show(this,EraAmountMissing.GetText(EraAmountMissing.Get(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches),
+					isPaidBeforeKnown:hx835_Claim.StateOfApi?.IsPaidBeforeKnown==true));
+			}
+			if(isProcessed) {
+				decimal amountOnNoClaim=GetOnNoClaim(hx835_Claim);
+				if(amountOnNoClaim>0) {
+					MessageBox.Show(this,EraTypedBefore.GetTextEnterRest(hx835_Claim,amountOnNoClaim));
+				}
 			}
 			if(isProcessed || isPartEntered) {
 				//If the claim is already received, then we do not allow the user to enter payments.
@@ -425,6 +457,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Of one claim, as it is now: it may have been matched a moment ago. 0 as well when it can't be read.</summary>
+		private decimal GetOnNoClaim(Hx835_Claim hx835_Claim) {
+			Dictionary<int,decimal> dictionaryOnNoClaim=new Dictionary<int,decimal>();
+			try {
+				ClaimL.RunWaiting(Lan.g(this,"Reading the claim..."),true,null,() => dictionaryOnNoClaim=EraTypedBefore.ReadOnNoClaim(_x835,new List<Hx835_Claim> { hx835_Claim },_listEtrans835Attaches));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("ERA: it is not known whether money of it is on no claim: "+ex.ToLogLine());
+			}
+			return dictionaryOnNoClaim.TryGetValue(hx835_Claim.ClpSegmentIndex,out decimal amount) ? amount : 0;
+		}
+
 		///<summary>If given claim!=null, attempts to open the patient select and claim select windows.
 		///Sets isAttachNeeded to true if user went through full patient and claim selection logic, claim was not null when provided.
 		///Returns false if user does not select a claim.</summary>
@@ -432,7 +476,7 @@ namespace OpenPmsDental {
 			long selectedPatNum=0;
 			if(!IsReadThroughApi) {//else the OpenPMS API looks for the patient, with the claims
 				PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",hideInactive:false,
-					"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","","");
+					"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","");
 				ptTableSearchParams.RowsMax=2;//only whether it is one patient
 				DataTable tablePts=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
 				if(tablePts.Rows.Count==1) {
@@ -705,7 +749,7 @@ namespace OpenPmsDental {
 
 		private void butDelete_Click(object sender,EventArgs e) {
 			if(IsReadThroughApi) {
-				if(!Reads_WaitForNow() || !EtransL.TryDeleteEra(_x835,_eraRead.DeleteRefusal==null)) {
+				if(!Reads_WaitForNow() || !EtransL.TryDeleteEra(_x835,_eraRead.DeleteRefusal==null,DeletedEras.GetOpenClaims(_x835))) {
 					return;
 				}
 			}

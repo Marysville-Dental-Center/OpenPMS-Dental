@@ -2036,15 +2036,6 @@ Exclusions are defined using an Other Benefits Exclusions type, or by setting an
     <HeightWindow>0</HeightWindow>
   </PrefInf>
   <PrefInf>
-    <PrefName>CentralManagerSyncCode</PrefName>
-    <Category>MainWindowMisc</Category>
-    <ControlName>label8</ControlName>
-    <ControlText>Sync code for CEMT</ControlText>
-    <Details>Indicates the Sync Code of the Central Enterprise Management Tool (CEMT) database this database is associated with. All database connections which are affected by a CEMT sync have a code listed here. If the code is cleared, CEMT users can sync from any database, but this is not recommended.</Details>
-    <WidthWindow>0</WidthWindow>
-    <HeightWindow>0</HeightWindow>
-  </PrefInf>
-  <PrefInf>
     <PrefName>ImeCompositionCompatibility</PrefName>
     <Category>MainWindowMisc</Category>
     <ControlName>checkImeCompositionCompatibility</ControlName>

@@ -15,7 +15,7 @@ using OpenPmsDentalStorage.Core;
 using System.Windows.Media.Imaging;
 
 namespace OpenPmsDentalBusiness.Eclaims {
-	public class CanadianOutput {
+	public partial class CanadianOutput {
 
 #if DEBUG
 		public static int testNumber=-1;
@@ -24,10 +24,66 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public delegate void PrintCdaClaimForm(Claim claim);
 		public delegate void PrintCCD(Etrans pEtrans,string messageText,bool pAutoPrint);
 
-		public static List<long> SendAttachments(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,InsSub insSub,Claim claim) {
-			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
+		public static List<long> SendAttachments(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,InsSub insSub,Claim claim,HashSet<string> hashSetSent=null,ClaimRunWaiting funcRunWaiting=null) {
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				return SendAttachmentsRouted(clearinghouseClin,() => LoadAttachments(clearinghouseClin,patNum,plan,insSub,claim),hashSetSent??new HashSet<string>(),funcRunWaiting);
+			}
+			CanadianRequestData canadianRequestData=LoadAttachments(clearinghouseClin,patNum,plan,insSub,claim);
+			Carrier carrier=canadianRequestData.Carrier_;
+			Etrans etrans=Etranss.CreateCanadianOutput(patNum,carrier.CarrierNum,0,
+				clearinghouseClin.HqClearinghouseNum,EtransType.Attachment_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
+			int index=0;
+			List<long> listEtransNums=new List<long>();
+			foreach(List<FileInfo> listFileInfos in SplitAttachments(canadianRequestData.ListFiles)) {
+				string messageText=MakeAttachmentMessage(canadianRequestData,listFileInfos,index+1,etrans.OfficeSequenceNumber,etrans.CarrierTransCounter);
+				index+=listFileInfos.Count;
+				string errorMsg;
+				string result=PassToIca(messageText,clearinghouseClin,canadianRequestData.Network,isAutomatic:false,out errorMsg);
+				//Attach an ack to the etrans
+				Etrans etransAck=new Etrans();
+				etransAck.PatNum=etrans.PatNum;
+				etransAck.PlanNum=etrans.PlanNum;
+				etransAck.InsSubNum=etrans.InsSubNum;
+				etransAck.CarrierNum=etrans.CarrierNum;
+				etransAck.ClaimNum=etrans.ClaimNum;
+				etransAck.DateTimeTrans=DateTime.Now;
+				etransAck.UserNum=Security.CurUser.UserNum;
+				if(errorMsg!=""){
+					etransAck.Etype=EtransType.AckError;
+					etransAck.Note=errorMsg;
+					etrans.Note="failed";
+				}
+				else{
+					CCDFieldInputter fieldInputter=new CCDFieldInputter(result);
+					CCDField fieldG05=fieldInputter.GetFieldById("G05");
+					if(fieldG05!=null) {
+						etransAck.AckCode=fieldG05.valuestr;
+					}
+					CCDField fieldG06=fieldInputter.GetFieldById("G06");
+					if(fieldG06?.valuestr!="00") {
+						errorMsg=string.Join("\r\n",fieldInputter.GetFieldsById("G08")
+							.Select(x => CCDerror.message(PIn.Int(x.valuestr),IsDentalOfficeFrench())));
+					}
+					etransAck.Etype=fieldInputter.GetEtransType();
+				}
+				Etranss.Insert(etransAck);
+				Etranss.SetMessage(etransAck.EtransNum,result);//Save incomming history.
+				etrans.AckEtransNum=etransAck.EtransNum;
+				Etranss.Update(etrans);
+				Etranss.SetMessage(etrans.EtransNum,messageText);//Save outgoing history.
+				listEtransNums.Add(etransAck.EtransNum);
+				if(errorMsg!="") {
+					throw new ApplicationException(errorMsg);
+				}
+			}
+			return listEtransNums;
+		}
+
+		///<summary>LEGACY-SEND (docs/specs/canada-claims-program.md): what the messages with a claim's attachments are made of, checked. Throws exceptions. Saves nothing.</summary>
+		public static CanadianRequestData LoadAttachments(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,InsSub insSub,Claim claim) {
 			Canadian.ValidateExportPath(clearinghouseClin);
-			List<FileInfo> listFileInfoAttachments=GetInfoForAttachments(claim.Attachments);//Loaded here as part of validation.  Throws exceptions.
+			Dictionary<string,ClaimAttach> dictAttachments=new Dictionary<string,ClaimAttach>(StringComparer.OrdinalIgnoreCase);
+			List<FileInfo> listFileInfos=GetInfoForAttachments(claim.Attachments,dictAttachments);//Loaded here as part of validation.  Throws exceptions.
 			Carrier carrier=Carriers.GetCarrier(plan.CarrierNum);
 			if(carrier==null) {
 				throw new ODException("Invalid carrier.");
@@ -78,141 +134,198 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(error!="") {
 				throw new ODException(error);
 			}
-			Etrans etrans=Etranss.CreateCanadianOutput(patNum,carrier.CarrierNum,0,
-				clearinghouseClin.HqClearinghouseNum,EtransType.Attachment_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
-			int index=0;
-			List<long> listEtransNums=new List<long>();
-			while(listFileInfoAttachments.Count!=0) {
-				#region Construct outoing message
-				StringBuilder strb=new StringBuilder();
-				//A01 transaction prefix 12 AN
-				strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
-				//A02 office sequence number 6 N
-				strb.Append(Canadian.TidyN(etrans.OfficeSequenceNumber,6));
-				//A03 format version number 2 N. Must be the value of A04
-				strb.Append(carrier.CDAnetVersion);
-				//A04 transaction code 2 N. Must be the value of A09
-				strb.Append("09");
-				//A05 carrier id number 6 N
-				strb.Append(carrier.ElectID);//already validated as 6 digit number.  Must always be the primary carrier, even for secondary (COB) eclaims.
-				//A06 software system id 3 AN
-				strb.Append(Canadian.SoftwareSystemId());
-				//A10 encryption method 1 N
-				strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
-				//A07 message length. 7 N. Max Message Length 9999999
-				strb.Append("0000000");
-				//A09 carrier transaction counter 5 N, only version 04
-				strb.Append(Canadian.TidyN(etrans.CarrierTransCounter,5));
-				//B01 CDA provider number 9 AN
-				strb.Append(Canadian.TidyAN(provider.NationalProvID,9));//already validated
-				//B02 (treating) provider office number 4 AN
-				strb.Append(Canadian.TidyAN(provider.CanadianOfficeNum,4));//already validated
-				//Note: The preamble to the Attachment transaction indicates it can be used to send attachments to other providers as well as claims processors. To date the ability
-				//to send to other providers has not been implemented, and there are no known plans to introduce this functionality—fields B07 and B08 will always be empty.
-				//B07 Receiving Provider Number 9 AN
-				strb.Append(Canadian.TidyAN("         ",9));
-				//B08 Receiving Office Number 4 AN
-				strb.Append(Canadian.TidyAN("    ",4));
-				//"For Future Use" 1 A
-				strb.Append(Canadian.TidyA(" ",1));
-				//C05 patient birthday 8 N
-				strb.Append(patient.Birthdate.ToString("yyyyMMdd"));//validated
-				//C06 patient last name 25 AE
-				strb.Append(Canadian.TidyAE(patient.LName,25,true));//validated
-				//C07 patient first name 15 AE
-				strb.Append(Canadian.TidyAE(patient.FName,15,true));//validated
-				//C08 patient middle initial 1 AE
-				strb.Append(Canadian.TidyAE(patient.MiddleI,1));
-				//This value will be taken from etrans.OfficeSequenceNumber of the latest etrans record for a sent claim where etrans.ClaimNum matches the claim.
-				//F41 Original Office Seq. Number 6 N
-				strb.Append(Canadian.TidyN(claimOfficeSequenceNumber,6));
-				//F42 Original Transaction Reference Number 14 AN
-				strb.Append(Canadian.TidyAN(claim.CanadaTransRefNum,14));
-				//F43 Attachment Source 1 A
-				strb.Append(Canadian.TidyA("I",1));
-				//F44 Attachment Count 2 N. Max is 30 attachments under 9999999 bytes
-				strb.Append(Canadian.TidyN(claim.Attachments.Count,2));
-				//Need to loop through these codes for the number of times equal to F44
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.Attachment_CA,Carrier_=carrier,Network=network,Patient_=patient,ProviderTreat=provider,Plan=plan,Sub=insSub,Claim_=claim,
+				SequenceNumberOriginal=claimOfficeSequenceNumber,ListFiles=listFileInfos,DictAttachments=dictAttachments };
+		}
+
+		///<summary>LEGACY-SEND: the files of each message, which has room for 9,999,999 characters: as many as fit, the largest first, and the rest with the next one.</summary>
+		public static List<List<FileInfo>> SplitAttachments(List<FileInfo> listFileInfosAll) {
+			List<FileInfo> listFileInfosLeft=listFileInfosAll.ToList();
+			List<List<FileInfo>> listMessages=new List<List<FileInfo>>();
+			while(listFileInfosLeft.Count!=0) {
+				List<FileInfo> listFileInfos=new List<FileInfo>();
 				long totalBytes=0;
-				for(int i=0;i<listFileInfoAttachments.Count;i++) {
-					long lengthBase64=((listFileInfoAttachments[i].Length*4)/3)+1;//Calculate total size when raw bytes are converted to base64 for outgoing format.
+				for(int i=0;i<listFileInfosLeft.Count;i++) {
+					long lengthBase64=((listFileInfosLeft[i].Length*4)/3)+1;//Calculate total size when raw bytes are converted to base64 for outgoing format.
 					if(totalBytes+lengthBase64>9999999) {
-						continue; //Go to next attachmentBase64 to see if it will fit
+						continue; //Go to next attachment to see if it will fit
 					}
-					index++;
-					//F49 Attachment Number 2 N
-					strb.Append(Canadian.TidyN(index,2));
-					//F45 Attachment Type 3 AN. We can infer this from file extension instead of creating a UI
-					string attachmentType=listFileInfoAttachments[i].Extension.ToUpper().TrimStart('.');
-					//From the 'CDAnet Note 2020-002 Attachment.pdf':
-					//"Note to software vendors: MS Word files now have the 4-character extension .docx. When including these files in the attachmentBase64 transaction,
-					//use the file type “DOC”."
-					if(attachmentType=="DOCX") {
-						attachmentType="DOC";
-					}
-					strb.Append(Canadian.TidyAN(attachmentType,3));
-					//F46 Attachment Length 7 N
-					byte[] attachmentBytes=FileAtoZ.ReadAllBytes(listFileInfoAttachments[i].FullName);
-					string attachmentBase64=Convert.ToBase64String(attachmentBytes);
-					totalBytes+=attachmentBase64.Length;
-					strb.Append(Canadian.TidyN(attachmentBase64.Length,7));
-					//F48 Attachment File Date 8 N
-					strb.Append(Canadian.TidyN(listFileInfoAttachments[i].CreationTime.ToString("yyyyMMdd"),8));
-					//F47 Attachment X AN. X will be the number of bytes.
-					strb.Append(attachmentBase64);
-					listFileInfoAttachments.RemoveAt(i);
-					i--;
+					totalBytes+=(listFileInfosLeft[i].Length+2)/3*4;//what it is as base64
+					listFileInfos.Add(listFileInfosLeft[i]);
 				}
-				//Now we go back and fill in the actual message length now that we know the number for sure.
-				strb.Replace("0000000",Canadian.TidyN(strb.Length,7),32,7);
-				#endregion Construct Outgoing Message
-				string errorMsg;
-				string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic:false,out errorMsg);
-				//Attach an ack to the etrans
-				Etrans etransAck=new Etrans();
-				etransAck.PatNum=etrans.PatNum;
-				etransAck.PlanNum=etrans.PlanNum;
-				etransAck.InsSubNum=etrans.InsSubNum;
-				etransAck.CarrierNum=etrans.CarrierNum;
-				etransAck.ClaimNum=etrans.ClaimNum;
-				etransAck.DateTimeTrans=DateTime.Now;
-				etransAck.UserNum=Security.CurUser.UserNum;
-				if(errorMsg!=""){
-					etransAck.Etype=EtransType.AckError;
-					etransAck.Note=errorMsg;
-					etrans.Note="failed";
+				if(listFileInfos.Count==0) {//each was checked alone (GetInfoForAttachments)
+					throw new ODException("An attachment exceeds the size limit of 10MB.");
 				}
-				else{
-					CCDFieldInputter fieldInputter=new CCDFieldInputter(result);
-					CCDField fieldG05=fieldInputter.GetFieldById("G05");
-					if(fieldG05!=null) {
-						etransAck.AckCode=fieldG05.valuestr;
-					}
-					CCDField fieldG06=fieldInputter.GetFieldById("G06");
-					if(fieldG06?.valuestr!="00") {
-						errorMsg=string.Join("\r\n",fieldInputter.GetFieldsById("G08")
-							.Select(x => CCDerror.message(PIn.Int(x.valuestr),IsDentalOfficeFrench())));
-					}
-					etransAck.Etype=fieldInputter.GetEtransType();
-				}
-				Etranss.Insert(etransAck);
-				Etranss.SetMessage(etransAck.EtransNum,result);//Save incomming history.
-				etrans.AckEtransNum=etransAck.EtransNum;
-				Etranss.Update(etrans);
-				Etranss.SetMessage(etrans.EtransNum,strb.ToString());//Save outgoing history.
-				listEtransNums.Add(etransAck.EtransNum);
-				if(errorMsg!="") {
-					throw new ApplicationException(errorMsg);
-				}
+				listFileInfosLeft.RemoveAll(x => listFileInfos.Contains(x));
+				listMessages.Add(listFileInfos);
 			}
-			return listEtransNums;
+			return listMessages;
+		}
+
+		///<summary>LEGACY-SEND: the text of one message with these attachments. numberFirst: the number of its first one among all of the claim's.</summary>
+		public static string MakeAttachmentMessage(CanadianRequestData canadianRequestData,List<FileInfo> listFileInfos,int numberFirst,int officeSequenceNumber,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Patient patient=canadianRequestData.Patient_;
+			Provider provider=canadianRequestData.ProviderTreat;
+			StringBuilder strb=new StringBuilder();
+			//A01 transaction prefix 12 AN
+			strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
+			//A02 office sequence number 6 N
+			strb.Append(Canadian.TidyN(officeSequenceNumber,6));
+			//A03 format version number 2 N. Must be the value of A04
+			strb.Append(carrier.CDAnetVersion);
+			//A04 transaction code 2 N. Must be the value of A09
+			strb.Append("09");
+			//A05 carrier id number 6 N
+			strb.Append(carrier.ElectID);//already validated as 6 digit number.  Must always be the primary carrier, even for secondary (COB) eclaims.
+			//A06 software system id 3 AN
+			strb.Append(canadianRequestData.SoftwareNumber);
+			//A10 encryption method 1 N
+			strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
+			//A07 message length. 7 N. Max Message Length 9999999
+			strb.Append("0000000");
+			//A09 carrier transaction counter 5 N, only version 04
+			strb.Append(Canadian.TidyN(carrierTransCounter,5));
+			//B01 CDA provider number 9 AN
+			strb.Append(Canadian.TidyAN(provider.NationalProvID,9));//already validated
+			//B02 (treating) provider office number 4 AN
+			strb.Append(Canadian.TidyAN(provider.CanadianOfficeNum,4));//already validated
+			//Note: The preamble to the Attachment transaction indicates it can be used to send attachments to other providers as well as claims processors. To date the ability
+			//to send to other providers has not been implemented, and there are no known plans to introduce this functionality—fields B07 and B08 will always be empty.
+			//B07 Receiving Provider Number 9 AN
+			strb.Append(Canadian.TidyAN("         ",9));
+			//B08 Receiving Office Number 4 AN
+			strb.Append(Canadian.TidyAN("    ",4));
+			//"For Future Use" 1 A
+			strb.Append(Canadian.TidyA(" ",1));
+			//C05 patient birthday 8 N
+			strb.Append(patient.Birthdate.ToString("yyyyMMdd"));//validated
+			//C06 patient last name 25 AE
+			strb.Append(Canadian.TidyAE(patient.LName,25,true));//validated
+			//C07 patient first name 15 AE
+			strb.Append(Canadian.TidyAE(patient.FName,15,true));//validated
+			//C08 patient middle initial 1 AE
+			strb.Append(Canadian.TidyAE(patient.MiddleI,1));
+			//This value will be taken from etrans.OfficeSequenceNumber of the latest etrans record for a sent claim where etrans.ClaimNum matches the claim.
+			//F41 Original Office Seq. Number 6 N
+			strb.Append(Canadian.TidyN(canadianRequestData.SequenceNumberOriginal,6));
+			//F42 Original Transaction Reference Number 14 AN
+			strb.Append(Canadian.TidyAN(canadianRequestData.Claim_.CanadaTransRefNum,14));
+			//F43 Attachment Source 1 A
+			strb.Append(Canadian.TidyA("I",1));
+			//F44 Attachment Count 2 N. Max is 30 attachments under 9999999 bytes
+			strb.Append(Canadian.TidyN(canadianRequestData.Claim_.Attachments.Count,2));
+			//Need to loop through these codes for the number of times equal to F44
+			for(int i=0;i<listFileInfos.Count;i++) {
+				//F49 Attachment Number 2 N
+				strb.Append(Canadian.TidyN(numberFirst+i,2));
+				//F45 Attachment Type 3 AN. We can infer this from file extension instead of creating a UI
+				string attachmentType=listFileInfos[i].Extension.ToUpper().TrimStart('.');
+				//From the 'CDAnet Note 2020-002 Attachment.pdf':
+				//"Note to software vendors: MS Word files now have the 4-character extension .docx. When including these files in the attachmentBase64 transaction,
+				//use the file type “DOC”."
+				if(attachmentType=="DOCX") {
+					attachmentType="DOC";
+				}
+				strb.Append(Canadian.TidyAN(attachmentType,3));
+				//F46 Attachment Length 7 N
+				byte[] attachmentBytes=FileAtoZ.ReadAllBytes(listFileInfos[i].FullName);
+				string attachmentBase64=Convert.ToBase64String(attachmentBytes);
+				strb.Append(Canadian.TidyN(attachmentBase64.Length,7));
+				//F48 Attachment File Date 8 N
+				strb.Append(Canadian.TidyN(listFileInfos[i].CreationTime.ToString("yyyyMMdd"),8));
+				//F47 Attachment X AN. X will be the number of bytes.
+				strb.Append(attachmentBase64);
+			}
+			//Now we go back and fill in the actual message length now that we know the number for sure.
+			strb.Replace("0000000",Canadian.TidyN(strb.Length,7),32,7);
+			return strb.ToString();
 		}
 
 		///<summary>The result is the etransNum of the response message.  Or it might throw an exception if invalid data.  
 		///This class is also responsible for saving the returned message to the etrans table, and for printing out the required form.</summary>
 		public static long SendElegibility(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,DateTime date,Relat relat,string patID,bool doPrint,
-			InsSub insSub,bool isAutomatic,PrintCCD printCCD) {
-			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
+			InsSub insSub,bool isAutomatic,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting=null) {
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				return AskEligibilityRouted(clearinghouseClin,() => LoadEligibility(clearinghouseClin,patNum,plan,date,relat,patID,insSub),isAutomatic,doPrint ? printCCD : null,funcRunWaiting);
+			}
+			CanadianRequestData canadianRequestData=LoadEligibility(clearinghouseClin,patNum,plan,date,relat,patID,insSub);
+			Carrier carrier=canadianRequestData.Carrier_;
+			Etrans etrans=Etranss.CreateCanadianOutput(patNum,carrier.CarrierNum,0,
+				clearinghouseClin.HqClearinghouseNum,EtransType.Eligibility_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
+			string messageText=MakeEligibilityMessage(canadianRequestData,etrans.OfficeSequenceNumber,etrans.CarrierTransCounter);
+			string errorMsg="";
+			string result=Canadian.PassToIca(messageText,clearinghouseClin,canadianRequestData.Network,isAutomatic,out errorMsg);
+			//Attach an ack to the etrans
+			Etrans etransAck=new Etrans();
+			etransAck.PatNum=etrans.PatNum;
+			etransAck.PlanNum=etrans.PlanNum;
+			etransAck.InsSubNum=etrans.InsSubNum;
+			etransAck.CarrierNum=etrans.CarrierNum;
+			etransAck.DateTimeTrans=DateTime.Now;
+			etransAck.UserNum=Security.CurUser.UserNum;
+			CCDFieldInputter fieldInputter=null;
+			if(errorMsg!="") {
+				etransAck.Etype=EtransType.AckError;
+				etransAck.Note=errorMsg;
+				etrans.Note="failed";
+			}
+			else {
+				fieldInputter=new CCDFieldInputter(result);
+				CCDField fieldG05=fieldInputter.GetFieldById("G05");
+				if(fieldG05!=null) {
+					etransAck.AckCode=fieldG05.valuestr;
+				}
+				etransAck.Etype=fieldInputter.GetEtransType();
+			}
+			Etranss.Insert(etransAck);
+			Etranss.SetMessage(etransAck.EtransNum,result);
+			etrans.AckEtransNum=etransAck.EtransNum;
+			Etranss.Update(etrans);
+			Etranss.SetMessage(etrans.EtransNum,messageText);
+			if(errorMsg!="") {
+				throw new ApplicationException(errorMsg);
+			}
+			if(doPrint && printCCD != null) {
+				printCCD(etrans,result,true);//Physically print the form.
+			}
+			//Now we will process the 'result' here to extract the important data.  Basically Yes or No on the eligibility.
+			//We might not do this for any other trans type besides eligibility.
+			string strResponse="";//"Eligibility check on "+DateTime.Today.ToShortDateString()+"\r\n";
+														//CCDField field=fieldInputter.GetFieldById("G05");//response status
+			string valuestr=fieldInputter.GetValue("G05");//response status
+			switch(valuestr) {
+				case "E":
+					strResponse+="Patient is eligible.";
+					break;
+				case "R":
+					strResponse+="Patient not eligible, or error in data.";
+					break;
+				case "M":
+					strResponse+="Manual claimform should be submitted for employer certified plan.";
+					break;
+			}
+			etrans=Etranss.GetEtrans(etrans.EtransNum);
+			etrans.Note=strResponse;
+			Etranss.Update(etrans);
+			return etransAck.EtransNum;
+			/*
+			CCDField[] fields=fieldInputter.GetFieldsById("G08");//Error Codes
+			for(int i=0;i<fields.Length;i++){
+				retVal+="\r\n";
+				retVal+=fields[i].valuestr;//todo: need to turn this into a readable string.
+			}
+			fields=fieldInputter.GetFieldsById("G32");//Display messages
+			for(int i=0;i<fields.Length;i++) {
+				retVal+="\r\n";
+				retVal+=fields[i].valuestr;
+			}
+			return retVal;*/
+		}
+
+		///<summary>LEGACY-SEND: what a question about eligibility is made of, checked. Throws exceptions. Saves nothing.</summary>
+		public static CanadianRequestData LoadEligibility(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,DateTime date,Relat relat,string patID,InsSub insSub) {
 			//string electID,long patNum,string groupNumber,string divisionNo,
 			//string subscriberID,string patID,Relat patRelat,long subscNum,string dentaideCardSequence)
 			//Note: This might be the only class of this kind that returns a string.  It's a special situation.
@@ -272,7 +385,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				if(error!="") error+=", ";
 				error+="Patient gender";
 			}
-			if(patient.Birthdate.Year<1880 || patient.Birthdate>DateTime.Today) {
+			if(patient.IsBirthdateTold && (patient.Birthdate.Year<1880 || patient.Birthdate>DateTime.Today)) {//LEGACY-SEND: one that is hidden is read, and checked, once the message is begun (CanadianBirthdates)
 				if(error!="") error+=", ";
 				error+="Patient birthdate";
 			}
@@ -288,7 +401,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				if(error!="") error+=", ";
 				error+="Patient eligibility exception code";
 			}
-			if(subscriber.Birthdate.Year<1880 || subscriber.Birthdate>DateTime.Today) {
+			if(subscriber.IsBirthdateTold && (subscriber.Birthdate.Year<1880 || subscriber.Birthdate>DateTime.Today)) {//LEGACY-SEND: one that is hidden is read, and checked, once the message is begun (CanadianBirthdates)
 				if(error!="") error+=", ";
 				error+="Subscriber birthdate";
 			}
@@ -303,14 +416,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(error!="") {
 				throw new ApplicationException(error);
 			}
-			Etrans etrans=Etranss.CreateCanadianOutput(patNum,carrier.CarrierNum,0,
-				clearinghouseClin.HqClearinghouseNum,EtransType.Eligibility_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.Eligibility_CA,Carrier_=carrier,Network=network,Patient_=patient,Subscriber=subscriber,ProviderTreat=provider,
+				ProviderBill=Providers.GetProv(Providers.GetBillingProvNum(provider.ProvNum,patient.ClinicNum)),Plan=plan,Sub=insSub,Date=date,Relat_=relat,PatID=patID };
+		}
+
+		///<summary>LEGACY-SEND: the text of the question.</summary>
+		public static string MakeEligibilityMessage(CanadianRequestData canadianRequestData,int officeSequenceNumber,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Patient patient=canadianRequestData.Patient_;
+			Patient subscriber=canadianRequestData.Subscriber;
+			Provider provider=canadianRequestData.ProviderTreat;
+			InsPlan plan=canadianRequestData.Plan;
+			InsSub insSub=canadianRequestData.Sub;
 			StringBuilder strb=new StringBuilder();
 			//create message----------------------------------------------------------------------------------------------
 			//A01 transaction prefix 12 AN
 			strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
 			//A02 office sequence number 6 N
-			strb.Append(Canadian.TidyN(etrans.OfficeSequenceNumber,6));
+			strb.Append(Canadian.TidyN(officeSequenceNumber,6));
 			//A03 format version number 2 N
 			strb.Append(carrier.CDAnetVersion);//eg. "04", validated in UI
 																				 //A04 transaction code 2 N
@@ -323,7 +447,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//A05 carrier id number 6 N
 			strb.Append(carrier.ElectID);//already validated as 6 digit number.
 																	 //A06 software system id 3 AN
-			strb.Append(Canadian.SoftwareSystemId());
+			strb.Append(canadianRequestData.SoftwareNumber);
 			if(carrier.CDAnetVersion=="04") {
 				//A10 encryption method 1 N
 				strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
@@ -345,7 +469,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 				strb.Append(Canadian.TidyN(len,5));
 				//A09 carrier transaction counter 5 N, only version 04
-				strb.Append(Canadian.TidyN(etrans.CarrierTransCounter,5));
+				strb.Append(Canadian.TidyN(carrierTransCounter,5));
 			}
 			//B01 CDA provider number 9 AN
 			strb.Append(Canadian.TidyAN(provider.NationalProvID,9));//already validated
@@ -353,8 +477,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			strb.Append(Canadian.TidyAN(provider.CanadianOfficeNum,4));//already validated
 			if(carrier.CDAnetVersion=="04") {
 				//B03 billing provider number 9 AN
-				Provider provBilling=Providers.GetProv(Providers.GetBillingProvNum(provider.ProvNum,patient.ClinicNum));
-				strb.Append(Canadian.TidyAN(provBilling.NationalProvID,9));//already validated
+				strb.Append(Canadian.TidyAN(canadianRequestData.ProviderBill.NationalProvID,9));//already validated
 			}
 			if(carrier.CDAnetVersion=="02") {
 				//C01 primary policy/plan number 8 AN (group number)
@@ -378,11 +501,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			if(carrier.CDAnetVersion=="04") {
 				//C17 primary dependant code 2 N. Optional
-				strb.Append(Canadian.TidyN(patID,2));
+				strb.Append(Canadian.TidyN(canadianRequestData.PatID,2));
 			}
 			//C03 relationship code 1 N
 			//User interface does not only show Canadian options, but all options are handled.
-			strb.Append(Canadian.GetRelationshipCode(relat));
+			strb.Append(Canadian.GetRelationshipCode(canadianRequestData.Relat_));
 			//C04 patient's sex 1 A
 			//validated to not include "unknown"
 			if(patient.Gender==PatientGender.Male) {
@@ -415,7 +538,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append("0");
 				}
 				//C16 Eligibility date. 8 N.
-				strb.Append(date.ToString("yyyyMMdd"));
+				strb.Append(canadianRequestData.Date.ToString("yyyyMMdd"));
 			}
 			//D01 subscriber birthday 8 N
 			strb.Append(subscriber.Birthdate.ToString("yyyyMMdd"));//validated
@@ -442,73 +565,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append(Canadian.TidyAN("",30));
 				}
 			}
-			string errorMsg="";
-			string result=Canadian.PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg);
-			//Attach an ack to the etrans
-			Etrans etransAck=new Etrans();
-			etransAck.PatNum=etrans.PatNum;
-			etransAck.PlanNum=etrans.PlanNum;
-			etransAck.InsSubNum=etrans.InsSubNum;
-			etransAck.CarrierNum=etrans.CarrierNum;
-			etransAck.DateTimeTrans=DateTime.Now;
-			etransAck.UserNum=Security.CurUser.UserNum;
-			CCDFieldInputter fieldInputter=null;
-			if(errorMsg!="") {
-				etransAck.Etype=EtransType.AckError;
-				etransAck.Note=errorMsg;
-				etrans.Note="failed";
-			}
-			else {
-				fieldInputter=new CCDFieldInputter(result);
-				CCDField fieldG05=fieldInputter.GetFieldById("G05");
-				if(fieldG05!=null) {
-					etransAck.AckCode=fieldG05.valuestr;
-				}
-				etransAck.Etype=fieldInputter.GetEtransType();
-			}
-			Etranss.Insert(etransAck);
-			Etranss.SetMessage(etransAck.EtransNum,result);
-			etrans.AckEtransNum=etransAck.EtransNum;
-			Etranss.Update(etrans);
-			Etranss.SetMessage(etrans.EtransNum,strb.ToString());
-			if(errorMsg!="") {
-				throw new ApplicationException(errorMsg);
-			}
-			if(doPrint && printCCD != null) {
-				printCCD(etrans,result,true);//Physically print the form.
-			}
-			//Now we will process the 'result' here to extract the important data.  Basically Yes or No on the eligibility.
-			//We might not do this for any other trans type besides eligibility.
-			string strResponse="";//"Eligibility check on "+DateTime.Today.ToShortDateString()+"\r\n";
-														//CCDField field=fieldInputter.GetFieldById("G05");//response status
-			string valuestr=fieldInputter.GetValue("G05");//response status
-			switch(valuestr) {
-				case "E":
-					strResponse+="Patient is eligible.";
-					break;
-				case "R":
-					strResponse+="Patient not eligible, or error in data.";
-					break;
-				case "M":
-					strResponse+="Manual claimform should be submitted for employer certified plan.";
-					break;
-			}
-			etrans=Etranss.GetEtrans(etrans.EtransNum);
-			etrans.Note=strResponse;
-			Etranss.Update(etrans);
-			return etransAck.EtransNum;
-			/*
-			CCDField[] fields=fieldInputter.GetFieldsById("G08");//Error Codes
-			for(int i=0;i<fields.Length;i++){
-				retVal+="\r\n";
-				retVal+=fields[i].valuestr;//todo: need to turn this into a readable string.
-			}
-			fields=fieldInputter.GetFieldsById("G32");//Display messages
-			for(int i=0;i<fields.Length;i++) {
-				retVal+="\r\n";
-				retVal+=fields[i].valuestr;
-			}
-			return retVal;*/
+			return strb.ToString();
 		}
 
 		///<summary>Throws exceptions. Returns the OfficeSequenceNumber of the given claim if found, 0 if not.</summary>
@@ -553,9 +610,71 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Throws exceptions.</summary>
-		public static long SendClaimReversal(Clearinghouse clearinghouseClin,Claim claim,InsPlan plan,InsSub insSub,bool isAutomatic,PrintCCD printCCD) {
-			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
-			StringBuilder strb=new StringBuilder();
+		public static long SendClaimReversal(Clearinghouse clearinghouseClin,Claim claim,InsPlan plan,InsSub insSub,bool isAutomatic,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting=null) {
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				return ReverseRouted(clearinghouseClin,() => LoadReversal(clearinghouseClin,claim,plan,insSub),isAutomatic,printCCD,funcRunWaiting);
+			}
+			CanadianRequestData canadianRequestData=LoadReversal(clearinghouseClin,claim,plan,insSub);
+			Carrier carrier=canadianRequestData.Carrier_;
+			Etrans etrans=Etranss.CreateCanadianOutput(claim.PatNum,carrier.CarrierNum,carrier.CanadianNetworkNum,
+				clearinghouseClin.HqClearinghouseNum,EtransType.ClaimReversal_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
+			etrans.ClaimNum=claim.ClaimNum;//We don't normally use a claim number with Etranss.CreateCanadianOutput(), but here we need the claim number so that we can show the claim reversal in the claim history.
+			Etranss.Update(etrans);
+			etrans.OfficeSequenceNumber=canadianRequestData.SequenceNumberOriginal;
+			string messageText=MakeReversalMessage(canadianRequestData,etrans.CarrierTransCounter);
+			string errorMsg="";
+			string result=Canadian.PassToIca(messageText,clearinghouseClin,canadianRequestData.Network,isAutomatic,out errorMsg);
+			//Attach an ack to the etrans
+			Etrans etransAck=new Etrans();
+			etransAck.PatNum=etrans.PatNum;
+			etransAck.PlanNum=etrans.PlanNum;
+			etransAck.InsSubNum=etrans.InsSubNum;
+			etransAck.CarrierNum=etrans.CarrierNum;
+			etransAck.DateTimeTrans=DateTime.Now;
+			etransAck.UserNum=Security.CurUser.UserNum;
+			bool isAnswerRead=true;
+			if(errorMsg!="") {
+				etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
+				etransAck.Etype=EtransType.AckError;
+				etransAck.Note=errorMsg;
+				etrans.Note="failed";
+			}
+			else {
+				try {
+					CCDFieldInputter fieldInputter=new CCDFieldInputter(result);
+					CCDField fieldG05=fieldInputter.GetFieldById("G05");
+					if(fieldG05!=null) {
+						etransAck.AckCode=fieldG05.valuestr;
+					}
+					etransAck.Etype=fieldInputter.GetEtransType();
+				}
+				catch {
+					etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
+					etransAck.Etype=EtransType.AckError;
+					etrans.Note="Could not parse response from ITRANS.";
+					isAnswerRead=false;
+				}
+			}
+			Etranss.Insert(etransAck);
+			Etranss.SetMessage(etransAck.EtransNum,result);
+			etrans.AckEtransNum=etransAck.EtransNum;
+			Etranss.Update(etrans);
+			Etranss.SetMessage(etrans.EtransNum,messageText);
+			if(errorMsg!="") {
+				throw new ApplicationException(errorMsg);
+			}
+			if(!isAutomatic && printCCD != null) {
+				printCCD(etrans,result,true);//Physically print the form.
+			}
+			string reversalProblem=GetReversalProblem(etransAck.AckCode,isAnswerRead);
+			if(reversalProblem!="") {
+				throw new ApplicationException(reversalProblem);
+			}
+			return etransAck.EtransNum;
+		}
+
+		///<summary>LEGACY-SEND: what a reversal is made of, checked: also that the claim was sent today. Throws exceptions. Saves nothing.</summary>
+		public static CanadianRequestData LoadReversal(Clearinghouse clearinghouseClin,Claim claim,InsPlan plan,InsSub insSub) {
 			Carrier carrier=Carriers.GetCarrier(plan.CarrierNum);
 			if(clearinghouseClin==null) {
 				throw new ApplicationException(Lans.g("CanadianOutput","Canadian clearinghouse not found."));
@@ -568,11 +687,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new ApplicationException("Carrier network not set.");
 			}
 			CanadianNetwork network=CanadianNetworks.GetNetwork(carrier.CanadianNetworkNum,clearinghouseClin,claim);
-			Etrans etrans=Etranss.CreateCanadianOutput(claim.PatNum,carrier.CarrierNum,carrier.CanadianNetworkNum,
-				clearinghouseClin.HqClearinghouseNum,EtransType.ClaimReversal_CA,plan.PlanNum,insSub.InsSubNum,Security.CurUser.UserNum);
-			etrans.ClaimNum=claim.ClaimNum;//We don't normally use a claim number with Etranss.CreateCanadianOutput(), but here we need the claim number so that we can show the claim reversal in the claim history.
-			Etranss.Update(etrans);
-			Patient patient=Patients.GetPat(claim.PatNum);
 			Provider prov=Providers.GetProv(claim.ProvTreat);
 			if(!prov.IsCDAnet) {
 				throw new ApplicationException(Lans.g("CanadianOutput","Treating provider is not setup to use CDANet."));
@@ -584,20 +698,36 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,new List<InsPlan>());
 			Patient subscriber=Patients.GetPat(insSub.Subscriber);
-			//create message----------------------------------------------------------------------------------------------
-			//A01 transaction prefix 12 AN
-			strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
-			//A02 office sequence number 6 N
 			//We are required to use the same office sequence number as the original claim.
-			etrans.OfficeSequenceNumber=GetOriginalOfficeSequenceNumber(claim,out DateTime originalEtransDateTime);
-			if(etrans.OfficeSequenceNumber==0) {
+			int officeSequenceNumber=GetOriginalOfficeSequenceNumber(claim,out DateTime originalEtransDateTime);
+			if(officeSequenceNumber==0) {
 				throw new ApplicationException(Lans.g("CanadianOutput","Original OfficeSequenceNumber not found."));
 			}
 			DateTime serverDate=MiscData.GetNowDateTime().Date;
 			if(originalEtransDateTime.Date!=serverDate) {
 				throw new ApplicationException(Lans.g("CanadianOutput","Claims can only be reversed on the day that they were sent. The claim can only be manually reversed."));
 			}
-			strb.Append(Canadian.TidyN(etrans.OfficeSequenceNumber,6));
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.ClaimReversal_CA,Carrier_=carrier,Network=network,Subscriber=subscriber,ProviderTreat=prov,ProviderBill=billProv,Plan=insPlan,Sub=insSub,
+				Claim_=claim,SequenceNumberOriginal=officeSequenceNumber };
+		}
+
+		///<summary>LEGACY-SEND: the text of the reversal. It goes under the number of the message that it reverses.</summary>
+		public static string MakeReversalMessage(CanadianRequestData canadianRequestData,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Patient subscriber=canadianRequestData.Subscriber;
+			Provider prov=canadianRequestData.ProviderTreat;
+			Provider billProv=canadianRequestData.ProviderBill;
+			InsPlan insPlan=canadianRequestData.Plan;
+			InsSub insSub=canadianRequestData.Sub;
+			Claim claim=canadianRequestData.Claim_;
+			StringBuilder strb=new StringBuilder();
+			//create message----------------------------------------------------------------------------------------------
+			//A01 transaction prefix 12 AN
+			strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
+			//A02 office sequence number 6 N
+			//We are required to use the same office sequence number as the original claim.
+			strb.Append(Canadian.TidyN(canadianRequestData.SequenceNumberOriginal,6));
 			//A03 format version number 2 N
 			strb.Append(carrier.CDAnetVersion);//eg. "04", validated in UI
 																				 //A04 transaction code 2 N
@@ -605,7 +735,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 												//A05 carrier id number 6 N
 			strb.Append(carrier.ElectID);//already validated as 6 digit number.
 																	 //A06 software system id 3 AN
-			strb.Append(Canadian.SoftwareSystemId());
+			strb.Append(canadianRequestData.SoftwareNumber);
 			if(carrier.CDAnetVersion!="02") { //version 04
 																				//A10 encryption method 1 N
 				strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
@@ -624,7 +754,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append("11111");
 				}
 				else {
-					strb.Append(Canadian.TidyN(etrans.CarrierTransCounter,5));
+					strb.Append(Canadian.TidyN(carrierTransCounter,5));
 				}
 			}
 			//B01 CDA provider number 9 AN
@@ -691,55 +821,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//G01 transaction reference number of original claim AN 14
 			strb.Append(Canadian.TidyAN(claim.CanadaTransRefNum,14));
-			string errorMsg="";
-			string result=Canadian.PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg);
-			//Attach an ack to the etrans
-			Etrans etransAck=new Etrans();
-			etransAck.PatNum=etrans.PatNum;
-			etransAck.PlanNum=etrans.PlanNum;
-			etransAck.InsSubNum=etrans.InsSubNum;
-			etransAck.CarrierNum=etrans.CarrierNum;
-			etransAck.DateTimeTrans=DateTime.Now;
-			etransAck.UserNum=Security.CurUser.UserNum;
-			bool isAnswerRead=true;
-			if(errorMsg!="") {
-				etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
-				etransAck.Etype=EtransType.AckError;
-				etransAck.Note=errorMsg;
-				etrans.Note="failed";
-			}
-			else {
-				try {
-					CCDFieldInputter fieldInputter=new CCDFieldInputter(result);
-					CCDField fieldG05=fieldInputter.GetFieldById("G05");
-					if(fieldG05!=null) {
-						etransAck.AckCode=fieldG05.valuestr;
-					}
-					etransAck.Etype=fieldInputter.GetEtransType();
-				}
-				catch {
-					etransAck.AckCode="R";//To allow the user to try and reverse the claim again.
-					etransAck.Etype=EtransType.AckError;
-					etrans.Note="Could not parse response from ITRANS.";
-					isAnswerRead=false;
-				}
-			}
-			Etranss.Insert(etransAck);
-			Etranss.SetMessage(etransAck.EtransNum,result);
-			etrans.AckEtransNum=etransAck.EtransNum;
-			Etranss.Update(etrans);
-			Etranss.SetMessage(etrans.EtransNum,strb.ToString());
-			if(errorMsg!="") {
-				throw new ApplicationException(errorMsg);
-			}
-			if(!isAutomatic && printCCD != null) {
-				printCCD(etrans,result,true);//Physically print the form.
-			}
-			string reversalProblem=GetReversalProblem(etransAck.AckCode,isAnswerRead);
-			if(reversalProblem!="") {
-				throw new ApplicationException(reversalProblem);
-			}
-			return etransAck.EtransNum;
+			return strb.ToString();
 		}
 
 		///<summary>LEGACY-SEND: what staff are told when a reversal was not accepted; "" when it was. ackCode is the answer's. The request's was tested, which
@@ -755,7 +837,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>Can throw exceptions. Returns a list of file info for each attachmentBase64 in descending order by size.</summary>
-		public static List<FileInfo> GetInfoForAttachments(List<ClaimAttach> listAttachments) {
+		///dictAttachments: filled with the attachment of each file, by the file's full name.
+		public static List<FileInfo> GetInfoForAttachments(List<ClaimAttach> listAttachments,Dictionary<string,ClaimAttach> dictAttachments=null) {
 			List<FileInfo> listFileInfos=new List<FileInfo>();
 			for(int i=0;i<listAttachments.Count;i++) {
 				string attachmentPath=Api.ClaimsArea.ClaimAttachStore.IsOn ? Api.ClaimsArea.ClaimAttachStore.MakeCopy(listAttachments[i].ClaimNum,listAttachments[i])//READS-RD6
@@ -798,6 +881,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					throw new ODException($"The file {listAttachments[i].DisplayedFileName} exceeds the size limit of 10MB.");
 				}
 				listFileInfos.Add(fileInfo);
+				if(dictAttachments!=null) {
+					dictAttachments[fileInfo.FullName]=listAttachments[i];
+				}
 			}
 			listFileInfos=listFileInfos.OrderByDescending(x => x.Length).ToList();//Sort by size to get largest first.
 			return listFileInfos;
@@ -805,69 +891,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Each payment reconciliation request can return up to 9 pages. Each request is to one carrier only, so carrier cannot be null. This function will return one etrans ack for each page in the result, since each page must be requested individually. Only for version 04, no such transaction exists for version 02. The provTreat and provBilling must be validated as CDANet providers before calling this function.</summary>
 		public static List<Etrans> GetPaymentReconciliations(Clearinghouse clearinghouseClin,Carrier carrier,Provider provTreat,Provider provBilling,
-			DateTime reconciliationDate,long clinicNum,bool isAutomatic,PrintCCD printCCD) {
+			DateTime reconciliationDate,long clinicNum,bool isAutomatic,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting=null) {
 			if(clearinghouseClin==null) {
 				throw new ApplicationException("Canadian clearinghouse not found.");
 			}
 			Canadian.ValidateExportPath(clearinghouseClin);
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				return GetPaymentReconciliationsRouted(clearinghouseClin,() => LoadPaymentReconciliation(clearinghouseClin,carrier,provTreat,provBilling,reconciliationDate),isAutomatic,printCCD,funcRunWaiting);
+			}
 			List<Etrans> etransAcks=new List<Etrans>();
 			int pageNumber=1;
 			int totalPages=1;
 			do {
-				StringBuilder strb=new StringBuilder();
-				if((carrier.CanadianSupportedTypes&CanSupTransTypes.RequestForPaymentReconciliation_06)!=CanSupTransTypes.RequestForPaymentReconciliation_06) {
-					throw new ApplicationException("The carrier does not support payment reconciliation transactions.");
-				}
-				if(carrier.CanadianNetworkNum==0) {
-					throw new ApplicationException("Carrier network not set.");
-				}
-				CanadianNetwork network=CanadianNetworks.GetNetwork(carrier.CanadianNetworkNum,clearinghouseClin);
+				CanadianRequestData canadianRequestData=LoadPaymentReconciliation(clearinghouseClin,carrier,provTreat,provBilling,reconciliationDate);
 				Etrans etrans=Etranss.CreateCanadianOutput(0,carrier.CarrierNum,carrier.CanadianNetworkNum,
 					clearinghouseClin.HqClearinghouseNum,EtransType.RequestPay_CA,0,0,Security.CurUser.UserNum);
-				//A01 transaction prefix 12 AN
-				strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
-				//A02 office sequence number 6 N
-				strb.Append(Canadian.TidyN(etrans.OfficeSequenceNumber,6));
-				//A03 format version number 2 N
-				strb.Append("04");
-				//A04 transaction code 2 N
-				strb.Append("06");//payment reconciliation request
-													//A05 carrier id number 6 N
-				if(network.CanadianIsRprHandler) {
-					strb.Append("999999");//Always 999999 if the network handles the RPR requests instead of the carriers in the network.
-				}
-				else {
-					strb.Append(carrier.ElectID);//already validated as 6 digit number.
-				}
-				//A06 software system id 3 AN
-				strb.Append(Canadian.SoftwareSystemId());
-				//A10 encryption method 1 N
-				if(carrier!=null) {
-					strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
-				}
-				else {
-					strb.Append("1");//No encryption when sending to a network.
-				}
-				//A07 message length N4
-				strb.Append(Canadian.TidyN("77",5));
-				//A09 carrier transaction counter 5 N
-				strb.Append(Canadian.TidyN(etrans.CarrierTransCounter,5));
-				//B01 CDA provider number 9 AN
-				strb.Append(Canadian.TidyAN(provTreat.NationalProvID,9));//already validated
-																																 //B02 (treating) provider office number 4 AN
-				strb.Append(Canadian.TidyAN(provTreat.CanadianOfficeNum,4));//already validated
-																																		//B03 billing provider number 9 AN
-																																		//might need to account for possible 5 digit prov id assigned by carrier
-				strb.Append(Canadian.TidyAN(provBilling.NationalProvID,9));//already validated
-																																	 //B04 billing provider office number 4 AN
-				strb.Append(Canadian.TidyAN(provBilling.CanadianOfficeNum,4));//already validated
-																																			//F33 Reconciliation Date 8 N
-				strb.Append(reconciliationDate.ToString("yyyyMMdd"));
-				//F38 Current Reconciliation Page Number N 1
-				strb.Append(Canadian.TidyN(pageNumber,1));
-				//End of message construction.
+				string messageText=MakePaymentReconciliationMessage(canadianRequestData,pageNumber,etrans.OfficeSequenceNumber,etrans.CarrierTransCounter);
 				string errorMsg="";
-				string result=Canadian.PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg);
+				string result=Canadian.PassToIca(messageText,clearinghouseClin,canadianRequestData.Network,isAutomatic,out errorMsg);
 				//Attach an ack to the etrans
 				Etrans etransAck=new Etrans();
 				etransAck.PatNum=etrans.PatNum;
@@ -894,7 +935,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				Etranss.SetMessage(etransAck.EtransNum,result);
 				etrans.AckEtransNum=etransAck.EtransNum;
 				Etranss.Update(etrans);
-				Etranss.SetMessage(etrans.EtransNum,strb.ToString());
+				Etranss.SetMessage(etrans.EtransNum,messageText);
 				etransAcks.Add(etransAck);
 				if(errorMsg!="") {
 					throw new ApplicationException(errorMsg);
@@ -909,63 +950,91 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return etransAcks;
 		}
 
-		///<summary>Does not exist in version 02 so only supported for version 04. Returns the request Etrans record. Usually pass in a carrier with network null.  If sending to a network, carrier will be null and we still don't see anywhere in the message format to specify network.  We expect to get clarification on this issue later. Validate provTreat as a CDANet provider before calling this function.</summary>
-		public static Etrans GetSummaryReconciliation(Clearinghouse clearinghouseClin,Carrier carrier,CanadianNetwork network,Provider provTreat,
-			DateTime reconciliationDate,bool isAutomatic,PrintCCD printCCD) {
-			if(clearinghouseClin==null) {
-				throw new ApplicationException("Canadian clearinghouse not found.");
+		///<summary>LEGACY-SEND: what a request for a payment reconciliation is made of, checked. Throws exceptions. Saves nothing.</summary>
+		public static CanadianRequestData LoadPaymentReconciliation(Clearinghouse clearinghouseClin,Carrier carrier,Provider provTreat,Provider provBilling,DateTime reconciliationDate) {
+			if((carrier.CanadianSupportedTypes&CanSupTransTypes.RequestForPaymentReconciliation_06)!=CanSupTransTypes.RequestForPaymentReconciliation_06) {
+				throw new ApplicationException("The carrier does not support payment reconciliation transactions.");
 			}
-			Canadian.ValidateExportPath(clearinghouseClin);
+			if(carrier.CanadianNetworkNum==0) {
+				throw new ApplicationException("Carrier network not set.");
+			}
+			CanadianNetwork network=CanadianNetworks.GetNetwork(carrier.CanadianNetworkNum,clearinghouseClin);
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.RequestPay_CA,Carrier_=carrier,Network=network,ProviderTreat=provTreat,ProviderBill=provBilling,Date=reconciliationDate };
+		}
+
+		///<summary>LEGACY-SEND: the text of the request for one page, 1 to 9.</summary>
+		public static string MakePaymentReconciliationMessage(CanadianRequestData canadianRequestData,int pageNumber,int officeSequenceNumber,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Provider provTreat=canadianRequestData.ProviderTreat;
+			Provider provBilling=canadianRequestData.ProviderBill;
 			StringBuilder strb=new StringBuilder();
-			Etrans etrans=null;
-			if(carrier!=null) {
-				if((carrier.CanadianSupportedTypes&CanSupTransTypes.RequestForSummaryReconciliation_05)!=CanSupTransTypes.RequestForSummaryReconciliation_05) {
-					throw new ApplicationException("The carrier does not support summary reconciliation transactions.");
-				}
-				etrans=Etranss.CreateCanadianOutput(0,carrier.CarrierNum,carrier.CanadianNetworkNum,
-					clearinghouseClin.HqClearinghouseNum,EtransType.RequestSumm_CA,0,0,Security.CurUser.UserNum);
-			}
-			else {//Assume network!=null
-				etrans=Etranss.CreateCanadianOutput(0,0,network.CanadianNetworkNum,
-					clearinghouseClin.HqClearinghouseNum,EtransType.RequestSumm_CA,0,0,Security.CurUser.UserNum);
-			}
 			//A01 transaction prefix 12 AN
 			strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
 			//A02 office sequence number 6 N
-			strb.Append(Canadian.TidyN(etrans.OfficeSequenceNumber,6));
+			strb.Append(Canadian.TidyN(officeSequenceNumber,6));
 			//A03 format version number 2 N
 			strb.Append("04");
 			//A04 transaction code 2 N
-			strb.Append("05");//payment reconciliation request
+			strb.Append("06");//payment reconciliation request
 												//A05 carrier id number 6 N
-			if(carrier!=null) {
+			if(network.CanadianIsRprHandler) {
+				strb.Append("999999");//Always 999999 if the network handles the RPR requests instead of the carriers in the network.
+			}
+			else {
 				strb.Append(carrier.ElectID);//already validated as 6 digit number.
 			}
-			else { //Assume network!=null
-				strb.Append("999999");//Always 999999 when sending to a network.
-			}
 			//A06 software system id 3 AN
-			strb.Append(Canadian.SoftwareSystemId());
+			strb.Append(canadianRequestData.SoftwareNumber);
 			//A10 encryption method 1 N
 			if(carrier!=null) {
 				strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
 			}
-			else { //Assume network!=null
+			else {
 				strb.Append("1");//No encryption when sending to a network.
 			}
 			//A07 message length N4
-			strb.Append(Canadian.TidyN("63",5));
+			strb.Append(Canadian.TidyN("77",5));
 			//A09 carrier transaction counter 5 N
-			strb.Append(Canadian.TidyN(etrans.CarrierTransCounter,5));
+			strb.Append(Canadian.TidyN(carrierTransCounter,5));
 			//B01 CDA provider number 9 AN
 			strb.Append(Canadian.TidyAN(provTreat.NationalProvID,9));//already validated
 																															 //B02 (treating) provider office number 4 AN
 			strb.Append(Canadian.TidyAN(provTreat.CanadianOfficeNum,4));//already validated
-																																	//F33 Reconciliation Date 8 N
-			strb.Append(reconciliationDate.ToString("yyyyMMdd"));
+																																	//B03 billing provider number 9 AN
+																																	//might need to account for possible 5 digit prov id assigned by carrier
+			strb.Append(Canadian.TidyAN(provBilling.NationalProvID,9));//already validated
+																																 //B04 billing provider office number 4 AN
+			strb.Append(Canadian.TidyAN(provBilling.CanadianOfficeNum,4));//already validated
+																																		//F33 Reconciliation Date 8 N
+			strb.Append(canadianRequestData.Date.ToString("yyyyMMdd"));
+			//F38 Current Reconciliation Page Number N 1
+			strb.Append(Canadian.TidyN(pageNumber,1));
 			//End of message construction.
+			return strb.ToString();
+		}
+
+		///<summary>LEGACY-SEND: in place of a carrier, for a request to every carrier of a clearinghouse's network.</summary>
+		public static Carrier MakeCarrierOfAll(CanSupTransTypes canSupTransTypes) {
+			return new Carrier { CarrierNum=0,CDAnetVersion="04",ElectID="999999",CanadianEncryptionMethod=1,CanadianSupportedTypes=canSupTransTypes };//No encryption
+		}
+
+		///<summary>Does not exist in version 02 so only supported for version 04. Returns the request Etrans record. Usually pass in a carrier with network null.  If sending to a network, carrier will be null and we still don't see anywhere in the message format to specify network.  We expect to get clarification on this issue later. Validate provTreat as a CDANet provider before calling this function.</summary>
+		public static Etrans GetSummaryReconciliation(Clearinghouse clearinghouseClin,Carrier carrier,CanadianNetwork network,Provider provTreat,
+			DateTime reconciliationDate,bool isAutomatic,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting=null) {
+			if(clearinghouseClin==null) {
+				throw new ApplicationException("Canadian clearinghouse not found.");
+			}
+			Canadian.ValidateExportPath(clearinghouseClin);
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				return GetSummaryReconciliationRouted(clearinghouseClin,() => LoadSummaryReconciliation(clearinghouseClin,carrier,network,provTreat,reconciliationDate),isAutomatic,printCCD,funcRunWaiting);
+			}
+			CanadianRequestData canadianRequestData=LoadSummaryReconciliation(clearinghouseClin,carrier,network,provTreat,reconciliationDate);
+			Etrans etrans=Etranss.CreateCanadianOutput(0,carrier?.CarrierNum??0,canadianRequestData.Network?.CanadianNetworkNum??0,
+				clearinghouseClin.HqClearinghouseNum,EtransType.RequestSumm_CA,0,0,Security.CurUser.UserNum);
+			string messageText=MakeSummaryReconciliationMessage(canadianRequestData,etrans.OfficeSequenceNumber,etrans.CarrierTransCounter);
 			string errorMsg="";
-			string result=Canadian.PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg);
+			string result=Canadian.PassToIca(messageText,clearinghouseClin,canadianRequestData.Network,isAutomatic,out errorMsg);
 			//Attach an ack to the etrans
 			Etrans etransAck=new Etrans();
 			etransAck.PatNum=etrans.PatNum;
@@ -992,7 +1061,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			Etranss.SetMessage(etransAck.EtransNum,result);
 			etrans.AckEtransNum=etransAck.EtransNum;
 			Etranss.Update(etrans);
-			Etranss.SetMessage(etrans.EtransNum,strb.ToString());
+			Etranss.SetMessage(etrans.EtransNum,messageText);
 			if(errorMsg!="") {
 				throw new ApplicationException(errorMsg);
 			}
@@ -1000,6 +1069,70 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				printCCD(etrans,result,true);//Physically print the form.
 			}
 			return etrans;
+		}
+
+		///<summary>LEGACY-SEND: what a request for a summary reconciliation is made of, checked: of one carrier, of every carrier (MakeCarrierOfAll), or with no carrier of a network. Throws exceptions. Saves
+		///nothing.</summary>
+		public static CanadianRequestData LoadSummaryReconciliation(Clearinghouse clearinghouseClin,Carrier carrier,CanadianNetwork network,Provider provTreat,DateTime reconciliationDate) {
+			if(carrier!=null) {
+				if((carrier.CanadianSupportedTypes&CanSupTransTypes.RequestForSummaryReconciliation_05)!=CanSupTransTypes.RequestForSummaryReconciliation_05) {
+					throw new ApplicationException("The carrier does not support summary reconciliation transactions.");
+				}
+				if(carrier.CarrierNum!=0) {//bug 50: the window gives no network with a carrier, and it was read all the same
+					if(carrier.CanadianNetworkNum==0) {
+						throw new ApplicationException("Carrier network not set.");
+					}
+					network=CanadianNetworks.GetNetwork(carrier.CanadianNetworkNum,clearinghouseClin);
+				}
+			}
+			else if(network==null) {
+				throw new ApplicationException("Carrier network not set.");
+			}
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.RequestSumm_CA,Carrier_=carrier,Network=network,ProviderTreat=provTreat,Date=reconciliationDate };
+		}
+
+		///<summary>LEGACY-SEND: the text of the request.</summary>
+		public static string MakeSummaryReconciliationMessage(CanadianRequestData canadianRequestData,int officeSequenceNumber,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Provider provTreat=canadianRequestData.ProviderTreat;
+			StringBuilder strb=new StringBuilder();
+			//A01 transaction prefix 12 AN
+			strb.Append(Canadian.TidyAN(network?.CanadianTransactionPrefix??"",12));
+			//A02 office sequence number 6 N
+			strb.Append(Canadian.TidyN(officeSequenceNumber,6));
+			//A03 format version number 2 N
+			strb.Append("04");
+			//A04 transaction code 2 N
+			strb.Append("05");//payment reconciliation request
+												//A05 carrier id number 6 N
+			if(carrier!=null) {
+				strb.Append(carrier.ElectID);//already validated as 6 digit number.
+			}
+			else { //Assume network!=null
+				strb.Append("999999");//Always 999999 when sending to a network.
+			}
+			//A06 software system id 3 AN
+			strb.Append(canadianRequestData.SoftwareNumber);
+			//A10 encryption method 1 N
+			if(carrier!=null) {
+				strb.Append(carrier.CanadianEncryptionMethod);//validated in UI
+			}
+			else { //Assume network!=null
+				strb.Append("1");//No encryption when sending to a network.
+			}
+			//A07 message length N4
+			strb.Append(Canadian.TidyN("63",5));
+			//A09 carrier transaction counter 5 N
+			strb.Append(Canadian.TidyN(carrierTransCounter,5));
+			//B01 CDA provider number 9 AN
+			strb.Append(Canadian.TidyAN(provTreat.NationalProvID,9));//already validated
+																															 //B02 (treating) provider office number 4 AN
+			strb.Append(Canadian.TidyAN(provTreat.CanadianOfficeNum,4));//already validated
+																																	//F33 Reconciliation Date 8 N
+			strb.Append(canadianRequestData.Date.ToString("yyyyMMdd"));
+			//End of message construction.
+			return strb.ToString();
 		}
 
 		///<summary>Throws exception.
@@ -1013,7 +1146,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///If the user initiated this call, then set the form and ccd delegate so the output can be printed.
 		///Otherwise, set form and ccd delegate to null to supress UI and printer output.</summary>
 		private static List<Etrans> GetOutstandingForClearinghouse(Clearinghouse clearinghouseClin,Provider prov,string formatVersion,Carrier carrier,
-			CanadianNetwork network,PrintCdaClaimForm printForm,PrintCCD printCCD) 
+			CanadianNetwork network,PrintCdaClaimForm printForm,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting) 
 		{
 			if(clearinghouseClin==null) {
 				throw new ApplicationException("Canadian clearinghouse not found.");
@@ -1023,12 +1156,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//Version 02 is the only version allowed to have a null carrier.
 			if(carrier==null && formatVersion!="02") {
 				if(network!=null && network.Abbrev.In("TELUS A","TELUS B")) {
-					Carrier carrierAll=new Carrier();
-					carrierAll.CarrierNum=0;
-					carrierAll.CanadianSupportedTypes=CanSupTransTypes.RequestForOutstandingTrans_04;
-					carrierAll.ElectID="999999";
-					carrierAll.CanadianEncryptionMethod=1;//No encryption
-					listCarriers=new List<Carrier>() { carrierAll };
+					listCarriers=new List<Carrier>() { MakeCarrierOfAll(CanSupTransTypes.RequestForOutstandingTrans_04) };
 					if(network.Abbrev=="TELUS B") {
 						Carrier carrierABC=Carriers.GetCdaCarriersInUse().FirstOrDefault(x => x.ElectID=="000090");
 						if(carrierABC!=null) {//Consider Alberta Blue Cross (ABC), but only if it is in use currently.
@@ -1051,9 +1179,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}
 			List<Etrans> listEtrans=new List<Etrans>();
+			List<string> listRefusals=new List<string>();
 			for(int i=0;i<listCarriers.Count;i++) {
 				try {
-					listEtrans.AddRange(GetOutstandingForCarrier(clearinghouseClin,prov,formatVersion,listCarriers[i],network,printForm,printCCD));
+					listEtrans.AddRange(GetOutstandingForCarrier(clearinghouseClin,prov,formatVersion,listCarriers[i],network,printForm,printCCD,funcRunWaiting));
 				}
 				catch(Exception ex) {
 					string error="";
@@ -1061,22 +1190,95 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						error+=$"'{listCarriers[i].CarrierName}' error:\r\n";
 					}
 					error+=ex.Message;
-					throw new ApplicationException(error);
+					if(ex is CanadianCarrierRefusedException) {//bug 55: the first carrier that refused kept the items of all those after it in their mailboxes
+						listRefusals.Add(error);
+						continue;
+					}
+					throw new ApplicationException(string.Join("\r\n\r\n",listRefusals.Append(error)));
 				}
+			}
+			if(listRefusals.Count>0) {
+				throw new ApplicationException(string.Join("\r\n\r\n",listRefusals));
 			}
 			return listEtrans;
 		}
 
-		private static List<Etrans> GetOutstandingForCarrier(Clearinghouse clearinghouseClin,Provider prov,string formatVersion,Carrier carrier,
-			CanadianNetwork network,PrintCdaClaimForm printForm,PrintCCD printCCD)
-		{
-			//We are required to send the request for outstanding transactions over and over until we get back an outstanding transactions ack format (Transaction type 14), because
-			//there may be more than one item in the mailbox and we can only get one item at time.
+		///<summary>LEGACY-SEND: what a request for the next item of a mailbox is made of, checked. Throws exceptions. Saves nothing. carrier: null only for version 02, which asks for all.</summary>
+		public static CanadianRequestData LoadOutstanding(Clearinghouse clearinghouseClin,Provider prov,string formatVersion,Carrier carrier,CanadianNetwork network) {
 			if(carrier==null && formatVersion!="02") {//Version 02 is the only version allowed to have a null carrier.
 				throw new ApplicationException("A carrier is required in order to request for outstanding transactions.");
 			}
 			if(carrier!=null && !carrier.CanadianSupportedTypes.HasFlag(CanSupTransTypes.RequestForOutstandingTrans_04)) {
 				throw new ApplicationException($"This carrier does not support request for outstanding transactions.");
+			}
+			return new CanadianRequestData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08),Etype=EtransType.RequestOutstand_CA,Carrier_=carrier,Network=network,ProviderTreat=prov,FormatVersion=formatVersion };
+		}
+
+		///<summary>LEGACY-SEND: the text of the request.</summary>
+		public static string MakeOutstandingMessage(CanadianRequestData canadianRequestData,int officeSequenceNumber,int carrierTransCounter) {
+			Carrier carrier=canadianRequestData.Carrier_;
+			CanadianNetwork network=canadianRequestData.Network;
+			Provider prov=canadianRequestData.ProviderTreat;
+			string formatVersion=canadianRequestData.FormatVersion;
+			StringBuilder strb=new StringBuilder();
+			//A01 transaction prefix 12 AN
+			if(network==null) {//iTrans will always hit this, or running for Version 2 or Version 4 for all carriers.
+				strb.Append("            ");
+			}
+			else {//To specific ITRANS version 04 carrier, or ClaimStream Telus A network or Telus B network.
+				strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
+			}
+			//A02 office sequence number 6 N
+			strb.Append(Canadian.TidyN(officeSequenceNumber,6));
+			//A03 format version number 2 N
+			strb.Append(formatVersion);
+			//A04 transaction code 2 N
+			strb.Append("04");//outstanding transactions request
+			if(formatVersion=="04") {
+				//A05 carrier id number 6 N
+				strb.Append(carrier.ElectID);//already validated as 6 digit number.
+			}
+			//A06 software system id 3 AN
+			strb.Append(canadianRequestData.SoftwareNumber);
+			if(formatVersion=="04") {
+				//A10 encryption method 1 N
+				strb.Append(carrier.CanadianEncryptionMethod);//validated in UIs
+			}
+			//A07 message length N4
+			if(formatVersion=="04") {
+				strb.Append(Canadian.TidyN("64",5));
+			}
+			else if(formatVersion=="02") {
+				strb.Append(Canadian.TidyN("42",4));
+			}
+			if(formatVersion=="04") {
+				//A09 carrier transaction counter 5 N
+				strb.Append(Canadian.TidyN(carrierTransCounter,5));
+			}
+			//According to the documentation for the outstanding transactions ack format, B01 only has to be a valid provider for the practice,
+			//and that will trigger acknowledgements for all providers of the practice. I am assuming here that the same is true for the 
+			//billing provider in field B03, because there is no real reason to limit the request to any particular provider.
+			//B01 CDA provider number 9 AN
+			strb.Append(Canadian.TidyAN(prov.NationalProvID,9));//already validated
+			//B02 (treating) provider office number 4 AN
+			strb.Append(Canadian.TidyAN(prov.CanadianOfficeNum,4));//already validated
+			if(formatVersion=="04") {
+				//B03 billing provider number 9 AN
+				//might need to account for possible 5 digit prov id assigned by carrier
+				strb.Append(Canadian.TidyAN(prov.NationalProvID,9));//already validated
+			}
+			return strb.ToString();
+		}
+
+		private static List<Etrans> GetOutstandingForCarrier(Clearinghouse clearinghouseClin,Provider prov,string formatVersion,Carrier carrier,
+			CanadianNetwork network,PrintCdaClaimForm printForm,PrintCCD printCCD,ClaimRunWaiting funcRunWaiting)
+		{
+			//We are required to send the request for outstanding transactions over and over until we get back an outstanding transactions ack format (Transaction type 14), because
+			//there may be more than one item in the mailbox and we can only get one item at time.
+			CanadianRequestData canadianRequestData=LoadOutstanding(clearinghouseClin,prov,formatVersion,carrier,network);
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				FetchOutstandingRouted(clearinghouseClin,canadianRequestData,printForm,printCCD,funcRunWaiting);
+				return new List<Etrans>();
 			}
 			List<Etrans> listEtransAcks=new List<Etrans>();
 			bool isAutomatic=(printForm==null && printCCD==null);
@@ -1084,56 +1286,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			do {
 				Etrans etransROT=Etranss.CreateCanadianOutput(0,(carrier==null)?0:carrier.CarrierNum,(network==null)?0:network.CanadianNetworkNum,
 					clearinghouseClin.HqClearinghouseNum,EtransType.RequestOutstand_CA,0,0,Security.CurUser.UserNum);
-				#region Request for Outstanding Transactions (ROT) Message
-				StringBuilder strb=new StringBuilder();
-				//A01 transaction prefix 12 AN
-				if(network==null) {//iTrans will always hit this, or running for Version 2 or Version 4 for all carriers.
-					strb.Append("            ");
-				}
-				else {//To specific ITRANS version 04 carrier, or ClaimStream Telus A network or Telus B network.
-					strb.Append(Canadian.TidyAN(network.CanadianTransactionPrefix,12));
-				}
-				//A02 office sequence number 6 N
-				strb.Append(Canadian.TidyN(etransROT.OfficeSequenceNumber,6));
-				//A03 format version number 2 N
-				strb.Append(formatVersion);
-				//A04 transaction code 2 N
-				strb.Append("04");//outstanding transactions request
-				if(formatVersion=="04") {
-					//A05 carrier id number 6 N
-					strb.Append(carrier.ElectID);//already validated as 6 digit number.
-				}
-				//A06 software system id 3 AN
-				strb.Append(Canadian.SoftwareSystemId());
-				if(formatVersion=="04") {
-					//A10 encryption method 1 N
-					strb.Append(carrier.CanadianEncryptionMethod);//validated in UIs
-				}
-				//A07 message length N4
-				if(formatVersion=="04") {
-					strb.Append(Canadian.TidyN("64",5));
-				}
-				else if(formatVersion=="02") {
-					strb.Append(Canadian.TidyN("42",4));
-				}
-				if(formatVersion=="04") {
-					//A09 carrier transaction counter 5 N
-					strb.Append(Canadian.TidyN(etransROT.CarrierTransCounter,5));
-				}
-				//According to the documentation for the outstanding transactions ack format, B01 only has to be a valid provider for the practice,
-				//and that will trigger acknowledgements for all providers of the practice. I am assuming here that the same is true for the 
-				//billing provider in field B03, because there is no real reason to limit the request to any particular provider.
-				//B01 CDA provider number 9 AN
-				strb.Append(Canadian.TidyAN(prov.NationalProvID,9));//already validated
-				//B02 (treating) provider office number 4 AN
-				strb.Append(Canadian.TidyAN(prov.CanadianOfficeNum,4));//already validated
-				if(formatVersion=="04") {
-					//B03 billing provider number 9 AN
-					//might need to account for possible 5 digit prov id assigned by carrier
-					strb.Append(Canadian.TidyAN(prov.NationalProvID,9));//already validated
-				}
-				#endregion
-				string result=Canadian.PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out string errorMsg);
+				string messageText=MakeOutstandingMessage(canadianRequestData,etransROT.OfficeSequenceNumber,etransROT.CarrierTransCounter);
+				string result=Canadian.PassToIca(messageText,clearinghouseClin,network,isAutomatic,out string errorMsg);
 				#region Outstanding Transactions Response
 				//Attach an ack to the etrans
 				Etrans etransAck=new Etrans();
@@ -1182,7 +1336,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				etransAck.EtransMessageTextNum=Etranss.SetMessage(etransAck.EtransNum,result);
 				etransROT.AckEtransNum=etransAck.EtransNum;
 				Etranss.Update(etransROT);
-				etransROT.EtransMessageTextNum=Etranss.SetMessage(etransROT.EtransNum,strb.ToString());
+				etransROT.EtransMessageTextNum=Etranss.SetMessage(etransROT.EtransNum,messageText);
 				#endregion
 				listEtransAcks.Add(etransAck);
 				if(errorMsg!="") {
@@ -1348,7 +1502,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///If the user initiated this call, then set the form and ccd delegate so the output can be printed.
 		///Otherwise, set form and ccd delegate to null to supress UI and printer output.</summary>
 		public static List<Etrans> GetOutstandingForDefault(Provider prov,string formatVersion="",Carrier carrier=null,
-			PrintCdaClaimForm printForm=null,PrintCCD printCCD=null)
+			PrintCdaClaimForm printForm=null,PrintCCD printCCD=null,ClaimRunWaiting funcRunWaiting=null)
 		{
 			List<Etrans> listEtrans=new List<Etrans>();
 			//If carrier is Alberta Blue Cross (ABC), then ClaimStream will be selected as the clearinghouseHq if the user has the recommended setup.
@@ -1361,26 +1515,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(String.IsNullOrEmpty(formatVersion) || formatVersion=="04") {//Version 04 request.
 				if(carrier==null) {//Version 04 request for all networks.
 					if(clearinghouseHq.CommBridge.In(EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2)) {
-						listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",null,null,printForm,printCCD));
+						listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",null,null,printForm,printCCD,funcRunWaiting));
 					}
 					else if(clearinghouseHq.CommBridge.In(EclaimsCommBridge.Claimstream,EclaimsCommBridge.None)) {//Claimstream or CanadaFakeClearinghouse
 						//Alberta Blue Cross (ABC) only accepts requests with a carrier specified (since there is only 1 carrier in their network).
-						listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",null,netTelusB,printForm,printCCD));
+						listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",null,netTelusB,printForm,printCCD,funcRunWaiting));
 					}
 				}
 				else {//Version 04 request for a specific carrier.  Could be for either ITRANS or ClaimStream, depending on clearinghouse selected above.
 					//Alberta Blue Cross (ABC) always has to be checked this way.
 					CanadianNetwork net=CanadianNetworks.GetNetwork(carrier.CanadianNetworkNum,clearinghouseClin);//We always know which network if the carrier is specified.
-					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",carrier,net,printForm,printCCD));
+					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"04",carrier,net,printForm,printCCD,funcRunWaiting));
 				}
 			}
 			if((String.IsNullOrEmpty(formatVersion) || formatVersion=="02") && carrier==null) {//Version 02 request.  Always an entire clearinghouse, not a carrier.
 				if(clearinghouseHq.CommBridge.In(EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2)) {
-					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"02",null,null,printForm,printCCD));
+					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"02",null,null,printForm,printCCD,funcRunWaiting));
 				}
 				else if(clearinghouseHq.CommBridge.In(EclaimsCommBridge.Claimstream,EclaimsCommBridge.None)) {//Claimstream or CanadaFakeClearinghouse
 					//Alberta Blue Cross (ABC) uses version 04.  Therefore, no need to ask for version 02 reports.
-					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"02",null,netTelusB,printForm,printCCD));
+					listEtrans.AddRange(CanadianOutput.GetOutstandingForClearinghouse(clearinghouseClin,prov,"02",null,netTelusB,printForm,printCCD,funcRunWaiting));
 				}
 			}
 			return listEtrans;

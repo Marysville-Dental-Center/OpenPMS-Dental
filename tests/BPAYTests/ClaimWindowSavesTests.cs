@@ -17,6 +17,7 @@ using OpenPmsApi.Tests;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect;
 using UnitTestsCore;
 using Api=OpenPmsDentalBusiness.Api;
 using Rig=BPAYTests.LedgerWindowRig;
@@ -38,6 +39,8 @@ namespace BPAYTests {
 		public int CountToLose;
 		///<summary>Of this operation; "" for whichever comes first.</summary>
 		public string OperationToLose="";
+		///<summary>Why a change of an insurance payment is refused; null for none.</summary>
+		public Func<JsonNode,(string code,string text)?>? FuncRefusePayment;
 		///<summary>What is sent is done only by Finish, as by a server that was cut off and goes on later.</summary>
 		public bool IsLate;
 		private readonly List<Action> _listLate=new List<Action>();
@@ -81,9 +84,22 @@ namespace BPAYTests {
 					WriteRow((long)jsonNode!["ClaimProcNum"]!,jsonNode);
 				}
 			}));
-			Claims.Answer("createClaimPayment",call => Do(call,() => OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=(double)(decimal)call.BodyJson!["CheckAmt"]!,
-				CheckNum=(string)call.BodyJson["CheckNum"]!,CheckDate=DateTime.Today,CarrierName="",BankBranch="",Note="" }),
+			Claims.Answer("createClaimPayment",call => FuncRefusePayment?.Invoke(call.BodyJson!) is (string code,string text) refusal ? FakeClaimsApi.Problem(422,refusal.code,refusal.text,null)
+				: Do(call,() => OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=(double)(decimal)call.BodyJson!["CheckAmt"]!,
+				CheckNum=(string)call.BodyJson["CheckNum"]!,CheckDate=DateTime.Today,CarrierName="",BankBranch="",Note=(string?)call.BodyJson["Note"]??"" }),
 				() => new Api.ClaimPayment { ClaimPaymentNum=PIn.Long(DataCore.GetScalar("SELECT MAX(ClaimPaymentNum) FROM claimpayment")) }));
+			Claims.Answer("updateClaimPayment",call => {
+				(string code,string text)? refusal=FuncRefusePayment?.Invoke(call.BodyJson!);
+				if(refusal!=null) {
+					return FakeClaimsApi.Problem(422,refusal.Value.code,refusal.Value.text,null);
+				}
+				ClaimPayment claimPayment=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.SelectOne(NumIn(call.Path));
+				claimPayment.CheckAmt=(double)((decimal?)call.BodyJson!["CheckAmt"]??(decimal)claimPayment.CheckAmt);
+				claimPayment.CheckNum=(string?)call.BodyJson["CheckNum"]??claimPayment.CheckNum;
+				claimPayment.Note=(string?)call.BodyJson["Note"]??claimPayment.Note;
+				OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Update(claimPayment);
+				return FakeClaimsApi.Json(200,ReadPayment(claimPayment.ClaimPaymentNum));
+			});
 			Claims.Answer("createClaimPaymentBatch",call => Do(call,() => {
 				long claimPaymentNum=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=300,CheckNum="",CheckDate=DateTime.Today,CarrierName="",BankBranch="",Note="",IsPartial=true });
 				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+",SecDateTEdit="+NextTime()+" WHERE Status="+POut.Int((int)ClaimProcStatus.Received)+" AND ClaimNum="+POut.Long(_claimNum));
@@ -744,6 +760,133 @@ namespace BPAYTests {
 				PatientNoteL.ActionShowOverride=null;
 				PatientNoteL.IsLogOffForced=false;
 			}
+		}
+
+		///<summary>A new insurance payment is saved after its card. When that save is refused, or the server doesn't answer, staff read that the card was charged, the window keeps the answer, and the next Save stores the
+		///payment once without another charge. Closing asks.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void InsurancePayment_TheCardIsCharged_AndTheSaveFails(bool isRefused) {
+			const string ANSWER="Transaction type: Sale, approved, synthetic";
+			const string AGAIN="The card was charged 100.00 (approval SYN123) already, and the payment isn't saved yet. Charge the card again?";
+			string checkNum="N"+_patient.PatNum;
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+checkNum);
+			Cache.Refresh(InvalidType.Defs);
+			int countCharges=0;
+			string buttonFirst="";
+			List<DialogResult> listResults=new List<DialogResult>();
+			void WorkWindow(bool isSavedAgain) {
+				FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(new ClaimPayment { CheckDate=DateTime.Today,CarrierName="Example Carrier",CheckNum="",BankBranch="",Note="" }) { IsNew=true };
+				Rig.WithOpen(formClaimPayEdit,() => {
+					Rig.Get<Control>(formClaimPayEdit,"textCheckNum").Text=checkNum;
+					Rig.Get<Control>(formClaimPayEdit,"textAmount").Text="100.00";
+					void PressCard() => Rig.Call(formClaimPayEdit,"RunInsurersCard",(Func<FormPayment,string?>)(x => {//the card company
+						countCharges++;
+						typeof(FormPayment).GetProperty(nameof(FormPayment.ApprovalOfInsurer))!.SetValue(x,new CardApproval(CreditCardSource.PaySimple,CardApproval.KindSale,100,"SYN123",0,0,false,null,true,true));
+						return ANSWER;
+					}));
+					PressCard();
+					_claimServer.FuncRefusePayment=x => isRefused ? ("locked","The date is locked.") : ((string,string)?)null;
+					_claimServer.CountToLose=isRefused ? 0 : 2;
+					Rig.Call(formClaimPayEdit,"butSave_Click");
+					listResults.Add(formClaimPayEdit.DialogResult);
+					StringAssert.Contains(Rig.Get<Control>(formClaimPayEdit,"textNote").Text,ANSWER);
+					if(isSavedAgain) {
+						PressCard();//asked first, and No
+						_claimServer.FuncRefusePayment=null;
+						Rig.Call(formClaimPayEdit,"butSave_Click");
+						listResults.Add(formClaimPayEdit.DialogResult);
+						return;
+					}
+					FormClosingEventArgs formClosingEventArgs=new FormClosingEventArgs(CloseReason.UserClosing,false);
+					formClaimPayEdit.DialogResult=DialogResult.Cancel;
+					Rig.Call(formClaimPayEdit,"FormClaimPayEdit_FormClosing",null,formClosingEventArgs);
+					Assert.IsTrue(formClosingEventArgs.Cancel,"No: the window stays.");
+					Assert.AreEqual("&No",buttonFirst,"Enter closes nothing.");
+					formClaimPayEdit.DialogResult=DialogResult.OK;//for the rig's own close
+				});
+			}
+			DialogResult? No(string x) {
+				if(!x.Contains("all the same?",StringComparison.Ordinal) && !x.Contains(AGAIN,StringComparison.Ordinal)) {
+					return null;
+				}
+				buttonFirst=(Application.OpenForms.Cast<Form>().Last(y => y.GetType().Name=="FormUiMessageBox").AcceptButton as Control)?.Text??"";
+				return DialogResult.No;
+			}
+			List<string> listMessages=Rig.Run(() => WorkWindow(isSavedAgain:true),No);
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("The card was charged "+100m.ToString("n")+" (approval SYN123), but the payment isn't saved yet. Press Save again.",StringComparison.Ordinal)),messages);
+			Assert.AreEqual((1,1,"&No"),(listMessages.Count(x => x.Contains(AGAIN,StringComparison.Ordinal)),countCharges,buttonFirst),"Pressed again, and Enter runs no card. "+messages);
+			CollectionAssert.AreEqual(new[] { DialogResult.None,DialogResult.OK },listResults,messages);
+			Assert.AreEqual(1,CountChecks(checkNum),messages);
+			StringAssert.Contains(DataCore.GetScalar("SELECT Note FROM claimpayment WHERE CheckNum='"+POut.String(checkNum)+"'"),ANSWER);
+			checkNum="M"+_patient.PatNum;
+			listMessages=Rig.Run(() => WorkWindow(isSavedAgain:false),No);
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("all the same?",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
+		///<summary>A stored insurance payment whose change the server refuses, as of its amount on a deposit or its clinic with claims attached: the card was charged first, each time anew, and the save refused
+		///afterwards. The card company is a stand-in that counts.</summary>
+		[TestMethod]
+		[DataRow("deposit_amount","Not allowed to change the amount on checks attached to deposits.")]
+		[DataRow("claims_attached","Not allowed to change clinic when claims are attached.")]
+		public void InsurancePayment_ACardIsRunOnlyOnAStoredPayment(string code,string text) {
+			const string ANSWER="Transaction type: Sale, approved, synthetic";
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check I"+_patient.PatNum);
+			Cache.Refresh(InvalidType.Defs);
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=DateTime.Today,CheckAmt=100,CarrierName="Example Carrier",CheckNum="I"+_patient.PatNum,BankBranch="",Note="",PayType=Defs.GetDefsForCategory(DefCat.InsurancePaymentType,true).Last().DefNum };
+			OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(claimPayment);
+			ClaimPayment GetStored() => OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.SelectOne(claimPayment.ClaimPaymentNum);
+			int countCharges=0;
+			double amountStoredAtCharge=0;
+			string? RunCard(FormPayment formPayment,bool isApproved) {
+				countCharges++;
+				amountStoredAtCharge=GetStored().CheckAmt;
+				return isApproved ? ANSWER : null;
+			}
+			DialogResult dialogResult=DialogResult.None;
+			bool isStoredForCard=false;
+			void WorkWindow(bool isApproved,int countPresses=1) {
+				FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(GetStored());
+				Rig.WithOpen(formClaimPayEdit,() => {
+					Rig.Get<Control>(formClaimPayEdit,"textAmount").Text="90.00";
+					for(int i=0;i<countPresses;i++) {
+						Rig.Call(formClaimPayEdit,"RunInsurersCard",(Func<FormPayment,string?>)(x => RunCard(x,isApproved)));
+					}
+					formClaimPayEdit.DialogResult=DialogResult.Cancel;//as its X does when it is shown as a dialog
+					formClaimPayEdit.Close();
+					dialogResult=formClaimPayEdit.DialogResult;
+					isStoredForCard=formClaimPayEdit.IsStoredForCard;
+				});
+			}
+			DialogResult? GoOn(string x) => x.Contains("does not match Total Payments attached",StringComparison.Ordinal) ? DialogResult.OK : (DialogResult?)null;
+			//Refused: no card, however often it is pressed, and the payment is as it was.
+			_claimServer.FuncRefusePayment=x => x["CheckAmt"]==null ? ((string,string)?)null : (code,text);
+			List<string> listMessages=Rig.Run(() => WorkWindow(isApproved:true,countPresses:2),GoOn);
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual((0,100d,""),(countCharges,GetStored().CheckAmt,GetStored().Note),messages);
+			Assert.AreEqual(2,listMessages.Count(x => x.Contains(text,StringComparison.Ordinal)),messages);
+			Assert.AreEqual((DialogResult.Cancel,false),(dialogResult,isStoredForCard));
+			//Taken, and the card declined: the payment is stored as it was typed, and nothing of a card.
+			_claimServer.FuncRefusePayment=null;
+			messages=string.Join(" | ",Rig.Run(() => WorkWindow(isApproved:false),GoOn));
+			Assert.AreEqual((1,90d,90d,""),(countCharges,amountStoredAtCharge,GetStored().CheckAmt,GetStored().Note),messages);
+			Assert.AreEqual((DialogResult.Cancel,true),(dialogResult,isStoredForCard),"The window behind shows it anew.");
+			//Approved: only the answer is written after the charge, and closing neither asks nor takes the payment for one that was never entered.
+			int countCalls=_claimServer.CallsOf("updateClaimPayment").Count;
+			messages=string.Join(" | ",Rig.Run(() => WorkWindow(isApproved:true),GoOn));
+			Assert.AreEqual((2,90d),(countCharges,GetStored().CheckAmt),messages);
+			StringAssert.Contains(GetStored().Note,ANSWER);
+			Assert.AreEqual(countCalls+2,_claimServer.CallsOf("updateClaimPayment").Count,"Before the card, and the answer.");
+			CollectionAssert.AreEqual(new[] { "Note" },_claimServer.CallsOf("updateClaimPayment").Last().BodyJson!.AsObject().Select(x => x.Key).ToList());
+			Assert.IsFalse(messages.Contains("A card was run",StringComparison.Ordinal),messages);
+			Assert.AreEqual(DialogResult.OK,dialogResult,messages);
+			//The answer cannot be stored: it stays in the window, and closing asks.
+			_claimServer.FuncRefusePayment=x => x["CheckAmt"]==null ? ("record_busy","Another user is saving it.") : ((string,string)?)null;
+			messages=string.Join(" | ",Rig.Run(() => WorkWindow(isApproved:true),x => x.Contains("A card was run",StringComparison.Ordinal) ? DialogResult.Yes : GoOn(x)));
+			StringAssert.Contains(messages,"The card company's answer is in the note. It isn't saved yet. Press Save again.");
+			StringAssert.Contains(messages,"A card was run in this window.");
 		}
 
 		///<summary>The check whose answer was lost is there, and somebody has corrected it since: the same again makes no second one, however often it is pressed, and staff read what it says now.</summary>

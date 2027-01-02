@@ -26,7 +26,7 @@ namespace OpenPmsDentalBusiness{
 		private static string _curComputerNameT;
 		///<summary>Remember the password that the user typed in. This is always saved on Log On. 
 		///Do not store it in the database.  We will need it when connecting to the web service.
-		///Needed for CEMT and reporting servers. If eCW, then this is already encrypted.</summary>
+		///Needed for reporting servers. If eCW, then this is already encrypted.</summary>
 		private static string _passwordTyped;
 		///<summary>The password that the user typed in.</summary>
 		[ThreadStatic]
@@ -99,7 +99,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Remember the password that the user typed in. This is always saved on Log On. 
 		///Do not store it in the database.  We will need it when connecting to the web service.
-		///Needed for CEMT and reporting servers. If eCW, then this is already encrypted.</summary>
+		///Needed for reporting servers. If eCW, then this is already encrypted.</summary>
 		public static string PasswordTyped {
 			get {
 				if(_passwordTypedT!=null) {
@@ -249,8 +249,7 @@ namespace OpenPmsDentalBusiness{
 			if(!GroupPermissions.PermTakesDates(perm)){
 				return true;
 			}
-			//Include CEMT users, as a CEMT user could be logged in when this is checked.
-			DateTime dateLimit =GetDateLimit(perm,curUser.GetGroups(true).Select(x => x.UserGroupNum).ToList()); 
+			DateTime dateLimit =GetDateLimit(perm,curUser.GetGroups().Select(x => x.UserGroupNum).ToList()); 
 			if(date>dateLimit){//authorized
 				return true;
 			}

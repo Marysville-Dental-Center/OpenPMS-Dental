@@ -58,7 +58,7 @@ package built.
   `/programlinks/<n>` (the program link's setup).
 - **HL7's sending application** (MSH-3 of the HL7 definitions' messages, and MSH-3 and PID-3.4 of the EHR messages) is a setting,
   `Hl7SendingApplication` in the program's settings, defaulting to "Open PMS"; **Setup > Advanced Setup > HL7** edits it (Setup
-  permission), so an interface that expects Open Dental's name can keep it. CDAnet's software ID "OD1" stays.
+  permission), so an interface that expects Open Dental's name can keep it. CDAnet's software ID "OD1" stayed then; since 2027-01-01 the practice types in the one its network gives it ([CANADA-LS7](CANADA-LS7.md)).
 
 ## Tests
 

@@ -284,7 +284,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
 - `AuthMethod` says how the program signed the user in: `Password` for its own sign-in, `OperatingSystem` for the Windows sign-in
   (`DomainLoginEnabled`). `SessionName` is the computer's name, as `computerpref` has it; `LogComputerName` the one the Audit Trail
   has, two on a remote desktop; `LogSource` `None`: what is done in the session is logged as the program logs it itself (3.4); `LogCulture` and `LogFormat` how this
-  computer writes dates and amounts (`ApiLogFormats`: the culture with the program's short date and what the user set in Windows; sent always, en-US too). `ClinicNum` is the clinic the program works
+  computer writes dates and amounts (`ApiLogFormats`: the culture with the program's short date and what the user set in Windows; sent always, en-US too); `ClientVersion` the program's
+  version, as in its heartbeat, by which the API knows for each session what it leaves to the program (sent always; server 1.0.0 leaves it aside). `ClinicNum` is the clinic the program works
   in when clinics are on; a later clinic change needs a new session, which the first package that routes an area with clinic data designs.
 - **When the session opens:** at sign-in, on every computer with an API address (the owner, 2026-12-10: "Yes, at sign-in
   (Recommended)"; [API-EVENTS](../port-notes/API-EVENTS.md)), so that the event stream runs from the start. It is opened off the UI
@@ -305,7 +306,7 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   session by `ApiConnection.GetEvents` and ended with it), `Types` the union of what is subscribed, resumed with `Last-Event-ID`, closed
   while the user is inactive (3.5) and reopened at the next input. The transport's streaming call (`ApiTransport.OpenEventStreamAsync`)
   uses the same TLS, certificate and token as every call, reads line by line with a read timeout of 45 seconds and no overall limit, and
-  refuses as a whole a line over 64 KiB or an event that is not a `SystemEvent`. Subscribers so far: the claim report retrieval, Claims
+  refuses as a whole a line over 64 KiB or an event that is not a `SystemEvent`. Subscribers so far: Claims
   to Send, Clearinghouse Payers and the API's alerts in Alerts (n) (ALERTS-ONE); the signal table's polling and every timer stay as the fallback.
 - **The security log:** the API writes its entries under the real user (proposal 6.3). For a routed write the adapter does not also write
   the entry the business method wrote, so nothing is logged twice; entries for what happens only in the program (opening a window, printing)
@@ -829,6 +830,13 @@ in the log; no request to any host but the configured one; the address rules and
 
 **Not in API-0** (CLAUDE.md, a visual change): no approvals are added to `approved.tsv`; the gallery at 100% and 150% is made by a test
 the owner's review runs on a connected desktop, and a layout audit runs everywhere.
+
+**A server from before the pin.** The program works with a server that is older than the specification it was generated from. A member that such a server leaves out of an answer (the specification's words: "Left out by a server from before it") is
+not required in the generated types, and what reads it takes a missing one as unknown. A member of a request that an older server would refuse is sent only when the capabilities list its feature, and everything that says what was read only with the
+feature `AsReadCompared` on `/capabilities` (`ChangedWhole.IsAsReadCompared`). A command that names its records by number alone (a merge, a deletion, the end of a group) is made within `ShownRecords`, by which the window says
+what it showed: each record is read once more, and when it is another by now nothing is sent. The tests hold it: `tests/OpenPmsApiTests/ReleasedServers/1.0.0.txt` is what server 1.0.0 takes and answers, made from the specification's commit that describes it (`tools/api-client/released_server.py`).
+`ReleasedServerTests` compares the generated client with it, and each request that the tests of the API make the program build is looked at just before it goes (`ReleasedServer.WatchRequests`), unless the test plays a later server. So a new generation
+of the client says at once what the released server would refuse. When a practice can no longer have that server, the file of the next one takes its place.
 
 ### 3.12 API-PIN2: the pin moves before CRM-1b
 

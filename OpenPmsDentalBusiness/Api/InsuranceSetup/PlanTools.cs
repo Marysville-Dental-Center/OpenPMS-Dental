@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			JsonObject jsonObjectBody=InsuranceCalls.ToBody(new MergeInsPlansRequest { PlanNums=listPlanNums.Where(x => x!=planNumInto).Distinct().ToList() });
 			jsonObjectBody[nameof(MergeInsPlansRequest.Answers)]=new JsonObject { [CodeBlueBookRowsDeleted]=InsuranceCalls.Yes };
 			try {
+				Rows.ShownRecords.AddETags<InsPlan>(jsonObjectBody,ApiOperations.MergeInsPlans,"insurance plan",listPlanNums.Append(planNumInto));
 				JsonObject jsonObject=InsuranceCalls.SayingWhatIsGone("plans",() => InsuranceCalls.Post<JsonObject>(ApiOperations.MergeInsPlans,jsonObjectBody,nameof(InsPlan.PlanNum),planNumInto,
 					InsuranceCalls.TimeoutMany));
 				insPlanMergeResult.ListPlanNumsMerged=(jsonObject["MergedPlanNums"] as JsonArray??new JsonArray()).Select(x => SetupLists.SetupListsApi.GetLong(x)).ToList();
@@ -30,9 +31,30 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			return insPlanMergeResult;
 		}
 
+		public const string PathMove="/insplans/{PlanNum}/MoveSubscribers";
+		///<summary>Each subscriber who is moved gets a new subscription. Server 1.0.0 takes an old one of the same subscriber and ID that nobody uses, with its end date: a family then has a coverage that is over.</summary>
+		public const string FeatureNewSubscriptions="NewSubscriptions";
+		///<summary>Tests only: answers in place of the capabilities.</summary>
+		public static Func<bool>? FuncIsNewSubscriptionsOverride { get; set; }
+
+		///<summary>Why this server may not move subscribers; "" when it may.</summary>
+		public static string GetProblemOfMove() {
+			return GetProblemOfMove(ApiConnection.GetCapabilities());
+		}
+
+		public static string GetProblemOfMove(SystemCapabilities? systemCapabilities) {
+			bool isServed=FuncIsNewSubscriptionsOverride!=null ? FuncIsNewSubscriptionsOverride()
+				: systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,PathMove,FeatureNewSubscriptions);
+			return isServed ? "" : "This version of the OpenPMS API can give a subscriber an old coverage back that has ended. Nothing was moved. Update the OpenPMS API.";
+		}
+
 		///<summary>InsSubs.MoveSubscribers: a run of minutes, followed until it has ended. Returns the number of subscribers moved. Throws ApplicationException when it
 		///was refused or stopped.</summary>
 		public static long MoveSubscribers(long planNumFrom,long planNumInto) {
+			string problem=GetProblemOfMove();
+			if(problem!="") {
+				throw new ApplicationException(problem);
+			}
 			return InsuranceCalls.Refusing(() => {
 				InsPlanMoveRun insPlanMoveRun=InsuranceCalls.Post<InsPlanMoveRun>(ApiOperations.MoveInsPlanSubscribers,new MoveInsPlanSubscribersRequest { IntoPlanNum=planNumInto },
 					nameof(InsPlan.PlanNum),planNumFrom);

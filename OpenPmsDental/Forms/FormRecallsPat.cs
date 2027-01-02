@@ -192,6 +192,8 @@ namespace OpenPmsDental {
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			labelSeveral.Visible=Recalls.HasSeveralSpecial(_listRecalls);//PARITY-WEB: not only when the window closes
+			labelSeveral.ForeColor=UiTheme.GetColor(EnumUiColor.Danger);
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -254,16 +256,7 @@ namespace OpenPmsDental {
 
 		private void FormRecallsPat_FormClosing(object sender,FormClosingEventArgs e) {
 			//check for duplicates that might cause a malfunction.
-			int prophyCount=0;
-			for(int i=0;i<_listRecalls.Count;i++) {
-				if(RecallTypes.ProphyType==_listRecalls[i].RecallTypeNum) {
-					prophyCount++;
-				}
-				if(RecallTypes.PerioType==_listRecalls[i].RecallTypeNum) {
-					prophyCount++;
-				}
-			}
-			if(prophyCount>1) {
+			if(Recalls.HasSeveralSpecial(_listRecalls)) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Multiple prophy and/or perio recalls detected.  A patient should have only one prophy or perio recall, and the calculations will not work correctly otherwise.  Continue anyway?")){
 					e.Cancel=true;
 				}

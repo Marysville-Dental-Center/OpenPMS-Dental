@@ -334,9 +334,10 @@ namespace BPAYTests {
 					LedgerWindowRig.Set(formRpDPPOvercharged,"_patNum",families.Patient.PatNum);
 					LedgerWindowRig.Call(formRpDPPOvercharged,"FillGrid");
 					Assert.AreEqual(overcharged!=0 ? 1 : 0,LedgerWindowRig.Get<GridOD>(formRpDPPOvercharged,"gridMain").ListGridRows.Count);
+					LedgerWindowRig.Get<GridOD>(formRpDPPOvercharged,"gridMain").SetAll(true);
 					LedgerWindowRig.Call(formRpDPPOvercharged,"butFix_Click");
 				});
-			},text => text.Contains("offsetting debits") ? DialogResult.Yes : (DialogResult?)null);
+			},text => text.Contains("offsetting debits") ? DialogResult.Yes : text.Contains("Please select the overcharged items first.") ? DialogResult.OK : (DialogResult?)null);
 			Assert.AreEqual(100-overcharged,PayPlanCharges.GetForPayPlan(families.PayPlan.PayPlanNum).Sum(x => x.Principal),0.001);
 		}
 

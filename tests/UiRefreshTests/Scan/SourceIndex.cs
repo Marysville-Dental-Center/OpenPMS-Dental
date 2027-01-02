@@ -18,7 +18,7 @@ namespace UiRefreshTests.Scan {
 		///<summary>Simple type names that the program's source (OpenPmsDental) creates with "new".</summary>
 		public HashSet<string> SetNewInProgram=new HashSet<string>();
 		///<summary>The folders the index reads, relative to the repository root.</summary>
-		public static readonly string[] ArrayFolders=new string[] { "OpenPmsDental","CentralManager","CodeBase","DatabaseIntegrityCheck",
+		public static readonly string[] ArrayFolders=new string[] { "OpenPmsDental","CodeBase","DatabaseIntegrityCheck",
 			"DocumentationBuilder","MySQLManager","ODR","OpenPmsDentalBusiness","OpenPmsDentalDbSettings","OpenPmsDentalGraph","OpenPmsDentalHL7",
 			"RdlDesign","RdlViewer","ServiceManager","SparksToothChart","UpdateFileCopier","WpfControlsOD","xCrudGenerator" };
 		private static SourceIndex _sourceIndex;

@@ -109,6 +109,7 @@ namespace OpenPmsDental{
 				comboCommBridge.Items.Add(translatedCommBridgeName,commBridge);
 			}
 			MakeLabelApiConnection();
+			MakeCanadaControls();
 			MakeNotToldBoxes();
 			if(ClearinghouseCalls.IsReadOn() && !IsNew) {
 				MakePasswordStored();
@@ -338,6 +339,7 @@ namespace OpenPmsDental{
 		private void FillOpenPmsApi() {
 			bool isOpenPmsApi=comboCommBridge.GetSelected<EclaimsCommBridge>()==EclaimsCommBridge.OpenPmsApi;
 			ShowOpenPmsApi(isOpenPmsApi,isOpenPmsApi ? OpenPmsApiClearinghouse.GetConnectionText(ApiConnection.GetAddressText()) : "");
+			ShowCanada(IsCanadianConnection());
 		}
 
 		///<summary>CH-API: the line naming this computer's API connection, in the place of the line about values (shown for the OpenPMS API only).
@@ -621,6 +623,9 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"Description cannot be blank.");//HQ
 					return false;
 				}
+				if(!IsSoftwareNumberValid()) {
+					return false;
+				}
 				if(GetFormat().In(ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)) {//HQ
 					if(textISA02.Text.Length>10) {
 						MsgBox.Show(this,"ISA02 must be 10 characters or less.");
@@ -700,7 +705,7 @@ namespace OpenPmsDental{
 			}
 			
 			//todo: Check all parts of program to allow either trailing slash or not
-			if(checkIsClaimExportAllowed.Checked && textExportPath.Text!="") {
+			if((checkIsClaimExportAllowed.Checked || IsCanadianConnection()) && textExportPath.Text!="") {
 				bool hasResult=CheckOrCreateDirectory(textExportPath.Text,pathName:"Export");
 				if(!hasResult) {
 					return false;
@@ -815,6 +820,7 @@ namespace OpenPmsDental{
 			else {
 				textSenderTelephone.IsFormattingEnabled=true;
 			}
+			ShowSoftwareNumber();
 		}
 
 		private void radio_Click(object sender,EventArgs e) {
@@ -862,6 +868,7 @@ namespace OpenPmsDental{
 			if(!SaveToCache()) {//Validation failed.
 				return;//Block user from leaving.
 			}
+			CanadaL.TellWhenSwitchedOn(this,ClearinghouseHq,wasOn:!IsNew && Canadian.IsConnection(ClearinghouseHqOld.CommBridge));
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
 				if(SaveRouted()) {
 					SavePreferences();

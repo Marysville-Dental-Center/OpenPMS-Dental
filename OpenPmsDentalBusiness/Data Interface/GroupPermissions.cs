@@ -238,7 +238,7 @@ namespace OpenPmsDentalBusiness{
 			UpdateInTable(groupPermission);
 		}
 
-		///<summary>Deletes GroupPermissions based on primary key.  Do not call this method unless you have checked specific dependencies first.  E.g. after deleting this permission, there will still be a security admin user.  This method is only called from the CEMT sync.  RemovePermission should probably be used instead.</summary>
+		///<summary>Deletes GroupPermissions based on primary key.  Do not call this method unless you have checked specific dependencies first.  E.g. after deleting this permission, there will still be a security admin user.  The program does not call it; RemovePermission should probably be used instead.</summary>
 		public static void Delete(GroupPermission groupPermission) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
@@ -247,22 +247,6 @@ namespace OpenPmsDentalBusiness{
 			SecurityCalls.CheckDirect("GroupPermissions.Delete");//MA-ROUTE-SECURITY
 			string command="DELETE FROM "+GetTableName(groupPermission.PermType)+" WHERE "+GetKeyColumn(groupPermission.PermType)+" = "
 				+POut.Long(groupPermission.GroupPermNum);
-			Db.NonQ(command);
-		}
-
-		///<summary>Deletes without using the cache. Cannot trust GroupPermNum when dealing with remote DB so we rely on every other field to check.</summary>
-		public static void DeleteNoCache(GroupPermission groupPermission) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),groupPermission);
-				return;
-			}
-			SecurityCalls.CheckDirect("GroupPermissions.DeleteNoCache");//MA-ROUTE-SECURITY: the Central Manager's
-			string command=$@"DELETE FROM {GetTableName(groupPermission.PermType)}
-				WHERE {DbHelper.IsDate("NewerDate",groupPermission.NewerDate)}
-				AND NewerDays={POut.Int(groupPermission.NewerDays)}
-				AND UserGroupNum={POut.Long(groupPermission.UserGroupNum)}
-				AND PermType={POut.Int((int)groupPermission.PermType)}
-				AND FKey={POut.Long(groupPermission.FKey)}";
 			Db.NonQ(command);
 		}
 
@@ -497,7 +481,7 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasPermissionForAdjType(Def defAdjType,bool suppressMessage = true) {
 			Meth.NoCheckMiddleTierRole();
 			List<UserGroup> listUserGroupsAdjTypeDeny=UserGroups.GetForPermission(EnumPermType.AdjustmentTypeDeny);
-			List<UserGroup> listUserGroupsForUser=UserGroups.GetForUser(Security.CurUser.UserNum,Security.CurUser.IsFromCentralManager);
+			List<UserGroup> listUserGroupsForUser=UserGroups.GetForUser(Security.CurUser.UserNum);
 			List<UserGroup> listUserGroupsForUserWithAdjTypeDeny=listUserGroupsForUser.FindAll(x => listUserGroupsAdjTypeDeny.Any(y => y.UserGroupNum==x.UserGroupNum));
 			List<long> listUserGroupNums=listUserGroupsForUserWithAdjTypeDeny.Select(x => x.UserGroupNum).ToList();
 			List<GroupPermission> listGroupPermissions=GetForUserGroups(listUserGroupNums, EnumPermType.AdjustmentTypeDeny)

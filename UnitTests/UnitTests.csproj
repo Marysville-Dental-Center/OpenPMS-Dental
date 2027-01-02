@@ -215,7 +215,6 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\CentralManager\xCentralManager.csproj" />
     <ProjectReference Include="..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\OpenPmsDental\OpenPmsDental.csproj" />

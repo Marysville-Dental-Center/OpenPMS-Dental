@@ -33,7 +33,7 @@ The list in Clearinghouses has more entries than these. Some can't be used with 
 
 ![Clearinghouses: the Claims group says who sends the claims](../screenshots/howto-own-clearinghouse-setting.png)
 
-The computers need the OpenPMS API to send: if it does not answer, nothing is sent or printed, and Open PMS says so. A practice in Canada can't use this version.
+The computers need the OpenPMS API to send: if it does not answer, nothing is sent or printed, and Open PMS says so. In Canada claims don't go out electronically yet: [claims in a Canadian practice](claims-in-canada.md).
 
 ## Every day
 

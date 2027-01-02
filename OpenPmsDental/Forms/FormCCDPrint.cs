@@ -75,7 +75,6 @@ namespace OpenPmsDental {
 		private List<ClaimProc> _listClaimProcs;
 		private List<Procedure> _listProcedureExtracted;
 		private string _messageText;
-		private List<PatPlan> _listPatPlansForPat;
 		private PatPlan _patPlanPri;
 		private PatPlan _patPlanSec;
 		private Clinic _clinic;
@@ -86,6 +85,10 @@ namespace OpenPmsDental {
 		private string _docDescript="";
 		///<summary>For saving the printed document to PDF.</summary>
 		private MigraDoc.DocumentObjectModel.Document _pdfDocument=null;
+		///<summary>LEGACY-SEND (LS-7): what was read for the form, which its copies and the answers inside it show too.</summary>
+		private CcdPrintData _ccdPrintData;
+		///<summary>The second carrier's answer, which came inside the first one's. The form still has the first claim, so nothing of it is written there.</summary>
+		private bool _isInsideAnother;
 		#endregion Fields - Private
 
 		#region Constructors and System Print Handlers
@@ -100,7 +103,9 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Only called internally.</summary>
-		protected FormCCDPrint(Etrans eTrans,string messageText,int pCopiesToPrint,bool isPAutoPrint,bool isPPatientCopy) {
+		protected FormCCDPrint(Etrans eTrans,string messageText,int pCopiesToPrint,bool isPAutoPrint,bool isPPatientCopy,CcdPrintData ccdPrintData,bool isInsideAnother=false) {
+			_isInsideAnother=isInsideAnother;
+			_ccdPrintData=ccdPrintData;
 			_etrans=eTrans;
 			_messageText=messageText;
 			_copiesToPrint=pCopiesToPrint;
@@ -139,8 +144,8 @@ namespace OpenPmsDental {
 		private void Init(){
 			InitializeComponent();
 			InitializeLayoutManager();
-			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Claims)) {//READS-INS, piece 9: until the API has the form's operation
-				string text=Lan.g(this,"The form for a Canadian payer's answer isn't available through the OpenPMS API yet. The answer's text is in the window of its transaction.");
+			if(_ccdPrintData==null && !InsuranceL.TryRead(() => _ccdPrintData=CcdPrintData.Read(_etrans,_messageText??""))) {//which said why
+				string text=Lan.g(this,"The form of the carrier's answer could not be shown. Open it again from the claim's history.");
 				bool? isMailed=IsMailedOnPaper(_messageText);
 				if(isMailed==true) {
 					text+="\r\n\r\n"+Lan.g(this,"The carrier has requested this claim be sent in the mail using a printed claim form. Print it from the Edit Claim window.");
@@ -152,83 +157,35 @@ namespace OpenPmsDental {
 				return;
 			}
 			_penBreakLine.Width=2;
-			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Paper);
-			if(_claim==null) {//ex: for eligibility, when there is no claim to overwrite _carrier below.
-				if(_etrans.CarrierNum!=0) {
-					_carrier=Carriers.GetCarrier(_etrans.CarrierNum);
-				}
-				if(_etrans.PlanNum!=0) {
-					_insplan=InsPlans.GetPlan(_etrans.PlanNum,new List<InsPlan>());
-				}
-				if(_etrans.InsSubNum!=0) {
-					_insSub=InsSubs.GetSub(_etrans.InsSubNum,new List<InsSub>());
-					_patientSubscriber=Patients.GetPat(_insSub.Subscriber);
-				}
-			}
-			if(_etrans.PatNum!=0) { //Some transactions are not patient specific.
-				_patient=Patients.GetPat(_etrans.PatNum);
-				_listPatPlansForPat=PatPlans.Refresh(_etrans.PatNum);
-				_claim=Claims.GetClaim(_etrans.ClaimNum);//Claim can be null for eligibility.
-				if(_claim!=null) {
-					//Get primary info
-					_insSub=InsSubs.GetSub(_claim.InsSubNum,new List<InsSub>());
-					_patientSubscriber=Patients.GetPat(_insSub.Subscriber);
-					_insplan=InsPlans.GetPlan(_claim.PlanNum,new List<InsPlan>());
-					_patPlanPri=PatPlans.GetFromList(_listPatPlansForPat,_insSub.InsSubNum);
-					_carrier=Carriers.GetCarrier(_insplan.CarrierNum);
-					//Get secondary info
-					if(_claim.InsSubNum2!=0) {
-						_patPlanSec=PatPlans.GetFromList(_listPatPlansForPat,_claim.InsSubNum2);
-						_insSub2=InsSubs.GetSub(_claim.InsSubNum2,new List<InsSub>());
-						_patientSubscriber2=Patients.GetPat(_insSub2.Subscriber);
-						_insplan2=InsPlans.GetPlan(_claim.PlanNum2,new List<InsPlan>());
-						_carrierOther=Carriers.GetCarrier(_insplan2.CarrierNum);
-					}
-					//Provider info
-					_providerTreat=Providers.GetProv(_claim.ProvTreat);
-					_providerBill=Providers.GetProv(_claim.ProvBill);
-					//Claim related info
-					_listClaimProcs=ClaimProcs.RefreshForClaim(_claim.ClaimNum);
-					long clinicNum=0;
-					for(int i=0;i<_listClaimProcs.Count;i++) {
-						if(_listClaimProcs[i].ClinicNum!=0) {
-							clinicNum=_listClaimProcs[i].ClinicNum;
-							break;
-						}
-					}
-					if(clinicNum!=0) {
-						_clinic=Clinics.GetClinic(clinicNum);
-					}
-					else if(PrefC.HasClinicsEnabled && Clinics.GetCount() > 0) {
-						_clinic=Clinics.GetFirst();
-					}
-				}
-				if(_providerTreat==null) {
-					_providerTreat=Providers.GetProv(Patients.GetProvNum(_patient));
-				}
-				if(_providerBill==null) {
-					_providerBill=Providers.GetProv(Patients.GetProvNum(_patient));
-				}
-				List<Procedure> listProcedures=Procedures.Refresh(_etrans.PatNum);
-				_listProcedureExtracted=Procedures.GetCanadianExtractedTeeth(listProcedures);
-			}
+			_patient=_ccdPrintData.Patient_;
+			_claim=_ccdPrintData.Claim_;
+			_listClaimProcs=_ccdPrintData.ListClaimProcs;
+			_carrier=_ccdPrintData.Carrier_;
+			_insplan=_ccdPrintData.Plan;
+			_insSub=_ccdPrintData.Sub;
+			_patientSubscriber=_ccdPrintData.Subscriber;
+			_patPlanPri=_ccdPrintData.PatPlan_;
+			_carrierOther=_ccdPrintData.Carrier2;
+			_insplan2=_ccdPrintData.Plan2;
+			_insSub2=_ccdPrintData.Sub2;
+			_patientSubscriber2=_ccdPrintData.Subscriber2;
+			_patPlanSec=_ccdPrintData.PatPlan2;
+			_providerTreat=_ccdPrintData.ProviderTreat;
+			_providerBill=_ccdPrintData.ProviderBill;
+			_clinic=_ccdPrintData.Clinic_;
+			_listProcedureExtracted=_ccdPrintData.ListExtracted;
 			if(_messageText==null || _messageText.Length<23) {
 				MessageBox.Show(Lan.g(this,"CCD message format too short")+": "+_messageText);
 				Close();
 				return;
 			}
 			_ccdReceived=new CCDFieldInputter(_messageText);//Input the fields of the given message.
-			CCDField fieldA02=_ccdReceived.GetFieldById("A02");
-			if(fieldA02?.valuestr!=null) {
-				Etrans etransSent=Etranss.GetForSequenceNumberCanada(fieldA02.valuestr);
-				if(etransSent!=null && etransSent.EtransMessageTextNum!=0) {
-					try {
-						string messageSent=EtransMessageTexts.GetMessageText(etransSent.EtransMessageTextNum);
-						_ccdSent=new CCDFieldInputter(messageSent);
-					}
-					catch(Exception ex) {
-						ex.DoNothing();
-					}
+			if(_ccdPrintData.TextSent!="") {
+				try {
+					_ccdSent=new CCDFieldInputter(_ccdPrintData.TextSent);
+				}
+				catch(Exception ex) {
+					ex.DoNothing();
 				}
 			}
 			CCDField ccdFieldLanguageOfInsured=_ccdReceived.GetFieldById("G27");
@@ -309,7 +266,7 @@ namespace OpenPmsDental {
 				if(_isAutoPrint) {
 					if(_responseStatus!="R") { //We are not required to automatically print rejection notices.
 						//Automatically print a patient copy only. We are never required to autoprint a dentist copy, but it can be done manually instead.
-						new FormCCDPrint(_etrans.Copy(),_messageText,1,false,true);
+						new FormCCDPrint(_etrans.Copy(),_messageText,1,false,true,_ccdPrintData);
 					}
 				}
 				if(_responseStatus!="R" && _formId=="05") { //Manual claim form
@@ -329,7 +286,7 @@ namespace OpenPmsDental {
 				}
 				else { //All other Canadian forms
 					if(ODBuild.IsDebug()) {
-						new FormCCDPrint(_etrans.Copy(),_messageText,0,false,_doPrintPatientCopy);//In debug mode, show the form on screen to save paper. Do not print to printer.
+						new FormCCDPrint(_etrans.Copy(),_messageText,0,false,_doPrintPatientCopy,_ccdPrintData);//In debug mode, show the form on screen to save paper. Do not print to printer.
 					}
 					else {
 						//Print to the printer in Release mode.
@@ -371,13 +328,21 @@ namespace OpenPmsDental {
 				}
 				//Print the remaining copies recursively.
 				if(_copiesToPrint>=2) {
-					new FormCCDPrint(_etrans.Copy(),_messageText,_copiesToPrint-1,false,_doPrintPatientCopy);
+					new FormCCDPrint(_etrans.Copy(),_messageText,_copiesToPrint-1,false,_doPrintPatientCopy,_ccdPrintData,_isInsideAnother);
 				}
 			}
 			CCDField ccdFieldEmbeddedTransaction=_ccdReceived.GetFieldById("G40");
 			if(ccdFieldEmbeddedTransaction!=null) {
-				new FormCCDPrint(_etrans.Copy(),ccdFieldEmbeddedTransaction.valuestr,_copiesToPrint,_isAutoPrint,_doPrintPatientCopy);
+				new FormCCDPrint(_etrans.Copy(),ccdFieldEmbeddedTransaction.valuestr,_copiesToPrint,_isAutoPrint,_doPrintPatientCopy,_ccdPrintData,isInsideAnother:true);
 			}
+		}
+
+		///<summary>Where staff find the second carrier's answer: on the claim to that carrier, by its name and the day of service.</summary>
+		public static string GetTextOfOtherInsurance(string carrierName,DateTime? dateService) {
+			string claim=Lan.g("FormCCDPrint","the claim to")+" "+(string.IsNullOrWhiteSpace(carrierName) ? Lan.g("FormCCDPrint","the patient's other insurance") : carrierName)
+				+(dateService==null || dateService.Value.Year<1880 ? "" : " "+Lan.g("FormCCDPrint","for")+" "+dateService.Value.ToShortDateString());
+			return Lan.g("FormCCDPrint","This answer belongs to")+" "+claim+".\r\n"
+				+Lan.g("FormCCDPrint","Open it from that claim's history and write the amounts there. If the answer isn't there, enter the payment on that claim by hand.");
 		}
 
 		private PrintDocument CreatePrintDocument() {
@@ -401,22 +366,20 @@ namespace OpenPmsDental {
 		}
 		
 		private void butOverride_Click(object sender,EventArgs e) {
-			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)) {
+			if(_isInsideAnother) {
+				MessageBox.Show(this,GetTextOfOtherInsurance(_carrierOther?.CarrierName,_claim?.DateService));
 				return;
 			}
-			try {
-				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE: what follows writes the claim and its procedures itself
-					MsgBox.Show(this,"The claim's amounts can't be overwritten from this form through the OpenPMS API yet. Enter them in the claim.");
-					return;
-				}
-			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				MessageBox.Show(this,ex.Message);
+			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)) {
 				return;
 			}
 			//The following 2 checks mimic logic found in Canadian.EOBImportHelper(...)
 			if(!_transactionCode.In("21","23")) {
 				MsgBox.Show(this,"You can only write claim amounts with either EOBs or Predetermination EOBs.");
+				return;
+			}
+			if(_claim==null) {//When claim is null then claimprocs is also null.  See Init() for when claim can be null.
+				MsgBox.Show(this,"The claim associated to this form could not be found.");
 				return;
 			}
 			if(_listClaimProcs.Exists(x => x.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapComplete) || x.ClaimPaymentNum!=0)) {
@@ -427,11 +390,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot import because the number of procedures reported in the response does not match the total count of procedures listed in the response.");
 				return;
 			}
-			if(_claim==null) {//When claim is null then claimprocs is also null.  See Init() for when claim can be null.
-				MsgBox.Show(this,"The claim associated to this form could not be found.");
+			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Overwrite amounts on the claim with values from this form?\r\nCannot be reversed except manually.")) {
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Overwrite amounts on the claim with values from this form?\r\nCannot be reversed except manually.")) {
+			if(CanadianRequester.IsUsed()) {//LEGACY-SEND (LS-7)
+				PostEobRouted();
 				return;
 			}
 			List<Procedure> listProcedures=Procedures.Refresh(_etrans.PatNum);
@@ -456,6 +419,31 @@ namespace OpenPmsDental {
 			MsgBox.Show(this,"Done");
 		}
 
+		///<summary>The OpenPMS API posts what this form shows (postCanadianEob). Its checks are the ones above, on the claim as it is by then.</summary>
+		private void PostEobRouted() {
+			OpenPmsDentalBusiness.Api.CanadianOutcome canadianOutcome=null;
+			try {
+				ClaimL.RunWaiting(Lan.g(this,"Entering the payment..."),false,null,
+					() => canadianOutcome=OpenPmsDentalBusiness.Api.ApiClaims.PostCanadianEob(_etrans.EtransNum,CanadianAnswerReader.Read(_messageText).Message));
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				return;
+			}
+			catch(ApplicationException ex) {//the answer cannot be read
+				MessageBox.Show(this,ex.Message);
+				return;
+			}
+			if(canadianOutcome.Eob=="Posted") {
+				FormClaimEdit.ShowProviderTransferWindow(_claim,_patient,Patients.GetFamily(_claim.PatNum));
+			}
+			if(!string.IsNullOrEmpty(canadianOutcome.EobReason)) {
+				MessageBox.Show(this,canadianOutcome.EobReason);
+				return;
+			}
+			MsgBox.Show(this,"Done");
+		}
+
 		private void butBack_Click(object sender,EventArgs e) {
 			if(printPreviewControl1.StartPage==0)
 				return;
@@ -471,11 +459,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
-			new FormCCDPrint(_etrans.Copy(),_messageText,1,false,true);
+			new FormCCDPrint(_etrans.Copy(),_messageText,1,false,true,_ccdPrintData);
 		}
 
 		private void butPrintDentist_Click(object sender,EventArgs e) {
-			new FormCCDPrint(_etrans.Copy(),_messageText,1,false,false);
+			new FormCCDPrint(_etrans.Copy(),_messageText,1,false,false,_ccdPrintData);
 		}
 
 		public void ShowDisplayMessages(){
@@ -1054,18 +1042,8 @@ namespace OpenPmsDental {
 			else if(_claim!=null) { //Claim ACK or EOB
 				//Retreive the predetermination number for this claim from the transaction history.
 				_text="";//There may not be a predetermination, so we first clear the text.
-				List<Etrans> listEtrans=Etranss.GetAllForOneClaim(_claim.ClaimNum);//Claim not null here.
-				Etrans eTransPredetermEob=null;
-				for(int i=0;i<listEtrans.Count;i++) {//Etrans entries are chronological, so we find the most recent one starting at the end of the list.
-					if(listEtrans[i].Etype==EtransType.PredetermEOB_CA) {//Predeterm EOBs only not Predeterm Acks, because only EOBs have been truely processed by the carrier.
-						if(eTransPredetermEob==null || listEtrans[i].DateTimeTrans>eTransPredetermEob.DateTimeTrans) {
-							eTransPredetermEob=listEtrans[i];
-						}
-					}
-				}
-				if(eTransPredetermEob!=null) {
-					string predetermResponseMessage=EtransMessageTexts.GetMessageText(eTransPredetermEob.EtransMessageTextNum);
-					CCDFieldInputter ccdFieldInputterPredetermResponseFields=new CCDFieldInputter(predetermResponseMessage);
+				if(_ccdPrintData.TextPredetermination!="") {//Predeterm EOBs only not Predeterm Acks, because only EOBs have been truely processed by the carrier.
+					CCDFieldInputter ccdFieldInputterPredetermResponseFields=new CCDFieldInputter(_ccdPrintData.TextPredetermination);
 					CCDField predetermFieldG01=ccdFieldInputterPredetermResponseFields.GetFieldById("G01");
 					if(predetermFieldG01!=null) {
 						_text=predetermFieldG01.valuestr;//finally retreive the predetermination number.
@@ -1610,7 +1588,7 @@ namespace OpenPmsDental {
 			bool isEOB=_transactionCode=="21" || _transactionCode=="23";
 			CCDField[] ccdFieldArrayNoteNumbers=_ccdReceived.GetFieldsById("G45");//Used to looking up note reference numbers.
 			if(_listClaimProcs!=null) {
-				List <Procedure> listProcedures=Procedures.Refresh(_etrans.PatNum);
+				List <Procedure> listProcedures=_ccdPrintData.ListProcedures;
 				float amountWidth=g.MeasureString("****.**",_documentGenerator.standardFont).Width;
 				//The rest of the CCDField[] object should all be the same length, since they come bundled together as part 
 				//of each procedure.
@@ -1684,7 +1662,7 @@ namespace OpenPmsDental {
 							break;
 						}
 					}
-					Procedure procedure=Procedures.GetOneProc(claimProc.ProcNum,false);
+					Procedure procedure=_ccdPrintData.GetProcedure(claimProc.ProcNum);
 					_text=claimProc.CodeSent.PadLeft(6,' ');//Field F08
 					_documentGenerator.DrawString(g,_text,procedureColumn,0);
 					_text=Tooth.Display(procedure.ToothNum);//Field F10
@@ -2101,11 +2079,11 @@ namespace OpenPmsDental {
 				}
 				listClaimProcsOrdered.Insert(j,claimProc);
 			}
-			List <Procedure> listProcedures=Procedures.Refresh(_etrans.PatNum);
+			List <Procedure> listProcedures=_ccdPrintData.ListProcedures;
 			decimal totalSubmitted=0;
 			for(int i=0;i<listClaimProcsOrdered.Count;i++) {
 				ClaimProc claimProc=listClaimProcsOrdered[i];
-				procedure=Procedures.GetOneProc(claimProc.ProcNum,false);
+				procedure=_ccdPrintData.GetProcedure(claimProc.ProcNum);
 				_text=claimProc.CodeSent.PadLeft(6,' ');
 				_documentGenerator.DrawString(g,_text,_x,0);
 				_text=ProcedureCodes.GetProcCode(procedure.CodeNum).Descript;
@@ -2275,7 +2253,7 @@ namespace OpenPmsDental {
 		}
 
 		private void PrintProcedureListEOB(Graphics g) {
-			List<Procedure> listProcedures=Procedures.Refresh(_etrans.PatNum);
+			List<Procedure> listProcedures=_ccdPrintData.ListProcedures;
 			Font font=_documentGenerator.standardFont;
 			_documentGenerator.standardFont=_fontStandardSmall;
 			float procedureCodeColumn=_x;
@@ -2328,7 +2306,7 @@ namespace OpenPmsDental {
 				//List the current procedure.
 				ClaimProc claimproc=_listClaimProcs[i];
 				_x=_documentGenerator.StartElement();
-				procedure=Procedures.GetOneProc(claimproc.ProcNum,false);
+				procedure=_ccdPrintData.GetProcedure(claimproc.ProcNum);
 				_text=claimproc.CodeSent.PadLeft(6,' ');
 				_documentGenerator.DrawString(g,_text,_x,0);//procedure code
 				_text=ProcedureCodes.GetProcCode(procedure.CodeNum).Descript;

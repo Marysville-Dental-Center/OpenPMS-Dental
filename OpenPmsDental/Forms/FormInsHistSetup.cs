@@ -346,6 +346,7 @@ namespace OpenPmsDental {
 			}
 			List<string> listMessages=new List<string>();
 			Patient patient=ProceduresArea.IsOn() ? new Patient { PatNum=_patNum } : Patients.GetPat(_patNum);//the API reads what else it needs
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfETag(OpenPmsDentalBusiness.Api.ApiOperations.SaveProcedureInsuranceHistory,_insHistShown.ETag).Begin();
 			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(patient,_insSub,listActions,_insHistShown.ListClaimProcs))) {//MA-ROUTE-PROC
 				return;
 			}

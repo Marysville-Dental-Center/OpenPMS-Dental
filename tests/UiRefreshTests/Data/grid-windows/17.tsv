@@ -1,2 +1,8 @@
 window	slice	mode	note
 fyiReporting.RdlDesign.MDIChild	17	tool	UI-CLOSE: nothing to lay out (the report editor docked to fill the window)
+OpenPmsDental.ImageShares.ControlReady	17	hand	SHARE-IMAGES: what is ready, at the top of Imaging; laid out in code with UiGrid's distances
+OpenPmsDental.ImageShares.FormBeforeAndAfter	17	hand	SHARE-IMAGES: the slider and its column; laid out in code with UiGrid's distances
+OpenPmsDental.ImageShares.FormShareWithPatient	17	hand	SHARE-IMAGES: the images to share; laid out in code with UiGrid's distances
+OpenPmsDental.ImageShares.FormSharedPicture	17	hand	SHARE-IMAGES: one of them, large; laid out in code with UiGrid's distances
+OpenPmsDental.FormInsVerifyHistory	17	hand	PARITY-WEB: made on the grid, by hand
+OpenPmsDental.FormConfirmMessages	17	hand	PARITY-WEB: made on the grid, by hand; its Load closes up the rows that are not shown

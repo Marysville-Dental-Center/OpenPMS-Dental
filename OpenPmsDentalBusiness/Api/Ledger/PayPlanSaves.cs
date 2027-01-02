@@ -357,23 +357,24 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return new HashSet<long>((jsonNode as JsonArray??new JsonArray()).Select(x => x!.GetValue<long>()));
 		}
 
-		///<summary>Deletes charges. Returns the ones that stay: with a payment, or the down payment's.</summary>
-		public static List<PayPlanCharge> DeleteCharges(List<PayPlanCharge> listPayPlanCharges) {
+		///<summary>Deletes charges. Returns the ones that stay: with a payment, or the down payment's. funcAsk: with PayPlanReckoning the server asks once about all that are paid in part, and nothing was deleted until
+		///then.</summary>
+		public static List<PayPlanCharge> DeleteCharges(List<PayPlanCharge> listPayPlanCharges,Func<ApiQuestion,string?>? funcAsk=null) {
 			PayPlanChargesDeleted payPlanChargesDeleted=LedgerCalls.Save<PayPlanChargesDeleted>(listPayPlanCharges,ApiOperations.DeletePayPlanCharges,
-				new JsonObject { ["PayPlanChargeNums"]=ToArray(listPayPlanCharges.Select(x => x.PayPlanChargeNum)) },what:"charge").Value!;
+				new JsonObject { ["PayPlanChargeNums"]=ToArray(listPayPlanCharges.Select(x => x.PayPlanChargeNum)) },PayPlanReckoning.IsServed() ? funcAsk : null,what:"charge").Value!;
 			HashSet<long> hashSetNotDeleted=new HashSet<long>(payPlanChargesDeleted.NotDeleted.Select(x => x.PayPlanChargeNum));
 			return listPayPlanCharges.FindAll(x => hashSetNotDeleted.Contains(x.PayPlanChargeNum));
 		}
 
 		///<summary>Edit Payment Plan Charge's Save: what differs from the charge as the window read it.</summary>
-		public static void UpdateCharge(PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld) {
+		public static void UpdateCharge(PayPlanCharge payPlanCharge,PayPlanCharge payPlanChargeOld,Func<ApiQuestion,string?>? funcAsk=null) {
 			List<ApiRowField> listChanged=LedgerCalls.GetChanged(payPlanCharge,payPlanChargeOld);
 			if(listChanged.Count==0) {
 				return;//the program writes the same row again, without a log line
 			}
 			ApiOperation apiOperation=ApiOperations.UpdatePayPlanCharge;
 			Dictionary<string,long> pathValues=LedgerCalls.Path("PayPlanChargeNum",payPlanChargeOld.PayPlanChargeNum);
-			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlanCharge,apiOperation,LedgerCalls.ToBody(payPlanCharge,listChanged),null,pathValues,
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payPlanCharge,apiOperation,LedgerCalls.ToBody(payPlanCharge,listChanged),PayPlanReckoning.IsServed() ? funcAsk : null,pathValues,
 				() => LedgerCalls.CheckUnchanged(apiOperation,ApiOperations.GetPayPlanCharge,pathValues,payPlanCharge,payPlanChargeOld,"charge"),what:"charge").Value!;
 			LedgerCalls.TakeStored(payPlanCharge,LedgerCalls.ToRow<PayPlanCharge>(jsonObject,apiOperation));
 		}

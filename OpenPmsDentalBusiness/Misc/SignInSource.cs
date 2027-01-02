@@ -41,10 +41,8 @@ namespace OpenPmsDentalBusiness {
 		bool IsNameTyped { get; }
 		///<summary>A badge is enough. False when it only picks the name, and a password is typed.</summary>
 		bool IsBadgeAlone { get; }
-		///<summary>There are users of a Central Manager, whom the window lists on request.</summary>
-		bool HasUsersOfCentralManager();
 		///<summary>The names to pick from; with IsNameTyped, those that a typed name is compared with.</summary>
-		List<string> GetUserNames(bool isOfCentralManager);
+		List<string> GetUserNames();
 		///<summary>"" when there is no such user.</summary>
 		string GetUserName(long userNum);
 		///<summary>Of a name that GetUserNames gave; 0 when there is none.</summary>
@@ -96,12 +94,8 @@ namespace OpenPmsDentalBusiness {
 			get { return !PrefC.GetBool(PrefName.SecurityBadgesRequirePassword); }
 		}
 
-		public bool HasUsersOfCentralManager() {
-			return Userods.HasUsersForCEMTNoCache();
-		}
-
-		public List<string> GetUserNames(bool isOfCentralManager) {
-			return Userods.GetUserNamesNoCache(isOfCentralManager);
+		public List<string> GetUserNames() {
+			return Userods.GetUserNamesNoCache();
 		}
 
 		public string GetUserName(long userNum) {

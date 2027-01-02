@@ -30,13 +30,32 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>Saves what differs between the row and the one the window loaded, unless someone else changed the row since. Returns whether anything
 		///differed.</summary>
 		public static bool Update<T>(T rowNew,T rowOld) where T:TableBase {
-			return For<T>().Update(rowNew,rowOld);
+			return For<T>().Update(rowNew,rowOld,null);
+		}
+
+		///<summary>extra: members of the request that are no columns of the row. Not sent when nothing differs.</summary>
+		public static bool Update<T>(T rowNew,T rowOld,JsonObject? extra) where T:TableBase {
+			return For<T>().Update(rowNew,rowOld,extra);
 		}
 
 		///<summary>Saves what differs between the row and what the API has now, for a caller that holds no old row: it cannot tell a change made
 		///elsewhere. Returns whether anything differed.</summary>
 		public static bool Update<T>(T rowNew) where T:TableBase {
 			return For<T>().Update(rowNew);
+		}
+
+		///<summary>The record's version as it is now.</summary>
+		internal static string ReadETag<T>(long num) where T:TableBase {
+			return For<T>().ReadETag(num);
+		}
+
+		///<summary>The record's version, when it is still as the row; else ApiPreconditionFailedException, as when the API refuses what somebody else changed.</summary>
+		internal static string ReadETagAsShown<T>(T row,ApiOperation apiOperation,string what) where T:TableBase {
+			return For<T>().ReadETagAsShown(row,apiOperation,what);
+		}
+
+		internal static long GetNum<T>(T row) where T:TableBase {
+			return (long)(ApiRowValues.FromField(ApiRowTables.Get<T>().FieldKey,row)??0L);
 		}
 
 		public static void Delete<T>(T row) where T:TableBase {
@@ -93,7 +112,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return key;
 		}
 
-		public bool Update(T rowNew,T rowOld) {
+		public bool Update(T rowNew,T rowOld,JsonObject? extra=null) {
 			ApiOperation apiOperation=Require(_apiRowTable.Update,"update");
 			long key=GetKey(rowNew);
 			if(key!=GetKey(rowOld)) {
@@ -115,7 +134,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			if(!IsSameRow(rowOld,apiResponse.Value!,operationIdRead)) {
 				throw MakeChangedElsewhere(apiOperation,"item");
 			}
-			SendUpdate(apiSession,apiOperation,rowNew,key,listChanged,apiResponse.ETag);
+			SendUpdate(apiSession,apiOperation,rowNew,key,listChanged,apiResponse.ETag,extra);
 			return true;
 		}
 
@@ -144,10 +163,13 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			apiSession.Send<ApiEmpty>(new ApiCall(apiOperation) { PathValues=PathOf(key),IfMatch=apiResponse.ETag,Query=_listQuery });
 		}
 
-		private void SendUpdate(ApiSession apiSession,ApiOperation apiOperation,T rowNew,long key,List<ApiRowField> listChanged,string eTag) {
+		private void SendUpdate(ApiSession apiSession,ApiOperation apiOperation,T rowNew,long key,List<ApiRowField> listChanged,string eTag,JsonObject? extra=null) {
 			JsonObject jsonObjectBody=new JsonObject();
 			foreach(ApiRowField apiRowField in listChanged) {
 				jsonObjectBody[apiRowField.Column.Name]=ToSend(apiRowField,rowNew,apiOperation);
+			}
+			foreach(KeyValuePair<string,JsonNode?> keyValuePair in extra??new JsonObject()) {
+				jsonObjectBody[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
 			}
 			//The key is kept only for the very same update of the very same state: an update that arrived is seen when the row is read again.
 			string signature=jsonObjectBody.ToJsonString();
@@ -157,6 +179,15 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 			SendKept(apiSession,rowNew,apiKeptSave,new ApiCall(apiOperation) { PathValues=PathOf(key),Body=jsonObjectBody,IfMatch=eTag,Query=_listQuery });
 			apiSession.KeptSaves.Forget(rowNew);
+		}
+
+		internal string ReadETag(long key) {
+			return Read(_funcGetSession(),key).ETag;
+		}
+
+		internal string ReadETagAsShown(T row,ApiOperation apiOperation,string what) {
+			ApiResponse<JsonObject> apiResponse=Read(_funcGetSession(),GetKey(row));
+			return IsSameRow(row,apiResponse.Value!,_apiRowTable.Get!.OperationId) ? apiResponse.ETag : throw MakeChangedElsewhere(apiOperation,what);
 		}
 
 		private ApiResponse<JsonObject> Read(ApiSession apiSession,long key) {

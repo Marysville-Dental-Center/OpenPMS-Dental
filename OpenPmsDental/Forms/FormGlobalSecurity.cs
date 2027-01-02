@@ -60,10 +60,6 @@ namespace OpenPmsDental {
 			if(PrefC.GetDate(PrefName.SecurityLockDate).Year>1880) {
 				textDateLock.Text=PrefC.GetDate(PrefName.SecurityLockDate).ToShortDateString();
 			}
-			if(PrefC.GetBool(PrefName.CentralManagerSecurityLock)) {
-				butChange.Enabled=false;
-				labelGlobalDateLockDisabled.Visible=true;
-			}
 			List<UserGroup> listGroupsNotAdmin=UserGroups.GetList().FindAll(x => !GroupPermissions.HasPermission(x.UserGroupNum,EnumPermType.SecurityAdmin,0));
 			for(int i=0;i<listGroupsNotAdmin.Count;i++){
 				comboGroups.Items.Add(listGroupsNotAdmin[i].Description,listGroupsNotAdmin[i]);

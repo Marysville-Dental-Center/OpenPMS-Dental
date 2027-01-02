@@ -124,8 +124,6 @@ namespace OpenPmsDental{
 		private OpenPmsDentalGraph.FormDashboardEditTab _formDashboardEditTab;
 		///<summary>Tracks the reminder tasks for the currently logged in user.  Is null until the first signal refresh.  Includes new and viewed tasks.</summary>
 		private List<Task> _listTasksReminders=null;
-		///<summary>Gets initialized or refreshed when searching for archived task lists to exclude from reminders</summary>
-		private Dictionary<long,TaskList> _dictionaryAllTaskLists;
 		///<summary>Tracks reminder tasks that were not allowed to popup because we had too many FormTaskEdit windows open already.</summary>
 		private List<Task> _listTasksRemindersOverLimit=null;
 		///<summary>CATCHUP-PROG (docs/specs/catch-up-program.md, section 3): how far the reminders have been checked, so one that came due while the
@@ -133,8 +131,6 @@ namespace OpenPmsDental{
 		private readonly TaskReminderCatchUp _taskReminderCatchUp=new TaskReminderCatchUp();
 		///<summary>Tracks the normal (non-reminder) tasks for the currently logged in user.  Is null until the first signal refresh.</summary>
 		private List<long> _listTaskNumsNormal=null;
-		///<summary>Tracks the UserNum of the user for which the _listReminderTaskNums and _listOtherTaskNums belong to so we can compensate for different users logging off/on.</summary>
-		private long _userNumTasks=0;
 		///<summary>The date the appointment module reminders tab was last refreshed.</summary>
 		private DateTime _dateReminderRefresh=DateTime.MinValue;
 		///<summary>The alerts of the current user and clinic.</summary>
@@ -143,15 +139,11 @@ namespace OpenPmsDental{
 		private FormLoginFailed _formLoginFailed=null;
 		///<summary>We will send a maximum of 1 exception to HQ that occurs when processing signals.</summary>
 		private Exception _exceptionSignalsTick;
-		///<summary>This will be set to true if regular signal processing has been paused due to inactivity, or if a user is logged out.  When signal processing resumes, the current Application.ProductVersion will be compared to the db value of PrefName.ProgramVersion and if these two versions don't match, the user will get a message box informing them that OD will have to shutdown and the user will have to relaunch to correct the version mismatch.  We will also check the UpdateInProgressOnComputerName and CorruptedDatabase prefs.</summary>
-		private bool _onlyProcessHighPrioritySignals=false;
+		///<summary>True while nobody is at work here or nobody is signed in: no task pops up then.</summary>
+		private bool _isSignalProcessingPaused=false;
 		///<summary>This is the location of the splitter at 96dpi. That way, it can be reliably and consistently redrawn, regardless of the current dpi.  Either X or Y will be ignored.  For example, if it's docked to the bottom, then only Y will be used.</summary>
 		private PointF _pointFPanelSplitter96dpi;
 		private FormCareCreditTransactions _formCareCreditTransactions;
-		///<summary>This is used for checking for shutdown signals while inactive, see SignalsTickWhileInactive()</summary>
-		private DateTime _dateTimeSignalShutdownLastChecked=DateTime.MinValue;
-		///<summary>SPEED step 2: the start has not asked yet whether indexes are switched off. See CheckIndexesInBackground().</summary>
-		private bool _isIndexCheckDue;
 		///<summary>Only instance of Dynamic Pay Plan Overcharge window.</summary>
 		private FormRpDPPOvercharged _formRpDPPOvercharged;
 		///<summary>There is one instance of this object. References are passed to each module. This object is never initialized other than this one spot. This abbreviation is approved because this will be very heavily used and needs to not take up space.</summary>
@@ -578,7 +570,7 @@ namespace OpenPmsDental{
 					if(chooseDatabaseInfo2==null && chooseDatabaseInfo.NoShow==YN.Yes && chooseDatabaseInfo.UseDynamicMode) {
 						chooseDatabaseInfo2=chooseDatabaseInfo;
 					}
-					if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2,isIndexCheckLater:true)) {//In Release, refreshes the Pref cache if conversion successful.
+					if(!PrefsStartup(isSilentUpdate,chooseDatabaseInfo2)) {//In Release, refreshes the Pref cache if conversion successful.
 						Cursor=Cursors.Default;
 						formSplash.Close();
 						if(ExitCode==0) {
@@ -637,18 +629,7 @@ namespace OpenPmsDental{
 			if(!isListsAfterSignIn) {
 				MakeFromLists(isListsRead:false);
 			}
-			//Spawn a thread so that attempting to start services on this computer does not hinder the loading time of Open Dental.
-			//This is placed before login on pupose so it will run even when the user does not login properly.
-			//Not without a database: of the program's own services the HL7 service does not run in this version, and the updater starts with Windows (its setup keeps it from starting while its files are replaced).
-			if(!isWithoutDatabase) {
-				BeginODServiceStarterThread();
-			}
 			formSplash.Close();
-			//We are about to start signal processing high priority signals for the first time so set the initial refresh timestamp.
-			//Low priority signal processing doesn't start until a user logs in.
-			if(!isWithoutDatabase) {//else the event stream brings them
-				Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
-			}
 			if(!isListsAfterSignIn) {
 				StartTimerSignals();
 			}
@@ -783,7 +764,6 @@ namespace OpenPmsDental{
 			Bridges.TigerView.StartFileWatcher();
 			_menuItemXChargeReconcile.Available=false;
 			//Setup > eForms is available in Release builds too (Open Dental 24.4). eForms are filled on a workstation in the office.
-			TurnOffHqSupplementalBackups();
 			Logger.LogToPath("BackupReminder",LogPath.Startup,LogPhase.Unspecified);
 			//Users can have strange values in their preference table which can cause unhandled exceptions when the parsed date is manipulated.
 			//Manipulate DateTime.Today instead since it should always yield a reasonable DateTime for manipulation.
@@ -804,12 +784,6 @@ namespace OpenPmsDental{
 			Logger.LogToPath("FillPatientButton",LogPath.Startup,LogPhase.Unspecified);
 			FillPatientButton(null);
 			ProcessCommandLine();
-			ODException.SwallowAnyException(() => {
-				Logger.LogToPath("UpdateHeartBeat",LogPath.Startup,LogPhase.Unspecified);
-				if(_workstationHeartbeat==null) {//READS-L5: else sent since the program's start
-					Computers.UpdateHeartBeat(ODEnvironment.MachineName,true);
-				}
-			});
 			Text=PatientL.GetMainTitle(Patients.GetPat(PatNumCur),Clinics.ClinicNum);
 			Security.DateTimeLastActivity=DateTime.Now;
 			//Certificate stores for emails need to be created on all computers since any of the computers are able to potentially send encrypted email.
@@ -849,11 +823,15 @@ namespace OpenPmsDental{
 			}
 			_menuItemDefaultCCProcs.Available=false;
 			Logger.LogToPath("LanguageAndRegion",LogPath.Startup,LogPhase.Unspecified);
-			if(PrefC.GetString(PrefName.LanguageAndRegion)!=CultureInfo.CurrentCulture.Name && !ComputerPrefs.LocalComputer.NoShowLanguage) {
+			bool isRegionMixed=ClaimsLegacySetting.IsRegionMixed(CultureInfo.CurrentCulture.Name,PrefC.GetString(PrefName.LanguageAndRegion));//asked each time: it decides how claims are made and sent
+			if(PrefC.GetString(PrefName.LanguageAndRegion)!=CultureInfo.CurrentCulture.Name && (isRegionMixed || !ComputerPrefs.LocalComputer.NoShowLanguage)) {
 				StringBuilder stringBuilder=new StringBuilder();
 				stringBuilder.AppendLine(Lans.g(this,"Warning, having mismatched language settings between the workstation and server may cause the program to behave in unexpected ways"));
 				stringBuilder.AppendLine(Lans.g(this,"Database setting: ")+ PrefC.GetString(PrefName.LanguageAndRegion)??"");
 				stringBuilder.AppendLine(Lans.g(this,"Computer setting: ")+CultureInfo.CurrentCulture.Name);
+				if(isRegionMixed) {
+					stringBuilder.AppendLine(Lans.g(this,ClaimsLegacySetting.TextCanadaRegionMixed));
+				}
 				stringBuilder.AppendLine(Lans.g(this,"Would you like to view the language and region setup window?"));
 				if(MessageBox.Show(stringBuilder.ToString(),"",MessageBoxButtons.YesNo)==DialogResult.Yes){
 					using FormLanguageAndRegion formLanguageAndRegion=new FormLanguageAndRegion();
@@ -870,16 +848,10 @@ namespace OpenPmsDental{
 			Logger.LogToPath("UpdateLocalComputerOS",LogPath.Startup,LogPhase.Unspecified);
 			ComputerPrefs.UpdateLocalComputerOS();
 			Tasks.NavTaskDelegate=S_TaskNumLoad;
-			Logger.LogToPath("SignalLastRefreshed",LogPath.Startup,LogPhase.Unspecified);
-			//We are about to start signal processing regular priority signals for the first time so set the initial refresh timestamp.
-			//High priority signal processing was started earlier
-			Signalods.DateTRegularPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
-			Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed;
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
 			ImagesWaitingL.TellAtSignIn(this);
 			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
 			StartDictation();//SCRIBE-1c: the same for dictation
-			_=CheckIndexesInBackground();
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again
 			Logger.LogToPath("MainBorderColors",LogPath.Startup,LogPhase.Unspecified);
 			List<Def> listDefsMisColors=Defs.GetDefsForCategory(DefCat.MiscColors);
@@ -1358,9 +1330,8 @@ namespace OpenPmsDental{
 			return PrefsStartup(false,null);
 		}
 
-		///<summary>Returns false if it can't complete a conversion, find datapath, or validate registration key. A silent update will have no UI elements appear. model stores all the info used within the choose database window. Stores all information entered within the window. isIndexCheckLater: at the program's start; the check for switched off indexes may wait until the program shows
-		///(CheckIndexesInBackground), and _isIndexCheckDue says so.</summary>
-		private bool PrefsStartup(bool isSilentUpdate,ChooseDatabaseInfo chooseDatabaseInfo,bool isIndexCheckLater=false){
+		///<summary>Returns false if it can't complete a conversion, find datapath, or validate registration key. A silent update will have no UI elements appear. model stores all the info used within the choose database window. Stores all information entered within the window.</summary>
+		private bool PrefsStartup(bool isSilentUpdate,ChooseDatabaseInfo chooseDatabaseInfo){
 			try {
 				Cache.Refresh(InvalidType.Prefs);
 			}
@@ -1377,7 +1348,7 @@ namespace OpenPmsDental{
 			if(!doVersionsMatch) {
 				return false;
 			}
-			//Fork version guard (backlog Risk R1). Runs before anything writes to the database (index re-enabling, the MySQL version backup and
+			//Fork version guard (backlog Risk R1). Runs before anything writes to the database (the MySQL version backup and
 			//repair, any conversion), in Debug builds too. It only reads the version preferences and fork markers.
 			//READS-L5: the OpenPMS API may have said it all already: then the database is not asked, and there is nothing to convert, to pull or to publish.
 			bool isGatePassed=!isSilentUpdate && IsProgramGatePassed();
@@ -1387,12 +1358,6 @@ namespace OpenPmsDental{
 					Environment.Exit(ExitCode);
 				}
 				return false;
-			}
-			//Check to see if this is a backup that needs it's indexes re-enabled. The question opens every table: half a second after the server started. So the start
-			//asks it in the background (SPEED step 2, row 8), except before an update of the database, whose steps should find the indexes working.
-			_isIndexCheckDue=isIndexCheckLater && !isSilentUpdate && (isGatePassed || (forkDbState.IsForkMarked && !ForkVersionGuard.Evaluate(forkDbState).HasPendingMigrations));
-			if(!_isIndexCheckDue) {
-				Shared.EnableIndexesIfNeeded(isSilentUpdate);
 			}
 			//The preference cache has been filled from the local database connection at this point.
 			//It is now safe to have all cache classes check for a read-only server and use it if set up correctly.
@@ -1507,24 +1472,6 @@ namespace OpenPmsDental{
 			return true;
 		}
 
-		///<summary>SPEED step 2, row 8: asks in the background whether this is a restored backup whose indexes are switched off (PrefsStartup left it open). Only when it is, the
-		///progress window comes and switches them on, as at the start before.</summary>
-		private async System.Threading.Tasks.Task CheckIndexesInBackground() {
-			if(!_isIndexCheckDue) {
-				return;
-			}
-			_isIndexCheckDue=false;
-			try {
-				List<string> listTableNames=await System.Threading.Tasks.Task.Run(() => MiscData.GetTablesDisabledIndexes());
-				if(listTableNames.Count>0 && !IsDisposed) {
-					Shared.EnableIndexes(listTableNames,isSilent:false);
-				}
-			}
-			catch(Exception ex) {
-				Logger.LogToPath("GetTablesDisabledIndexes failed: "+ex.GetType().Name,LogPath.Startup,LogPhase.Unspecified);//as before, nobody is told: the program works without
-			}
-		}
-
 		private bool CheckProgramVersionsReportandReadOnly(bool isSilentUpdate) {
 			string programVersionReadOnly="";
 			string programVersionReport="";
@@ -1585,56 +1532,6 @@ namespace OpenPmsDental{
 				return false;
 			}
 			return true;
-		}
-
-		public static bool CheckCorruptedReportandRead() {
-			bool isReportCorrupted=false;
-			bool isReadOnlyCorrupted=false;
-			string message="";
-			if(!string.IsNullOrEmpty(PrefC.GetStringSilent(PrefName.ReadOnlyServerCompName))) {//Preference might not exist in old version
-				string connectStrReadOnly="";
-				if(PrefC.ReadOnlyServer.IsMiddleTier) {
-					connectStrReadOnly=PrefC.ReadOnlyServer.URI;
-				}
-				else {
-					connectStrReadOnly=DataConnection.BuildPreferenceServerConnectionString(PrefC.ReadOnlyServer.Server, PrefC.ReadOnlyServer.Database,
-						PrefC.ReadOnlyServer.MySqlUser,PrefC.ReadOnlyServer.MySqlPass,PrefC.ReadOnlyServer.SslCa);
-				}
-				try {
-					isReadOnlyCorrupted=DataConnection.GetCorruptedDatabasePref(connectStrReadOnly);
-					if(isReadOnlyCorrupted) {
-						message+="Read Only Server is corrupted.\n";
-					}
-				}
-				catch(Exception ex) {
-					MsgBox.Show("Read Only Server: "+ex.Message);
-					isReadOnlyCorrupted=true;
-				}
-			}
-			if(!string.IsNullOrEmpty(PrefC.GetStringSilent(PrefName.ReportingServerCompName))) {//Preference might not exist in old version
-				string connectStrReport="";
-				if(PrefC.ReportingServer.IsMiddleTier) {
-					connectStrReport=PrefC.ReportingServer.URI;
-				}
-				else {
-					connectStrReport=DataConnection.BuildPreferenceServerConnectionString(PrefC.ReportingServer.Server,PrefC.ReportingServer.Database,
-						PrefC.ReportingServer.MySqlUser, PrefC.ReportingServer.MySqlPass,PrefC.ReportingServer.SslCa);
-				}
-				try {
-					isReportCorrupted=DataConnection.GetCorruptedDatabasePref(connectStrReport);
-					if(isReportCorrupted) {
-						message+="Report Server is corrupted.";
-					}
-				}
-				catch(Exception ex) {
-					MsgBox.Show("Report Only Server: "+ex.Message);
-					isReportCorrupted=true;
-				}
-			}
-			if(!string.IsNullOrEmpty(message)) {
-				return true;
-			}
-			return false;
 		}
 
 		private static string CheckUpdateInProgressReportandRead(bool isSilentUpdate) {
@@ -3346,7 +3243,7 @@ namespace OpenPmsDental{
 					}
 				}
 				else {
-					SigMessages.AckButton(e.ButtonIndex+1,Signalods.DateTRegularPrioritySignalLastRefreshed);
+					SigMessages.AckButton(e.ButtonIndex+1,GetDateTimeSigMessagesShown());
 				}
 				//Immediately update the signal button instead of waiting on our instance to process its own signals.
 				e.ActiveSignal.AckDateTime=DateTime.Now;
@@ -3411,337 +3308,25 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>Processes signals.</summary>
-		private void SignalsTick(bool isAllInvalidTypes=true) {
-			try {
-				Logger.LogToPath("",LogPath.Signals,LogPhase.Start);
-				//This checks if any forms are open that make us want to continue processing signals even if inactive. Currently only FormTerminal.
-				//Then check if we're inactive and if so, pause regular signal processing and set the private shutdown signal check variable
-				//this gets checked frequently, with each tick.
-				if(Application.OpenForms.OfType<FormTerminal>().Count()==0 && !IsWorkStationActive()) {
-					_onlyProcessHighPrioritySignals=true;
-				}
-				if(Security.CurUser==null || !Userods.GetIsCacheAllowed()) {
-					//User must be at the log in screen or resetting their password, so no need to process signals. We will need to look for shutdown signals since the last refreshed time when the user attempts to log in. 'Userods.GetIsCacheAllowed()' is used to detect edge case when a User is logged in, but is resetting their password so none of the caches are loaded yet.
-					_onlyProcessHighPrioritySignals=true;
-				}
-				//If signal processing was paused due to inactivity or due to Security.CurUser being null (i.e. login screen visible)
-				//and we are now going to process signals again, we need to set _hasSignalProcessingPaused to false
-				//If a user signed in, but is resetting their password, Userods.GetIsCacheAllowed() will result in false,
-				//check it here to determine if we're returning to processing all signals from that case.
-				if(_onlyProcessHighPrioritySignals && IsWorkStationActive() && Security.CurUser!=null && Userods.GetIsCacheAllowed()) {
-					string errorMsg;
-					//When trying to start signal processing back up again, we will shut down OD if:
-					//1. there is a mismatch between the current software version and the program version stored in the db (ProgramVersion pref)
-					//2. the UpdateInProgressOnComputerName pref is set (regardless of whether or not the computer name matches this machine name)
-					//3. the CorruptedDatabase flag is set
-					if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadOn()) {
-						//READS-L5: ProgramGate asks the API the same, before the event stream is opened for the user who is back.
-					}
-					else if(!IsDbConnectionSafe(out errorMsg,out bool isNewBuildPublished)) {//The version guard runs in Debug builds too; the release comparison inside is Release only.
-						timerSignals.Stop();
-						if(isNewBuildPublished) {
-							//UPDATE-CHECK (owner, 2026-12-12): the computer was idle, so nobody's work is open: it updates without asking, as at startup
-							//(PrefL.PullPublishedRelease decides as startup does). The copier ends this program and starts the new one; if it did not
-							//start, the program ends as before.
-							this.Invoke(() => PrefL.PullPublishedRelease(isSilent:false));
-						}
-						if(isNewBuildPublished && SignedReleasesOnly.IsOn && IsDbConnectionSafe(out _,out _)) {
-							this.Invoke(timerSignals.Start);//a release that this computer may not install: the program goes on in its own
-							return;
-						}
-						MessageBox.Show(this,errorMsg);
-						ProcessKillCommand();
-						return;
-					}
-					_onlyProcessHighPrioritySignals=false;
-				}
+		///<summary>With each pass of the timer: the user's tasks and reminders, and the lights of the messages while the event stream is away. What other computers change comes with the stream (EventSignals); nothing is asked of the database.</summary>
+		private void SignalsTick() {
+			//Nobody at work, or nobody signed in (the log-on window, a password being changed): nothing pops up. A kiosk goes on.
+			if((Application.OpenForms.OfType<FormTerminal>().Count()==0 && !IsWorkStationActive()) || Security.CurUser==null || !Userods.GetIsCacheAllowed()) {
+				_isSignalProcessingPaused=true;
 			}
-			catch {
-				//Currently do nothing.
+			//Somebody is back. Whether this program may go on is asked of the API before the event stream is opened again (ProgramGate).
+			if(_isSignalProcessingPaused && IsWorkStationActive() && Security.CurUser!=null && Userods.GetIsCacheAllowed()) {
+				_isSignalProcessingPaused=false;
 			}
-			#region Task Preprocessing
-			if(!_onlyProcessHighPrioritySignals){
+			if(!_isSignalProcessingPaused) {
 				PreprocessForTasks();
 			}
-			#endregion Task Preprocessing
-			if(OpenPmsDentalBusiness.Api.EventSignals.IsOn()) {//READS-SIGNALS: the events tell it, and nothing is asked of the database
-				_eventSignals?.Tick();
-				return;
-			}
-			//Signal Processing
-			timerSignals.Stop();
-			Action<bool> actionOnShutdown=(value) => this.Invoke(() => InitiateShutdown(value));
-			GetAndProcessSignals(
-				actionOnShutdown,
-				(listODForms,listSignals) => {
-					//Synchronize the thread static Security.CurUser on the main thread if the Userod cache was refreshed.
-					if(listSignals.Any(x => x.IType.In(InvalidType.Security,InvalidType.AllLocal))) {
-						this.Invoke(()=>{
-							try {
-								Security.SyncCurUser();
-							}
-							catch(Exception ex) {
-								string message = "SignalsTick SyncCurUser: " + MiscUtils.GetExceptionText(ex);
-								Logger.LogToPath(message,LogPath.Signals,LogPhase.Unspecified);
-							}
-						});
-					}
-					//Make a shallow copy of the list of forms that cannot be manipulated while looping through it.
-					List<FormODBase> listFormODBases=new List<FormODBase>(listODForms);
-					//Broadcast to all subscribed signal processors.
-					this.Invoke(() => {
-						for(int i=0;i<listFormODBases.Count;i++) {
-							try{
-								listFormODBases[i].ProcessSignals(listSignals);
-							}
-							catch(Exception ex) {
-								string message = "ODForm.ProcessSignals Exception: " + MiscUtils.GetExceptionText(ex);
-								Logger.LogToPath(message,LogPath.Signals,LogPhase.Unspecified,listFormODBases[i].GetType().Name);
-							}
-						}
-					});
-				},
-				() => {
-					//For Middle Tier users, it is possible that the processing of signals just failed due to a credential validation failure.
-					//E.g. When a user has two instances of Open Dental open and they change the password in one of them.
-					//Therefore, we do not want to start up the signal timer if there was a login failure.
-					//The signal timer will start back up once RemotingClient.HasLoginFailed has been set back to false (valid log in attempt).
-					if(!RemotingClient.HasLoginFailed) {
-						this.Invoke(timerSignals.Start);//Either not a ClientWeb instance or the credentials are still valid, continue processing signals.
-					}
-				},
-				isAllInvalidTypes: !_onlyProcessHighPrioritySignals && isAllInvalidTypes
-			);
-			//Be careful about doing anything that takes a long amount of computation time after the SignalsTick.
-			//The UI will appear invalid for the time it takes any methods to process.
-			//STOP! 
-			//If you are trying to do something in FormOpenDental that uses a signal, you should use FormOpenDental.OnProcessSignals() instead.
-			//This Function is only for processing things at regular intervals IF IT DOES NOT USE SIGNALS.
-			Logger.LogToPath("",LogPath.Signals,LogPhase.End);
+			_eventSignals?.Tick();
 		}
 
 		private void PreprocessForTasks(){
-			if(TaskReads.IsOn()) {//READS-TASKS B2
-				TryApiEventsAgain();//B6
-				CheckMyTasks();
-				return;
-			}
-			List<Task> listTasksDueReminders;
-			if(_userNumTasks!=Security.CurUser.UserNum //The user has changed since the last signal tick was run (when logoff then logon),
-				|| _listTasksReminders==null || _listTaskNumsNormal==null)//or first time processing signals since the program started.
-			{
-				Logger.LogToPath("CurUser change",LogPath.Signals,LogPhase.Start);
-				_userNumTasks=Security.CurUser.UserNum;
-				List<Task> listTasksRefreshed=Tasks.GetNewTasksThisUser(Security.CurUser.UserNum,Clinics.ClinicNum);//Get all tasks pertaining to current user.
-				_listTaskNumsNormal=new List<long>();
-				_listTasksReminders=new List<Task>();
-				_listTasksRemindersOverLimit=new List<Task>();
-				List<UserOdPref> listUserOdPrefsBlockedTasks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
-				List<Task> listTasksRemindersShown=new List<Task>();
-				DateTime dateTimeRemindersChecked=DateTime.Now;
-				if(listTasksRefreshed.Exists(x => TaskReads.GetInfo(x)==null)
-					&& (_dictionaryAllTaskLists==null || listTasksRefreshed.Exists(x => !_dictionaryAllTaskLists.ContainsKey(x.TaskListNum))))//Refresh dict if needed.
-				{
-					_dictionaryAllTaskLists=TaskClickReads.GetAllLists().ToDictionary(x => x.TaskListNum);
-				}
-				for(int i=0;i<listTasksRefreshed.Count;i++) {//Construct the initial task meta data for the current user's tasks.
-					MyTaskInfo myTaskInfo=TaskReads.GetInfo(listTasksRefreshed[i]);
-					if(myTaskInfo!=null && myTaskInfo.IsListArchived) {//MA-ROUTE-TASKS
-						continue;
-					}
-					//If task's taskList is in dictionary and it's archived or has an archived ancestor, ignore it.
-					if(myTaskInfo==null && _dictionaryAllTaskLists.ContainsKey(listTasksRefreshed[i].TaskListNum)
-						&& (_dictionaryAllTaskLists[listTasksRefreshed[i].TaskListNum].TaskListStatus==TaskListStatusEnum.Archived 
-						|| TaskLists.IsAncestorTaskListArchived(ref _dictionaryAllTaskLists,_dictionaryAllTaskLists[listTasksRefreshed[i].TaskListNum])))
-					{
-						continue;
-					}
-					bool isTrackedByUser=PrefC.GetBool(PrefName.TasksNewTrackedByUser);
-					if(String.IsNullOrEmpty(listTasksRefreshed[i].ReminderGroupId)) {//A normal task.
-						//Mimics how checkNew is set in FormTaskEdit.
-						if((isTrackedByUser && listTasksRefreshed[i].IsUnread) || (!isTrackedByUser && listTasksRefreshed[i].TaskStatus==TaskStatusEnum.New)) {//See def of task.IsUnread
-							_listTaskNumsNormal.Add(listTasksRefreshed[i].TaskNum);
-						}
-					}
-					else if(PrefC.GetBool(PrefName.TasksUseRepeating) && listTasksRefreshed[i].DateTimeEntry<=DateTime.Now) {
-						if(isTrackedByUser && listTasksRefreshed[i].IsUnread) {
-							_listTaskNumsNormal.Add(listTasksRefreshed[i].TaskNum);
-						}
-						else if(!isTrackedByUser && listTasksRefreshed[i].TaskStatus==TaskStatusEnum.New) {
-							_listTaskNumsNormal.Add(listTasksRefreshed[i].TaskNum);
-						}
-					}
-					else if(!PrefC.GetBool(PrefName.TasksUseRepeating)) {//A reminder task (new or viewed).  Reminders not allowed if repeating tasks enabled.
-						_listTasksReminders.Add(listTasksRefreshed[i]);
-						if(listTasksRefreshed[i].DateTimeEntry<=DateTime.Now) {//Do not show reminder popups for future reminders which are not due yet.
-							//Mimics how checkNew is set in FormTaskEdit.
-							if((isTrackedByUser && listTasksRefreshed[i].IsUnread) || (!isTrackedByUser && listTasksRefreshed[i].TaskStatus==TaskStatusEnum.New)) {//See def of task.IsUnread
-								//NOTE: POPUPS ONLY HAPPEN IF THEY ARE MARKED AS NEW. (Also, they will continue to pop up as long as they are marked "new")
-								TaskPopupHelper(listTasksRefreshed[i],listUserOdPrefsBlockedTasks);
-								listTasksRemindersShown.Add(listTasksRefreshed[i]);
-							}
-						}
-					}
-				}
-				//Refresh the appt module to show the current list of reminders, even if the appt module not visible.  This refresh is fast.
-				//The user will load the appt module eventually and these refreshes are the only updates the appointment module receives for reminders.
-				controlAppt.RefreshReminders(_listTasksReminders);
-				_dateReminderRefresh=DateTime.Today;
-				_taskReminderCatchUp.Start(dateTimeRemindersChecked,listTasksRemindersShown);
-				Logger.LogToPath("CurUser change",LogPath.Signals,LogPhase.End);
-			}
-			//Check to see if a reminder task became due since the last pass: within the last signal interval as before, or (CATCHUP-PROG) earlier,
-			//while the computer was idle and no pass ran, when it is still New or unread as the database has it now.
-			else if((listTasksDueReminders=GetDueReminders()).Count > 0)
-			{
-				Logger.LogToPath("Reminder task due",LogPath.Signals,LogPhase.Start);
-				List<Signalod> listSignalods=new List<Signalod>();
-				for(int i=0;i<listTasksDueReminders.Count;i++) {
-					Signalod signalod=new Signalod();
-					signalod.IType=InvalidType.TaskList;
-					signalod.FKey=listTasksDueReminders[i].TaskListNum;
-					signalod.FKeyType=KeyType.Undefined;
-					listSignalods.Add(signalod);
-				}
-				UserControlTasks.RefreshTasksForAllInstances(listSignalods);
-				List<UserOdPref> listUserOdPrefsBlockedTasks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
-				for(int i=0;i<listTasksDueReminders.Count;i++) {
-					TaskPopupHelper(listTasksDueReminders[i],listUserOdPrefsBlockedTasks);
-				}
-				Logger.LogToPath("Reminder task due",LogPath.Signals,LogPhase.End);
-			}
-			else if(_listTasksRemindersOverLimit.Count>0) {//Try to display any due reminders that previously exceeded our limit of FormTaskEdit to show.
-				List<UserOdPref> listUserOdPrefsBlockedTasks=UserOdPrefs.GetByUserAndFkeyType(Security.CurUser.UserNum,UserOdFkeyType.TaskListBlock);
-				for(int i=_listTasksRemindersOverLimit.Count-1;i>=0;i--) {//TaskPopupHelper
-					TaskPopupHelper(_listTasksRemindersOverLimit[i],listUserOdPrefsBlockedTasks);
-				}
-			}
-			else if(_dateReminderRefresh.Date < DateTime.Today) {
-				Logger.LogToPath("Daily reminder refresh is due",LogPath.Signals,LogPhase.Unspecified);
-				//Refresh the appt module to show the current list of reminders, even if the appt module not visible.  This refresh is fast.
-				//The user will load the appt module eventually and these refreshes are the only updates the appointment module receives for reminders.
-				controlAppt.RefreshReminders(_listTasksReminders);
-				_dateReminderRefresh=DateTime.Today;
-			}
-			RefreshTasksNotification();
-		}
-
-		///<summary>Spawns a new thread to retrieve new signals from the DB. If isAllInvalidTypes is true, update all caches and broadcast signals to all subscribed forms.
-		///Otherwise if isAllInvalidTypes is false, only process important signals</summary>
-		public static void GetAndProcessSignals(Action<bool> onShutdown,Action<List<FormODBase>,List<Signalod>> onProcess,Action onDone,bool isAllInvalidTypes) {
-			Logger.LogToPath("",LogPath.Signals,LogPhase.Start);
-			List<Signalod> listSignals=new List<Signalod>();
-			//Sets the list of high priority signal types that are always processed.
-			List<InvalidType> listInvalidTypesHighPriority=new List<InvalidType>();
-			listInvalidTypesHighPriority.Add(InvalidType.ShutDownNow);
-			listInvalidTypesHighPriority.Add(InvalidType.ActiveInstance);
-			listInvalidTypesHighPriority.Add(InvalidType.Print);
-			//Create thread to handle getting and processing signals.
-			ODThread threadRefreshSignals=new ODThread((o) => {
-				//Get new signals from DB.
-				Logger.LogToPath("RefreshTimed",LogPath.Signals,LogPhase.Start);
-				DateTime dateTimeHighPrioritySignalRefresh=MiscData.GetNowDateTime();
-				listSignals=Signalods.RefreshTimed(Signalods.DateTHighPrioritySignalLastRefreshed,listInvalidTypesHighPriority);
-				Signalods.DateTHighPrioritySignalLastRefreshed=dateTimeHighPrioritySignalRefresh;
-				if(isAllInvalidTypes) {
-					//when coming back from inactive state, this could result in a very large list.
-					listSignals.AddRange(Signalods.RefreshTimed(Signalods.DateTRegularPrioritySignalLastRefreshed,listInvalidTypesExclude:listInvalidTypesHighPriority));
-				}
-				Logger.LogToPath("RefreshTimed",LogPath.Signals,LogPhase.End);
-				//Only update the time stamp with signals retreived from the DB. Do NOT use listLocalSignals to set timestamp.
-				if(listSignals.Count>0) {
-					if(isAllInvalidTypes) {
-						Signalods.DateTRegularPrioritySignalLastRefreshed=listSignals.Max(x => x.SigDateTime);
-					}
-					//There was an else statement here that got removed. 
-					//If isAllInvalidTypes is false, listSignals will only contain our high priority signals.
-					//There is no need to update Signalods.DateTSignalLastRefreshed until isAllInvalidTypes returns to true,
-					//so we can process the entire backlog of low priority signals that accumulated during inactivity.
-					//This is how this code would have behaved before we allowed signals to be accumulated and processed while inactive.
-
-					//This happens to keep DateTSignalLastRefreshed in sync with DateTAppySignalLastRefreshed. 
-					//The signals that depend on DateTApptSignalLastRefreshed are processed in 2 places, using 2 timers. This one timerSignal, and timerTimeIndic.
-					//Both tick events handle InvalidType.Appointments and InvalidType.Schedule.
-					//What this does mean though is those signals do get double processed, and they always have. This results in extra refreshes of the appt module.
-					Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed; 
-				}
-				Logger.LogToPath("Found "+listSignals.Count.ToString()+" signals",LogPath.Signals,LogPhase.Unspecified);
-				if(listSignals.Count==0) {
-					return;
-				}
-				Logger.LogToPath("Signal count(s)",LogPath.Signals,LogPhase.Unspecified,string.Join(" - ",listSignals.GroupBy(x => x.IType).Select(x => x.Key.ToString()+": "+x.Count())));
-				//The shutdown method can be shared between inactive and active instances.
-				//The only difference between how shutdowns are handled in the two cases is when a user is inactive a thread doesn't start
-				//and UI is not shown to indicate a shutdown.
-				if(listSignals.Exists(x => x.IType==InvalidType.ShutDownNow)) {
-					onShutdown(true);
-					return;
-				}
-				//Shut down this machine if the last active instance matches the targeted signal.
-				if(listSignals.Exists(x => x.IType==InvalidType.ActiveInstance && ActiveInstances.GetActiveInstance()!=null && x.FKey==ActiveInstances.GetActiveInstance().ActiveInstanceNum)){
-					onShutdown(false);
-					return;
-				}
-				//Create a distinct list of undefined invalid types which are from signals invalidating entire cache classes.
-				//Include the UserOdPrefs invalid type if there is a signal for the currently logged in user.
-				List<InvalidType> listInvalidTypes=listSignals.Where(x => (x.FKey==0 && x.FKeyType==KeyType.Undefined)
-						|| (x.IType==InvalidType.UserOdPrefs && x.FKeyType==KeyType.UserOd && Security.CurUser!=null && x.FKey==Security.CurUser.UserNum))
-					.Select(x => x.IType)
-					.Distinct()
-					.ToList();
-				//The preference cache is unique in that it is heavily used and should never be cleared out. It should be refreshed immediately instead.
-				if(listInvalidTypes.Remove(InvalidType.Prefs)) {
-					Cache.Refresh(InvalidType.Prefs);
-				}
-				//The remaining caches should be cleared out and will be refilled when needed.
-				Cache.ClearCaches(listInvalidTypes.ToArray());
-				onProcess(FormODBase.ListODFormsSubscribed,listSignals);
-			});
-			threadRefreshSignals.AddExceptionHandler((e) => {
-				DateTime dateTimeRefreshed;
-				try {
-					//Signal processing should always use the server's time.
-					dateTimeRefreshed=MiscData.GetNowDateTime();
-				}
-				catch(Exception ex) {
-					//If the server cannot be reached, we still need to move the signal processing forward so use local time as a fail-safe.
-					dateTimeRefreshed=DateTime.Now;
-					Logger.LogToPath("Failed getting the server time: "+ex.Message,LogPath.Signals,LogPhase.Unspecified);
-				}
-				Signalods.DateTRegularPrioritySignalLastRefreshed=dateTimeRefreshed;
-				Signalods.DateTApptSignalLastRefreshed=dateTimeRefreshed;
-				DataConnectionBase.ProgramWrites.Note();//SPEED step 2: the signals until now are given up, so what is shown may be old
-				Logger.LogToPath(MiscUtils.GetExceptionText(e),LogPath.Signals,LogPhase.Unspecified);
-			});
-			threadRefreshSignals.AddExitHandler((o) => {
-				Logger.LogToPath("",LogPath.Signals,LogPhase.End);
-				onDone();
-			});
-			threadRefreshSignals.Name="SignalsTick";
-			threadRefreshSignals.Start(true);
-		}
-
-		///<summary>Called when _hasSignalProcessingPaused is true and we are about to start processing signals again.  We may have missed a shutdown workstations signal, so this method will check the version, the update in progress pref, and the corrupt db pref.  Returns false if the OD
-		///instance should be restarted.  The errorMsg out variable will be set to the error message for the first failed check.</summary>
-		private bool IsDbConnectionSafe(out string errorMsg,out bool isNewBuildPublished) {
-			errorMsg="";
-			isNewBuildPublished=false;//UPDATE-CHECK: another build is published that this computer may not keep running (re-activation pulls it)
-			Prefs.RefreshCache();//this is a db call, but will only happen once when an inactive workstation is re-activated
-			RunningProgramFacts runningProgramFacts=new RunningProgramFacts {
-				State=ForkVersions.ReadState(),
-				FuncGetManifest=x => ForkReleases.GetPublishedManifestOrMarker(x),
-				FuncGetUpdateServerRole=PrefL.GetUpdateServerRole,
-				UpdateComputerName=PrefC.GetString(PrefName.UpdateInProgressOnComputerName),
-				FuncIsUpdateFailed=() => PrefC.GetBool(PrefName.CorruptedDatabase) || CheckCorruptedReportandRead(),
-			};
-			RunningProgramCheck runningProgramCheck=RunningProgramCheck.Judge(runningProgramFacts,ODBuild.IsDebug() ? null : ForkReleases.GetRunningIdentity(),AboutBoxInfo.GetSoftwareName());
-			if(!runningProgramCheck.CanGoOn) {
-				errorMsg=runningProgramCheck.Message;
-				isNewBuildPublished=runningProgramCheck.IsNewBuildPublished;
-				return false;
-			}
-			return true;
+			TryApiEventsAgain();//B6
+			CheckMyTasks();//READS-TASKS B2
 		}
 
 		///<summary>Catches an exception from signal processing and writes the first one to the local log (nothing is sent to HQ).</summary>
@@ -3784,7 +3369,7 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>This only contains UI signal processing. See Signalods.SignalsTick() for cache updates.</summary>
+		///<summary>What the windows do about a change, of this computer or of another (EventSignals).</summary>
 		public override void ProcessSignalODs(List<Signalod> listSignalods) {
 			if(listSignalods.Exists(x => x.IType==InvalidType.Programs)) {
 				RefreshMenuReports();
@@ -3968,19 +3553,6 @@ namespace OpenPmsDental{
 			if((listSignalodsTasks.Count > 0 || listTasksPopup.Count>0) && !TaskEvents.AreAllMade(listSignalodsTasks)) {//MA-ROUTE-TASKS: not for an event
 				UserControlTasks.RefreshTasksForAllInstances(listSignalodsTasks);
 			}
-		}
-
-		///<summary>CATCHUP-PROG: the reminders due since the last pass (TaskReminderCatchUp). A reminder missed while the computer was idle is read
-		///again from the database, so one read, done or moved meanwhile does not pop up.</summary>
-		private List<Task> GetDueReminders() {
-			if(PrefC.GetBool(PrefName.TasksUseRepeating)) {//Reminders are not used with repeating tasks (the list is empty then).
-				return new List<Task>();
-			}
-			long userNum=Security.CurUser.UserNum;
-			long clinicNum=Clinics.ClinicNum;
-			return _taskReminderCatchUp.GetDue(_listTasksReminders,DateTime.Now,PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs),
-				PrefC.GetBool(PrefName.TasksNewTrackedByUser),
-				listTaskNums => Tasks.GetNewTasksThisUser(userNum,clinicNum,listTaskNums).FindAll(x => !string.IsNullOrEmpty(x.ReminderGroupId)));
 		}
 
 		///<summary>Takes one task and determines if it should popup for the current user.  Displays task popup if needed.</summary>
@@ -5008,6 +4580,9 @@ namespace OpenPmsDental{
 			using FormDiscountPlans formDiscountPlans=new FormDiscountPlans();
 			formDiscountPlans.ShowDialog();
 			SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Discount Plans");
+			if(formDiscountPlans.PatNumGoTo>0) {
+				GlobalFormOpenDental.GoToModule(EnumModuleType.Family,patNum:formDiscountPlans.PatNumGoTo);
+			}
 		}
 
 		private void menuItemComputers_Click(object sender, System.EventArgs e) {
@@ -5239,7 +4814,7 @@ namespace OpenPmsDental{
 			if(isSaved) {
 				if(PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)==0){
 					timerSignals.Enabled=false;
-					_onlyProcessHighPrioritySignals=true;
+					_isSignalProcessingPaused=true;
 				}
 				else{
 					timerSignals.Interval=PrefC.GetInt(PrefName.ProcessSigsIntervalInSecs)*1000;
@@ -6255,6 +5830,9 @@ namespace OpenPmsDental{
 			using FormPatientMerge formPatientMerge=new FormPatientMerge();
 			formPatientMerge.ShowDialog();
 			//Security log entries are made from within the form.
+			if(formPatientMerge.PatNumGoTo>0) {
+				GlobalFormOpenDental.GoToModule(EnumModuleType.Family,patNum:formPatientMerge.PatNumGoTo);
+			}
 		}
 
 		private void menuItemMergeReferrals_Click(object sender,EventArgs e) {
@@ -6325,8 +5903,6 @@ namespace OpenPmsDental{
 			if(formShutdown.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			//turn off signal reception for 5 seconds so this workstation will not shut down.
-			Signalods.DateTHighPrioritySignalLastRefreshed=MiscData.GetNowDateTime().AddSeconds(5);
 			SetupSaveL.TrySave(() => Computers.ShutDownOthers(ODEnvironment.MachineName));
 		}
 		
@@ -6832,27 +6408,6 @@ namespace OpenPmsDental{
 		#region Menu - eServices
 		//The eServices main menu was removed. eServices were hosted by Open Dental and are not available in this build.
 
-		///<summary>Supplemental backups were made by Open Dental's eConnector service, which uploaded a copy of the whole database to Open Dental HQ.
-		///The preference defaults to on, so this turns it off once, in case an eConnector left behind by an Open Dental install is still running.
-		///Never throws.</summary>
-		private void TurnOffHqSupplementalBackups() {
-			if(WebServiceMainHQProxy.IsHqAvailable) {
-				return;
-			}
-			ODException.SwallowAnyException(() => {
-				if(PrefsL.IsOn()) {//MA-ROUTE-PREFS: with its line
-					if(PrefC.GetBool(PrefName.SupplementalBackupEnabled)) {
-						OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.KeepUntilSignIn(PrefName.SupplementalBackupEnabled,"0");
-					}
-					return;
-				}
-				if(Prefs.UpdateBool(PrefName.SupplementalBackupEnabled,false)) {
-					SecurityLogs.MakeLogEntry(EnumPermType.SupplementalBackup,0,
-						"Supplemental backup has been Disabled, because it uploaded the database to Open Dental HQ, which this build does not use.");
-				}
-			});
-		}
-
 		///<summary>True if a texting integration is enabled. CallFire talks to the vendor directly. Open Dental's hosted Integrated Texting was
 		///removed.</summary>
 		private bool IsTextingAvailable() {
@@ -7196,7 +6751,7 @@ namespace OpenPmsDental{
 				else if(DomainLogin.IsEnabled()) {//Domain login on, with a path. The shared helper (DomainLogin.cs) also serves the change-user prompts.
 					try {
 						Logger.LogToPath("Domain Login",LogPath.Startup,LogPhase.Start);
-						//The Windows user who runs the program, in the domain of the LDAP Path, while the domain says that the account is active. The Central Manager's DomainUser signs in that user only.
+						//The Windows user who runs the program, in the domain of the LDAP Path, while the domain says that the account is active. A DomainUser of the command line signs in that user only.
 						SerializableDictionary<long,string> dictDomainUserNumsAndNames=DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName);
 						Logger.LogToPath("Domain Login",LogPath.Startup,LogPhase.End);
 						if(dictDomainUserNumsAndNames.Count==0) { //Log on normally
@@ -7285,8 +6840,7 @@ namespace OpenPmsDental{
 				passwordTyped=newPassword?.Typed;
 				return newPassword;
 			},out string message,isAdminWithoutPassword:isAdminWithoutPassword);
-			bool isNotLoggedOn=passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.ChangeInCentralManager
-				|| passwordResetStatus==PasswordResetStatus.SignInAnotherWay
+			bool isNotLoggedOn=passwordResetStatus==PasswordResetStatus.Cancelled || passwordResetStatus==PasswordResetStatus.SignInAnotherWay
 				|| (isAdminWithoutPassword && passwordResetStatus!=PasswordResetStatus.Changed);
 			if(isNotLoggedOn && message!="") {
 				MessageBox.Show(message);
@@ -7592,7 +7146,7 @@ namespace OpenPmsDental{
 				return;//Cancelled: nobody is logged in and the program is closing.
 			}
 			PatientNoteL.IsLogOffForced=false;//somebody is here again
-			SignalsTick(isAllInvalidTypes:false); //Update SignalLastRefreshed and only refresh high priority caches
+			SignalsTick();
 			//If a different user logs on and they have clinics enabled, and they don't want data to persist, then clear the patient drop down history
 			//since the current user may not have permission to access patients from the same clinic(s) as the old user
 			if(userod.UserNum==Security.CurUser.UserNum || !PrefC.HasClinicsEnabled) {
@@ -7788,7 +7342,7 @@ namespace OpenPmsDental{
 		private void FormOpenDentalClosing(object sender,FormClosingEventArgs e) {
 			//ExitCode will only be set if trying to silently update.  
 			//If we start using ExitCode for anything other than silently updating, this can be moved towards the bottom of this closing.
-			//If moved to the bottom, all of the clean up code that this closing event does needs to be considered in regards to updating silently from a CEMT computer.
+			//If moved to the bottom, all of the clean up code that this closing event does needs to be considered in regards to updating silently.
 			if(ExitCode!=0) {
 				Environment.Exit(ExitCode);
 			}
@@ -7844,16 +7398,6 @@ namespace OpenPmsDental{
 			//API-0: sign out the user's OpenPMS API session, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			ODException.SwallowAnyException(EndWorkflow);//API-2 (3.7.1)
-			try {
-				if(!OpenPmsDentalBusiness.Api.ApiRouting.IsReadOn()) {//READS-MAIN: else the session that ended above was this program's row, and the API drops old ones itself
-					List<ActiveInstance> listActiveInstances=ActiveInstances.GetAllOldInstances();
-					if(ActiveInstances.GetActiveInstance()!=null) {
-						listActiveInstances.Add(ActiveInstances.GetActiveInstance());
-					}
-					ActiveInstances.DeleteMany(listActiveInstances);
-				}
-			}
-			catch { }
 			ODThread.QuitSyncAllOdThreads();
 			if(Security.CurUser!=null) {
 				try {

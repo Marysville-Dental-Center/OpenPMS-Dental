@@ -52,6 +52,8 @@ namespace OpenPmsDental {
 		public PrintedItem PrintedItemOverride=null;
 		///<summary>The print is in the audit trail already: no line is written here.</summary>
 		public bool IsPrintEntered=false;
+		///<summary>The user knows which text does not fit into its field (SheetTextCutL), and prints.</summary>
+		public bool IsTextCutKnown=false;
 		#endregion Fields
 
 		#region Properties
@@ -125,7 +127,7 @@ namespace OpenPmsDental {
 			}
 			//Moved Calculate heights here because we need to caluclate height before printing, not while we are printing.
 			foreach(Sheet s in _listSheets) {
-				SheetUtil.CalculateHeights(s,null,null,_isPrinting,_printMargin.Top,_printMargin.Bottom,isPrintingOnly:true);
+				SheetTextFit.LayOut(s,isPdf:false,() => SheetUtil.CalculateHeights(s,null,null,_isPrinting,_printMargin.Top,_printMargin.Bottom,isPrintingOnly:true));
 			}
 			Margins margins=new Margins(20,20,0,0);
 			int pageCount=0;
@@ -142,6 +144,9 @@ namespace OpenPmsDental {
 					s.SheetFields.Sort(OpenPmsDentalBusiness.SheetFields.SortDrawingOrderLayers);
 				}
 				margins=new Margins(0,0,0,0);
+			}
+			if(!SheetTextCutL.MayGoOnLaidOut(_listSheets,isPdf:false,isKnown:IsTextCutKnown,isSilent:IsRemotePrintingJob)) {
+				return false;
 			}
 			bool isPrinted=PrinterL.TryPrintOrDebugClassicPreview(pd_PrintPage,
 				PrintedItem.OfRecord(PrintedKind.SheetBatch,sheetBatch[0].SheetDefNum,name:sheetBatch[0].Description),
@@ -269,6 +274,13 @@ namespace OpenPmsDental {
 					break;
 			}
 			LayOut(sheet,copies);
+			if(!SheetTextCutL.MayGoOnLaidOut(_listSheets.Take(1),isPdf:false,isKnown:IsTextCutKnown,isSilent:IsRemotePrintingJob)) {//the copies are all the same
+				_isPrinting=false;
+				return false;
+			}
+			for(int i=1;i<_listSheets.Count;i++) {
+				_listSheets[i]=_listSheets[0].Copy();//with the shorter names
+			}
 			if(ODBuild.IsDebug()) {
 				isPreviewMode=true;
 			}
@@ -312,11 +324,15 @@ namespace OpenPmsDental {
 			if(_stmt!=null) {//Because most of the time statements do not display the Fill Sheet window, so there is no opportunity to select a combobox.
 				SheetUtil.SetDefaultValueForComboBoxes(sheet);
 			}
-			SheetUtil.CalculateHeights(sheet,_dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,isPrintingOnly:true);
+			List<(SheetField field,float fontSize)> listFontSizes=sheet.SheetFields.ConvertAll(x => (x,x.FontSize));
+			SheetTextFit.LayOut(sheet,isPdf:false,() => SheetUtil.CalculateHeights(sheet,_dataSet,_stmt,_isPrinting,_printMargin.Top,_printMargin.Bottom,_medLab,isPrintingOnly:true));
 			_listSheets=new List<Sheet>();
 			for(int i=0;i<copies;i++) {
 				_listSheets.Add(sheet.Copy());
+				SheetTextFit.MakeFit(_listSheets[i],isPdf:false);
 			}
+			listFontSizes.ForEach(x => x.field.FontSize=x.fontSize);//the smaller letters are the paper's alone: the sheet may be saved
+			SheetUtil.UntrimHeights(sheet);
 		}
 
 		///<summary>Returns a list of the integer values corresponding to the Rx multi defs (1 through 6) found on the MultiRx sheet.

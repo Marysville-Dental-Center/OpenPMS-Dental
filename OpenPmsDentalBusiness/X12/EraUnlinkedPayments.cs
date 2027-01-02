@@ -16,6 +16,7 @@ namespace OpenPmsDentalBusiness {
 			if(hx835_Claim.IsReversal || hx835_Claim.IsPreauth) {
 				return false;
 			}
+			listEtrans835Attaches=RemoveIncomplete(hx835_Claim,listClaimProcsAll,listEtrans835Attaches);
 			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<Hx835_Proc> listProcs=listClpLoops.SelectMany(x => x.ListProcs).ToList();
 			//Of lines whose paid amount cannot be read: what they are worth by the claim's payment, or else whether staff entered them.
@@ -38,13 +39,17 @@ namespace OpenPmsDentalBusiness {
 			List<Hx835_ShortClaimProc> listRows=listClaimProcsForEraClaim.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
 			bool hasEarlierEra=hx835_Claim.HasEarlierEra(listEtrans835Attaches);
 			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;
+			List<Etrans835Attach> listAttachesOfRows=GetAttachesOfRows(hx835_Claim,listRows,listClaimProcsAll,listEtrans835Attaches);
+			listRows=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listRows,listAttachesOfRows);//also those on a claim that was split off
+			//Two checks are two payments on paper: a row on a check with another number is not this payment without a person, whatever its amount.
+			List<Hx835_ShortClaimProc> listRowsNotLeft=GetRowsNotLeftToOtherEras(hx835_Claim,listRows,listClaimProcsAll,listAttachesOfRows,isSplitOffOnly:true);
+			List<Hx835_ShortClaimProc> listRowsNoOtherCheck=listRowsNotLeft.FindAll(x => !eraPaymentLookups.IsOnOtherCheck(hx835_Claim.Era.TransRefNum,x,listClaimProcsAll));
 			//The received rows on a claim that has an earlier ERA are that ERA's payment. Asked for each row's own claim: the other claims may have none.
-			List<Etrans835Attach> listAttachesOfRows=eraPaymentLookups.GetWithAttachesOfSplitClaims(hx835_Claim.Era,listRows,listEtrans835Attaches);
 			List<List<Hx835_ShortClaimProc>> listRowsOfAmount=new List<List<Hx835_ShortClaimProc>> {
-				listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental || !hx835_Claim.HasEarlierEra(x.ClaimNum,listAttachesOfRows)) };
+				listRowsNoOtherCheck.FindAll(x => x.Status==ClaimProcStatus.Supplemental || !hx835_Claim.HasEarlierEra(x.ClaimNum,listAttachesOfRows)) };
 			if(hasEarlierEra) {
 				//Or the supplemental rows alone: in their insurance payment can also be a received row, of a claim that was split off, which this ERA does not pay.
-				listRowsOfAmount.Add(listRows.FindAll(x => x.Status==ClaimProcStatus.Supplemental));
+				listRowsOfAmount.Add(listRowsNoOtherCheck.FindAll(x => x.Status==ClaimProcStatus.Supplemental));
 			}
 			//The payer's amounts on the claim itself are in the claim's payment, and staff may have left them out.
 			List<Hx835_Proc> listProcsPaid=listProcs.FindAll(x => x.InsPaid!=0 || (x.InsPaidNotRead!="" && paidNotRead>0));
@@ -61,7 +66,9 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(eraPaymentLookups.IsCheckNumOfAnyRow(hx835_Claim.Era.TransRefNum,listRows,listClaimProcsAll)) {
-				return false;
+				//It is this payment. Less than the ERA pays keeps the ERA open until the rest is entered; another split, or more, does not (docs/specs/era-typed-before.md).
+				return !isClaimNotRead && !isPaidUnknown
+					&& IsLessTyped(hx835_Claim,listClpLoops,paidEra,listRowsNotLeft,listClaimProcsAll,eraPaymentLookups);
 			}
 			//Of a claim whose own amount cannot be read: 0.00 typed by hand is not the payment of an earlier ERA either, so nothing was received twice.
 			List<Hx835_ShortClaimProc> listRowsAnyEra=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,listClaimProcsAll,listEtrans835Attaches)
@@ -71,6 +78,121 @@ namespace OpenPmsDentalBusiness {
 			}
 			//The same payment received twice stays as it was.
 			return !(hasEarlierEra && eraPaymentLookups.IsSamePaymentInOtherEra(hx835_Claim,listEtrans835Attaches));
+		}
+
+		///<summary>Without the other ERAs whose file was not complete and from which nothing was entered: they say nothing of a payment.</summary>
+		internal static List<Etrans835Attach> RemoveIncomplete(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
+			List<long> listEtransNums=listEtrans835Attaches.Where(x => x.IsFileIncomplete && x.EtransNum!=hx835_Claim.Era.EtransSource.EtransNum).Select(x => x.EtransNum).Distinct()
+				.Where(x => !listClaimProcsAll.Any(y => y.Etrans835AttachNum!=0 && listEtrans835Attaches.Any(z => z.EtransNum==x && z.Etrans835AttachNum==y.Etrans835AttachNum))).ToList();
+			return listEtransNums.Count==0 ? listEtrans835Attaches : listEtrans835Attaches.FindAll(x => !listEtransNums.Contains(x.EtransNum));
+		}
+
+		///<summary>The attaches, also those of the claims that were split off when a row is on one: another ERA may be matched with such a claim alone. And those that a row's link names: a split takes the row to the new claim, and its ERA stays
+		///matched with the old one.</summary>
+		private static List<Etrans835Attach> GetAttachesOfRows(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listRows,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
+			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;
+			List<Etrans835Attach> listAttachesOfRows=eraPaymentLookups.GetWithAttachesOfSplitClaims(hx835_Claim.Era,listRows,listEtrans835Attaches);
+			return RemoveIncomplete(hx835_Claim,listClaimProcsAll,eraPaymentLookups.GetWithAttachesOfLinks(hx835_Claim.Era,listRows,listAttachesOfRows));
+		}
+
+		///<summary>Without the rows that another ERA may have paid: it is matched with the row's own claim, and no row there names it. On a claim that was split off an ERA that came later says so only when a part was typed with this ERA's check
+		///number, as the rest is then somewhere else. Else the row was there first, and staff are asked when they open the later one. A row with this ERA's check number stays.</summary>
+		///<param name="isSplitOffOnly">Only the rows on claims that were split off are left out.</param>
+		///<param name="isNumberEnoughOnOwn">False: on the ERA's own claim this ERA's check number doesn't keep the row either.</param>
+		private static List<Hx835_ShortClaimProc> GetRowsNotLeftToOtherEras(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listRows,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listAttachesOfRows,
+			bool isSplitOffOnly,bool isNumberEnoughOnOwn=true)
+		{
+			X835 x835=hx835_Claim.Era;
+			bool IsOfNumber(List<Hx835_ShortClaimProc> listOf) => x835.PaymentLookups.IsCheckNumOfAnyRow(x835.TransRefNum,listOf,listClaimProcsAll);
+			List<long> listClaimNumsOwn=hx835_Claim.GetLoopsEnteredTogether().Select(x => x.ClaimNum).ToList();
+			bool IsLeft(long claimNum) {
+				bool isOwn=listClaimNumsOwn.Contains(claimNum);
+				if(isOwn && isSplitOffOnly) {
+					return false;
+				}
+				return listAttachesOfRows.Where(x => x.EtransNum!=x835.EtransSource.EtransNum && x.ClaimNum==claimNum).GroupBy(x => x.EtransNum)
+					.Where(x => !listClaimProcsAll.Any(y => y.ClaimNum==claimNum && y.Etrans835AttachNum!=0 && listAttachesOfRows.Any(z => z.EtransNum==x.Key && z.Etrans835AttachNum==y.Etrans835AttachNum)))
+					.Any(x => isOwn || x.Any(y => hx835_Claim.IsEarlierEra(y)) || IsOfNumber(listRows));
+			}
+			List<long> listClaimNumsLeft=listRows.Select(x => x.ClaimNum).Distinct().Where(IsLeft).ToList();
+			return listClaimNumsLeft.Count==0 ? listRows : listRows.FindAll(x => !listClaimNumsLeft.Contains(x.ClaimNum)
+				|| ((isNumberEnoughOnOwn || !listClaimNumsOwn.Contains(x.ClaimNum)) && IsOfNumber(new List<Hx835_ShortClaimProc> { x })));
+		}
+
+		///<summary>For a claim of which not every procedure's row matches: true when the rows that belong to no other ERA come to what this one pays, or have its check number and not less. Nothing is missing then, whatever the day on which they
+		///were entered and their write-offs (docs/specs/era-typed-before.md). Left to a person, claim by claim: rows on a check with another number, and on a claim that is matched with another ERA of which no row is there. False for a claim that
+		///the ERA is not matched with, or pays nothing, and for one that has a row entered from the ERA: then the link says it.</summary>
+		///<param name="isOnOtherCheckToo">For what such a payment forbids: with the rows on a check with another number, and whichever other ERA is matched.</param>
+		public static bool IsAllThere(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches,bool isOnOtherCheckToo=false) {
+			listEtrans835Attaches=RemoveIncomplete(hx835_Claim,listClaimProcsAll,listEtrans835Attaches);
+			List<Hx835_Claim> listClpLoops=hx835_Claim.GetLoopsEnteredTogether();
+			if(hx835_Claim.ClaimNum==0 || hx835_Claim.IsReversal || hx835_Claim.IsPreauth || listClpLoops.Any(x => x.InsPaidNotRead!="")
+				|| !listEtrans835Attaches.Exists(x => x.EtransNum==hx835_Claim.Era.EtransSource.EtransNum && x.ClaimNum==hx835_Claim.ClaimNum && x.ClpSegmentIndex==hx835_Claim.ClpSegmentIndex))
+			{
+				return false;
+			}
+			decimal paidEra=Math.Round(listClpLoops.Sum(x => x.InsPaid),2);
+			List<Hx835_ShortClaimProc> listClaimProcsForEraClaim=Hx835_Claim.GetClaimProcsForLoops(listClpLoops,
+				EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcsAll,listEtrans835Attaches),listEtrans835Attaches);
+			List<Hx835_ShortClaimProc> listRows=listClaimProcsForEraClaim.FindAll(x => x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental);
+			List<long> listAttachNumsThis=EraClaimProcLinks.GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
+			if(paidEra<=0 || listRows.Count==0 || listRows.Any(x => listAttachNumsThis.Contains(x.Etrans835AttachNum))
+				|| IsForClaimOrSplitOff(listClpLoops,listClpLoops.SelectMany(x => x.ListProcs).ToList(),listClaimProcsAll,listClaimProcsForEraClaim))
+			{
+				return false;
+			}
+			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;
+			List<Etrans835Attach> listAttachesOfRows=GetAttachesOfRows(hx835_Claim,listRows,listClaimProcsAll,listEtrans835Attaches);
+			listRows=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listRows,listAttachesOfRows);
+			if(isOnOtherCheckToo) {
+				return Sum(listRows)==paidEra;
+			}
+			//Such as a payment by total: a procedure still waits, and it may be the other ERA's payment that has this number by mistake.
+			bool isAnyWaiting=listClaimProcsAll.Any(x => x.ProcNum!=0 && x.Status==ClaimProcStatus.NotReceived && listClpLoops.Any(y => y.ClaimNum==x.ClaimNum));
+			listRows=GetRowsNotLeftToOtherEras(hx835_Claim,listRows,listClaimProcsAll,listAttachesOfRows,isSplitOffOnly:false,isNumberEnoughOnOwn:!isAnyWaiting);
+			//With this ERA's number it is this one's, and may be more.
+			if(eraPaymentLookups.IsCheckNumOfAnyRow(hx835_Claim.Era.TransRefNum,listRows,listClaimProcsAll)
+				&& !IsLessTyped(hx835_Claim,listClpLoops,paidEra,listRows,listClaimProcsAll,eraPaymentLookups))
+			{
+				return true;
+			}
+			return Sum(listRows.Where(x => !eraPaymentLookups.IsOnOtherCheck(hx835_Claim.Era.TransRefNum,x,listClaimProcsAll)))==paidEra;
+		}
+
+		///<summary>True when the claim's insurance payments are all on checks with another number, and money that can be this ERA's is on none: this ERA is not finalized by them.</summary>
+		public static bool IsOnPaymentsOfOthersOnly(Hx835_Claim hx835_Claim,List<Hx835_ShortClaimProc> listClaimProcsAll,List<Etrans835Attach> listEtrans835Attaches) {
+			if(hx835_Claim.ClaimNum==0 || hx835_Claim.IsPreauth) {
+				return false;
+			}
+			List<Hx835_ShortClaimProc> listRows=Hx835_Claim.GetClaimProcsForLoops(hx835_Claim.GetLoopsEnteredTogether(),
+				EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listClaimProcsAll,listEtrans835Attaches),listEtrans835Attaches)
+				.FindAll(x => (x.Status==ClaimProcStatus.Received || x.Status==ClaimProcStatus.Supplemental) && x.InsPayAmt!=0);
+			if(listRows.All(x => x.ClaimPaymentNum!=0)) {
+				return false;
+			}
+			listRows=EraClaimProcLinks.RemoveEnteredFromOtherEraClaims(hx835_Claim,listRows,GetAttachesOfRows(hx835_Claim,listRows,listClaimProcsAll,listEtrans835Attaches));
+			return listRows.Any(x => x.ClaimPaymentNum==0)
+				&& listRows.All(x => x.ClaimPaymentNum==0 || hx835_Claim.Era.PaymentLookups.IsOnOtherCheck(hx835_Claim.Era.TransRefNum,x,listClaimProcsAll));
+		}
+
+		///<summary>True when the rows that can be of this payment, with its check number or in no insurance payment yet, have less than it pays. Those on other claims of the patient that the ERA does not pay count, and what was typed too
+		///much on another claim of the ERA, as in EraTypedBefore.GetOnNoClaim.</summary>
+		private static bool IsLessTyped(Hx835_Claim hx835_Claim,List<Hx835_Claim> listClpLoops,decimal paidEra,List<Hx835_ShortClaimProc> listRows,List<Hx835_ShortClaimProc> listClaimProcsAll,
+			EraPaymentLookups eraPaymentLookups)
+		{
+			string transRefNum=hx835_Claim.Era.TransRefNum;
+			bool IsOfNumber(Hx835_ShortClaimProc claimProc) => eraPaymentLookups.IsCheckNumOfAnyRow(transRefNum,new List<Hx835_ShortClaimProc> { claimProc },listClaimProcsAll);
+			decimal typed=Sum(listRows.Where(x => x.InsPayAmt>0 && (x.ClaimPaymentNum==0 || IsOfNumber(x))));
+			if(typed>=paidEra) {
+				return false;
+			}
+			List<long> listClaimNums=listClpLoops.Select(x => x.ClaimNum).ToList();
+			List<long> listClaimProcNums=listRows.Select(x => x.ClaimProcNum).ToList();
+			typed+=Sum(eraPaymentLookups.GetClaimProcsOfCheckNum(hx835_Claim.Era,listClaimNums).Where(x => x.InsPayAmt>0 && x.Etrans835AttachNum==0 && !listClaimProcNums.Contains(x.ClaimProcNum)));
+			foreach(IGrouping<long,Hx835_Claim> grouping in hx835_Claim.Era.ListClaimsPaid.Where(x => x.ClaimNum!=0 && !listClaimNums.Contains(x.ClaimNum)).GroupBy(x => x.ClaimNum)) {
+				typed+=Math.Max(0,Sum(listClaimProcsAll.Where(x => x.ClaimNum==grouping.Key && x.InsPayAmt>0 && x.Etrans835AttachNum==0 && IsOfNumber(x)))-Math.Round(grouping.Sum(x => x.InsPaid),2));
+			}
+			return typed<paidEra;
 		}
 
 		///<summary>True when a line of the ERA, without our procedure number, fits a procedure of the claim that still waits and also one that was split off, by the code and the fee. A row on the claim
@@ -200,6 +322,8 @@ namespace OpenPmsDentalBusiness {
 		private readonly Dictionary<long,string> _dictCheckNums=new Dictionary<long,string>();
 		private readonly Dictionary<long,Etrans835> _dictEtrans835s=new Dictionary<long,Etrans835>();
 		private readonly HashSet<long> _hashSetEtransNumsRead=new HashSet<long>();
+		///<summary>By the number in a row's link. Null: the ERA was deleted.</summary>
+		private readonly Dictionary<long,Etrans835Attach?> _dictAttachesOfLinks=new Dictionary<long,Etrans835Attach?>();
 		private List<Etrans835Attach>? _listAttachesOfSplitClaims;
 		private List<Etrans835Attach>? _listAttachesOfOtherEras;
 		private List<Hx835_ShortClaimProc>? _listClaimProcsSplitOffInOtherEras;
@@ -208,11 +332,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>How many times the database was asked.</summary>
 		public int CountReads { get; private set; }
 
-		///<summary>The given attaches, and those of the claims that were split off from this ERA when a received row is on one of them. What was read for the ERA has the attaches of the claims that
+		///<summary>The given attaches, and those of the claims that were split off from this ERA when a row is on one of them. What was read for the ERA has the attaches of the claims that
 		///its CLP loops pay; another ERA can have been attached to a claim that was split off.</summary>
 		public List<Etrans835Attach> GetWithAttachesOfSplitClaims(X835 x835,List<Hx835_ShortClaimProc> listRows,List<Etrans835Attach> listEtrans835Attaches) {
 			List<long> listClaimNumsPaid=x835.ListClaimsPaid.Select(x => x.ClaimNum).ToList();
-			if(!listRows.Any(x => x.Status==ClaimProcStatus.Received && !listClaimNumsPaid.Contains(x.ClaimNum))) {
+			if(!listRows.Any(x => !listClaimNumsPaid.Contains(x.ClaimNum))) {
 				return listEtrans835Attaches;
 			}
 			if(_listAttachesOfSplitClaims==null) {
@@ -222,6 +346,43 @@ namespace OpenPmsDentalBusiness {
 				_listAttachesOfSplitClaims=Etrans835Attaches.GetForEtransNumOrClaimNums(false,new List<long>(),arrayClaimNums);
 			}
 			return listEtrans835Attaches.Concat(_listAttachesOfSplitClaims).ToList();
+		}
+
+		///<summary>The given attaches, and those that the links of the rows name and that are not among them. Not the one of an ERA that is the same payment received twice (number and payer): its row is this payment too. A link of a deleted
+		///ERA names none: its row counts as typed.</summary>
+		public List<Etrans835Attach> GetWithAttachesOfLinks(X835 x835,List<Hx835_ShortClaimProc> listRows,List<Etrans835Attach> listEtrans835Attaches) {
+			List<long> listAttachNums=listRows.Select(x => x.Etrans835AttachNum).Where(x => x!=0 && !listEtrans835Attaches.Any(y => y.Etrans835AttachNum==x)).Distinct().ToList();
+			if(listAttachNums.Count==0) {
+				return listEtrans835Attaches;
+			}
+			List<long> listAttachNumsToRead=listAttachNums.FindAll(x => !_dictAttachesOfLinks.ContainsKey(x));
+			if(listAttachNumsToRead.Count>0) {
+				CountReads++;
+				List<Etrans835Attach> listAttachesRead=Etrans835Attaches.GetByAttachNums(listAttachNumsToRead);
+				foreach(long attachNum in listAttachNumsToRead) {
+					_dictAttachesOfLinks[attachNum]=listAttachesRead.Find(x => x.Etrans835AttachNum==attachNum);
+				}
+			}
+			List<Etrans835Attach> listAttachesOfLinks=listAttachNums.Select(x => _dictAttachesOfLinks[x]).Where(x => x!=null).Select(x => x!).ToList();
+			ReadEtrans835s(x835,listAttachesOfLinks);
+			return listEtrans835Attaches.Concat(listAttachesOfLinks.Where(x => x.EtransNum==x835.EtransSource.EtransNum || !IsSamePayment(x835,x.EtransNum))).ToList();
+		}
+
+		private bool IsSamePayment(X835 x835,long etransNum) {
+			return _dictEtrans835s.TryGetValue(etransNum,out Etrans835? etrans835) && EraClaimProcLinks.IsSamePayment(etrans835,x835.TransRefNum,x835.PayerName);
+		}
+
+		///<summary>The summaries of the other ERAs of these attaches, those that are not known yet.</summary>
+		private void ReadEtrans835s(X835 x835,List<Etrans835Attach> listEtrans835Attaches) {
+			List<long> listEtransNums=listEtrans835Attaches.Select(x => x.EtransNum).Where(x => x!=x835.EtransSource.EtransNum && !_hashSetEtransNumsRead.Contains(x)).Distinct().ToList();
+			if(listEtransNums.Count==0) {
+				return;
+			}
+			CountReads++;
+			foreach(Etrans835 etrans835 in Etrans835s.GetByEtransNums(listEtransNums.ToArray())) {
+				_dictEtrans835s[etrans835.EtransNum]=etrans835;
+			}
+			_hashSetEtransNumsRead.UnionWith(listEtransNums);
 		}
 
 		///<summary>The rows on the claims that were split off from the given ones in the payment window of another ERA. The first claim that is attached to an ERA claim is the one that it pays, those
@@ -259,6 +420,15 @@ namespace OpenPmsDentalBusiness {
 			}
 			ReadCheckNums(listClaimProcsAll.Concat(listRows));
 			return listRows.Any(x => x.ClaimPaymentNum!=0 && IsSameCheckNum(_dictCheckNums[x.ClaimPaymentNum],transRefNum));
+		}
+
+		///<summary>True when the row is in an insurance payment with a number that is not the ERA's. One without a number says nothing.</summary>
+		public bool IsOnOtherCheck(string? transRefNum,Hx835_ShortClaimProc claimProc,List<Hx835_ShortClaimProc> listClaimProcsAll) {
+			if(claimProc.ClaimPaymentNum==0 || string.IsNullOrWhiteSpace(transRefNum)) {
+				return false;
+			}
+			ReadCheckNums(listClaimProcsAll.Append(claimProc));
+			return !string.IsNullOrWhiteSpace(_dictCheckNums[claimProc.ClaimPaymentNum]) && !IsSameCheckNum(_dictCheckNums[claimProc.ClaimPaymentNum],transRefNum);
 		}
 
 		///<summary>The numbers of the insurance payments of these rows, those that are not known yet.</summary>
@@ -308,16 +478,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>True when an earlier ERA of the claim has the same check or EFT number and payer: the same payment received twice.</summary>
 		public bool IsSamePaymentInOtherEra(Hx835_Claim hx835_Claim,List<Etrans835Attach> listEtrans835Attaches) {
 			X835 x835=hx835_Claim.Era;
-			List<long> listEtransNums=listEtrans835Attaches.Select(x => x.EtransNum).Where(x => x!=x835.EtransSource.EtransNum && !_hashSetEtransNumsRead.Contains(x)).Distinct().ToList();
-			if(listEtransNums.Count>0) {
-				CountReads++;
-				foreach(Etrans835 etrans835 in Etrans835s.GetByEtransNums(listEtransNums.ToArray())) {
-					_dictEtrans835s[etrans835.EtransNum]=etrans835;
-				}
-				_hashSetEtransNumsRead.UnionWith(listEtransNums);
-			}
-			return listEtrans835Attaches.Any(x => x.ClaimNum==hx835_Claim.ClaimNum && _dictEtrans835s.TryGetValue(x.EtransNum,out Etrans835? etrans835)
-				&& hx835_Claim.IsEarlierEra(x) && EraClaimProcLinks.IsSamePayment(etrans835,x835.TransRefNum,x835.PayerName));
+			ReadEtrans835s(x835,listEtrans835Attaches);
+			return listEtrans835Attaches.Any(x => x.ClaimNum==hx835_Claim.ClaimNum && hx835_Claim.IsEarlierEra(x) && IsSamePayment(x835,x.EtransNum));
 		}
 	}
 }

@@ -565,7 +565,7 @@ OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label6	172,106	91,18
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label5	172,79	91,18	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label4	172,52	91,18	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label3	172,25	91,18	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textNote	501,232	383,56	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textNote	501,262	383,56	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelOutSocketOrDirEx	371,50	182,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelInSocketEx	371,23	182,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textInternalTypeVersion	146,137	124,23	
@@ -576,7 +576,7 @@ OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	checkEnabled	146,32	66,20
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textEscChar	138,131	28,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label12	84,131	48,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	checkInternal	146,8	64,20	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label11	455,232	40,23	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label11	455,262	40,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textSubcompSep	138,104	28,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label9	36,104	96,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textRepSep	138,50	28,23	
@@ -598,14 +598,13 @@ OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label2	84,83	56,23
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label1	68,56	72,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textDescription	146,56	124,23	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelDelete	99,813	400,32	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label16	631,205	253,23	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label17	631,174	253,32	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textHL7ServiceName	501,205	124,23	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label18	387,205	108,23	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textHL7Server	501,178	124,23	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label19	323,178	172,23	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	groupShowDemographics	323,296	561,123	
-OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label20	172,71	381,32	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelAllowedAddresses	8,77	164,23	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textAllowedAddresses	178,77	187,23	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelAllowedAddressesEx	371,77	182,23	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	labelExchange	387,178	108,23	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	textExchange	501,178	383,80	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	groupShowDemographics	366,326	518,123	
+OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	label20	172,71	338,32	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	radioChangeAndAdd	9,95	133,20	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	radioChange	9,71	66,20	
 OpenPmsDental/Forms/FormHL7DefEdit.designer.cs	radioShow	8,47	54,20	
@@ -2048,8 +2047,9 @@ OpenPmsDental/Main Modules/ControlChart.designer.cs	panelEcw	417,539	373,52
 OpenPmsDental/Main Modules/ControlChart.designer.cs	labelECWerror	25,22	314,17	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	webViewEcw	1,11	370,39	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	label4	0,0	71,16	
-OpenPmsDental/Main Modules/ControlChart.designer.cs	trackToothProcDates	76,0	329,27	
+OpenPmsDental/Main Modules/ControlChart.designer.cs	trackToothProcDates	124,0	281,27	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	textToothProcDate	0,0	76,27	
+OpenPmsDental/Main Modules/ControlChart.designer.cs	butPlayDates	80,2	44,23	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	panelToothTrackBar	0,334	410,27	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	panelTPpriority	861,412	75,60	
 OpenPmsDental/Main Modules/ControlChart.designer.cs	listPriorities	0,16	70,44	
@@ -2428,7 +2428,6 @@ OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	butChange	334,23	70,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	label8	24,50	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	textSecurityLockDays	248,50	80,23	
-OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	labelGlobalDateLockDisabled	334,47	136,32	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	checkHasClinicsEnabled	8,185	198,20	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	labelGlobalSecurity	24,8	226,32	
 OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.Designer.cs	butGlobalSecurity	256,12	120,23	
@@ -2551,18 +2550,16 @@ OpenPmsDental/User Controls/Preferences/UserControlMainWindow.Designer.cs	comboS
 OpenPmsDental/User Controls/Preferences/UserControlMainWindow.Designer.cs	label17	24,50	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindow.Designer.cs	checkPatientSelectWindowShowGetAll	8,119	269,20	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindow.Designer.cs	.		494,660	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textWebServiceServerName	256,345	230,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label2	24,345	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label9	24,423	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label8	24,291	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textSyncCode	256,291	72,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textNumDecimals	256,318	48,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label7	24,318	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	labelTrackClinic	24,372	226,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkBackupIndexesDisabled	8,474	282,20	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkModuleSwitchBlur	8,498	394,20	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textAuditEntries	256,423	72,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	comboTrackClinic	256,372	230,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textWebServiceServerName	256,318	230,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label2	24,318	226,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label9	24,396	226,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textNumDecimals	256,291	48,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label7	24,291	226,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	labelTrackClinic	24,345	226,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkBackupIndexesDisabled	8,447	282,20	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkModuleSwitchBlur	8,471	394,20	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textAuditEntries	256,396	72,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	comboTrackClinic	256,345	230,23	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	groupBox2	8,178	478,105	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	textLanguageAndRegion	248,50	193,23	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label4	24,23	218,23	
@@ -2579,10 +2576,9 @@ OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	la
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label5	24,59	218,32	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label11	24,95	218,23	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	label10	24,122	218,32	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkAuditTrailUseReportingServer	8,450	201,20	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkSubmitExceptions	8,399	261,20	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	butClearCode	334,291	43,23	
-OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	butDecimal	310,318	23,23	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkAuditTrailUseReportingServer	8,423	201,20	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	checkSubmitExceptions	8,372	261,20	
+OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	butDecimal	310,291	23,23	
 OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.Designer.cs	.		494,660	
 OpenPmsDental/User Controls/Preferences/UserControlManageBillingStatements.Designer.cs	checkStatementsAlphabetically	8,74	189,20	
 OpenPmsDental/User Controls/Preferences/UserControlManageBillingStatements.Designer.cs	label24	24,47	218,23	

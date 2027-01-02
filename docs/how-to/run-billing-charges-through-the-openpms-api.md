@@ -40,6 +40,13 @@ Open **Tools** > **Database Maintenance**, the **Tools** tab, and run **Balance 
 patient's family). Set the tool's options and click its **Start** button (**Start Rigorous**, for example). The progress bar, the payments made and
 the output come from the API; the same button, now **Stop Rigorous**, stops the run. Closing the window during a run asks whether to stop it.
 
+**Delete All Transfers** deletes the family's income transfers first. Before anything is deleted, a question says how many, and how many
+payments without a payment type stay. An income transfer has no amount, and its splits add up to 0. A payment without a type that has an
+amount is money: open it in the account and select its type. The check **PaymentIncomeTransferIssues** of Database Maintenance lists them.
+
+Version 1.0.0 of the OpenPMS API does not look at the amounts and would delete such payments too. With it, the window does not run with
+**Delete All Transfers**, and the settings of the automatic run don't take it. If it was turned on there before, open **Configure Automation** and uncheck it.
+
 ## Finance, billing and late charges that are not finished
 
 When a run of **Billing/Finance Charges** or **Late Charges** was stopped, or a family could not be charged, **Charges Not Finished** opens; later, **Open** on its alert in the **Alerts** window opens it. It lists the

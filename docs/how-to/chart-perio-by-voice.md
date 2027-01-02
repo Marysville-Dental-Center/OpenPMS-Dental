@@ -14,7 +14,7 @@ microphone button beside the number pad starts this computer's own speech recogn
 
 2. Read: "three two three", "four three four". Each tooth's three readings go in along the chart's path, and the chart goes on to the next
    tooth. The panel at the lower left shows, in large, the tooth and side the next readings go to, and what was heard last. The readings just
-   entered are blue in the chart.
+   entered are blue in the chart; in the blue-gray rows (recession, for example) they have a line around them.
 
    ![The Perio Chart listening: the next tooth and side in large, the last readings blue](../screenshots/howto-perio-voice-listening.png)
 

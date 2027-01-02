@@ -58,10 +58,11 @@ plans show the column read-only, as presented.
 
 ## 3. After yes: created, sent and posted with no staff step
 
-- **Created by the program** once the provider has left the patient's decisions alone for a quiet time (a program setting, default 15
+- **Created by the program** (where the server does it: section 9) once the provider has left the patient's decisions alone for a quiet time (a program setting, default 15
   minutes, so the plan is finished first), or at once when the provider moves to another patient or closes the module; if the program
-  closes first, at the next sign-in on any computer, one computer at a time, through the API's list of what is due across patients
-  (`listDueWorkflowPredeterminations`; [catch-up-program.md](catch-up-program.md#4-deferred-predeterminations-at-the-next-sign-in)): one
+  closes first, when the patient's treatment plan is opened again or at the next sign-in on any computer, whichever comes first (at a
+  sign-in one computer at a time, through the API's list of what is due across patients,
+  `listDueWorkflowPredeterminations`; [catch-up-program.md](catch-up-program.md#4-deferred-predeterminations-at-the-next-sign-in)): one
   preauthorization per patient and insurance plan for the ☑ procedures not yet in one (primary only; a secondary predetermination stays
   the PreAuthorization button's, by hand), with the rows the PreAuthorization button makes (`PreAuthL.CreatePreAuth`: the claim, a preauth
   claimproc and estimate per procedure, the codes' default claim notes), without opening Edit Claim. A check that would stop the button
@@ -70,6 +71,10 @@ plans show the column read-only, as presented.
 - **Sent by the program** at once, as an 837 through the practice's default clearinghouse, as Send Claims would for that one claim. No
   one presses Send. A payer that takes no predeterminations online gets it by fax or mail, as the OpenPMS API's clearinghouse routes
   every claim.
+- **The claim identifier** that Edit Claim's Save puts on a claim without one (`ClaimIdPrefix`, then the claim's number) is filled in by
+  the program before the send (`PreAuthClaims.FillClaimIdentifier`), also on one that waits since an earlier run: no 837 goes without it.
+- **One that a person holds back** (Edit Claim's status Unsent, Hold or in process) is theirs: the program does not send it, and makes no
+  second one for its procedures (`PredetLogic.GetPlan`). The API's states do not say that one is held: its cell still shows ☑.
 - **Not made or not sent: an OpenPMS API workflow alert** (PREDET-4). The owner's answer of 2026-12-09 ("API workflow alert", from the
   options offered) supersedes PREDET-2's alert of the program's own (the Alerts menu, `AlertType.PredeterminationNotSent`, 111). The
   program reports the fact and the API decides the alert: `reportWorkflowPredeterminationNotSent`
@@ -226,3 +231,37 @@ Open Dental's rule, section 7):
   undecided candidate (which the API does not list) is treated the same as a decided one.
 - **Not changed:** the PreAuthorization button and Edit Claim stay a person's choice of procedures (Open Dental's); an unsent
   preauthorization made before the patient chose is sent as it was made when another procedure on it is ticked.
+
+## 9. Who makes and sends them: the server, or the program (PREDET-SERVER)
+
+Built in 1.1. The OpenPMS API has a job of its workflow that makes and sends what is ticked, by section 3's rules, wherever the tick was made. **While its capabilities list the
+feature `SentByServer` on `/workflow/predeterminations`, the program makes, sends and reports nothing by itself.** The feature is missing on a server that can't do it, and while the program sends the
+practice's claims (Legacy Open Dental claims): then sections 3 and 8 hold for the program as written. It stays while a person has paused the job: then nobody sends.
+
+- **One place asks.** Every way (the quiet time, another patient, leaving the module, opening the plan, the catch-up at sign-in) ends in `PredetPreAuths.RunAndReport`. It asks the capabilities anew when something is to be made
+  (`PredetClient.AskIsSentByServer`), because they can change while the program is open, and does nothing where the server sends. When they can't be read it makes nothing, and the next way tries again.
+  The catch-up at sign-in goes by what the sign-in has just read: it takes no lease then and asks for no list.
+- **In the minutes in which that changes** both may begin with the same one: the API lets one through. When it refuses the program's send because the preauthorization is sent (409 `already_sent` or `sent_meanwhile`), it went: the program takes it as sent and
+  reports nothing (`PredetPreAuths.IsSentMeanwhile`); so it is with one that is just being sent (409 `claim_being_sent` of `sendClaims`; of a send by the program itself the code also says that nobody knows whether an earlier one went out, and that is reported). It enters no line in the audit trail, as the one who sent it did. No preauthorization is made, and nothing said, when the API answers that a record is just being saved (`record_busy`) or that the
+  claims are the program's (`claims_owned_by_program`): another is at it. Whoever presses a button gets every answer. After any other refusal the program reads the states
+  once more (`LeaveOutDoneMeanwhile`) and reports only what is still to be sent and in no other preauthorization, and nothing where the server sends by now. That one **may have been sent** is always reported; a report refused with `predetermination_sent` is done.
+- **A lapsed one that is ticked again** is waiting for the server from then on, as any other that is ticked. Only where the program sends does it keep that in the visit's memory.
+- **The cell** stays ☑ until it was sent; its hover text says that the practice's server sends it. `workflow.predetermination.updated` has the states of the patient on the screen read again, so **Sent** shows by itself
+  (`ControlTreat.PredetStatesChanged`). Each read asks who sends. The lists say how the server's sending is (`ServerSending`): while the job is paused the cell shows **Paused**, and its hover text "Waiting: the sending is turned off"; when its runs
+  fail (`Failing`) the hover text points to Alerts. A value that the program does not know counts as `On`. **Sent?** also shows when the API says that one may have been sent (`MayHaveBeenSent`).
+- **The quiet time** of the setup window is the server's too.
+
+**Compared with the program's own sending** (2027-01-01, by the code of both). The same: one that a person holds back (Unsent, Hold, in process) is neither sent nor made again, and an unsent one of another plan that a person made is never sent
+or changed. Different, on purpose:
+
+- **Whose right.** The program makes and sends as whoever is signed in, and the API asks for the permission Claim Send then. For the server the provider's tick is enough, which needs Predetermination Decision: nobody has to be signed in.
+- **Whose name.** The Audit Trail has the decision under the provider's name, and the preauthorization made and sent under the user that the server's job acts as (Setup > Manage > Workflow), no longer under whoever was signed in.
+- **When.** Always when the quiet time is over, and up to five minutes after that. Opening another patient or leaving the module sends nothing at once any more (section 3 is the program's).
+- **After something stopped one.** The program tries again each time the patient's plan is opened and at each sign-in. The server tries again after its job's `TryAgainHours` (24) or after a new decision on one of the patient's procedures; only
+  what the connection stopped goes every five minutes. So the cell's hover text and the how-to say to take the tick away and set it again.
+- **Who sends changes while a program is open:** when the API answers `claims_owned_by_program` meanwhile, the program makes nothing until its user signs in again. That is in the log alone.
+
+**An answer of the primary plan beside a newer one of another plan.** OpenPMS API 1.0 takes the newest preauthorization of any plan for a procedure's state, so an answered one counts as Waiting again when somebody makes one for the secondary
+plan. The program does not ask the primary plan a second time then (`PredetLogic.GetPlan`), unless its answer lapsed and the provider said yes after that. The cell still shows what the API says. The API has the rule itself from 1.1.0.
+With API 1.0 one case is left to a person: the answer lapsed, a newer one of another plan waits, and the provider says yes again. That API leaves the day of the lapse out then, so the program can't tell it from an answer that still holds, and makes none:
+better none than a second one. Make it with the PreAuthorization button.

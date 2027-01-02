@@ -1,6 +1,6 @@
 Host: perio-chart
 Size: 649x696
 Bitmap: Format24bppRgb
-Colours in the picture: 7813
-Pixels SHA-256: 3c8cb5275c03c83e486284e4765f26d03fe70cfe37d52e57068c0f2aa4f6590f
+Colours in the picture: 6511
+Pixels SHA-256: 5d8f76a352b7d7870a536b4bfebe63727d030ebcc97558743e90f092ee76a36f
 Framework: .NET 10.0.15, x64

@@ -14,6 +14,7 @@ soon as it is taken.
    has an empty slot is continued.
 3. Take each photo with the camera's button, **Capture** or **Space**. With a photo mount the photo fills the yellow slot and the session
    moves to the next one. Click an empty slot to take it next; right-click a photo to retake, rotate or delete it (**Ctrl+Z** retakes the last).
+   Photos are saved behind the screen, so go on at once. **End** closes the session when the last one is saved.
 4. Click **End** (**Esc**) when you are done. Changing the patient closes the session.
 
 Every camera photo, quick or in a photo mount, goes to the **Camera photo category** in **Setup > Preferences > Imaging - General**. If

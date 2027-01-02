@@ -164,6 +164,9 @@ namespace OpenPmsDental {
 			if(listApptViewItems.Exists(x => x.ElementDesc==EnumApptViewElement.VerifyIns_V.GetDescription())) {
 				parts|=AppointmentPeriodParts.VerifyInsurance;
 			}
+			if(OpenPmsDentalBusiness.Api.ImagesArea.ImageShareCalls.IsServed()) {
+				parts|=AppointmentPeriodParts.ReadyComparisons;
+			}
 			return parts;
 		}
 		#endregion Asking
@@ -178,6 +181,7 @@ namespace OpenPmsDental {
 				_screenLoadNotice!.Tell(ScreenLoadState.Shown);
 				SetDrawingPrefs();
 				contrApptPanel.SetOpsNotShown(appointmentPeriodData.OperatoryNumsNotShown);
+				contrApptPanel.FuncGetCountReadyComparisons=appointmentPeriodData.GetCountReadyComparisons;
 				contrApptPanel.TableEmpSched=appointmentPeriodData.TableEmpSched;
 				contrApptPanel.TableProvSched=appointmentPeriodData.TableProvSched;
 				contrApptPanel.TableSchedule=appointmentPeriodData.TableSchedule;

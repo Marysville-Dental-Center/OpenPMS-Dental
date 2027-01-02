@@ -11,7 +11,10 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormPatientListDiscount:FormODBase {
 		public DiscountPlan DiscountPlanCur;
-		public List<string> ListPatNames;
+		///<summary>Null: it reads them itself.</summary>
+		public List<Patient> ListPatients;
+		///<summary>The patient whose insurance is to be shown; 0 for none.</summary>
+		public long PatNumGoTo;
 
 		public FormPatientListDiscount() {
 			InitializeComponent();
@@ -24,11 +27,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {
-			if(ListPatNames==null && !InsuranceL.TrySave(() => ListPatNames=DiscountPlans.GetPatNamesForPlan(DiscountPlanCur.DiscountPlanNum)
-				.Distinct()
-				.OrderBy(x => x)
-				.ToList()))
-			{
+			if(ListPatients==null && !InsuranceL.TrySave(() => ListPatients=DiscountPlans.GetPatsForPlan(DiscountPlanCur.DiscountPlanNum).OrderBy(x => x.GetNameLFnoPref()).ToList())) {
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
@@ -38,11 +37,18 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g(this,"Name"),100);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			for(int i=0;i<ListPatNames.Count;i++) {
-				GridRow row=new GridRow(ListPatNames[i]);
+			for(int i=0;i<ListPatients.Count;i++) {
+				GridRow row=new GridRow(ListPatients[i].GetNameLFnoPref());
+				row.Tag=ListPatients[i].PatNum;
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+		}
+
+		///<summary>PARITY-WEB: to the patient in the Family module, where the plan is. The windows above close one after the other.</summary>
+		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			PatNumGoTo=(long)gridMain.ListGridRows[e.Row].Tag;
+			DialogResult=DialogResult.OK;
 		}
 
 	}

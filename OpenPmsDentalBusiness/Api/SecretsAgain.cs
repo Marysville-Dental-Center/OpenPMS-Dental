@@ -73,16 +73,4 @@ namespace OpenPmsDentalBusiness.Api {
 				.Select(x => x.Field).Distinct(StringComparer.Ordinal).Take(ApiFieldError.MaxCount).Select(x => new SecretNeeded(x)).ToList();
 		}
 	}
-
-	///<summary>By hand until the generated request has it.</summary>
-	public partial class EmailAddressUpdate {
-		///<summary>The password again, for a changed server; left out otherwise.</summary>
-		public string? Password { get; set; }
-	}
-
-	///<summary>By hand until the generated request has it.</summary>
-	public partial class SavePreferencesRequest {
-		///<summary>EbillNum, UserName and Password of each stored sign-in, again, for a changed address of the statement service; left out otherwise.</summary>
-		public System.Text.Json.Nodes.JsonArray? EbillSignIns { get; set; }
-	}
 }

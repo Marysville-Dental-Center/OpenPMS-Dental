@@ -24,8 +24,10 @@ It is off until it is turned on, workstation by workstation. Design: [specs/crm.
    **Password**.
    - **Transport:** TLS (encrypted) is preferred; choose TCP or UDP if the phone system offers no TLS to third-party devices (the port
      follows the transport).
-   - **Encrypted calls (SRTP):** leave **Optional**: SRTP is used over TLS when the phone system offers it, and a call without it still
-     works. **Required** refuses every call the phone system makes without SRTP.
+   - **Encrypted calls (SRTP):** **Off** is the default. With the transport TLS, choose **Optional** to encrypt the call's sound where the
+     phone system offers it; a call without it still works. Over TCP or UDP, Optional does the same as Off.
+     **Required** refuses every call the phone system makes without SRTP; use it with TLS, because over TCP or UDP the key of the
+     encryption can be read on the network.
 4. Click **Test**. "Registered: the phone system accepted the account." means the settings work; otherwise the line says what the phone
    system answered: a wrong user name or password, no answer, or that the TLS connection failed (then check the certificate, below, or
    choose TCP or UDP).

@@ -204,11 +204,15 @@ namespace UiRefreshTests {
 							ProcedureAttachmentsGallery.Prepare(root,window,state);//CH-AUTO-3: Attachments for the Claim with fictional procedures and pictures (states pa-*)
 							CardTransactionsGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Card Transactions and its Settle with fictional transactions (states cards-*, cardsettle-*)
 							WindowsAccountsGallery.Prepare(root,window,state);//SIGNIN-1: Security's Windows Accounts with fictional users and accounts (states winaccounts-*)
+							PayPlanStandingGallery.Prepare(root,window,state);//PLAN-RECKON: the plan windows with Paid and Left (states planstand-*)
+							DeletedErasGallery.Prepare(root,window,state);//ERA-AGAIN: Deleted ERAs with fictional carriers (states deletederas-*)
 							ScheduleCopyGallery.Prepare(root,window,state);//the schedule copy: its list, the log-on window and the settings (states schedulecopy-*)
 							SignInGallery.Prepare(root,window,state);//the log-on window with Windows accounts only, and Print Preview while the printer is asked (states signin-list, preview-waiting)
 							ChargeRunGallery.Prepare(root,window,state);//MA-ROUTE-LEDGER: Charges Not Finished with fictional patients (states chargerun-*)
 							SeatDateGallery.Prepare(root,window,state);//SEAT-DATE-2: Edit Claim's seat strip and Claims to Send's Waiting for Seat (states seat*)
 							PayerFreqGallery.Prepare(root,window,state);//PAYER-FREQ: Edit Appointment's Read Payer History, the Alerts window's two opens, the Treatment Plan rows' reasons (states payerfreq-*)
+							PayPlanListsGallery.Prepare(root,window,state);//PLAN-RECKON: Select Payment Plan and Edit Sheet Grid (states payplan-*)
+							Hl7WindowsGallery.Prepare(root,window,state);//HL7-WINDOWS: HL7 Def Edit and HL7 Message Edit with what the OpenPMS API says (states hl7-*)
 							SupplierPasswordGallery.Prepare(root,window,state);//a supplier's hidden password (states supplier-*)
 							List<string[]> listOwnerHere=controlPicture==root ? listOwner.Where(x => x[1]==window).ToList() : new List<string[]>();
 							//UI-PLAIN-2: a plain window with the program's frame is drawn whole, its title bar on top, in every picture of it (its
@@ -469,10 +473,6 @@ namespace UiRefreshTests {
 				tabControlDashboard.TabPages.Add(new System.Windows.Forms.TabPage("Production"));
 				tabControlDashboard.TabPages.Add(new System.Windows.Forms.TabPage("Appointments"));
 				tabControlDashboard.SelectedIndex=0;
-			}
-			if(window=="CentralManager.FormCentralReportSetup") {
-				//UI-12 slice 4 fix round: both callers open it in permission mode (FormCentralManager, FormCentralSecurity).
-				SetReportSetupMode(root,isPermissionMode:true);
 			}
 			if(window=="OpenPmsDental.FormRecallTypeEdit") {
 				//UI-12 slice 5: the special type shows the trigger rows and the Default Interval group, or (Child Prophy, the state "childprophy")
@@ -798,6 +798,12 @@ namespace UiRefreshTests {
 			if(WindowsAccountsGallery.IsState(window,state)) {
 				return root;
 			}
+			if(PayPlanStandingGallery.IsState(window,state)) {
+				return root;
+			}
+			if(DeletedErasGallery.IsState(window,state)) {
+				return root;
+			}
 			if(ScheduleCopyGallery.IsState(window,state)) {
 				return root;
 			}
@@ -808,6 +814,12 @@ namespace UiRefreshTests {
 				return root;
 			}
 			//OS-BILLING: the billing windows' runs in the OpenPMS API (OsBillingGallery fills them after the font pass).
+			if(state.StartsWith(PayPlanListsGallery.STATE,StringComparison.Ordinal)) {
+				return root;
+			}
+			if(state.StartsWith("hl7-",StringComparison.Ordinal)) {
+				return root;//Hl7WindowsGallery fills it after the fonts
+			}
 			if(state.StartsWith("osbill",StringComparison.Ordinal)) {
 				return root;
 			}

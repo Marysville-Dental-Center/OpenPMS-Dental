@@ -21,13 +21,17 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EtransMessageTextCrud.Insert(etransMessageText);
 		}
 
-		///<summary>If the message text is X12, then it always normalizes it to include carriage returns for better readability.</summary>
-		public static string GetMessageText(long etransMessageTextNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetString(MethodBase.GetCurrentMethod(),etransMessageTextNum);
-			}
+		///<summary>If the message text is X12, then it always normalizes it to include carriage returns for better readability. isForPrint: for a printed form; isForClaim: for a message to a payer that repeats
+		///it: as it came, also for a user from whom parts of it are hidden. The OpenPMS API enters that in the Audit Trail.</summary>
+		public static string GetMessageText(long etransMessageTextNum,bool isForPrint=false,bool isForClaim=false) {
 			if(etransMessageTextNum==0) {
 				return "";
+			}
+			if(Api.ClaimsArea.CanadaRows.IsOn()) {//LEGACY-SEND (LS-7)
+				return Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint,isForClaim);
+			}
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetString(MethodBase.GetCurrentMethod(),etransMessageTextNum,isForPrint,isForClaim);
 			}
 			string command="SELECT MessageText FROM etransmessagetext WHERE EtransMessageTextNum="+POut.Long(etransMessageTextNum);
 			string msgText=Db.GetScalar(command);

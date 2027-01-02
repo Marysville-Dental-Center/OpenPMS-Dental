@@ -137,10 +137,7 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				ex.DoNothing();//Suppress unhandled exceptions from hidden preferences, since they are read only.
 			}
-			//The Central Manager may keep the global lock for itself, as Global Security shows it too.
-			bool isCentralLock=PrefC.GetBool(PrefName.CentralManagerSecurityLock);
-			butChange.Enabled=SecuritySettings.IsAuthorized() && !isCentralLock;
-			labelGlobalDateLockDisabled.Visible=isCentralLock;
+			butChange.Enabled=SecuritySettings.IsAuthorized();
 			ShowSecurityLock();
 			string patientSelectSearchMinChars=PrefC.GetString(PrefName.PatientSelectSearchMinChars);
 			textPatientSelectSearchMinChars.Text=Math.Min(10,Math.Max(1,PIn.Int(patientSelectSearchMinChars,false))).ToString();//enforce minimum 1 maximum 10

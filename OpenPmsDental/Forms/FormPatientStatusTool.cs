@@ -152,10 +152,12 @@ namespace OpenPmsDental {
 			}
 			string patientStatusFrom=Lan.g("enumPatientStatus",_patientStatusFrom.GetDescription());
 			string patientStatusTo=Lan.g("enumPatientStatus",_patientStatusTo.GetDescription());;
+			string noteRecalls=OpenPmsDentalBusiness.Api.ApiRecalls.GetNoteBeforeStatus(_patientStatusTo,_patientStatusFrom);
 			string msgText=Lan.g(this,"This will change the status for selected patients from")+" "
 				+patientStatusFrom+" "
 				+Lans.g(this,"to")+" "
-				+patientStatusTo+".\r\n"+
+				+patientStatusTo+".\r\n"
+				+(noteRecalls=="" ? "" : Lan.g(this,noteRecalls)+"\r\n\r\n")+
 				Lan.g(this,"Do you wish to continue?");
 			if(MessageBox.Show(msgText,"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
 				return;//The user chose not to change the statuses.

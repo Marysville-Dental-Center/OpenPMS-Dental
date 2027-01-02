@@ -19,7 +19,7 @@ The columns of the list:
 Read against the program at `bda6a28dc` (the lists, counts and line numbers; the words of sections 1 and 6 are of the program after the fixes) and the specification at `fe8ef7e`. Plan and rules: [api-migration.md](api-migration.md): "`preference` is one table with many owners: each key moves with the area whose behaviour it
 sets, and what is left moves with M-K". Paths: `F/` is `OpenPmsDental/Forms/`, `FR/` `OpenPmsDental/Forms Reports/`, `UC/` `OpenPmsDental/User Controls/` (the window's pages are in its `Preferences/`), `MM/`
 `OpenPmsDental/Main Modules/`, `O/` another place in `OpenPmsDental/`, `DI/` `OpenPmsDentalBusiness/Data Interface/`, `B/` another place in `OpenPmsDentalBusiness/`, `Frm/` `WpfControlsOD/Frms/`, `WPF/` another place in `WpfControlsOD/`,
-`CM/` `CentralManager/`. "Signal X" is `InvalidType.X`; "log" is a line of the security log.
+`CM/` `CentralManager/`, which has left the source since ([central-manager-removal.md](central-manager-removal.md)). "Signal X" is `InvalidType.X`; "log" is a line of the security log.
 
 ## The numbers
 
@@ -183,7 +183,7 @@ A page's table leaves out its synced keys: they are in the last table.
 | `AlertCheckFrequencySeconds` | int | 1 to 1,000,000 seconds; blank = 0 = off | `180` | W18 | Setup | I |  |
 | `AlertInactiveMinutes` | int | 1 to 1,000,000 minutes; blank = 0 = never | `0` | W18 | Setup | I |  |
 | `ImeCompositionCompatibility` ° | bool | "Text boxes use foreign language Input Method Editor (IME) composition" | `0` | W18 | Setup | K |  |
-| `CentralManagerSyncCode` ° | text | shown, and Clear blanks it; made by Central Manager |  | W18 | Setup | K | CM/CentralSyncHelper.cs:265, 338, 403; CM/FormCentralManager.cs:271 |
+| `CentralManagerSyncCode` ° | text | of Open Dental's Central Manager; no window shows it any more ([central-manager-removal.md](central-manager-removal.md)) |  | – | Setup | K |  |
 | `WebServiceServerName` ° | text | a computer's name; blank = none |  | W18 | Setup | K |  |
 | `ClinicTrackLast` | text | `None`, `Workstation`, `User`, in English; shown with clinics | `Workstation` | W18 | Setup | K |  |
 | `AuditTrailEntriesDisplayed` ° | int as text | 1 to 10,000 | `500` | W18 | Setup | K |  |
@@ -1014,7 +1014,7 @@ The same columns, shorter. "Permission" is what the way to the window asks today
 | `PatientMaintainedOnUserChange` ° | bool | logged | `0` | SecurityAdmin | F/FormGlobalSecurity.cs:224 | – |
 | `BackupReminderLastDateRun` ° | date | 9999-11-30 = no reminder; at start the program sets the day it reminded; logged | `2011-04-27` | SecurityAdmin; none for today's date alone, by itself in a save | F/FormGlobalSecurity.cs:234; MM/FormOpenDental.cs:773 | – |
 | `LanguageAndRegion` ° | text | a culture's name; asks to restart | `en-US` | Setup | F/FormLanguageAndRegion.cs:52 | – |
-| `SupplementalBackupEnabled` ° | bool | only to 0: turned off at start, never on | `1` | none | MM/FormOpenDental.cs:6613 | – |
+| `SupplementalBackupEnabled` ° | bool | only to 0: turned off by the adoption, `0` in a new database, never on | `1` | none | – | – |
 | `PracticeIsMedicalOnly` ° | bool | 0, 1 | `0` | Setup | F/FormPractice.cs:130 | – |
 | `PracticeTitle` ° | text | any |  | Setup; SetupWizard | F/FormPractice.cs:131; UC/UserControlSetupWizPractice.cs:111 | – |
 | `PracticeAddress` ° | text | any |  | Setup; SetupWizard | F/FormPractice.cs:132; UC/UserControlSetupWizPractice.cs:112 | – |
@@ -1273,7 +1273,7 @@ Never in a log line, an answer, an event or an error; not in `ValueOld` of a ref
 | `TerminalClosePassword` | Kiosk Manager | |
 | `CentralManagerPassHash` | Central Manager; no window opens the code that writes it | with `CentralManagerPassSalt` (not written) |
 | `NewCropPassword` | blanked by the program | 4.2 |
-| `CentralManagerSyncCode` | Central Manager; the Preferences window can blank it | a code that decides which databases Central Manager may change: treat it as one |
+| `CentralManagerSyncCode` | nobody since the Central Manager is gone | a code that decides which databases Central Manager may change: treat it as one |
 | `RegistrationKey`, `UpdateStreamLinePassword`, `VoiceMailSMB2Password`, `DistributorKey` | nobody; still read | |
 | `BillingElectPassword`, `EmailPassword`, `EHREmailPassword`, `TrojanExpressCollectPassword`, `UpdateWebProxyPassword`, `CanadaODAMemberPass`, `MassEmailSecret`, `HelpKey`, `CustomersHQMySqlPassHash`, `ServicesHqMySqpPasswordObf`, `BroadcasterErrorAlertEmailSecret`, `HQVideoToken` | nobody; not read | an older database may still hold a value |
 
@@ -1312,7 +1312,7 @@ No user decides them; the operation of section 5 refuses them. Each belongs to t
 | `DateLastAging` | date as text | the last day all families were aged |  | ST | B/Ledgers.cs:53; B/BillingL.cs:576 | **`runAging`** |
 
 Beside these, a user's key can be written with no user: Database Maintenance puts right `PracticeDefaultBillType`, `PracticeDefaultProv`, `InsBillingProv`, `DateDepositsStarted`, `TimeCardOvertimeFirstDayOfWeek` and the three `...IndicateNone`;
-start-up sets `BackupReminderLastDateRun` and turns `SupplementalBackupEnabled` off. Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
+start-up sets `BackupReminderLastDateRun`. Every connection test also blanks `Comments` of the row `DataBaseVersion` (`DataConnectionBase/DataConnection.cs:818`).
 The lines `DI/Clearinghouses.cs:513, 855` and those of aging and the charges run only where the API does not do the work. `O/WebServiceRequest.cs`, the one writer of `RegistrationKeyIsDisabled`, has no caller.
 
 ### 4.3 Keys the program no longer reads
@@ -1387,7 +1387,7 @@ A key of the first three groups is still saved: nothing is cut, and an older pro
 | 6.1, the line (16) | the API's; the program writes none for a key of the API |
 | Another computer | the question of 1.1, in the words of the list |
 | Stay direct | the 28 keys of the servers, the archive and Central Manager, after the request; the 27 of other operations until their area is routed; the 25 of the program or a job |
-| With nobody signed in | `DomainObjectGuid`, `BackupReminderLastDateRun`, `SupplementalBackupEnabled`: used at once, sent after the sign-in; `DomainObjectGuid` only when that user has SecurityAdmin (whoever stores it decides which domain the practice trusts), else it stays in memory (`DomainGuid`), with the area off too |
+| With nobody signed in | `DomainObjectGuid`, `BackupReminderLastDateRun`: used at once, sent after the sign-in; `DomainObjectGuid` only when that user has SecurityAdmin (whoever stores it decides which domain the practice trusts), else it stays in memory (`DomainGuid`), with the area off too |
 | When the API is away | the program starts and works; a save is refused with the reason, the window stays open or closes without saving |
 
 ## 6. Bugs found

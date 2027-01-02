@@ -393,19 +393,6 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void DisplayFields_OfTheCentralManager_AreNeverRouted() {
-			Exception? exception=null;
-			try {
-				B.DisplayFields.SaveListForCategory(new List<B.DisplayField>(),B.DisplayFieldCategory.CEMTSearchPatients,new List<B.DisplayField>());
-			}
-			catch(Exception ex) {
-				exception=ex;
-			}
-			Assert.IsNotNull(exception,"Its own database, which this suite does not have.");
-			Assert.AreEqual(0,_kit.TakeRequests().Count);
-		}
-
-		[TestMethod]
 		public void DisplayReports_OnlyThoseThatChanged() {
 			const string path="/displayreports/All";
 			Documents[path]=new JsonObject { ["Items"]=Rows(

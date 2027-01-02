@@ -275,8 +275,9 @@ namespace ReleaseFlowTests {
 		///is No, and runs the publish through PublishRelease (UpdateInProgressOnComputerName and the progress window).</summary>
 		[TestMethod]
 		public void Recopy_AsksYesNo_DefaultNo_BeforeItRefuses() {
-			string body=FileCopierStartTests.GetMethodBody(FileCopierStartTests.StripComments(TestPaths.ReadSource("OpenPmsDental","Logic","PrefL.cs")),
-				"public static bool CopyFromHereToUpdateFiles(");
+			string textPrefL=FileCopierStartTests.StripComments(TestPaths.ReadSource("OpenPmsDental","Logic","PrefL.cs"));
+			StringAssert.Contains(FileCopierStartTests.GetMethodBody(textPrefL,"public static bool CopyFromHereToUpdateFiles("),"return Recopy(isSilent);");
+			string body=FileCopierStartTests.GetMethodBody(textPrefL,"private static bool Recopy(");
 			int indexReplace=body.IndexOf("ForkReleases.ReplaceUnreadableRelease(");
 			Assert.IsTrue(indexReplace>=0,body);
 			Assert.IsTrue(indexReplace<body.IndexOf("ForkReleases.GetRefusal("),"The offer comes before the refusal.");

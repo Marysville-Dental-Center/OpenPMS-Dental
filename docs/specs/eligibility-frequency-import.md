@@ -42,7 +42,8 @@ number and one of four forms. The program stores each (`Benefit.SetFrequencyOpti
 
 A limitation line with a procedure code and an HSD segment is imported only when its HSD states one of the four forms exactly; it is then
 stored as a person would enter that form by hand. Anything else is not imported: the line stays in the 271 window's grid with its
-description and no benefit, as for any other line the program cannot import, and nothing wrong is saved.
+description and no benefit, and the column Import As Benefit says "Not read:" with the payer's segment and the reason, so that staff can
+enter the limit by hand. Nothing wrong is saved.
 
 | HSD02 (quantity Q) | HSD05 | HSD06 (N, empty = 1) | Imported as |
 |---|---|---|---|
@@ -55,12 +56,22 @@ description and no benefit, as for any other line the program cannot import, and
 
 "Anything else" includes, for example: 2 every 3 years (Q above 1 with years); 2 in 1 year (a year that is neither a service nor a
 calendar year); a benefit year with N above 1; a lifetime count; days, hours and every time period code outside the table; an HSD01 other
-than `VS`, `FL` or empty; an empty HSD02 or HSD05.
+than `VS`, `FL` or empty; an empty HSD02 or HSD05; and an HSD03, HSD04, HSD07 or HSD08 that is not empty, which say how the services are
+spread within the period (3 a week, on certain days).
 
 Bounds: HSD02 and HSD06 must be whole numbers from 1 to 255 (the benefit's quantity is a byte), else the line is not imported. The
 existing check that refuses an HSD02 above 255 for every line stays.
 
-Unchanged: lines without an HSD, limitation lines without a procedure code, and every other part of the line (coverage level, category,
+**A second HSD after the same line** (2 a year, and 1 in 6 months) has no place in a benefit: the line is not imported, and says so.
+
+**A limitation line without a procedure code** (a category of services) keeps only the quantity and the time period of its `EB` segment: the
+program has frequencies for procedures alone. When its HSD says anything beyond that, the line is not imported either, and says so. It was
+imported without the HSD before.
+
+**The level.** A frequency is stored without a level, as a person enters it, also when the payer says Individual
+([frequency-limits-individual.md](frequency-limits-individual.md)), and a benefit of a procedure without a category. One for the whole family is not imported, and says so.
+
+Unchanged: lines without an HSD, and every other part of the line (category,
 network). The request (270) and what the window shows for each line are unchanged.
 
 ## Code and tests

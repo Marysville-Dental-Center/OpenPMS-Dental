@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 
 namespace OpenPmsDentalBusiness.Api.Workflow {
 	///<summary>A billing run the API does not offer (its feature on /workflow/jobs is not listed, or the API's version is not this build's). Message is
@@ -352,9 +353,43 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 			return workflowRecurringChargeAttempt;
 		}
 
+		///<summary>The session for a request of the Family Balancer. With Delete All Transfers it is refused unless the API looks at the amounts: server 1.0.0 deletes every payment without a type, with its money.</summary>
+		private ApiSession GetSessionOfFamilyBalancer(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
+			ApiSession apiSession=GetSessionServed(BillingChargeTool.FamilyBalancer,ApiOperations.RunFamilyBalancer);
+			if(workflowFamilyBalancerRequest.DeleteTransfers==true && !FamilyBalancerRuns.IsTransfersChecked(GetCapabilities(apiSession))) {
+				ApiLog.Write("OS-BILLING: runFamilyBalancer with DeleteTransfers refused here: the API does not list the feature "+FamilyBalancerRuns.FeatureTransfersChecked+".");
+				throw new BillingChargesNotServedException(ApiOperations.RunFamilyBalancer.OperationId,FamilyBalancerRuns.GetTextNotChecked(Address));
+			}
+			return apiSession;
+		}
+
+		///<summary>What Delete All Transfers would delete and leave, with the same settings as the run. Nothing is changed by it. Throws ApiException; nothing was run then.</summary>
+		public FamilyBalancerPreview PreviewFamilyBalancer(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
+			ApiSession apiSession=GetSessionOfFamilyBalancer(workflowFamilyBalancerRequest);
+			JsonObject body=Procs.ProcedureCalls.ToBody(workflowFamilyBalancerRequest);
+			body[nameof(WorkflowFamilyBalancerRequest.PreviewOnly)]=true;//a server without the feature passes over it and starts the run: GetSessionOfFamilyBalancer
+			JsonObject jsonObject;
+			try {
+				jsonObject=apiSession.Send<JsonObject>(new ApiCall(ApiOperations.RunFamilyBalancer) { Body=body,
+					IdempotencyKey=MakeIdempotencyKey(FeatureFamilyBalancer,"preview",DateTimeOffset.UtcNow)+"-"+Guid.NewGuid().ToString("N").Substring(0,8) }).Value!;
+			}
+			catch(ApiException ex) when(ex.IsMaybeDone) {//a question: nothing is under way
+				throw new ApiException(ex.OperationId,0,"not_read",ex.RequestId,"It could not be found out which transfers would be deleted, so nothing was run. Try again later.",null,ex);
+			}
+			if(!TryGetCount(jsonObject,"TransfersToDelete",out int countToDelete) || !TryGetCount(jsonObject,"PaymentsKept",out int countKept)) {
+				throw new ApiException(ApiOperations.RunFamilyBalancer.OperationId,200,"invalid_answer","","The OpenPMS API did not say which transfers would be deleted.");
+			}
+			return new FamilyBalancerPreview(countToDelete,countKept);
+		}
+
+		private static bool TryGetCount(JsonObject jsonObject,string name,out int count) {
+			count=0;
+			return jsonObject[name] is JsonValue jsonValue && jsonValue.TryGetValue(out count) && count>=0;
+		}
+
 		///<summary>One of the Family Balancer's tools (runFamilyBalancer, 202). Throws ApiException (409 run_in_progress, 403, 422).</summary>
 		public WorkflowBillingChargeRun RunFamilyBalancer(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest,string idempotencyKey) {
-			ApiSession apiSession=GetSessionServed(BillingChargeTool.FamilyBalancer,ApiOperations.RunFamilyBalancer);
+			ApiSession apiSession=GetSessionOfFamilyBalancer(workflowFamilyBalancerRequest);
 			WorkflowBillingChargeRun workflowBillingChargeRun=apiSession.Send<WorkflowBillingChargeRun>(new ApiCall(ApiOperations.RunFamilyBalancer) {
 				Body=workflowFamilyBalancerRequest,IdempotencyKey=idempotencyKey }).Value!;
 			ApiLog.Write("OS-BILLING: Family Balancer run "+workflowBillingChargeRun.RunNum.ToString(CultureInfo.InvariantCulture)+" ("

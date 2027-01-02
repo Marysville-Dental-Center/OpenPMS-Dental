@@ -62,7 +62,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		public static void Merge(long referralNumInto,long referralNumFrom) {
-			PatientCalls.Post<JsonObject>(ApiOperations.MergeReferrals,new MergeReferralsRequest { ReferralNumInto=referralNumInto,ReferralNumFrom=referralNumFrom },
+			PatientCalls.Post<JsonObject>(ApiOperations.MergeReferrals,new MergeReferralsRequest { ReferralNumInto=referralNumInto,ReferralNumFrom=referralNumFrom,
+				ETags=Rows.ShownRecords.GetETags<Referral>(ApiOperations.MergeReferrals,"referral",new[] { referralNumInto,referralNumFrom }) },
 				timeout:PatientCalls.TimeoutMany);
 		}
 
@@ -103,7 +104,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>The first stays.</summary>
 		public static void CombineEmployers(List<long> listEmployerNums) {
-			PatientCalls.Post<JsonObject>(ApiOperations.CombineEmployers,new CombineEmployersRequest { EmployerNums=listEmployerNums },timeout:PatientCalls.TimeoutMany);
+			PatientCalls.Post<JsonObject>(ApiOperations.CombineEmployers,new CombineEmployersRequest { EmployerNums=listEmployerNums,
+				ETags=Rows.ShownRecords.GetETags<Employer>(ApiOperations.CombineEmployers,"employer",listEmployerNums) },timeout:PatientCalls.TimeoutMany);
 		}
 		#endregion Employers
 

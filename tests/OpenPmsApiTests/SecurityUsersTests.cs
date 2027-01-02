@@ -79,7 +79,7 @@ namespace OpenPmsApi.Tests {
 			Action[] arrayWriters={ () => Userods.Insert(new Userod(),new List<long> { 4 }),() => Userods.Update(new Userod()),() => Userods.UpdateChanged(new Userod(),new Userod()),
 				() => Userods.UpdateTaskListInBox(new Userod()),() => Userods.DisassociateTaskListInBox(1),() => Userods.ResetStrongPasswordFlags(),
 				() => Userods.UpdateUserGroupsForDentalSchools(new UserGroup(),true),() => UserGroupAttaches.Insert(new UserGroupAttach()),() => UserGroupAttaches.SyncForUser(new Userod(),
-				new List<long>()),() => UserGroups.DeleteNoCache(new UserGroup()),() => UserClinics.Sync(new List<UserClinic>(),1),() => UserClinics.Insert(new UserClinic()),
+				new List<long>()),() => UserClinics.Sync(new List<UserClinic>(),1),() => UserClinics.Insert(new UserClinic()),
 				() => GroupPermissions.Insert(new GroupPermission { PermType=EnumPermType.Setup }),() => GroupPermissions.Update(new GroupPermission { PermType=EnumPermType.Setup }),
 				() => GroupPermissions.RemovePermission(4,EnumPermType.Setup),() => GroupPermissions.GiveUserGroupPermissionAll(4,EnumPermType.Reports),
 				() => GroupPermissions.DeleteForPermTypeAndUserGroup(EnumPermType.Setup,4) };
@@ -109,8 +109,6 @@ namespace OpenPmsApi.Tests {
 				["Userods.CheckUserAndPassword"]="signing in: FailedAttempts, DateTFail",
 				["Userods.RecordLogOnAttempt"]="signing in: FailedAttempts, DateTFail",
 				["Userods.UpdateColumns"]="the callers: UpdateDateTLastLogin is signing in's; UpdateBadgeId, UpdateTaskListInBox, Unlock and UpdatePassword are routed or stopped",
-				["Userods.UpdateCEMT"]="the Central Manager's sync, never called by this program",
-				["Userods.InsertNoCache"]="the Central Manager's sync, never called by this program",
 				["Providers.RemoveProvsFromFutureSchedule"]="hours on the schedule: the appointments' area",
 				["Providers.Merge"]="the caller, the merge window, is routed (mergeProviders, ProviderMergeApi)",
 				["SecurityLogs.DeleteUpTo"]="the caller, DeleteBeforeDateInclusive, is stopped",
@@ -141,12 +139,6 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listFound.Count>60,"Found only: "+string.Join(", ",listFound));
 			Assert.AreEqual("",string.Join(", ",listProblems),"A write beside the API.");
 			Assert.AreEqual("",string.Join(", ",dictDirect.Keys.Where(x => !listFound.Contains(x))),"No longer there: take it out of the list.");
-			//The Central Manager's own are called from nowhere else.
-			foreach(string folder in new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness" }) {
-				foreach(string path in Directory.GetFiles(Path.Combine(ApiAreaTests.FindRepoRoot(),folder),"*.cs",SearchOption.AllDirectories).Where(x => !x.Contains("\\obj\\"))) {
-					Assert.IsFalse(Regex.IsMatch(File.ReadAllText(path),@"Userods\.(UpdateCEMT|InsertNoCache)\("),path);
-				}
-			}
 		}
 		#endregion The area
 

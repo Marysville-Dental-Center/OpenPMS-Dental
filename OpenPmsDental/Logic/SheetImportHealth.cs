@@ -1,6 +1,6 @@
 ﻿// The allergies and problems a patient answers Yes to on a medical history sheet, when they are not in the patient's list by that name yet (docs/specs/api-chart-clinical.md, section 9, bug 62).
-// The practice's definition is found by its name in any case, also a hidden one, since prescription alerts are kept by definition; one the list has no longer is added, as an eForm's import adds
-// it. A Yes is never left out without a word.
+// The practice's definition is found by its name in any case, also a hidden one, since prescription alerts are kept by definition; one that the list
+// has no longer goes in as Other with its name, or is added to the list where staff ticked that (FormSheetImport.Unlisted.cs). A Yes is never left out without a word.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
@@ -8,8 +8,14 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public static class SheetImportHealth {
-		public static void AddAllergy(long patNum,string name) {
+		public static void AddAllergy(long patNum,string name,bool isAddedToList) {
 			AllergyDef? allergyDef=AllergyDefs.GetForName(name);
+			if(allergyDef==null && !isAddedToList) {
+				if(!HealthImportMatch.HasTypedAllergy(Allergies.GetAll(patNum,showInactive:false),AllergyDefs.GetAll(includeHidden:true),name)) {
+					Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=AllergyDefs.GetForName(HealthImportMatch.OTHER).AllergyDefNum,Reaction=name,StatusIsActive=true });
+				}
+				return;
+			}
 			if(allergyDef==null) {
 				allergyDef=new AllergyDef { Description=name };
 				AllergyDefs.Insert(allergyDef);
@@ -25,8 +31,14 @@ namespace OpenPmsDental {
 			}
 		}
 
-		public static void AddProblem(long patNum,string name) {
+		public static void AddProblem(long patNum,string name,bool isAddedToList) {
 			DiseaseDef? diseaseDef=DiseaseDefs.GetForName(name);
+			if(diseaseDef==null && !isAddedToList) {
+				if(!HealthImportMatch.HasTypedProblem(Diseases.Refresh(patNum,showActiveOnly:true),name)) {
+					Diseases.Insert(new Disease { PatNum=patNum,DiseaseDefNum=DiseaseDefs.GetForName(HealthImportMatch.OTHER).DiseaseDefNum,PatNote=name,ProbStatus=ProblemStatus.Active });
+				}
+				return;
+			}
 			if(diseaseDef==null) {
 				diseaseDef=new DiseaseDef { DiseaseName=name,ItemOrder=ListOrder.GetNext(DiseaseDefs.GetDeepCopy().ConvertAll(x => x.ItemOrder)) };
 				DiseaseDefs.Insert(diseaseDef);

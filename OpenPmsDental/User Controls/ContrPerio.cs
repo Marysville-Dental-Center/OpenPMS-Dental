@@ -46,7 +46,8 @@ namespace OpenPmsDental
 		#region Fields - private
 		///<summary>Color of the main background.</summary>
 		private Color _colorBack;
-		///<summary>Gray color of the background section of the shorter inner rows.</summary>
+		///<summary>Gray color of the background section of the shorter inner rows, and of the skipped teeth, on paper and in saved pictures. The screen
+		///has UiTheme's ChartBand.</summary>
 		private Color _colorBackShort;
 		///<summary>Color of the dot over a number representing blood.</summary>
 		private Color _colorBlood;
@@ -410,8 +411,12 @@ namespace OpenPmsDental
 						continue;
 					}
 					bool isAtOrBelow=perioSequenceType.In(PerioSequenceType.MGJ,PerioSequenceType.AttGing);
-					if((isAtOrBelow && PIn.Long(cellText)<=prefVal)
-						|| (!isAtOrBelow && PIn.Long(cellText)>=prefVal)){
+					long value=PIn.Long(cellText);
+					if(value>100) {//a margin above the enamel, as it is drawn: 103 is -3
+						value=100-value;
+					}
+					if((isAtOrBelow && value<=prefVal)
+						|| (!isAtOrBelow && value>=prefVal)){
 						intTooth=(int)Math.Ceiling((double)x/3);
 						if(section==2 || section==3){//if mand
 							intTooth=33-intTooth;
@@ -429,8 +434,8 @@ namespace OpenPmsDental
 		public void DrawChart(Graphics g) {
 			PaintEventArgs e=new PaintEventArgs(g,ClientRectangle);
 			g.Clear(Color.White);
-			DrawBackground(e);
-			DrawSkippedTeeth(e);
+			DrawBackground(e,_colorBackShort);
+			DrawSkippedTeeth(e,_colorBackShort);
 			//DrawSelectedTeeth(e);
 			//DrawCurCell(e);
 			DrawGridlines(e);
@@ -566,6 +571,7 @@ namespace OpenPmsDental
 		///<summary>Loads data from the PerioMeasures lists into the visible grid.</summary>
 		public void LoadData(bool selectCell=true){
 			ClearDataArray();
+			ForgetSteps();
 			selectedTeeth=new ArrayList();
 			_listSkippedTeeth=new List<int>();
 			//reset the list of modified teeth
@@ -1369,9 +1375,13 @@ namespace OpenPmsDental
 					}
 					else {
 						hasText=false;
+						ColRow colRowBefore=ListColRowsSelected[k];
 						AdvanceCell(isReverse:true);//so backup
 						perioCell=_perioCellArray[ListColRowsSelected[k].Col,ListColRowsSelected[k].Row];
-						if(perioCell.Text==null || perioCell.Text=="") {//the previous cell is also empty
+						if(ListColRowsSelected[k].Col==colRowBefore.Col && ListColRowsSelected[k].Row==colRowBefore.Row) {//the first place of all: there is none before it
+							hasText=true;
+						}
+						else if(perioCell.Text==null || perioCell.Text=="") {//the previous cell is also empty
 							hasText=true;//treat it like a cell with text
 							AdvanceCell();//go forward again
 							perioCell=_perioCellArray[ListColRowsSelected[k].Col,ListColRowsSelected[k].Row];
@@ -2022,6 +2032,12 @@ namespace OpenPmsDental
 			if(!AllowPerioEdit) {
 				return;
 			}
+			if(e.Control && !e.Shift && !e.Alt && e.KeyCode==Keys.Z) {
+				Undo();
+				e.Handled=true;
+				e.SuppressKeyPress=true;//the hidden text box of the window would take back its own last letter, which is a number here
+				return;
+			}
 			DoForOperator(() => EnterKeyDown(e),OperatorAct.Move);//SCRIBE-5b
 		}
 
@@ -2328,9 +2344,13 @@ namespace OpenPmsDental
 		///<summary></summary>
 		protected override void OnPaint(PaintEventArgs e){
 			//base.OnPaint (e);
+			DrawAll(e,UiTheme.GetColorLight(EnumUiColor.ChartBand));
+		}
+
+		private void DrawAll(PaintEventArgs e,Color colorBand){
 			//Graphics g=e.Graphics;
-			DrawBackground(e);
-			DrawSkippedTeeth(e);
+			DrawBackground(e,colorBand);
+			DrawSkippedTeeth(e,colorBand);
 			DrawSelectedTeeth(e);
 			DrawVoiceMarks(e);//SCRIBE-5b, ContrPerio.Voice.cs
 			DrawCurCells(e);
@@ -2340,11 +2360,11 @@ namespace OpenPmsDental
 			//DrawTempDots(e);
 		}
 
-		///<summary>Draws the chart as it stands in the window, marks and all, on a picture's Graphics. DrawToBitmap goes through the screen's
-		///device, whose dpi makes the text larger on a scaled screen (SCALED-SCREEN).</summary>
+		///<summary>Draws the chart as it stands in the window, marks and all, on the Graphics of a picture to keep, with the gray bands of the printed
+		///chart. DrawToBitmap goes through the screen's device, whose dpi makes the text larger on a scaled screen (SCALED-SCREEN).</summary>
 		public void DrawAsShown(Graphics g){
 			using PaintEventArgs e=new PaintEventArgs(g,ClientRectangle);
-			OnPaint(e);
+			DrawAll(e,_colorBackShort);
 		}
 
 		protected override void OnResize(EventArgs e){
@@ -2430,8 +2450,9 @@ namespace OpenPmsDental
 		#endregion Methods - Event Handlers protected
 
 		#region Methods - Event Handlers private
-		private void DrawBackground(System.Windows.Forms.PaintEventArgs e){
+		private void DrawBackground(System.Windows.Forms.PaintEventArgs e,Color colorBand){
 			Graphics g=e.Graphics;
+			using SolidBrush brushBand=new SolidBrush(colorBand);
 			int top;
 			int bottom;
 			g.FillRectangle(SystemBrushes.Control,ClientRectangle);
@@ -2440,22 +2461,22 @@ namespace OpenPmsDental
 			int yPos2=yPos1+(_perioSequenceTypeArray[0].Length-_rowsProbing6)*(_heightShort+1)-1;
 			top=yPos1;
 			bottom=yPos2;
-			g.FillRectangle(new SolidBrush(_colorBackShort),0,top,_widthShowing,bottom-top);
+			g.FillRectangle(brushBand,0,top,_widthShowing,bottom-top);
 			yPos1=yPos2+1+_heightTooth+1;
 			yPos2=yPos1+(_perioSequenceTypeArray[1].Length-_rowsProbing6)*(_heightShort+1)-1;
 			top=yPos1;
 			bottom=yPos2;
-			g.FillRectangle(new SolidBrush(_colorBackShort),0,top,_widthShowing,bottom-top);
+			g.FillRectangle(brushBand,0,top,_widthShowing,bottom-top);
 			yPos1=yPos2+1+_rowsProbing6*(_heightProb+1)+1+_rowsProbing6*(_heightProb+1);
 			yPos2=yPos1+(_perioSequenceTypeArray[2].Length-_rowsProbing6)*(_heightShort+1)-1;
 			top=yPos1;
 			bottom=yPos2;
-			g.FillRectangle(new SolidBrush(_colorBackShort),0,top,_widthShowing,bottom-top);
+			g.FillRectangle(brushBand,0,top,_widthShowing,bottom-top);
 			yPos1=yPos2+1+_heightTooth+1;
 			yPos2=yPos1+(_perioSequenceTypeArray[3].Length-_rowsProbing6)*(_heightShort+1)-1;
 			top=yPos1;
 			bottom=yPos2;
-			g.FillRectangle(new SolidBrush(_colorBackShort),0,top,_widthShowing,bottom-top);
+			g.FillRectangle(brushBand,0,top,_widthShowing,bottom-top);
 		}
 
 		///<summary>Draws the highlighted background for the current cells.</summary>
@@ -2735,8 +2756,9 @@ namespace OpenPmsDental
 			}
 		}
 
-		///<summary>Draws the greyed out background for the skipped teeth.</summary>
-		private void DrawSkippedTeeth(System.Windows.Forms.PaintEventArgs e){
+		///<summary>Draws the background of the skipped teeth, in the bands' color.</summary>
+		private void DrawSkippedTeeth(System.Windows.Forms.PaintEventArgs e,Color colorBand){
+			using SolidBrush brushBand=new SolidBrush(colorBand);
 			if(_listSkippedTeeth==null || _listSkippedTeeth.Count==0)
 				return;
 			Graphics g=e.Graphics;
@@ -2766,7 +2788,7 @@ namespace OpenPmsDental
 				int right=(int)retangleFBounds.Right;
 				//test clipping rect later
 				//MessageBox.Show(bounds.ToString());
-				g.FillRectangle(new SolidBrush(_colorBackShort),left,top
+				g.FillRectangle(brushBand,left,top
 					,right-left,bottom-top);
 			}
 		}

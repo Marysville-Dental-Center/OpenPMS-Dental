@@ -8,6 +8,8 @@ using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
 	public partial class FormReferralMerge:FormODBase {
+		private Referral _referralInto;
+		private Referral _referralFrom;
 		private long _referralNumInto;
 		private long _referralNumFrom;
 
@@ -24,6 +26,7 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogOK) {
 				Referral referral=frmReferralSelect.ReferralSelected;
 				_referralNumInto=referral.ReferralNum;
+				_referralInto=referral;
 				textReferralNameInto.Text=referral.LName+", "+referral.FName;
 				textTitleInto.Text=referral.Title;
 				checkIsPersonInto.Checked=!referral.NotPerson;
@@ -39,6 +42,7 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogOK) {
 				Referral referral=frmReferralSelect.ReferralSelected;
 				_referralNumFrom=referral.ReferralNum;
+				_referralFrom=referral;
 				textReferralNameFrom.Text=referral.LName+", "+referral.FName;
 				textTitleFrom.Text=referral.Title;
 				checkIsPersonFrom.Checked=!referral.NotPerson;
@@ -84,6 +88,7 @@ namespace OpenPmsDental {
 			}
 			bool isMerged;
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Referral>(_referralInto,_referralFrom).Begin();
 				isMerged=Referrals.MergeReferrals(_referralNumInto,_referralNumFrom);
 			}
 			catch(ClaimsAreaFailedException ex) {//CLAIMS-MOVE-12 (F2): the OpenPMS API's part failed first; nothing was merged.

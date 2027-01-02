@@ -479,11 +479,11 @@ namespace BCLAIMTests {
 				SetPref("ClaimReportReceiveLastDateTime","2026-12-01 08:00:00");
 				Prefs.RefreshCache();
 				using(ClaimExportFolder.Hold(_kit.ExportPath,out bool isInUse)) {
-					Clearinghouses.RetrieveReportsAutomatic(false,x => x.ClearinghouseNum!=clearinghouse.ClearinghouseNum);
+					Clearinghouses.RetrieveReportsAutomatic(false);
 				}
 				Assert.AreEqual((0,"2026-12-01 08:00:00"),(countRuns,GetLast()));
 				Assert.IsTrue(Clearinghouses.IsTimeToRetrieveReportsAutomatic());
-				Clearinghouses.RetrieveReportsAutomatic(false,x => x.ClearinghouseNum!=clearinghouse.ClearinghouseNum);
+				Clearinghouses.RetrieveReportsAutomatic(false);
 				Assert.AreEqual(1,countRuns);
 				Assert.IsFalse(Clearinghouses.IsTimeToRetrieveReportsAutomatic(),"Once.");
 			}
@@ -515,7 +515,7 @@ namespace BCLAIMTests {
 			}
 			foreach((Clearinghouse clearinghouse,string text) in new[] { (clearinghouseNoFolder,"Go to Setup"),(InsertClearinghouse(EclaimsCommBridge.None,ElectronicClaimFormat.None),"has no claim format"),
 				(InsertClearinghouse(EclaimsCommBridge.BCBSGA),"was removed from Open PMS - Dental"),(InsertClearinghouse(EclaimsCommBridge.ITRANS,ElectronicClaimFormat.Canadian),"Cannot send Canadian claims"),
-				(InsertClearinghouse(EclaimsCommBridge.Ramq,ElectronicClaimFormat.Ramq),"does not send to Canada's claim network") })
+				(InsertClearinghouse(EclaimsCommBridge.Ramq,ElectronicClaimFormat.Ramq),"does not take Canada's claims") })
 			{
 				_listShown.Clear();
 				WhileTheApiKeeps(() => Assert.IsFalse(Send(clearinghouse,null,claim)));
@@ -705,14 +705,15 @@ namespace BCLAIMTests {
 				(EclaimsCommBridge.Ramq,ElectronicClaimFormat.Ramq) })
 			{
 				Clearinghouse clearinghouse=InsertClearinghouse(eclaimsCommBridge,electronicClaimFormat);
-				Assert.AreEqual("",ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse),"The program keeps the claims: as before.");
+				Assert.AreEqual(electronicClaimFormat==ElectronicClaimFormat.Ramq ? "" : CdaCertification.TextItransRetired,ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse),"The program keeps the claims.");
 				ApiClaims.FuncIsSendingTheApisOverride=() => true;
 				_listShown.Clear();
 				WhileTheApiKeeps(() => {
 					Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse));
 					Assert.IsFalse(Send(clearinghouse,null,claim));
 				});
-				Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,_listShown.Single());
+				//A claim to Canada's networks is none of a batch: Edit Claim sends it (CanadianSender).
+				Assert.AreEqual(electronicClaimFormat==ElectronicClaimFormat.Ramq ? ClaimsLegacySetting.TextCanadaNotSent : "Cannot send Canadian claims as part of Eclaims.SendBatch.",_listShown.Single());
 				ApiClaims.FuncIsSendingTheApisOverride=() => false;
 				WhileTheApiKeeps(() => Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotSent,ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouse)));
 			}
@@ -812,35 +813,6 @@ namespace BCLAIMTests {
 			}
 		}
 
-		///<summary>With the second row the heartbeat goes through the API with this program's version; when the API is away it is written here, so that the computer is still seen as running.
-		///</summary>
-		[TestMethod]
-		public void TheHeartbeat_IsWrittenHere_WhenTheVersionCannotBeSaid() {
-			ApiRouting.FuncIsRoutedOverride=x => false;
-			int countAsked=0;
-			OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=() => {
-				countAsked++;
-				throw FakeLegacySendApi.Away("recordComputerHeartbeat");
-			};
-			string GetFresh() => DataCore.GetTable("SELECT COUNT(*) FROM computer WHERE CompName='WORKSTATION-1' AND LastHeartBeat>NOW()-INTERVAL 1 MINUTE").Rows[0][0].ToString()!;
-			try {
-				foreach(string? sendingOnly in new[] { null,"1" }) {
-					SetRow(ClaimsLegacySetting.KEY_SENDING_ONLY,sendingOnly);
-					DataCore.NonQ("DELETE FROM computer WHERE CompName='WORKSTATION-1'");
-					DataCore.NonQ("INSERT INTO computer (CompName,LastHeartBeat) VALUES('WORKSTATION-1','2026-12-01 08:00:00')");
-					Computers.RefreshCache();
-					Computers.UpdateHeartBeat("WORKSTATION-1",isStartup:false);
-					Assert.AreEqual("1",GetFresh());
-					Assert.AreEqual(sendingOnly==null ? 0 : 1,countAsked,"Not before the second row is there.");
-				}
-			}
-			finally {
-				OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride=null;
-				SetRow(ClaimsLegacySetting.KEY_SENDING_ONLY,null);
-				DataCore.NonQ("DELETE FROM computer WHERE CompName='WORKSTATION-1'");
-				Computers.RefreshCache();
-			}
-		}
 		#endregion The two rows
 	}
 }

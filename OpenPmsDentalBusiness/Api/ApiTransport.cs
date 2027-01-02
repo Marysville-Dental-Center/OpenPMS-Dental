@@ -51,7 +51,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The screen that the save shall answer with, one of ApiOperation.Screens; what became of it is in ApiResponse.Screen.</summary>
 		public ApiNamedScreen? Screen { get; set; }
 		///<summary>CRM-3c: an operation that requires If-Match once its object exists, sent without it to create the object (updateCommSoftphone
-		///when the workstation has no softphone record yet; the API creates it). Only after a read answered 404.</summary>
+		///when the workstation has no softphone record yet; the API creates it). Only after a read answered 404. Or to an operation that
+		///takes If-Match only with what it changes of the object itself (updateEtransNote without Note).</summary>
 		public bool IsCreatingWithoutIfMatch { get; set; }
 		public string? AccessToken { get; set; }
 		///<summary>Change User of a signature box: the access tokens of the people who sign, when they are not the signed-in user (ApiSigner.Put); for an operation that
@@ -269,6 +270,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly ApiFailFast? _apiFailFast;
 		///<summary>READS-RD9: told of the time that each answer says; null notes nothing.</summary>
 		private readonly ApiServerClock? _apiServerClock;
+		private readonly ApiRequestLog _apiRequestLog;
 
 		public ApiAddress Address { get; }
 
@@ -276,7 +278,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///folder OpenPmsApi. apiFailFast, when given, is told of each call that got no answer (it could not connect, or the time ran out) and of
 		///each answer, whatever its status.</summary>
 		public ApiTransport(ApiAddress apiAddress,HttpClient httpClient,ApiServerCertificateValidator? apiServerCertificateValidator,
-			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null,ApiFailFast? apiFailFast=null,ApiServerClock? apiServerClock=null)
+			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null,ApiFailFast? apiFailFast=null,ApiServerClock? apiServerClock=null,
+			ApiRequestLog? apiRequestLog=null)
 		{
 			Address=apiAddress;
 			_httpClient=httpClient;
@@ -286,6 +289,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_timeProvider=timeProvider??TimeProvider.System;
 			_apiFailFast=apiFailFast;
 			_apiServerClock=apiServerClock;
+			_apiRequestLog=apiRequestLog??ApiConnection.RequestLog;
 		}
 
 		///<summary>Sends the call and returns the answer, or throws ApiException (ApiUnavailableException, ApiPreconditionFailedException,
@@ -542,6 +546,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>Tests only: sees each call just before it goes, whatever answers it, and may throw (ReleasedServer: what the server of an older release would refuse).</summary>
+		public static Action<ApiCall>? ActionSendingForTests { get; set; }
+
 		private void CheckCall<T>(ApiCall apiCall) {
 			ApiOperation apiOperation=apiCall.Operation;
 			if(apiOperation.RequiresIfMatch && string.IsNullOrEmpty(apiCall.IfMatch) && !apiCall.IsCreatingWithoutIfMatch) {
@@ -557,7 +564,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(apiOperation.TypeRequest==null && apiCall.Body!=null && !(apiCall.FilePart!=null && apiCall.Body is JsonObject)) {
 				throw new ArgumentException(apiOperation.OperationId+" takes no body.",nameof(apiCall));
 			}
-			if(apiOperation.TypeRequest!=null && (apiCall.Body==null || (apiCall.Body.GetType()!=apiOperation.TypeRequest && !(apiCall.Body is JsonObject)))) {
+			if(apiOperation.TypeRequest!=null && !(apiCall.Body==null && apiOperation.IsBodyOptional) && (apiCall.Body==null || (apiCall.Body.GetType()!=apiOperation.TypeRequest && !(apiCall.Body is JsonObject)))) {
 				throw new ArgumentException(apiOperation.OperationId+" takes a "+apiOperation.TypeRequest.Name+" or a JsonObject.",nameof(apiCall));
 			}
 			if(apiCall.NullFields!=null && apiCall.NullFields.Count>0) {
@@ -577,6 +584,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(typeof(T)!=typeExpected && !(typeof(T)==typeof(JsonObject) && apiOperation.TypeResponse!=null)) {
 				throw new ArgumentException(apiOperation.OperationId+" answers with a "+typeExpected.Name+", not a "+typeof(T).Name+".",nameof(apiCall));
 			}
+			ActionSendingForTests?.Invoke(apiCall);
 		}
 
 		///<summary>The body as JSON: the request type with the options, and each of NullFields written as null.</summary>
@@ -684,6 +692,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			using CancellationTokenSource cancellationTokenSource=CancellationTokenSource.CreateLinkedTokenSource(apiCall.CancellationToken);
 			cancellationTokenSource.CancelAfter(timeout);
+			using ApiRequestNoted apiRequestNoted=_apiRequestLog.Begin(apiOperation,_timeProvider);
 			HttpResponseMessage httpResponseMessage;
 			try {
 				httpResponseMessage=isAsync
@@ -691,6 +700,7 @@ namespace OpenPmsDentalBusiness.Api {
 					: _httpClient.Send(httpRequestMessage,HttpCompletionOption.ResponseHeadersRead,cancellationTokenSource.Token);
 			}
 			catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is OperationCanceledException || ex is HttpRequestException)) {
+				apiRequestNoted.NoteEnding("cancelled");
 				throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
 			}
 			catch(HttpRequestException ex) {
@@ -706,6 +716,7 @@ namespace OpenPmsDentalBusiness.Api {
 					new HttpRequestException(HttpRequestError.ConnectionError,"No connection was made in time.",ex));
 			}
 			_apiFailFast?.NoteSuccess();//an answer, whatever its status
+			apiRequestNoted.NoteStatus((int)httpResponseMessage.StatusCode);
 			bool isAnswerSecret=apiCall.IsAnswerSecret || apiOperation.IsAnswerSecret;
 			using(httpResponseMessage) {
 				bool isGzip=IsGzip(apiOperation,httpResponseMessage,isGzipAsked);
@@ -719,6 +730,7 @@ namespace OpenPmsDentalBusiness.Api {
 				catch(Exception ex) when(apiCall.CancellationToken.IsCancellationRequested && (ex is IOException || ex is ObjectDisposedException
 					|| ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException))
 				{
+					apiRequestNoted.NoteEnding("cancelled");
 					throw new OperationCanceledException(apiOperation.OperationId+": cancelled by the caller.",ex,apiCall.CancellationToken);
 				}
 				catch(InvalidDataException ex) when(!cancellationTokenSource.IsCancellationRequested) {//not gzip, or damaged (of one that is cut short, .NET may hand out the part before the cut: its JSON has no end, and is refused below)
@@ -726,6 +738,7 @@ namespace OpenPmsDentalBusiness.Api {
 						+" could not be unpacked.",ex));
 				}
 				catch(Exception ex) when(ex is IOException || ex is ObjectDisposedException || ex is OperationCanceledException || ex is HttpRequestException || ex is InvalidDataException) {
+					apiRequestNoted.NoteEnding("stopped while answering");
 					throw new ApiConnectionFailedException(ApiException.GetNotAvailableText(),"stopped while answering.",false,ex);
 				}
 				try {
@@ -1082,6 +1095,7 @@ namespace OpenPmsDentalBusiness.Api {
 				|| (code==SetupLists.SetupListCalls.CodeConfirmRequired && apiOperation==ApiOperations.SaveProgramLink)//the fingerprint that the question is about
 				|| (code==ApiInUseException.CODE_IN_USE && apiOperation==ApiOperations.DeletePatFieldDef)//which items of its pick list patients have
 				|| ProgramLinks.PostcardCalls.IsDetailForUser(apiOperation.OperationId,code)
+				|| Hl7.Hl7Calls.IsDetailForUser(apiOperation.OperationId)
 				|| SecurityArea.SecurityOperations.IsDetailForUser(apiOperation.OperationId) ? CleanLines(problem?.Detail,1000) : "";
 		}
 
@@ -1114,10 +1128,10 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			//G15: the claims it names, positive, each once, bounded.
 			List<long> listClaimNums=(problemQuestion.ClaimNums??new List<long>()).Where(x => x>0).Distinct().Take(ApiQuestion.ClaimNumsMax).ToList();
-			string text=CleanLines(problemQuestion.Text,1000);
+			string text=CleanLines(problemQuestion.Text,code==ApiQuestion.CodeRxAllergy ? 100000 : 1000);//RX-ALLERGIES: no allergy is left out
 			return new ApiQuestion(code,text,listChoices,listClaimNums) {
 				CodeNum=GetNum(problem!.CodeNum),Entry=GetEntry(problem),
-				ProcNoteNum=GetNum(problem!.ProcNoteNum),References=GetShownReferences(problem,text,""),
+				ProcNoteNum=GetNum(problem!.ProcNoteNum),References=GetShownReferences(problem,text,""),HasPayment=problemQuestion.Payment!=null,
 			};
 		}
 
@@ -1146,6 +1160,10 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					try {
 						jsonObject??=JsonNode.Parse(arrayAnswer) as JsonObject;
+						System.Text.RegularExpressions.Match matchQuestion=_regexQuestionDetail.Match(ex.Path??"");
+						if(matchQuestion.Success && jsonObject?["question"] is JsonObject jsonObjectQuestion && jsonObjectQuestion.Remove(matchQuestion.Groups[1].Value)) {
+							continue;//its words and choices are enough to ask it: without the question staff would see an error in its place
+						}
 						if(jsonObject==null || !jsonObject.Remove(match.Groups[1].Value)) {
 							return null;
 						}
@@ -1161,6 +1179,10 @@ namespace OpenPmsDentalBusiness.Api {
 		private const int REFUSAL_MEMBERS_LEFT_OUT_MAX=20;
 		///<summary>The object's own member that a JsonException's path begins with ("$.Entry", "$.Kinds[0].Count").</summary>
 		private static readonly System.Text.RegularExpressions.Regex _regexMember=new System.Text.RegularExpressions.Regex(@"\A\$\.([A-Za-z_]+)",System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+		///<summary>What a question tells beside its code, text and choices.</summary>
+		private static readonly System.Text.RegularExpressions.Regex _regexQuestionDetail=new System.Text.RegularExpressions.Regex(@"\A\$\.question\.(?!code\b|text\b|choices\b)([A-Za-z_]+)",
+			System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
 		///<summary>The place of the entry that a problem names, from 0; -1 for none.</summary>
 		private static int GetEntry(Problem? problem) {

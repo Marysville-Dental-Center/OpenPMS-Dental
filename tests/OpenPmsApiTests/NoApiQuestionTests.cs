@@ -21,7 +21,6 @@ namespace OpenPmsApi.Tests {
 			{ "OpenPmsDentalBusiness/Api/ListsInMemory.cs","the programs with a database and no API (the plan)" },
 			{ "OpenPmsDentalBusiness/Api/Hl7InterfaceGuard.cs","asked before a release is published, also by a program that has a database" },
 			{ "OpenPmsDentalBusiness/Api/StartCheck.cs","the start's question (/check-start): no address is one of its answers" },
-			{ "OpenPmsDentalBusiness/Data Interface/Computers.cs","the programs with a database and no API (the plan)" },
 			{ "OpenPmsDentalBusiness/Eclaims/LegacySendRecovery.cs","Legacy Open Dental claims" },
 			{ "OpenPmsDentalBusiness/Logic/ClaimsLegacySetting.cs","Legacy Open Dental claims" },
 			{ "OpenPmsDental/Main Modules/FormOpenDentalEvents.cs","the heartbeat, with the reading's switch (the plan)" },

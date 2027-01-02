@@ -11,7 +11,8 @@ Builds the softphone's native library, opms_sip.dll (x64): PJSIP from its pinned
    with CMake (Visual Studio 18 2026, x64, toolset v143, Release, static libraries), built and installed into its install folder. A build
    folder whose install folder carries the marker .opms-complete is used as it is. One PJSIP build at a time on the computer (a named mutex).
 3. The shim (native\softphone\CMakeLists.txt) is configured against that install and built into native\softphone\bin\x64\<Configuration>\
-   opms_sip.dll (and opms_sip.pdb). The program's project copies it next to OpenPmsDental.exe when it is there; a test project copies it too.
+   opms_sip.dll (and opms_sip.pdb), with opms_sip.sources.txt beside it: a hash of what it was built from, without which a release refuses
+   the library (tools\SoftphoneSources.ps1). The program's project copies it next to OpenPmsDental.exe when it is there; a test project copies it too.
 
 The compilers run at below-normal priority (this process lowers itself; child processes inherit it).
 
@@ -32,6 +33,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'SoftphoneSources.ps1')
 try{ [System.Diagnostics.Process]::GetCurrentProcess().PriorityClass=[System.Diagnostics.ProcessPriorityClass]::BelowNormal }
 catch [System.ComponentModel.Win32Exception]{ Write-Host "Could not lower this process's priority: $($_.Exception.Message)" }
 
@@ -140,5 +142,6 @@ $allowed='^(kernel32|user32|advapi32|ole32|oleaut32|ws2_32|iphlpapi|secur32|cryp
 $refused=@($imports | Where-Object { $_ -notmatch $allowed })
 if($refused.Count -gt 0){ throw ("opms_sip.dll imports DLLs outside Windows and the Visual C++ runtime: "+($refused -join ', ')) }
 Write-Host ("opms_sip.dll imports: "+($imports -join ', '))
+Write-SoftphoneRecord $repoRoot $shimOut #what it was built from, for Build-Release.ps1
 Write-Output "OPMS-SIP $dll"
 exit 0

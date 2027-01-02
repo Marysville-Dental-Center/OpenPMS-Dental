@@ -170,40 +170,23 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Take a list of existing benefits (from the DB or could have been entered manually) and a list of imported benefits.
-		///First we remove duplicates from the imported benefits, and then add them to our existing list of benefits if they do not already exist.
-		///This method preserves existing duplicate benefits.</summary>
-		private void RemoveDuplicateBenefits(List<EB271> listEB271sImported) {
-			List<EB271> listEB271sImportedDistinct=RemoveDuplicateBenefitsFrom271(listEB271sImported);
-			//We can't rely on Contains() with the benefit class because it has had its .Equals() and .HashCode() overridden and does not behave as expected.
-			//We can't use a dictionary here either as we need to preserve existing duplicates. Thus we use a list of benefit.ToString() values.
-			List<string> listBenefitDescriptions=ListBenefits.Select(x => x.ToString()).ToList();
-			for(int i=0;i<listEB271sImportedDistinct.Count;i++) {
-				if(listEB271sImportedDistinct[i].Benefitt!=null && !listBenefitDescriptions.Contains(listEB271sImportedDistinct[i].Benefitt.ToString())) {
-					ListBenefits.Add(listEB271sImportedDistinct[i].Benefitt);
+		///<summary>Shows the payer's benefits beside the plan's (docs/specs/eligibility-import-compare.md) and puts what is taken into the plan's list. False when it was cancelled: the list is as it was.</summary>
+		private bool TakeIntoPlan(List<EB271> listEB271sImported) {
+			List<BenefitOfPayer> listBenefitOfPayers=listEB271sImported.Where(x => x.Benefitt!=null).Select(x => new BenefitOfPayer(x.Benefitt,x.GetPayersWords())).ToList();
+			List<BenefitCompareRow> listBenefitCompareRows=BenefitImportCompare.Make().Compare(ListBenefits,listBenefitOfPayers,out int countSame);
+			if(listBenefitCompareRows.Count==0) {
+				if(countSame>0) {
+					MsgBox.Show(this,"The plan already has all of these benefits.");
 				}
+				return true;
 			}
-		}
-
-		///<summary>Helper method that compares EB271.ToString() values (ignoring the free form text element) and removes any duplicates found.</summary>
-		private List<EB271> RemoveDuplicateBenefitsFrom271(List<EB271> listEB271s) {
-			List<EB271> listEB21sDistinct=new List<EB271>();
-			List<string> listEBStrings=new List<string>();
-			for(int i=0;i<listEB271s.Count;i++) {
-				if(listEB271s[i].Benefitt==null) { //if Benefitt is null, we want to check the EB271's ToString method while ignoring free-form text.
-					if(!listEBStrings.Contains(listEB271s[i].ToString(false))) { //If we've seen this string already, skip it. If we haven't, add it and keep note of it.
-						listEBStrings.Add(listEB271s[i].ToString(false));
-						listEB21sDistinct.Add(listEB271s[i]);
-					}
-				}
-				else { //Benefitt is not null, so we want to check Benefitt's ToString.
-					if(!listEBStrings.Contains(listEB271s[i].Benefitt.ToString())) { //If we've seen this string already, skip it. If we haven't, add it and keep note of it.
-						listEBStrings.Add(listEB271s[i].Benefitt.ToString());
-						listEB21sDistinct.Add(listEB271s[i]);
-					}
-				}
+			FrmBenefitImportCompare frmBenefitImportCompare=new FrmBenefitImportCompare(listBenefitCompareRows,countSame,_benefitRequestData.NameLF);
+			frmBenefitImportCompare.ShowDialog();
+			if(frmBenefitImportCompare.IsDialogCancel) {
+				return false;
 			}
-			return listEB21sDistinct;
+			BenefitImportCompare.Apply(ListBenefits,listBenefitCompareRows);
+			return true;
 		}
 
 		private void FillGridDates() {
@@ -243,7 +226,7 @@ namespace OpenPmsDental {
 				if(radioModeElect.Checked) {
 					row.Cells.Add(_listEB271s[i].Segment.Get(5));
 					if(_listEB271s[i].Benefitt==null) {
-						row.Cells.Add("");
+						row.Cells.Add(_listEB271s[i].GetNotReadText());
 					}
 					else {
 						row.Cells.Add(_listEB271s[i].Benefitt.ToString(isLeadingIncluded:true));
@@ -339,8 +322,12 @@ namespace OpenPmsDental {
 			List<EB271> listEB271sPicked=gridMain.SelectedIndices.Select(x => _listEB271s[x]).ToList();
 			//The first answer to a request is always about this patient. One of the plan's history can be about another family member.
 			long patNumAnswer=EtransCur.PatNum==0 ? _patNum : EtransCur.PatNum;
+			List<EB271> listEB271sBefore=ListEB271sImported;
 			ListEB271sImported=BenefitImport.SetOwners(listEB271sPicked,_planNum,_patPlanNum,_isDependent,isForItsPatient:IsInitialResponse || patNumAnswer==PatNumPlan,out int countLeftOut);
-			RemoveDuplicateBenefits(ListEB271sImported);
+			if(!TakeIntoPlan(ListEB271sImported)) {
+				ListEB271sImported=listEB271sBefore;
+				return;
+			}
 			FillGridBen();
 			if(countLeftOut>0) {
 				MessageBox.Show(this,BenefitImport.GetTextLeftOut(_benefitRequestData.NameFL));

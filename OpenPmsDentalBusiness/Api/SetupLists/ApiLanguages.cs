@@ -24,16 +24,16 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 		}
 
-		///<summary>The translation of a message kept as a preference; an empty one is kept.</summary>
-		public static void SetPrefTranslation(string prefName,string language,string translation) {
+		///<summary>The translation of a message kept as a preference; an empty one is kept. translationOld: as the window showed it, "" for none; null when that is not known.</summary>
+		public static void SetPrefTranslation(string prefName,string language,string translation,string? translationOld=null) {
 			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.SetLanguagePat) { Body=new SetLanguagePatRequest { PrefName=prefName,Language=language,
-				Translation=translation??"" } });
+				Translation=translation??"",TranslationOld=Rows.ChangedWhole.IsAsReadCompared() ? translationOld : null } });
 		}
 
-		///<summary>The translation of an eForm's field; an empty one deletes it.</summary>
-		public static void SetEFormFieldTranslation(long eFormFieldDefNum,string language,string translation) {
+		///<summary>The translation of an eForm's field; an empty one deletes it. translationOld: as for SetPrefTranslation.</summary>
+		public static void SetEFormFieldTranslation(long eFormFieldDefNum,string language,string translation,string? translationOld=null) {
 			SetupListCalls.Send<ApiEmpty>(new ApiCall(ApiOperations.SetLanguagePat) { Body=new SetLanguagePatRequest { EFormFieldDefNum=eFormFieldDefNum,Language=language,
-				Translation=translation??"" } });
+				Translation=translation??"",TranslationOld=Rows.ChangedWhole.IsAsReadCompared() ? translationOld : null } });
 		}
 	}
 

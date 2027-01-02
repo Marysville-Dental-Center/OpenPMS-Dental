@@ -74,6 +74,9 @@ namespace OpenPmsDental {
 			butMerge.Enabled=(_patientTo!=null && _patientFrom!=null);
 		}
 
+		///<summary>The patient whose insurance staff want to put in order, to go to once this window is closed; 0 for none.</summary>
+		public long PatNumGoTo;
+
 		private void butMerge_Click(object sender,EventArgs e) {
 			if(_patientTo.PatientCur.PatNum==_patientFrom.PatientCur.PatNum) {
 				MsgBox.Show(this,"Cannot merge a patient account into itself. Please select a different patient to merge from.");
@@ -81,7 +84,9 @@ namespace OpenPmsDental {
 			}
 			PatientForMerge patientInto=null;//as they are now
 			PatientForMerge patientMerged=null;
+			OpenPmsDentalBusiness.Api.Rows.ShownRecords shownRecords=null;//what the questions are about
 			if(!TryRead(() => {
+				shownRecords=OpenPmsDentalBusiness.Api.Rows.ShownRecords.ReadNow<Patient>(_patientTo.PatientCur.PatNum,_patientFrom.PatientCur.PatNum);
 				patientInto=PatientForMerge.Get(_patientTo.PatientCur.PatNum);
 				patientMerged=PatientForMerge.Get(_patientFrom.PatientCur.PatNum);
 			})) {
@@ -144,13 +149,13 @@ namespace OpenPmsDental {
 					listPatFieldsFromMerged.Add(patFieldConflict.FieldName);
 				}
 			}
-			MergeThroughApi(listPatFieldsFromMerged);
+			MergeThroughApi(listPatFieldsFromMerged,shownRecords);
 		}
 
 		///<summary>SP-STMT: the merge through the OpenPMS API (mergePatients, feature PatientMerge), the one writer of every table it changes: the
 		///records, the image files, the families' aging, the tasks' refresh signals and the security log entries. The program then refreshes its own
 		///open task lists, says when files stayed behind, and moves to the kept patient.</summary>
-		private void MergeThroughApi(List<string> listPatFieldsFromMerged) {
+		private void MergeThroughApi(List<string> listPatFieldsFromMerged,OpenPmsDentalBusiness.Api.Rows.ShownRecords shownRecords) {
 			try {
 				OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.PatientMerge);
 			}
@@ -166,8 +171,12 @@ namespace OpenPmsDental {
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Merging patients...");
 			int? countFilesNotMoved=null;
+			List<long> listCoveragesToOrder=null;
 			progressWin.ActionMain=() => {
-				countFilesNotMoved=OpenPmsDentalBusiness.Api.ApiPatientMerge.Merge(patNumFrom,patNumInto,listPatFieldsFromMerged,guidAttempt).FilesNotMoved;
+				using IDisposable shown=shownRecords.Begin();
+				OpenPmsDentalBusiness.Api.PatientMerged patientMerged=OpenPmsDentalBusiness.Api.ApiPatientMerge.Merge(patNumFrom,patNumInto,listPatFieldsFromMerged,guidAttempt);
+				countFilesNotMoved=patientMerged.FilesNotMoved;
+				listCoveragesToOrder=patientMerged.CoveragesToOrder;
 			};
 			try {
 				progressWin.ShowDialog();
@@ -223,7 +232,31 @@ namespace OpenPmsDental {
 			//This will cause CheckUIState() to disabled the merge button until the user selects a new _patFrom.
 			_patientFrom=null;
 			CheckUIState();
-			MsgBox.Show(this,"Patients merged successfully.");
+			if(listCoveragesToOrder==null || listCoveragesToOrder.Count==0) {
+				MsgBox.Show(this,"Patients merged successfully.");
+				return;
+			}
+			AskOrder(patNumInto,listCoveragesToOrder);
+		}
+
+		///<summary>PARITY-WEB: the patients are merged, and both had insurance. Only staff know which one pays first. Without the carriers' names it asks all the same.</summary>
+		private async void AskOrder(long patNumInto,IReadOnlyList<long> listCoveragesToOrder) {
+			List<string> listCarriers=new List<string>();
+			string patientName=_patientTo.PatientCur.GetNameLF();
+			try {
+				listCarriers=await System.Threading.Tasks.Task.Run(() => OpenPmsDentalBusiness.Api.ApiPatientMerge.GetCarriersToOrder(patNumInto,listCoveragesToOrder));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//an async void method lets nothing through
+				OpenPmsDentalBusiness.Api.ApiLog.Write("PARITY-WEB: the carriers after a merge were not read: "
+					+(ex is OpenPmsDentalBusiness.Api.ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
+			}
+			if(IsDisposed) {
+				return;//closed meanwhile
+			}
+			if(MessageBox.Show(this,OpenPmsDentalBusiness.Api.ApiPatientMerge.GetOrderQuestion(patientName,listCarriers),"",MessageBoxButtons.YesNo)==DialogResult.Yes) {
+				PatNumGoTo=patNumInto;
+				Close();
+			}
 		}
 
 	}

@@ -9,6 +9,8 @@ namespace OpenPmsDental {
 	public partial class FormDiscountPlans:FormODBase {
 		public bool IsSelectionMode;
 		public DiscountPlan DiscountPlanSelected;
+		///<summary>The patient whom the user chose among those who have a plan, to go to once this window is closed; 0 for none.</summary>
+		public long PatNumGoTo;
 
 		public FormDiscountPlans() {
 			InitializeComponent();
@@ -81,6 +83,10 @@ namespace OpenPmsDental {
 			formDiscountPlanEdit.DiscountPlanCur=DiscountPlanSelected.Copy();
 			if(formDiscountPlanEdit.ShowDialog()==DialogResult.OK) {
 				FillGrid();
+			}
+			if(formDiscountPlanEdit.PatNumGoTo>0) {//PARITY-WEB
+				PatNumGoTo=formDiscountPlanEdit.PatNumGoTo;
+				DialogResult=DialogResult.Cancel;
 			}
 		}
 

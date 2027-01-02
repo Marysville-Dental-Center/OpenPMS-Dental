@@ -64,7 +64,7 @@ namespace BPROCTests {
 		}
 
 		///<summary>By itself: nothing is set inactive, the entry is added, and the user who saved the form and the Audit Trail are told. A name in a field that was hidden from the patient is no
-		///entry: then None stops all.</summary>
+		///entry: then staff are told what None would stop.</summary>
 		[TestMethod]
 		[DataRow(false)]
 		[DataRow(true)]
@@ -82,11 +82,11 @@ namespace BPROCTests {
 				}
 			}
 			List<string> listChanges=EFormImport.ImportAutoFields(eForm,out List<string> listNotImported);
-			Assert.AreEqual(!isEntryHidden,IsActive(allergy));
-			Assert.AreEqual(!isEntryHidden,IsActive(disease));
-			Assert.AreEqual(2,listChanges.Count);
+			Assert.IsTrue(IsActive(allergy) && IsActive(disease));
+			Assert.AreEqual(isEntryHidden ? 0 : 2,listChanges.Count);
 			if(isEntryHidden) {
-				Assert.AreEqual(0,listNotImported.Count);
+				CollectionAssert.AreEqual(new[] { "Allergies left in the chart (the form says that the patient does not have them): "+AllergyDefs.GetDescription(allergy.AllergyDefNum),
+					"Problems left in the chart (the form says that the patient does not have them): "+DiseaseDefs.GetName(disease.DiseaseDefNum) },listNotImported);
 				return;
 			}
 			string allergyName=AllergyDefs.GetDescription(allergy.AllergyDefNum);

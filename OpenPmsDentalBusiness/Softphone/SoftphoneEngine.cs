@@ -58,9 +58,10 @@ namespace OpenPmsDentalBusiness.Softphone {
 				UserName=settings.UserName,
 				Password=password??"",
 				IsRegister=true,
-				SrtpMode=settings.SrtpMode,
-				//Optional: SRTP offered over TLS only, so its keys never cross the network in clear (over TCP or UDP the call is plain RTP).
+				//Optional: SRTP offered over TLS only, so its keys never cross the network in clear. Over TCP and UDP the library is told Off: asked
+				//for Optional with secure signaling it refuses every call there, out and in (PJSIP_ESESSIONINSECURE), and makes no plain one.
 				//Mandatory: what the office chose, over any transport.
+				SrtpMode=settings.SrtpMode==SipSrtpMode.Optional && settings.Transport!=SipTransportKind.Tls ? SipSrtpMode.Off : settings.SrtpMode,
 				IsSecureSignaling=settings.SrtpMode!=SipSrtpMode.Mandatory,
 				IsVerifyServer=settings.VerifyServerCertificate,
 			};

@@ -36,7 +36,8 @@ namespace OpenPmsDental{
 			this.gridMain.Size = new System.Drawing.Size(501, 618);
 			this.gridMain.TabIndex = 4;
 			this.gridMain.Tag = "";
-			this.gridMain.Title = "Patients";
+			this.gridMain.Title = "Patients (double-click a name to go to the patient)";
+			this.gridMain.CellDoubleClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridMain_CellDoubleClick);
 			// 
 			// FormPatientListDiscount
 			// 

@@ -379,17 +379,6 @@ UI-9a-6j	OpenPmsDentalGraph/Dashboard/FormDashboardEditCell.Designer.cs	butPrint
 UI-9a-6l	OpenPmsDentalBusiness/UI/SignatureBoxWrapper.Designer.cs	butClearSig	Image	OpenPmsDentalBusiness:deleteX10	EnumIcons.DeleteX	UiIcons	10	10
 UI-9a-6l	OpenPmsDentalBusiness/UI/SignatureBoxWrapper.Designer.cs	butESign	Image	OpenPmsDentalBusiness:eSig	EnumIcons.Signature	UiIcons	10	10
 UI-9a-6l	OpenPmsDentalBusiness/UI/SignatureBoxWrapper.Designer.cs	butTopazSign	Image	OpenPmsDentalBusiness:topazPen10	EnumIcons.Pen	UiIcons	10	10
-UI-9a-7a	CentralManager/FormCentralConnectionGroupEdit.Designer.cs	butAdd	Image	FormCentralConnectionGroupEdit:butAdd.Image	EnumIcons.ArrowLeft	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnectionGroupEdit.Designer.cs	butDelete	Image	FormCentralConnectionGroupEdit:butDelete.Image	EnumIcons.DeleteX	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnectionGroupEdit.Designer.cs	butRemove	Image	FormCentralConnectionGroupEdit:butRemove.Image	EnumIcons.ArrowRight	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnectionGroups.Designer.cs	butAdd	Image	FormCentralConnectionGroups:butAdd.Image	EnumIcons.Add	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnections.Designer.cs	butAdd	Image	FormCentralConnections:butAdd.Image	EnumIcons.Add	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnections.Designer.cs	butDown	Image	FormCentralConnections:butDown.Image	EnumIcons.Down	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralConnections.Designer.cs	butUp	Image	FormCentralConnections:butUp.Image	EnumIcons.Up	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralProdInc.Designer.cs	butLeft	Image	FormCentralProdInc:butLeft.Image	EnumIcons.ArrowLeft	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralProdInc.Designer.cs	butRight	Image	FormCentralProdInc:butRight.Image	EnumIcons.ArrowRight	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralUserGroupEdit.Designer.cs	butDelete	Image	FormCentralUserGroupEdit:butDelete.Image	EnumIcons.DeleteX	Icon	22	22
-UI-9a-7a	CentralManager/FormCentralUserGroups.Designer.cs	butAddGroup	Image	FormCentralUserGroups:butAddGroup.Image	EnumIcons.Add	Icon	22	22
 UI-9a-7b	RdlDesign/RdlDesigner.cs	bChart	Image	RdlDesigner:bChart.Image	EnumIcons.ChartBar	UiIcons	16	16
 UI-9a-7b	RdlDesign/RdlDesigner.cs	bCopy	Image	RdlDesigner:bCopy.Image	EnumIcons.Copy	UiIcons	16	16
 UI-9a-7b	RdlDesign/RdlDesigner.cs	bCut	Image	RdlDesigner:bCut.Image	EnumIcons.Cut	UiIcons	16	16
@@ -598,10 +587,6 @@ UI-9b-4	OpenPmsDental/Forms/FormCDSIntervention.cs	gridMain	ArrayIconsImageListI
 UI-9b-4	OpenPmsDental/Forms/FormEhrLabOrderEdit2014.cs	gridMain	ArrayIconsImageListInfoButton[0]	FormEhrLabOrderEdit2014:imageListInfoButton.ImageStream#0	EnumIcons.Info	ImageList	16	16
 UI-9b-4	OpenPmsDental/Forms/FormMedical.cs	gridMain	ArrayIconsImageListInfoButton[0]	FormMedical:imageListInfoButton.ImageStream#0	EnumIcons.Info	ImageList	16	16
 UI-9b-4	OpenPmsDental/Forms/FormSnomeds.cs	gridMain	ArrayIconsImageListInfoButton[0]	FormSnomeds:imageListInfoButton.ImageStream#0	EnumIcons.Info	ImageList	16	16
-UI-9b-4f	CentralManager/FormCentralSecurity.cs	imageListPerm	ArrayIconsImageListPerm[0]	FormCentralSecurity:imageListPerm.ImageStream#0	EnumIcons.ImageSelectorFolder	ImageList	15	15
-UI-9b-4f	CentralManager/FormCentralSecurity.cs	imageListPerm	ArrayIconsImageListPerm[1]	FormCentralSecurity:imageListPerm.ImageStream#1	EnumIcons.CheckBoxEmpty	ImageList	15	15
-UI-9b-4f	CentralManager/FormCentralSecurity.cs	imageListPerm	ArrayIconsImageListPerm[2]	FormCentralSecurity:imageListPerm.ImageStream#2	EnumIcons.CheckBoxChecked	ImageList	15	15
-UI-9b-4f	CentralManager/FormCentralSecurity.cs	imageListPerm	ArrayIconsImageListPerm[3]	FormCentralSecurity:imageListPerm.ImageStream#3	EnumIcons.CheckBoxPartial	ImageList	15	15
 UI-9b-4g	UnitTests/UI Testing/Form4kTests.cs	ToolBarMain	ImageList[0]	Form4kTests:imageListMain.ImageStream#0	EnumIcons.Add	ImageList	22	22
 UI-9b-4g	UnitTests/UI Testing/Form4kTests.cs	ToolBarMain	ImageList[1]	Form4kTests:imageListMain.ImageStream#1	EnumIcons.Edit	ImageList	22	22
 UI-9b-4g	UnitTests/UI Testing/Form4kTests.cs	ToolBarMain	ImageList[2]	Form4kTests:imageListMain.ImageStream#2	EnumIcons.Export	ImageList	22	22

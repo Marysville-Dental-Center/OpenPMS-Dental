@@ -150,8 +150,10 @@ seams 3b and 3c plug into (section 4.1.6) and nothing of theirs. Port note: [CRM
     (a setting, on by default, section 4.1.3).
   - **SRTP** with PJSIP's bundled libsrtp and its built-in crypto (`SRTP_WITH_OPENSSL=OFF`; libsrtp otherwise links an OpenSSL it
     finds, as on GitHub's images; the build checks the DLL imports only Windows' own DLLs and the Visual C++ runtime): SDES keys in the SDP, AES-CM-128 with HMAC-SHA1, which every
-    SIP phone system that offers SRTP speaks. A setting of the workstation, **Optional by default** (offered over TLS only, so the keys never
-    cross the network in clear; a call without it is taken), Off, or Mandatory (over any transport): a softphone that requires SRTP gets
+    SIP phone system that offers SRTP speaks. A setting of the workstation, **Off by default** (owner, 2027-01-01; a
+    settings file without the entry, from when Optional was the default, is read as Optional), Optional (offered over TLS only, so the keys never
+    cross the network in clear; a call without it is taken; over TCP and UDP the library is told Off, because PJSIP refuses every call of
+    an account that asks for SRTP without secure signalling, also when SRTP is optional), or Mandatory (over any transport): a softphone that requires SRTP gets
     "488 Not Acceptable Here" from a phone system that offers plain RTP, as third-party phones report from such systems.
   - **Codecs:** G.711 (PCMU, PCMA), which every phone system takes, and G.722 (wideband) when the phone system offers it; DTMF as RFC 4733
     events. No other codec is built.
@@ -249,7 +251,7 @@ caller's buffer, always terminated.
   is typed.
 - **One SIP device per workstation** (owner, 2026-11-29): each workstation's file holds its own device's user name and password (the
   server is the same); the phone system's ring group rings them all on an incoming call ("Every softphone"). Values: also the SRTP
-  choice (Optional, the default; Off; Mandatory). The transport (TLS preferred, TCP, UDP) is a setting too: a phone system may not offer
+  choice (Off, the default; Optional; Mandatory). The transport (TLS preferred, TCP, UDP) is a setting too: a phone system may not offer
   TLS to third-party devices, and a TLS registration that fails says so, with what to try.
 - **Who may change it:** the program folder of an all-users install is administrator-only, like `FreeDentalConfig.xml`, so a standard
   user cannot point the softphone at another server; Setup > Manage > Softphone needs the Setup permission and, when Windows refuses the write, says
@@ -315,7 +317,8 @@ device), synthetic numbers (555-01xx):
   registration, a wrong password (the 401 after the credentials), a server that does not answer, unregistration, two workstations each
   with its own device and password (and one workstation's password refused for the other's device), and two softphones registered with
   one account at once; **two or three softphones on 127.0.0.1** (copies of the DLL) for a call each way, answer, decline,
-  hold and resume (the other side sees the hold), DTMF, a blind transfer to a third softphone, SRTP between two of them, a call over TLS
+  hold and resume (the other side sees the hold), DTMF, a blind transfer to a third softphone, SRTP between two of them, a
+  workstation on Optional calling and called over UDP, TCP and TLS, a call over TLS
   (Schannel; the callee's self-signed listener certificate refused with the check on, taken with it off), no dialled number in the log,
   an engine started again in the same process, and a clean shutdown with a call up.
 - The windows: a layout audit of each state without drawing, and a gallery at 100% and 150% where WPF and WinForms draw (opt-in),
@@ -323,7 +326,8 @@ device), synthetic numbers (555-01xx):
 
 What a phone system must offer, checked on it before an office turns the softphone on (the how-to lists it): a third-party SIP device for
 each workstation and a ring group that rings them together, G.711 or G.722, and for encrypted calls TLS signalling with SRTP (SDES), which
-the softphone takes when offered and does without otherwise (SRTP Optional).
+the softphone takes when offered and does without otherwise when SRTP is set to Optional. Over TCP or UDP Optional's calls are not
+encrypted.
 
 ## 5. Texts
 

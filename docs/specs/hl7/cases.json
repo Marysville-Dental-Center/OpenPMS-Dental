@@ -1,0 +1,441 @@
+[
+ {
+  "Case": "eCWTight charges",
+  "InternalType": "eCWTight",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90701,
+   90702,
+   90703,
+   90704,
+   90705,
+   90706,
+   90707
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|50.00|||D0120|^\r\nFT1|2|||20260302|20260302|CG||||1.0|||||||||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN|E101^Able^Sarah^L|E101^Able^Sarah^L|210.50|||D2392|3^MO\r\nFT1|3|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|240.00|||D4341|^UL\r\nFT1|4|||20260302|20260302|CG||||1.0||||||||||^Cole^Ann^|^Cole^Ann^|1500.00|||D5213|2,3,4^\r\nFT1|5|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1800.00|||D5110|^U\r\nFT1|6|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1100.00|||D2740|14^\r\nFT1|7|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|75.00|||D0274|^\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull charges",
+  "InternalType": "eCWFull",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90701,
+   90702,
+   90703,
+   90704,
+   90705,
+   90706,
+   90707
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|50.00|||D0120|^\r\nFT1|2|||20260302|20260302|CG||||1.0|||||||||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN|E101^Able^Sarah^L|E101^Able^Sarah^L|210.50|||D2392|3^MO\r\nFT1|3|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|240.00|||D4341|^UL\r\nFT1|4|||20260302|20260302|CG||||1.0||||||||||^Cole^Ann^|^Cole^Ann^|1500.00|||D5213|2,3,4^\r\nFT1|5|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1800.00|||D5110|^U\r\nFT1|6|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1100.00|||D2740|14^\r\nFT1|7|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|75.00|||D0274|^\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull notes alone",
+  "InternalType": "eCWFull",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull treatment plan of a child",
+  "InternalType": "eCWFull",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90503,
+  "AptNum": 90601,
+  "ProcNums": [],
+  "PdfDescription": "treatment",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A503|90503||Example^Kim^||20150930|U||Asian|1 Old St^Apt 2^Salem^OR^97301|||||Single|||\r\nPV1|||||||^Cole^Ann^||||||||||||90601\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|treatment|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull quadrants as tooth numbers",
+  "InternalType": "eCWFull",
+  "IsQuadAsToothNum": true,
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90703,
+   90705,
+   90702
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E102^Baker^Tom^|E102^Baker^Tom^|240.00|||D4341|UL^\r\nFT1|2|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|1800.00|||D5110|^U\r\nFT1|3|||20260302|20260302|CG||||1.0|||||||||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN|E101^Able^Sarah^L|E101^Able^Sarah^L|210.50|||D2392|3^MO\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull long codes",
+  "InternalType": "eCWFull",
+  "HasLongDCodes": true,
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90707
+  ],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1|A501|90501||Example^Jane^Q||19800210|F||White|1 Old St^Apt 2^Salem^OR^97301||5035550101|5035550102||Married|||900551111\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90601\r\nFT1|1|||20260302|20260302|CG||||1.0||||||||||E101^Able^Sarah^L|E101^Able^Sarah^L|75.00|||D0274A|^\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK"
+ },
+ {
+  "Case": "eCWFull a patient with almost nothing",
+  "InternalType": "eCWFull",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90504,
+  "AptNum": 90602,
+  "ProcNums": [],
+  "PdfDescription": "progressnotes",
+  "PdfBase64": "JVBERi0xLjQKJSVFT0YK",
+  "Bugs": [
+   49
+  ],
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1||90504||Sparse^Pat^||00010101|U||Other Race|^^^^|||||Single|||\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90602\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK",
+  "Here": "MSH|^~\\&|OD||ECW||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3\r\nEVN|P03|20270101120000\r\nPID|1||90504||Sparse^Pat^|||U||Other Race|^^^^|||||Single|||\r\nPV1|||||||E101^Able^Sarah^L||||||||||||90602\r\nZX1|6|PDF|PATHOLOGY^Pathology Report^L|progressnotes|JVBERi0xLjQKJSVFT0YK",
+  "Why": "bug 49: a birth date that is not known is empty"
+ },
+ {
+  "Case": "eCWFull received",
+  "InternalType": "eCWFull",
+  "Message": "ACK",
+  "Event": "A04",
+  "AckControlId": "MSG0001",
+  "IsAccepted": true,
+  "AckEvent": "A04",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||ACK^A04^ACK|MSG0001|P|2.3\r\nMSA|AA|MSG0001"
+ },
+ {
+  "Case": "eCWTight refused",
+  "InternalType": "eCWTight",
+  "Message": "ACK",
+  "Event": "S12",
+  "AckControlId": "MSG0001",
+  "IsAccepted": false,
+  "AckEvent": "S12",
+  "Program": "MSH|^~\\&|OD||ECW||20270101120000||ACK^S12^ACK|MSG0001|P|2.3\r\nMSA|AE|MSG0001"
+ },
+ {
+  "Case": "Centricity charges",
+  "InternalType": "Centricity",
+  "Description": "Example system",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90701,
+   90702,
+   90703,
+   90704,
+   90705,
+   90706,
+   90707
+  ],
+  "PdfDescription": "treatment",
+  "PdfBase64": "PDF Segment",
+  "Bugs": [
+   11
+  ],
+  "Program": "MSH|^~\\&|OD||Example system||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3||||NE\r\nEVN|P03|20270101120000|01\r\nPID|1|A501|90501\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||||||||||90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302\r\nFT1|1|90701||20260302|20260302|CG||||1.0|50.00|50.00|||||||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|50.00|||D0120^example exam^CD2^^^^2014^^Exam|&\r\nFT1|2|90702||20260302|20260302|CG||||1.0|210.50|210.50|||||||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|210.50|||D2392^example filling, two surfaces^CD2^^^^2014^^Filling|3&MO\r\nFT1|3|90703||20260302|20260302|CG||||1.0|240.00|240.00|||||||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|240.00|||D4341^example scaling, quadrant^CD2^^^^2014^^Deep cleaning|&UL\r\nFT1|4|90704||20260302|20260302|CG||||1.0|1500.00|1500.00|||||||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1500.00|||D5213^example partial denture^CD2^^^^2014^^Partial denture|2,3,4&\r\nFT1|5|90705||20260302|20260302|CG||||1.0|1800.00|1800.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1800.00|||D5110^example denture, arch^CD2^^^^2014^^Denture|&U\r\nFT1|6|90706||20260302|20260302|CG||||1.0|1100.00|1100.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1100.00|||D2740^example crown^CD2^^^^2014^^Crown|14&\r\nFT1|7|90707||20260302|20260302|CG||||1.0|75.00|75.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|75.00|||D0274A^example code with a letter behind it^CD2^^^^2014^^|&",
+  "Here": "MSH|^~\\&|OD||Example system||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3||||NE\r\nEVN|P03|20270101120000|01\r\nPID|1|A501|90501\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||||||||||90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302\r\nFT1|1|90701||20260302|20260302|CG||||1.0|50.00|50.00|||||||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|50.00|||D0120^example exam^CD2^^^^2026^^Exam|&\r\nFT1|2|90702||20260302|20260302|CG||||1.0|210.50|210.50|||||||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|210.50|||D2392^example filling, two surfaces^CD2^^^^2026^^Filling|3&MO\r\nFT1|3|90703||20260302|20260302|CG||||1.0|240.00|240.00|||||||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|240.00|||D4341^example scaling, quadrant^CD2^^^^2026^^Deep cleaning|&UL\r\nFT1|4|90704||20260302|20260302|CG||||1.0|1500.00|1500.00|||||||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1500.00|||D5213^example partial denture^CD2^^^^2026^^Partial denture|2,3,4&\r\nFT1|5|90705||20260302|20260302|CG||||1.0|1800.00|1800.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1800.00|||D5110^example denture, arch^CD2^^^^2026^^Denture|&U\r\nFT1|6|90706||20260302|20260302|CG||||1.0|1100.00|1100.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1100.00|||D2740^example crown^CD2^^^^2026^^Crown|14&\r\nFT1|7|90707||20260302|20260302|CG||||1.0|75.00|75.00|||||||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|75.00|||D0274A^example code with a letter behind it^CD2^^^^2026^^|&",
+  "Why": "bug 11: a code has the year of the procedure's date"
+ },
+ {
+  "Case": "Centricity one charge",
+  "InternalType": "Centricity",
+  "Description": "Example system",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90502,
+  "AptNum": 90603,
+  "ProcNums": [
+   90709
+  ],
+  "PdfDescription": "treatment",
+  "PdfBase64": "PDF Segment",
+  "Bugs": [
+   11
+  ],
+  "Program": "MSH|^~\\&|OD||Example system||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3||||NE\r\nEVN|P03|20270101120000|01\r\nPID|1|502|90502\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||||||||||90603^4^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260202\r\nFT1|1|90709||20260202|20260202|CG||||1.0|1100.00|1100.00|||||||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1100.00|||D2740^example crown^CD2^^^^2014^^Crown|19&",
+  "Here": "MSH|^~\\&|OD||Example system||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.3||||NE\r\nEVN|P03|20270101120000|01\r\nPID|1|502|90502\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||||||||||90603^4^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260202\r\nFT1|1|90709||20260202|20260202|CG||||1.0|1100.00|1100.00|||||||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1100.00|||D2740^example crown^CD2^^^^2026^^Crown|19&",
+  "Why": "bug 11: a code has the year of the procedure's date"
+ },
+ {
+  "Case": "v2.6 new patient",
+  "InternalType": "HL7v2_6",
+  "Message": "ADT",
+  "Event": "A04",
+  "PatNum": 90501,
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A04^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A04^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 changed child with two plans",
+  "InternalType": "HL7v2_6",
+  "Message": "ADT",
+  "Event": "A08",
+  "PatNum": 90503,
+  "Bugs": [
+   18
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A08^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A503|90503^8^M11^&1.2.3.4.2&HL7^PI|90503|Example^Kim^||20150930|U||2028-9^ASIAN|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|South Clinic^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|PAR^Parent|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|CO|1|||||Y|||||||||DEP7|||||||||||D||SUB100\r\nIN1|2|1.2.3.4.7.90072|EX002|Sample Dental|200 Carrier St^^Albany^OR^97321||||||||20311231||Category Percentage|Example^Robert^|PAR^Parent|19780704|1 Old St^Apt 2^Salem^OR^97301|N|CO|2|||||N|||||||||SUB200|||||||||||D||SUB200",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A08^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A503|90503^8^M11^&1.2.3.4.2&HL7^PI|90503|Example^Kim^||20150930|U||2028-9^ASIAN^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|South Clinic^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|PAR^Parent|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|CO|1|||||Y|||||||||DEP7|||||||||||D||SUB100\r\nIN1|2|1.2.3.4.7.90072|EX002|Sample Dental|200 Carrier St^^Albany^OR^97321||||||||20311231||Category Percentage|Example^Robert^|PAR^Parent|19780704|1 Old St^Apt 2^Salem^OR^97301|N|CO|2|||||N|||||||||SUB200|||||||||||D||SUB200",
+  "Why": "bug 18: a race names its code system"
+ },
+ {
+  "Case": "v2.6 new patient with almost nothing",
+  "InternalType": "HL7v2_6",
+  "Message": "ADT",
+  "Event": "A04",
+  "PatNum": 90504,
+  "Bugs": [
+   49
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A04^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^||00010101|U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|||||||||||0",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A04^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^|||U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|||||||||||0",
+  "Why": "bug 49: a birth date that is not known is empty"
+ },
+ {
+  "Case": "v2.6 separators in names",
+  "InternalType": "HL7v2_6",
+  "Message": "ADT",
+  "Event": "A08",
+  "PatNum": 90509,
+  "Bugs": [
+   5
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A08^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A509|90509^7^M11^&1.2.3.4.2&HL7^PI|90509|O|Mark^s & Sons^A~B^||19851231|M|||9 Back\\slash St^^Salem^OR^97301^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|||||||||||0",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||ADT^A08^ADT_A01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A509|90509^7^M11^&1.2.3.4.2&HL7^PI|90509|O\\F\\Mark\\S\\s \\T\\ Sons^A\\R\\B^||19851231|M|||9 Back\\E\\slash St^^Salem^OR^97301^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|||||||||||0",
+  "Why": "bug 5: separators in a text are escaped"
+ },
+ {
+  "Case": "v2.6 appointment S12",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S12",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "UserName": "Example User",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S12^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|A\r\nAIL|1|A|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|A|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|A|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S12^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|A\r\nAIL|1|A|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|A|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|A|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 appointment S13",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S13",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "UserName": "Example User",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S13^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S13^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 appointment S14",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S14",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "UserName": "Example User",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S14^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S14^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 appointment S15",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S15",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "UserName": "Example User",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S15^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S15^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 appointment S17",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S17",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "UserName": "Example User",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S17^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Deleted\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|D\r\nAIL|1|D|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|D|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|D|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S17^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Example User||||Example User|||||Deleted\r\nTQ1|1|1||||40^min&&ANS+|20260302093000|20260302101000\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|D\r\nAIL|1|D|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|D|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|D|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 appointment with almost nothing",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S12",
+  "PatNum": 90504,
+  "AptNum": 90602,
+  "UserName": "Example User",
+  "Bugs": [
+   49
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S12^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90602^^1.2.3.4.6^HL7||||||Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||10^min&&ANS+|20260303140000|20260303141000\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^||00010101|U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0|90602^6^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260303140000\r\nRGS|1|A\r\nAIL|1|A|^^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|A|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S12^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90602^^1.2.3.4.6^HL7||||||Normal||||||||Example User||||Example User|||||Booked\r\nTQ1|1|1||||10^min&&ANS+|20260303140000|20260303141000\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^|||U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0|90602^6^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260303140000\r\nRGS|1|A\r\nAIL|1|A|^^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|A|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Unconfirmed",
+  "Why": "bug 49: a birth date that is not known is empty"
+ },
+ {
+  "Case": "v2.6 appointment complete",
+  "InternalType": "HL7v2_6",
+  "Message": "SIU",
+  "Event": "S14",
+  "PatNum": 90502,
+  "AptNum": 90603,
+  "UserName": "Example User",
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SIU^S14^SIU_S12|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nSCH||90603^^1.2.3.4.6^HL7|||Room Two||Done|Complete||||||||Example User||||Example User|||||Complete\r\nTQ1|1|1||||40^min&&ANS+|20260202080000|20260202084000\r\nPID|1|502|90502^0^M11^&1.2.3.4.2&HL7^PI|90502|Example^Robert^||19780704|M|||1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^||^PRN^PH^^^503^5550101~^PRN^Internet^robert@example.com|||M|||\r\nPV1|1|O|^Room Two^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0|90603^4^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260202080000\r\nRGS|1|U\r\nAIL|1|U|^Room Two^^&Example Dental^^C|||||||||^Example Confirmed\r\nAIP|1|U|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Confirmed"
+ },
+ {
+  "Case": "v2.6 charges",
+  "InternalType": "HL7v2_6",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "ProcNums": [
+   90701,
+   90702,
+   90703,
+   90704,
+   90705,
+   90706,
+   90707
+  ],
+  "PdfDescription": "treatment",
+  "PdfBase64": "PDF Segment",
+  "Bugs": [
+   11,
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302\r\nFT1|1|90701||20260302|20260302|CG|90701|||1.0|50.00|50.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|50.00|||D0120^example exam^CD2^^^^2014^^Exam|&\r\nFT1|2|90702||20260302|20260302|CG|90702|||1.0|210.50|210.50||||North Clinic^Room One^^&Example Dental^^C|||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|210.50|||D2392^example filling, two surfaces^CD2^^^^2014^^Filling|3&MO\r\nFT1|3|90703||20260302|20260302|CG|90703|||1.0|240.00|240.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|240.00|||D4341^example scaling, quadrant^CD2^^^^2014^^Deep cleaning|&UL\r\nFT1|4|90704||20260302|20260302|CG|90704|||1.0|1500.00|1500.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1500.00|||D5213^example partial denture^CD2^^^^2014^^Partial denture|2,3,4&\r\nFT1|5|90705||20260302|20260302|CG|90705|||1.0|1800.00|1800.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1800.00|||D5110^example denture, arch^CD2^^^^2014^^Denture|&U\r\nFT1|6|90706||20260302|20260302|CG|90706|||1.0|1100.00|1100.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1100.00|||D2740^example crown^CD2^^^^2014^^Crown|14&\r\nFT1|7|90707||20260302|20260302|CG|90707|||1.0|75.00|75.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|75.00|||D0274A^example code with a letter behind it^CD2^^^^2014^^|&\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302\r\nFT1|1|90701||20260302|20260302|CG|90701|||1.0|50.00|50.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|50.00|||D0120^example exam^CD2^^^^2026^^Exam|&\r\nFT1|2|90702||20260302|20260302|CG|90702|||1.0|210.50|210.50||||North Clinic^Room One^^&Example Dental^^C|||K02.9^Example diagnosis ten^I10^^^^2013~521.00^Example diagnosis nine^I9C^^^^31~UNKNOWN|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|210.50|||D2392^example filling, two surfaces^CD2^^^^2026^^Filling|3&MO\r\nFT1|3|90703||20260302|20260302|CG|90703|||1.0|240.00|240.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|240.00|||D4341^example scaling, quadrant^CD2^^^^2026^^Deep cleaning|&UL\r\nFT1|4|90704||20260302|20260302|CG|90704|||1.0|1500.00|1500.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|1500.00|||D5213^example partial denture^CD2^^^^2026^^Partial denture|2,3,4&\r\nFT1|5|90705||20260302|20260302|CG|90705|||1.0|1800.00|1800.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1800.00|||D5110^example denture, arch^CD2^^^^2026^^Denture|&U\r\nFT1|6|90706||20260302|20260302|CG|90706|||1.0|1100.00|1100.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1100.00|||D2740^example crown^CD2^^^^2026^^Crown|14&\r\nFT1|7|90707||20260302|20260302|CG|90707|||1.0|75.00|75.00||||North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|75.00|||D0274A^example code with a letter behind it^CD2^^^^2026^^|&\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Why": "bug 11: a code has the year of the procedure's date; bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 charge without an appointment",
+  "InternalType": "HL7v2_6",
+  "Message": "DFT",
+  "Event": "P03",
+  "PatNum": 90501,
+  "ProcNums": [
+   90708
+  ],
+  "PdfDescription": "treatment",
+  "PdfBase64": "PDF Segment",
+  "Bugs": [
+   11,
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2||||||||||||||||||||||||||20260105\r\nFT1|1|90708||20260105|20260105|CG|90708|||1.0|180.00|180.00||||North Clinic^^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|180.00|||D7140^example extraction^CD2^^^^2014^^Extraction|T&\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||DFT^P03^DFT_P03|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nEVN||20270101120000||01\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2||||||||||||||||||||||||||20260105\r\nFT1|1|90708||20260105|20260105|CG|90708|||1.0|180.00|180.00||||North Clinic^^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|180.00|||D7140^example extraction^CD2^^^^2026^^Extraction|T&\r\nIN1|1|1.2.3.4.7.90071|EX001|Example Mutual|100 Insurance Way^Suite 5^Salem^OR^97301||^WPN^PH^^^800^5550150|G-100|Example Group||Example Works|20200101|||PPO Percentage|Example^Jane^Q|SEL^Self|19800210|1 Old St^Apt 2^Salem^OR^97301|Y|IN|1|||||Y|||||||||SUB100|||||||||||D||SUB100",
+  "Why": "bug 11: a code has the year of the procedure's date; bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 received",
+  "InternalType": "HL7v2_6",
+  "Message": "ACK",
+  "Event": "A04",
+  "AckControlId": "MSG0001",
+  "IsAccepted": true,
+  "AckEvent": "A04",
+  "Program": "MSH|^~\\&|||NamespaceID^UniversalID^UniversalIDType||20270101120000||ACK^A04^ACK|MSG0001|P|2.6||||AL\r\nMSA|AA|MSG0001"
+ },
+ {
+  "Case": "v2.6 refused",
+  "InternalType": "HL7v2_6",
+  "Message": "ACK",
+  "Event": "S03",
+  "AckControlId": "MSG0001",
+  "IsAccepted": false,
+  "AckEvent": "S03",
+  "Program": "MSH|^~\\&|||NamespaceID^UniversalID^UniversalIDType||20270101120000||ACK^S03^ACK|MSG0001|P|2.6||||AL\r\nMSA|AE|MSG0001"
+ },
+ {
+  "Case": "v2.6 request done",
+  "InternalType": "HL7v2_6",
+  "Message": "SRR",
+  "Event": "S03",
+  "PatNum": 90501,
+  "AptNum": 90601,
+  "AckControlId": "MSG0001",
+  "IsAccepted": true,
+  "AckEvent": "S03",
+  "Bugs": [
+   18,
+   48
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S03^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AA|MSG0001\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||First line\\.br\\second line\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S03^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AA|MSG0001\r\nSCH||90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||First line\\.br\\second line\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE^CDCREC^^^^1~2186-5^NOT HISPANIC OR LATINO^CDCREC^^^^1|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed",
+  "Why": "bug 18: a race names its code system; bug 48: the school's S is the sixth component"
+ },
+ {
+  "Case": "v2.6 request refused",
+  "InternalType": "HL7v2_6",
+  "Message": "SRR",
+  "Event": "S04",
+  "PatNum": 90504,
+  "AptNum": 90602,
+  "AckControlId": "MSG0001",
+  "IsAccepted": false,
+  "AckEvent": "S04",
+  "Bugs": [
+   49
+  ],
+  "Program": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S04^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AE|MSG0001\r\nSCH||90602^^1.2.3.4.6^HL7||||||Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^||00010101|U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0|90602^6^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260303140000\r\nRGS|1|U\r\nAIL|1|U|^^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Unconfirmed",
+  "Here": "MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S04^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AE|MSG0001\r\nSCH||90602^^1.2.3.4.6^HL7||||||Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||\r\nPID|1||90504^6^M11^&1.2.3.4.2&HL7^PI|90504|Sparse^Pat^|||U|||^^^^^^^^^^^^^^^^^^^|||||S|||\r\nPV1|1|O|^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|||||||||||0|90602^6^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260303140000\r\nRGS|1|U\r\nAIL|1|U|^^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Unconfirmed",
+  "Why": "bug 49: a birth date that is not known is empty"
+ }
+]

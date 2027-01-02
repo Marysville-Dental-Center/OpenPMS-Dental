@@ -150,18 +150,27 @@ namespace S3aM1Tests {
 					ToolStripMenuItem menuItemRetake=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemRetake");
 					Assert.AreEqual(contextMenuStrip.Items.IndexOf(menuItemTeeth)+1,contextMenuStrip.Items.IndexOf(menuItemRetake),"Retake follows Teeth.");
 					Assert.AreEqual("Retake X-ray...",menuItemRetake.Text);
-					//FB-2b-2: Save as Single Image and Split into Single Images are added in code at the end, the same way.
+					//Share images (docs/specs/share-images.md, section 4): Before and After and Share with Patient... are the end of the menu, the same way.
+					ToolStripItem menuItemBeforeAfter=contextMenuStrip.Items["menuItemBeforeAfter"];
+					ToolStripItem menuItemShare=contextMenuStrip.Items["menuItemShare"];
+					Assert.AreEqual(contextMenuStrip.Items.Count-2,contextMenuStrip.Items.IndexOf(menuItemBeforeAfter),"Before and After is second last.");
+					Assert.AreEqual(contextMenuStrip.Items.Count-1,contextMenuStrip.Items.IndexOf(menuItemShare),"Share with Patient... is last.");
+					Assert.AreEqual("Before and After",menuItemBeforeAfter.Text);
+					Assert.AreEqual("Share with Patient...",menuItemShare.Text);
+					contextMenuStrip.Items.Remove(menuItemBeforeAfter);
+					contextMenuStrip.Items.Remove(menuItemShare);
+					//FB-2b-2: Save as Single Image and Split into Single Images are added in code before them, the same way.
 					ToolStripMenuItem menuItemSaveSingle=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemSaveSingle");
 					ToolStripMenuItem menuItemSplit=(ToolStripMenuItem)Priv.Get(controlImageDisplay,"_menuItemSplit");
-					Assert.AreEqual(contextMenuStrip.Items.Count-2,contextMenuStrip.Items.IndexOf(menuItemSaveSingle),"Save as Single Image is second last.");
-					Assert.AreEqual(contextMenuStrip.Items.Count-1,contextMenuStrip.Items.IndexOf(menuItemSplit),"Split into Single Images is last.");
+					Assert.AreEqual(contextMenuStrip.Items.Count-2,contextMenuStrip.Items.IndexOf(menuItemSaveSingle),"Save as Single Image is second last before them.");
+					Assert.AreEqual(contextMenuStrip.Items.Count-1,contextMenuStrip.Items.IndexOf(menuItemSplit),"Split into Single Images is last before them.");
 					Assert.AreEqual("Save as Single Image",menuItemSaveSingle.Text);
 					Assert.AreEqual("Split into Single Images",menuItemSplit.Text);
 					contextMenuStrip.Items.Remove(menuItemTeeth);
 					contextMenuStrip.Items.Remove(menuItemRetake);
 					contextMenuStrip.Items.Remove(menuItemSaveSingle);
 					contextMenuStrip.Items.Remove(menuItemSplit);
-					AssertDesignerMenus(controlImageDisplay,@"User Controls\ControlImageDisplay.Designer.cs","menuPanelMain_OpeningRetake");
+					AssertDesignerMenus(controlImageDisplay,@"User Controls\ControlImageDisplay.Designer.cs","menuPanelMain_OpeningRetake","menuPanelMain_OpeningShares");
 					Control panelMain=(Control)Priv.Get(controlImageDisplay,"panelMain");
 					Assert.AreSame(Priv.Get(controlImageDisplay,"menuPanelMain"),panelMain.ContextMenuStrip);
 #pragma warning disable WFDEV006 //the .NET Framework menu types, kept by .NET 10 for binary compatibility only: checked for absence (S3b-5)

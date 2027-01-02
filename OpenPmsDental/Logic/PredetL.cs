@@ -17,6 +17,9 @@ namespace OpenPmsDental {
 	public static class PredetL {
 		///<summary>A client for this sign-in's session.</summary>
 		public static PredetClient CreateClient() {
+			if(FuncClientOverride!=null) {
+				return FuncClientOverride();
+			}
 			return new PredetClient(ApiConnection.GetSession,ApiConnection.GetCapabilities,ApiConnection.GetAddressText());
 		}
 
@@ -24,6 +27,9 @@ namespace OpenPmsDental {
 		public static bool CanDecide() {
 			return Security.IsAuthorized(EnumPermType.PredeterminationDecide,suppressMessage:true);
 		}
+
+		///<summary>Tests only: in place of the client for this sign-in's session.</summary>
+		public static Func<PredetClient>? FuncClientOverride { get; set; }
 
 		///<summary>Tests only: in place of the API.</summary>
 		public static Func<long,PredetRead?>? FuncReadOverride { get; set; }
@@ -54,7 +60,7 @@ namespace OpenPmsDental {
 		///forksetting). On the sign-in thread, never the UI thread. Nothing without a session (logged), or when the API does
 		///not list listDueWorkflowPredeterminations (the per-patient catch-up remains); a 403 or the API not answering is logged and skipped. Each
 		///patient as the Treatment Plan module's per-patient catch-up runs it (PredetPreAuths.RunAndReport, no renewals). Stops when the user signs out.
-		///Null when nothing was tried.</summary>
+		///Null when nothing was tried. PREDET-SERVER: nothing where the server does it.</summary>
 		public static PredetCatchUpResult? RunCatchUp() {
 			if(Security.CurUser==null) {
 				return null;
@@ -70,6 +76,10 @@ namespace OpenPmsDental {
 			}
 			if(!PredetClient.IsDueServed(systemCapabilities)) {
 				ApiLog.Write("PREDET: the catch-up at sign-in is skipped: the API does not list "+ApiOperations.ListDueWorkflowPredeterminations.OperationId+".");
+				return null;
+			}
+			if(PredetClient.IsSentByServer(systemCapabilities)) {
+				ApiLog.Write("PREDET: no catch-up at sign-in: the server makes and sends the predeterminations.");
 				return null;
 			}
 			PredetClient predetClient=new PredetClient(() => ApiConnection.GetSession(generationSignIn),ApiConnection.GetCapabilities,

@@ -270,7 +270,6 @@ M-I	alertitem	3	1
 M-I	alertread	4	2
 M-I	alertsub	4	0
 M-I	commlog	4	4
-M-I	commloghist	2	1
 M-I	sigmessage	3	2
 M-I	signalod	3	1
 M-I	task	2	5
@@ -299,18 +298,14 @@ M-J	repeatcharge	2	2
 M-J	tsitranslog	3	1
 M-J	xchargetransaction	2	1
 M-J	xwebresponse	3	2
-M-K	activeinstance	3	1
-M-K	centralconnection	2	2
 M-K	clinic	5	0
 M-K	clinicpref	5	2
-M-K	connectiongroup	2	1
-M-K	conngroupattach	1	3
 M-K	databasemaintenance	2	2
 M-K	dbmlog	92	0
 M-K	entrylog	2	0
 M-K	forkgrouppermission	3	0
 M-K	forkreleasepart	4	2
-M-K	grouppermission	4	5
+M-K	grouppermission	4	2
 M-K	loginattempt	3	0
 M-K	preference	0	39
 M-K	provider	4	9
@@ -324,9 +319,9 @@ M-K	sshhostkey	4	0
 M-K	terminalactive	2	3
 M-K	updatehistory	3	0
 M-K	userclinic	4	2
-M-K	usergroup	3	3
-M-K	usergroupattach	5	1
-M-K	userod	8	6
+M-K	usergroup	2	1
+M-K	usergroupattach	5	0
+M-K	userod	6	5
 M-K	userodpref	7	4
 M-L	account	3	1
 M-L	accountingautopay	1	1
@@ -352,13 +347,8 @@ M-L	timeadjust	3	1
 M-L	timecardrule	3	4
 M-L	transaction	2	2
 M-L	transactioninvoice	3	1
-none	(name at run time)	0	29
+none	(name at run time)	0	28
 none	apisubscription	3	1
-none	child	3	0
-none	childparent	3	0
-none	childparentlink	3	0
-none	childroom	3	0
-none	childroomlog	3	0
 none	eclipboardsheetdef	0	1
 none	fhircontactpoint	3	0
 none	limitedbetafeature	3	0
@@ -391,7 +381,7 @@ routed	emailautograph	3	0
 routed	emailmessage	4	6
 routed	emailmessageuid	2	2
 routed	emailtemplate	2	0
-routed	etrans	3	15
+routed	etrans	3	12
 routed	etrans835	3	0
 routed	etrans835attach	3	3
 routed	etransmessagetext	1	4

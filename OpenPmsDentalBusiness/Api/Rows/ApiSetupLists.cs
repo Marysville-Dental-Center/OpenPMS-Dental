@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			typeof(Cert),typeof(AutoNoteControl),
 			//MA-ROUTE-2 (docs/port-notes/MA-ROUTE-2.md): part 2
 			typeof(ProcApptColor),typeof(QuestionDef),typeof(SigElementDef),typeof(SigButDef),typeof(ProcButtonQuick),typeof(ImageAdjustPreset),
-			typeof(ImagingDevice),typeof(UserQuery),typeof(ApptFieldDef),
+			typeof(ImagingDevice),typeof(UserQuery),
 		};
 
 		///<summary>The operations the routed tables use, from their descriptions, and those of the saves that are more than a row; the server must list them all.

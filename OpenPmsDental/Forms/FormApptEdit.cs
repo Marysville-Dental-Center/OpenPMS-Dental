@@ -12,6 +12,7 @@ using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Hl7;
 using OpenPmsDentalBusiness.HL7;
 using OpenPmsDentalBusiness.UI;
 using PdfSharp.Pdf;
@@ -1383,11 +1384,20 @@ namespace OpenPmsDental{
 			}
 			//Send DFT to eCW containing a dummy procedure with this appointment in a .pdf file.	
 			//no security
+			if(Hl7Calls.IsChargeByApi()) {
+				string pdfBase64=GenerateProceduresIntoPdf(out string contentOfPdf);
+				Hl7ChargeSent hl7ChargeSent=Hl7InterfaceL.TrySendCharges(this,"The notes PDF was not sent.","The notes PDF may have been sent. Click Notes PDF again: it is not sent twice.",
+					() => Hl7Calls.SendCharges(Hl7ChargeSource.AppointmentNotes,_patient.PatNum,_appointment.AptNum,pdfBase64:pdfBase64,contentOfPdf:contentOfPdf,funcAskTooOld:x => Hl7InterfaceL.AskTooOld(this,x)));
+				if(hl7ChargeSent?.IsSent==true) {
+					MsgBox.Show(this,hl7ChargeSent.IsEarlierSent ? "Notes PDF sent. The notes of your earlier try, which got no answer, were sent too. The ones sent now are the newer." : "Notes PDF sent.");
+				}
+				return;
+			}
 			if(!HL7Msgs.CanBeWritten(_patient.PatNum,_appointment.AptNum)) {
 				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
 				return;
 			}
-			string pdfDataStr=GenerateProceduresIntoPdf();
+			string pdfDataStr=GenerateProceduresIntoPdf(out _);
 			if(HL7Defs.IsExistingHL7Enabled()) {
 				//PDF messages do not contain FT1 segments, so proc list can be empty
 				//MessageHL7 messageHL7=MessageConstructor.GenerateDFT(procs,EventTypeHL7.P03,pat,Patients.GetPat(pat.Guarantor),AptCur.AptNum,"progressnotes",pdfDataStr);
@@ -1463,10 +1473,42 @@ namespace OpenPmsDental{
 				return;
 			}
 			listProceduresForAppts=Procedures.GetProcsForSingle(_appointment.AptNum,_appointment.AptStatus==ApptStatus.Planned);
+			if(!SendFinished(listProceduresForAppts)) {
+				return;
+			}
+			if(IsNew) {
+				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,_patient.PatNum,
+				_appointment.AptDateTime.ToString()+", "+_appointment.ProcDescript,
+				_appointment.AptNum,datePrevious);
+			}
+			DialogResult=DialogResult.OK;
+			if(!this.Modal) {
+				Close();
+			}
+		}
+
+		///<summary>Finish and Send, once the appointment is saved: its procedures go to the other program, and only when they have gone does the program close (IsEcwCloseOD). Returns false when the window stays open.</summary>
+		private bool SendFinished(List<Procedure> listProceduresForAppts) {
 			//Send DFT to eCW containing the attached procedures for this appointment in a .pdf file.				
-			bool canBeWritten=HL7Msgs.CanBeWritten(_patient.PatNum,_appointment.AptNum);
-			string pdfDataStr=canBeWritten ? GenerateProceduresIntoPdf() : "";
-			if(!canBeWritten) {//the appointment is saved: only its message is missing
+			bool isSentByApi=Hl7Calls.IsChargeByApi();
+			bool isSent=true;
+			bool canBeWritten=isSentByApi || HL7Msgs.CanBeWritten(_patient.PatNum,_appointment.AptNum);
+			string contentOfPdf="";
+			string pdfDataStr=canBeWritten ? GenerateProceduresIntoPdf(out contentOfPdf) : "";
+			if(isSentByApi) {
+				Hl7ChargeSent hl7ChargeSent=Hl7InterfaceL.TrySendCharges(this,"The appointment is saved, but its procedures were not sent to the other program. Open the appointment again to send them.",
+					"The appointment is saved. Its procedures may have been sent to the other program. Open the appointment again and send them: they are not sent twice.",
+					() => Hl7Calls.SendCharges(Hl7ChargeSource.AppointmentFinish,_patient.PatNum,_appointment.AptNum,pdfBase64:pdfDataStr,contentOfPdf:contentOfPdf,funcAskTooOld:x => Hl7InterfaceL.AskTooOld(this,x)));
+				isSent=hl7ChargeSent!=null;//also when they were sent before: nothing of them is left
+				if(isSent && Hl7InterfaceL.GetTextOfSentBefore(hl7ChargeSent,listProceduresForAppts) is string textBefore && textBefore!="") {
+					MessageBox.Show(this,Lan.g(this,"Sent.")+" "+textBefore);
+				}
+				if(isSent && hl7ChargeSent.IsEarlierSent) {
+					MsgBox.Show(this,"Your earlier try, which got no answer, had sent the procedures, so they were not sent again. What was changed in the notes since is not in it.");
+				}
+			}
+			else if(!canBeWritten) {//the appointment is saved: only its message is missing
+				isSent=false;
 				MsgBox.Show(this,HL7Msgs.NOT_WRITTEN);
 			}
 			else if(HL7Defs.IsExistingHL7Enabled()) {
@@ -1475,7 +1517,7 @@ namespace OpenPmsDental{
 					"progressnotes",pdfDataStr);
 				if(messageHL7==null) {
 					MsgBox.Show(this,"There is no DFT message type defined for the enabled HL7 definition.");
-					return;
+					return false;
 				}
 				HL7Msg hl7Msg=new HL7Msg();
 				hl7Msg.AptNum=_appointment.AptNum;
@@ -1492,16 +1534,8 @@ namespace OpenPmsDental{
 			else {
 				Bridges.ECW.SendHL7(_appointment.AptNum,_appointment.ProvNum,_patient,pdfDataStr,"progressnotes",justPDF: false,listProceduresForAppts);
 			}
-			IsEcwCloseOD=true;
-			if(IsNew) {
-				SecurityLogs.MakeLogEntry(EnumPermType.AppointmentCreate,_patient.PatNum,
-				_appointment.AptDateTime.ToString()+", "+_appointment.ProcDescript,
-				_appointment.AptNum,datePrevious);
-			}
-			DialogResult=DialogResult.OK;
-			if(!this.Modal) {
-				Close();
-			}
+			IsEcwCloseOD=isSent;//else the program stays open for another try
+			return true;
 		}
 
 		private void butAudit_Click(object sender,EventArgs e) {
@@ -2112,7 +2146,8 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Creates a new .pdf file containing all of the procedures attached to this appointment and returns the contents of the .pdf file as a base64 encoded string.</summary>
-		private string GenerateProceduresIntoPdf() {
+		///<summary>content: what is in it, but for its date: made once more, the same PDF has other bytes.</summary>
+		private string GenerateProceduresIntoPdf(out string content) {
 			MigraDoc.DocumentObjectModel.Document document=MigraDocHelper.CreateDocument();
 			MigraDoc.DocumentObjectModel.PageSetup pageSetup=MigraDocHelper.GetPageSetup(document);
 			pageSetup.PageWidth=Unit.FromInch(8.5);
@@ -2255,13 +2290,14 @@ namespace OpenPmsDental{
 				gridProg.ListGridRows.Add(row);
 			}
 			gridProg.EndUpdate();
+			content=_patient.GetNameFLFormal()+"\n"+string.Join("\n",gridProg.ListGridRows.Select(x => string.Join("\t",x.Cells.Select(y => y.Text))+"\t"+x.Note));
 			MigraDocHelper.DrawGrid(section,gridProg);
 			MigraDoc.Rendering.PdfDocumentRenderer pdfRenderer=new MigraDoc.Rendering.PdfDocumentRenderer();
 			pdfRenderer.Document=document;
 			pdfRenderer.RenderDocument();
 			using MemoryStream memorystream=new MemoryStream();
 			pdfRenderer.PdfDocument.Save(memorystream);
-			byte[] pdfBytes=memorystream.GetBuffer();
+			byte[] pdfBytes=memorystream.ToArray();//GetBuffer has zeros behind the PDF
 			//#region Remove when testing is complete.
 			//string tempFilePath=Path.GetTempFileName();
 			//File.WriteAllBytes(tempFilePath,pdfBytes);

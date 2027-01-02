@@ -48,15 +48,13 @@ namespace InventoryTests {
 			StringAssert.Contains(spec,"`AlertType.InventoryLowStock` 119, `AlertType.InventoryExpiring` 118, `FormType.FormSupplyInventory` 119");
 		}
 
-		///<summary>The security tree's Set All and Set None, and the Central Manager's alert list, loop over the defined values, so a fork-only value
+		///<summary>The security tree's Set All and Set None loop over the defined values, so a fork-only value
 		///(10050, 119) is reached and no undefined value is ever written.</summary>
 		[TestMethod]
 		public void EnumLoops_GoOverTheDefinedValues() {
 			string sourceTree=ReadRepoFile("OpenPmsDental","User Controls","UserControlSecurityTree.cs");
 			Assert.IsFalse(sourceTree.Contains("(EnumPermType)i"),"No loop casts a counter to a permission.");
 			Assert.AreEqual(2,sourceTree.Split(new[] { "Enum.GetValues(typeof(EnumPermType))" },StringSplitOptions.None).Length-1,"Set All and Set None.");
-			string sourceCentral=ReadRepoFile("CentralManager","FormCentralUserEdit.cs");
-			Assert.IsFalse(sourceCentral.Contains("(AlertType)i") || sourceCentral.Contains("(AlertType)index"),"No loop casts a counter to an alert type.");
 		}
 
 		///<summary>The two settings are the program's own (forksetting, FORKSET-2; before it the preference rows ForkInventoryTrackingEnabled and

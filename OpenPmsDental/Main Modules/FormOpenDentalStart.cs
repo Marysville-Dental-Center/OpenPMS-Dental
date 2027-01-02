@@ -77,9 +77,17 @@ namespace OpenPmsDental {
 						}
 						return false;
 					case StartOutcome.Update:
-						PrefL.PullPublishedRelease(isSilent:false);//ends this program when the release is being installed
+						bool isPulled=PrefL.PullAtStart(out string whyNot);//ends this program when the updater installs the release
 						if(SignedReleasesOnly.IsRefused(ForkReleases.ParseProgramVersion(ProgramGate.GetState(ApiConnection.ProgramGateCur.StatusLast).ForkProgramVersion)?.BuildId)) {
 							continue;//not installed here: the program goes on in its own release
+						}
+						if(!isPulled) {//it closed here, after a message that did not say so or after none
+							if(AskAgain((whyNot=="" ? "" : whyNot+"\r\n\r\n")+Lan.g(this,"This computer needs the published version before Open PMS can start here. It did not get it, and nothing was changed."),
+								isCopyOffered:false,exitCode:312))
+							{
+								continue;
+							}
+							return false;
 						}
 						ExitCode=312;//as with a database
 						Environment.Exit(ExitCode);
@@ -119,7 +127,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>False: the program ends. isCopyOffered: the server is away, so the copy of the schedule is offered beside Retry when this computer has one for the Windows user.</summary>
-		private bool AskAgain(string message,bool isCopyOffered) {
+		private bool AskAgain(string message,bool isCopyOffered,int exitCode=106) {
 			ScheduleCopy scheduleCopy=null;
 			if(isCopyOffered) {
 				ProgressWin progressWin=new ProgressWin { ShowCancelButton=false,ActionMain=() => scheduleCopy=StartAgainL.FindCopy() };
@@ -128,7 +136,7 @@ namespace OpenPmsDental {
 			if(StartAgainL.Ask(message,scheduleCopy)) {
 				return true;
 			}
-			ExitCode=106;
+			ExitCode=exitCode;
 			Environment.Exit(ExitCode);
 			return false;
 		}

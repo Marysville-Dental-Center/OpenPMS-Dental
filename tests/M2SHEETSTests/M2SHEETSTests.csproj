@@ -18,6 +18,11 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Scratch database helpers shared with the fork migration tests (database names start with forkmig_). -->
+    <!-- SHEET-FIT: the same cases as in the web app. -->
+    <EmbeddedResource Include="..\Shared\sheet-fit-cases.json" LogicalName="sheet-fit-cases.json" />
+    <EmbeddedResource Include="..\Shared\sheet-fit-whole.json" LogicalName="sheet-fit-whole.json" />
+    <EmbeddedResource Include="..\Shared\sheet-fit-shorter.json" LogicalName="sheet-fit-shorter.json" />
+    <EmbeddedResource Include="..\Shared\sheet-fit-two-pages.json" LogicalName="sheet-fit-two-pages.json" />
     <Compile Include="..\ForkMigrationTests\TestDb.cs">
       <Link>TestDb.cs</Link>
     </Compile>

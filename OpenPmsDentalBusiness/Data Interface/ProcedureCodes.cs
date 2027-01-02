@@ -541,7 +541,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns a list of CodeNums that are associated with any limitation benefits passed in.</summary>
 		public static List<long> GetCodeNumsForAllLimitations(List<Benefit> listBenefits,InsPlan insPlan,long patPlanNum=0,ProcedureCode procedureCode=null) {
 			List<long> listCodeNums=new List<long>();
-			List<Benefit> listBenefitsLimitations=listBenefits.FindAll(x => Benefits.IsFrequencyLimitation(x));
+			List<Benefit> listBenefitsLimitations=listBenefits.FindAll(x => Benefits.IsFrequencyLimitation(x) || Benefits.IsFrequencyLimitationIndividual(x));
 			Benefit benefitBW=listBenefitsLimitations.Find(x => Benefits.IsBitewingFrequency(x,patPlanNum));
 			Benefit benefitPano=listBenefitsLimitations.Find(x => Benefits.IsPanoFrequency(x,patPlanNum));
 			Benefit benefitExam=listBenefitsLimitations.Find(x => Benefits.IsExamFrequency(x,patPlanNum));

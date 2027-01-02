@@ -3,4 +3,18 @@
 # LayoutSnapshotTests with OPMS_UI_LAYOUT_SNAPSHOT_WRITE=1; the test fails on any change that Data/fit-fixes.tsv does not list.
 # One file per rollout slice (UI-12T): the designer files a slice owns; unsliced.tsv the rest (a slice file wins over it).
 file	control	location	size	client_size
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	labelSubject	8,8	100,23	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	textSubject	112,8	664,23	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	labelMessage	8,39	100,23	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	textMessage	112,39	664,72	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	labelFamily	8,119	100,23	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	textFamily	112,119	664,72	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	labelOnce	112,199	664,23	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	gridMain	8,230	768,278	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	butSend	701,520	75,24	
+OpenPmsDental/Forms/FormConfirmMessages.Designer.cs	.			784,552
+OpenPmsDental/Forms/FormInsVerifyHistory.Designer.cs	gridMain	8,8	760,260	
+OpenPmsDental/Forms/FormInsVerifyHistory.Designer.cs	gridPayer	8,307	760,180	
+OpenPmsDental/Forms/FormInsVerifyHistory.Designer.cs	labelPayer	8,276	760,23	
+OpenPmsDental/Forms/FormInsVerifyHistory.Designer.cs	.			776,495
 RdlDesign/MDIChild.cs	.			292,266

@@ -32,7 +32,6 @@ namespace OpenPmsDental{
 			this.userControlSecurityUserGroup.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-			this.userControlSecurityUserGroup.IsForCEMT = false;
 			this.userControlSecurityUserGroup.Location = new System.Drawing.Point(8, 32);
 			this.userControlSecurityUserGroup.Name = "userControlSecurityUserGroup";
 			this.userControlSecurityUserGroup.SelectedUser = null;

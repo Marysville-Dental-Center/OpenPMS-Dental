@@ -1,6 +1,7 @@
 # ANS-ACCESS: start passwords, whole badge numbers, old Audit Trail entries, screenings
 
-Built on the owner's answers (owner, 2026-12-23, 2026-12-25 and 2026-12-26). This note says what the program does now.
+Built on the owner's answers (owner, 2026-12-23, 2026-12-25 and 2026-12-26). This note says what the program does now. The Central Manager has left the source since
+([central-manager-removal.md](../specs/central-manager-removal.md)): its users get and change a password like all others.
 
 ## Start passwords
 

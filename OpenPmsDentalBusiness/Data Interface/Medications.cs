@@ -576,22 +576,21 @@ namespace OpenPmsDentalBusiness{
 		public static Medication FindOrMakeForRecord(long rxCui,string name) {
 			Meth.NoCheckMiddleTierRole();
 			name=(name??"").Trim();
-			if(rxCui>0) {
-				Medication medication=GetMedicationFromDbByRxCui(rxCui);
-				if(medication!=null) {
-					return medication;
-				}
-			}
-			else if(name!="") {
-				Medication medication=GetMedicationFromDbByName(name);
-				if(medication!=null) {
-					return medication;
-				}
-			}
-			if(name=="") {
-				return null;
+			Medication medication=FindForRecord(rxCui,name);
+			if(medication!=null || name=="") {
+				return medication;
 			}
 			return MakeForRecord(rxCui,name);
+		}
+
+		///<summary>The first half of FindOrMakeForRecord: null when it is not in the list.</summary>
+		public static Medication FindForRecord(long rxCui,string name) {
+			Meth.NoCheckMiddleTierRole();
+			name=(name??"").Trim();
+			if(rxCui>0) {
+				return GetMedicationFromDbByRxCui(rxCui);
+			}
+			return name=="" ? null : GetMedicationFromDbByName(name);
 		}
 
 		///<summary>The second half of FindOrMakeForRecord: neither the code nor the name is in the list.</summary>

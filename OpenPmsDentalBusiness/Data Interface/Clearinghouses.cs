@@ -504,13 +504,13 @@ namespace OpenPmsDentalBusiness {
 			return abbr;
 		}
 
-		///<summary>The claim report timer's retrieval. funcIsSkipped (API-EVENTS, docs/specs/clearinghouse-followups.md, section 7): a clearinghouse
-		///the program's event stream retrieves for now (the OpenPMS API's, while the stream is connected), skipped; null skips none.</summary>
-		public static void RetrieveReportsAutomatic(bool isAllClinics,Func<Clearinghouse,bool> funcIsSkipped=null) {
+		///<summary>The claim report timer's retrieval.</summary>
+		public static void RetrieveReportsAutomatic(bool isAllClinics) {
 			Meth.NoCheckMiddleTierRole();
-			if(OpenPmsApiClearinghouse.IsSendingTheApis()) {
-				//CLAIMS-MOVE-10 (E11): the API imports every report of the claims it sends; the program retrieves and imports none. LEGACY-SEND: also when the API keeps the claims and does not answer
-				//now: what was fetched could not be imported, so it is due again at the next turn.
+			//CLAIMS-MOVE-10 (E11): the API imports every report of the claims it sends; the program retrieves and imports none. LEGACY-SEND: also when the API keeps the claims and does not answer
+			//now: what was fetched could not be imported, so it is due again at the next turn. But what waits in the mailboxes of Canada's networks only the program can fetch, whoever sends the other claims.
+			bool isForCanadaAlone=OpenPmsApiClearinghouse.IsSendingTheApis();
+			if(isForCanadaAlone && !ClaimsLegacySetting.IsMailboxOfCanadaFetched()) {
 				return;
 			}
 			List<long> listClinicNums=new List<long>();
@@ -529,12 +529,12 @@ namespace OpenPmsDentalBusiness {
 			}
 			ClaimLaunchReport claimLaunchReport=new ClaimLaunchReport();
 			List<Clearinghouse> listClearinghouses=GetDeepCopy();
+			if(isForCanadaAlone) {
+				listClearinghouses.RemoveAll(x => x.Eformat!=ElectronicClaimFormat.Canadian);
+			}
 			long clearinghouseNumDefault=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
 			for(int i=0;i<listClearinghouses.Count;i++) {
 				Clearinghouse clearinghouseHq=listClearinghouses[i];
-				if(funcIsSkipped!=null && funcIsSkipped(clearinghouseHq)) {
-					continue;
-				}
 				Clearinghouse clearinghouseClin;
 				for(int j=0;j<listClinicNums.Count;j++) {
 					clearinghouseClin=OverrideFields(clearinghouseHq,listClinicNums[j]);
@@ -625,6 +625,9 @@ namespace OpenPmsDentalBusiness {
 				//which will cause all reports for that office to be returned.
 				//Here we loop through all providers and find CDAnet providers with a valid provider number and office number, and we only send
 				//one report download request for one provider from each office.  For most offices, the loop will only send a single request.
+				if(Eclaims.CanadianRequester.IsUsed() && ClaimsLegacySetting.GetCanadaSendRefusal(clearinghouseClin)!="") {
+					return;//LEGACY-SEND (LS-7): nothing may be asked; staff read why where they ask themselves
+				}
 				List<Provider> listProviders=Providers.GetDeepCopy(true);
 				List<string> listOfficeNums=new List<string>();
 				for(int j=0;j<listProviders.Count;j++) {//Get all unique office numbers from the providers.

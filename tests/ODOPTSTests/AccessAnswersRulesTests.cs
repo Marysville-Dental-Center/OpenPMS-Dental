@@ -67,8 +67,8 @@ namespace ODOPTSTests {
 			return AccessRig.NewUser(password,actionFill,AccessRig.NewGroup(EnumPermType.SecurityAdmin));
 		}
 
-		private static bool IsLetIn(Userod userod,bool isCentralManager=false) {
-			return Userods.GetAdminWithoutPassword(userod.UserName.ToUpperInvariant(),isCentralManager)?.UserNum==userod.UserNum;
+		private static bool IsLetIn(Userod userod) {
+			return Userods.GetAdminWithoutPassword(userod.UserName.ToUpperInvariant())?.UserNum==userod.UserNum;
 		}
 
 		private static void Set(Userod userod,string assignment) {
@@ -79,7 +79,7 @@ namespace ODOPTSTests {
 		public void AdminWithoutPassword_IsLetIn_OnlyWhileNoAdministratorHasAWayIn() {
 			Userod userodBlank=NewAdmin();
 			Userod userodOther=NewAdmin();
-			Userod userodCentral=NewAdmin(actionFill:x => x.UserNumCEMT=700001);
+			Userod userodCentral=NewAdmin(actionFill:x => x.UserNumCEMT=700001);//a Central Manager once put them here: one like all others
 			Userod userodStaff=AccessRig.NewUser("Synthetic-1");
 			Userod userodStaffBlank=AccessRig.NewUser("");
 			string hash=Authentication.GenerateLoginDetailsSHA512("Synthetic-1").ToString();
@@ -90,8 +90,7 @@ namespace ODOPTSTests {
 				Assert.IsTrue(IsLetIn(userodBlank));
 				Assert.IsFalse(IsLetIn(userodStaffBlank),"No administrator.");
 				Assert.IsFalse(IsLetIn(userodStaff));
-				Assert.IsFalse(IsLetIn(userodCentral),"A central user, in a practice.");
-				Assert.IsTrue(IsLetIn(userodCentral,isCentralManager:true),"The same in the Central Manager.");
+				Assert.IsTrue(IsLetIn(userodCentral));
 				Set(userodBlank,"IsHidden=1");
 				Assert.IsFalse(IsLetIn(userodBlank),"Hidden.");
 				Set(userodBlank,"IsHidden=0,FailedAttempts=5,DateTFail=NOW()");
@@ -122,8 +121,7 @@ namespace ODOPTSTests {
 				StringAssert.Contains(DatabaseMaintenances.UserodWithoutPassword(false,DbmMode.Check),userodOther.UserName);
 				Set(userodOther,"DomainUser=''");
 				Set(userodCentral,"Password='"+POut.String(hash)+"'");
-				Assert.IsTrue(IsLetIn(userodBlank),"A central user does not count in a practice.");
-				Assert.IsFalse(IsLetIn(userodBlank,isCentralManager:true));
+				Assert.IsFalse(IsLetIn(userodBlank),"They have a way in.");
 			},userodStaff);
 			Set(userodBlank,"FailedAttempts=0,DateTFail='0001-01-01',DomainUser=''");
 		}
@@ -179,7 +177,6 @@ namespace ODOPTSTests {
 					Assert.AreEqual(isNew ? userodFirst.UserNum : 0,Userods.GetFirstSecurityAdminUserNumNoPasswordNoCache(),reason);
 					Assert.AreEqual(isNew,Userods.CheckUserAndPassword(userodFirst.UserName,"",isEcw:false,hasExceptions:false)!=null,reason);
 					Assert.AreEqual(!isNew,IsLetIn(userodFirst),reason);
-					Assert.IsTrue(IsLetIn(userodFirst,isCentralManager:true),"The Central Manager always asks for a password. "+reason);
 					Assert.IsTrue(IsLetIn(userodOther),reason);
 					string listed=DatabaseMaintenances.UserodWithoutPassword(false,DbmMode.Check);
 					Assert.AreEqual(!isNew,listed.Contains(userodFirst.UserName),reason);
@@ -266,37 +263,33 @@ namespace ODOPTSTests {
 		}
 		#endregion Old Audit Trail entries (4)
 
-		#region Central users (1)
+		#region A user of a Central Manager that is gone
 		private static NewPassword Typed(string password) {
 			return new NewPassword { Container=Authentication.GenerateLoginDetailsSHA512(password),IsStrong=true,Typed=password };
 		}
 
 		[TestMethod]
-		public void CentralUser_ChangesAStartPasswordInTheCentralManager() {
+		public void AUserOfACentralManager_ChangesAStartPasswordHere() {
 			Userod userod=AccessRig.NewUser("Synthetic-1",x => { x.UserNumCEMT=1; x.IsPasswordResetRequired=true; });
-			Assert.AreEqual(PasswordResetStatus.ChangeInCentralManager,
-				UserLogOn.ResetPasswordIfRequired(userod,() => throw new AssertFailedException("Asked."),out string message));
-			StringAssert.Contains(message,"Central Manager");
-			Assert.AreEqual(PasswordResetStatus.Changed,UserLogOn.ResetPasswordIfRequired(userod,() => Typed("Synthetic-2"),out message,isCentralManager:true),message);
+			Assert.AreEqual(PasswordResetStatus.Changed,UserLogOn.ResetPasswordIfRequired(userod,() => Typed("Synthetic-2"),out string message),message);
 			Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
 			Assert.IsTrue(Authentication.CheckPassword(userodDb,"Synthetic-2"));
 			Assert.IsFalse(userodDb.IsPasswordResetRequired);
 		}
 
+		///<summary>They stood in no list but one of their own, and nothing could be changed there.</summary>
 		[TestMethod]
-		public void CentralUsersSync_BringsThePasswordAndWhetherItMustBeChanged() {
-			long userNumCemt=900000+AccessRig.MaxNum("userod","UserNum");
-			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.UserNumCEMT=userNumCemt);
-			Userod userodCentral=Userods.GetUserNoCache(userod.UserNum);
-			foreach(bool isResetRequired in new[] { true,false }) {
-				userodCentral.SetPassword(Authentication.GenerateLoginDetailsSHA512("Synthetic-"+isResetRequired));
-				userodCentral.IsPasswordResetRequired=isResetRequired;
-				Userods.UpdateCEMT(userodCentral);
-				Userod userodDb=Userods.GetUserNoCache(userod.UserNum);
-				Assert.IsTrue(Authentication.CheckPassword(userodDb,"Synthetic-"+isResetRequired));
-				Assert.AreEqual(isResetRequired,userodDb.IsPasswordResetRequired);
-			}
+		public void UsersAndGroupsOfACentralManager_StandInTheListsWithAllOthers() {
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.Setup);
+			DataCore.NonQ("UPDATE usergroup SET UserGroupNumCEMT=700002 WHERE UserGroupNum="+POut.Long(userGroupNum));
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.UserNumCEMT=700003,userGroupNum);
+			UserGroups.RefreshCache();
+			Assert.IsTrue(UserGroups.GetList().Exists(x => x.UserGroupNum==userGroupNum && x.UserGroupNumCEMT==700002));
+			Assert.IsTrue(Userods.GetUsers().Exists(x => x.UserNum==userod.UserNum && x.UserNumCEMT==700003));
+			Assert.AreEqual(userGroupNum,userod.GetGroups().Single().UserGroupNum);
+			CollectionAssert.Contains(Userods.GetUserNamesNoCache(),userod.UserName);
+			Assert.IsTrue(WindowsAccountList.GetUserods().Exists(x => x.UserNum==userod.UserNum));
 		}
-		#endregion Central users (1)
+		#endregion A user of a Central Manager that is gone
 	}
 }

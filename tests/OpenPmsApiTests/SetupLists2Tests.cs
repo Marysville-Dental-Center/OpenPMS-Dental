@@ -42,6 +42,8 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=null;
+			OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.IsSendAgainKnownOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
 			SetupListsL.ActionShowOverride=null;
@@ -104,9 +106,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EveryPlainTableOfPart2_IsListedAsRouted() {
 			CollectionAssert.IsSubsetOf(new[] { typeof(ProcApptColor),typeof(QuestionDef),typeof(SigElementDef),typeof(SigButDef),typeof(ProcButtonQuick),
-				typeof(ImageAdjustPreset),typeof(ImagingDevice),typeof(UserQuery),typeof(ApptFieldDef) },ApiSetupLists.TypesRouted.ToList());
+				typeof(ImageAdjustPreset),typeof(ImagingDevice),typeof(UserQuery) },ApiSetupLists.TypesRouted.ToList());
 			List<string> listOperationIds=ApiRouting.GetOperationIds(ApiArea.SetupLists).ToList();
-			CollectionAssert.IsSubsetOf(new[] { "saveAutoCode","reorderMountDefs","saveHL7Def","saveImagingDeviceSettings","createScheduledProcess" },listOperationIds,
+			CollectionAssert.IsSubsetOf(new[] { "saveAutoCode","reorderMountDefs","saveHL7Def","saveImagingDeviceSettings","createScheduledProcess",
+				"getApptFieldDef","createApptFieldDef","updateApptFieldDef","deleteApptFieldDef" },listOperationIds,
 				"The server must serve every operation the area uses.");
 			CollectionAssert.AllItemsAreUnique(listOperationIds);
 		}

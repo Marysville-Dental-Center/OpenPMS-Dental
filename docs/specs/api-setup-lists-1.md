@@ -260,6 +260,7 @@ Down number the category (part 2, bug 25). Signal Defs 14.
   2. Hidden newly ticked: the hide rules of 3.1.3 (bug 4, fixed).
   3. "Name required."
   4. The value: letters in the order `X M F L P S T R A C B U Y N`. At most one of `P S T R A C B U Y N` (each box unticks the others); `X M F L` are free.
+     Since [share-images.md](share-images.md), section 8, `L` has no box: the window writes back a stored `L`, and any other letter without a box, as it was.
   5. Insert or update, then `ClaimAttachImageCats.SaveShown` (BI/ClaimAttachImageCats.cs:68): the fork setting `ClaimAttachImageCats`, a sorted comma list of at most 500 keys,
      with its own log line from `ForkSettings.Save` (Setup, "Image folders shown when attaching images to a claim"). A failure there says "The folder was saved, but whether it
      shows when attaching images to a claim was not:" and the reason.

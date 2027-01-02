@@ -730,13 +730,27 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
-		public void Screening_TheNextOne_IsACopyOfItsOwn_WithThePatientsOwnData() {
+		public void Screening_TheNextOne_HasOnlyTheGradeAndTheAgeOfTheOneBefore_OrThePatientsOwnData() {
 			OpenPmsDentalBusiness.Screen screenBefore=NewScreen(1);
+			screenBefore.Urgency=TreatmentUrgency.Urgent;
+			screenBefore.RaceOld=PatientRaceOld.White;
+			screenBefore.HasCaries=screenBefore.NeedsSealants=screenBefore.CariesExperience=screenBefore.EarlyChildCaries=screenBefore.ExistingSealants=screenBefore.MissingAllTeeth=YN.Yes;
+			screenBefore.ScreenPatNum=7;
+			screenBefore.SheetNum=8;
 			OpenPmsDentalBusiness.Screen screen=Screens.CreateNext(new List<OpenPmsDentalBusiness.Screen> { screenBefore });
 			Assert.AreEqual(0,screen.ScreenNum);
 			Assert.AreEqual(5,screen.ScreenGroupOrder);
 			Assert.AreEqual(4,screenBefore.ScreenGroupOrder);
-			Assert.AreEqual("First child",screen.Comments,"It remembers the last one.");
+			Assert.AreEqual(1,screen.ScreenGroupNum);
+			Assert.AreEqual(PatientGrade.Fourth,screen.GradeLevel);
+			Assert.AreEqual(9,screen.Age);
+			Assert.IsTrue(string.IsNullOrEmpty(screen.Comments),screen.Comments);
+			Assert.AreEqual(DateTime.MinValue,screen.Birthdate);
+			Assert.AreEqual("Unknown Unknown Unknown",screen.Gender+" "+screen.RaceOld+" "+screen.Urgency);
+			foreach(YN yN in new[] { screen.HasCaries,screen.NeedsSealants,screen.CariesExperience,screen.EarlyChildCaries,screen.ExistingSealants,screen.MissingAllTeeth }) {
+				Assert.AreEqual(YN.Unknown,yN,"A finding of the person before.");
+			}
+			Assert.AreEqual(0,screen.ScreenPatNum+screen.SheetNum);
 			Screens.SetFromPatient(screen,new Patient { Gender=PatientGender.Male,GradeLevel=PatientGrade.First });
 			Assert.AreEqual(0,screen.Age,"Not the last child's.");
 			Assert.AreEqual(DateTime.MinValue,screen.Birthdate);
@@ -747,11 +761,25 @@ namespace BPROCTests {
 			Assert.AreEqual(1,Screens.CreateNext(new List<OpenPmsDentalBusiness.Screen>()).ScreenGroupOrder);
 		}
 
+		///<summary>The next child's sheet begins as the layout has it, but for the grade and the age.</summary>
+		[TestMethod]
+		public void ScreeningSheet_TheNextOne_HasOnlyTheGradeAndTheAgeOfTheOneBefore() {
+			Sheet MakeSheet(string grade,string age,string comments,string chart) {
+				return new Sheet { SheetFields=new List<SheetField> { new SheetField { FieldName="GradeLevel",FieldType=SheetFieldType.ComboBox,FieldValue=grade+";Unknown|First|Fourth" },
+					new SheetField { FieldName="Age",FieldType=SheetFieldType.InputField,FieldValue=age },new SheetField { FieldName="Comments",FieldType=SheetFieldType.InputField,FieldValue=comments },
+					new SheetField { FieldName="ChartSealantTreatment",FieldType=SheetFieldType.ScreenChart,FieldValue=chart } } };
+			}
+			Sheet sheetNext=MakeSheet("Unknown","","","");
+			Screens.FillNextSheet(sheetNext,MakeSheet("Fourth","9","First child","C"));
+			Assert.AreEqual("Fourth;Unknown|First|Fourth/9//",string.Join("/",sheetNext.SheetFields.Select(x => x.FieldValue)));
+		}
+
 		///<summary>The next child's sheet, or the sheet changed later: the age is the sheet's, not the one before.</summary>
 		[TestMethod]
 		public void ScreeningFromASheet_TheAgeIsTheSheets() {
-			OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen { ScreenGroupNum=1 };
-			Sheet sheet=new Sheet { SheetType=SheetTypeEnum.Screening,Parameters=new List<SheetParameter> { new SheetParameter(true,"ScreenGroupNum") { ParamValue=1L } } };
+			long screenGroupNum=NewGroup();//its own: number 1 can be another test's group
+			OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen { ScreenGroupNum=screenGroupNum };
+			Sheet sheet=new Sheet { SheetType=SheetTypeEnum.Screening,Parameters=new List<SheetParameter> { new SheetParameter(true,"ScreenGroupNum") { ParamValue=screenGroupNum } } };
 			SheetField sheetFieldAge=new SheetField { FieldName="Age",FieldValue="9" };
 			SheetField sheetFieldBirthdate=new SheetField { FieldName="Birthdate",FieldValue="" };
 			sheet.SheetFields=new List<SheetField> { sheetFieldBirthdate,sheetFieldAge };
@@ -859,6 +887,48 @@ namespace BPROCTests {
 				Load(formEvaluationEditAgain,"FormEvaluationEdit_Load");
 				Assert.AreEqual("95",WindowRig.Get<Control>(formEvaluationEditAgain,"textGradeNumberOverride").Text);
 			});
+		}
+
+		///<summary>A category is a heading. It counted as a criterion with the grade 0, which pulled the average down, and its points counted as points that could be had.</summary>
+		[TestMethod]
+		[DataRow(EnumScaleType.Percentage,"85","85")]
+		[DataRow(EnumScaleType.PickList,"80","B")]
+		[DataRow(EnumScaleType.Weighted,"170","170/200")]
+		public void Evaluation_ACategory_IsNoGrade(EnumScaleType scaleType,string number,string showing) {
+			long provNum=NewProvider("ClinI"+(int)scaleType);
+			EvaluationDef evaluationDef=NewEvaluationDef();
+			evaluationDef.GradingScaleNum=GradingScales.Insert(new GradingScale { ScaleType=scaleType,Description=Unique("Scale") });
+			foreach((string show,float grade) in new[] { ("A",95f),("B",80f),("F",0f),("D",55f) }) {
+				GradingScaleItems.Insert(new GradingScaleItem { GradingScaleNum=evaluationDef.GradingScaleNum,GradeShowing=show,GradeNumber=grade,Description="" });
+			}
+			Evaluation evaluation=NewEvaluation(evaluationDef,provNum,isNew:false);
+			List<EvaluationCriterion> listEvaluationCriterions=new[] { (true,0f),(false,80f),(false,90f) }.Select(x => new EvaluationCriterion { CriterionDescript="Row",IsCategoryName=x.Item1,
+				GradingScaleNum=evaluation.GradingScaleNum,GradeNumber=x.Item2,GradeShowing=x.Item2.ToString(),Notes="",MaxPointsPoss=100 }).ToList();
+			Evaluations.InsertWithCriterions(evaluation,listEvaluationCriterions);
+			WindowRig.Run(() => {
+				using FormEvaluationEdit formEvaluationEdit=new FormEvaluationEdit(Evaluations.GetOne(evaluation.EvaluationNum));
+				Load(formEvaluationEdit,"FormEvaluationEdit_Load");
+				Assert.AreEqual(number+" "+showing,WindowRig.Get<Control>(formEvaluationEdit,"textGradeNumber").Text+" "+WindowRig.Get<Control>(formEvaluationEdit,"textGradeShowing").Text);
+			});
+		}
+
+		///<summary>PARITY-WEB: the program stored the notes of an evaluation and had no field for them.</summary>
+		[TestMethod]
+		public void Evaluation_ItsNotes_AreShownAndSaved() {
+			long provNum=NewProvider("ClinIn5");
+			Evaluation evaluation=NewEvaluation(NewEvaluationDef(),provNum,isNew:false);
+			evaluation.Notes="Good margins";
+			Evaluations.Insert(evaluation);
+			WindowRig.Run(() => {
+				using FormEvaluationEdit formEvaluationEdit=new FormEvaluationEdit(Evaluations.GetOne(evaluation.EvaluationNum));
+				Load(formEvaluationEdit,"FormEvaluationEdit_Load");
+				Control textNotes=WindowRig.Get<Control>(formEvaluationEdit,"textNotes");
+				Assert.AreEqual("Good margins",textNotes.Text);
+				textNotes.Text="Good margins\r\nSlow start";
+				WindowRig.Call(formEvaluationEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formEvaluationEdit.DialogResult);
+			});
+			Assert.AreEqual("Good margins\r\nSlow start",Evaluations.GetOne(evaluation.EvaluationNum).Notes);
 		}
 
 		///<summary>The database rounds a grade like 83.33333: that is not a grade somebody typed, so it goes on following the criteria.</summary>
@@ -1056,8 +1126,10 @@ namespace BPROCTests {
 				new EFormField { FieldType=EnumEFormFieldType.CheckBox,DbLink="problem:"+problem,ValueString="X",ValueLabel="" } } };
 		}
 
+		///<summary>Neither looking nor the import adds a name to the practice's lists: it goes in as Other, in the patient's words. Only a tick in Add to List adds it (FormImportStopsDbTests).</summary>
 		[TestMethod]
-		public void EFormImport_AMissingDefinition_IsAddedWithTheImport_NotByLooking() {
+		public void EFormImport_AMissingDefinition_IsNotAddedByItself() {
+			EnsureOther();
 			long patNum=NewPatient();
 			string allergy=Unique("Allergy");
 			string problem=Unique("Problem");
@@ -1073,11 +1145,12 @@ namespace BPROCTests {
 					Load(formSheetImport,"FormSheetImport_Load");
 					WindowRig.Call(formSheetImport,"butImport_Click");
 				}
-				Assert.AreEqual("1 1",Counts());
+				Assert.AreEqual("0 0",Counts());
 			});
-			Assert.AreEqual(allergy,AllergyDefs.GetDescription(Allergies.GetAll(patNum,false).Single().AllergyDefNum));
-			DiseaseDefs.RefreshCache();
-			Assert.AreEqual(problem,DiseaseDefs.GetName(Diseases.Refresh(patNum).Single().DiseaseDefNum));
+			Allergy allergyAdded=Allergies.GetAll(patNum,false).Single();
+			Assert.AreEqual("Other "+allergy,AllergyDefs.GetDescription(allergyAdded.AllergyDefNum)+" "+allergyAdded.Reaction);
+			Disease diseaseAdded=Diseases.Refresh(patNum).Single();
+			Assert.AreEqual("Other "+problem,DiseaseDefs.GetName(diseaseAdded.DiseaseDefNum)+" "+diseaseAdded.PatNote);
 		}
 
 		[TestMethod]
@@ -1255,13 +1328,48 @@ namespace BPROCTests {
 			xmlDocument.LoadXml("<ClinicalDocument>"+string.Concat(acts)+"</ClinicalDocument>");
 			List<Allergy> listAllergies=new List<Allergy>();
 			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
-			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs),"None is left out.");
+			List<Medication> listMedicationsNew=new List<Medication>();
+			string countMedications=Scalar("SELECT COUNT(*) FROM medication");
+			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs,listMedicationsNew),"None is left out.");
+			Assert.AreEqual(countMedications,Scalar("SELECT COUNT(*) FROM medication"),"Reading a document stores nothing.");
+			EhrCCD.AddMedications(listAllergyDefs,listMedicationsNew);
 			Assert.AreEqual(listAllergies.Count,listAllergyDefs.Count,"Each allergy with its own definition.");
 			return (listAllergies,listAllergyDefs);
 		}
 
 		private static string MedNameOf(AllergyDef allergyDef) {
 			return allergyDef.MedicationNum==0 ? "none" : Scalar("SELECT MedName FROM medication WHERE MedicationNum="+allergyDef.MedicationNum);
+		}
+
+		///<summary>The medications of a document's allergies went into the practice's list as the document was read, and stayed there when nothing was saved.</summary>
+		[TestMethod]
+		public void ReceivedAllergies_AddTheirMedications_OnlyWithTheSave_AndOnlyTheChosenOnes() {
+			Patient patient=PatientT.CreatePatient(Unique("Reconcile"));
+			string nameChosen=Unique("Chosen"),nameRemoved=Unique("Removed");
+			string Count(string name) => Scalar("SELECT COUNT(*) FROM medication WHERE MedName='"+name+"'");
+			System.Xml.XmlDocument xmlDocument=new System.Xml.XmlDocument();
+			xmlDocument.LoadXml("<ClinicalDocument>"+MakeCcdAllergy(RxNormCode("778801",nameChosen),reactions:REACTION_HIVES)+MakeCcdAllergy(RxNormCode("778801",nameChosen),reactions:"")
+				+MakeCcdAllergy(RxNormCode("",nameRemoved),reactions:"")+"</ClinicalDocument>");
+			FormReconcileAllergy Make() {
+				FormReconcileAllergy formReconcileAllergy=new FormReconcileAllergy(patient) { ListAllergiesNew=new List<Allergy>(),ListAllergyDefsNew=new List<AllergyDef>() };
+				EhrCCD.GetListAllergies(xmlDocument,formReconcileAllergy.ListAllergiesNew,formReconcileAllergy.ListAllergyDefsNew,formReconcileAllergy.ListMedicationsNew);
+				return formReconcileAllergy;
+			}
+			WindowRig.Run(() => {
+				using(FormReconcileAllergy formReconcileAllergy=Make()) {
+					Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+					Assert.AreEqual("-1 -1 -2",string.Join(" ",formReconcileAllergy.ListAllergyDefsNew.Select(x => x.MedicationNum)),"One number for the same medication.");
+				}
+				Assert.AreEqual("0 0",Count(nameChosen)+" "+Count(nameRemoved),"Closed without Save.");
+				using(FormReconcileAllergy formReconcileAllergy=Make()) {
+					Load(formReconcileAllergy,"FormReconcileAllergy_Load");
+					WindowRig.Get<List<Allergy>>(formReconcileAllergy,"_listAllergiesReconcile").Remove(formReconcileAllergy.ListAllergiesNew[2]);
+					WindowRig.Call(formReconcileAllergy,"butSave_Click");
+				}
+			});
+			Assert.AreEqual("1 0",Count(nameChosen)+" "+Count(nameRemoved));
+			Assert.AreEqual("778801",Scalar("SELECT RxCui FROM medication WHERE MedName='"+nameChosen+"'"));
+			Assert.IsTrue(Allergies.Refresh(patient.PatNum).Exists(x => MedNameOf(AllergyDefs.GetOne(x.AllergyDefNum))==nameChosen),"The allergy has its medication.");
 		}
 
 		private const string REACTION_HIVES="code=\"247472004\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Hives\"";
@@ -1557,7 +1665,28 @@ namespace BPROCTests {
 			Assert.AreEqual(5,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>The practice's lists have "Other": no import makes one.</summary>
+		private static void EnsureOther() {
+			if(AllergyDefs.GetForName("Other")==null) {
+				AllergyDefT.CreateAllergyDef("Other");
+			}
+			if(DiseaseDefs.GetForName("Other")==null) {
+				NewDiseaseDef("Other");
+			}
+		}
+
+		///<summary>The allergies and problems of a form that is imported by itself, in the database.</summary>
+		private static void ImportByItself(EForm eForm) {
+			EnsureOther();
+			const System.Reflection.BindingFlags FLAGS=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+			object request=typeof(EFormImport).GetMethod("MakeHealthRequest",FLAGS)!.Invoke(null,new object?[] { eForm,eForm.ListEFormFields,eForm.PatNum,new List<string>(),null,null })!;
+			foreach(string method in new[] { "ImportAllergies","ImportProblems" }) {
+				typeof(EFormImport).GetMethod(method,FLAGS)!.Invoke(null,new object[] { request,eForm.PatNum });
+			}
+		}
+
 		private static void Import(EForm eForm) {
+			EnsureOther();
 			WindowRig.Run(() => {
 				using FormSheetImport formSheetImport=new FormSheetImport { EFormCur=eForm };
 				Load(formSheetImport,"FormSheetImport_Load");
@@ -1841,6 +1970,27 @@ namespace BPROCTests {
 			return Scalar("SELECT COUNT(*) FROM "+table+" WHERE "+column+"='"+name+"'");
 		}
 
+		///<summary>The alert said "Other" and not which: whoever prescribes has to know. One of its own name is named alone, as before.</summary>
+		[TestMethod]
+		public void AnAlertOnAnOther_SaysThePatientsWords() {
+			EnsureOther();
+			long patNum=NewPatient();
+			AllergyDef allergyDefNamed=AllergyDefT.CreateAllergyDef(Unique("Pollen"));
+			AllergyDef allergyDefOther=AllergyDefs.GetForName("Other");
+			DiseaseDef diseaseDefOther=DiseaseDefs.GetForName("Other");
+			foreach((long allergyDefNum,string reaction) in new[] { (allergyDefOther.AllergyDefNum,"Walked kiwi"),(allergyDefOther.AllergyDefNum,"Blue plum"),(allergyDefNamed.AllergyDefNum,"Rash") }) {
+				Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDefNum,Reaction=reaction,StatusIsActive=true });
+			}
+			Diseases.Insert(new Disease { PatNum=patNum,DiseaseDefNum=diseaseDefOther.DiseaseDefNum,PatNote="Sleepy knee",ProbStatus=ProblemStatus.Active });
+			string alert=GetAlert(patNum,NewRxDefWithAlert(allergyDefNum:allergyDefOther.AllergyDefNum));
+			StringAssert.Contains(alert,"Other (Walked kiwi)");
+			StringAssert.Contains(alert,"Other (Blue plum)");
+			StringAssert.Contains(GetAlert(patNum,NewRxDefWithAlert(diseaseDefNum:diseaseDefOther.DiseaseDefNum)),"Other (Sleepy knee)");
+			alert=GetAlert(patNum,NewRxDefWithAlert(allergyDefNum:allergyDefNamed.AllergyDefNum));
+			StringAssert.Contains(alert,allergyDefNamed.Description);
+			Assert.IsFalse(alert.Contains("Rash"),alert);
+		}
+
 		///<summary>Bug 42: the allergy got a second definition of the same name, and the alert on the first one did not fire. isMedication: the record names a medication the
 		///practice's definition is not linked to.</summary>
 		[TestMethod]
@@ -1918,10 +2068,7 @@ namespace BPROCTests {
 					Import(eForm);
 				}
 				else {
-					foreach(string method in new[] { "ImportAllergies","ImportProblems" }) {
-						typeof(EFormImport).GetMethod(method,System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
-							.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
-					}
+					ImportByItself(eForm);
 				}
 				StringAssert.Contains(GetAlert(patNum,rxDefNumAllergy),allergy,isWindow ? "the window" : "the form");
 				StringAssert.Contains(GetAlert(patNum,rxDefNumProblem),problem,isWindow ? "the window" : "the form");
@@ -1978,8 +2125,7 @@ namespace BPROCTests {
 					Import(eForm);
 				}
 				else {
-					typeof(EFormImport).GetMethod("ImportAllergies",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
-						.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
+					ImportByItself(eForm);
 				}
 				string what=isWindow ? "the window" : "the form";
 				StringAssert.Contains(GetAlert(patNum,rxDefNum),allergy,what);
@@ -2003,6 +2149,7 @@ namespace BPROCTests {
 			SheetField Yes(string fieldName) {
 				return new SheetField { FieldType=SheetFieldType.CheckBox,FieldName=fieldName,FieldValue="X",RadioButtonValue="Y" };
 			}
+			EnsureOther();
 			for(int i=0;i<2;i++) {//imported again, nothing is added twice
 				Sheet sheet=new Sheet { SheetType=SheetTypeEnum.MedicalHistory,PatNum=patNum,DateTimeSheet=DateTime.Now,Description="Synthetic history",SheetFields=new List<SheetField> {
 					Yes("allergy:"+hidden),Yes("allergy:"+otherCase.ToUpper()),Yes("allergy:"+gone),Yes("problem:"+problemHidden),Yes("problem:"+problemGone) } };
@@ -2012,8 +2159,9 @@ namespace BPROCTests {
 					WindowRig.Call(formSheetImport,"butImport_Click");
 				});
 				DiseaseDefs.RefreshCache();
-				CollectionAssert.AreEquivalent(new[] { hidden,otherCase,gone },Allergies.GetAll(patNum,true).ConvertAll(x => AllergyDefs.GetDescription(x.AllergyDefNum)));
-				CollectionAssert.AreEquivalent(new[] { problemHidden,problemGone },Diseases.Refresh(patNum).ConvertAll(x => DiseaseDefs.GetName(x.DiseaseDefNum)));
+				CollectionAssert.AreEquivalent(new[] { hidden+" ",otherCase+" ","Other "+gone },Allergies.GetAll(patNum,true).ConvertAll(x => AllergyDefs.GetDescription(x.AllergyDefNum)+" "+x.Reaction));
+				CollectionAssert.AreEquivalent(new[] { problemHidden+" ","Other "+problemGone },Diseases.Refresh(patNum).ConvertAll(x => DiseaseDefs.GetName(x.DiseaseDefNum)+" "+x.PatNote));
+				Assert.IsTrue(AllergyDefs.GetForName(gone)==null && DiseaseDefs.GetForName(problemGone)==null,"Nothing goes into the practice's lists without a tick.");
 			}
 			StringAssert.Contains(GetAlert(patNum,rxDefNumHidden),hidden);
 			StringAssert.Contains(GetAlert(patNum,rxDefNumProblem),problemHidden);
@@ -2026,13 +2174,13 @@ namespace BPROCTests {
 			string allergy=Unique("Latex");
 			long allergyDefNum=AllergyDefT.CreateAllergyDef(allergy).AllergyDefNum;
 			Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDefNum,StatusIsActive=false });
-			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy));
+			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy,isAddedToList:false));
 			Assert.AreEqual("True",string.Join(",",Allergies.GetAll(patNum,true).ConvertAll(x => x.StatusIsActive)));
 			Allergies.Insert(new Allergy { PatNum=patNum,AllergyDefNum=allergyDefNum,StatusIsActive=true });
 			Allergy allergyFirst=Allergies.GetAll(patNum,true)[0];
 			allergyFirst.StatusIsActive=false;
 			Allergies.Update(allergyFirst);
-			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy));
+			WindowRig.Run(() => SheetImportHealth.AddAllergy(patNum,allergy,isAddedToList:false));
 			CollectionAssert.AreEquivalent(new[] { false,true },Allergies.GetAll(patNum,true).ConvertAll(x => x.StatusIsActive));
 		}
 
@@ -2052,8 +2200,7 @@ namespace BPROCTests {
 						Import(eForm);
 					}
 					else {
-						typeof(EFormImport).GetMethod("ImportAllergies",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!
-							.Invoke(null,new object[] { eForm.ListEFormFields,eForm.ListEFormFields,patNum,new List<string>() });
+						ImportByItself(eForm);
 					}
 					Assert.AreEqual("Other",AllergyDefs.GetDescription(Allergies.GetAll(patNum,true).Single().AllergyDefNum));
 					Assert.AreEqual(countBefore,CountDefs("allergydef","Description","Other"),isWindow ? "the window" : "the form");

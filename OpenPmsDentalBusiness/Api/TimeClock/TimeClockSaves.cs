@@ -124,7 +124,8 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 		}
 
 		public static void DeletePayPeriods(List<long> listPayPeriodNums) {
-			TimeClockCalls.Area.Save<ApiEmpty>(new object(),ApiOperations.DeletePayPeriods,new DeletePayPeriodsRequest { PayPeriodNums=listPayPeriodNums });
+			TimeClockCalls.Area.Save<ApiEmpty>(new object(),ApiOperations.DeletePayPeriods,new DeletePayPeriodsRequest { PayPeriodNums=listPayPeriodNums,
+				ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.PayPeriod>(ApiOperations.DeletePayPeriods,"pay period",listPayPeriodNums) });
 		}
 
 		///<summary>The same rule for each of these rows' employees; 0, which is alone, is everyone.</summary>

@@ -229,7 +229,7 @@ namespace EhrTests {
 			XmlDocument xmlDocument=Load(Generate(PAT_NUM_ALLERGIES),out XmlNamespaceManager _);
 			List<Allergy> listAllergies=new List<Allergy>();
 			List<AllergyDef> listAllergyDefs=new List<AllergyDef>();
-			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs));
+			Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,listAllergyDefs,new List<Medication>()));
 			static string Describe(Allergy allergy,AllergyDef? allergyDef) {
 				SnomedAllergy snomedAllergy=allergyDef==null || allergyDef.SnomedType==SnomedAllergy.None ? SnomedAllergy.AdverseReactions : allergyDef.SnomedType;//The general one for none.
 				string name=string.IsNullOrEmpty(allergyDef?.Description) ? "Allergy without a name" : allergyDef.Description;
@@ -284,7 +284,7 @@ namespace EhrTests {
 				Assert.AreEqual(0,Select(xml,"//h:section/h:entry//*[@nullFlavor!='MSK']").Count,"Nothing says that the chart was looked up.");
 				XmlDocument xmlDocument=Load(xml,out XmlNamespaceManager _);
 				List<Allergy> listAllergies=new List<Allergy>();
-				Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,new List<AllergyDef>()));
+				Assert.AreEqual(0,EhrCCD.GetListAllergies(xmlDocument,listAllergies,new List<AllergyDef>(),new List<Medication>()));
 				List<MedicationPat> listMedicationPats=new List<MedicationPat>();
 				Assert.AreEqual(0,EhrCCD.GetListMedicationPats(xmlDocument,listMedicationPats));
 				List<Disease> listDiseases=new List<Disease>();
@@ -372,7 +372,7 @@ namespace EhrTests {
 			const string WARNING="No OID is set up for patients";
 			List<string> GetPatientIds(out string warnings) {
 				string xml=EhrCCD.GenerateSummaryOfCare(Patients.GetPat(PAT_NUM_EMPTY),out warnings);
-				Assert.AreEqual(0,EhrCCD.GetListAllergies(Load(xml,out XmlNamespaceManager _),new List<Allergy>(),new List<AllergyDef>()),"The own import reads it.");
+				Assert.AreEqual(0,EhrCCD.GetListAllergies(Load(xml,out XmlNamespaceManager _),new List<Allergy>(),new List<AllergyDef>(),new List<Medication>()),"The own import reads it.");
 				Assert.AreEqual(PAT_NUM_EMPTY,EhrCCD.GetCCDpat(Load(xml,out XmlNamespaceManager _)),"The patient of a received document is found by name and birth date.");
 				return Select(xml,"//h:patientRole/h:id").Select(x => Attribute(x,"nullFlavor")+"|"+Attribute(x,"root")+"|"+Attribute(x,"extension")).ToList();
 			}

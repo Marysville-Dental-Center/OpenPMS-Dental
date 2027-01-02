@@ -562,7 +562,7 @@ namespace OpenPmsDental {
 			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(_doLimitOnePage,LastName,FirstName,Phone,Address,
 				checkShowInactive.Checked==false,City,State,SSN,PatNum,ChartNum,billingType,
 				checkGuarantors.Checked==true,checkShowArchived.Checked==true,dateBirth,siteNum,SubID,Email,
-				Country,RegKey,clinicNums,"",InvoiceNum,ListPatNumsExplicit,PatNumInitial,doShowMerged,
+				Country,RegKey,clinicNums,InvoiceNum,ListPatNumsExplicit,PatNumInitial,doShowMerged,
 				hasSpecialty,hasNextLastVisit,false,_filterControlsAndAction.PageNum);
 			ptTableSearchParams.SetClaimNumber(claimNumber);//Open PMS (CH-CLAIMSEARCH): the payer's claim number or the claim identifier
 			ptTableSearchParams.SortColumn=_sortColumn;//Open PMS (PATSELECT-SORT): the column clicked, the whole matching list in its order

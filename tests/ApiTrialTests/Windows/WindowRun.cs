@@ -55,19 +55,18 @@ namespace ApiTrialTests.Windows {
 			_dateTimeLimit=dateTimeLimit;
 		}
 
-		///<summary>The starts of the program that are measured.</summary>
-		private const int STARTS=5;
 		///<summary>So often the clicks go on in a new process after one that ended.</summary>
 		private const int MAX_CLICK_PROCESSES=4;
 
 		///<summary>The clicks that staff do most (ClickRun) instead of every window, and the program's start.</summary>
-		public ClickTable RunClicks() {
+		///<param name="rounds">After the first time of each; so often the program starts too.</param>
+		public ClickTable RunClicks(int rounds=ClickRun.ROUNDS) {
 			//The copy of the lists that a computer keeps (ReferenceDataStore.ForThisComputer): made by the first start here, used by the others, and taken away.
 			string folderLists=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),CodeBase.ProgramNames.LocalAppDataFolderName,"Lists");
 			string[] GetFiles() => Directory.Exists(folderLists) ? Directory.GetFiles(folderLists) : Array.Empty<string>();
 			string[] arrayFilesBefore=GetFiles();
 			try {
-				return RunClicksKeepingLists();
+				return RunClicksKeepingLists(rounds);
 			}
 			finally {
 				foreach(string path in GetFiles().Except(arrayFilesBefore)) {
@@ -76,8 +75,9 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
-		private ClickTable RunClicksKeepingLists() {
+		private ClickTable RunClicksKeepingLists(int rounds) {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
+			windowCrawlOrder.Rounds=rounds;
 			windowCrawlOrder.Clicks=ClickRows.Find(_trialDatabaseAddress,windowCrawlOrder.PatNum,UserName);
 			string answer="";
 			for(int i=0;i<MAX_CLICK_PROCESSES && answer!=WindowCrawlHost.ANSWER_DONE && answer!=WindowCrawlHost.ANSWER_TIME;i++) {
@@ -85,7 +85,7 @@ namespace ApiTrialTests.Windows {
 			}
 			Ended=answer==WindowCrawlHost.ANSWER_DONE ? "" : answer==WindowCrawlHost.ANSWER_TIME ? "the time was up" : answer;
 			windowCrawlOrder.IsStartOnly=true;
-			for(int i=0;i<STARTS && ClickRun.Read(_folder).Count(x => x.Click==ClickRun.CLICK_START)<STARTS && DateTime.Now<_dateTimeLimit;i++) {
+			for(int i=0;i<rounds && ClickRun.Read(_folder).Count(x => x.Click==ClickRun.CLICK_START)<rounds && DateTime.Now<_dateTimeLimit;i++) {
 				RunProcess(windowCrawlOrder);
 			}
 			return new ClickTable(ClickCounted.ReadFile(RepoFile.Find("tests","ApiTrialTests","Windows","clicks.tsv")),ClickRun.Read(_folder),Ended);
@@ -261,9 +261,7 @@ namespace ApiTrialTests.Windows {
 				+"UPDATE preference SET ValueString='0' WHERE PrefName IN('EasyHideCapitation','EasyHideMedicaid','EasyHidePublicHealth','EasyHideDentalSchools','EasyHideHospitals','EasyHideInsurance',"
 				+"'EasyHideClinical','EasyHideRepeatCharges','EasyBasicModules');"
 				+"UPDATE preference SET ValueString='1' WHERE PrefName IN('ShowFeatureEhr','ShowFeatureMedicalInsurance','ShowFeatureSuperfamilies','ShowFeaturePatientClone','ShowFeatureEnterprise',"
-				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter','OrthoEnabled');"
-				//Its tables are not in the schema: every window of it stops there.
-				+"UPDATE preference SET ValueString='0' WHERE PrefName='ChildDaycare'",mySqlConnection);
+				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter','OrthoEnabled')",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
 			mySqlCommand.Parameters.AddWithValue("@name",UserName);
 			mySqlCommand.ExecuteNonQuery();

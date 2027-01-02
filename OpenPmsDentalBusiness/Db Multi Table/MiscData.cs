@@ -738,39 +738,6 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ("FLUSH TABLES");
 		}
 
-		/// <summary>Runs the 'ENABLE KEYS' command for any tables that currently have their indexes disabled.</summary>
-		public static void EnableIndexesIfNeeded(List<string> listTableNames) {
-			if(listTableNames.IsNullOrEmpty()) {
-				return;//There are no tables with disabled keys to re-enable.
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listTableNames);
-				return;
-			}
-			string command="";
-			for(int i=0;i<listTableNames.Count;i++) {
-				ODEvent.Fire(ODEventType.ProgressBar,"Enabling indexes for table: "+POut.String(listTableNames[i]));
-				command="ALTER TABLE "+POut.String(listTableNames[i])+" ENABLE KEYS";
-				Db.NonQ(command);
-			}
-		}
-
-		/// <summary>Returns a list of all tables that have their indexes disabled.</summary>
-		public static List<string> GetTablesDisabledIndexes() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
-			}
-			string command="SELECT * " +//If we only select table_name this query will return empty set even if there are 'disabled' rows.
-				"FROM INFORMATION_SCHEMA.STATISTICS " +
-				"WHERE TABLE_SCHEMA=DATABASE() AND COMMENT LIKE '%disabled%' " +
-				"GROUP BY TABLE_NAME";
-			DataTable dataTable=Db.GetTable(command);
-			List<string> listTableNames=new List<string>();
-			for(int i=0;i<dataTable.Rows.Count;i++) {
-				listTableNames.Add(PIn.String(dataTable.Rows[i]["TABLE_NAME"].ToString()));
-			}
-			return listTableNames;
-		}
 	}
 
 	

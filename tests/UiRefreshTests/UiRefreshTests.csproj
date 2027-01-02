@@ -11,6 +11,8 @@
          controls (ElementHost) and the WPF controls library. -->
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
+    <!-- Its own [AssemblyInitialize] (AssemblySetup.cs) registers the code pages and the window classes of Windows' controls. -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
   </PropertyGroup>
   <ItemGroup>
     <!-- The rule for tests that check a built file: inconclusive when it is not built, a failure with OPMS_REQUIRE_BUILD_OUTPUT=1 (the plain

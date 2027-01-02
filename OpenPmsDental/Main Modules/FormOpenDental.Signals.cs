@@ -1,5 +1,5 @@
 ﻿// READS-SIGNALS (docs/port-notes/READS-SIGNALS.md): the main window's part of what the OpenPMS API's events tell in place of the refresh signals: every window that listens to signals gets them, and the
-// lights of the messages follow. Nothing of it runs while the lists are read from the database.
+// lights of the messages follow.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 			_eventSignals=null;
 		}
 
-		///<summary>As SignalsTick does with those of the database; the lists are here already.</summary>
+		///<summary>On the UI thread; the lists are here already.</summary>
 		private void ProcessEventSignals(List<Signalod> listSignalods) {
 			if(!Security.IsUserLoggedIn) {
 				return;
@@ -44,6 +44,7 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 					ApiLog.Write("Events: "+formODBase.GetType().Name+" could not show a change: "+ex.GetType().Name);
+					DataConnectionBase.ProgramWrites.Note();//SPEED step 2: what is shown may be old
 				}
 			}
 		}
@@ -65,7 +66,7 @@ namespace OpenPmsDental {
 
 		///<summary>Up to when a click on a light acknowledges.</summary>
 		private DateTime GetDateTimeSigMessagesShown() {
-			return EventSignals.IsOn() ? _dateTimeSigMessageShown : Signalods.DateTRegularPrioritySignalLastRefreshed;
+			return _dateTimeSigMessageShown;
 		}
 
 		///<summary>Reads the lists of these types again on this computer.</summary>

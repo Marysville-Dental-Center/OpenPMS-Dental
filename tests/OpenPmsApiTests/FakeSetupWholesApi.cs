@@ -45,6 +45,17 @@ namespace OpenPmsApi.Tests {
 		public JsonObject? NextRefusal { get; set; }
 		///<summary>This many of the next writes are carried out and then their connection aborted, as answers lost on the wire.</summary>
 		public int CountAnswersToLose { get; set; }
+		///<summary>Another content for a key that it has is refused, as the API does; the other tests send none.</summary>
+		public bool IsKeyOfOneContent { get; set; }
+		private readonly Dictionary<string,string> _dictBodies=new Dictionary<string,string>(StringComparer.Ordinal);
+
+		///<summary>As if nothing that was sent had arrived.</summary>
+		public void ForgetKeys() {
+			lock(_lock) {
+				_dictAnswers.Clear();
+				_dictBodies.Clear();
+			}
+		}
 		///<summary>Writes carried out, not counting replays and refusals.</summary>
 		public int CountWrites { get; private set; }
 		///<summary>What a test answers to program links, the program's settings and eRx providers, by method and path: the status and the body, or null for
@@ -66,12 +77,17 @@ namespace OpenPmsApi.Tests {
 
 		public bool IsPath(string path) {
 			string[] arrayParts=path.Trim('/').Split('/');
-			return _dictWholes.ContainsKey(arrayParts[0]) || path.EndsWith("/Reorder",StringComparison.Ordinal) || IsOther(arrayParts[0])
+			return _dictWholes.ContainsKey(arrayParts[0]) || path.EndsWith("/Reorder",StringComparison.Ordinal) || IsOther(arrayParts[0]) || IsHl7Action(arrayParts)
 				|| (arrayParts[0]=="imagingdevices" && path.EndsWith("/Settings",StringComparison.Ordinal));
 		}
 
 		private static bool IsOther(string collection) {
 			return collection=="programs" || collection=="preferences" || collection=="providererxs";
+		}
+
+		///<summary>A charge, or a message once more; the messages themselves are plain rows.</summary>
+		private static bool IsHl7Action(string[] arrayParts) {
+			return arrayParts[0]=="hl7msgs" && (arrayParts[^1]=="Charges" || arrayParts[^1]=="Retry");
 		}
 
 		///<summary>A record as the database would hold it. Returns its key.</summary>
@@ -103,6 +119,9 @@ namespace OpenPmsApi.Tests {
 				string idempotencyKey=recordedRequest.GetHeader("Idempotency-Key");
 				try {
 					if(idempotencyKey!="" && _dictAnswers.TryGetValue(idempotencyKey,out (int status,string body,string eTag) answerKept)) {
+						if(IsKeyOfOneContent && _dictBodies.GetValueOrDefault(idempotencyKey,recordedRequest.Body)!=recordedRequest.Body && CountAnswersToLose==0) {
+							return (422,MakeProblem(422,"idempotency_mismatch","Another request had this key.").ToJsonString(),"","application/problem+json",false,false);
+						}
 						return LoseOrAnswer(method,answerKept.status,answerKept.body,answerKept.eTag,true);
 					}
 					if(method!="GET" && NextRefusal!=null) {
@@ -116,6 +135,7 @@ namespace OpenPmsApi.Tests {
 					string eTag=jsonObject==null ? "" : ETagOf(jsonObject);
 					if(idempotencyKey!="") {
 						_dictAnswers[idempotencyKey]=(status,body,eTag);
+						_dictBodies[idempotencyKey]=recordedRequest.Body;
 					}
 					if(method!="GET") {
 						CountWrites++;
@@ -162,7 +182,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private (int,JsonObject?) Carry(string method,string[] arrayParts,RecordedRequest recordedRequest) {
-			if(IsOther(arrayParts[0])) {
+			if(IsOther(arrayParts[0]) || IsHl7Action(arrayParts)) {
 				return FuncAnswerOther?.Invoke(method,"/"+string.Join("/",arrayParts))??throw new Refusal(404,"not_found","No such item.");
 			}
 			if(arrayParts[0]=="imagingdevices" && arrayParts.Length==3) {

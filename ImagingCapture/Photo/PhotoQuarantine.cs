@@ -32,6 +32,13 @@ namespace ImagingCapture.Photo {
 		public int DurationSeconds { get; set; }
 		///<summary>MA-ROUTE-IMAGES: the key the photo is filed by, once for good; Empty for one from before there were keys.</summary>
 		public Guid CaptureKey { get; set; }
+		///<summary>The earlier photo of the same view (PhotoShotPlan.ViewOfDocNum); 0 for none.</summary>
+		public long ViewOfDocNum { get; set; }
+		///<summary>The camera session still shows it, with Again and Next: until then List leaves it out, so that nothing else files it. When the program stopped in between it is filed after that, as any photo
+		///that waits. MinValue: not held.</summary>
+		public DateTime DateTimeHeldUntil { get; set; }
+		///<summary>Thrown away, or filed already, while its file was in use: nobody files it any more, and it is deleted when that is possible.</summary>
+		public bool IsDiscarded { get; set; }
 		///<summary>The user (UserNum) who took it; 0 when not recorded.</summary>
 		public long TakenByUserNum { get; set; }
 		///<summary>MA-ROUTE-IMAGES: the OpenPMS API could not be reached: filed by itself while who took it is signed in (WaitingCaptures).</summary>
@@ -121,8 +128,17 @@ namespace ImagingCapture.Photo {
 			if(photoUnsaved.CaptureKey!=Guid.Empty) {
 				Add("CaptureKey",photoUnsaved.CaptureKey.ToString("D"));
 			}
+			if(photoUnsaved.ViewOfDocNum!=0) {
+				Add("ViewOfDocNum",photoUnsaved.ViewOfDocNum.ToString(CultureInfo.InvariantCulture));
+			}
+			if(photoUnsaved.DateTimeHeldUntil.Year>1880) {
+				Add("HeldUntil",photoUnsaved.DateTimeHeldUntil.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture));
+			}
 			if(photoUnsaved.TakenByUserNum!=0) {
 				Add("TakenByUserNum",photoUnsaved.TakenByUserNum.ToString(CultureInfo.InvariantCulture));
+			}
+			if(photoUnsaved.IsDiscarded) {
+				Add("Discarded","1");
 			}
 			if(photoUnsaved.IsWaiting) {
 				Add("Waiting","1");
@@ -145,6 +161,13 @@ namespace ImagingCapture.Photo {
 		///<summary>Removes a photo that is in the patient's images now. False when a file stays.</summary>
 		public static bool Remove(PhotoUnsaved photoUnsaved) {
 			return VideoFiles.Delete(photoUnsaved.PathImage);
+		}
+
+		///<summary>Nobody files this photo any more, also when its file can't be deleted now because something else, such as a virus scanner, has it open.</summary>
+		public static void Discard(PhotoUnsaved photoUnsaved) {
+			photoUnsaved.IsDiscarded=true;
+			Rewrite(photoUnsaved);//before the delete: that may end half-way
+			Remove(photoUnsaved);
 		}
 
 		///<summary>The sidecar's fields, or null when it is not one of these sidecars.</summary>
@@ -174,11 +197,13 @@ namespace ImagingCapture.Photo {
 			}
 			Guid.TryParse(Get("CaptureKey"),out Guid captureKey);
 			long.TryParse(Get("TakenByUserNum"),NumberStyles.Integer,CultureInfo.InvariantCulture,out long takenByUserNum);
+			long.TryParse(Get("ViewOfDocNum"),NumberStyles.Integer,CultureInfo.InvariantCulture,out long viewOfDocNum);
+			DateTime.TryParseExact(Get("HeldUntil"),"yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime dateTimeHeldUntil);
 			return new PhotoUnsaved {
 				PathImage=pathImage,PatNum=patNum,PatientName=Get("Patient"),MountNum=mountNum,MountItemNum=mountItemNum,Slot=Get("Slot"),
 				IsFlipped=Get("IsFlipped")=="1",DegreesRotated=degreesRotated,ToothNumbers=Get("ToothNumbers"),CategoryDefNum=categoryDefNum,
 				DateTimeTaken=dateTimeTaken,Reason=Get("Reason"),DurationSeconds=durationSeconds,
-				CaptureKey=captureKey,TakenByUserNum=takenByUserNum,IsWaiting=Get("Waiting")=="1",
+				CaptureKey=captureKey,ViewOfDocNum=viewOfDocNum,DateTimeHeldUntil=dateTimeHeldUntil,IsDiscarded=Get("Discarded")=="1",TakenByUserNum=takenByUserNum,IsWaiting=Get("Waiting")=="1",
 			};
 		}
 
@@ -197,7 +222,11 @@ namespace ImagingCapture.Photo {
 						continue;
 					}
 					PhotoUnsaved photoUnsaved=ParseSidecar(File.ReadAllText(pathSidecar),pathImage);
-					if(photoUnsaved!=null) {
+					if(photoUnsaved!=null && photoUnsaved.IsDiscarded) {
+						Remove(photoUnsaved);
+						continue;
+					}
+					if(photoUnsaved!=null && photoUnsaved.DateTimeHeldUntil<=DateTime.Now) {
 						listPhotos.Add(photoUnsaved);
 					}
 				}
@@ -255,7 +284,7 @@ namespace ImagingCapture.Photo {
 			using(bitmap) {
 				PhotoShotPlan plan=new PhotoShotPlan { MountItemNum=0,IsFlipped=photoUnsaved.IsFlipped,DegreesRotated=photoUnsaved.DegreesRotated,
 					ToothNumbers=photoUnsaved.ToothNumbers??"",GuideLabel=photoUnsaved.Slot??"",DateTimeTaken=photoUnsaved.DateTimeTaken,CaptureKey=photoUnsaved.CaptureKey,
-					IsByPerson=isByPerson };
+					IsByPerson=isByPerson,ViewOfDocNum=photoUnsaved.ViewOfDocNum };
 				if(photoUnsaved.MountNum!=0 && photoUnsaved.MountItemNum!=0) {
 					PhotoMountState photoMountState=store.GetMountState(photoUnsaved.MountNum);
 					//Only the patient's own mount: a deleted mount's number could be given again to another patient's mount.

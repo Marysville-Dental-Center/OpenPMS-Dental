@@ -28,6 +28,7 @@ namespace OpenPmsDental {
 		private ApiListWindow<PatientFormsData> _apiList;
 		///<summary>A sheet that was just added, to be selected when it is in the list.</summary>
 		private long _sheetNumToSelect;
+		private readonly KioskSends _kioskSends=new KioskSends(text => MsgBox.Show(MsgBoxButtons.YesNo,text));
 
 		public FormPatientForms() {
 			InitializeComponent();
@@ -473,7 +474,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(listSheetsKiosk.Count>0) {//MA-ROUTE-FORMS
-				SetupListsL.TrySave(() => SheetSaves.CreateMany(listSheetsKiosk,isToKiosk:true,hasParameters:true));
+				_kioskSends.Send(listSheetsKiosk);
 				FillGrid(refreshFromDb:true);
 				return;
 			}

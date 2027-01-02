@@ -149,7 +149,7 @@ A connection writes what it fetched as files into the report folder; `ImportRepo
 | Any | an `etransmessagetext`, then an `etrans` of its type, dated by the file's creation time |
 | TA1 (551), text or unknown X12 (758, 763) | nothing more |
 | 997, 999 (557-628) | `AckCode` and `AckEtransNum` of the batch's `etrans` (same clearinghouse and batch number, 14 days back, none yet); partly accepted: by `TransSetNum` |
-| 277 (629-680) | the same per claim found, over an earlier one; `claim.OrigRefNum` when empty ([payer's claim number](payer-claim-number.md)) |
+| 277 (629-680) | the same per claim found, over an earlier one; `claim.OrigRefNum` when empty ([payer's claim number](payer-claim-number.md)). Which claim an answer is about, and what counts as a status: [status answers](claim-status-answers.md) |
 | ERA 835 (682-756) | an `etrans` per transaction, `etrans835attach` for the claims found, `AckCode` `A` on their sends; then **posted at once** when the carriers' or the practice's ERA setting is fully automatic (771-790, 819-879): `claimproc`, `claim`, `claimpayment`, a deposit, `etrans835`, logs |
 
 Canada's outstanding transactions are fetched one at a time, and each item leaves the carrier's mailbox when it is fetched. For the claim it belongs to: `A` receives it,
@@ -186,7 +186,7 @@ Canada's outstanding transactions are fetched one at a time, and each item leave
 ## 6. The new operations
 
 Names in the specification's style; all in the feature **`ClaimsLegacySending`** on `/claims`, all with `Idempotency-Key` (every `POST`), all refused with `409
-claims_sent_by_api` while the setting is off.
+claims_sent_by_api` while the setting is off. Not for Canada's formats (corrected 2027-01-01): the program sends those whatever the setting says, for only the CDA service on a computer reaches the networks.
 
 | Operation | Path | Permission |
 |---|---|---|
@@ -369,6 +369,11 @@ the program does (section 2.4). `Kind`:
 They take no claim and block nothing. A request without its finish is closed by the API as "failed" after `DateTimeExpected`: asking twice does no harm. A reversal without
 its finish keeps the claim's number, so it can be tried again the same day.
 
+**Canada's requests are another matter** (corrected 2027-01-01). Asking for outstanding transactions takes an item out of the carrier's mailbox, a payment perhaps, so its answer must not be lost; a reversal without an
+answer may have been done. So each of Canada's requests is noted in the journal as a claim's send is (section 6.4), its answer is kept there until the API has it, and the next item is asked for only then. One without
+an answer ends as "not known", not as "failed". Attachments go to Canada's network in messages that hold as many files as fit: the kind is one of its own, for `ClaimAttachments` has been, since 2026-12-29, the kind of ClaimConnect's and EDS's
+attachments, without a transaction. The kinds and their fields: [Canada's claims, the program's side](canada-claims-program.md).
+
 ### 6.7 importLegacyReport
 
 **Request:** `ClearinghouseNum`, `MessageText`, `DateTimeReport` (the file's creation time, which anchors the 14 days). **Answer:** `EtransNums`, `Etype`,
@@ -378,8 +383,8 @@ its finish keeps the claim's number, so it can be tried again the same day.
   once when it is fully automatic, as today.
 - **Read whole before anything is written;** what cannot be read is `422 report_unreadable`, nothing written, and the file stays in the folder. Today a failure half way
   leaves rows and the file is imported again (bug 12).
-- **Once:** the same X12 text of the same clearinghouse is not imported twice: `AlreadyImported` with the first rows. A deviation, a fix of bug 13. Text that is not X12 is
-  always filed.
+- **Once:** the same X12 text of the same clearinghouse is not imported twice while its rows are there: `AlreadyImported` with the first rows. A deviation, a fix of bug 13. An ERA that was deleted comes in again with
+  its file, with the server that comes with Open PMS 1.1 ([deleted-era-again.md](deleted-era-again.md)). Text that is not X12 is always filed.
 - An ERA imported and not posted (an error while posting) stays imported; the work list shows it as any ERA waiting for staff.
 - The rows carry the signed-in user, as today (Clearinghouses.cs:807).
 - **A file leaves the report folder only once the API has it** (LS-5); one key for one file. With the API away nothing is fetched: some clearinghouses give a report only once.
@@ -390,6 +395,8 @@ The program keeps building and reading CDAnet messages; the API posts. So `Canad
 it**: the message type, `AckCode`, `TransRefNum`, and, for an EOB, per line the benefit, deductible, percentage and note numbers for the procedure and its two labs, the
 notes, and the carrier-issued procedures with the lines they refer to. `Embedded` is the same for a message inside it, with whether it is the first carrier's or the
 second's. The alternative, a CDAnet reader in the API, is question 5 to its session.
+
+**The raw text is kept whole, as it came** (corrected 2027-01-01): today the embedded answer of the second carrier is cut out of the text before it is stored, and is gone when the second claim cannot be made (bug 47).
 
 **Posting is `EOBImportHelper` (Canadian.cs:1160-1443) in the API, step for step:** nothing when the claim has received rows, unless additive; total rows removed; amounts,
 deductibles, percentages and remarks per line and lab; a total row for a line the claim has not; the carrier-issued amounts moved; for a predetermination the estimates'
@@ -408,9 +415,10 @@ readers through the API already. The message that was sent (`Etranss.GetForSeque
 its `ClaimNum` is the answer's (the form of today does not compare it; an answer without a claim takes the newest), and its text comes from `getEtransEdit`. The predetermination number (G01 of the newest
 `PredetermEOB_CA`) is in the claim's rows of `listEtrans` and that row's text. The form asks all of it once, behind the progress window, and gives it to the copies and the embedded answers that it opens itself.
 
-**The size of this part.** The API's claims code leaves Canada out everywhere: no lab rows of a claim (`claims/create/delete.rs`, `claims/rows.rs`), none in estimates, no
-seven-procedure limit (ClaimL.cs:426), no Canadian fields checked. With the setting on it would make, edit and estimate every Canadian claim. So Canada needs the claims
-area ported for its rules first, not only its sending. It comes later, as its own step (section 11, 1).
+**The size of this part** (read again 2027-01-01, in the published specification). Since this was written the API has learned some of Canada: a procedure with its labs (`saveProcedure`, `attachProcedureLab`,
+`detachProcedureLab`), no second claim made beside the first, the labs' total of Write Off Unpaid, the order of lab rows, the carrier list, and which practice is Canadian (the preference `LanguageAndRegion`).
+The specification still says nothing of a claim made with the labs of its procedures (`createClaimsFromProcedures`), of their estimates, or of the limit of seven procedures (ClaimL.cs, `InsCanadaValidateProcs`; the
+program asks for no more than seven itself). So Canada needs the claims area ported for its rules first, not only its sending.
 
 ## 8. The program
 
@@ -561,7 +569,7 @@ In the API's code this is one more question beside `owner::read(..).api_owns()`:
 
 ## 11. The owner's answers (2026-12-22)
 
-1. **Canada comes later, as its own step: "Yes, later".** Claims made and paid by the API need Canada's rules there first (labs, the seven procedures, its payment answers),
+1. **Canada comes later, as its own step: "Yes, later".** (Begun 2027-01-01, section 15, LS-7, [decision](../decisions/owner-questions.md#the-daycare-goes-hl7-and-canadian-claims-come-2027-01-01).) Claims made and paid by the API need Canada's rules there first (labs, the seven procedures, its payment answers),
    a large piece that no other practice needs. Until it is built, this release and those after it do not start with the setting on at a computer set to Canada, and say why;
    a Canadian practice stays on the release it has. It follows that the same holds with the setting off, since the API's claims code leaves Canada out there too (section 7): as soon as a release takes the
    claims of every practice to the API, its start, its update and an adoption stop at a Canadian practice in the same words, whatever the setting says, by the region of the computer or, for the update and the
@@ -583,9 +591,9 @@ Nine questions were asked; all are agreed, and LS-1 to LS-3 are built from this:
    `send_settled`.
 4. `MessageText` up to 15 MiB of UTF-8 (the column holds 16 MiB less one byte). Larger: 422 `message_too_large`, nothing written, the file stays in its folder. A result whose text is
    too large is sent without it: **a result never fails over its text.**
-5. Canada's answer is read by the program and posted by the API, the raw text kept. Until LS-7 Begin and `beginLegacyRequest` refuse the Canadian format. How the service knows a
-   Canadian practice is settled there, as a stored setting, not a computer's region.
-6. (Program: LS-4, `Computers.UpdateHeartBeat`; from the second row on, whatever the setting's value.) **An older program still running** cannot say its version, so its silence is the sign. `recordComputerHeartbeat` takes `ProgramVersion`. With the setting on and the row of section 9
+5. Canada's answer is read by the program and posted by the API, the raw text kept. Until LS-7 Begin and `beginLegacyRequest` refuse the Canadian format (`422` `canada_not_served`). How the service knows a
+   Canadian practice is settled there, as a stored setting, not a computer's region: the preference `LanguageAndRegion`, as several operations ask it already.
+6. (Program: LS-4; since 2027-01-01 `ApiWorkstations.SendHeartbeat` says the version in every heartbeat, whatever the settings are, the last one too.) **An older program still running** cannot say its version, so its silence is the sign. `recordComputerHeartbeat` takes `ProgramVersion`. With the setting on and the row of section 9
    there, the claims area answers 409 `older_program_running`, naming the computers, while a computer's heartbeat is fresh and no version came for it. The program writes a heartbeat at
    start, then every 3 minutes, skipping one that is less than 3 minutes old, so fresh means **7 minutes** here. From this release on it sends its version at start, before its first claims
    call, and with each heartbeat. The runbook's line (Open PMS closed everywhere) stays; this is the net under it.
@@ -649,6 +657,18 @@ and how a claim is marked of which nobody knows whether it went: [port note](../
 | 43 **!** | Eclaims.cs (`SendBatch`) | **Use Claim Export Path** off: no file is made, and a connection that takes files says "sent" | **Fixed (LS-4):** refused, unless a plug-in does the sending (section 8.4) |
 | 44 **!** | ForkSettings.cs; ClaimsLegacySetting.cs | the setting cannot be read, and the claims go the program's own way, although the API may keep them | **Fixed (LS-4):** nothing goes |
 | 45 | FormClaimAttachment.cs, FormClaimAttachPasteDXC.cs, FormClaimAttachSnipDXC.cs, FormImagePickerDXC.cs, FormClaimAttachHistory.cs, FormClaimEdit.cs; ClaimAttaches.MedicalEob.cs | saving attachments writes the whole claim as the window had read it, over what others changed; with claims through the API into the database beside it | **Fixed (LS-5):** only what the window changed, on the claim as it is by then (`ClaimAttachmentSave`); `saveClaimEdit` while the API keeps the claims |
+| 46 | Canadian.cs (`PassToIca`) | the notice that items wait in the mailbox opens in the automatic fetch too, where nobody may be, when the answer says `Y` (only `O` asks whether it is automatic): the fetch stands until somebody closes it | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 47 **!** | Canadian.cs (`SendClaim`, `TryCreateSecondaryClaim`) | the second carrier's answer, embedded in the first's, is cut out of the stored text before the second claim is made; when that claim cannot be made, the answer is lost, though staff read that it is in the history | **Fixed (LS-7):** the text goes to the API whole |
+| 48 **!** | Canadian.cs (`PassToIca`) | an answer that comes after the 120 seconds, or while the program is not running, stays in the folder unread, and the message 1000 numbers later deletes it: an EOB from the mailbox too | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 49 **!** | Canadian.cs (`PassToIca`) | the answer's file is deleted before the answer is stored: a stop, or a database that does not answer then, loses it | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 50 | FormCanadaSummaryReconciliation.cs; CanadianOutput.cs (`GetSummaryReconciliation`) | the summary of one carrier ends in an error (its network is not given, and is read), that of all carriers in "does not support": only the one of a network works | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 51 | CanadianOutput.cs (`SendClaimReversal`) | a reversal without an answer in time is noted as "failed" and told as an error, though it may have been done | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 52 | CanadianOutput.cs (`SendAttachments`) | a file for each message: when one fails, staff are not told that those before it went, and sending again sends them twice | **Fixed (LS-7, [CANADA-LS7](../port-notes/CANADA-LS7.md))** |
+| 53 | CanadianOutput.cs (`GetOutstandingForCarrier`) | a late acknowledgment (`H`, `B`, `C`, `N`) sets a claim that was received meanwhile back to Sent | API |
+| 54 | CCDFieldInputter.cs (`GetExplantionNotesDict`) | the notes of an EOB in version 02 became the name of a class of the program, and so did the remark on the claim | **Fixed (LS-7)** |
+| 55 **!** | CanadianOutput.cs (`GetOutstandingForClearinghouse`) | the first carrier that refuses to give its mailbox's items ends the fetch: those of all carriers after it, payments too, stay there, each time | **Fixed (LS-7):** the others are asked, and staff read which one refused |
+| 56 **!** | LegacySendJournal.cs (`LegacySendFile.FindAt`) | the export folder's network drive goes away while the claims' file is written: "folder not found" was read as "no file", so the claims were told as not sent, though the file may be there whole and go: twice, when they are sent again | **Fixed:** nobody is said to know; staff settle it |
+| 57 | LegacySendJournal.cs (`LegacySendNote.Add`) | on a full disk the note of claims that were being handed over was deleted; with the API away, staff read that it would be recorded, and the API made the send "not known" when its time was over | **Fixed:** the note stays, and the send is settled when the API is back |
 | A1 | `era_posting.rs` | no second importer, as this design first said: the specification's words were wrong and are corrected. What was wrong: `EraPosting` did not look at Edit Claim's record lock, so with the setting on the window's save could take a posted payment back | API: written, it waits until the window closes |
 | A2 | `claims_edit.rs` (`owner_view`) | every waiting claim counts as in flight: the setting can hardly be turned on | API, LS-2: only a claim waiting for its seat counts |
 | A3 | `claims/x837/validate.rs` (`missing_for_new_claim`) | with "require no missing data", a new claim for any format but 5010 is refused, always | API, LS-2 |
@@ -686,7 +706,7 @@ The program's run against the stand-in API and stand-in connections; none reache
 | LS-4 | **Built** ([port note](../port-notes/LEGACY-LS4.md)), off until the feature and the second row are there. The program: the two switches, the connections' three results, Begin and Result, the journal, the validations' requests, the version with the heartbeat, Canada refused. An acknowledgement of `submitClearinghouseBatch` is always this batch's own (specification `fe8ef7e`): the same 837 asked for again, also with other dates and times in `ISA`, `GS` and `BHT`, gets its first one. Another batch with the same numbers within 14 days is `409` `batch_number_in_use`: not sent, and the claims go with the next number. The service also answers `409` `record_busy` while a batch with the same numbers is being taken in (ask again), and a rejected batch holds no numbers; the specification does not say either yet. The program does both (`OpenPmsApiClearinghouse.SendBatch`) | LS-1, the stand-in API |
 | LS-5 | **Built** ([port note](../port-notes/LEGACY-LS5.md)), off as LS-4 is, but for the attachments' save. The program: reports, attachments' saves, eligibility | LS-4 |
 | LS-6 | **Built** ([port note](../port-notes/LEGACY-LS6.md)), off as LS-4 is. There already from LS-4 and LS-5: the texts of a send and of its refusals, those after a stop, the calls for settling, the history's Note, the alert that opens Edit Claim, a refused report. Built: Insurance Claims' and Edit Claim's states with It Went Out and It Did Not Go Out, the check before each send and print, Clearinghouses' line and "Get Reports first", the guide, the gallery | LS-4 |
-| LS-7 | Canada: the service's rules, then sending, answers, reversal, outstanding transactions | its own step, later (section 11, 1) |
+| LS-7 | **The program's side written** ([port note](../port-notes/CANADA-LS7.md)), begun 2027-01-01. Canada: the service's rules, then sending, answers, reversal, outstanding transactions, RAMQ. The program's side, its windows and its pieces: [Canada's claims](canada-claims-program.md) | the specification of Canada's numbers and answers |
 | LS-8 | The step-by-step review of sections 2 to 4 against both sides; the program against the real service on a scratch database; the schema step, last, with the release | all but LS-7 |
 
 LS-2 and LS-3, and LS-4 to LS-6, run side by side. With the setting off nothing changes in any slice but LS-0's fixes. When it is built:

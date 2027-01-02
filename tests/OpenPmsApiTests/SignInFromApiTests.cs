@@ -78,16 +78,15 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TheWindow_IsAskedForOnceForEachOpening_AndNotReadAgainWhileItIsTheSame() {
 			_source.Open();
-			CollectionAssert.AreEqual(new[] { "alpha","zeta" },_source.GetUserNames(false));
+			CollectionAssert.AreEqual(new[] { "alpha","zeta" },_source.GetUserNames());
 			Assert.AreEqual("zeta",_source.GetUserName(15));
 			Assert.AreEqual("",_source.GetUserName(99));
 			Assert.IsTrue(_source.IsBadgeAlone);
 			Assert.IsFalse(_source.IsNameTyped);
-			Assert.IsFalse(_source.HasUsersOfCentralManager());
 			Assert.AreEqual(1,_server.GetRequests().Count);
 			_source.Open();
 			Assert.AreEqual(ETAG,_server.GetRequests()[1].GetHeader("If-None-Match"));
-			CollectionAssert.AreEqual(new[] { "alpha","zeta" },_source.GetUserNames(false),"304: as before.");
+			CollectionAssert.AreEqual(new[] { "alpha","zeta" },_source.GetUserNames(),"304: as before.");
 			Assert.IsTrue(_server.GetRequests().All(x => x.GetHeader("Authorization")==""),"With the certificate alone.");
 		}
 

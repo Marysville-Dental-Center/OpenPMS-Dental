@@ -12,7 +12,7 @@ Read against the program at `617fed054`, the specification `8e375d1` and the ser
 
 ## 1. Summary
 
-1. 17 tables: 15 to move, 1 dead (`commloghist`), 1 shared by every area (`signalod`, which gets no operation). About 170 call sites write them from outside their own classes.
+1. 17 tables: 15 to move, 1 that is the server's own (`commloghist`), 1 shared by every area (`signalod`, which gets no operation). About 170 call sites write them from outside their own classes.
 2. A task save is many statements today: about 20 for a new task in a list two levels deep, 9 to 12 for a note, 6 for Done (section 4.1). Each becomes **one** call, so unread marks
    and pop-ups get
    faster at the writer. At the reader the periodic check stays as it is until reads move; then an event replaces it.
@@ -41,7 +41,7 @@ Read against the program at `617fed054`, the specification `8e375d1` and the ser
 | `taskhist` | kept | written with a save; deleted by date in Backup |
 | `taskattachment` | kept | points at a `document` (M-H) or holds text |
 | `commlog` | kept | |
-| `commloghist` | **dead** | the only writer, `FrmCommItem.SaveCommlogHist` (`Frm/FrmCommItem.xaml.cs:328`), has no caller, and the button that shows the history is always hidden (`:140`). Question 3 |
+| `commloghist` | not in the practice's database | the server keeps a version with each change of an entry in a table of its own, and the commlog's window shows them ([parity-web.md](parity-web.md), section 11). Question 3 |
 | `alertitem`, `alertread` | kept | |
 | `alertsub` | kept | saved with a user (Edit User, Copy User): the windows are M-K's, the operation is here |
 | `alertcategory`, `alertcategorylink` | kept | cached (`AlertCategories`, `AlertCategoryLinks`) |
@@ -501,7 +501,7 @@ S served, N specified but not served, X missing. **The program is right** unless
 - `createTaskNote` marks and reopens: as the program. `deleteTaskNote`: `TaskDelete`.
 - `updateCommlog` and `deleteCommlog`: `CommlogEdit` with the date limit on the **stored** `CommDateTime`: right. A referral's commlogs need `ReferralEdit` instead (`ReferralAdd` too
   while the referral isn't saved), read and saved, when `ReferralNum` is set ([2026-12-26](../decisions/owner-questions.md#six-permissions-add-user-and-the-unearned-list-2026-12-26)).
-- `createCommlog` requires `Note`; the program allows a blank one. `listCommlogHists` says the API saves each earlier version: the program does not (question 3).
+- `createCommlog` requires `Note`; the program allows a blank one. `listCommlogHists`: the API saves each earlier version, and the program shows them (question 3).
 - `createAlertItem` answers 409 for an alert that is there already: the program inserts it again and shows both as one. Keep the program's way, or a second change of the same note
   is an error for staff.
 - An alert's `ClinicNum`: 0 is headquarters and **-1 is every clinic**; the specification says 0 is every clinic. It must be described as a number, not a key; the same for
@@ -543,7 +543,8 @@ S served, N specified but not served, X missing. **The program is right** unless
 | `logTaskAction {TaskNum, Action: ReminderShown or Copied}` | X | the two lines a window causes without a write; in the background |
 | `deleteTaskHistory {BeforeDate}` | X | permission `Backup`; answers the count |
 | `listCommlogs`, `getCommlog`, `createCommlog`, `updateCommlog`, `deleteCommlog` | N | 3.5.1; reads must include a referral's entries |
-| `listCommlogHists`, `getCommlogHist` | N | question 3 |
+| `listCommlogHists` | Y | question 3; the commlog's History |
+| `getCommlogHist` | N | nothing needs one version alone |
 | `createCommlogs`, `undoRecallCommlogs` | X | 3.5.3, 4.3 |
 | `setRecallStatus` with `CommlogMode` | S | the program must start using it; check `EHR` text and note word for word against 3.5.2 |
 | `listAlertItems`, `getAlertItem`, `createAlertItem`, `updateAlertItem`, `deleteAlertItem` | N | `updateAlertItem` is not needed |

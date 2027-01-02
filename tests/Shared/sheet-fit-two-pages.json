@@ -1,0 +1,1364 @@
+[
+ {
+  "name": "a layout for two pages, each prescription whole on its own one",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Once a day",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic2 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 1070,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   }
+  ],
+  "pages": [
+   [
+    "line 20.0000 70.0000 520.0000 70.0000",
+    "line 20.0000 920.0000 220.0000 920.0000",
+    "text 22.0833 61.3159 12.5000 whole: Alex Sample, DDS",
+    "text 22.0833 91.3159 12.5000 whole: Jane Sample",
+    "text 22.0833 111.3159 12.5000 whole: Synthetic 500 mg tab",
+    "text 22.0833 131.3159 12.5000 whole: Once a day",
+    "text 22.0833 148.3159 12.5000 whole: Synthetic"
+   ],
+   [
+    "line 20.0000 70.0000 520.0000 70.0000",
+    "line 20.0000 170.0000 220.0000 170.0000",
+    "text 22.0833 61.3159 12.5000 whole: Alex Sample, DDS",
+    "text 22.0833 91.3159 12.5000 whole: Jane Sample",
+    "text 22.0833 111.3159 12.5000 whole: Synthetic2 500 mg tab"
+   ]
+  ]
+ },
+ {
+  "name": "the same, where long directions move the first one's line to sign on into the second page",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Take one tablet by mouth every six hours with food as needed for pain. Do not take more than four tablets in one day. Do not drive while you take it. Call us if it does not help.",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic2 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 1070,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   }
+  ],
+  "pages": [],
+  "refused": [
+   "apart"
+  ]
+ },
+ {
+  "name": "a second paper with a drug and nothing to sign on",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Once a day",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic2 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   }
+  ],
+  "pages": [],
+  "refused": [
+   "apart"
+  ]
+ },
+ {
+  "name": "a second paper with a fixed text to sign on, which nobody can tell from others",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Once a day",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic2 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1070,
+    "width": 300,
+    "height": 15,
+    "text": "Signature __________________",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Signature __________________",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Fixed",
+     "tails": true
+    }
+   }
+  ],
+  "pages": [],
+  "refused": [
+   "apart"
+  ]
+ },
+ {
+  "name": "an unused place on the second page needs no signature",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Once a day",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "VOID",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    },
+    "growth": "FillDown"
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   }
+  ],
+  "pages": [
+   [
+    "line 20.0000 70.0000 520.0000 70.0000",
+    "line 20.0000 920.0000 220.0000 920.0000",
+    "text 22.0833 61.3159 12.5000 whole: Alex Sample, DDS",
+    "text 22.0833 91.3159 12.5000 whole: Jane Sample",
+    "text 22.0833 111.3159 12.5000 whole: Synthetic 500 mg tab",
+    "text 22.0833 131.3159 12.5000 whole: Once a day",
+    "text 22.0833 148.3159 12.5000 whole: Synthetic"
+   ],
+   [
+    "line 20.0000 70.0000 520.0000 70.0000",
+    "text 22.0833 61.3159 12.5000 whole: Alex Sample, DDS",
+    "text 22.0833 91.3159 12.5000 whole: Jane Sample",
+    "text 22.0833 111.3159 12.5000 whole: VOID"
+   ]
+  ]
+ },
+ {
+  "name": "a line to sign on that stands in no place",
+  "width": 850,
+  "height": 1000,
+  "prescribed": "Several",
+  "fields": [
+   {
+    "x": 20,
+    "y": 50,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 70,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 80,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 100,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 120,
+    "width": 200,
+    "height": 15,
+    "text": "Once a day",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 920,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 950,
+    "width": 300,
+    "height": 15,
+    "text": "Alex Sample, DDS",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "prov.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 970,
+    "width": 500,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 980,
+    "width": 300,
+    "height": 15,
+    "text": "Jane Sample",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "pat.nameFL2",
+     "smallest": 6,
+     "refuses": false,
+     "is": "Address",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1000,
+    "width": 300,
+    "height": 15,
+    "text": "Synthetic2 500 mg tab",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Drug2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": true
+     }
+    }
+   },
+   {
+    "x": 20,
+    "y": 1020,
+    "width": 200,
+    "height": 15,
+    "text": "",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Sig2",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 2,
+      "isDrug": false
+     }
+    },
+    "growth": "DownLocal"
+   },
+   {
+    "kind": "line",
+    "x": 20,
+    "y": 1070,
+    "width": 200,
+    "height": 0
+   },
+   {
+    "x": 20,
+    "y": 136,
+    "width": 200,
+    "height": 780,
+    "text": "Synthetic",
+    "font": "Arial",
+    "size": 9,
+    "whole": {
+     "name": "Notes",
+     "smallest": 8,
+     "refuses": true,
+     "is": "Filled",
+     "tails": true,
+     "part": {
+      "place": 1,
+      "isDrug": false
+     }
+    }
+   },
+   {
+    "kind": "line",
+    "x": 400,
+    "y": 945,
+    "width": 150,
+    "height": 0
+   }
+  ],
+  "pages": [],
+  "refused": [
+   "apart"
+  ]
+ }
+]

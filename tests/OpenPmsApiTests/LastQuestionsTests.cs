@@ -252,7 +252,7 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(before.LastIndexOf("AuditTrailLines.EnterOwn(() => ",StringComparison.Ordinal)>idxStatement,arrayPath.Last());
 			}
 			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormPayment.cs"),"i<_listPaySplits.Count && !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()","a cancel has no line");
-			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormRxEdit.cs"),"PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat })");
+			StringAssert.Contains(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormRxEdit.cs"),"PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat },");
 		}
 		#endregion The lines of a save
 	}

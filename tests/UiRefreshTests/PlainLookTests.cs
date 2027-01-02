@@ -19,7 +19,7 @@ namespace UiRefreshTests {
 	public class PlainLookTests {
 		///<summary>The assemblies whose every plain window calls UiPlainWindow.Attach: the plain exes and the graph library, and CodeBase (its
 		///progress windows and message box); UI-PLAIN-2: the report designer (RdlDesigner, its own copy of the looks) and ODR.</summary>
-		public static readonly string[] ArrayPlainAssemblies=new string[] { "CentralManager","CodeBase","CrudGenerator","DatabaseIntegrityCheck",
+		public static readonly string[] ArrayPlainAssemblies=new string[] { "CodeBase","CrudGenerator","DatabaseIntegrityCheck",
 			"DocumentationBuilder","MySQLManager","ODR","OpenPmsDentalDbSettings","OpenPmsDentalGraph","OpenPmsDentalHL7","RdlDesigner","ServiceManager",
 			"UpdateFileCopier" };
 		///<summary>Plain forms of those assemblies that are not windows of their own: the progress windows' base class (its two windows call
@@ -35,7 +35,7 @@ namespace UiRefreshTests {
 			StaRunner.Run(() => {
 				NoDatabaseGuard.Install();
 				List<ScanType> listScanTypes=WindowBuilder.GetScanTypes().Where(x => x.Kind==BuildKind.PlainWindow && ArrayPlainAssemblies.Contains(x.Assembly)).ToList();
-				Assert.IsTrue(listScanTypes.Count>=60,"The plain windows: "+listScanTypes.Count);
+				Assert.IsTrue(listScanTypes.Count>=45,"The plain windows: "+listScanTypes.Count);
 				Assert.IsTrue(listScanTypes.Count(x => x.Assembly=="RdlDesigner")>=20,"The report designer's windows");
 				Assert.IsTrue(listScanTypes.Any(x => x.Type.FullName=="ODR.FormParameterInput"),"ODR's FormParameterInput");
 				foreach(ScanType scanType in listScanTypes.Where(x => !ArrayNotWindows.Contains(x.Type.FullName))) {
@@ -54,7 +54,7 @@ namespace UiRefreshTests {
 		[TestMethod]
 		public void PlainWindows_Slice12_DrawTheNewBackgroundAndFramedInputs() {
 			List<GridRulesTests.GridWindow> listWindows=GridRulesTests.ReadGridWindows().Where(x => x.Slice=="12").ToList();
-			Assert.IsTrue(listWindows.Count>=40,"grid-windows/12.tsv: "+listWindows.Count);
+			Assert.IsTrue(listWindows.Count>=23,"grid-windows/12.tsv: "+listWindows.Count);
 			List<string> listProblems=new List<string>();
 			int countFramed=0;
 			StaRunner.Run(() => {
@@ -67,7 +67,7 @@ namespace UiRefreshTests {
 						continue;
 					}
 					if(!GridRulesTests.IsPlain(scanType)) {
-						continue;//FormCentralSecurity: a FormODBase window of the Central Manager
+						continue;//a FormODBase window
 					}
 					try {
 						using(BuiltWindow builtWindow=WindowBuilder.Build(scanType)) {

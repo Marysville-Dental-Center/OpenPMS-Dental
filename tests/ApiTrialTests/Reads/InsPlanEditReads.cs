@@ -24,7 +24,7 @@ namespace ApiTrialTests.Reads {
 		private const int SUBSCRIBERS_LISTED=500;
 		private const string NOT_SHOWN="The birth date is not shown to this user, so there is no request.";
 		private static readonly EnumPermType[] _arrayRights={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.InsuranceVerification };
-		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
+		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule,EnumPermType.ImagingModule,EnumPermType.ManageModule,EnumPermType.ClaimView };
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Edit Insurance Plan, as it opens") { Covers=new[] { "InsPlanEditData.Read" },Operations=new[] { ApiOperations.GetInsPlanEdit },Rights=_arrayRights,

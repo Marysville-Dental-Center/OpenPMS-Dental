@@ -535,6 +535,38 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>PARITY-WEB: what goes out, as staff saw it and perhaps changed the text. Null: nothing is sent, and it has been said why when it wasn't staff's wish.</summary>
+		private FormConfirmMessages AskMessages(bool isText,List<(long patNum,string name)> listLeftOut) {
+			Cursor=Cursors.WaitCursor;
+			List<Appointment> listAppointments=GetAppointmentsForMessages();
+			if(listAppointments==null) {
+				Cursor=Cursors.Default;
+				return null;
+			}
+			if(!LeaveOutDeleted(listAppointments)) {
+				return null;
+			}
+			Cursor=Cursors.Default;
+			string columnAddress=isText ? (checkGroupFamilies.Checked ? "guarWirelessPhone" : "WirelessPhone") : (checkGroupFamilies.Checked ? "guarEmail" : "email");
+			List<ConfirmMessageRow> listRows=gridMain.SelectedIndices.OrderBy(x => x).Select(x => {
+				DataRow dataRow=_tableAppointments.Rows[x];
+				return new ConfirmMessageRow { Index=x,PatNum=PIn.Long(dataRow["PatNum"].ToString()),Guarantor=PIn.Long(dataRow["Guarantor"].ToString()),Name=GetNameOfRow(x),
+					Address=dataRow[columnAddress].ToString(),Appointment=listAppointments.Find(y => y.AptNum==PIn.Long(dataRow["AptNum"].ToString())),
+					Patient=new Patient { FName=dataRow["FName"].ToString(),Preferred=dataRow["Preferred"].ToString(),ClinicNum=PIn.Long(dataRow["ClinicNum"].ToString()),
+						PriProv=PIn.Long(dataRow["PriProv"].ToString()) } };
+			}).ToList();
+			FormConfirmMessages formConfirmMessages=new FormConfirmMessages(listRows,listLeftOut.GroupBy(x => x.patNum).Select(x => x.First().name).ToList(),isText,checkGroupFamilies.Checked);
+			if(formConfirmMessages.ShowDialog()==DialogResult.OK) {
+				return formConfirmMessages;
+			}
+			formConfirmMessages.Dispose();
+			return null;
+		}
+
+		private (long patNum,string name) GetRecipientOfRow(int index) {
+			return (PIn.Long(_tableAppointments.Rows[index]["PatNum"].ToString()),GetNameOfRow(index));
+		}
+
 		private string GetNameOfRow(int index) {
 			return PIn.String(_tableAppointments.Rows[index]["LName"].ToString())+", "+PIn.String(_tableAppointments.Rows[index]["FName"].ToString());
 		}
@@ -911,6 +943,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"No valid email address is selected.");
 				return;
 			}
+			List<(long patNum,string name)> listLeftOut=new List<(long patNum,string name)>();
 			if(gridMain.SelectedIndices.Length==0) {
 				ContactMethod contactMethod;
 				for(int i=0;i<_tableAppointments.Rows.Count;i++) {
@@ -932,10 +965,9 @@ namespace OpenPmsDental{
 				}
 			}
 			else {//deselect the ones that do not have email addresses specified
-				int skipped=0;
 				for(int i=gridMain.SelectedIndices.Length-1;i>=0;i--) {
 					if(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarEmail":"email"].ToString()=="") {
-						skipped++;
+						listLeftOut.Insert(0,GetRecipientOfRow(gridMain.SelectedIndices[i]));
 						gridMain.SetSelected(gridMain.SelectedIndices[i],false);
 					}
 				}
@@ -943,65 +975,33 @@ namespace OpenPmsDental{
 					MsgBox.Show(this,"None of the selected patients had email addresses entered.");
 					return;
 				}
-				if(skipped>0) {
-					MessageBox.Show(Lan.g(this,"Selected patients skipped due to missing email addresses: ")+skipped.ToString());
-				}
 			}
 			//OS-EMAIL: the OpenPMS API says first which patients it would skip (unsubscribed or opted out, Do Not Contact, no or invalid address);
 			//they are deselected and shown.
 			if(!CheckEmailRecipients()) {
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Send email to all of the selected patients?")) {
+			using FormConfirmMessages formConfirmMessages=AskMessages(isText:false,listLeftOut);
+			if(formConfirmMessages==null) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
 			EmailMessage emailMessage;
 			List<EmailRecipientSkipped> listSkippedSending=new List<EmailRecipientSkipped>();
-			string confirmationMessage="";
 			List<long> listPatNumsSelected=new List<long>();
 			List<long> listPatNumsFailed=new List<long>();
 			EmailAddress emailAddressChosen=comboEmailFrom.GetSelected<EmailAddress>();
 			int countSent=0;
 			List<string> listNamesNotMarked=new List<string>();
 			string errors="";
-			string familyApptList="";
 			List<long> listAptNumsToUpdate=new List<long>();
-			List<Appointment> listAppointments=GetAppointmentsForMessages();
-			if(listAppointments==null) {
-				Cursor=Cursors.Default;
-				return;
-			}
-			if(!LeaveOutDeleted(listAppointments)) {
-				return;
-			}
 			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){				
-				Patient patient=new Patient();
-				patient.FName=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["FName"].ToString());
-				patient.Preferred=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["Preferred"].ToString());
-				patient.ClinicNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["ClinicNum"].ToString());
-				long aptNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString());
-				Appointment appt=listAppointments.Find(x => x.AptNum==aptNum);
-				if(appt==null) {
-					continue;//Skipping this confirmation if appointment was deleted, very unlikely to happen.
+				ConfirmMessage confirmMessage=formConfirmMessages.ListMessages.Find(x => x.Index==gridMain.SelectedIndices[i]);
+				if(confirmMessage==null) {
+					continue;//in the message of the family, which goes out with its last line
 				}
-				if(checkGroupFamilies.Checked) {//build the list of appointments a family has scheduled
-					if(i==gridMain.SelectedIndices.Length-1 
-						|| _tableAppointments.Rows[gridMain.SelectedIndices[i]]["Guarantor"].ToString()!=_tableAppointments.Rows[gridMain.SelectedIndices[i+1]]["Guarantor"].ToString()) 
-					{
-						if(familyApptList!=""){
-							familyApptList+="\r\n"+PatComm.BuildAppointmentMessage(patient,appt);
-							//continue with sending an email, because there are no more family members
-						}
-					}
-					else if(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["Guarantor"].ToString()==_tableAppointments.Rows[gridMain.SelectedIndices[i+1]]["Guarantor"].ToString()) {
-						listAptNumsToUpdate.Add(aptNum);
-						familyApptList+=(familyApptList!=""?"\r\n":"")+PatComm.BuildAppointmentMessage(patient,appt);
-						continue;//skip sending emails to anyone that isn't the guarantor or isn't a single patient
-					}
-				}
-				listAptNumsToUpdate.Add(aptNum);
+				listAptNumsToUpdate.AddRange(confirmMessage.ListAptNums);
 				emailMessage=new EmailMessage();
 				long clinicNum=Clinics.ClinicNum;
 				EmailAddress emailAddress=emailAddressChosen;//of this patient's clinic: the first one's was kept for all who came after
@@ -1013,17 +1013,9 @@ namespace OpenPmsDental{
 				}
 				emailAddress=EmailAddresses.OverrideSenderAddressClinical(emailAddress,clinicNum); //Use clinic's Email Sender Address Override, if present
 				emailMessage.FromAddress=emailAddress.GetFrom();				
-				emailMessage.Subject=PrefC.GetString(PrefName.ConfirmEmailSubject);
+				emailMessage.Subject=formConfirmMessages.Subject;
 				listPatNumsSelected.Add(emailMessage.PatNum);
-				if(checkGroupFamilies.Checked && familyApptList!="") {
-					confirmationMessage=PrefC.GetString(PrefName.ConfirmPostcardFamMessage);
-					confirmationMessage=confirmationMessage.Replace("[FamilyApptList]",familyApptList);
-					familyApptList="";
-				}
-				else {
-					confirmationMessage=PatComm.BuildConfirmMessage(ContactMethod.Email,patient,appt);
-				}
-				emailMessage.BodyText=EmailMessages.FindAndReplacePostalAddressTag(confirmationMessage,clinicNum);
+				emailMessage.BodyText=EmailMessages.FindAndReplacePostalAddressTag(confirmMessage.Text,clinicNum);
 				emailMessage.MsgDateTime=DateTime.Now;
 				emailMessage.SentOrReceived=EmailSentOrReceived.Sent;
 				emailMessage.MsgType=EmailMessageSource.Confirmation;
@@ -1032,7 +1024,7 @@ namespace OpenPmsDental{
 				}
 				catch(EmailSendRefusedException ex) when(ex.IsRecipientSkipped) {
 					//Its state changed since the check: shown with the others at the end, the same way; its appointments are not marked.
-					listSkippedSending.Add(EmailRecipients.FromRefusal(ex,emailMessage.ToAddress,patient.GetNameFirstOrPreferred()));
+					listSkippedSending.Add(EmailRecipients.FromRefusal(ex,emailMessage.ToAddress,confirmMessage.Patient.GetNameFirstOrPreferred()));
 					listAptNumsToUpdate.Clear();
 					continue;
 				}
@@ -1154,22 +1146,22 @@ namespace OpenPmsDental{
 				}
 			}
 			//deselect the ones that do not have text messages specified or are not OK to send texts to or have already been texted
-			int skipped=0;
+			List<(long patNum,string name)> listLeftOut=new List<(long patNum,string name)>();
 			for(int i=gridMain.SelectedIndices.Length-1;i>=0;i--) {
 				wirelessPhone=_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarWirelessPhone":"WirelessPhone"].ToString();
 				if(wirelessPhone=="") {//Check for wireless number
-					skipped++;
+					listLeftOut.Insert(0,GetRecipientOfRow(gridMain.SelectedIndices[i]));
 					gridMain.SetSelected(gridMain.SelectedIndices[i],false);
 					continue;
 				}
 				YNtxtMsgOk=(YN)PIn.Int(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarTxtMsgOK":"TxtMsgOk"].ToString());
 				if(YNtxtMsgOk==YN.Unknown	&& PrefC.GetBool(PrefName.TextMsgOkStatusTreatAsNo)) {//Check if OK to text
-					skipped++;
+					listLeftOut.Insert(0,GetRecipientOfRow(gridMain.SelectedIndices[i]));
 					gridMain.SetSelected(gridMain.SelectedIndices[i],false);
 					continue;
 				}
 				if(YNtxtMsgOk==YN.No){//Check if OK to text
-					skipped++;
+					listLeftOut.Insert(0,GetRecipientOfRow(gridMain.SelectedIndices[i]));
 					gridMain.SetSelected(gridMain.SelectedIndices[i],false);
 					continue;
 				}
@@ -1178,69 +1170,24 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"None of the selected patients have wireless phone numbers and are OK to text.");
 				return;
 			}
-			if(skipped>0) {
-				MessageBox.Show(Lan.g(this,"Selected patients skipped: ")+skipped.ToString());
-			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Send text message to all of the selected patients?")) {
+			using FormConfirmMessages formConfirmMessages=AskMessages(isText:true,listLeftOut);
+			if(formConfirmMessages==null) {
 				return;
 			}
 			Cursor=Cursors.WaitCursor;
 			FormTxtMsgEdit formTxtMsgEdit=new FormTxtMsgEdit();
-			string confirmationMessage="";
-			string familyApptList="";
-			List<long> listAptNums=new List<long>();
-			//Appointment apt;
-			List<Appointment> listAppointments=GetAppointmentsForMessages();
-			if(listAppointments==null) {
-				Cursor=Cursors.Default;
-				return;
-			}
-			if(!LeaveOutDeleted(listAppointments)) {
-				return;
-			}
 			List<string> listNamesNotMarked=new List<string>();
 			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
-				Patient patient=new Patient();
-				patient.FName=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["FName"].ToString());
-				patient.Preferred=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["Preferred"].ToString());
-				patient.ClinicNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["ClinicNum"].ToString());
-				patient.PriProv=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["PriProv"].ToString());
-				long aptNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString());
-				Appointment appt=listAppointments.Find(x => x.AptNum==aptNum);
-				if(appt==null) {
-					continue;//Skipping this confirmation if appointment was deleted, very unlikely to happen.
+				ConfirmMessage confirmMessage=formConfirmMessages.ListMessages.Find(x => x.Index==gridMain.SelectedIndices[i]);
+				if(confirmMessage==null) {
+					continue;//in the message of the family, which goes out with its last line
 				}
-				if(checkGroupFamilies.Checked) {//build the list of appointments a family has scheduled
-					if(i==gridMain.SelectedIndices.Length-1 
-						|| _tableAppointments.Rows[gridMain.SelectedIndices[i]]["Guarantor"].ToString()!=_tableAppointments.Rows[gridMain.SelectedIndices[i+1]]["Guarantor"].ToString()) 
-					{
-						if(familyApptList!=""){
-							familyApptList+="\r\n"+PatComm.BuildAppointmentMessage(patient,appt);
-							//continue with sending an email, because there are no more family members
-						}
-					}
-					else if(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["Guarantor"].ToString()==_tableAppointments.Rows[gridMain.SelectedIndices[i+1]]["Guarantor"].ToString()) {
-						listAptNums.Add(PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString()));
-						familyApptList+=(familyApptList!=""?"\r\n":"")+PatComm.BuildAppointmentMessage(patient,appt);
-						continue;//skip sending emails to anyone that isn't the guarantor or isn't a single patient
-					}
-				}
-				listAptNums.Add(PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]]["AptNum"].ToString()));
 				patNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"Guarantor":"PatNum"].ToString());
 				wirelessPhone=PIn.String(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarWirelessPhone":"WirelessPhone"].ToString());
 				YNtxtMsgOk=((YN)PIn.Int(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarTxtMsgOK":"TxtMsgOk"].ToString()));
-				if(checkGroupFamilies.Checked && familyApptList!="") {
-					confirmationMessage=PrefC.GetString(PrefName.ConfirmTextFamMessage);
-					confirmationMessage=confirmationMessage.Replace("[FamilyApptList]",familyApptList);
-					familyApptList="";
-				}
-				else {
-					confirmationMessage=PatComm.BuildConfirmMessage(ContactMethod.TextMessage,patient,appt);
-				}
-				List<long> listAptNumsInMessage=listAptNums;
-				listAptNums=new List<long>();//Each message marks only its own appointments, and none when it was not sent.
-				if(formTxtMsgEdit.SendText(patNum,wirelessPhone,confirmationMessage,YNtxtMsgOk)) {
+				List<long> listAptNumsInMessage=confirmMessage.ListAptNums;//each message marks only its own appointments, and none when it was not sent
+				if(formTxtMsgEdit.SendText(patNum,wirelessPhone,confirmMessage.Text,YNtxtMsgOk)) {
 					if(AppointmentCalls.IsOn()) {
 						if(!Routed_SetConfirmed(listAptNumsInMessage,PrefC.GetLong(PrefName.ConfirmStatusTextMessaged),AppointmentConfirmPlace.ConfirmationListMessage)) {
 							listNamesNotMarked.Add(GetNameOfRow(gridMain.SelectedIndices[i]));

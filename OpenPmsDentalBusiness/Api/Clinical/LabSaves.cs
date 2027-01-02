@@ -100,7 +100,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>The order and the patient's other orders with its specimen, with all their rows and files. Returns how many files could not be deleted.</summary>
 		public static int DeleteMedLabReport(long medLabNum) {
-			return ClinicalCalls.Save<DeleteMedLabReportResponse>(new object(),ApiOperations.DeleteMedLabReport,null,ClinicalCalls.Path("MedLabNum",medLabNum)).Value!.DocumentsLeft;
+			return ClinicalCalls.Save<DeleteMedLabReportResponse>(new object(),ApiOperations.DeleteMedLabReport,null,ClinicalCalls.Path("MedLabNum",medLabNum),
+				() => Rows.ShownRecords.GetETag(ApiOperations.DeleteMedLabReport)).Value!.DocumentsLeft;
 		}
 
 		///<summary>The one-time reading of old messages again (MedLabs.ReconcileOld), which the API remembers itself: { failed, messages with another name or birth date than their chart's }.</summary>

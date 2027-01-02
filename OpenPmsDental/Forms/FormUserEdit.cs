@@ -42,7 +42,6 @@ namespace OpenPmsDental{
 		private bool _isAddedByRestrictedUser;
 		///<summary>The clinics of the Clinics tab. Alerts can be subscribed to at every clinic.</summary>
 		private List<Clinic> _listClinicsToGive;
-		private bool _isFromCentralUserEdit;
 		private List<UserOdPref> _listUserOdPrefsDoseSpotOld;
 		///<summary>The settings of this user that the window shows, as the OpenPMS API gave them with the user (UserEdit.GetForWindow); null when they are not read that way.</summary>
 		private List<UserOdPref> _listUserOdPrefsRead;
@@ -62,7 +61,7 @@ namespace OpenPmsDental{
 		private PasswordContainer _passwordContainerStart;
 
 		///<summary></summary>
-		public FormUserEdit(Userod userod,bool isFromAddUser=false,bool isFromCentralUserEdit=false) {
+		public FormUserEdit(Userod userod,bool isFromAddUser=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			_textLimits.Set<UserOdPref>(textDoseSpotUserID,nameof(UserOdPref.ValueString));
@@ -73,7 +72,6 @@ namespace OpenPmsDental{
 			UserodCur=userod.Copy();
 			_userodOld=userod.Copy();
 			_isFromAddUser=isFromAddUser;
-			_isFromCentralUserEdit=isFromCentralUserEdit;
 			textBadgeId.KeyPress+=textBadgeId_KeyPress;
 			Disposed+=(sender,e) => _toolTipBadge.Dispose();
 		}
@@ -117,7 +115,7 @@ namespace OpenPmsDental{
 				butPickDomainUser.Visible=false;
 			}
 			checkRequireReset.Checked=UserodCur.IsPasswordResetRequired;
-			_listUserGroups=UserGroups.GetList(_isFromCentralUserEdit);
+			_listUserGroups=UserGroups.GetList();
 			_listUserGroupNumsOld=UserGroupAttaches.GetForUser(UserodCur.UserNum).Select(x => x.UserGroupNum).ToList();
 			_isFillingList=true;
 			for(int i=0;i<_listUserGroups.Count;i++){
@@ -179,13 +177,12 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			if(!_isFromCentralUserEdit) {//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
-				List<long> listClinicNumsOfUser=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).ToList();
-				if(UserodCur.ClinicIsRestricted) {//Rows left from before say nothing about a user who sees every clinic, and shown they would restrict the user.
-					listClinicNumsOfUser.AddRange(UserClinics.GetForUser(UserodCur.UserNum).Select(x => x.ClinicNum));
-				}
-				_listClinics.AddRange(Clinics.GetWhere(x => x.IsHidden && (x.ClinicNum==UserodCur.ClinicNum || listClinicNumsOfUser.Contains(x.ClinicNum))));
+			//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
+			List<long> listClinicNumsOfUser=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).ToList();
+			if(UserodCur.ClinicIsRestricted) {//Rows left from before say nothing about a user who sees every clinic, and shown they would restrict the user.
+				listClinicNumsOfUser.AddRange(UserClinics.GetForUser(UserodCur.UserNum).Select(x => x.ClinicNum));
 			}
+			_listClinics.AddRange(Clinics.GetWhere(x => x.IsHidden && (x.ClinicNum==UserodCur.ClinicNum || listClinicNumsOfUser.Contains(x.ClinicNum))));
 			List<long> listClinicNumsSubscribed;
 			bool isAllClinicsSubscribed=false;
 			if(_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).Contains(-1)) {//User subscribed to all clinics
@@ -284,19 +281,6 @@ namespace OpenPmsDental{
 				}
 			if(!PrefC.HasClinicsEnabled) {
 				butDoseSpotAdditional.Visible=false;
-			}
-			if(_isFromCentralUserEdit) {
-				tabControl1.TabPages.Remove(tabClinics);
-				tabControl1.TabPages.Remove(tabAlertSubs);
-				textDomainUser.Enabled=false;
-				textUserName.Enabled=false;
-				checkRequireReset.Enabled=false;
-				checkIsHidden.Enabled=false;
-				labelAutoLogoff.Enabled=false;
-				textLogOffAfterMinutes.Enabled=false;
-				listUserGroup.Enabled=false;
-				butPassword.Enabled=false;
-				butUnlock.Enabled=false;
 			}
 			textBadgeId.Text=UserEdit.IsBadgeKnown(UserodCur) ? UserodCur.BadgeId : "";
 		}
@@ -638,7 +622,7 @@ namespace OpenPmsDental{
 				}
 				isStillRestricted=listUserClinics.Count>0;
 				if(!isStillRestricted && _userodOld.ClinicIsRestricted && !isForAll) {
-					if(listUserClinicsOld.Count==0 || _isFromCentralUserEdit) {
+					if(listUserClinicsOld.Count==0) {
 						isStillRestricted=true;//restricted without a clinic, before and now: nobody chose that this user sees every clinic
 					}
 					else if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This user was restricted to clinics. With no clinic chosen the user sees every clinic. Continue?")) {
@@ -702,7 +686,7 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 					return;
 				}
 			}
-			if(DomainLogin.IsWindowsAccountsOnly && !IsNew && !_isFromCentralUserEdit && !_userodOld.IsHidden && DomainLogin.IsLinked(_userodOld.DomainUser) && UserRules.IsAdmin(_userodOld)
+			if(DomainLogin.IsWindowsAccountsOnly && !IsNew && !_userodOld.IsHidden && DomainLogin.IsLinked(_userodOld.DomainUser) && UserRules.IsAdmin(_userodOld)
 				&& (UserodCur.IsHidden || !DomainLogin.IsLinked(UserodCur.DomainUser)
 					|| !listUserGroup.GetListSelected<UserGroup>().Exists(x => GroupPermissions.HasPermission(x.UserGroupNum,EnumPermType.SecurityAdmin,0))))
 			{

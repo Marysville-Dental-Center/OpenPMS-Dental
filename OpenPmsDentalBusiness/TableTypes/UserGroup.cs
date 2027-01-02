@@ -10,14 +10,15 @@ namespace OpenPmsDentalBusiness{
 		public long UserGroupNum;
 		///<summary>.</summary>
 		public string Description;
-		///<summary>FK to usergroup.UserGroupNum.  The user group num within the Central Manager database.  Only editable via CEMT.  Can change when CEMT syncs.</summary>
+		///<summary>FK to usergroup.UserGroupNum.  Of a group that a Central Manager once put into this database: the number there. Such a group is one like all others
+		///(docs/specs/central-manager-removal.md).</summary>
 		public long UserGroupNumCEMT {
 			get { return GetIfKnown(_userGroupNumCEMT,nameof(UserGroupNumCEMT)); }
 			set { _userGroupNumCEMT=value; }
 		}
 		[ColumnField(nameof(UserGroupNumCEMT))]
 		private long _userGroupNumCEMT;
-		///<summary>Whether the Central Manager keeps this user group. The OpenPMS API says only this, never the number, which none but the Central Manager needs.</summary>
+		///<summary>Whether UserGroupNumCEMT is set, which is all that the OpenPMS API says of it. Nothing asks for it.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool IsFromCentralManager {
 			get { return _isFromCentralManager??UserGroupNumCEMT!=0; }

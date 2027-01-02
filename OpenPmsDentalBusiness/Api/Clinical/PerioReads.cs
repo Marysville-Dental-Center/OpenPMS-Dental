@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbPerioExam=OpenPmsDentalBusiness.PerioExam;
 using DbProcedure=OpenPmsDentalBusiness.Procedure;
@@ -90,7 +91,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public PerioChartData(PerioChartQuestion perioChartQuestion,JsonObject jsonObject) {
 			Question=perioChartQuestion;
 			foreach(PropertyInfo propertyInfo in typeof(PerioChart).GetProperties(BindingFlags.Public|BindingFlags.Instance)) {//missing is not empty
-				if(jsonObject[propertyInfo.Name]==null) {
+				if(propertyInfo.IsDefined(typeof(JsonRequiredAttribute)) && jsonObject[propertyInfo.Name]==null) {
 					throw ApiRowValues.MakeInvalidAnswer(_operationId,propertyInfo.Name);
 				}
 			}

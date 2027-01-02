@@ -242,6 +242,7 @@
 			this.label4 = new System.Windows.Forms.Label();
 			this.menuOrthoChart = new System.Windows.Forms.ContextMenuStrip(this.components);
 			this.trackToothProcDates = new System.Windows.Forms.TrackBar();
+			this.butPlayDates = new OpenPmsDental.UI.Button();
 			this.textToothProcDate = new System.Windows.Forms.Label();
 			this.panelToothTrackBar = new System.Windows.Forms.Panel();
 			this.panelTPpriority = new System.Windows.Forms.Panel();
@@ -2427,9 +2428,9 @@
 			// 
 			this.trackToothProcDates.AutoSize = false;
 			this.trackToothProcDates.LargeChange = 1;
-			this.trackToothProcDates.Location = new System.Drawing.Point(76, 0);
+			this.trackToothProcDates.Location = new System.Drawing.Point(124, 0);
 			this.trackToothProcDates.Name = "trackToothProcDates";
-			this.trackToothProcDates.Size = new System.Drawing.Size(329, 27);
+			this.trackToothProcDates.Size = new System.Drawing.Size(281, 27);
 			this.trackToothProcDates.TabIndex = 211;
 			this.trackToothProcDates.ValueChanged += new System.EventHandler(this.trackToothProcDates_ValueChanged);
 			// 
@@ -2442,8 +2443,18 @@
 			this.textToothProcDate.Text = "No Patient";
 			this.textToothProcDate.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
+			// butPlayDates
+			// 
+			this.butPlayDates.Location = new System.Drawing.Point(80, 2);
+			this.butPlayDates.Name = "butPlayDates";
+			this.butPlayDates.Size = new System.Drawing.Size(44, 23);
+			this.butPlayDates.TabIndex = 213;
+			this.butPlayDates.Text = "Play";
+			this.butPlayDates.Click += new System.EventHandler(this.butPlayDates_Click);
+			// 
 			// panelToothTrackBar
 			// 
+			this.panelToothTrackBar.Controls.Add(this.butPlayDates);
 			this.panelToothTrackBar.Controls.Add(this.textToothProcDate);
 			this.panelToothTrackBar.Controls.Add(this.trackToothProcDates);
 			this.panelToothTrackBar.Location = new System.Drawing.Point(0, 334);
@@ -2897,6 +2908,7 @@
 		private OpenPmsDental.UI.CheckBox checkTPChart;
 		private System.Windows.Forms.ContextMenuStrip menuOrthoChart;
 		private System.Windows.Forms.TrackBar trackToothProcDates;
+		private OpenPmsDental.UI.Button butPlayDates;
 		private System.Windows.Forms.Label textToothProcDate;
 		private ODtextBox textTreatmentNotes;
 		private ToothChartTextBelowStrip textTextBelow;

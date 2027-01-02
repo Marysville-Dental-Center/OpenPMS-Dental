@@ -649,6 +649,7 @@ namespace OpenPmsDental {
 			}
 			patientsPrinted=0;
 			string text;
+			List<(string text,string name)> listTexts=new List<(string text,string name)>();
 			while(patientsPrinted<_tableAddress.Rows.Count) {
 				text="";
 				if(DoGroupFamilies() && _tableAddress.Rows[patientsPrinted]["famList"].ToString()!="") {//print family label
@@ -661,8 +662,12 @@ namespace OpenPmsDental {
 				text+=_tableAddress.Rows[patientsPrinted]["City"].ToString()+", "
 					+_tableAddress.Rows[patientsPrinted]["State"].ToString()+" "
 					+_tableAddress.Rows[patientsPrinted]["Zip"].ToString()+"\r\n";
-				LabelSingle.PrintText(0,text);
+				listTexts.Add((text,""));
 				patientsPrinted++;
+			}
+			if(!LabelSingle.PrintTexts(listTexts)) {
+				Cursor=Cursors.Default;
+				return;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Did all the labels finish printing correctly?  Statuses will be changed and commlog entries made for all of the selected patients.  Click Yes only if labels printed successfully.")) {
 				ProcessComms(commItemTypeAuto,IsRecallGridSelected());
@@ -893,10 +898,11 @@ namespace OpenPmsDental {
 			if(!IsAnyPatToContact("email",ContactMethod.Email,false)) {
 				return;
 			}
-			int skipped=0;
+			(long patNum,string name) GetRecipient(PatRowTag patRowTag) => (patRowTag.PatNum,patRowTag.PatientName??patRowTag.PatientShown.name);
+			List<(long patNum,string name)> listLeftOut=new List<(long patNum,string name)>();
 			for(int i=_grid.SelectedIndices.Length-1;i>=0;i--) {
 				if(EmailAddresses.GetValidMailAddress(_grid.SelectedTags<PatRowTag>()[i].Email)==null) {
-					skipped++;
+					listLeftOut.Insert(0,GetRecipient(_grid.SelectedTags<PatRowTag>()[i]));
 					_grid.SetSelected(_grid.SelectedIndices[i],false);
 				}
 			}
@@ -904,10 +910,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"None of the selected patients had valid email addresses entered.");
 				return;
 			}
-			if(skipped>0){
-				MessageBox.Show(Lan.g(this,"Selected patients skipped due to missing/invalid email addresses: ")+skipped.ToString());
-			}
-			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Send email to all of the selected patients?")) {
+			if(MessageBox.Show(this,RecipientNames.GetQuestion("Send an e-mail to this patient?","Send an e-mail to these {0} patients?",_grid.SelectedTags<PatRowTag>().Select(GetRecipient),
+				"Left out, without a valid e-mail address ({0}):",listLeftOut),"",MessageBoxButtons.YesNo)!=DialogResult.Yes)
+			{
 				return;
 			}
 			using IDisposable saves=Reads_BeginSaves();

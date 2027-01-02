@@ -99,6 +99,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Problem Def");
 				row.Cells.Add(DiseaseDefs.GetItem(PIn.Long(arrayString[i]))?.DiseaseName??"");
+				row.Tag=(nameof(EhrTrigger.ProblemDefNumList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemIcd9List---------------------------------------------------------------------------------------------------------------------------
@@ -109,6 +110,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("ICD9 CM");
 				row.Cells.Add(ICD9s.GetByCode(arrayString[i])?.Description??"");
+				row.Tag=(nameof(EhrTrigger.ProblemIcd9List),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemIcd10List;
@@ -120,6 +122,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("ICD10 CM");
 				row.Cells.Add(dictProblemIcd10.GetValueOrDefault(arrayString[i],""));
+				row.Tag=(nameof(EhrTrigger.ProblemIcd10List),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemSnomedList;
@@ -131,6 +134,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("SNOMED CT");
 				row.Cells.Add(dictProblemSnomed.GetValueOrDefault(arrayString[i],""));
+				row.Tag=(nameof(EhrTrigger.ProblemSnomedList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.MedicationNumList
@@ -141,6 +145,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Medication Def");
 				row.Cells.Add(Medications.GetDescription(PIn.Long(arrayString[i])));
+				row.Tag=(nameof(EhrTrigger.MedicationNumList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.RxCuiList
@@ -152,6 +157,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("RxCui");
 				row.Cells.Add(dictRxCui.GetValueOrDefault(arrayString[i],""));
+				row.Tag=(nameof(EhrTrigger.RxCuiList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.CvxList
@@ -163,6 +169,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Cvx");
 				row.Cells.Add(dictCvx.GetValueOrDefault(arrayString[i],""));
+				row.Tag=(nameof(EhrTrigger.CvxList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.AllergyDefNumList
@@ -174,6 +181,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Allergy Def");
 				row.Cells.Add(listAllergyDefs.Find(x => x.AllergyDefNum==PIn.Long(arrayString[i]))?.Description??"");
+				row.Tag=(nameof(EhrTrigger.AllergyDefNumList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.DemographicsList
@@ -187,6 +195,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("30525-0");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("Age"+arrayStringElements[1]);//Example "Age>55"
+						row.Tag=(nameof(EhrTrigger.DemographicsList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					case "gender":
@@ -194,6 +203,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("46098-0");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("Gender:"+arrayString[i].Replace("gender,",""));//Example "Gender:Male, Female, Unknown/Undifferentiated"
+						row.Tag=(nameof(EhrTrigger.DemographicsList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					default:
@@ -233,6 +243,7 @@ namespace OpenPmsDental {
 				//		row.Cells.Add("");
 				//		break;
 				//}
+				row.Tag=(nameof(EhrTrigger.LabLoincList),arrayString[i]);
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.VitalLoincList
@@ -246,6 +257,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("8302-2");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("Height"+arrayString[i].Replace("height,","")+" in.");//Example "Age>55"
+						row.Tag=(nameof(EhrTrigger.VitalLoincList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					case "weight":
@@ -253,6 +265,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("29463-7");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("Weight:"+arrayString[i].Replace("weight,",""));//Example "Gender:Male, Female, Unknown/Undifferentiated"
+						row.Tag=(nameof(EhrTrigger.VitalLoincList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					case "bp???":
@@ -260,6 +273,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("???There are two.");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("???");//Example "Gender:Male, Female, Unknown/Undifferentiated"
+						row.Tag=(nameof(EhrTrigger.VitalLoincList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					case "BMI":
@@ -267,6 +281,7 @@ namespace OpenPmsDental {
 						row.Cells.Add("39156-5");
 						row.Cells.Add("LOINC");
 						row.Cells.Add("BMI"+arrayString[i].Replace("BMI,","").Replace("%","")+"%");//Example "Gender:Male, Female, Unknown/Undifferentiated"
+						row.Tag=(nameof(EhrTrigger.VitalLoincList),arrayString[i]);
 						gridMain.ListGridRows.Add(row);
 						break;
 					default:
@@ -276,6 +291,17 @@ namespace OpenPmsDental {
 			}
 			//End trigger fields.
 			gridMain.EndUpdate();
+		}
+
+		///<summary>PARITY-WEB: one condition goes, the rule stays. Stored with Save.</summary>
+		private void butRemoveCondition_Click(object sender,EventArgs e) {
+			if(gridMain.GetSelectedIndex()==-1) {
+				MsgBox.Show(this,"Please select a condition first.");
+				return;
+			}
+			(string nameOfList,string condition)=((string,string))gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag;
+			EhrTriggers.RemoveCondition(EhrTriggerCur,nameOfList,condition);
+			FillGrid();
 		}
 
 		#region Add Buttons

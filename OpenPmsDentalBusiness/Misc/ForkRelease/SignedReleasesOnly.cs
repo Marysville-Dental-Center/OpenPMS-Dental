@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
+		///<summary>Tests only: the key that this computer trusts, in place of the one that an administrator confirmed on it.</summary>
+		internal static Func<byte[]?>? FuncTrustedKeyOverride;
 
 		///<summary>On in this build (UPDATE-API, section 6).</summary>
 		public static bool IsOn {
@@ -85,6 +87,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The key that an administrator confirmed on this computer (RegistryTrustedKeyStore of the updater); null when there is none or it can't be read.</summary>
 		public static byte[]? ReadTrustedKey() {
+			if(FuncTrustedKeyOverride!=null) {
+				return FuncTrustedKeyOverride();
+			}
 			try {
 				using RegistryKey registryKeyBase=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,RegistryView.Registry64);
 				using RegistryKey? registryKey=registryKeyBase.OpenSubKey(KEY_PATH,writable:false);

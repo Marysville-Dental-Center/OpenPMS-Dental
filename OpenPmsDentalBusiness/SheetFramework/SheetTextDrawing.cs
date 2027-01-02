@@ -17,6 +17,8 @@ namespace OpenPmsDentalBusiness {
 		public const float RASTER_SCALE=3f;
 		///<summary>The largest image, in device pixels (about 48 MB in memory), drawn for one field; larger fields get a lower resolution.</summary>
 		public const float MAX_RASTER_PIXELS=12000000f;
+		///<summary>Device pixels per sheet pixel for measuring a text as a printer lays it out: 600 dpi.</summary>
+		private const float PRINTER_SCALE=6f;
 
 		///<summary>Lays out right-to-left text right-to-left: when the text reads right-to-left (SheetScripts.IsRightToLeft), sets the right-to-left
 		///flag and swaps near and far alignment, so the text stays on the side of the field the sheet designer chose. Does nothing for other text.
@@ -40,6 +42,7 @@ namespace OpenPmsDentalBusiness {
 			if(str==null || str.Trim()=="") {
 				return rectangle;
 			}
+			rectangle.Width=GetWidthToPrint(str,font,rectangle.Width,rectangle.Height,horizontalAlignment);
 			string fontName=SheetFonts.GetFontNameForText(font.Name,str);
 			bool isSameFont=string.Equals(fontName,font.Name,StringComparison.OrdinalIgnoreCase);
 			if(isSameFont && !SheetScripts.IsRightToLeft(str)) {
@@ -59,6 +62,77 @@ namespace OpenPmsDentalBusiness {
 			finally {
 				if(fontDraw!=font) {
 					fontDraw.Dispose();
+				}
+			}
+		}
+
+		///<summary>The width that DrawString gives the text: the field's own, or up to 2% more when the text then keeps a line that it would lose. A heading that is a hair too wide for its field, as two of the
+		///program's own forms have, was printed without its colon.</summary>
+		public static int GetWidthToPrint(string str,Font font,int width,int height,HorizontalAlignment horizontalAlignment) {
+			str=str.TrimEnd();
+			int widthMore=(int)Math.Ceiling(width*1.02f);
+			if(str=="" || width<=0 || height<=0 || MeasurePrinted(str,font,width,horizontalAlignment).baseline<=height*1.04f
+				|| MeasurePrinted(str,font,widthMore,horizontalAlignment).baseline>height*1.04f)
+			{
+				return width;
+			}
+			return widthMore;
+		}
+
+		///<summary>How far down a text reaches when DrawString prints it into a field of this width, in sheet pixels from the field's top. baseline: where the letters of its last line stand; descent: where
+		///the tails of g and y end. DrawString draws nothing below 1.04 times the field's height.</summary>
+		public static (float baseline,float descent) MeasurePrinted(string str,Font font,int width,HorizontalAlignment horizontalAlignment) {
+			string fontName=SheetFonts.GetFontNameForText(font.Name,str);
+			Font fontDraw=font;
+			if(!string.Equals(fontName,font.Name,StringComparison.OrdinalIgnoreCase)) {
+				fontDraw=CreateFont(fontName,font.Size,font.Style,font.Unit)??font;
+			}
+			try {
+				using Bitmap bitmap=new Bitmap(1,1);
+				bitmap.SetResolution(100*PRINTER_SCALE,100*PRINTER_SCALE);
+				using Graphics g=Graphics.FromImage(bitmap);
+				g.PageUnit=GraphicsUnit.Pixel;
+				g.TextRenderingHint=TextRenderingHint.AntiAlias;
+				using StringFormat stringFormat=CreateStringFormat(str,horizontalAlignment);
+				g.MeasureString(str,fontDraw,new SizeF(width*1.04f*PRINTER_SCALE,1000000f),stringFormat,out int _,out int lines);
+				float heightLine=fontDraw.GetHeight(g)/PRINTER_SCALE;
+				FontFamily fontFamily=fontDraw.FontFamily;
+				float spacing=fontFamily.GetLineSpacing(fontDraw.Style);
+				float baseline=heightLine*(Math.Max(lines,1)-1)+heightLine*fontFamily.GetCellAscent(fontDraw.Style)/spacing;
+				return (baseline,baseline+heightLine*fontFamily.GetCellDescent(fontDraw.Style)/spacing);
+			}
+			finally {
+				if(fontDraw!=font) {
+					fontDraw.Dispose();
+				}
+			}
+		}
+
+		///<summary>True when DrawStringX leaves out a part of the text, because the rectangle has no room for all of its lines. What is only blank at the end is not missed.</summary>
+		public static bool IsCutX(string str,XFont xfont,RectangleF rectangleF,HorizontalAlignment horizontalAlignment,string fontNameRequested=null) {
+			int length=(str??"").TrimEnd().Length;
+			if(length==0) {
+				return false;
+			}
+			if(SheetScripts.IsWinAnsiEncodable(str)) {
+				return GraphicsHelper.GetCharsDrawnX(str,xfont,rectangleF)<length;
+			}
+			string fontName=SheetFonts.GetFontNameForText(SheetFonts.NormalizeFontName(fontNameRequested??xfont.FontFamily.Name),str);
+			if(IsVectorInPdf(str,fontName,xfont.Style)) {
+				return GraphicsHelper.GetCharsDrawnX(str,CreateXFontUnicode(fontName,xfont),rectangleF)<length;
+			}
+			//As DrawStringAsImageX: whole lines only, and always the first.
+			using(Font font=CreateFontForImage(fontName,xfont))
+			using(StringFormat stringFormat=CreateStringFormat(str,horizontalAlignment))
+			using(Bitmap bitmap=new Bitmap(1,1)) {
+				stringFormat.FormatFlags|=StringFormatFlags.LineLimit;
+				bitmap.SetResolution(100*RASTER_SCALE,100*RASTER_SCALE);
+				using(Graphics g=Graphics.FromImage(bitmap)) {
+					g.PageUnit=GraphicsUnit.Pixel;
+					g.TextRenderingHint=TextRenderingHint.AntiAlias;
+					float heightLayout=Math.Max(rectangleF.Height*1.04f*RASTER_SCALE,font.GetHeight(g));
+					g.MeasureString(str,font,new SizeF(rectangleF.Width*1.04f*RASTER_SCALE,heightLayout),stringFormat,out int chars,out int _);
+					return chars<length;
 				}
 			}
 		}
@@ -86,11 +160,32 @@ namespace OpenPmsDentalBusiness {
 					//For example out of memory for a huge field. Fall back to writing the text, which is how it looked before 25.4 at worst.
 				}
 			}
-			XFont xfontText=xfont;
-			if(SheetFonts.CanEmbedInPdf(fontName,xfont.Style)) {
-				xfontText=new XFont(fontName,xfont.Size,xfont.Style,SheetFonts.GetPdfFontOptionsUnicode());
+			return GraphicsHelper.DrawStringX(xg,str,CreateXFontUnicode(fontName,xfont),xbrush,rectangleF,horizontalAlignment);
+		}
+
+		///<summary>The font that text the old PDF encoding cannot hold is written in, embedded; xfont when the PDF library cannot embed it.</summary>
+		private static XFont CreateXFontUnicode(string fontName,XFont xfont) {
+			if(!SheetFonts.CanEmbedInPdf(fontName,xfont.Style)) {
+				return xfont;
 			}
-			return GraphicsHelper.DrawStringX(xg,str,xfontText,xbrush,rectangleF,horizontalAlignment);
+			return new XFont(fontName,xfont.Size,xfont.Style,SheetFonts.GetPdfFontOptionsUnicode());
+		}
+
+		private static Font CreateFontForImage(string fontName,XFont xfont) {
+			FontStyle fontStyle=FontStyle.Regular;
+			if(xfont.Bold) {
+				fontStyle|=FontStyle.Bold;
+			}
+			if(xfont.Italic) {
+				fontStyle|=FontStyle.Italic;
+			}
+			if(xfont.Underline) {
+				fontStyle|=FontStyle.Underline;
+			}
+			if(xfont.Strikeout) {
+				fontStyle|=FontStyle.Strikeout;
+			}
+			return CreateFont(fontName,(float)xfont.Size,fontStyle,GraphicsUnit.Point)??new Font(FontFamily.GenericSansSerif,(float)xfont.Size,fontStyle);
 		}
 
 		///<summary>True when text that the old PDF encoding cannot hold can still be written into a PDF as text in this font: it has no right-to-left
@@ -106,20 +201,7 @@ namespace OpenPmsDentalBusiness {
 		private static void DrawStringAsImageX(XGraphics xg,string str,string fontName,XFont xfont,Color color,RectangleF rectangleF,
 			HorizontalAlignment horizontalAlignment)
 		{
-			FontStyle fontStyle=FontStyle.Regular;
-			if(xfont.Bold) {
-				fontStyle|=FontStyle.Bold;
-			}
-			if(xfont.Italic) {
-				fontStyle|=FontStyle.Italic;
-			}
-			if(xfont.Underline) {
-				fontStyle|=FontStyle.Underline;
-			}
-			if(xfont.Strikeout) {
-				fontStyle|=FontStyle.Strikeout;
-			}
-			using(Font font=CreateFont(fontName,(float)xfont.Size,fontStyle,GraphicsUnit.Point)??new Font(FontFamily.GenericSansSerif,(float)xfont.Size,fontStyle))
+			using(Font font=CreateFontForImage(fontName,xfont))
 			using(StringFormat stringFormat=CreateStringFormat(str,horizontalAlignment)) {
 				stringFormat.FormatFlags|=StringFormatFlags.LineLimit;
 				//Sheet pixels are 1/100 inch; the print engine lays text out in a box 4% larger than the field (GraphicsHelper.DrawString).

@@ -74,6 +74,11 @@ namespace CodeBase {
 		///3.2; the owner's answer on G-UI1 part 1, 2026-11-17: the darker grey, 4.9:1 against the selection fill, 6.2:1 on white). In high
 		///contrast the highlight text colour, which the theme keeps readable on the highlight the selection fills with.</summary>
 		SelectionBarNoFocus,
+		///<summary>#E2E9F3. The bands of the perio chart's short rows (margin, mobility and the others) and its skipped teeth, on the screen (owner,
+		///2027-01-01: "Soft blue-gray"). The chart is content with colours of its own on white, so it takes the light value in high contrast, too.</summary>
+		ChartBand,
+		///<summary>#EEF2F8. The background of the graphical perio chart on the screen (owner, 2027-01-01). Content, as ChartBand.</summary>
+		ChartBackground,
 	}
 
 	public static partial class UiTheme {
@@ -111,6 +116,8 @@ namespace CodeBase {
 			FromHex(0xFFFFFF),//TitleBarText
 			FromHex(0x2A406C),//TitleBarOutline
 			FromHex(0x616161),//SelectionBarNoFocus
+			FromHex(0xE2E9F3),//ChartBand
+			FromHex(0xEEF2F8),//ChartBackground
 		};
 
 		///<summary>The high-contrast partner of each token, indexed by EnumUiColor (section 3.2): surfaces and hover fills the window colour, text the
@@ -148,6 +155,8 @@ namespace CodeBase {
 			KnownColor.ActiveCaptionText,//TitleBarText
 			KnownColor.WindowFrame,//TitleBarOutline
 			KnownColor.HighlightText,//SelectionBarNoFocus
+			KnownColor.Window,//ChartBand
+			KnownColor.Window,//ChartBackground
 		};
 
 		///<summary>The number of colour tokens.</summary>

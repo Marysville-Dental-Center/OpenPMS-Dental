@@ -108,6 +108,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		public const string TEXT_NO="☐";
 		///<summary>The program sent it and nobody knows whether it arrived.</summary>
 		public const string TEXT_IN_DOUBT="Sent?";
+		///<summary>Ticked, and the job of the practice's server that sends it is paused.</summary>
+		public const string TEXT_PAUSED="Paused";
 		public const string TEXT_CANDIDATE="?";
 		public const string TEXT_UNAVAILABLE="—";
 		///<summary>The DeclinedOption cell's text, followed by the decline's month and day ("Declined 12/10"), as Sent is.</summary>
@@ -154,9 +156,9 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///<summary>The cell for a procedure: from the API's state when it has one, else "?" for a candidate and blank otherwise. dateDeclinedOnly
 		///(design section 8): when only options the patient declined hold the procedure, the latest of those declines (null otherwise): the
 		///DeclinedOption cell shows it, and a lapsed estimate is then not asked for again. isInDoubt: the program sent it, and nobody knows whether it arrived
-		///(PredetReasons.MAY_HAVE_BEEN_SENT); the API knows it as waiting.</summary>
+		///(PredetReasons.MAY_HAVE_BEEN_SENT); the API knows it as waiting. isSentByServer: PREDET-SERVER, the practice's server sends it, not this program; serverSending: how that is (PredetServerSending).</summary>
 		public static PredetCell GetCell(bool isCandidate,WorkflowPredetermination? workflowPredetermination,CultureInfo culture,DateTime? dateDeclinedOnly=null,
-			bool isInDoubt=false)
+			bool isInDoubt=false,bool isSentByServer=false,string? serverSending=null)
 		{
 			PredetCell predetCell=new PredetCell();
 			string state=workflowPredetermination?.State??"";
@@ -191,6 +193,19 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					predetCell.IsToggleable=true;
 					predetCell.ToolTip=IsToSend(workflowPredetermination) ? "A predetermination will be sent for this procedure. Click to send none."
 						: "This procedure is in a preauthorization that was made by hand and is not sent yet: send it from Insurance Claims. Click to send none.";
+					if(isSentByServer && IsToSend(workflowPredetermination)) {
+						predetCell.ToolTip="A predetermination will be sent for this procedure: the practice's server sends it by itself, some minutes after the last tick. "
+							+"If something stops it, Alerts say what. When that is done, take the tick away and set it again, or send it from Send Claims if it waits there. Click to send none.";
+						if(serverSending==PredetServerSending.Paused) {
+							predetCell.Text=TEXT_PAUSED;
+							predetCell.IsHighlighted=true;
+							predetCell.ToolTip="Waiting: the sending is turned off. Somebody paused the job of the practice's server that sends the predeterminations, so nothing is sent until it goes on. Click to send none.";
+						}
+						else if(serverSending==PredetServerSending.Failing) {
+							predetCell.IsHighlighted=true;
+							predetCell.ToolTip="A predetermination will be sent for this procedure, but the server's sending has a problem: see Alerts. Click to send none.";
+						}
+					}
 					if(isInDoubt) {
 						predetCell.Text=TEXT_IN_DOUBT;
 						predetCell.IsHighlighted=true;
@@ -482,7 +497,8 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 		///each procedure the provider said yes to that is not sent yet (IsToSend; or the provider asked again after it lapsed, listProcNumsRenewed) that is still treatment planned and
 		///in no unsent preauth claim of the primary plan goes into a new one; an unsent (W) preauth claim of the primary plan that holds such a procedure
 		///is sent. Design section 8: a procedure only declined options hold (listProcNumsDeclinedOnly, TreatPlanDeclines.GetDeclinedOnly; the API says
-		///DeclinedOption) is never put in one, sent, or reported, whatever the API's state or a renewal says. Pure.</summary>
+		///DeclinedOption) is never put in one, sent, or reported, whatever the API's state or a renewal says. A procedure in a preauthorization that
+		///staff hold back (Unsent, Hold, in process) is left alone: no second one is made, and a person sends that one. Pure.</summary>
 		public static PredetPlan GetPlan(List<WorkflowPredetermination> listStates,IEnumerable<long> listProcNumsRenewed,List<Procedure> listProcedures,
 			PatPlan? patPlanPrimary,long planNumPrimary,List<ClaimProc> listClaimProcs,List<Claim> listClaims,IEnumerable<long>? listProcNumsDeclinedOnly=null)
 		{
@@ -521,6 +537,12 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 					}
 					continue;
 				}
+				if(listClaims.Any(x => listClaimNums.Contains(x.ClaimNum) && x.ClaimType=="PreAuth" && x.ClaimStatus.In("U","H","I"))) {
+					continue;//Held back by a person: theirs to send.
+				}
+				if(!listProcNumsRenewed.Contains(procNum) && IsAnsweredBesideAnotherPlans(listStates.Find(x => x.ProcNum==procNum),planNumPrimary,listClaimNums,listClaimProcs,listClaims)) {
+					continue;
+				}
 				bool isInLiveClaim=listClaims.Any(x => listClaimNums.Contains(x.ClaimNum) && x.ClaimType=="PreAuth" && x.ClaimStatus.In("S","P"));
 				if(isInLiveClaim && !listProcNumsRenewed.Contains(procNum)) {
 					continue;//Sent meanwhile (another computer): the API's next read says Sent.
@@ -528,6 +550,18 @@ namespace OpenPmsDentalBusiness.Api.Workflow {
 				predetPlan.ListProcNumsToCreate.Add(procNum);
 			}
 			return predetPlan;
+		}
+
+		///<summary>The primary plan has answered, and a newer preauthorization of another plan waits. OpenPMS API 1.0 looks at the newest of any plan, so it says Waiting, and the primary plan would be asked a second time. Not when
+		///the provider said yes again after the answer had lapsed. listClaimNums: the preauthorizations of the primary plan that hold the procedure.</summary>
+		private static bool IsAnsweredBesideAnotherPlans(WorkflowPredetermination? state,long planNumPrimary,List<long> listClaimNums,List<ClaimProc> listClaimProcs,List<Claim> listClaims) {
+			if(state==null || (state.ClaimNum??0)==0 || !listClaims.Any(x => listClaimNums.Contains(x.ClaimNum) && x.ClaimType=="PreAuth" && x.ClaimStatus=="R")) {
+				return false;
+			}
+			if(state.DateLapses!=null && state.DateTDecided!=null && DateOnly.FromDateTime(PracticeClock.FromApi(state.DateTDecided))>state.DateLapses.Value) {
+				return false;
+			}
+			return listClaimProcs.Any(x => x.ClaimNum==state.ClaimNum && x.ProcNum==state.ProcNum && x.PlanNum!=planNumPrimary);
 		}
 
 		///<summary>The quiet time in minutes from its stored value: 15 when missing or not a whole number from 1 to 240.</summary>

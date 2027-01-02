@@ -348,6 +348,12 @@ namespace OpenPmsDental {
 			return _loadData.ListPatientsClones.Count>1 && _loadData.ListPatientsClones[0].PatNum!=_patient.PatNum;
 		}
 
+		///<summary>The clone group as the module shows it goes along: one that somebody has changed since is not broken unseen.</summary>
+		private void BreakClonesShown() {
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfNums(OpenPmsDentalBusiness.Api.ApiOperations.BreakPatientClones,IsReadThroughApi ? _loadData.ListPatientsClones.Select(x => x.PatNum) : null).Begin();
+			SetupListsL.TrySave(() => Patients.BreakClones(_patient));
+		}
+
 		///<summary>Null while the module is read from the database: the window asks for them.</summary>
 		private List<long>? GetPatNumsClones() {
 			return IsReadThroughApi ? _loadData.ListPatientsClones.Skip(1).Select(x => x.PatNum).ToList() : null;

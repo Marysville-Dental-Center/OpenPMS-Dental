@@ -44,8 +44,9 @@ namespace OpenPmsDental {
 		///<summary>Does what a key or a button asks for, and raises one of the events above, or none, by what came of it.</summary>
 		private void DoForOperator(Action action,OperatorAct operatorAct) {
 			_operatorAct=operatorAct;//of a key that presses a button, the button's
+			Action actionStep=() => DoStep(action);
 			if(_isOperatorActing || (OperatorMoved==null && OperatorTyped==null && OptionChosen==null)) {
-				action();//a key that presses a button, or a grid without voice charting
+				actionStep();//a key that presses a button, or a grid without voice charting
 				return;
 			}
 			_isOperatorActing=true;
@@ -53,7 +54,7 @@ namespace OpenPmsDental {
 			PerioSite? perioSiteBefore=GetSiteSelected();
 			List<string> listTextsBefore=GetCellTexts();
 			try {
-				action();
+				actionStep();
 			}
 			finally {
 				_isOperatorActing=false;
@@ -152,6 +153,13 @@ namespace OpenPmsDental {
 
 		///<summary>Over the grid lines, so that a cell to check stands out also where its number is red.</summary>
 		private void DrawVoiceMarkFrames(PaintEventArgs e) {
+			//The fill of the last readings is nearly the color of the bands, so there they have a line around them, too.
+			using(Pen penLast=new Pen(UiTheme.GetColor(EnumUiColor.Accent),Math.Max(1,LayoutManager.ScaleF(1)))) {
+				foreach(ColRow colRow in _listColRowsVoiceLast.Where(x => IsVoiceMarkShown(x) && GetSequenceForColRow(x)!=PerioSequenceType.Probing)) {
+					RectangleF rectangleF=GetBounds(colRow.Col,colRow.Row);
+					e.Graphics.DrawRectangle(penLast,rectangleF.X,rectangleF.Y,rectangleF.Width-1,rectangleF.Height-1);
+				}
+			}
 			if(_listColRowsVoiceCheck.Count==0) {
 				return;
 			}
@@ -379,19 +387,23 @@ namespace OpenPmsDental {
 						if(!isAboveCej && (perioAction.Value<0 || perioAction.Value>19)) {
 							return false;
 						}
-						_contrPerio.SetNewCell(colRow.Col,colRow.Row);
-						_contrPerio.EnterValueNumber(perioAction.Value);
+						_contrPerio.DoStep(() => {
+							_contrPerio.SetNewCell(colRow.Col,colRow.Row);
+							_contrPerio.EnterValueNumber(perioAction.Value);
+						});
 						return true;
 					case PerioActionKind.Clear:
-						_contrPerio.SetNewCell(colRow.Col,colRow.Row);
-						_contrPerio.ClearValue();
+						_contrPerio.DoStep(() => {
+							_contrPerio.SetNewCell(colRow.Col,colRow.Row);
+							_contrPerio.ClearValue();
+						});
 						return true;
 					case PerioActionKind.Flag:
 						if(perioAction.Site.Row!=PerioSequenceType.Probing) {
 							return false;
 						}
 						if(((GetFlags(perioAction.Site) & perioAction.Flag)!=0)!=perioAction.IsOn) {
-							_contrPerio.SetBleedingFlagForColRow(colRow,perioAction.Flag);
+							_contrPerio.DoStep(() => _contrPerio.SetBleedingFlagForColRow(colRow,perioAction.Flag));
 						}
 						return true;
 					default:

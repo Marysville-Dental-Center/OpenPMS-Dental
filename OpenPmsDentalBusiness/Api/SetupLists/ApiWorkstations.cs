@@ -30,8 +30,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>READS-L5: RecordHeartbeat with its answer: whether the programs of this workstation were told to close. imagesNotTaken: the images on this computer that are not in the charts (ImagesNotTaken); null:
-		///nothing is said of them.</summary>
-		public static ApiResponse<ComputerHeartbeat> SendHeartbeat(string computerName,string hostName,bool isStopping=false,RecordComputerHeartbeatRequestImagesNotTaken? imagesNotTaken=null) {
+		///nothing is said of them. dictKept: what else is kept here (KeptOnComputerCounter.Make), by the member's name.</summary>
+		public static ApiResponse<ComputerHeartbeat> SendHeartbeat(string computerName,string hostName,bool isStopping=false,RecordComputerHeartbeatRequestImagesNotTaken? imagesNotTaken=null,
+			Dictionary<string,JsonNode>? dictKept=null)
+		{
 			RecordComputerHeartbeatRequest recordComputerHeartbeatRequest=new RecordComputerHeartbeatRequest { CompName=computerName,ImagesNotTaken=imagesNotTaken };
 			if(isStopping) {
 				recordComputerHeartbeatRequest.Stopping=true;
@@ -39,12 +41,19 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			else if(!string.Equals(computerName,hostName,StringComparison.OrdinalIgnoreCase)) {
 				recordComputerHeartbeatRequest.CopyPrintersFrom=hostName;
 			}
-			if(!isStopping && (ApiRouting.IsReadOn() || ClaimsLegacySetting.IsSendingOnlyRow())) {//READS-L5: a program that starts has no lists yet to look into
-				//LEGACY-SEND (docs/specs/legacy-claims-sending.md, section 12, 6): without it the API takes this for an older program, which writes claims itself, and closes the claims area.
-				recordComputerHeartbeatRequest.ProgramVersion=ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);//the most the specification takes
+			//Always. Without it the API takes this for an older program, which writes claims itself, and closes the claims area (docs/specs/legacy-claims-sending.md, section 12, 6). By the version it also knows
+			//whether this computer's program still imports a new eForm's answers by itself.
+			recordComputerHeartbeatRequest.ProgramVersion=ApiSession.GetClientVersion();
+			object body=recordComputerHeartbeatRequest;
+			if(dictKept!=null && dictKept.Count>0) {
+				JsonObject jsonObjectBody=Procs.ProcedureCalls.ToBody(recordComputerHeartbeatRequest);
+				foreach(KeyValuePair<string,JsonNode> keyValuePair in dictKept) {
+					jsonObjectBody[keyValuePair.Key]=keyValuePair.Value;
+				}
+				body=jsonObjectBody;
 			}
 			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
-			return apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+			return apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=body,IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
 		}
 
@@ -115,8 +124,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>Saves the columns that differ from computerPrefOld, whatever another computer changed in the others. Returns the row as it is stored now, with what
-		///another computer changed in it; null when nothing differs.</summary>
-		public static ComputerPref? UpdateSettings(ComputerPref computerPref,ComputerPref computerPrefOld,bool isBackground) {
+		///another computer changed in it; null when nothing differs. computerPrefWaited: the settings as they were when an earlier save did not get through. What differed then already, and was changed elsewhere
+		///since, is not saved: the other one is newer.</summary>
+		public static ComputerPref? UpdateSettings(ComputerPref computerPref,ComputerPref computerPrefOld,bool isBackground,ComputerPref? computerPrefWaited=null) {
 			JsonObject jsonObjectBody=GetColumns(computerPref,computerPrefOld,ApiRowUse.Update);
 			if(jsonObjectBody.Count==0) {
 				return null;
@@ -124,6 +134,18 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			Dictionary<string,long> dictPath=SetupListCalls.Path("ComputerPrefNum",computerPref.ComputerPrefNum);
 			for(int i=0;true;i++) {
 				ApiResponse<JsonObject> apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetComputerPref) { PathValues=dictPath,IsBackground=isBackground });
+				ComputerPref computerPrefNow=(ComputerPref)ApiRowValues.FromJson(ApiRowTables.Get(typeof(ComputerPref)),apiResponse.Value!,ApiOperations.GetComputerPref.OperationId);
+				if(computerPrefWaited!=null) {
+					JsonObject jsonObjectWaited=GetColumns(computerPrefWaited,computerPrefOld,ApiRowUse.Update);
+					foreach(string column in GetColumns(computerPrefNow,computerPrefOld,ApiRowUse.Update).Select(x => x.Key).ToList()) {
+						if(jsonObjectWaited.ContainsKey(column) && jsonObjectBody.ContainsKey(column) && JsonNode.DeepEquals(jsonObjectBody[column],jsonObjectWaited[column])) {
+							jsonObjectBody.Remove(column);
+						}
+					}
+					if(jsonObjectBody.Count==0) {
+						return computerPrefNow;
+					}
+				}
 				try {
 					apiResponse=SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.UpdateComputerPref) { PathValues=dictPath,Body=jsonObjectBody,IfMatch=apiResponse.ETag,
 						IsBackground=isBackground });
@@ -172,7 +194,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 	}
 
 	///<summary>This workstation's own settings on their way to the API: a change returns at once, one save runs at a time, and the last value of each column wins.
-	///What cannot be saved now (nobody signed in, the API away) stays here and goes with the next change or heartbeat; what the API refuses is logged and
+	///What cannot be saved now (nobody signed in, the API away or in trouble) stays here and goes with the next change or heartbeat; what the API refuses is logged and
 	///dropped. Thread-safe.</summary>
 	public sealed class WorkstationSettingsQueue {
 		private readonly object _lock=new object();
@@ -182,6 +204,12 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		private ComputerPref? _computerPrefStored;
 		///<summary>As this computer has them now; null when nothing waits.</summary>
 		private ComputerPref? _computerPrefWanted;
+		///<summary>What waited when a save did not get through (UpdateSettings); null when none is late.</summary>
+		private ComputerPref? _computerPrefWaited;
+		///<summary>What the one that saved _computerPrefWanted had as stored (Save).</summary>
+		private ComputerPref? _computerPrefWantedOld;
+		///<summary>The columns in which the last save found another computer's value, and left it.</summary>
+		private readonly Dictionary<ApiRowField,object?> _dictFromElsewhere=new Dictionary<ApiRowField,object?>();
 		private bool _isRunning;
 
 		///<summary>actionStartWorker is for the tests (default: a thread-pool thread). actionSaved is told of each save, on the thread that made it: the settings as this
@@ -191,12 +219,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			_actionSaved=actionSaved;
 		}
 
-		///<summary>Queues computerPref as it is now. computerPrefOld is what was stored when this computer read it, which counts for the first save only; one
-		///without a key is not stored yet and is added.</summary>
+		///<summary>Queues computerPref as it is now. computerPrefOld is what was stored when this computer read it, which counts for the first save, and for a column that another computer changed since
+		///(UseWhatIsKnown); one without a key is not stored yet and is added.</summary>
 		public void Save(ComputerPref computerPref,ComputerPref computerPrefOld) {
 			lock(_lock) {
 				_computerPrefStored??=computerPrefOld.Copy();
 				_computerPrefWanted=computerPref.Copy();
+				_computerPrefWantedOld=computerPrefOld.Copy();
 			}
 			Start();
 		}
@@ -212,9 +241,36 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						continue;
 					}
 					apiRowField.FieldInfo.SetValue(_computerPrefStored,value);
+					_dictFromElsewhere.Remove(apiRowField);
 					if(_computerPrefWanted!=null) {
 						apiRowField.FieldInfo.SetValue(_computerPrefWanted,value);
 					}
+				}
+			}
+		}
+
+		///<summary>_computerPrefStored has the values of this computer's last save, also in a column that another computer has changed since: a change made here without knowing of that one does not undo it. Once this computer
+		///knows the other value, what is set here is newer, also when it is the value from before again. Call it in the lock.</summary>
+		private void UseWhatIsKnown() {
+			if(_computerPrefWantedOld==null) {
+				return;
+			}
+			foreach((ApiRowField apiRowField,object? value) in _dictFromElsewhere) {
+				if(Equals(apiRowField.GetValue(_computerPrefWantedOld),value)) {
+					apiRowField.FieldInfo.SetValue(_computerPrefStored,value);
+				}
+			}
+		}
+
+		///<summary>After a save. computerPrefNow: the row as it is stored now. Call it in the lock.</summary>
+		private void NoteFromElsewhere(ComputerPref computerPrefSent,ComputerPref computerPrefNow) {
+			foreach(ApiRowField apiRowField in ApiRowTables.Get(typeof(ComputerPref)).Fields) {
+				object? value=apiRowField.GetValue(computerPrefNow);
+				if(Equals(value,apiRowField.GetValue(computerPrefSent))) {
+					_dictFromElsewhere.Remove(apiRowField);
+				}
+				else {
+					_dictFromElsewhere[apiRowField]=value;
 				}
 			}
 		}
@@ -238,16 +294,21 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			while(true) {
 				ComputerPref computerPrefWanted;
 				ComputerPref computerPrefStored;
+				ComputerPref? computerPrefWaited;
 				lock(_lock) {
 					if(_computerPrefWanted==null) {
 						_isRunning=false;
 						System.Threading.Monitor.PulseAll(_lock);
 						return;
 					}
+					UseWhatIsKnown();
 					computerPrefWanted=_computerPrefWanted;
 					computerPrefStored=_computerPrefStored!.Copy();
+					computerPrefWaited=_computerPrefWaited;
 				}
 				bool isKept=false;
+				bool isRefused=false;
+				ComputerPref? computerPrefNow=null;
 				ComputerPref computerPrefSent=computerPrefWanted.Copy();
 				try {
 					if(SetupListCalls.IsRouted()) {
@@ -256,7 +317,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 						}
 						computerPrefSent.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
 						computerPrefSent.ComputerName=computerPrefStored.ComputerName;
-						ComputerPref? computerPrefNow=ApiWorkstations.UpdateSettings(computerPrefSent,computerPrefStored,isBackground:true);
+						computerPrefNow=ApiWorkstations.UpdateSettings(computerPrefSent,computerPrefStored,isBackground:true,computerPrefWaited);
 						computerPrefStored=computerPrefSent;//not computerPrefNow: a change waiting already holds the values from before it, and would undo another computer's
 						if(computerPrefNow!=null) {
 							_actionSaved?.Invoke(computerPrefSent,computerPrefNow.Copy());
@@ -264,8 +325,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 					}
 				}
 				catch(ApiException ex) {
-					isKept=ex.Status==0 || ex.Status==401;//No answer, or nobody signed in: later. Else refused: dropped, and not sent again with the next change.
+					isKept=ex.Status==0 || ex.Status==401 || ex.Status==408 || ex.Status==429 || ex.Status>=500;//No answer, nobody signed in, or a server that is starting, too busy or in trouble: later. Else refused: dropped, and not sent again with the next change.
 					if(!isKept) {
+						isRefused=true;
 						computerPrefSent.ComputerPrefNum=computerPrefStored.ComputerPrefNum;
 						computerPrefStored=computerPrefSent;
 					}
@@ -276,6 +338,13 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				}
 				lock(_lock) {
 					_computerPrefStored=computerPrefStored;
+					if(computerPrefNow!=null) {
+						NoteFromElsewhere(computerPrefSent,computerPrefNow);
+					}
+					else if(isRefused) {
+						_dictFromElsewhere.Clear();//what was refused is not sent again with the next change
+					}
+					_computerPrefWaited=isKept ? computerPrefWanted : null;
 					if(isKept) {
 						_isRunning=false;
 						System.Threading.Monitor.PulseAll(_lock);

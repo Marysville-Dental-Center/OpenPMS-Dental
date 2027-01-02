@@ -1,0 +1,1293 @@
+{
+  "about": "When a drug is asked about because of the patient's allergies. The web app, the Windows app and the server's check read these same cases; the words that they compare by stand in allergy-words.json. Every patient is invented.",
+  "rule": [
+    "Words of letters are compared. Capitals, accents and numbers don't count; anything that isn't a letter parts two words.",
+    "Short words, and words that stand in many names (drug, allergy, tablet, sodium, acid, with ...), say nothing. Two names of such words alone are compared whole.",
+    "One word in common is enough, whichever name it stands in. An s at the end of a word of five letters or more doesn't count.",
+    "Other words for the same substance, and the brands that say it, count as that substance, as PCN for penicillin and Keflex for cephalexin. A brand of two substances counts as both.",
+    "For an allergy called Other the reaction text counts like a name. For any other allergy the reaction doesn't count.",
+    "The medication that the practice's list links to the allergy counts too, with its generic one, by name and by RxNorm number. A brand of the practice's medications that is typed whole stands for its generic one.",
+    "Allergies that aren't active, and an entry for no known allergies, never ask.",
+    "It is asked before a drug is saved, and before a stored prescription goes on paper (Print, Print Selected, the patient's instructions), also when the allergy was entered after the prescription. Once for the same drug and the same allergies as long as one is at it. Of several the ones that it is about are named, and No prints none.",
+    "Related drugs, as penicillin and amoxicillin, count where the group in allergy-words.json has approved true. A new group begins with false: its cases have isUndecided then and hold as asks and words say, and wordsWhenApproved is what is asked afterwards. Who approves a group changes its cases in the same commit: asks becomes true, words becomes what wordsWhenApproved says, and isUndecided goes.",
+    "There is one question for a drug and its allergies, and one sentence for each allergy: the name's own first, the family's only without it.",
+    "The question says what is known and no more. That there is no question doesn't say that a drug is safe, and no program says so."
+  ],
+  "cases": [
+    {
+      "why": "The name itself, typed in any letters.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "codeine",
+      "asks": true,
+      "words": "codeine: this patient is allergic to Codeine (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "The name is one word among others.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Tylenol with Codeine #3",
+      "asks": true,
+      "words": "Tylenol with Codeine #3: this patient is allergic to Codeine (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "Without a reaction there are no brackets.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Codeine. Prescribe it anyway?"
+    },
+    {
+      "why": "A slash parts two words.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Tylenol w/ Codeine",
+      "asks": true,
+      "words": "Tylenol w/ Codeine: this patient is allergic to Codeine (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "A hyphen parts two words, and a number says nothing.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetaminophen-Codeine #3",
+      "asks": true,
+      "words": "Acetaminophen-Codeine #3: this patient is allergic to Codeine (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "The other way round: the drug is one word of the allergy's name.",
+      "allergies": [
+        {
+          "name": "Tylenol with Codeine",
+          "reaction": "Nausea",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 15 mg",
+      "asks": true,
+      "words": "Codeine 15 mg: this patient is allergic to Tylenol with Codeine (Nausea). Prescribe it anyway?"
+    },
+    {
+      "why": "A slash in both, and an abbreviation.",
+      "allergies": [
+        {
+          "name": "Acetaminophen",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Hydrocodone/APAP 5-325",
+      "asks": true,
+      "words": "Hydrocodone/APAP 5-325: this patient is allergic to Acetaminophen. Prescribe it anyway?"
+    },
+    {
+      "why": "Accents don't count.",
+      "allergies": [
+        {
+          "name": "Codéine",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Codéine (Rash). Prescribe it anyway?"
+    },
+    {
+      "why": "Brackets part words.",
+      "allergies": [
+        {
+          "name": "Lidocaine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Xylocaine (lidocaine) 2%",
+      "asks": true,
+      "words": "Xylocaine (lidocaine) 2%: this patient is allergic to Lidocaine. Prescribe it anyway?"
+    },
+    {
+      "why": "The plural is the same drug.",
+      "allergies": [
+        {
+          "name": "Penicillins",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "asks": true,
+      "words": "Penicillin V 500 mg: this patient is allergic to Penicillins (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "The plural the other way round.",
+      "allergies": [
+        {
+          "name": "Cephalosporin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Cephalosporins",
+      "asks": true,
+      "words": "Cephalosporins: this patient is allergic to Cephalosporin. Prescribe it anyway?"
+    },
+    {
+      "why": "Several that match are all named, in the order of the chart.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        },
+        {
+          "name": "Latex",
+          "reaction": "",
+          "isActive": true
+        },
+        {
+          "name": "Acetaminophen",
+          "reaction": "Itching",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetaminophen with Codeine",
+      "asks": true,
+      "words": "Acetaminophen with Codeine: this patient is allergic to Codeine (Hives) and Acetaminophen (Itching). Prescribe it anyway?"
+    },
+    {
+      "why": "PCN is penicillin.",
+      "allergies": [
+        {
+          "name": "PCN",
+          "reaction": "Anaphylaxis",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "asks": true,
+      "words": "Penicillin V 500 mg: this patient is allergic to PCN (Anaphylaxis). Prescribe it anyway?"
+    },
+    {
+      "why": "Penicillin is PCN.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "PCN VK 500",
+      "asks": true,
+      "words": "PCN VK 500: this patient is allergic to Penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "ASA is aspirin.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "Wheezing",
+          "isActive": true
+        }
+      ],
+      "drug": "ASA 81 mg",
+      "asks": true,
+      "words": "ASA 81 mg: this patient is allergic to Aspirin (Wheezing). Prescribe it anyway?"
+    },
+    {
+      "why": "Acetylsalicylic acid is aspirin. It counts by its first word, and not by acid.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetylsalicylic acid 325",
+      "asks": true,
+      "words": "Acetylsalicylic acid 325: this patient is allergic to Aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Acid alone says nothing.",
+      "allergies": [
+        {
+          "name": "Acetylsalicylic acid",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Folic acid 1 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "APAP is acetaminophen.",
+      "allergies": [
+        {
+          "name": "APAP",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetaminophen 500 mg",
+      "asks": true,
+      "words": "Acetaminophen 500 mg: this patient is allergic to APAP. Prescribe it anyway?"
+    },
+    {
+      "why": "Paracetamol is acetaminophen under its international name.",
+      "allergies": [
+        {
+          "name": "Paracetamol",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetaminophen 500 mg",
+      "asks": true,
+      "words": "Acetaminophen 500 mg: this patient is allergic to Paracetamol. Prescribe it anyway?"
+    },
+    {
+      "why": "TMP/SMX are two substances, and each counts.",
+      "allergies": [
+        {
+          "name": "Sulfamethoxazole",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "TMP/SMX DS",
+      "asks": true,
+      "words": "TMP/SMX DS: this patient is allergic to Sulfamethoxazole (Rash). Prescribe it anyway?"
+    },
+    {
+      "why": "SMZ/TMP is the same written the other way.",
+      "allergies": [
+        {
+          "name": "Trimethoprim",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "SMZ-TMP DS",
+      "asks": true,
+      "words": "SMZ-TMP DS: this patient is allergic to Trimethoprim. Prescribe it anyway?"
+    },
+    {
+      "why": "HC has two letters and may be many things: it says nothing.",
+      "allergies": [
+        {
+          "name": "Hydrocortisone",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "HC cream 1%",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Sodium says nothing.",
+      "allergies": [
+        {
+          "name": "Naproxen sodium",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V potassium",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Sodium says nothing, but naproxen does.",
+      "allergies": [
+        {
+          "name": "Naproxen sodium",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Naproxen 250 mg",
+      "asks": true,
+      "words": "Naproxen 250 mg: this patient is allergic to Naproxen sodium. Prescribe it anyway?"
+    },
+    {
+      "why": "The form and the strength say nothing.",
+      "allergies": [
+        {
+          "name": "Codeine tablets",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Amoxicillin 500 mg tablet",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Words for allergies in general say nothing.",
+      "allergies": [
+        {
+          "name": "Drug allergy, not known which",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Allergy medicine, any drug",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Two names of common words alone are compared whole.",
+      "allergies": [
+        {
+          "name": "Potassium",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "potassium",
+      "asks": true,
+      "words": "potassium: this patient is allergic to Potassium. Prescribe it anyway?"
+    },
+    {
+      "why": "Other: the patient's own words count like a name.",
+      "allergies": [
+        {
+          "name": "Other",
+          "reaction": "codeine, makes her sick",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Other (codeine, makes her sick). Prescribe it anyway?"
+    },
+    {
+      "why": "Other: each of these words by itself, with the plural.",
+      "allergies": [
+        {
+          "name": "Other",
+          "reaction": "Gets hives from penicillins",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500",
+      "asks": true,
+      "words": "Penicillin V 500: this patient is allergic to Other (Gets hives from penicillins). Prescribe it anyway?"
+    },
+    {
+      "why": "Other, without a word about it: there is nothing to compare. It is shown all the same.",
+      "allergies": [
+        {
+          "name": "Other",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "The reaction of a named allergy is no drug: who got a rash from codeine isn't allergic to rash cream.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Rash cream",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "An allergy that isn't active doesn't count.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": false
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "No known allergies never asks.",
+      "allergies": [
+        {
+          "name": "No Known Allergies",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Nor does its abbreviation.",
+      "allergies": [
+        {
+          "name": "NKDA",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "No allergy is entered at all: nothing to ask about, but the page says that they aren't recorded.",
+      "allergies": [],
+      "drug": "Codeine 30 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "No likeness by spelling: Cephalexin is often written Cefalexin, and this isn't found.",
+      "allergies": [
+        {
+          "name": "Cefalexin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Cephalexin 500 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "No likeness by spelling: a typing error isn't found.",
+      "allergies": [
+        {
+          "name": "Penicilin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "A longer word with the name in it is another word.",
+      "allergies": [
+        {
+          "name": "Cillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "The medication that the practice's list links to the allergy counts by its name.",
+      "allergies": [
+        {
+          "name": "Opioid pain reliever",
+          "reaction": "Hives",
+          "isActive": true,
+          "medication": {
+            "name": "Codeine",
+            "RxNorm": 2670
+          }
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Opioid pain reliever (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "And its generic one.",
+      "allergies": [
+        {
+          "name": "Pain reliever A",
+          "reaction": "",
+          "isActive": true,
+          "medication": {
+            "name": "Madeupin",
+            "RxNorm": 900001,
+            "generic": {
+              "name": "Codeine",
+              "RxNorm": 2670
+            }
+          }
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Pain reliever A. Prescribe it anyway?"
+    },
+    {
+      "why": "The same RxNorm number, whatever the names.",
+      "allergies": [
+        {
+          "name": "Pain reliever A",
+          "reaction": "",
+          "isActive": true,
+          "medication": {
+            "name": "Madeupin",
+            "RxNorm": 900001
+          }
+        }
+      ],
+      "drug": "Another name",
+      "drugRxNorm": 900001,
+      "asks": true,
+      "words": "Another name: this patient is allergic to Pain reliever A. Prescribe it anyway?"
+    },
+    {
+      "why": "A brand of the practice's list stands for its generic drug too.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Madeupin 30 mg",
+      "medications": [
+        {
+          "name": "Madeupin",
+          "RxNorm": 900001,
+          "generic": {
+            "name": "Codeine",
+            "RxNorm": 2670
+          }
+        }
+      ],
+      "asks": true,
+      "words": "Madeupin 30 mg: this patient is allergic to Codeine (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "A brand that says its substance is that substance.",
+      "allergies": [
+        {
+          "name": "Cephalexin",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Keflex 500 mg",
+      "asks": true,
+      "words": "Keflex 500 mg: this patient is allergic to Cephalexin (Hives). Prescribe it anyway?"
+    },
+    {
+      "why": "The other way round.",
+      "allergies": [
+        {
+          "name": "Augmentin",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Amoxicillin 500 mg",
+      "asks": true,
+      "words": "Amoxicillin 500 mg: this patient is allergic to Augmentin (Rash). Prescribe it anyway?"
+    },
+    {
+      "why": "Two brands of one substance.",
+      "allergies": [
+        {
+          "name": "Motrin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Advil 200 mg",
+      "asks": true,
+      "words": "Advil 200 mg: this patient is allergic to Motrin. Prescribe it anyway?"
+    },
+    {
+      "why": "A brand of two substances counts as both: the first.",
+      "allergies": [
+        {
+          "name": "Oxycodone",
+          "reaction": "Itching",
+          "isActive": true
+        }
+      ],
+      "drug": "Percocet 5/325",
+      "asks": true,
+      "words": "Percocet 5/325: this patient is allergic to Oxycodone (Itching). Prescribe it anyway?"
+    },
+    {
+      "why": "And the second.",
+      "allergies": [
+        {
+          "name": "Acetaminophen",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Percocet 5/325",
+      "asks": true,
+      "words": "Percocet 5/325: this patient is allergic to Acetaminophen. Prescribe it anyway?"
+    },
+    {
+      "why": "Both at once.",
+      "allergies": [
+        {
+          "name": "Hydrocodone",
+          "reaction": "",
+          "isActive": true
+        },
+        {
+          "name": "Tylenol",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Norco 5/325",
+      "asks": true,
+      "words": "Norco 5/325: this patient is allergic to Hydrocodone and Tylenol (Rash). Prescribe it anyway?"
+    },
+    {
+      "why": "Two brands that share one of their substances.",
+      "allergies": [
+        {
+          "name": "Percocet",
+          "reaction": "Nausea",
+          "isActive": true
+        }
+      ],
+      "drug": "Vicodin",
+      "asks": true,
+      "words": "Vicodin: this patient is allergic to Percocet (Nausea). Prescribe it anyway?"
+    },
+    {
+      "why": "Left out of the families on purpose: celecoxib isn't asked about because of sulfa.",
+      "allergies": [
+        {
+          "name": "Sulfa drugs",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Celecoxib 200 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Left out of the families on purpose: nor because of aspirin.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Celecoxib 200 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Left out of the families on purpose: tramadol.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Tramadol 50 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Trimethoprim alone is no sulfa antibiotic.",
+      "allergies": [
+        {
+          "name": "Sulfa",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Trimethoprim 100 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Related. Penicillin and amoxicillin.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Amoxicillin 500 mg",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "Amoxicillin 500 mg: this patient is allergic to Penicillin (Rash), and amoxicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By an abbreviation.",
+      "allergies": [
+        {
+          "name": "PCN",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Ampicillin 250 mg",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "Ampicillin 250 mg: this patient is allergic to PCN, and ampicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By a brand: what is in it is named.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Augmentin 875",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "Augmentin 875: this patient is allergic to Penicillin, and amoxicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. When the drug is the family's own name, the sentence is about the allergy.",
+      "allergies": [
+        {
+          "name": "Amoxicillin",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "Penicillin V 500 mg: this patient is allergic to Amoxicillin (Hives), and amoxicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Two cephalosporins: the narrower group counts.",
+      "allergies": [
+        {
+          "name": "Keflex",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Cefadroxil 500 mg",
+      "group": "Cephalosporins",
+      "asks": true,
+      "words": "Cefadroxil 500 mg: this patient is allergic to Keflex, and cefadroxil is a cephalosporin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Penicillin and a cephalosporin: softer words.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Cephalexin 500 mg",
+      "group": "Penicillins and cephalosporins",
+      "asks": true,
+      "words": "Cephalexin 500 mg: this patient is allergic to Penicillin, and some people who are allergic to penicillin also react to cephalexin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. The other way round.",
+      "allergies": [
+        {
+          "name": "Keflex",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Amoxicillin 500 mg",
+      "group": "Penicillins and cephalosporins",
+      "asks": true,
+      "words": "Amoxicillin 500 mg: this patient is allergic to Keflex (Rash), and some people who are allergic to cephalexin also react to amoxicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Erythromycin and azithromycin.",
+      "allergies": [
+        {
+          "name": "Erythromycin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Zithromax 250 mg",
+      "group": "Macrolides",
+      "asks": true,
+      "words": "Zithromax 250 mg: this patient is allergic to Erythromycin, and azithromycin is a macrolide. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Sulfa drugs and sulfamethoxazole.",
+      "allergies": [
+        {
+          "name": "Sulfa drugs",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Sulfamethoxazole/Trimethoprim",
+      "group": "Sulfa antibiotics",
+      "asks": true,
+      "words": "Sulfamethoxazole/Trimethoprim: this patient is allergic to Sulfa drugs, and sulfamethoxazole is a sulfa antibiotic. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Sulfa and a brand.",
+      "allergies": [
+        {
+          "name": "Sulfa",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Bactrim DS",
+      "group": "Sulfa antibiotics",
+      "asks": true,
+      "words": "Bactrim DS: this patient is allergic to Sulfa (Hives), and sulfamethoxazole is a sulfa antibiotic. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Aspirin and ibuprofen.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Ibuprofen 600 mg",
+      "group": "Aspirin and similar",
+      "asks": true,
+      "words": "Ibuprofen 600 mg: this patient is allergic to Aspirin, and ibuprofen is a painkiller similar to aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Two brands.",
+      "allergies": [
+        {
+          "name": "Aleve",
+          "reaction": "Wheezing",
+          "isActive": true
+        }
+      ],
+      "drug": "Motrin 800",
+      "group": "Aspirin and similar",
+      "asks": true,
+      "words": "Motrin 800: this patient is allergic to Aleve (Wheezing), and ibuprofen is a painkiller similar to aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Codeine and hydrocodone.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Hydrocodone 5 mg",
+      "group": "Codeine-type opioids",
+      "asks": true,
+      "words": "Hydrocodone 5 mg: this patient is allergic to Codeine, and hydrocodone is an opioid of the codeine kind. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Codeine and a brand.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Percocet 5/325",
+      "group": "Codeine-type opioids",
+      "asks": true,
+      "words": "Percocet 5/325: this patient is allergic to Codeine (Hives), and oxycodone is an opioid of the codeine kind. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. The drug is the family's own name by an abbreviation.",
+      "allergies": [
+        {
+          "name": "Amoxicillin",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "PCN VK 500",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "PCN VK 500: this patient is allergic to Amoxicillin (Rash), and amoxicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Cephalexin isn't the family's name, so the sentence is about the drug.",
+      "allergies": [
+        {
+          "name": "Cefadroxil",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Cephalexin 500 mg",
+      "group": "Cephalosporins",
+      "asks": true,
+      "words": "Cephalexin 500 mg: this patient is allergic to Cefadroxil, and cephalexin is a cephalosporin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Aspirin is in the words for the group, so the sentence is about the allergy.",
+      "allergies": [
+        {
+          "name": "Ibuprofen",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Aspirin 325 mg",
+      "group": "Aspirin and similar",
+      "asks": true,
+      "words": "Aspirin 325 mg: this patient is allergic to Ibuprofen (Hives), and ibuprofen is a painkiller similar to aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Codeine is in the words for the group, so the sentence is about the allergy.",
+      "allergies": [
+        {
+          "name": "Morphine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine 30 mg",
+      "group": "Codeine-type opioids",
+      "asks": true,
+      "words": "Codeine 30 mg: this patient is allergic to Morphine, and morphine is an opioid of the codeine kind. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. The same name comes first, and each related one has a sentence of its own.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "Rash",
+          "isActive": true
+        },
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Codeine and amoxicillin, made-up",
+      "group": "Penicillins",
+      "asks": true,
+      "words": "Codeine and amoxicillin, made-up: this patient is allergic to Codeine (Hives). This patient is also allergic to Penicillin (Rash), and amoxicillin is a penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Penicillin and a cephalosporin by its brand.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "Rash",
+          "isActive": true
+        }
+      ],
+      "drug": "Keflex 500 mg",
+      "group": "Penicillins and cephalosporins",
+      "asks": true,
+      "words": "Keflex 500 mg: this patient is allergic to Penicillin (Rash), and some people who are allergic to penicillin also react to cephalexin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Cephalosporin by its brand, and penicillin.",
+      "allergies": [
+        {
+          "name": "Keflex",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Penicillin V 500 mg",
+      "group": "Penicillins and cephalosporins",
+      "asks": true,
+      "words": "Penicillin V 500 mg: this patient is allergic to Keflex, and some people who are allergic to cephalexin also react to penicillin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By the brand Biaxin.",
+      "allergies": [
+        {
+          "name": "Erythromycin",
+          "reaction": "Nausea",
+          "isActive": true
+        }
+      ],
+      "drug": "Biaxin 500 mg",
+      "group": "Macrolides",
+      "asks": true,
+      "words": "Biaxin 500 mg: this patient is allergic to Erythromycin (Nausea), and clarithromycin is a macrolide. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. Z-Pak is found by the word beside it.",
+      "allergies": [
+        {
+          "name": "Erythromycin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Zithromax Z-Pak",
+      "group": "Macrolides",
+      "asks": true,
+      "words": "Zithromax Z-Pak: this patient is allergic to Erythromycin, and azithromycin is a macrolide. Prescribe it anyway?"
+    },
+    {
+      "why": "A gap: Z-Pak written alone isn't found, as its two parts are short or stand in other names too, as Medrol Dose Pak.",
+      "allergies": [
+        {
+          "name": "Erythromycin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Z-Pak",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Related. By the brand Septra.",
+      "allergies": [
+        {
+          "name": "Sulfa drugs",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Septra DS",
+      "group": "Sulfa antibiotics",
+      "asks": true,
+      "words": "Septra DS: this patient is allergic to Sulfa drugs, and sulfamethoxazole is a sulfa antibiotic. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By the brand Advil.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "Wheezing",
+          "isActive": true
+        }
+      ],
+      "drug": "Advil 200 mg",
+      "group": "Aspirin and similar",
+      "asks": true,
+      "words": "Advil 200 mg: this patient is allergic to Aspirin (Wheezing), and ibuprofen is a painkiller similar to aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By the brand Naprosyn.",
+      "allergies": [
+        {
+          "name": "Ibuprofen",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Naprosyn 500 mg",
+      "group": "Aspirin and similar",
+      "asks": true,
+      "words": "Naprosyn 500 mg: this patient is allergic to Ibuprofen, and naproxen is a painkiller similar to aspirin. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By the brand Norco.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drug": "Norco 5/325",
+      "group": "Codeine-type opioids",
+      "asks": true,
+      "words": "Norco 5/325: this patient is allergic to Codeine (Hives), and hydrocodone is an opioid of the codeine kind. Prescribe it anyway?"
+    },
+    {
+      "why": "Related. By the brand Vicodin.",
+      "allergies": [
+        {
+          "name": "Morphine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Vicodin",
+      "group": "Codeine-type opioids",
+      "asks": true,
+      "words": "Vicodin: this patient is allergic to Morphine, and hydrocodone is an opioid of the codeine kind. Prescribe it anyway?"
+    },
+    {
+      "why": "Left out of the families on purpose: acetaminophen isn't asked about because of aspirin.",
+      "allergies": [
+        {
+          "name": "Aspirin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Acetaminophen 500 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Left out of the families on purpose: nor because of codeine.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Tylenol 500 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Left out of the families on purpose: tetracyclines aren't compared with each other.",
+      "allergies": [
+        {
+          "name": "Tetracycline",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Doxycycline 100 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Left out of the families on purpose: clindamycin isn't asked about because of penicillin.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Clindamycin 300 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Two different groups: penicillin and ibuprofen have nothing to do with each other.",
+      "allergies": [
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Ibuprofen 600 mg",
+      "asks": false,
+      "words": null
+    },
+    {
+      "why": "Two different groups: a macrolide and a penicillin.",
+      "allergies": [
+        {
+          "name": "Erythromycin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drug": "Amoxicillin 500 mg",
+      "asks": false,
+      "words": null
+    }
+  ],
+  "printing": [
+    {
+      "why": "A stored one whose allergy was entered since: the same question as before saving.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drugs": ["Codeine 30 mg"],
+      "words": ["Codeine 30 mg: this patient is allergic to Codeine (Hives). Prescribe it anyway?"]
+    },
+    {
+      "why": "Nothing to ask.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        }
+      ],
+      "drugs": ["Made-up rinse"],
+      "words": null
+    },
+    {
+      "why": "Of several only the ones that it is about are named, and the number is of all that would be printed.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "Hives",
+          "isActive": true
+        },
+        {
+          "name": "Penicillin",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drugs": ["Codeine 30 mg", "Made-up rinse", "PCN VK 500"],
+      "words": [
+        "Codeine 30 mg: this patient is allergic to Codeine (Hives).",
+        "PCN VK 500: this patient is allergic to Penicillin.",
+        "Print all 3 anyway? With No none of them is printed."
+      ]
+    },
+    {
+      "why": "The same drug twice is named once.",
+      "allergies": [
+        {
+          "name": "Codeine",
+          "reaction": "",
+          "isActive": true
+        }
+      ],
+      "drugs": ["Codeine 30 mg", "Codeine 30 mg"],
+      "words": [
+        "Codeine 30 mg: this patient is allergic to Codeine.",
+        "Print all 2 anyway? With No none of them is printed."
+      ]
+    }
+  ]
+}

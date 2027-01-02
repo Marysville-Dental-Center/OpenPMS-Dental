@@ -171,7 +171,6 @@ Referral.SSN	FrmReferralEdit	own	getReferral
 Referral.SSN	ReferralSaves	own	getReferral, or as typed
 Referral.SSN	Referrals	own	getReferral, or the patient's
 UserGroup.UserGroupNumCEMT	UserGroup	own	IsFromCentralManager, which the list tells
-UserGroup.UserGroupNumCEMT	UserGroupAttaches	database	the Central Manager with a practice's own database
 Userod.BadgeId	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.BadgeId	FrmBadgeEdit	own	not shown; kept unless one is typed
 Userod.BadgeId	UserEdit	own	getUserodWhole, getProviderWhole
@@ -186,7 +185,7 @@ Userod.DomainUser	SignInFromApi	own	findAuthDirectoryUsers
 Userod.DomainUser	SignInFromDatabase	database	SignInFromApi else
 Userod.DomainUser	UserEdit	own	getUserodWhole, getProviderWhole
 Userod.DomainUser	UserLogOn	own	the user that findAuthDirectoryUsers named, with their account (SignInFromApi)
-Userod.DomainUser	Userods	database	the sign-in from the database, and the Central Manager with a practice's own database
+Userod.DomainUser	Userods	database	the sign-in from the database
 Userod.DomainUser	WindowsAccountList	own	listUserods (WindowsAccountList.GetUserods)
 Userod.DomainUser	WindowsAccountRow	own	listUserods (WindowsAccountList.GetUserods)
 Userod.FailedAttempts	Userods	database	the sign-in from the database; else the API counts (recordAuthDirectoryAttempt)
@@ -194,7 +193,6 @@ Userod.IsPasswordResetRequired	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.IsPasswordResetRequired	ProviderEdit	own	getUserodWhole, getProviderWhole
 Userod.IsPasswordResetRequired	UserEdit	own	getUserodWhole, getProviderWhole
 Userod.IsPasswordResetRequired	UserLogOn	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
-Userod.IsPasswordResetRequired	Userods	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.Password	Authentication	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.Password	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.Password	PasswordSaves	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
@@ -208,6 +206,4 @@ Userod.PasswordIsStrong	ProviderEdit	own	getUserodWhole, getProviderWhole
 Userod.PasswordIsStrong	UserControlSecurityUserGroup	own	listUserods (Userods.GetPasswordStrengths)
 Userod.PasswordIsStrong	UserEdit	own	getUserodWhole, getProviderWhole
 Userod.PasswordIsStrong	Userods	own	listUserods (GetPasswordStrengths)
-Userod.UserNumCEMT	UserGroupAttaches	database	the Central Manager with a practice's own database
 Userod.UserNumCEMT	Userod	own	IsFromCentralManager, which the list tells
-Userod.UserNumCEMT	Userods	database	the Central Manager with a practice's own database

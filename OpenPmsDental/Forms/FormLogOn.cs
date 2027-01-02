@@ -88,10 +88,6 @@ namespace OpenPmsDental {
 				textUser.Visible=true;
 				textSelectOnLoad=textUser;//Focus should start with user name text box.
 			}
-			else {//Show a list of users.
-				//Only show the show CEMT user check box if not manually typing user names and there are CEMT users present in the db.
-				checkShowCEMTUsers.Visible=_signInSource.HasUsersOfCentralManager();
-			}
 			_textSwipeBadge=labelSwipeBadge.Text;
 			FormClosed+=(senderClosed,eClosed) => _screenLoaderBadge?.Dispose();
 			if(!_signInSource.IsBadgeAlone) {
@@ -135,7 +131,7 @@ namespace OpenPmsDental {
 			foreach(Control control in new Control[] { label2,labelScheduleCopy,butScheduleCopy }) {
 				Widen(control,pixelsUser,pixelsPassword);
 			}
-			foreach(Control control in new Control[] { textPassword,labelSwipeBadge,checkShowCEMTUsers,checkUseDomainLogin }) {
+			foreach(Control control in new Control[] { textPassword,labelSwipeBadge,checkUseDomainLogin }) {
 				Widen(control,pixelsUser+pixelsPassword,0);
 			}
 			Width+=pixelsUser+pixelsPassword;//OK is anchored to the right
@@ -164,10 +160,10 @@ namespace OpenPmsDental {
 			textPassword.Focus();
 		}
 
-		///<summary>Fills the User list with non-hidden, non-CEMT user names.  Only shows non-hidden CEMT users if Show CEMT users is checked.</summary>
+		///<summary>Fills the User list with the names of the users who are not hidden.</summary>
 		private void FillListBox() {
 			listUser.Items.Clear();
-			List<string> listUserNames=_signInSource.GetUserNames(checkShowCEMTUsers.Checked);
+			List<string> listUserNames=_signInSource.GetUserNames();
 			for(int i=0;i<listUserNames.Count;i++) {
 				if(textFilterName.Text!="" && !listUserNames[i].ToLower().StartsWith(textFilterName.Text.Trim().ToLower())) {
 					continue;
@@ -177,13 +173,9 @@ namespace OpenPmsDental {
 					listUser.SelectedIndex=listUser.Items.Count-1;
 				}
 			}
-			if(listUser.SelectedIndex==-1 && listUser.Items.Count>0){//It is possible there are no users in the list if all users are CEMT users.
+			if(listUser.SelectedIndex==-1 && listUser.Items.Count>0){
 				listUser.SelectedIndex=0;
 			}
-		}
-
-		private void checkShowCEMTUsers_CheckedChanged(object sender,EventArgs e) {
-			FillListBox();
 		}
 
 		private void textFilterName_TextChanged(object sender,EventArgs e) {
@@ -197,7 +189,6 @@ namespace OpenPmsDental {
 			listUser.Visible=!isDomain && !isManualEntry;
 			labelFilterName.Visible=!isDomain && !isManualEntry;
 			textFilterName.Visible=!isDomain && !isManualEntry;
-			checkShowCEMTUsers.Visible=!isDomain && !isManualEntry && _signInSource.HasUsersOfCentralManager();
 			labelSwipeBadge.Visible=!isDomain && _signInSource.IsBadgeAlone;
 			textUser.Visible=isDomain || isManualEntry;
 			label1.Text=isDomain ? GetTextAccount() : Lan.g(this,"User");

@@ -144,6 +144,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		public List<FamilyHealth> MakeFamilyHealths() => _listFamilyHealths.ConvertAll(x => x.Clone());
 
+		///<summary>What the patient's eForms say and somebody still has to look at.</summary>
+		public List<HealthWaitingLine> GetHealthWaiting(HealthWaitingKind healthWaitingKind) => HealthWaitingLines.Get(_medicalHistory.HealthWaiting,healthWaitingKind);
+
 		///<summary>Null when the definition is gone.</summary>
 		public string? GetAllergyName(long allergyNum) => _medicalHistory.Allergies.Find(x => x.AllergyNum==allergyNum)?.Description;
 

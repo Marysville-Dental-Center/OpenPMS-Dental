@@ -311,7 +311,7 @@ namespace ToothChartHostTests {
 		}
 
 		///<summary>FormPerioGraphical, made but not shown: its LayoutTeeth (ApplyGraphicalPerioMode, then the exam) as its Load runs it; the chart's own
-		///picture (649x696, what the window shows and prints); and the 750x1000 save (butSave_Click's bitmap, MakeBitmapToSave with the title, the
+		///picture (649x696, what it prints, on white; the window shows the same on UiTheme's ChartBackground); and the 750x1000 save (butSave_Click's bitmap, MakeBitmapToSave with the title, the
 		///clinic or practice, the patient, the birth date, the exam date and the chart), which the printout draws the same way.</summary>
 		private void CheckGraphicalPerio(string name) {
 			Patient patient=HostFixtures.GetPatientWork();
@@ -327,8 +327,14 @@ namespace ToothChartHostTests {
 						.GetValue(formPerioGraphical);
 					engine=wrapper.Engine.ToString();
 					isPerioMode=wrapper.PerioMode;
-					bitmapChart=wrapper.GetBitmap();
+					int argbScreen=CodeBase.UiTheme.GetColorLight(CodeBase.EnumUiColor.ChartBackground).ToArgb();
+					Assert.AreEqual(argbScreen,wrapper.ColorBackground.ToArgb(),"The window's background (owner, 2027-01-01).");
+					using(Bitmap bitmapScreen=wrapper.GetBitmap()) {
+						Assert.AreEqual(argbScreen,bitmapScreen.GetPixel(0,0).ToArgb(),"The chart in the window.");
+					}
+					bitmapChart=(Bitmap)typeof(FormPerioGraphical).GetMethod("GetBitmapForPaper",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(formPerioGraphical,null);
 					Bitmap bitmap=formPerioGraphical.MakeBitmapToSave(patient);
+					Assert.AreEqual(argbScreen,wrapper.ColorBackground.ToArgb(),"A picture for paper leaves the window as it was.");
 					bitmapSave=new Bitmap(750,1000,System.Drawing.Imaging.PixelFormat.Format24bppRgb);
 					using(Graphics g=Graphics.FromImage(bitmapSave)) {
 						g.DrawImageUnscaled(bitmap,0,0);

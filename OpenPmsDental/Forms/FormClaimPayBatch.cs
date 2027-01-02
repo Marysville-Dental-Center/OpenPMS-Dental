@@ -333,7 +333,7 @@ namespace OpenPmsDental{
 			formClaimPayEdit.IsFinalizePayment=IsNew;
 			formClaimPayEdit.DataRead=Reads_GetShown();
 			using(Reads_BeginSaves()) {
-				_isChanged|=formClaimPayEdit.ShowDialog()==DialogResult.OK;
+				_isChanged|=formClaimPayEdit.ShowDialog()==DialogResult.OK || formClaimPayEdit.IsStoredForCard;
 			}
 			_claimPayment=formClaimPayEdit.ClaimPaymentCur;
 			if(formClaimPayEdit.IsChangedElsewhere) {

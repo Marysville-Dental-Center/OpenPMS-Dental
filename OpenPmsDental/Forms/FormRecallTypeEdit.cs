@@ -305,7 +305,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			try {
-				Recalls.DeleteAllOfType(RecallTypeCur.RecallTypeNum);//SP-RECALL: through the OpenPMS API, which writes the security log entry
+				Recalls.DeleteAllOfType(RecallTypeCur.RecallTypeNum,_recallTypeOld);//SP-RECALL: through the OpenPMS API, which writes the security log entry
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);

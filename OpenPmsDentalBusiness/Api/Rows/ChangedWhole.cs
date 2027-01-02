@@ -12,6 +12,24 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public const string CodeChangedElsewhere="changed_elsewhere";
 		private const int _countTriesMax=3;
 
+		private const string FeatureAsReadCompared="AsReadCompared";
+		///<summary>These take the value as it was read only where the server lists the feature AsReadCompared. Server 1.0.0 doesn't, and refuses a request with a member that it does not know: it gets the save as before.</summary>
+		private static readonly ApiOperation[] _arraySinceAsReadCompared=new[] { ApiOperations.SaveMedicalHistory,ApiOperations.SetLanguagePat,ApiOperations.SetPayPeriodNote,ApiOperations.ReplaceOrthoChartTabs,
+			ApiOperations.ReplaceSupplyProcCodes,ApiOperations.SaveInsBlueBookRules,ApiOperations.SaveOrthoChartColumns,ApiOperations.SetDefLinks,ApiOperations.SetEhrLabImages,ApiOperations.SetProgramLinkHiddenClinics,
+			ApiOperations.SetRecallTypeTriggers };
+		///<summary>Tests only.</summary>
+		public static Func<bool>? FuncIsAsReadComparedOverride { get; set; }
+
+		///<summary>The server compares everything that a request says was read (its ETags, the members ending in "Old", an optional If-Match): the one sign for all that came after server 1.0.0. Without it none of them is
+		///sent.</summary>
+		public static bool IsAsReadCompared() {
+			if(FuncIsAsReadComparedOverride!=null) {
+				return FuncIsAsReadComparedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/capabilities",FeatureAsReadCompared);
+		}
+
 		#region Saves
 		///<summary>Saves body, a request with all its members, when it differs from bodyShown, the same as the window opened it. funcReadStored: the same as it is stored now. Returns what was saved; null when
 		///nothing was changed here, and nothing is sent then. Throws ApiFieldsChangedException when the same was changed here and by somebody else; accepted, bodyShown has theirs, and actionTake gets each such
@@ -52,6 +70,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>The request with the value as it was read beside each member that the operation takes it for ("NoteOld" beside "Note"), so that the API compares once more as it writes. The one place for it:
 		///the generated client tells which. bodyStored: only its members are told.</summary>
 		public static JsonObject WithOld(ApiOperation apiOperation,JsonObject body,JsonObject bodyStored) {
+			if(_arraySinceAsReadCompared.Contains(apiOperation) && !IsAsReadCompared()) {
+				return body.DeepClone().AsObject();
+			}
 			return WithOld(body,bodyStored,x => apiOperation.TypeRequest?.GetProperty(x)!=null);
 		}
 

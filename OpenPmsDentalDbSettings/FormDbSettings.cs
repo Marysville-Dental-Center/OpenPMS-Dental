@@ -331,6 +331,7 @@ namespace OpenPmsDentalDbSettings {
 
 		private DbSettingsRequest RequestFromScreen() {
 			DbSettingsRequest dbSettingsRequest=new DbSettingsRequest();
+			dbSettingsRequest.IsOldKept=_dbSettingsRequestStart.IsOldKept;
 			dbSettingsRequest.IsWindow=true;
 			dbSettingsRequest.IsDatabaseRemoved=true;
 			dbSettingsRequest.CaFile=_textCaFile.Text.Trim()=="" ? null : _textCaFile.Text.Trim();

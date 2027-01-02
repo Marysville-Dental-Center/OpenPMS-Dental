@@ -88,12 +88,13 @@ namespace SyntheticData.Infrastructure {
 		public string Database;
 		public SortedDictionary<string,TableInfo> DictTables=new SortedDictionary<string,TableInfo>(StringComparer.OrdinalIgnoreCase);
 
-		public static SchemaInfo Load(Db db,string database) {
+		///<summary>tableOnly: this table alone, which is much faster than all of them.</summary>
+		public static SchemaInfo Load(Db db,string database,string tableOnly=null) {
 			LocalOnly.EnsureSafeIdentifier(database);
 			SchemaInfo schema=new SchemaInfo { Database=database };
 			List<object[]> listRows=db.Rows("SELECT TABLE_NAME,COLUMN_NAME,ORDINAL_POSITION,COLUMN_DEFAULT,IS_NULLABLE,DATA_TYPE,COLUMN_TYPE,"
 				+"CHARACTER_MAXIMUM_LENGTH,COLUMN_KEY,EXTRA "
-				+"FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+database+"' ORDER BY TABLE_NAME,ORDINAL_POSITION");
+				+"FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+database+"'"+(tableOnly==null ? "" : " AND TABLE_NAME="+SqlLiteral.Quote(tableOnly))+" ORDER BY TABLE_NAME,ORDINAL_POSITION");
 			foreach(object[] row in listRows) {
 				string tableName=Convert.ToString(row[0]).ToLowerInvariant();
 				if(!schema.DictTables.TryGetValue(tableName,out TableInfo table)) {

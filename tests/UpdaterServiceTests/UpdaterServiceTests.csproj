@@ -25,6 +25,9 @@
     <Compile Include="..\..\OpenPmsDentalUpdater\WindowsParts.cs">
       <Link>Updater\WindowsParts.cs</Link>
     </Compile>
+    <Compile Include="..\..\OpenPmsDentalUpdater\OldConnectionTimer.cs">
+      <Link>Updater\OldConnectionTimer.cs</Link>
+    </Compile>
     <Compile Include="..\..\OpenPmsDentalUpdater\UpdaterSetup.cs">
       <Link>Updater\UpdaterSetup.cs</Link>
     </Compile>

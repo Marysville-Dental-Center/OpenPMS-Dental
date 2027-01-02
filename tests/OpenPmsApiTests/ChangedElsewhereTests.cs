@@ -543,19 +543,35 @@ namespace OpenPmsApi.Tests {
 			return type.Namespace==typeof(ApiOperation).Namespace && type.GetProperties(BindingFlags.Public|BindingFlags.Instance).Any(x => x.Name.EndsWith("Old",StringComparison.Ordinal) || HasOld(x.PropertyType,hashSetSeen));
 		}
 
+		///<summary>An operation that takes the versions of its records gets them: a new one needs its window's ShownRecords, or a reason here.</summary>
+		[TestMethod]
+		public void EveryOperationThatTakesVersions_GetsThem() {
+			string source=string.Join("\n",GetSourceFiles().Select(File.ReadAllText));
+			List<string> listWithout=GetOperations().Where(x => x.Value.TypeRequest?.GetProperty("ETags")!=null && !Regex.IsMatch(source,@"ETags<[\w.]+>\((?:\w+,)?ApiOperations\."+x.Key+@"\b")).Select(x => x.Key).ToList();
+			CollectionAssert.AreEquivalent(new[] {
+				"ChangeProcedureStatuses","DeleteProcedures","DiscountProcedures","UpdateProcedureGroupNote","UpdateProcedures",//with the versions of the module's own answer (ProcedureSaves)
+				"RemoveRequiredFields",//a required field is its type and its name, which never change
+			},listWithout);
+			foreach(string operation in new[] { "DeleteMedLabReport","DropDiscountPlanSub","SaveProcedureInsuranceHistory","BreakPatientClones","DisbandSuperFamily" }) {
+				StringAssert.Matches(source,new Regex(@"ShownRecords\.Get(ETag|Nums)(<\w+>)?\(ApiOperations\."+operation+@"\b"));
+				Assert.IsTrue(Regex.IsMatch(source,@"ShownRecords\.Of[\w<>]*\([^;]*Begin\(\)"),"And the windows say what they showed.");
+			}
+		}
+
 		///<summary>The saves of a state (Set, Save, Replace, Update, Sync) that the API takes without a version and without the values as they were read: the last one wins, whatever was stored since the window
 		///opened. Each with the reason why nobody's work is lost.</summary>
 		private static readonly string[] _arraySavesWithoutVersion={
 			//Compared by the program just before it is sent, and what somebody else changed stays (ChangedWhole, or the save itself).
-			"ReplaceOrthoChartTabs","ReplaceSupplyProcCodes","SaveInsBlueBookRules","SaveOidInternals","SaveOrthoChartColumns","SaveQuickBooksSetup","SetAppointmentField","SetDefLinks","SetEhrLabImages",
-			"SetPayPeriodNote","SetProgramLinkHiddenClinics","SetRecallTypeTriggers","SaveDiscountPlanSub","SaveMedicalHistory","SaveProcedureNote","UpdateProcedureGroupNote",
+			"SaveOidInternals","SaveQuickBooksSetup","SetAppointmentField","SaveDiscountPlanSub","SaveProcedureNote","UpdateProcedureGroupNote",
 			//Only what was changed here goes, cell by cell or row by row.
 			"SaveAppointmentRequirements","SaveCdsPermissions","SaveFees","SaveOrthoChart","SaveProcedureInsuranceHistory","SetToothMarks",
+			//Each thing in it names the version that the person saw (Version, SourceVersion), and the API refuses another one.
+			"SaveImageShares",
 			//The message itself was saved just before, with the version of its opening.
 			"SetEmailMessageAttachments",
 			//One value for one record or for many, which the person chose just now.
 			"SetAccountingLockDate","SetAllInsPlans","SetAllInsSubsAssignBen","SetAppointmentType","SetAppointmentsPriority","SetDefaultCardProcedures",
-			"SetDentalSchoolUserGroup","SetEmailMessagePatient","SetEmailMessageRead","SetFamilyBillingType","SetInsPlanPreferences","SetLanguagePat","SetMedLabProvider","SetOrthoHardwaresHidden",
+			"SetDentalSchoolUserGroup","SetEmailMessagePatient","SetEmailMessageRead","SetFamilyBillingType","SetInsPlanPreferences","SetMedLabProvider","SetOrthoHardwaresHidden",
 			"SetPatientGuarantor","SetPatientStatus","SetPatientStatuses","SetPatientTrophyFolder","SetPendingSupplementalClaimProc","SetPlannedAppointmentsDone","SetProceduresCpoe",
 			"SetProviderColors","SetProviderErxEnabled","SetReactivationStatus","SetRecallStatuses","SetStatementProdsLateCharge","SetSupplyOnHand","SetTreatPlanPriorities","SetUserodBadgeId",
 			"SaveSupplyCountLine","UpdateClaimsCustomTracking","UpdateMaintenanceChecks","UpdateMultiVisitClaims","UpdateProcedures","UpdateRepeatChargeAmounts","UpdateStatements",

@@ -4,6 +4,7 @@
 // patient or leaves the module, the program makes and sends the preauthorization (PredetPreAuths). Sent cells offer Withdraw, which files a task.
 // ControlTreat.cs only gains the calls marked PREDET-2.
 // Section 8 (F7): a procedure only declined treatment options hold shows "Declined <date>" read-only and is never made or sent.
+// Section 9 (PREDET-SERVER): where the practice's server makes and sends them, the run that these ways start does nothing (PredetPreAuths.RunAndReport), and the server's event shows the new state.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -30,6 +31,8 @@ namespace OpenPmsDental {
 		private readonly HashSet<long> _hashSetPredetRenewed=new HashSet<long>();
 		///<summary>Patients whose preauthorizations are being made now.</summary>
 		private readonly HashSet<long> _hashSetPredetRunning=new HashSet<long>();
+		///<summary>The patients of whom the server told a change while this program's own run was at them: read again when it ends.</summary>
+		private readonly HashSet<long> _hashSetPredetChangedInRun=new HashSet<long>();
 		///<summary>The patient with decisions waiting for the quiet time, 0 for none.</summary>
 		private long _predetPatNumPending;
 		///<summary>The patient the program last made preauthorizations for in this visit: not again until the module is refreshed, so a check that
@@ -141,7 +144,9 @@ namespace OpenPmsDental {
 						bool isCandidate=PredetLogic.IsCandidateCode(procTP.ProcCode,carrierCodes,practiceCodes);
 						//Section 8 (F7): Find reads a procedure only declined options hold as DeclinedOption; its cell is read-only and dated.
 						predetCell=PredetLogic.GetCell(isCandidate,workflowPredetermination,CultureInfo.CurrentCulture,
-							predetRead.GetDateDeclinedOnly(procTP.ProcNumOrig),isInDoubt:_predetPatNumInDoubt==PatientCur.PatNum && _hashSetPredetInDoubt.Contains(procTP.ProcNumOrig));
+							predetRead.GetDateDeclinedOnly(procTP.ProcNumOrig),isInDoubt:workflowPredetermination?.MayHaveBeenSent==true
+								|| (_predetPatNumInDoubt==PatientCur.PatNum && _hashSetPredetInDoubt.Contains(procTP.ProcNumOrig)),isSentByServer:predetRead.IsSentByServer,
+							serverSending:predetRead.ServerSending);
 						if(!isCurrentPlan) {
 							PredetLogic.MakeReadOnly(predetCell,Lan.g(this,"A saved treatment plan shows the decisions read-only."));
 						}
@@ -199,6 +204,28 @@ namespace OpenPmsDental {
 				}
 			}
 			gridMain.ScrollValue=scrollValue;
+		}
+
+		///<summary>PREDET-SERVER: the server told that predeterminations of these patients changed (null: it can't say whose). The states are read again behind the ones on the screen, also when
+		///the server did not send yet as they were read: it may have begun since. While this program's own run is at them, that waits until it ends (PredetRunEnded).</summary>
+		public void PredetStatesChanged(IReadOnlyCollection<long>? listPatNums) {
+			PredetRead? predetRead=GetPredetReadForPatient();
+			if(IsDisposed || predetRead==null || (listPatNums!=null && !listPatNums.Contains(predetRead.PatNum))) {
+				return;
+			}
+			if(_hashSetPredetRunning.Contains(predetRead.PatNum)) {
+				_hashSetPredetChangedInRun.Add(predetRead.PatNum);
+				return;
+			}
+			_=PredetLoadAsync(predetRead.PatNum);
+		}
+
+		///<summary>What the server told meanwhile is read once now, unless the run itself has begun to read the states: with the quiet time over, the server sends at the same moment as this program would have.</summary>
+		private void PredetRunEnded(long patNum) {
+			_hashSetPredetRunning.Remove(patNum);
+			if(_hashSetPredetChangedInRun.Remove(patNum) && !IsDisposed && PatientCur?.PatNum==patNum && _predetPatNumReading!=patNum) {
+				_=PredetLoadAsync(patNum);
+			}
 		}
 
 		private async Task PredetLoadAsync(long patNum) {
@@ -286,9 +313,9 @@ namespace OpenPmsDental {
 			List<long> listProcNumsLapsed=listCells.Where(x => x.Kind==PredetCellKind.Lapsed && listProcNums.Contains(x.ProcNum)).Select(x => x.ProcNum).ToList();
 			PredetClient predetClient=PredetL.CreateClient();
 			string idempotencyKey=PredetClient.MakeIdempotencyKey(patNum,listProcNums,decision,DateTimeOffset.Now);
-			List<WorkflowPredetermination> listStates;
+			WorkflowPredeterminationList workflowPredeterminationList;
 			try {
-				listStates=await Task.Run(() => predetClient.Decide(patNum,listProcNums,decision,idempotencyKey));
+				workflowPredeterminationList=await Task.Run(() => predetClient.DecideWithServer(patNum,listProcNums,decision,idempotencyKey));
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("PREDET: a decision was refused: "+ex.ToLogLine());
@@ -308,6 +335,9 @@ namespace OpenPmsDental {
 			if(IsDisposed || PatientCur==null || PatientCur.PatNum!=patNum || _predetRead==null || _predetRead.PatNum!=patNum) {
 				return;
 			}
+			List<WorkflowPredetermination> listStates=workflowPredeterminationList.Items;
+			_predetRead.ServerSending=workflowPredeterminationList.ServerSending;
+			_predetRead.IsSentByServer=_predetRead.ServerSending!=null;
 			_predetRead.Items.RemoveAll(x => listStates.Any(y => y.ProcNum==x.ProcNum));
 			_predetRead.Items.AddRange(listStates.Where(x => x.PatNum==patNum));
 			_predetPatNumPending=patNum;
@@ -377,7 +407,8 @@ namespace OpenPmsDental {
 				bool isDoubtChanged=!hashSetInDoubt.SetEquals(_predetPatNumInDoubt==patNum ? _hashSetPredetInDoubt : new HashSet<long>());
 				_predetPatNumInDoubt=patNum;
 				_hashSetPredetInDoubt=hashSetInDoubt;
-				if(!predetRunResult.IsChanged) {
+				bool isReadOld=predetRunResult.IsLeftToServer && _predetRead?.IsSentByServer==false;//the server sends since they were read
+				if(!predetRunResult.IsChanged && !isReadOld) {
 					if(isDoubtChanged) {
 						PredetRefillKeepSelection();
 					}
@@ -394,7 +425,7 @@ namespace OpenPmsDental {
 				ApiLog.Write("PREDET: the predeterminations of patient "+patNum.ToString(CultureInfo.InvariantCulture)+" were not made: "+ex.GetType().Name);
 			}
 			finally {
-				_hashSetPredetRunning.Remove(patNum);
+				PredetRunEnded(patNum);
 			}
 		}
 		#endregion Making the preauthorizations

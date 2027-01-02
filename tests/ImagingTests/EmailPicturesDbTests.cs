@@ -94,6 +94,21 @@ namespace ImagingTests {
 		}
 		#endregion Helpers
 
+		///<summary>A PDF that came with a message without a picture was left behind when the message was sent on, and nobody was told. An answer goes without it, as before.</summary>
+		[TestMethod]
+		[DataRow("","Your form")]
+		[DataRow("<p>Your form</p>","Your form")]
+		public void Forward_TakesTheAttachmentsAlong_AlsoWithoutAPicture(string html,string text) {
+			EmailMessage emailMessageReceived=Received(text,html:html,namePicture:"");
+			emailMessageReceived.Attachments=new List<EmailAttach> { new EmailAttach { EmailAttachNum=71,DisplayedFileName="Consent.pdf",ActualFileName="In\\2.pdf" },
+				new EmailAttach { EmailAttachNum=72,DisplayedFileName="smime.p7s",ActualFileName="In\\3.p7s" } };
+			List<EmailMessage> listAnswers=GetAnswers(emailMessageReceived);
+			Assert.AreEqual("Consent.pdf",string.Join("|",listAnswers[2].Attachments.Select(x => x.DisplayedFileName)));
+			Assert.AreEqual(0L,listAnswers[2].Attachments[0].EmailAttachNum,"It is another message's from now on.");
+			Assert.AreEqual(71L,emailMessageReceived.Attachments[0].EmailAttachNum,"The received one keeps its own.");
+			Assert.AreEqual(0,listAnswers[0].Attachments.Count+listAnswers[1].Attachments.Count,"An answer");
+		}
+
 		#region Sending
 		[TestMethod]
 		public void Send_APictureFromElsewhere_StopsWithItsName() {

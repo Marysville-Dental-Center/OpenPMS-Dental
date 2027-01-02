@@ -26,7 +26,7 @@ namespace ApiTrialTests.Reads {
 				("as Medical shows them",x => Diseases.GetPatientDiseases(x,includeInactive:false)),("as Medical shows all",x => Diseases.GetPatientDiseases(x,includeInactive:true)));
 			yield return MakeOfPatient<MedicationPat>("medications","medicationpat",new[] { "MedicationPats.Refresh","MedicationPats.GetMedPatsForReconcile" },("all",x => MedicationPats.Refresh(x,includeDiscontinued:true)),
 				("taken now",x => MedicationPats.Refresh(x,includeDiscontinued:false)),("to reconcile",x => MedicationPats.GetMedPatsForReconcile(x)));
-			yield return MakeOfPatient<RxPat>("prescriptions","rxpat",new[] { "RxPats.GetAllForPat" },("prescriptions",x => RxPats.GetAllForPat(x)));
+			yield return MakeOfPatient<RxPat>("prescriptions","rxpat",new[] { "RxPats.GetAllTypesForPat" },("prescriptions",x => RxPats.GetAllTypesForPat(x)));
 			yield return MakeOfPatient<Intervention>("interventions","intervention",new[] { "Interventions.Refresh" },("all",x => Interventions.Refresh(x)),("tobacco",x => Interventions.Refresh(x,InterventionCodeSet.TobaccoCessation)));
 			yield return MakeOfPatient<Encounter>("encounters","encounter",new[] { "Encounters.Refresh" },("all",x => Encounters.Refresh(x)));
 			yield return MakeOfPatient<FamilyHealth>("family health","familyhealth",new[] { "FamilyHealths.GetFamilyHealthForPat" },("all",x => FamilyHealths.GetFamilyHealthForPat(x)));
@@ -135,6 +135,14 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial(NAME+"alerts of a prescription") { Covers=new[] { "RxAlertOfPatient.Get" },Operations=new[] { ApiOperations.ListRxAlertMatches },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetRxDefNums(x).SelectMany(rxDefNum => GetPatNumsMedical(x).Select(patNum => new ReadCase("RxDefNum "+rxDefNum+", PatNum "+patNum,() => ShowAlerts(RxAlertOfPatient.Get(patNum,rxDefNum))) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } })) };
+			yield return new ReadTrial(NAME+"whether the note of a problem is the patient's own") { Covers=new[] { "PatientsOwnWords.ReadForms" },Rights=new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },//the problem's: the forms take more
+				Operations=new[] { ApiRowTables.Get<Disease>().Get!,ApiOperations.GetPatientForms,ApiOperations.GetEFormWhole,ApiOperations.GetSheetWhole },
+				Cases=x => x.GetNums("(SELECT DiseaseNum FROM disease INNER JOIN eform ON eform.PatNum=disease.PatNum WHERE PatNote!='' GROUP BY DiseaseNum ORDER BY DiseaseNum LIMIT 3) UNION (SELECT DiseaseNum FROM disease INNER JOIN sheet "
+					+"ON sheet.PatNum=disease.PatNum AND sheet.IsDeleted=0 AND sheet.SheetType IN ("+(int)SheetTypeEnum.PatientForm+","+(int)SheetTypeEnum.MedicalHistory+") WHERE PatNote!='' GROUP BY DiseaseNum ORDER BY DiseaseNum LIMIT 3)")
+					.Select(diseaseNum => new ReadCase("DiseaseNum "+diseaseNum,() => {
+						Disease disease=Diseases.GetOne(diseaseNum);
+						return new PatientsOwnWords(disease.PatNum).IsProblem(disease.PatNote).ToString();
+					})) };
 			yield return new ReadTrial(NAME+"rules for clinical decisions") { Covers=new[] { "EhrTriggers.TriggerMatch","EhrTriggers.TriggerMatchEach" },Operations=new[] { ApiOperations.MatchEhrTriggers },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetPatNumsMedical(x).SelectMany(patNum => new[] {
 					new ReadCase("all definitions, PatNum "+patNum,() => ShowRules(EhrTriggers.TriggerMatchEach(GetDefinitions(x),Patients.GetPat(patNum)))),

@@ -1,0 +1,1787 @@
+{
+	"About": "Incoming HL7 messages with what Open PMS - Dental makes of them, each read on the records of records.sql. InternalType: the built-in definition that is enabled (built-in-definitions.tsv), or EcwOlder for the formats without one. Bugs: the numbers in docs/specs/api-hl7.md, section 8, of what the program does wrong here and the API does right. Reader: Process (by a definition), or the older eClinicalWorks readers Adt, AdtStandalone and Siu. Message: its segments, joined by CR. Error: the reader ended with an error. Log: what went to the Windows event log. Rows: by table, Added (without the columns that are empty, 0 or a date of the year 1, but for HL7Status), Changed (the key, and each changed column as before and after) and Deleted (keys). All values are text as the database gives them. {now} and {today}: the time and the day of reading. New keys count from 95001. Differences that the areas' own designs have settled (section 7, number 14) are not marked. In an answer's MsgText the time and its own number are those of cases.json. Left out: hl7msg.MsgText where it is the message itself, securitylog.CompName, the SecurityHash columns, and the tables signalod and securityloghash. Made by Hl7SetDbTests; write it anew with OPMS_WRITE_HL7_SET=1.",
+	"Cases": [
+		{
+			"Case": "eCWTight new patient, new guarantor",
+			"InternalType": "eCWTight",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|91001||A91|Newman^Nora^N||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|91002|Newman^Greta^G||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19550607|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"91001","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","FeeSched":"53","BillingType":"90001","ChartNumber":"A91","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"},
+						{"PatNum":"91002","LName":"Newman","FName":"Greta","MiddleI":"G","Gender":"1","Birthdate":"1955-06-07","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","BillingType":"90001","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"91001","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"91001"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"91001","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91001"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '6/7/1955'","PatNum":"91002"},
+						{"SecurityLogNum":"95004","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"91002","LogSource":"3"},
+						{"SecurityLogNum":"95005","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91001"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWTight appointment changed",
+			"InternalType": "eCWTight",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"SCH|1|90601|||||Bring the X-rays||||^^3600^20260402090000^20260402100000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|||||||E102^Baker^Thomas^||||||||||||90601"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"PriProv":["90101","90102"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","Pattern":["/XXXXXX/","XXXXXXXXXXXX"],"Note":["First line\r\nsecond line","First line\r\nsecond line\r\nBring the X-rays"],"ProvNum":["90101","90102"],"AptDateTime":["2026-03-02 09:30:00","2026-04-02 09:00:00"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"XXXXXXXXXXXX","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nBring the X-rays","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-04-02 09:00:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"},
+						{"HistApptNum":"95002","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"XXXXXXXXXXXX","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nBring the X-rays","ProvNum":"90102","ProvHyg":"90102","AptDateTime":"2026-04-02 09:00:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				},
+				"provider": {
+					"Changed": [
+						{"ProvNum":"90102","FName":["Tom","Thomas"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from HygBaker- Baker, Thomas to HygBaker- Baker, Thomas due to an indound HL7 message PV1 segment.","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull new patient, new guarantor",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|91001||A91|Newman^Nora^N||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|91002|Newman^Greta^G||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19550607|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"91001","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","FeeSched":"53","BillingType":"90001","ChartNumber":"A91","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"},
+						{"PatNum":"91002","LName":"Newman","FName":"Greta","MiddleI":"G","Gender":"1","Birthdate":"1955-06-07","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","BillingType":"90001","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"91001","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"91001"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"91001","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91001"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '6/7/1955'","PatNum":"91002"},
+						{"SecurityLogNum":"95004","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"91002","LogSource":"3"},
+						{"SecurityLogNum":"95005","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91001"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull a patient who is there",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90501||A501|Example^Janet^R^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90501|Example^Janet^R^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","FName":["Jane","Janet"],"MiddleI":["Q","R"],"SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull fields left empty",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Bugs": [4],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90501||A501|Example^Jane^||||||||||||||||",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90501|Example^Jane^||||||||"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","MiddleI":["Q",""],"Gender":["1","2"],"Position":["1","0"],"SSN":["900551111",""],"Address":["1 Old St",""],"Address2":["Apt 2",""],"City":["Salem",""],"State":["OR",""],"Zip":["97301",""],"HmPhone":["(503)555-0101",""],"WkPhone":["(503)555-0102",""],"Title":["Ms",""]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90501","Race":"-1","CdcrecCode":"2131-1"}
+					],
+					"Deleted": ["1","2"]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull no last name",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Bugs": [2],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|91003||A93|^Nora^||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|91003|^Nora^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Log": [
+				"Message not processed due to missing first or last name. PatNum:91003"
+			],
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Message not processed due to missing first or last name. PatNum:91003"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull the number of a merged chart",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90506||A506|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90506|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull the number of a deleted chart",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90505||A505|Gone^Dale^||19700115|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90505|Gone^Dale^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19700115|Female|||900552222"
+			],
+			"Error": "Could not process HL7 message.  The chart of the patient with the number or name in this message (PatNum 90505) was deleted.  Nothing was changed.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  The chart of the patient with the number or name in this message (PatNum 90505) was deleted.  Nothing was changed."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder new patient, new guarantor",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|91001||A91|Newman^Nora^N||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|91002|Newman^Greta^G||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19550607|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"91001","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","FeeSched":"53","BillingType":"90001","ChartNumber":"A91","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"},
+						{"PatNum":"91002","LName":"Newman","FName":"Greta","MiddleI":"G","Gender":"1","Birthdate":"1955-06-07","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91002","PriProv":"90101","BillingType":"90001","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"91001","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '6/7/1955'","PatNum":"91002"},
+						{"SecurityLogNum":"95002","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7 for eCW.","PatNum":"91002","LogSource":"3"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91001"},
+						{"SecurityLogNum":"95004","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7 for eCW.","PatNum":"91001","LogSource":"3"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder a patient who is there",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90501||A501|Example^Janet^R^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90501|Example^Janet^R^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","FName":["Jane","Janet"],"MiddleI":["Q","R"],"SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]}
+			}
+		},
+		{
+			"Case": "EcwOlder fields left empty",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Bugs": [4],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90501||A501|Example^Jane^||||||||||||||||",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90501|Example^Jane^||||||||"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","MiddleI":["Q",""],"Gender":["1","2"],"Position":["1","0"],"SSN":["900551111",""],"Address":["1 Old St",""],"Address2":["Apt 2",""],"City":["Salem",""],"State":["OR",""],"Zip":["97301",""],"HmPhone":["(503)555-0101",""],"WkPhone":["(503)555-0102",""]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90501","Race":"-1","CdcrecCode":"2131-1"}
+					],
+					"Deleted": ["1","2"]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder no last name",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Bugs": [2],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|91003||A93|^Nora^||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|91003|^Nora^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Log": [
+				"Guarantor not processed due to missing first or last name. PatNum of patient:91003",
+				"Patient demographics not processed due to missing first or last name. PatNum:91003"
+			],
+			"Rows": {}
+		},
+		{
+			"Case": "EcwOlder the number of a merged chart",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90506||A506|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90506|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]}
+			}
+		},
+		{
+			"Case": "EcwOlder the number of a deleted chart",
+			"InternalType": "EcwOlder",
+			"Reader": "Adt",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|90505||A505|Gone^Dale^||19700115|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|90505|Gone^Dale^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19700115|Female|||900552222"
+			],
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  The chart of the patient with the number or name in this message (PatNum 90505) was deleted.  Nothing was changed."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull appointment of a new patient, with a new provider",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S12|MSG0001|P|2.3",
+				"SCH|1|91101|||||Checkup||||^^2400^20260401100000^20260401104000",
+				"PID|1|91004||A94|Newman^Otto^||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"AIG|1||E900^Dole, Mary K||||"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"91004","LName":"Newman","FName":"Otto","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91004","PriProv":"95001","FeeSched":"53","BillingType":"90001","ChartNumber":"A94","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"91004","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"appointment": {
+					"Added": [
+						{"AptNum":"91101","PatNum":"91004","AptStatus":"1","Pattern":"XXXXXXXX","Confirmed":"19","Note":"Checkup","ProvNum":"95001","AptDateTime":"2026-04-01 10:00:00","DateTStamp":"{now}","SecDateTEntry":"{now}"}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","AptNum":"91101","PatNum":"91004","AptStatus":"1","Pattern":"XXXXXXXX","Confirmed":"19","Note":"Checkup","ProvNum":"90101","AptDateTime":"2026-04-01 10:00:00","DateTStamp":"{now}","SecDateTEntry":"{now}"},
+						{"HistApptNum":"95002","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"91101","PatNum":"91004","AptStatus":"1","Pattern":"XXXXXXXX","Confirmed":"19","Note":"Checkup","ProvNum":"95001","AptDateTime":"2026-04-01 10:00:00","DateTStamp":"{now}","SecDateTEntry":"{now}"}
+					]
+				},
+				"provider": {
+					"Added": [
+						{"ProvNum":"95001","Abbr":"E900","LName":"Dole","FName":"Mary","MI":"K","FeeSched":"53","DateTStamp":"{now}","EcwID":"E900"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"91101","DateTStamp":"{now}","PatNum":"91004"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"91004","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91004"},
+						{"SecurityLogNum":"95003","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from E900- Dole, Mary to E900- Dole, Mary due to an indound HL7 message AIG segment.","PatNum":"91004"},
+						{"SecurityLogNum":"95004","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91004"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull appointment changed",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"SCH|1|90601|||||Bring the X-rays||||^^3600^20260402090000^20260402100000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|||||||E102^Baker^Thomas^||||||||||||90601"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"PriProv":["90101","90102"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","Pattern":["/XXXXXX/","XXXXXXXXXXXX"],"Note":["First line\r\nsecond line","First line\r\nsecond line\r\nBring the X-rays"],"ProvNum":["90101","90102"],"AptDateTime":["2026-03-02 09:30:00","2026-04-02 09:00:00"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"XXXXXXXXXXXX","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nBring the X-rays","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-04-02 09:00:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"},
+						{"HistApptNum":"95002","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"XXXXXXXXXXXX","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nBring the X-rays","ProvNum":"90102","ProvHyg":"90102","AptDateTime":"2026-04-02 09:00:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				},
+				"provider": {
+					"Changed": [
+						{"ProvNum":"90102","FName":["Tom","Thomas"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from HygBaker- Baker, Thomas to HygBaker- Baker, Thomas due to an indound HL7 message PV1 segment.","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull appointment cancelled, without a time",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S15|MSG0001|P|2.3",
+				"SCH|1|90601|||||Cancelled by phone||||",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","AptStatus":["1","5"],"Note":["First line\r\nsecond line","First line\r\nsecond line\r\nAppointment set broken via HL7.\r\nCancelled by phone"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"5","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nAppointment set broken via HL7.\r\nCancelled by phone","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull a new appointment without a time",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S12|MSG0001|P|2.3",
+				"SCH|1|91102|||||Checkup||||",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Error": "Could not process HL7 message.  The message has no time for a new appointment.  Appointment ID: 91102.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  The message has no time for a new appointment.  Appointment ID: 91102."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWFull the appointment of somebody else",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"SCH|1|90602|||||Checkup||||^^1200^20260402090000^20260402092000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Error": "Appointment does not match patient of the message, apt.PatNum: 90504, pat.PatNum: 90501",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder appointment of a new patient, with a new provider",
+			"InternalType": "EcwOlder",
+			"Reader": "Siu",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S12|MSG0001|P|2.3",
+				"SCH|1|91101|||||Checkup||||^^2400^20260401100000^20260401104000",
+				"PID|1|91004||A94|Newman^Otto^||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"AIG|1||E900^Dole, Mary K||||"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"91004","LName":"Newman","FName":"Otto","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"91004","PriProv":"95001","FeeSched":"53","BillingType":"90001","ChartNumber":"A94","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"91004","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"appointment": {
+					"Added": [
+						{"AptNum":"91101","PatNum":"91004","AptStatus":"1","Pattern":"XXXXXXXX","Confirmed":"19","Note":"Checkup","ProvNum":"95001","AptDateTime":"2026-04-01 10:00:00","DateTStamp":"{now}","SecDateTEntry":"{now}"}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","AptNum":"91101","PatNum":"91004","AptStatus":"1","Pattern":"XXXXXXXX","Confirmed":"19","Note":"Checkup","ProvNum":"95001","AptDateTime":"2026-04-01 10:00:00","DateTStamp":"{now}","SecDateTEntry":"{now}"}
+					]
+				},
+				"provider": {
+					"Added": [
+						{"ProvNum":"95001","Abbr":"E900","LName":"Dole, Mary K","FeeSched":"53","DateTStamp":"{now}","EcwID":"E900"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"91004"},
+						{"SecurityLogNum":"95002","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7 for eCW.","PatNum":"91004","LogSource":"3"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder appointment changed",
+			"InternalType": "EcwOlder",
+			"Reader": "Siu",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"SCH|1|90601|||||Bring the X-rays||||^^3600^20260402090000^20260402100000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|||||||E102^Baker^Thomas^||||||||||||90601"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"PriProv":["90101","90102"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","Pattern":["/XXXXXX/","XXXXXXXXXXXX"],"Note":["First line\r\nsecond line","Bring the X-rays"],"ProvNum":["90101","90102"],"AptDateTime":["2026-03-02 09:30:00","2026-04-02 09:00:00"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"XXXXXXXXXXXX","Confirmed":"90002","Op":"90041","Note":"Bring the X-rays","ProvNum":"90102","ProvHyg":"90102","AptDateTime":"2026-04-02 09:00:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				},
+				"provider": {
+					"Changed": [
+						{"ProvNum":"90102","FName":["Tom","Thomas"]}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder appointment cancelled, without a time",
+			"InternalType": "EcwOlder",
+			"Reader": "Siu",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S15|MSG0001|P|2.3",
+				"SCH|1|90601|||||Cancelled by phone||||",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","Note":["First line\r\nsecond line","Cancelled by phone"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"Cancelled by phone","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder a new appointment without a time",
+			"InternalType": "EcwOlder",
+			"Reader": "Siu",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S12|MSG0001|P|2.3",
+				"SCH|1|91102|||||Checkup||||",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Log": [
+				"Appointment not processed. The message has no time for a new appointment. AptNum:91102"
+			],
+			"Rows": {}
+		},
+		{
+			"Case": "EcwOlder the appointment of somebody else",
+			"InternalType": "EcwOlder",
+			"Reader": "Siu",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"SCH|1|90602|||||Checkup||||^^1200^20260402090000^20260402092000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Log": [
+				"Appointment does not match patient of the message, apt.PatNum:90504, pat.PatNum:90501"
+			],
+			"Rows": {}
+		},
+		{
+			"Case": "eCWFull another segment before the appointment's",
+			"InternalType": "eCWFull",
+			"Reader": "Process",
+			"Bugs": [9],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SIU^S14|MSG0001|P|2.3",
+				"EVN|S14|20260301080000||",
+				"SCH|1|90601|||||Later||||^^1200^20260402090000^20260402092000",
+				"PID|1|90501||A501|Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|"
+			],
+			"Error": "MySqlException",
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWStandalone standalone: by chart number",
+			"InternalType": "eCWStandalone",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|502|||Example^Bob^R||19780704|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|502|Example^Bob^R||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19780704|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90502","FName":["Robert","Bob"],"MiddleI":["","R"],"Gender":["0","1"],"SSN":["","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90502","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90502"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWStandalone standalone: by name and birth date",
+			"InternalType": "eCWStandalone",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|9077|||Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9077|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"],"ChartNumber":["A501","9077"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWStandalone standalone: new patient, new guarantor",
+			"InternalType": "eCWStandalone",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|9091|||Newman^Nora^N||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9092|Newman^Greta^G||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19550607|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"95001","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"95002","PriProv":"90101","FeeSched":"53","BillingType":"90001","ChartNumber":"9091","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"},
+						{"PatNum":"95002","LName":"Newman","FName":"Greta","MiddleI":"G","Gender":"1","Birthdate":"1955-06-07","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"95002","PriProv":"90101","BillingType":"90001","ChartNumber":"9092","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"95001","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"95001"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"95001","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"95001"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '6/7/1955'","PatNum":"95002"},
+						{"SecurityLogNum":"95004","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"95002","LogSource":"3"},
+						{"SecurityLogNum":"95005","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"95001"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWStandalone standalone: two patients of one name",
+			"InternalType": "eCWStandalone",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|9099|||Twin^Lee^||19900505|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9099|Twin^Lee^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19900505|Female|||900552222"
+			],
+			"Error": "Could not process HL7 message.  It is not known who the patient is: 2 patients have the name and birth date in this message, and no number in it says which one (PatNum 90507, 90508).  Nothing was changed.  Enter chart number 9099 in the right chart, or merge them if they are one person.  The next message is then taken.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  It is not known who the patient is: 2 patients have the name and birth date in this message, and no number in it says which one (PatNum 90507, 90508).  Nothing was changed.  Enter chart number 9099 in the right chart, or merge them if they are one person.  The next message is then taken."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "eCWStandalone standalone: a number with a letter",
+			"InternalType": "eCWStandalone",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|A501|||Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|A501|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder standalone: by chart number",
+			"InternalType": "EcwOlder",
+			"Reader": "AdtStandalone",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|502|||Example^Bob^R||19780704|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|502|Example^Bob^R||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19780704|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90502","FName":["Robert","Bob"],"MiddleI":["","R"],"Gender":["0","1"],"SSN":["","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["","(503)555-0112"],"Guarantor":["90501","90502"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90502","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder standalone: by name and birth date",
+			"InternalType": "EcwOlder",
+			"Reader": "AdtStandalone",
+			"Bugs": [12],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|9077|||Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9077|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900552222"],"Address":["1 Old St","2 New St"],"Address2":["Apt 2","Unit 3"],"Zip":["97301","97302"],"HmPhone":["(503)555-0101","(503)555-0111"],"WkPhone":["(503)555-0102","(503)555-0112"],"FeeSched":["0","53"]}
+					]
+				},
+				"patientrace": {"Deleted":["2"]}
+			}
+		},
+		{
+			"Case": "EcwOlder standalone: new patient, new guarantor",
+			"InternalType": "EcwOlder",
+			"Reader": "AdtStandalone",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04|MSG0001|P|2.3",
+				"EVN|A04|20260301080000||",
+				"PID|1|9091|||Newman^Nora^N||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9092|Newman^Greta^G||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19550607|Female|||900552222"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"95001","LName":"Newman","FName":"Greta","MiddleI":"G","Gender":"1","Birthdate":"1955-06-07","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"95001","PriProv":"90101","BillingType":"90001","ChartNumber":"9092","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"},
+						{"PatNum":"95002","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1980-02-10","SSN":"900552222","Address":"2 New St","Address2":"Unit 3","City":"Salem","State":"OR","Zip":"97302","HmPhone":"(503)555-0111","WkPhone":"(503)555-0112","Guarantor":"95001","PriProv":"90101","FeeSched":"53","BillingType":"90001","ChartNumber":"9091","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"95002","Race":"-1","CdcrecCode":"2106-3"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '6/7/1955'","PatNum":"95001"},
+						{"SecurityLogNum":"95002","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7 for eCW.","PatNum":"95001","LogSource":"3"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '2/10/1980'","PatNum":"95002"},
+						{"SecurityLogNum":"95004","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7 for eCW.","PatNum":"95002","LogSource":"3"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder standalone: two patients of one name",
+			"InternalType": "EcwOlder",
+			"Reader": "AdtStandalone",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|9099|||Twin^Lee^||19900505|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|9099|Twin^Lee^||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19900505|Female|||900552222"
+			],
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  It is not known who the patient is: 2 patients have the name and birth date in this message, and no number in it says which one (PatNum 90507, 90508).  Nothing was changed.  Enter chart number 9099 in the right chart, or merge them if they are one person.  The next message is then taken."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "EcwOlder standalone: a number with a letter",
+			"InternalType": "EcwOlder",
+			"Reader": "AdtStandalone",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08|MSG0001|P|2.3",
+				"EVN|A08|20260301080000||",
+				"PID|1|A501|||Example^Jane^Q^^Ms||19800210|Female||White|2 New St^Unit 3^Salem^OR^97302||5035550111|5035550112||Married|||900552222|||Standard",
+				"PV1|1|",
+				"IN1|1|",
+				"GT1|1|A501|Example^Jane^Q^^Ms||2 New St^Unit 3^Salem^OR^97302|5035550111|5035550112|19800210|Female|||900552222"
+			],
+			"Error": "FormatException",
+			"Rows": {}
+		},
+		{
+			"Case": "v2.6 patient with everything",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI~4455^5^M11^&9.8.5.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121~^PRN^CP^^^503^5550123~^PRN^Internet^jane.new@example.com|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|11|South Clinic^Room Two^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole||||Example Elementary^^^^^S|||||||3",
+				"GT1|1|90502^0^M11^&1.2.3.4.2&HL7^PI|Example^Robert^T^^Mr||3 Newer St^Apt 9^Albany^OR^97321|^PRN^PH^^^503^5550121~^PRN^Internet^robert.new@example.com|^WPN^PH^^^503^5550124|19780704|M|||900554444"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"WirelessPhone":["(503)555-0103","(503)555-0123"],"Guarantor":["90501","90502"],"Email":["jane@example.com","jane.new@example.com"],"PriProv":["90101","90103"],"AddrNote":["Old note","Gate code\r\non the left"],"GradeLevel":["0","11"],"Urgency":["2","3"],"ClinicNum":["90021","90022"]},
+						{"PatNum":"90502","MiddleI":["","T"],"SSN":["","900554444"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["","(503)555-0124"],"Email":["robert@example.com","robert.new@example.com"],"Title":["","Mr"]}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Patient","IDInternal":"90501","IDExternal":"4455","rootExternal":"9.8.5.2"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient clinic changed from 'North' to 'South'\r\nFrom an inbound HL7 message (PV1 segment).","PatNum":"90501"},
+						{"SecurityLogNum":"95002","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from DrCole- Cole, Ann to DrCole- Cole, Ann due to an indound HL7 message PV1 segment.","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 new patient",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1||8899^4^M11^&9.8.5.2&HL7^PI||Newman^Nora^N^^Ms||19910305|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|11|South Clinic^Room Two^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole||||Example Elementary^^^^^S|||||||3"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"95001","LName":"Newman","FName":"Nora","MiddleI":"N","Gender":"1","Position":"1","Birthdate":"1991-03-05","SSN":"900553333","Address":"3 Newer St","Address2":"Apt 9","City":"Albany","State":"OR","Zip":"97321","HmPhone":"(503)555-0121","WkPhone":"(503)555-0122","Guarantor":"95001","PriProv":"90103","BillingType":"90001","AddrNote":"Gate code\r\non the left","GradeLevel":"11","Urgency":"3","ClinicNum":"90022","Title":"Ms","SiteNum":"90031","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"95001","Race":"-1","CdcrecCode":"2106-3"},
+						{"PatientRaceNum":"95002","PatNum":"95001","Race":"-1","CdcrecCode":"2186-5"}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Patient","IDInternal":"95001","IDExternal":"8899","rootExternal":"9.8.5.2"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"95001"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"95001","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '3/5/1991'","PatNum":"95001"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient clinic changed from 'None' to 'South'\r\nFrom an inbound HL7 message (PV1 segment).","PatNum":"95001"},
+						{"SecurityLogNum":"95004","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from DrCole- Cole, Ann to DrCole- Cole, Ann due to an indound HL7 message PV1 segment.","PatNum":"95001"},
+						{"SecurityLogNum":"95005","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '3/5/1991'","PatNum":"95001"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 found by another program's number",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [4],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1||7684^^^&9.8.7.2&HL7^PI||Example^Jeanne^Q^^Ms||19800211|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","FName":["Jane","Jeanne"],"Birthdate":["1980-02-10","1980-02-11"],"SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"],"ChartNumber":["A501",""]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '2/10/1980' to '2/11/1980'","PatNum":"90501"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '2/10/1980' to '2/11/1980'","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 a wrong check digit counts for nothing",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A04^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1||90501^2^M11^&1.2.3.4.2&HL7^PI||Newman^Nils^||19920406|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Added": [
+						{"PatNum":"95001","LName":"Newman","FName":"Nils","Gender":"1","Position":"1","Birthdate":"1992-04-06","SSN":"900553333","Address":"3 Newer St","Address2":"Apt 9","City":"Albany","State":"OR","Zip":"97321","HmPhone":"(503)555-0121","WkPhone":"(503)555-0122","Guarantor":"95001","PriProv":"90101","BillingType":"90001","AddrNote":"Gate code\r\non the left","Urgency":"2","DateTStamp":"{now}","BillingCycleDay":"1","SecDateEntry":"{today}"}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"95001","Race":"-1","CdcrecCode":"2106-3"},
+						{"PatientRaceNum":"95002","PatNum":"95001","Race":"-1","CdcrecCode":"2186-5"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"95001"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"106","LogDateTime":"{now}","LogText":"Created from HL7.","PatNum":"95001","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '4/6/1992'","PatNum":"95001"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '4/6/1992'","PatNum":"95001"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 e-mail address of another patient",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^Internet^robert@example.com|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501","Note":"The e-mail address was left out: it is already on another patient's chart. PatNum: 90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 two patients of one name",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1||||Twin^Lee^||19900505|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Error": "Could not process HL7 message.  It is not known who the patient is: 2 patients have the name and birth date in this message, and no number in it says which one (PatNum 90507, 90508).  Nothing was changed.  If they are one person, merge them.  The next message is then taken.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  It is not known who the patient is: 2 patients have the name and birth date in this message, and no number in it says which one (PatNum 90507, 90508).  Nothing was changed.  If they are one person, merge them.  The next message is then taken."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 a birth date that does not exist",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19801340|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 fields left empty",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [4],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|||Example^Jane^Q||||||||||||||",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","Gender":["1","2"],"Position":["1","0"],"SSN":["900551111",""],"Address":["1 Old St",""],"Address2":["Apt 2",""],"City":["Salem",""],"State":["OR",""],"Zip":["97301",""],"HmPhone":["(503)555-0101",""],"WkPhone":["(503)555-0102",""],"ChartNumber":["A501",""],"Title":["Ms",""]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90501","Race":"-1","CdcrecCode":"2131-1"}
+					],
+					"Deleted": ["1","2"]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 escaped characters in a name",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [5],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example \\T\\ Sons^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","LName":["Example","Example T Sons"],"SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 no patient segment",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PV1|1|||||||||||||||||2"
+			],
+			"Error": "Could not process HL7 message.  Could not process the HL7 message due to missing PID segment.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process the HL7 message due to missing PID segment."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 no message of this kind",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ORM^O01|MSG0001|P|2.6",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333"
+			],
+			"Error": "Could not process HL7 message.  No definition for this type of message in the enabled HL7Def.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}","Note":"Could not process HL7 message.  No definition for this type of message in the enabled HL7Def."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 medications and allergies",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [3],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"OBX|1|CE|1001^Examplicillin^RXNORM",
+				"OBX|2|CE|9999^Unknown^RXNORM",
+				"OBX|3|CE|1002^Sampleprofen^NDC",
+				"AL1|1|DA|1001^Examplicillin^RXNORM",
+				"AL1|2|FA|1001^Examplicillin^RXNORM",
+				"AL1|3|DA|1002^Sampleprofen^RXNORM"
+			],
+			"Log": [
+				"A medication was not added for patient with PatNum=90501.  There is not a medication in the database with the RxNorm code of 9999.",
+				"A medication was not added for patient with PatNum=90501.  Only RxNorm codes are currently allowed in the OBX segment.  The code system name provided was NDC.",
+				"A drug allergy was not added for patient with PatNum=90501.  Only drug allergies, identified by type 'DA', are currently allowed in the AL1 segment.  The allergen type received was 'fa'.",
+				"A drug allergy was not added for patient with PatNum=90501.  There is not a drug allergy in the database with an RxNorm code of 1002."
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"allergy": {
+					"Added": [
+						{"AllergyNum":"95001","AllergyDefNum":"90311","PatNum":"90501","StatusIsActive":"1","DateTStamp":"{now}"}
+					]
+				},
+				"medicationpat": {
+					"Added": [
+						{"MedicationPatNum":"95001","PatNum":"90501","MedicationNum":"90301","DateTStamp":"{now}","ProvNum":"90101","RxCui":"1001"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 problem new, and one that is there already",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||PPR^PC1^PPR_PC1|MSG0001|P|2.6",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PRB|AD|20260301080000|222000^^SNM|P-2^^9.8.7.9|||20240115||20250630"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"disease": {
+					"Added": [
+						{"DiseaseNum":"95001","PatNum":"90501","DiseaseDefNum":"90322","DateTStamp":"{now}","DateStart":"2024-01-15","DateStop":"2025-06-30"}
+					],
+					"Changed": [
+						{"DiseaseNum":"90402","ProbStatus":["0","2"]}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Problem","IDInternal":"95001","IDExternal":"P-2","rootExternal":"9.8.7.9"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 problem known by its number",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||PPR^PC1^PPR_PC1|MSG0001|P|2.6",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PRB|UP|20260301080000|111000^^SNM|P-1^^9.8.7.9|||20190202||20200303"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"disease": {
+					"Changed": [
+						{"DiseaseNum":"90401","DateStart":["2019-01-01","2019-02-02"],"DateStop":["0001-01-01","2020-03-03"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 problems that are not taken",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [3],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||PPR^PC1^PPR_PC1|MSG0001|P|2.6",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PRB|DE|20260301080000|111000^^SNM|P-3^^9.8.7.9|||20240115",
+				"PRB|AD|20260301080000|333000^^SNM|P-4^^9.8.7.9|||20240115",
+				"PRB|AD|20260301080000|111000^^I10|P-5^^9.8.7.9|||20240115",
+				"PRB|AD|20260301080000|111000^^SNM||||20240115",
+				"PRB|AD|20260301080000|111000^^SNM|7684^^9.8.7.2|||20240115"
+			],
+			"Log": [
+				"The PRB segment was not processed.  The action codes supported are 'AD' for add or 'UP' for update.",
+				"The PRB segment was not processed.  The code is not attached to an existing problem definition or is not a SNOMEDCT code.",
+				"The PRB segment was not processed.  The code is not attached to an existing problem definition or is not a SNOMEDCT code.",
+				"The PRB segment was not processed.  The problem does not have a unique ID with assigning authority root.",
+				"The PRB segment was not processed.  The problem has a unique ID with assigning authority root that has already been used to identify an object of type Patient."
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 procedures of each treatment area",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PR1|1||D0120^^CD2^^^^2014|An exam\\.br\\with two lines|20260110|C|||||||||||||Q-1^^9.8.7.8",
+				"PR1|2||D2392^^CD2^^^^2014||20260110|TP||||||||||3&OM|||Q-2^^9.8.7.8",
+				"PR1|3||D2740^^CD2^^^^2014||20260110|EO||||||||||14",
+				"PR1|4||D4341^^CD2^^^^2014||20260110|TP||||||||||&UL",
+				"PR1|5||D5110^^CD2^^^^2014||20260110|EC||||||||||&U",
+				"PR1|6||D5213^^CD2^^^^2014||20260110|||||||||||2,3,4",
+				"PR1|7||T2740LAB^^CD2^^^^2014||20260110|TP||||||||||&2",
+				"PR1|8||D7140^^CD2^^^^2014||20260111|C||||||||||T"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"procedurelog": {
+					"Added": [
+						{"ProcNum":"95001","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"50","ProcStatus":"2","ProvNum":"90102","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90201","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}","DateComplete":"{today}"},
+						{"ProcNum":"95002","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"210.5","Surf":"MO","ToothNum":"3","ProcStatus":"1","ProvNum":"90101","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90202","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95003","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"1100","ToothNum":"14","ProcStatus":"4","ProvNum":"90101","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90203","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95004","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"240","Surf":"UL","ProcStatus":"1","ProvNum":"90102","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90204","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95005","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"1800","Surf":"U","ProcStatus":"3","ProvNum":"90101","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90205","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95006","PatNum":"90501","ProcDate":"2026-01-10","ProcFee":"1500","ToothRange":"2,3,4","ProcStatus":"1","ProvNum":"90103","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90206","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95007","PatNum":"90501","ProcDate":"2026-01-10","Surf":"2","ProcStatus":"1","ProvNum":"90101","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90210","UnitQty":"1","DateTP":"2026-01-10","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}"},
+						{"ProcNum":"95008","PatNum":"90501","ProcDate":"2026-01-11","ProcFee":"180","ToothNum":"T","ProcStatus":"2","ProvNum":"90101","DateEntryC":"{today}","ClinicNum":"90021","CodeNum":"90207","UnitQty":"1","DateTP":"2026-01-11","SiteNum":"90031","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}","DateComplete":"{today}"}
+					]
+				},
+				"procnote": {
+					"Added": [
+						{"ProcNoteNum":"95001","PatNum":"90501","ProcNum":"95001","EntryDateTime":"{now}","Note":"An exam\r\nwith two lines"}
+					]
+				},
+				"claimproc": {
+					"Added": [
+						{"ClaimProcNum":"95001","ProcNum":"95002","PatNum":"90501","ProvNum":"90101","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEst":"60.5","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"},
+						{"ClaimProcNum":"95002","ProcNum":"95003","PatNum":"90501","ProvNum":"90101","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"},
+						{"ClaimProcNum":"95003","ProcNum":"95004","PatNum":"90501","ProvNum":"90102","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"},
+						{"ClaimProcNum":"95004","ProcNum":"95005","PatNum":"90501","ProvNum":"90101","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"},
+						{"ClaimProcNum":"95005","ProcNum":"95006","PatNum":"90501","ProvNum":"90103","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"},
+						{"ClaimProcNum":"95006","ProcNum":"95007","PatNum":"90501","ProvNum":"90101","Status":"6","PlanNum":"90071","DateCP":"2026-01-10","AllowedOverride":"-1","PercentOverride":"-1","CopayAmt":"-1","CopayOverride":"-1","ProcDate":"2026-01-10","DedEstOverride":"-1","InsEstTotalOverride":"-1","PaidOtherInsOverride":"-1","WriteOffEstOverride":"-1","ClinicNum":"90021","InsSubNum":"90081","SecDateEntry":"{today}","SecDateTEdit":"{now}"}
+					]
+				},
+				"toothinitial": {
+					"Added": [
+						{"ToothInitialNum":"95001","PatNum":"90501","ToothNum":"T","SecDateTEntry":"{now}","SecDateTEdit":"{now}"}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Procedure","IDInternal":"95001","IDExternal":"Q-1","rootExternal":"9.8.7.8"},
+						{"OIDExternalNum":"95002","IDType":"Procedure","IDInternal":"95002","IDExternal":"Q-2","rootExternal":"9.8.7.8"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"23","LogDateTime":"{now}","LogText":"D0120, Fee: 50.00, example exam","PatNum":"90501","LogSource":"3"},
+						{"SecurityLogNum":"95002","PermType":"23","LogDateTime":"{now}","LogText":"D7140, Teeth: T, Fee: 180.00, example extraction","PatNum":"90501","LogSource":"3"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 a procedure of a patient without insurance",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90504|90504^6^M11^&1.2.3.4.2&HL7^PI||Sparse^Pat^||20000101|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PR1|1||D7140^^CD2^^^^2014||20260111|C||||||||||30"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90504","Gender":["2","1"],"Position":["0","1"],"Birthdate":["0001-01-01","2000-01-01"],"SSN":["","900553333"],"Address":["","3 Newer St"],"Address2":["","Apt 9"],"City":["","Albany"],"State":["","OR"],"Zip":["","97321"],"HmPhone":["","(503)555-0121"],"WkPhone":["","(503)555-0122"],"AddrNote":["","Gate code\r\non the left"],"Urgency":["0","2"],"DateFirstVisit":["0001-01-01","2026-01-11"]}
+					]
+				},
+				"patientrace": {
+					"Added": [
+						{"PatientRaceNum":"95001","PatNum":"90504","Race":"-1","CdcrecCode":"2106-3"},
+						{"PatientRaceNum":"95002","PatNum":"90504","Race":"-1","CdcrecCode":"2186-5"}
+					]
+				},
+				"procedurelog": {
+					"Added": [
+						{"ProcNum":"95001","PatNum":"90504","ProcDate":"2026-01-11","ProcFee":"180","ToothNum":"30","ProcStatus":"2","ProvNum":"90101","DateEntryC":"{today}","CodeNum":"90207","UnitQty":"1","DateTP":"2026-01-11","DateTStamp":"{now}","IcdVersion":"9","SecDateEntry":"{now}","DateComplete":"{today}"}
+					]
+				},
+				"toothinitial": {
+					"Added": [
+						{"ToothInitialNum":"95001","PatNum":"90504","ToothNum":"30","SecDateTEntry":"{now}","SecDateTEdit":"{now}"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90504"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '1/1/2000'","PatNum":"90504"},
+						{"SecurityLogNum":"95002","PermType":"23","LogDateTime":"{now}","LogText":"D7140, Teeth: 30, Fee: 180.00, example extraction","PatNum":"90504","LogSource":"3"},
+						{"SecurityLogNum":"95003","PermType":"108","LogDateTime":"{now}","LogText":"Patient birthdate changed from '' to '1/1/2000'","PatNum":"90504"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 procedures that are not taken",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [3],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PR1|1||D9999X^^CD2^^^^2014||20260110|TP",
+				"PR1|2||D0120^^C4^^^^2014||20260110|TP",
+				"PR1|3||D2392^^CD2^^^^2014||20260110|TP||||||||||99&O",
+				"PR1|4||D2392^^CD2^^^^2014||20260110|TP||||||||||3",
+				"PR1|5||D4341^^CD2^^^^2014||20260110|TP||||||||||&XX",
+				"PR1|6||D5110^^CD2^^^^2014||20260110|TP||||||||||&L2",
+				"PR1|7||T2740LAB^^CD2^^^^2014||20260110|TP||||||||||&9",
+				"PR1|8||D5213^^CD2^^^^2014||20260110|TP||||||||||A,B",
+				"PR1|9||D0120^^CD2^^^^2014||20990101|C",
+				"PR1|10||D0120^^CD2^^^^2014||20260110|TP|||||||||||||7684^^9.8.7.2"
+			],
+			"Log": [
+				"A procedure was not added for patient with PatNum=90501.  The code supplied in the PR1 segment does not exist in the database.  The code provided was D9999X.",
+				"A procedure was not added for patient with PatNum=90501.  Only CDT codes from code system version 2014 are currently allowed in the PR1 segment.  The code system name provided was C4 and the code system version provided was 2014.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code D2392 is surface but the tooth number of 99 is invalid.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code D2392 is surface but the surface of  is invalid.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code D4341 is quadrant but the quadrant of XX is invalid.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code D5110 is arch but the arch of L2 is invalid.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code T2740LAB is sextant but the sextant of 9 is invalid.",
+				"A procedure was not added for patient with PatNum=90501.  The treatment area for the code D5213 is tooth range but the tooth number of A is a primary tooth number and therefore not allowed.",
+				"A procedure was not added for patient with PatNum=90501. Procedures are not allowed for future dates.",
+				"A procedure was not added for patient with PatNum=90501.  The universal ID and root supplied in the PR1 segment refers to an existing procedure.  Inserting another would result in a duplicate procedure.  The ID provided was 7684, the root was 9.8.7.2."
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 a code of a later year",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [11],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||ADT^A08^ADT_A01|MSG0001|P|2.6",
+				"EVN||20260301080000",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|||||||||||||||||2",
+				"PR1|1||D0120^^CD2^^^^2026||20260110|TP"
+			],
+			"Log": [
+				"A procedure was not added for patient with PatNum=90501.  Only CDT codes from code system version 2014 are currently allowed in the PR1 segment.  The code system name provided was CD2 and the code system version provided was 2026."
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 request: note, providers, clinic, confirmed",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [18,48],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SRM^S03^SRM_S01|MSG0001|P|2.6",
+				"ARQ|X-1^^9.8.7.6|90601^^1.2.3.4.6^HL7",
+				"NTE|1||Please call\\.br\\before",
+				"NTE|2||Second note",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333",
+				"PV1|1|11|South Clinic^Room Two^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole||||Example Elementary^^^^^S|||||||3",
+				"AIG|1||1.2.3.4.3.90103^Cole, Ann^^DrCole|D||||||||||^Example Confirmed",
+				"AIL|1||South Clinic^Room Two^^Example Dental^^C|||||||||^ExConf",
+				"AIP|1||1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^ExConf"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"PriProv":["90101","90103"],"AddrNote":["Old note","Gate code\r\non the left"],"GradeLevel":["0","11"],"Urgency":["2","3"],"ClinicNum":["90021","90022"]}
+					]
+				},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","Confirmed":["90002","90003"],"Note":["First line\r\nsecond line","First line\r\nsecond line\r\nPlease call\r\nbefore\r\nSecond note"],"ProvNum":["90101","90103"],"ClinicNum":["90021","90022"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nPlease call\r\nbefore","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"},
+						{"HistApptNum":"95002","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nPlease call\r\nbefore\r\nSecond note","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"},
+						{"HistApptNum":"95003","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line\r\nPlease call\r\nbefore\r\nSecond note","ProvNum":"90103","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90022","DateTStamp":"{now}"},
+						{"HistApptNum":"95004","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"1","Pattern":"/XXXXXX/","Confirmed":"90003","Op":"90041","Note":"First line\r\nsecond line\r\nPlease call\r\nbefore\r\nSecond note","ProvNum":"90103","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90022","DateTStamp":"{now}"}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Appointment","IDInternal":"90601","IDExternal":"X-1","rootExternal":"9.8.7.6"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"},
+						{"HL7MsgNum":"95002","HL7Status":"0","MsgText":"MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S03^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AA|MSG0001\r\nSCH|X-1^^9.8.7.6^|90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line\\.br\\Please call\\.br\\before\\.br\\Second note|Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||First line\\.br\\second line\\.br\\Please call\\.br\\before\\.br\\Second note\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550122||M|||900553333\r\nPV1|1|O|South Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole||||Example Elementary^^^^^^S|||||||3|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|South Clinic^Room One^^&Example Dental^^C|||||||||^Example Confirmed\r\nAIP|1|U|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Confirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Confirmed","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				},
+				"securitylog": {
+					"Added": [
+						{"SecurityLogNum":"95001","PermType":"108","LogDateTime":"{now}","LogText":"Patient clinic changed from 'North' to 'South'\r\nFrom an inbound HL7 message (PV1 segment).","PatNum":"90501"},
+						{"SecurityLogNum":"95002","PermType":"129","LogDateTime":"{now}","LogText":"Primary provider changed automatically from DrCole- Cole, Ann to DrCole- Cole, Ann due to an indound HL7 message PV1 segment.","PatNum":"90501"},
+						{"SecurityLogNum":"95003","PermType":"120","LogDateTime":"{now}","LogText":"Appointment confirmation status automatically changed from Example Unconfirmed to Example Confirmed due to an indound HL7 message.","PatNum":"90501","FKey":"90601","LogSource":"3","DateTPrevious":"{now}"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 request: cancel",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [18,48],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SRM^S04^SRM_S01|MSG0001|P|2.6",
+				"ARQ|X-2^^9.8.7.6|90601^^1.2.3.4.6^HL7",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333"
+			],
+			"Rows": {
+				"patient": {
+					"Changed": [
+						{"PatNum":"90501","SSN":["900551111","900553333"],"Address":["1 Old St","3 Newer St"],"Address2":["Apt 2","Apt 9"],"City":["Salem","Albany"],"Zip":["97301","97321"],"HmPhone":["(503)555-0101","(503)555-0121"],"WkPhone":["(503)555-0102","(503)555-0122"],"AddrNote":["Old note","Gate code\r\non the left"]}
+					]
+				},
+				"appointment": {
+					"Changed": [
+						{"AptNum":"90601","AptStatus":["1","5"]}
+					]
+				},
+				"histappointment": {
+					"Added": [
+						{"HistApptNum":"95001","HistDateTStamp":"{now}","HistApptAction":"1","AptNum":"90601","PatNum":"90501","AptStatus":"5","Pattern":"/XXXXXX/","Confirmed":"90002","Op":"90041","Note":"First line\r\nsecond line","ProvNum":"90101","ProvHyg":"90102","AptDateTime":"2026-03-02 09:30:00","ProcDescript":"Ex, Fill2","ClinicNum":"90021","DateTStamp":"{now}"}
+					]
+				},
+				"oidexternal": {
+					"Added": [
+						{"OIDExternalNum":"95001","IDType":"Appointment","IDInternal":"90601","IDExternal":"X-2","rootExternal":"9.8.7.6"}
+					]
+				},
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"3","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"},
+						{"HL7MsgNum":"95002","HL7Status":"0","MsgText":"MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S04^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AA|MSG0001\r\nSCH|X-2^^9.8.7.6^|90601^^1.2.3.4.6^HL7|||Room One||First line\\.br\\second line|Normal||||||||Open PMS||||Open PMS|||||Cancelled\r\nNTE|1||First line\\.br\\second line\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550122||M|||900553333\r\nPV1|1|O|North Clinic^Room One^^&Example Dental^^C||||1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble||||Example Elementary^^^^^^S|||||||2|90601^8^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260302093000\r\nRGS|1|U\r\nAIL|1|U|North Clinic^Room One^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90101^Able^Sarah^L^DMD^DrAble~9.8.7.3.55^Able^Sarah^L^DMD^DrAble|D||||||||^Example Unconfirmed\r\nAIP|2|U|1.2.3.4.3.90102^Baker^Tom^^RDH^HygBaker|H||||||||^Example Unconfirmed","AptNum":"90601","DateTStamp":"{now}","PatNum":"90501"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 request: an appointment that is not there",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [13],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SRM^S03^SRM_S01|MSG0001|P|2.6",
+				"ARQ|X-3^^9.8.7.6|91999^^1.2.3.4.6^HL7",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333"
+			],
+			"Error": "NullReferenceException",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}"}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 request: the appointment of somebody else",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [18,48,50],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SRM^S03^SRM_S01|MSG0001|P|2.6",
+				"ARQ|X-4^^9.8.7.6|90602^^1.2.3.4.6^HL7",
+				"PID|1|90501|90501^1^M11^&1.2.3.4.2&HL7^PI|A501|Example^Jane^Q^^Ms||19800210|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333"
+			],
+			"Error": "Could not process HL7 SRM message.\r\nThe patient identified in the PID segment is not the same as the patient on the appointment identified in the ARQ segment.\r\nAppointment PatNum: 90504.  PID segment PatNum: 90501.",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}"},
+						{"HL7MsgNum":"95002","HL7Status":"0","MsgText":"MSH|^~\\&|^1.2.3.4^HL7||NamespaceID^UniversalID^UniversalIDType||20270101120000||SRR^S03^SRR_S01|0123456789abcdef0123456789abcdef|P|2.6||||AL\r\nMSA|AE|\r\nSCH||90602^^1.2.3.4.6^HL7||||||Normal||||||||Open PMS||||Open PMS|||||Booked\r\nNTE|1||\r\nPID|1|A501|90501^1^M11^&1.2.3.4.2&HL7^PI~7684^8^M11^&9.8.7.2&^PI~X-77^^^&9.8.6.2&^PI|90501|Example^Jane^Q||19800210|F||2106-3^WHITE~2186-5^NOT HISPANIC OR LATINO|1 Old St^Apt 2^Salem^OR^97301^^^^^^^^^^^^^^^Old note||^PRN^PH^^^503^5550101~^PRN^CP^^^503^5550103~^PRN^Internet^jane@example.com|^WPN^PH^^^503^5550102||M|||900551111\r\nPV1|1|O|^^^&Example Dental^^C||||1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole||||Example Elementary^^^^^^S|||||||2|90602^6^M11^&1.2.3.4.6&HL7^VN|||||||||||||||||||||||||20260303140000\r\nRGS|1|U\r\nAIL|1|U|^^^&Example Dental^^C|||||||||^Example Unconfirmed\r\nAIP|1|U|1.2.3.4.3.90103^Cole^Ann^^DDS^DrCole|D||||||||^Example Unconfirmed","AptNum":"90602","DateTStamp":"{now}","PatNum":"90501","Note":"Could not process HL7 SRM message.\r\nThe patient identified in the PID segment is not the same as the patient on the appointment identified in the ARQ segment.\r\nAppointment PatNum: 90504.  PID segment PatNum: 90501."}
+					]
+				}
+			}
+		},
+		{
+			"Case": "v2.6 request: a patient who is not there",
+			"InternalType": "HL7v2_6",
+			"Reader": "Process",
+			"Bugs": [13],
+			"Message": [
+				"MSH|^~\\&|OTHER||OPENPMS||20260301080000||SRM^S03^SRM_S01|MSG0001|P|2.6",
+				"ARQ|X-5^^9.8.7.6|90601^^1.2.3.4.6^HL7",
+				"PID|1||||Nobody^Here^||19600101|F||2106-3^White^CDCREC~2186-5^Not Hispanic^CDCREC|3 Newer St^Apt 9^Albany^OR^97321^^^^^^^^^^^^^^^Gate code\\.br\\on the left||^PRN^PH^^^503^5550121|^WPN^PH^^^503^5550122||M|||900553333"
+			],
+			"Error": "NullReferenceException",
+			"Rows": {
+				"hl7msg": {
+					"Added": [
+						{"HL7MsgNum":"95001","HL7Status":"4","DateTStamp":"{now}"}
+					]
+				}
+			}
+		}
+	]
+}

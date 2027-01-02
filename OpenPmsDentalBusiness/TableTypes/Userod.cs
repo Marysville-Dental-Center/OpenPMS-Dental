@@ -22,7 +22,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(Password))]
 		private string _password;
 		///<summary>Deprecated. Use UserGroupAttaches to link Userods to UserGroups.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public long UserGroupNum {
 			get { return GetIfKnown(_userGroupNum,nameof(UserGroupNum)); }
 			set { _userGroupNum=value; }
@@ -30,25 +29,19 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(UserGroupNum))]
 		private long _userGroupNum;
 		///<summary>FK to employee.EmployeeNum. Used for timecards to block access by other users.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public long EmployeeNum;
 		///<summary>FK to clinic.ClinicNum.  Default clinic for this user.  It causes new patients to default to this clinic when entered by this user.  
 		///If 0, then user has no default clinic or default clinic is HQ if clinics are enabled.</summary> 		
-		[CrudColumn(IsNotCemtColumn=true)]
 		public long ClinicNum;
 		///<summary>FK to provider.ProvNum.  It is possible to have multiple userods attached to a single provider.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public long ProvNum;
 		///<summary>Set true to hide user from login list.</summary>
 		public bool IsHidden;
 		///<summary>FK to tasklist.TaskListNum.  0 if no inbox setup yet.  It is assumed that the TaskList is in the main trunk, but this is not strictly enforced.  User can't delete an attached TaskList, but they could move it.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public long TaskListInBox;
 		/// <summary> Defaults to 3 (regular user) unless specified. Helps populates the Anesthetist, Surgeon, Assistant and Circulator dropdowns properly on FormAnestheticRecord/// </summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public int AnesthProvType;
 		///<summary>If set to true, the BlockSubsc button will start out pressed for this user.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public bool DefaultHidePopups;
 		///<summary>Gets set to true if strong passwords are turned on, and this user changes their password to a strong password.  We don't store actual passwords, so this flag is the only way to tell.</summary>
 		public bool PasswordIsStrong {
@@ -59,20 +52,18 @@ namespace OpenPmsDentalBusiness{
 		private bool _passwordIsStrong;
 		///<summary>When true, prevents user from having access to clinics that are not in the corresponding userclinic table.
 		///Many places throughout the program will optionally remove the 'All' option from this user when true.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public bool ClinicIsRestricted;
 		///<summary>If set to true, the BlockInbox button will start out pressed for this user.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public bool InboxHidePopups;
-		///<summary>FK to userod.UserNum.  The user num within the Central Manager database.  Only editable via CEMT.  Can change when CEMT syncs.</summary>
-		[CrudColumn(IsNotCemtColumn=true,IsCemtSyncKey=true)]
+		///<summary>FK to userod.UserNum.  Of a user whom a Central Manager once put into this database: the number there. The program has no Central Manager any more
+		///(docs/specs/central-manager-removal.md), and such a user is one like all others.</summary>
 		public long UserNumCEMT {
 			get { return GetIfKnown(_userNumCEMT,nameof(UserNumCEMT)); }
 			set { _userNumCEMT=value; }
 		}
 		[ColumnField(nameof(UserNumCEMT))]
 		private long _userNumCEMT;
-		///<summary>Whether the Central Manager keeps this user. The OpenPMS API says only this, never the number, which none but the Central Manager needs.</summary>
+		///<summary>Whether UserNumCEMT is set, which is all that the OpenPMS API says of it. Nothing asks for it.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool IsFromCentralManager {
 			get { return _isFromCentralManager??UserNumCEMT!=0; }
@@ -80,7 +71,7 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(IsFromCentralManager))]
 		private bool? _isFromCentralManager;
 		///<summary>The date and time of the most recent log in failure for this user.  Set to MinValue after user logs in successfully.</summary>
-		[CrudColumn(SpecialType=CrudSpecialColType.DateT,IsNotCemtColumn=true)]
+		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
 		public DateTime DateTFail {
 			get { return GetIfKnown(_dateTFail,nameof(DateTFail)); }
 			set { _dateTFail=value; }
@@ -88,7 +79,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(DateTFail))]
 		private DateTime _dateTFail;
 		///<summary>The number of times this user has failed to log into their account.  Set to 0 after user logs in successfully.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public byte FailedAttempts {
 			get { return GetIfKnown(_failedAttempts,nameof(FailedAttempts)); }
 			set { _failedAttempts=value; }
@@ -96,7 +86,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(FailedAttempts))]
 		private byte _failedAttempts;
 		/// <summary>The username for the ActiveDirectory user to link the account to.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public string DomainUser {
 			get { return GetIfKnown(_domainUser,nameof(DomainUser)); }
 			set { _domainUser=value; }
@@ -111,7 +100,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(IsPasswordResetRequired))]
 		private bool _isPasswordResetRequired;
 		///<summary>A hashed pin that is used for mobile web validation on eClipboard. Not used in OD proper.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public string MobileWebPin {
 			get { return GetIfKnown(_mobileWebPin,nameof(MobileWebPin)); }
 			set { _mobileWebPin=value; }
@@ -119,7 +107,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(MobileWebPin))]
 		private string _mobileWebPin;
 		///<summary>The number of attempts the mobile web pin has failed. Reset on successful attempt.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public byte MobileWebPinFailedAttempts {
 			get { return GetIfKnown(_mobileWebPinFailedAttempts,nameof(MobileWebPinFailedAttempts)); }
 			set { _mobileWebPinFailedAttempts=value; }
@@ -128,7 +115,7 @@ namespace OpenPmsDentalBusiness{
 		private byte _mobileWebPinFailedAttempts;
 		///<summary>Minimum date if last login date and time is unknown.
 		///Otherwise contians the last date and time this user successfully logged in.</summary>
-		[CrudColumn(SpecialType=CrudSpecialColType.DateT,IsNotCemtColumn=true)]
+		[CrudColumn(SpecialType=CrudSpecialColType.DateT)]
 		public DateTime DateTLastLogin {
 			get { return GetIfKnown(_dateTLastLogin,nameof(DateTLastLogin)); }
 			set { _dateTLastLogin=value; }
@@ -136,7 +123,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(DateTLastLogin))]
 		private DateTime _dateTLastLogin;
 		///<summary>Pin for ODT. This is the hashed value of the pin. Not used in OD proper.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public string EClipboardClinicalPin {
 			get { return GetIfKnown(_eClipboardClinicalPin,nameof(EClipboardClinicalPin)); }
 			set { _eClipboardClinicalPin=value; }
@@ -144,7 +130,6 @@ namespace OpenPmsDentalBusiness{
 		[ColumnField(nameof(EClipboardClinicalPin))]
 		private string _eClipboardClinicalPin;
 		///<summary>A unique number that corresponds to the number on an employee badge. The last numbers on an employee badge. Will be 1 to 4 digits. These numbers are assigned to the badges by the factory. We order a specific range of badges, such as 1801-2000, which are assigned in order and not reused to avoid duplicates. The first four digits on the badges are not used by the Lenel OnGuard software, so we do not use them here either.</summary>
-		[CrudColumn(IsNotCemtColumn=true)]
 		public string BadgeId {
 			get { return GetIfKnown(_badgeId,nameof(BadgeId)); }
 			set { _badgeId=value; }
@@ -206,8 +191,8 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Gets all of the usergroups attached to this user.</summary>
-		public List<UserGroup> GetGroups(bool includeCEMT = false) {
-			return UserGroups.GetForUser(UserNum, includeCEMT);
+		public List<UserGroup> GetGroups() {
+			return UserGroups.GetForUser(UserNum);
 		}
 
 	}

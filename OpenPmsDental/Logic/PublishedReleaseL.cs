@@ -14,22 +14,8 @@ namespace OpenPmsDental {
 		public static Action<string>? ActionShowOverride;
 
 		///<summary>True when the published release, its signature and the office's key can be shown: at once with a database. False, having said why, when the OpenPMS API doesn't say what is published.</summary>
-		public static bool TryLoad(Form owner) {
-			if(!ReleaseFromApi.IsOn) {
-				return true;
-			}
-			string error="";
-			ProgressWin progressWin=new ProgressWin { ShowCancelButton=false };
-			progressWin.ActionMain=() => {
-				try {
-					ReleaseFromApi.Load();
-				}
-				catch(IOException ex) {
-					error=ex.Message;
-				}
-			};
-			progressWin.ShowDialog();
-			if(error=="") {
+		public static bool TryLoad(Form? owner) {
+			if(TryLoad(out string error)) {
 				return true;
 			}
 			if(ActionShowOverride!=null) {
@@ -39,6 +25,27 @@ namespace OpenPmsDental {
 				MessageBox.Show(owner,error);
 			}
 			return false;
+		}
+
+		///<summary>For a caller that says itself why not.</summary>
+		public static bool TryLoad(out string error) {
+			error="";
+			if(!ReleaseFromApi.IsOn) {
+				return true;
+			}
+			string errorOfLoad="";
+			ProgressWin progressWin=new ProgressWin { ShowCancelButton=false };
+			progressWin.ActionMain=() => {
+				try {
+					ReleaseFromApi.Load();
+				}
+				catch(IOException ex) {
+					errorOfLoad=ex.Message;
+				}
+			};
+			progressWin.ShowDialog();
+			error=errorOfLoad;
+			return error=="";
 		}
 	}
 }

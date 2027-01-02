@@ -669,7 +669,7 @@ namespace OpenPmsApi.Tests {
 				rig.Pass(5);
 			}
 			Assert.HasCount(1,rig.Api.GetOpened());
-			_clock.Advance(TimeSpan.FromSeconds(5));
+			_clock.Advance(TimeSpan.FromSeconds(10));//not to the second: the stream notes when it began to wait after it has told of the position, so a moment later than this test may think
 			rig.Api.SendPosition();
 			rig.WaitForOpen(2);
 			StringAssert.Contains(string.Join("\n",rig.ListLog),"stays behind: up to 100, and 105 is known");

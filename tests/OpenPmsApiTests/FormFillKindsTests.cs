@@ -130,7 +130,7 @@ namespace OpenPmsApi.Tests {
 				["PrintPatientLFChartNumber"]=(() => LabelSingle.PrintPatientLFChartNumber(10),"BuiltIn=\"LabelPatientLFChartNumber\" PatNum=10"),
 				["PrintPatientLFPatNum"]=(() => LabelSingle.PrintPatientLFPatNum(10),"BuiltIn=\"LabelPatientLFPatNum\" PatNum=10"),
 				["PrintPatRadiograph"]=(() => LabelSingle.PrintPatRadiograph(10),"BuiltIn=\"LabelPatientRadiograph\" PatNum=10"),
-				["PrintText"]=(() => LabelSingle.PrintText(0,"Alex Sample"),"BuiltIn=\"LabelText\" Text=\"Alex Sample\""),
+				["PrintTexts"]=(() => LabelSingle.PrintTexts(new List<(string text,string name)> { ("Alex Sample","") }),"BuiltIn=\"LabelText\" Text=\"Alex Sample\""),
 				["PrintCarriers"]=(() => LabelSingle.PrintCarriers(new List<long> { 5,6 }),"BuiltIn=\"LabelCarrier\" CarrierNum=5/BuiltIn=\"LabelCarrier\" CarrierNum=6"),
 				["PrintCarrier"]=(() => LabelSingle.PrintCarrier(5),"BuiltIn=\"LabelCarrier\" CarrierNum=5"),
 				["PrintReferral"]=(() => LabelSingle.PrintReferral(6),"BuiltIn=\"LabelReferral\" ReferralNum=6"),

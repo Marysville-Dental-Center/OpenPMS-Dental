@@ -47,6 +47,8 @@ namespace OpenPmsDentalBusiness {
 		public List<string> ListIndexesDropped=new List<string>();
 		public long CountUpdateFileRowsDeleted;
 		public List<string> ListPrefsBlanked=new List<string>();
+		///<summary>The computer that was Open Dental's update server, whose name was taken out. "" when none was named.</summary>
+		public string UpdateServerNameRemoved="";
 		public List<string> ListLog=new List<string>();
 	}
 
@@ -59,14 +61,22 @@ namespace OpenPmsDentalBusiness {
 	///1. ForkAdoptedFrom records the start. 2. The patient portal column patient._portal_active_email and its unique key portal_active_email_uniq are
 	///kept as they are, for a patient portal (owner decision of 2026-11-25; SchemaVerifier allows them with exactly the expected
 	///definitions); any other key on the column is dropped. 3. Open Dental's
-	///UpdateFiles and UpdateFilesSegment rows are deleted unread. 4. Preferences that point at Open Dental's servers are blanked. 5. DataBaseVersion and
+	///UpdateFiles and UpdateFilesSegment rows are deleted unread. 4. Preferences that point at Open Dental's servers are blanked, and its supplemental backups turned off. 5. DataBaseVersion and
 	///ProgramVersion get the sentinel, so Open Dental clients can no longer use the copy. 6. OdSchemaCompat, then ForkSchemaLevel are written: from
-	///here the fork markers govern the database. 7. The fork migration runner runs its pending steps. 8. ForkAdoptedFrom records the finish.</summary>
+	///here the fork markers govern the database. 7. The fork migration runner runs its pending steps. 8. The name of Open Dental's update server is
+	///taken out: that computer need not have this program, and while another one is named nobody can publish a release. 9. ForkAdoptedFrom records the
+	///finish.</summary>
 	public class Adoption {
+		///<summary>PrefName.WebServiceServerName: the one computer that may publish a release. Blank: any computer may publish the first one.</summary>
+		public const string PREF_UPDATE_SERVER="WebServiceServerName";
 		public const string PATIENT_PORTAL_EMAIL_COLUMN="_portal_active_email";
 		///<summary>The unique key a patient portal puts on the column (as in a 25.3.48 schema-only dump). Adoption keeps it; any other key on the column
 		///is dropped.</summary>
 		public const string PATIENT_PORTAL_EMAIL_INDEX="portal_active_email_uniq";
+		///<summary>Open Dental's eConnector service uploads a copy of the whole database to Open Dental while this is on, its default. Turned off here, in case that service still runs somewhere.</summary>
+		public const string PREF_SUPPLEMENTAL_BACKUP="SupplementalBackupEnabled";
+		///<summary>The Audit Trail's line when it was on, as the program wrote it up to version 1.0.4. The server's conversion writes the same.</summary>
+		public const string LOG_SUPPLEMENTAL_BACKUP="Supplemental backup has been Disabled, because it uploaded the database to Open Dental HQ, which this build does not use.";
 		///<summary>Preferences that only ever held addresses of Open Dental's servers. They are blanked whatever they hold. Any other preference whose
 		///value is a web address on one of Open Dental's hosts (CodeBase.VendorDirect.HqHosts) is blanked too.</summary>
 		public static readonly List<string> ListHqUrlPrefNames=new List<string>() {
@@ -291,6 +301,13 @@ namespace OpenPmsDentalBusiness {
 			adoptionResult.ListPrefsBlanked=BlankHqUrlPrefs();
 			Log("Blanked "+adoptionResult.ListPrefsBlanked.Count+" preference(s) that pointed at Open Dental's servers"
 				+(adoptionResult.ListPrefsBlanked.Count==0?".":": "+string.Join(", ",adoptionResult.ListPrefsBlanked)+"."));
+			bool isSupplementalBackupOn=PIn.Bool(ForkVersions.GetMarker(PREF_SUPPLEMENTAL_BACKUP)??"0");
+			if(Db.NonQ("UPDATE preference SET ValueString='0' WHERE PrefName='"+PREF_SUPPLEMENTAL_BACKUP+"' AND ValueString<>'0'")>0) {
+				Log("Turned off Open Dental's supplemental backups ("+PREF_SUPPLEMENTAL_BACKUP+").");
+			}
+			if(isSupplementalBackupOn) {
+				MakeLogEntry(EnumPermType.SupplementalBackup,LOG_SUPPLEMENTAL_BACKUP);
+			}
 			//5. Lock out Open Dental clients.
 			ForkVersions.SetMarker("DataBaseVersion",ForkVersions.SentinelVersion.ToString(4));
 			ForkVersions.SetMarker("ProgramVersion",ForkVersions.SentinelVersion.ToString(4));
@@ -315,21 +332,32 @@ namespace OpenPmsDentalBusiness {
 			else {
 				Log("No fork migration steps in this build.");
 			}
-			//8. Done.
+			//8. Open Dental's update server: often the old database server, which never gets this program.
+			adoptionResult.UpdateServerNameRemoved=ForkVersions.GetMarker(PREF_UPDATE_SERVER)??"";
+			if(adoptionResult.UpdateServerNameRemoved!="") {
+				ForkVersions.SetMarker(PREF_UPDATE_SERVER,"");
+				Log("Took out the name of the update server of before ("+adoptionResult.UpdateServerNameRemoved+"): any computer may publish the first release, and the practice names its update server then.");
+			}
+			//9. Done.
 			ForkVersions.SetMarker(ForkVersions.PREF_FORK_ADOPTED_FROM,FormatAdoptedFromStart(versionSource,labels,started)
 				+";adopted="+FormatUtc(dateTimeUtcNow??DateTime.UtcNow));
 			Log("Adoption finished.");
+			MakeLogEntry(EnumPermType.UpdateInstall,"Database adopted from Open Dental "+versionSource.ToString(4)+(labels==null ? "" : " (DataBaseVersion "
+				+labels.DataBaseVersion.ToString(4)+", ProgramVersion "+labels.ProgramVersion.ToString(4)+")")+".");
+			return adoptionResult;
+		}
+
+		///<summary>A line of the Audit Trail. Adoption goes on without it.</summary>
+		private static void MakeLogEntry(EnumPermType permType,string logText) {
 			ODException.SwallowAnyException(() => {
 				SecurityLog securityLog=new SecurityLog();
-				securityLog.PermType=EnumPermType.UpdateInstall;
+				securityLog.PermType=permType;
 				securityLog.UserNum=0;//Adoption runs before anyone logs in.
 				securityLog.LogDateTime=DateTime.Now;
-				securityLog.LogText="Database adopted from Open Dental "+versionSource.ToString(4)+(labels==null ? "" : " (DataBaseVersion "
-					+labels.DataBaseVersion.ToString(4)+", ProgramVersion "+labels.ProgramVersion.ToString(4)+")")+".";
+				securityLog.LogText=logText;
 				securityLog.CompName=Security.GetComplexComputerName();
 				SecurityLogs.MakeLogEntry(securityLog);
 			});
-			return adoptionResult;
 		}
 
 		///<summary>Keeps patient._portal_active_email and its key portal_active_email_uniq exactly as they are: a patient portal relies on

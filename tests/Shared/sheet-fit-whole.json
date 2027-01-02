@@ -1,0 +1,1102 @@
+[
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Sig",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the directions",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxMulti",
+    "drug": "Madeupcillin 5 mg",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Sig2",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the directions of Madeupcillin 5 mg",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxMulti",
+    "drug": "Madeupcillin 5 mg",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Drug3",
+      "FieldValue": "Madeupcillin 5 mg"
+    },
+    "whole": {
+      "name": "the drug Madeupcillin 5 mg",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxMulti",
+    "drug": "Madeupcillin 5 mg",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Disp",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the quantity of Madeupcillin 5 mg",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Disp",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the quantity",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Refills",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the refills",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "rxpat.PatientInstruction",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the instructions for the patient",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "pat.nameFL",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxMulti",
+    "drug": "Madeupcillin 5 mg",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "pat.nameFL4",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "patient.Salutation",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's salutation",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "prov.dEANum",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the provider's DEA number",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "clinic.phone",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the clinic's phone number",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "practice.Title",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the practice's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "pat.nameFL",
+      "FieldValue": "Typed"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Typed",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldName": "Refills:",
+      "FieldValue": "Refills:",
+      "Height": 14,
+      "FontSize": 8
+    },
+    "whole": {
+      "name": "“Refills:”",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Fixed",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Rx",
+    "field": {
+      "FieldType": "ComboBox",
+      "FieldName": "misc",
+      "FieldValue": "Chosen;One;Two"
+    },
+    "whole": {
+      "name": "“Chosen”",
+      "smallest": null,
+      "refuses": true,
+      "is": "Typed",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelPatient",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "nameFL",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelReferral",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "address",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the referral's address",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelCarrier",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "CarrierName",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the carrier's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelPatient",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "cityStateZip",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the city line of the label",
+      "smallest": 6,
+      "refuses": true,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelAppointment",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "cityStateZip",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's city, state and ZIP",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "patient.cityStateZip",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's city, state and ZIP",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "PracticeTitle",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the practice's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "today.DayDate",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the date",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Filled",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "lab.Description",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the lab's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "layout": "Patient: [nameFL]",
+    "person": {
+      "FName": "Made-up",
+      "LName": "Name"
+    },
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Patient: Made-up Name",
+      "Height": 18,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“Patient: Made-up Name”",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": true
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Two lines",
+      "Height": 30,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“Two lines”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Fixed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Check",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "amountInWords",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the amount in words",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Filled",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Made-up  words of a\nconsent that are longer than forty letters",
+      "Height": 300,
+      "FontSize": 11
+    },
+    "whole": {
+      "name": "“Made-up words of a consent that are long…”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Fixed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "misc",
+      "FieldValue": "Typed",
+      "ReportableName": "Hobbies"
+    },
+    "whole": {
+      "name": "Hobbies",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "misc",
+      "FieldValue": "Typed",
+      "ReportableName": " ",
+      "UiLabelMobile": "Your job"
+    },
+    "whole": {
+      "name": "Your job",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "misc",
+      "FieldValue": "Typed"
+    },
+    "whole": {
+      "name": "“Typed”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelPatient",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Maria Muster\n12 Made-up Way\nExampleton, WA 98000",
+      "Height": 80,
+      "FontSize": 12
+    },
+    "whole": {
+      "name": "the city line of the label",
+      "smallest": 6,
+      "refuses": true,
+      "tails": false,
+      "needsShortest": false,
+      "is": "Address"
+    }
+  },
+  {
+    "kind": "LabelPatient",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Made-up words",
+      "Height": 80,
+      "FontSize": 12
+    },
+    "whole": {
+      "name": "“Made-up words”",
+      "smallest": 8,
+      "refuses": false,
+      "tails": false,
+      "needsShortest": false,
+      "is": "Fixed"
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "ins1GroupName",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "ins1GroupName",
+      "smallest": 8,
+      "refuses": false,
+      "tails": false,
+      "needsShortest": false,
+      "is": "Filled"
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "ICEName",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "ICEName",
+      "smallest": 8,
+      "refuses": false,
+      "tails": false,
+      "needsShortest": false,
+      "is": "Filled"
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "layout": "Instructions:",
+    "person": {
+      "FName": "Made-up",
+      "LName": "Name"
+    },
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Instructions:",
+      "Height": 18,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“Instructions:”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Fixed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "layout": "Address: [clinicAddress], [clinicCityStZip]",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "Address: 100 Made-up Way, Exampleton, WA 98000",
+      "Height": 18,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“Address: 100 Made-up Way, Exampleton, WA…”",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "layout": "I have read this and agree to all of it.",
+    "person": {
+      "FName": "Made-up",
+      "LName": "Name"
+    },
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "I have read this and agree to all of it.",
+      "Height": 18,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“I have read this and agree to all of it.”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Fixed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "layout": "WA is a state, and 98000 a ZIP",
+    "field": {
+      "FieldType": "StaticText",
+      "FieldValue": "WA is a state, and 98000 a ZIP",
+      "Height": 18,
+      "FontSize": 10
+    },
+    "whole": {
+      "name": "“WA is a state, and 98000 a ZIP”",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Fixed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "ERAGridHeader",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Patient",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "ERAGridHeader",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "Subscriber",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the subscriber's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "MedLabResults",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "medLabFacilityAddr",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the laboratory's address",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "MedLabResults",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "medLabFacilityDir",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the laboratory's director",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabelPatient",
+    "person": {
+      "FName": "Maria",
+      "LName": "Muster"
+    },
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "nameFL",
+      "FieldValue": "Maria Muster"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": true
+    }
+  },
+  {
+    "kind": "LabelReferral",
+    "person": {},
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "nameFL",
+      "FieldValue": "Invented Oral Surgery Center"
+    },
+    "whole": {
+      "name": "the referral's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": true
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "person": {
+      "FName": "Maria",
+      "LName": "Muster"
+    },
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "prov.nameFormal",
+      "FieldValue": "Ann Example, DDS"
+    },
+    "whole": {
+      "name": "the provider's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": true
+    }
+  },
+  {
+    "kind": "LabelCarrier",
+    "person": {},
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "CarrierName",
+      "FieldValue": "Invented Mutual Insurance Company"
+    },
+    "whole": {
+      "name": "the carrier's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "person": {
+      "FName": "Maria",
+      "LName": "Muster"
+    },
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "lab.Description",
+      "FieldValue": "Invented Laboratory"
+    },
+    "whole": {
+      "name": "the lab's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientLetter",
+    "person": {
+      "FName": "Maria",
+      "LName": "Muster"
+    },
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "patient.nameFL",
+      "FieldValue": "Maria Muster"
+    },
+    "whole": {
+      "name": "the patient's name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "LName",
+      "FieldValue": "Made-up words",
+      "ReportableName": "Last Name:"
+    },
+    "whole": {
+      "name": "the last name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "isToSign": true,
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "LName",
+      "FieldValue": "Made-up words",
+      "ReportableName": "Last Name:"
+    },
+    "whole": {
+      "name": "the last name",
+      "smallest": 6,
+      "refuses": true,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "FName",
+      "FieldValue": "Made-up words",
+      "UiLabelMobile": "First Name:"
+    },
+    "whole": {
+      "name": "the first name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "Address",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the address",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "Address2",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the address",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "City",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the city",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "ReferralLetter",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "referral.nameL",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the referral's last name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "ReferralLetter",
+    "isToSign": true,
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "referral.nameL",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the referral's last name",
+      "smallest": 6,
+      "refuses": true,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "ICEName",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "ICEName",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "PatientForm",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "ins1GroupName",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "ins1GroupName",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "LabSlip",
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "labcase.Instructions",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the instructions",
+      "smallest": 8,
+      "refuses": false,
+      "is": "Typed",
+      "tails": false,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "rxpat.Drug",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the drug",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "rxpat.Sig",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the directions",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "RxInstruction",
+    "field": {
+      "FieldType": "OutputText",
+      "FieldName": "rxpat.Disp",
+      "FieldValue": "Made-up words"
+    },
+    "whole": {
+      "name": "the quantity",
+      "smallest": 8,
+      "refuses": true,
+      "is": "Filled",
+      "tails": true,
+      "needsShortest": false
+    }
+  },
+  {
+    "kind": "Consent",
+    "isToSign": true,
+    "field": {
+      "FieldType": "InputField",
+      "FieldName": "FName",
+      "FieldValue": "Made-up words",
+      "UiLabelMobile": "First Name:"
+    },
+    "whole": {
+      "name": "the first name",
+      "smallest": 6,
+      "refuses": false,
+      "is": "Address",
+      "tails": false,
+      "needsShortest": false
+    }
+  }
+]

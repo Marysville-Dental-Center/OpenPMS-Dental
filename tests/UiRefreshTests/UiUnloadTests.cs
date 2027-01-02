@@ -70,6 +70,9 @@ namespace UiRefreshTests {
 		[TestMethod]
 		public void TextRich_KeepsTextScrollBarAndMenu() {
 			IconRendererTests.RunSta(() => {
+				//The box looks for abbreviations as its text is set; a test before this one may have emptied what is kept of them.
+				OpenPmsDentalBusiness.QuickPasteCats.FillCacheFromTable(OpenPmsDentalBusiness.Crud.QuickPasteCatCrud.ListToTable(new System.Collections.Generic.List<OpenPmsDentalBusiness.QuickPasteCat>()));
+				OpenPmsDentalBusiness.QuickPasteNotes.FillCacheFromTable(OpenPmsDentalBusiness.Crud.QuickPasteNoteCrud.ListToTable(new System.Collections.Generic.List<OpenPmsDentalBusiness.QuickPasteNote>()));
 				TextRich textRich=new TextRich { Width=200,Height=60,SpellCheckIsEnabled=false,Text="Typed" };//the practice's setting is in no cache here
 				RichTextBox richTextBox=ListStateControls.GetPrivate<RichTextBox>(textRich,"richTextBox");
 				WpfControls.UI.ContextMenu contextMenu=ListStateControls.GetPrivate<WpfControls.UI.ContextMenu>(textRich,"contextMenu");

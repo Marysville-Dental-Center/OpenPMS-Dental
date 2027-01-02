@@ -70,10 +70,7 @@ namespace OpenPmsDental {
 			if(!isAutoImportDue) {
 				return;
 			}
-			EFormImportLater eFormImportLater=new EFormImportLater(EFormCur,Security.CurUser.UserNum);
-			if(!eFormImportLater.TryNow()) {
-				eFormImportLater.Start();//goes on when this window has closed
-			}
+			EFormImportLater.AfterSave(EFormCur,Security.CurUser.UserNum);
 		}
 	}
 }

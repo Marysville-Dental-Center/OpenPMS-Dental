@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 			}
 			bool isTaxedAlready=SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment(listProcNumsTaxable).Count>0;
 			if(isTaxedAlready
-				&& !MsgBox.Show(this,MsgBoxButtons.OKCancel,"One or more of the highlighted procedures already has a sales tax adjustment. "
+				&& !MsgBox.ShowDefaultNo(this,MsgBoxButtons.OKCancel,"One or more of the highlighted procedures already has a sales tax adjustment. "
 				+"Adding a sales tax procedure as well taxes them twice. Continue?"))
 			{
 				return;

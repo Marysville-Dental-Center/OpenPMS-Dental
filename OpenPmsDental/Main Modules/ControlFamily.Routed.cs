@@ -2,6 +2,7 @@
 // API, which makes the rows, writes the logs and does what follows from them. The windows and questions are the program's.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
@@ -16,6 +17,7 @@ namespace OpenPmsDental {
 		///<summary>The module's menu Drop of the patient's discount plan. The API clears the discounts, writes the log and makes the treatment plans insurance ones.</summary>
 		private void DropDiscountRouted() {
 			bool isNoteKept=!string.IsNullOrWhiteSpace(_discountPlanSub.SubNote) && MsgBox.Show(MsgBoxButtons.YesNo,Lan.g("Commlogs","Save Subscriber Note to Commlog?"));
+			using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<DiscountPlanSub>(_discountPlanSub).Begin();
 			if(!InsuranceL.TrySave(() => DiscountPlanCalls.DropSub(_discountPlanSub.DiscountSubNum,isNoteKept))) {
 				return;
 			}

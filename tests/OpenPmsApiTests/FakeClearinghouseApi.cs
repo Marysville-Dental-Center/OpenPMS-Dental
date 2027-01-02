@@ -85,6 +85,10 @@ namespace OpenPmsApi.Tests {
 				.ToDictionary(x => x[0],x => x.Length>1 ? x[1] : "",StringComparer.Ordinal);
 			string[] arrayParts=path.Split('/',StringSplitOptions.RemoveEmptyEntries);//clearinghouse, batches|reports|eligibility, {num}, x12|Acknowledge
 			lock(_lock) {
+				(int,string,string,string,bool,bool)? answerDeletedEras=AnswerDeletedEras(recordedRequest,method,path,dictQuery);//ERA-AGAIN
+				if(answerDeletedEras!=null) {
+					return answerDeletedEras.Value;
+				}
 				(int,string,string,string,bool,bool)? answerHeld=AnswerHeld(recordedRequest,method,path,dictQuery);
 				if(answerHeld!=null) {
 					return answerHeld.Value;

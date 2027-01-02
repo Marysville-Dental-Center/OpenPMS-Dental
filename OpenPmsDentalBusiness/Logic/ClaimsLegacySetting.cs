@@ -64,8 +64,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>How long reports of a claim are expected.</summary>
 		public const int DAYS_REPORTS=14;
 		///<summary>What a send, a reversal or a request over Canada's network says while the program sends and the API keeps the claims.</summary>
-		public const string TextCanadaNotSent="This version of Open PMS does not send to Canada's claim network while the OpenPMS API keeps the claims. Nothing was sent.";
-		private const string TextCanadaReason="This version of Open PMS does not start on a computer set to Canada: the OpenPMS API keeps the claims now, and it does not know Canada's rules for them yet.";
+		public const string TextCanadaNotSent="The OpenPMS API of this practice does not take Canada's claims, or does not answer. Nothing was sent. If it happens again, ask your administrator whether the OpenPMS API is up to date, and whether claims to Canada are turned on in it.";
+		private const string TextCanadaReason="Open PMS does not start on a computer set to Canada with this OpenPMS API: it keeps the claims, and it does not take Canada's. Either it needs a newer version, or claims to Canada are not turned on in it.";
+		///<summary>Before a message to Canada's networks: the OpenPMS API makes the claims by the practice's region, and the program by the computer's.</summary>
+		public const string TextCanadaRegion="Nothing was sent. The practice's region and this computer's are not both Canada, so the claims would be made by other rules than they are sent by. Go to Setup, Preferences, Main Window - General, Miscellaneous.";
+		///<summary>At the start, when only one of the two is Canada.</summary>
+		public const string TextCanadaRegionMixed="Only one of the two is Canada. Claims are made by Canada's rules, and can be sent to its networks, only when both are.";
 		public const string TextCanadaNotStarted=TextCanadaReason+" The database is updated already, so the version you had does not open it any more: to go on with that version, the backup made before the "
 			+"update has to be put back. Ask your administrator.";
 		///<summary>Before the steps of an update, and before a copy is adopted: there is a way back.</summary>
@@ -142,12 +146,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		#region Canada
-		///<summary>Canada comes later, as its own step (slice LS-7; owner, 2026-12-22): why the program does not start, on a computer set to Canada, for a practice whose claims the API
+		///<summary>Slice LS-7: why the program does not start with an OpenPMS API that does not know Canada's claims (ApiClaims.FeatureCanada), on a computer set to Canada, for a practice whose claims the API
 		///keeps: with the setting on, and with it off as soon as this build takes every practice's claims there (ReleaseCombinations.IsClaimsTheApis). "" when it may, also when the setting could not be
 		///read (null): each send is refused then.</summary>
 		public static string GetCanadaRefusal(ClaimsAreaOwner? claimsAreaOwner,string cultureName) {
 			bool isKeptByApi=claimsAreaOwner==ClaimsAreaOwner.ApiProgramSends || (claimsAreaOwner==ClaimsAreaOwner.Api && ReleaseCombinations.IsClaimsTheApis());
-			return isKeptByApi && IsCanada(cultureName) ? TextCanadaNotStarted : "";
+			return isKeptByApi && IsCanada(cultureName) && !IsCanadaServed() ? TextCanadaNotStarted : "";
 		}
 
 		///<summary>Why this version cannot be installed at this practice, beside the question about HL7 messages (PrefL.CheckHl7Exchange), whatever its setting says: the update's own steps change that. "" when it can;
@@ -163,11 +167,16 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The computer that updates or adopts may have another region than those that the practice works on, so what the database says counts too.</summary>
 		private static bool IsCanadaRefusedByThisBuild(string cultureName,Func<string?> funcGetRegion) {
-			return ReleaseCombinations.IsClaimsTheApis() && (IsCanada(cultureName) || IsCanada(funcGetRegion()??""));
+			return ReleaseCombinations.IsClaimsTheApis() && (IsCanada(cultureName) || IsCanada(funcGetRegion()??"")) && !IsCanadaServed();
 		}
 
 		private static string? GetRegionOfDatabase() {
 			return ForkVersions.GetMarker(nameof(PrefName.LanguageAndRegion));
+		}
+
+		///<summary>Whether exactly one of the two is Canada.</summary>
+		public static bool IsRegionMixed(string cultureName,string regionOfPractice) {
+			return IsCanada(cultureName)!=IsCanada(regionOfPractice);
 		}
 
 		private static bool IsCanada(string cultureName) {
@@ -178,7 +187,46 @@ namespace OpenPmsDentalBusiness {
 		///sends them.</summary>
 		public static string GetCanadaSendRefusal(Clearinghouse? clearinghouse) {
 			bool isCanadas=clearinghouse!=null && (clearinghouse.Eformat==ElectronicClaimFormat.Canadian || clearinghouse.Eformat==ElectronicClaimFormat.Ramq);
-			return isCanadas && IsKeptByApi() ? TextCanadaNotSent : "";
+			if(!isCanadas) {
+				return "";
+			}
+			if(IsKeptByApi()) {
+				if(!IsCanadaServed()) {
+					return TextCanadaNotSent;
+				}
+				if(!IsCanada(CultureInfo.CurrentCulture.Name) || !IsCanada(PrefC.GetString(PrefName.LanguageAndRegion))) {
+					return TextCanadaRegion;
+				}
+			}
+			return Eclaims.CdaCertification.GetRefusal(clearinghouse);
+		}
+
+		///<summary>The practice's region is Canada, and the API keeps its claims: from what this computer knows, without asking.</summary>
+		public static bool IsPracticeInCanadaOfApi() {
+			return IsCanada(PrefC.GetString(PrefName.LanguageAndRegion)??"") && ApiClaims.IsClaimsAreaServedKept();
+		}
+
+		///<summary>Whether the timer fetches what waits in the mailboxes of Canada's networks, which only the program reaches. False while the API doesn't answer: it could not be recorded, and stays there until the next turn.
+		///</summary>
+		public static bool IsMailboxOfCanadaFetched() {
+			try {
+				return IsCanada(PrefC.GetString(PrefName.LanguageAndRegion)??"") && ApiClaims.IsClaimsAreaServed() && ApiClaims.IsCanadaServed();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: the mailboxes of Canada's networks are not asked now: "+ex.ToLogLine());
+				return false;
+			}
+		}
+
+		///<summary>False also when the API does not answer now: nothing is sent then.</summary>
+		private static bool IsCanadaServed() {
+			try {
+				return ApiClaims.IsCanadaServed();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: whether the API knows Canada's claims was not read: "+ex.ToLogLine());
+				return false;
+			}
 		}
 
 		///<summary>Whether the API keeps the claims, also when it does not answer now: nothing is written past it then.</summary>

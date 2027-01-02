@@ -287,6 +287,54 @@ namespace ODOPTSTests {
 			}
 			Assert.IsTrue(dictHeights["1"]>dictHeights[""]);
 		}
+
+		///<summary>Open PMS is not certified by the Canadian Dental Association (owner, 2027-01-01): said once when a connection to Canada's claim networks is switched on, in Edit Clearinghouse and with Default Dental, and
+		///not again. The software number of the practice's network is typed in there, and is kept as ISA08.</summary>
+		[TestMethod]
+		public void Clearinghouses_AConnectionToCanadasNetworks_SaysOnceToAskTheNetwork() {
+			long clearinghouseNumDefault=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+			Clearinghouse clearinghouse=new Clearinghouse { Description=AccessRig.NewName("Synthetic "),Eformat=ElectronicClaimFormat.Canadian,CommBridge=EclaimsCommBridge.None };
+			Clearinghouses.Insert(clearinghouse);
+			Clearinghouses.RefreshCache();
+			int Count(List<string> listMessages) => listMessages.Count(x => x==CdaCertification.TextNotCertified);
+			List<string> Save(string number) {
+				List<string> listMessages=AccessRig.Run(() => Assert.IsTrue(FormClearinghouses.ShowEditForHq(clearinghouse.ClearinghouseNum,0)),null,form => {
+					if(form is FormClearinghouseEdit formClearinghouseEdit) {
+						AccessRig.Get<OpenPmsDental.UI.ComboBox>(formClearinghouseEdit,"comboCommBridge").SetSelectedEnum(EclaimsCommBridge.ITRANS2);
+						AccessRig.Call(formClearinghouseEdit,"comboCommBridge_SelectionChangeCommitted");
+						Assert.IsTrue(AccessRig.Get<Control>(formClearinghouseEdit,"_textSoftwareNumber").Visible);
+						Assert.IsTrue(AccessRig.Get<Control>(formClearinghouseEdit,"_labelNotCertified").Visible);
+						AccessRig.Get<Control>(formClearinghouseEdit,"_textSoftwareNumber").Text=number;
+						AccessRig.Call(formClearinghouseEdit,"butSave_Click");
+					}
+				});
+				Clearinghouses.RefreshCache();
+				return listMessages;
+			}
+			string GetStored() => AccessRig.Value("clearinghouse","CONCAT(CommBridge,' ',COALESCE(ISA08,''))","ClearinghouseNum",clearinghouse.ClearinghouseNum);
+			List<string> MakeDefault() => InWindow(() => new FormClearinghouses(),form => {
+				GridOD gridMain=AccessRig.Get<GridOD>(form,"gridMain");
+				gridMain.SetSelected(gridMain.ListGridRows.FindIndex(x => ((Clearinghouse[])x.Tag)[0].ClearinghouseNum==clearinghouse.ClearinghouseNum),true);
+				AccessRig.Call(form,"butDefaultDental_Click");
+			});
+			try {
+				List<string> listMessages=Save("OD");
+				CollectionAssert.Contains(listMessages,CdaCertification.TextSoftwareNumberInvalid);
+				Assert.AreEqual((0,(int)EclaimsCommBridge.None+" "),(Count(listMessages),GetStored()),"Not saved.");
+				Assert.AreEqual(1,Count(Save("Z9x")));
+				Assert.AreEqual((int)EclaimsCommBridge.ITRANS2+" Z9x",GetStored());
+				Assert.AreEqual(0,Count(Save("Z9y")),"It is on.");
+				Assert.AreEqual((int)EclaimsCommBridge.ITRANS2+" Z9y",GetStored());
+				Assert.AreEqual(1,Count(MakeDefault()));
+				Assert.AreEqual(clearinghouse.ClearinghouseNum,PrefC.GetLong(PrefName.ClearinghouseDefaultDent));
+				Assert.AreEqual(0,Count(MakeDefault()),"It is the default.");
+			}
+			finally {
+				Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,clearinghouseNumDefault);
+				DataCore.NonQ("DELETE FROM clearinghouse WHERE ClearinghouseNum="+POut.Long(clearinghouse.ClearinghouseNum));
+				Clearinghouses.RefreshCache();
+			}
+		}
 		#endregion Clearinghouses
 	}
 }

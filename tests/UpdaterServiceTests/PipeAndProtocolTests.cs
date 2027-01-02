@@ -94,6 +94,32 @@ namespace UpdaterServiceTests {
 			}
 		}
 
+		///<summary>The service answers the next one after a client that left without a word, in the middle of one, or before its answer. It answered nobody any more until it was started again.</summary>
+		[TestMethod]
+		public void PipeServer_GoesOnAfterAClientThatLeaves() {
+			using TestRelease testRelease=new TestRelease("pipeleaves");
+			string pipeName="OpenPmsDentalUpdaterTest-"+Guid.NewGuid().ToString("N");
+			PipeServer pipeServer=new PipeServer(pipeName,testRelease.NewRunner(),testRelease.ListLog.Add,doTakeToken:false);
+			PipeSecurity pipeSecurity=new PipeSecurity();
+			pipeSecurity.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!,PipeAccessRights.FullControl,AccessControlType.Allow));
+			pipeServer.Open(pipeSecurity);
+			Thread thread=new Thread(pipeServer.Run) { IsBackground=true };
+			thread.Start();
+			try {
+				foreach(string begun in new[] { "","sta","status\n" }) {
+					using(NamedPipeClientStream namedPipeClientStream=new NamedPipeClientStream(".",pipeName,PipeDirection.InOut)) {
+						namedPipeClientStream.Connect(5000);
+						namedPipeClientStream.Write(Encoding.ASCII.GetBytes(begun));
+					}
+					Assert.AreEqual("ok idle",Send(pipeName,"status"),"After a client that sent \""+begun.Trim()+"\" and left.");
+				}
+			}
+			finally {
+				pipeServer.Stop();
+				thread.Join(TimeSpan.FromSeconds(10));
+			}
+		}
+
 		private static string? Send(string pipeName,string request) {
 			using NamedPipeClientStream namedPipeClientStream=new NamedPipeClientStream(".",pipeName,PipeDirection.InOut);
 			namedPipeClientStream.Connect(5000);

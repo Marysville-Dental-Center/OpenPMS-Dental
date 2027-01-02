@@ -22,6 +22,8 @@
   <ItemGroup>
     <!-- The made-up cases of InsuranceEstimateCasesTests. -->
     <EmbeddedResource Include="EstimateCases.json" LogicalName="EstimateCases.json" />
+    <!-- The made-up cases of FrequencyCasesTests. -->
+    <EmbeddedResource Include="FrequencyCases.json" LogicalName="FrequencyCases.json" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

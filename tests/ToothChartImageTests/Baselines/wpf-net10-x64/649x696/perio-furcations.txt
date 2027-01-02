@@ -6,10 +6,10 @@ Colours: Perio
 Engine: Wpf3D (RenderTargetBitmap in software, 3D layer at 3x reduced with WIC's Fant scaler)
 Bitmap: 649x696 Format24bppRgb
 Alpha: every alpha is 255 (format without an alpha channel)
-Colours in the picture: 10452
-Pixels SHA-256: 67d4fd43fae6c499e42f9240a4d1880a5923b3863b8022082b1c03c552a8a9cc
+Colours in the picture: 10941
+Pixels SHA-256: d358cb3654299c41db85e4f08f6ba2531a0dd2e5bfe65a553c93896b3e83b4ee
 Repeatable: yes (a second GetBitmap gave the same pixels)
 Framework: .NET 10.0, x64
-Windows: build 26300.9974 (26H2)
+Windows: build 26300.10251 (26H2)
 Fresh render: yes (both layers drawn again without the layer cache gave the same pixels)
 Screen DPI seen by the test host: 96

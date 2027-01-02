@@ -74,6 +74,7 @@ namespace OpenPmsApi.Tests {
 			if(IsHeldServed && IsRetryServed) {
 				systemPart.Resources[0].Operations.AddRange(ClearinghouseApiClient.OperationIdsRetry);//CH-RETRY
 			}
+			AddImportAgain(systemPart);//ERA-AGAIN
 			return systemPart;
 		}
 

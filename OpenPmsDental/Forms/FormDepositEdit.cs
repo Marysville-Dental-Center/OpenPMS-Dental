@@ -800,7 +800,7 @@ namespace OpenPmsDental{
 			}
 			_depositCur.DateDeposit=dateTime;
 			if(IsQuickBooksOnline() && _depositCur.IsSentToQuickBooksOnline) {
-				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
+				if(!MsgBox.ShowDefaultNo(this,MsgBoxButtons.YesNo,"This deposit has already been sent to QuickBooks Online and should only be sent again if it is missing from your account. Continue?")) {
 					return;
 				}
 			}
@@ -879,6 +879,9 @@ namespace OpenPmsDental{
 			if(sheet==null) {
 				return;
 			}
+			if(!SheetTextCutL.MayGoOn(sheet,isPaper:false,isPdf:true)) {
+				return;
+			}
 			string filePathAndName=PrefC.GetRandomTempFile(".pdf");
 			SheetPrinting.CreatePdf(sheet,filePathAndName,null);
 			ODFileUtils.ShellOpen(filePathAndName);
@@ -890,6 +893,9 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=CreateAndFillSheet();
 			if(sheet==null) {
+				return;
+			}
+			if(!SheetTextCutL.MayGoOn(sheet,isPaper:false,isPdf:true)) {
 				return;
 			}
 			string sheetDescForName=Regex.Replace(sheet.Description, @"[^\w'@-_()&]", "");

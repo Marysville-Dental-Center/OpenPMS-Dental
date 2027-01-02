@@ -44,7 +44,26 @@ namespace OpenPmsDental {
 		}
 		#endregion Totals of the rows
 
+		///<summary>The same payment as the one that stands on the claim: the rows are only what is missing of it. "" for any other.</summary>
+		private string GetTextSamePayment() {
+			if(EraClaimPayRouted?.IsSamePayment!=true) {
+				return "";
+			}
+			if(EraClaimPayRouted.ListClaimProcs.Count==0) {
+				return Lan.g(this,"The same payment, and nothing of it is missing. Save says that what stands on the claim is this ERA's payment.");
+			}
+			string text=Lan.g(this,"The same payment: below is only what is missing of it.");
+			if(EraClaimPayRouted.ListTypedBefore.Count>0) {
+				text+=" "+Lan.g(this,"On the claim already:")+" "+string.Join(", ",EraClaimPayRouted.ListTypedBefore.Select(x => x.code+" "+x.insPayAmt.ToString("F")))+".";
+			}
+			return text;
+		}
+
 		private string GetTextLinesWithoutRow() {
+			return string.Join("\r\n",new[] { GetTextSamePayment(),GetTextOfLines() }.Where(x => x!=""));
+		}
+
+		private string GetTextOfLines() {
 			decimal paidProcedures=0;
 			decimal paidTotal=0;
 			foreach(GridRow gridRow in gridPayments.ListGridRows) {

@@ -216,6 +216,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 		}
 
+		///<summary>A server that compares what was read wants each old row with its number (it refused them all without): in their order, and in the request alone.</summary>
+		[TestMethod]
+		public void Materials_TheRowsAsTheyWereRead_HaveTheirNumbers() {
+			B.SupplyProcCode Make(long supplyProcCodeNum,long supplyNum,double quantity) => new B.SupplyProcCode { SupplyProcCodeNum=supplyProcCodeNum,CodeNum=77,SupplyNum=supplyNum,Quantity=quantity };
+			_kit.Api.Serve(ApiOperations.ReplaceSupplyProcCodes,call => new JsonObject { ["Items"]=new JsonArray() });
+			try {
+				ChangedWhole.FuncIsAsReadComparedOverride=() => true;
+				SupplySaves.ReplaceMaterials(77,new List<B.SupplyProcCode> { Make(5,41,3),Make(6,42,2) },new List<B.SupplyProcCode> { Make(5,41,1),Make(6,42,2) },
+					() => new List<B.SupplyProcCode> { Make(5,41,1),Make(6,42,2) });
+				ClinicalKit.AssertJson("{\"CodeNum\":77,\"Items\":[{\"SupplyNum\":41,\"Quantity\":3},{\"SupplyNum\":42,\"Quantity\":2}],"
+					+"\"ItemsOld\":[{\"SupplyNum\":41,\"Quantity\":1,\"SupplyProcCodeNum\":5},{\"SupplyNum\":42,\"Quantity\":2,\"SupplyProcCodeNum\":6}]}",_kit.GetBody());
+			}
+			finally {
+				ChangedWhole.FuncIsAsReadComparedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void Places_Materials_NeededSupplies() {
 			_kit.Api.Serve(ApiOperations.MoveSupplies,call => null);

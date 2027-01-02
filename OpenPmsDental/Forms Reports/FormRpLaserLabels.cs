@@ -365,39 +365,27 @@ namespace OpenPmsDental {
 				MessageBox.Show("No Labels to Print for Selected Criteria");
 			}
 		}
+		///<summary>The label's lines. What is empty leaves no blank line, no comma and no second blank between two names.</summary>
+		public static string GetLabelText(string name,string address,string address2,string city,string state,string zip) {
+			string OneBlank(string text) => string.Join(" ",text.Split(new[] { ' ' },StringSplitOptions.RemoveEmptyEntries));
+			string stateZip=(state.Trim()+"   "+zip.Trim()).Trim();
+			string lineCity=city.Trim()+(city.Trim()!="" && stateZip!="" ? ", " : "")+stateZip;
+			return string.Join("\r\n",new[] { OneBlank(name),address.Trim(),address2.Trim(),lineCity }.Where(x => x!=""));
+		}
+
 		private void pdLabels_PrintPage(object sender,PrintPageEventArgs ev) {
 			int totalPages = (int)Math.Ceiling((double)AddrTable.Rows.Count / 30);
 			Graphics g = ev.Graphics;
 			float yPos = 75;
 			float xPos = 50;
-			string text = "";
 			while(yPos < 1000 && labelsPrinted < AddrTable.Rows.Count) {
-				switch(tabLabelSetup.SelectedIndex) {
-					case 0:
-					case 3:
-						text = AddrTable.Rows[labelsPrinted]["FName"].ToString() + " "
-                        + AddrTable.Rows[labelsPrinted]["MiddleI"].ToString() + " "
-                        + AddrTable.Rows[labelsPrinted]["LName"].ToString() + "\r\n";
-						break;
-					case 1:
-						text = AddrTable.Rows[labelsPrinted]["CarrierName"].ToString() + "\r\n";
-						break;
-					case 2:
-						text = AddrTable.Rows[labelsPrinted]["Name"].ToString() + "\r\n";
-						break;
-					default:
-						return;
+				if(tabLabelSetup.SelectedIndex<0 || tabLabelSetup.SelectedIndex>3) {
+					return;
 				}
-				text += AddrTable.Rows[labelsPrinted]["Address"].ToString() + "\r\n";
-				if(AddrTable.Rows[labelsPrinted]["Address2"].ToString() != "") {
-					text += AddrTable.Rows[labelsPrinted]["Address2"].ToString() + "\r\n";
-				}
-				text += AddrTable.Rows[labelsPrinted]["City"].ToString();
-				if(text.Trim().Length > 0) {
-					text += ", ";
-				}
-				text += AddrTable.Rows[labelsPrinted]["State"].ToString() + "   "
-                    + AddrTable.Rows[labelsPrinted]["Zip"].ToString() + "\r\n";
+				DataRow row=AddrTable.Rows[labelsPrinted];
+				string name=tabLabelSetup.SelectedIndex==1 ? row["CarrierName"].ToString() : tabLabelSetup.SelectedIndex==2 ? row["Name"].ToString()
+					: row["FName"].ToString()+" "+row["MiddleI"].ToString()+" "+row["LName"].ToString();
+				string text=GetLabelText(name,row["Address"].ToString(),row["Address2"].ToString(),row["City"].ToString(),row["State"].ToString(),row["Zip"].ToString());
 				Rectangle rect=new Rectangle((int)xPos,(int)yPos,275,100);
 				PrinterL.FitText(text,new Font(FontFamily.GenericSansSerif,11),Brushes.Black,rect,new StringFormat(),g);
 				//reposition for next label

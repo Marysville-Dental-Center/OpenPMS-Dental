@@ -35,6 +35,8 @@ namespace ImagingCapture.Tests {
 		public Exception ExceptionOther;
 		///<summary>A server that gives an image in a slot the slot's teeth and rotation, whatever is sent.</summary>
 		public bool IsSlotDeciding;
+		///<summary>As the server does it: a description that is sent with an image beside its slot is the image's; without one it is named by its slot.</summary>
+		public bool IsDescriptionTaken;
 		///<summary>Not 0: the patients were merged into this one, whom CaptureSaves.File files for then.</summary>
 		public long PatNumKept;
 		public string NameOfKept;
@@ -69,7 +71,7 @@ namespace ImagingCapture.Tests {
 				throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,"slot_taken","The slot has an image.");
 			}
 			Document document=new Document { DocNum=_docNumNext++,PatNum=PatNumKept!=0 ? PatNumKept : captureToFile.PatNum,DocCategory=captureToFile.ListImages.Last().DocCategory,DateCreated=captureToFile.DateCreated,
-				Description=captureToFile.IsExtra && captureToFile.MountItemNum!=0 ? "Recovered: slot" : captureToFile.Description,ToothNumbers=captureToFile.ToothNumbers,
+				Description=captureToFile.IsExtra && captureToFile.MountItemNum!=0 && !(IsDescriptionTaken && captureToFile.Description!="") ? "Recovered: slot" : captureToFile.Description,ToothNumbers=captureToFile.ToothNumbers,
 				FileName="Stored"+captureToFile.ListImages.Last().Extension,ImgType=captureToFile.ImgType,IsFlipped=captureToFile.IsFlipped };
 			if(IsSlotDeciding && captureToFile.MountItemNum!=0) {
 				document.ToothNumbers="3";
@@ -617,6 +619,82 @@ namespace ImagingCapture.Tests {
 				}
 				ListUpdated.Add(document.Copy());
 			}
+			public Document GetDocument(long docNum) => throw new NotSupportedException();
+			public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) => throw new NotSupportedException();
+			public void DeleteDocument(Document document,long patNum) => throw new NotSupportedException();
+			public void LogEdit(long patNum,string logText,long docNum) => throw new NotSupportedException();
+			public Document ImportVideo(string pathVideo,long categoryDefNum,long patNum) => throw new NotSupportedException();
+		}
+
+		///<summary>Each photo is on this computer before it is sent, and gone when it is in the chart; they go in the order in which they were taken, also when the first takes the longest. One that is refused is
+		///kept for a person, one that the server could not take waits, and the next goes on.</summary>
+		[TestMethod]
+		public void PhotosOnTheirWay_GoInOrder_AndNoneIsLost() {
+			string folder=Path.Combine(Path.GetTempPath(),"photo-filing-"+Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try {
+				FilingStore filingStore=new FilingStore();
+				using System.Threading.ManualResetEventSlim manualResetEventSlim=new System.Threading.ManualResetEventSlim(false);
+				List<(Guid key,PhotoToFile photoToFile)> listFiled=new List<(Guid,PhotoToFile)>();
+				SlowFilingStore slowFilingStore=new SlowFilingStore(new PhotoFilingStore(filingStore)) { ActionBefore=captureToFile => {
+					manualResetEventSlim.Wait(TimeSpan.FromSeconds(20));
+					filingStore.CodeRefused=captureToFile.ToothNumbers=="2" ? "validation" : null;
+					filingStore.IsAway=captureToFile.ToothNumbers=="3";
+				} };
+				PhotoFiling photoFiling=new PhotoFiling(slowFilingStore,(bitmap,photoUnsaved) => {
+					string path=PhotoQuarantine.WriteToFolder(folder,bitmap,photoUnsaved,out string error);
+					return (path,error);
+				});
+				photoFiling.Filed+=(sender,photoToFile) => {
+					lock(listFiled) {
+						listFiled.Add((photoToFile.Plan.CaptureKey,photoToFile));
+					}
+				};
+				List<Guid> listKeys=new List<Guid>();
+				System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+				for(int i=1;i<=4;i++) {
+					Guid captureKey=Guid.NewGuid();
+					listKeys.Add(captureKey);
+					photoFiling.Add(new PhotoToFile { Bitmap=new Bitmap(40,30),Plan=new PhotoShotPlan { CaptureKey=captureKey,ToothNumbers=i.ToString(),DateTimeTaken=DateTime.Now },PatNum=42,CategoryDefNum=30,
+						PhotoUnsaved=new PhotoUnsaved { PatNum=42,CaptureKey=captureKey,DateTimeTaken=DateTime.Now,IsWaiting=true } });
+				}
+				Assert.IsTrue(stopwatch.ElapsedMilliseconds<5000,"Nobody waits for the server.");
+				Assert.AreEqual(8,Directory.GetFiles(folder).Length,"Each lies here with its words, should the program stop.");
+				Assert.AreEqual(0,PhotoQuarantine.List(folder).Count,"And nothing else files it meanwhile.");
+				manualResetEventSlim.Set();
+				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => { lock(listFiled) { return listFiled.Count==4; } },TimeSpan.FromSeconds(20)));
+				CollectionAssert.AreEqual(listKeys,listFiled.Select(x => x.key).ToList());
+				CollectionAssert.AreEqual(new[] { true,false,false,true },listFiled.Select(x => x.photoToFile.Result.Document!=null).ToArray());
+				Assert.IsTrue(listFiled[1].photoToFile.IsKept && listFiled[2].photoToFile.IsKept);
+				List<PhotoUnsaved> listLeft=PhotoQuarantine.List(folder);
+				Assert.IsFalse(listLeft.Single(x => x.CaptureKey==listKeys[1]).IsWaiting,"A person decides.");
+				Assert.IsTrue(listLeft.Single(x => x.CaptureKey==listKeys[2]).IsWaiting,"It is sent again by itself.");
+				Assert.AreEqual(2,listLeft.Count);
+			}
+			finally {
+				Directory.Delete(folder,true);
+			}
+		}
+
+		///<summary>PhotoFilingStore, with a word before each capture.</summary>
+		private sealed class SlowFilingStore:IPhotoStore,ICaptureFiler {
+			private readonly PhotoFilingStore _photoFilingStore;
+			public Action<CaptureToFile> ActionBefore;
+
+			public SlowFilingStore(PhotoFilingStore photoFilingStore) {
+				_photoFilingStore=photoFilingStore;
+			}
+
+			public bool IsRouted => true;
+			public CaptureFiled FileCapture(CaptureToFile captureToFile) {
+				ActionBefore(captureToFile);
+				return _photoFilingStore.FileCapture(captureToFile);
+			}
+			public List<MountDef> GetPhotoMountDefs() => throw new NotSupportedException();
+			public Mount CreateMount(MountDef mountDef,long patNum,long categoryDefNum) => throw new NotSupportedException();
+			public PhotoMountState GetMountState(long mountNum) => throw new NotSupportedException();
+			public Document ImportPhoto(Bitmap bitmap,long categoryDefNum,long patNum) => throw new NotSupportedException();
+			public void UpdateDocument(Document document,Document documentOld) => _photoFilingStore.UpdateDocument(document,documentOld);
 			public Document GetDocument(long docNum) => throw new NotSupportedException();
 			public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) => throw new NotSupportedException();
 			public void DeleteDocument(Document document,long patNum) => throw new NotSupportedException();

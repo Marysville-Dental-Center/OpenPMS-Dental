@@ -28,6 +28,12 @@ namespace OpenPmsApi.Tests {
 		public HashSet<string> Features { get; }=new HashSet<string>(StringComparer.Ordinal) {
 			BillingChargesClient.FeatureRepeatingCharges,BillingChargesClient.FeaturePayPlanCharges,BillingChargesClient.FeatureRecurringCharges,
 			BillingChargesClient.FeatureFamilyBalancer,BillingChargesClient.FeatureEraPosting };
+		///<summary>The Family Balancer looks at the amounts before it deletes transfers, and says how many (PreviewOnly). False: as server 1.0.0.</summary>
+		public bool IsTransfersChecked { get; set; }=true;
+		///<summary>Whether the last capabilities that any of these fakes told had the feature.</summary>
+		public static bool IsTransfersCheckedListed { get; private set; }
+		///<summary>What a PreviewOnly answers, as JSON.</summary>
+		public string PreviewAnswer { get; set; }="{\"TransfersToDelete\":214,\"PaymentsKept\":3}";
 		///<summary>Whether /programlinks' credentials and test are listed.</summary>
 		public bool IsProgramLinksServed { get; set; }=true;
 		public Dictionary<long,WorkflowBillingChargeRun> Runs { get; }=new Dictionary<long,WorkflowBillingChargeRun>();
@@ -66,6 +72,11 @@ namespace OpenPmsApi.Tests {
 				Operations=new List<string> { ApiOperations.RunRepeatingCharges.OperationId,ApiOperations.ListDueRecurringCharges.OperationId,
 					ApiOperations.RunRecurringCharges.OperationId,ApiOperations.ResolveRecurringChargeInDoubt.OperationId,
 					ApiOperations.RunFamilyBalancer.OperationId,ApiOperations.GetBillingChargeRun.OperationId,ApiOperations.CancelWorkflowRun.OperationId } });
+			IsTransfersCheckedListed=IsTransfersChecked;
+			if(IsTransfersChecked) {
+				systemPart.Resources.Add(new SystemPartResourcesItem { Path=FamilyBalancerRuns.PathTransfers,Since="1.0",Features=new List<string> { FamilyBalancerRuns.FeatureTransfersChecked },
+					Operations=new List<string>() });
+			}
 			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/payplans",Since="1.0",
 				Operations=new List<string> { ApiOperations.IssueDynamicPayPlanCharges.OperationId } });
 			if(IsProjectionListed) {
@@ -131,6 +142,9 @@ namespace OpenPmsApi.Tests {
 					return FakeApiServer.Problem(422,"validation_failed","CreditCardNums is empty.");
 				}
 				return StartRun("RecurringCharges",null,runRecurringChargesRequest.CreditCardNums.Count);
+			}
+			if(method=="POST" && path=="/workflow/billingcharges/FamilyBalancer" && recordedRequest.Body.Contains("\"PreviewOnly\":true",StringComparison.Ordinal)) {
+				return (200,PreviewAnswer,"",ContentTypeJson,false,false);
 			}
 			if(method=="POST" && path=="/workflow/billingcharges/FamilyBalancer") {
 				WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest=JsonSerializer.Deserialize<WorkflowFamilyBalancerRequest>(recordedRequest.Body,

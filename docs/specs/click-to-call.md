@@ -425,7 +425,7 @@ and the appointment bubble (row 6).
 | # | Window | Field(s) | Shown as | Edit | How often | The control |
 |---|---|---|---|---|---|---|
 | 43 | User query (`FormQuery`; also the Patients and Referrals reports, `FormRpPatients` and `FormRpReferrals`, which show their results here) | any column named `HmPhone`, `WkPhone`, `WirelessPhone`, `Phone`, `Phone2`, `Telephone`, `ICEPhone` | `DataGridView` | no | low | menu on a marked column |
-| 44 | Commlog history (`FrmCommItemHistory`, WPF) | "Cust. Phone Raw" column | list grid | no | low | marked column |
+| 44 | Commlog history (`FrmCommItemHistory`, WPF) | "Cust. Phone Raw" column | list grid | no | low | gone: the column was for Open Dental's own office ([parity-web.md](parity-web.md), section 11) |
 
 ### A.2 Lists of patients to call that show no number (question 1)
 

@@ -28,7 +28,8 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>Carriers.Combine. Returns the API's reasons for the carriers that were kept, a line each.</summary>
 		public static List<string> Combine(List<long> listCarrierNums,long carrierNumKept) {
 			CarrierCombineResult carrierCombineResult=InsuranceCalls.SayingWhatIsGone("carriers",() => InsuranceCalls.Post<CarrierCombineResult>(ApiOperations.CombineCarriers,
-				new CombineCarriersRequest { CarrierNums=listCarrierNums.Where(x => x!=carrierNumKept).Distinct().ToList() },nameof(Carrier.CarrierNum),carrierNumKept,
+				new CombineCarriersRequest { CarrierNums=listCarrierNums.Where(x => x!=carrierNumKept).Distinct().ToList(),
+					ETags=Rows.ShownRecords.GetETags<Carrier>(ApiOperations.CombineCarriers,"carrier",listCarrierNums.Append(carrierNumKept)) },nameof(Carrier.CarrierNum),carrierNumKept,
 				InsuranceCalls.TimeoutMany));
 			return carrierCombineResult.Refused.Select(x => x.Reason).ToList();
 		}

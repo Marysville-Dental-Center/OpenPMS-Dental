@@ -58,7 +58,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///program's questions asked through funcAsk; nothing is written. Null when a question was cancelled. Throws ApiException (409 cancelled when a
 		///question was answered No).</summary>
 		public static EraClaimPreview? PreviewEraClaim(long etransNum,int clpSegmentIndex,long claimNum,Func<ApiQuestion,string?> funcAsk) {
-			PreviewEraClaimRequest previewEraClaimRequest=new PreviewEraClaimRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum };
+			PreviewEraClaimRequest previewEraClaimRequest=new PreviewEraClaimRequest { ClpSegmentIndex=clpSegmentIndex,ClaimNum=claimNum,TakesSamePayment=ClaimsArea.TypedPayments.GetTakesSamePayment() };
 			return SendAnswering(dictAnswers => {
 				previewEraClaimRequest.Answers=dictAnswers;
 				return Send<EraClaimPreview>(new ApiCall(ApiOperations.PreviewEraClaim) { PathValues=PathEtrans(etransNum),Body=previewEraClaimRequest })
@@ -105,6 +105,29 @@ namespace OpenPmsDentalBusiness.Api {
 		public static string UpdateEtransNote(long etransNum,string note,bool isEraWindowClosed,string? eTag=null) {
 			return Send<Etrans>(new ApiCall(ApiOperations.UpdateEtransNote) { PathValues=PathEtrans(etransNum),IfMatch=eTag??GetEtransETag(etransNum),
 				Body=new UpdateEtransNoteRequest { Note=note??"",EraWindowClosed=isEraWindowClosed ? (bool?)true : null } }).ETag;
+		}
+
+		///<summary>updateEtransNote with EraFinished alone: nothing more of this ERA is to be entered, though money of it is on no claim; false takes that back. Throws ApiException (422 era_not_finished with the reason). Only where the ERA
+		///was answered with MayBeFinished or Finished: an API without the feature TypedPayments refuses it.</summary>
+		public static void SetEraFinished(long etransNum,bool isFinished) {
+			Send<Etrans>(new ApiCall(ApiOperations.UpdateEtransNote) { PathValues=PathEtrans(etransNum),IsCreatingWithoutIfMatch=true,Body=new UpdateEtransNoteRequest { EraFinished=isFinished } });
+		}
+
+		///<summary>updateEtransNote with ClaimsSettled alone: this claim of the ERA is right with so much less than its ERAs pay; null takes that back. missing: as the person saw it. Only with EnteredShort.IsServed: an earlier API refuses
+		///it. Throws ApiException.</summary>
+		public static void SettleEraClaim(long etransNum,long claimNum,decimal? missing) {
+			Send<Etrans>(new ApiCall(ApiOperations.UpdateEtransNote) { PathValues=PathEtrans(etransNum),IsCreatingWithoutIfMatch=true,Body=new UpdateEtransNoteRequest {
+				ClaimsSettled=new List<UpdateEtransNoteRequestClaimsSettledItem> { new UpdateEtransNoteRequestClaimsSettledItem { ClaimNum=claimNum,Missing=missing } } } });
+		}
+
+		///<summary>getEtrans835Attach: the ERA (EtransNum) of a match, as claimproc.Etrans835AttachNum names it. 0: the match is gone, as with a deleted ERA. Throws ApiException.</summary>
+		public static long GetEtransNumOfAttach(long etrans835AttachNum) {
+			try {
+				return Send<Etrans835Attach>(new ApiCall(ApiOperations.GetEtrans835Attach) { PathValues=new Dictionary<string,long> { { "Etrans835AttachNum",etrans835AttachNum } } }).Value?.EtransNum??0;
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return 0;
+			}
 		}
 
 		///<summary>The transaction's note as it is stored now, and its ETag.</summary>

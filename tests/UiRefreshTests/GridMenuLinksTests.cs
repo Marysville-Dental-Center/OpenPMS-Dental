@@ -84,7 +84,7 @@ namespace UiRefreshTests {
 			});
 		}
 
-		///<summary>Two grids with one menu, as the rooms of the child care map: the links of the other grid's row go too.</summary>
+		///<summary>Two grids with one menu: the links of the other grid's row go too.</summary>
 		[TestMethod]
 		public void AMenuThatGridsShare_HasNoLinksOfTheOtherGrid() {
 			IconRendererTests.RunSta(() => {

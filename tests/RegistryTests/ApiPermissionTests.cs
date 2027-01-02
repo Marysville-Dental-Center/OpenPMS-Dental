@@ -18,7 +18,7 @@ namespace RegistryTests {
 	public class ApiPermissionTests {
 		private static readonly EnumPermType[] _arrayApiPerms={ EnumPermType.CommContacts,EnumPermType.CallRecordingListen,EnumPermType.WorkflowSetup,
 			EnumPermType.AnalyticsDrillDown,EnumPermType.SpeechDictate,EnumPermType.PredeterminationDecide,EnumPermType.PatientServicesSetup,
-			EnumPermType.EmailMessageDelete };
+			EnumPermType.EmailMessageDelete,EnumPermType.ImageShare };
 
 		[TestMethod]
 		public void Values_AreStable_InTheOpenPmsApiRange() {
@@ -31,6 +31,7 @@ namespace RegistryTests {
 			Assert.AreEqual(10205,(int)EnumPermType.PredeterminationDecide);//PREDET-2
 			Assert.AreEqual(10206,(int)EnumPermType.PatientServicesSetup);
 			Assert.AreEqual(10207,(int)EnumPermType.EmailMessageDelete);
+			Assert.AreEqual(10208,(int)EnumPermType.ImageShare);
 			ForkEnumRange range=ForkEnums.ListRanges.Single(x => x.Feature==ForkEnums.FEATURE_OPENPMS_API && !x.IsTinyInt);//CH-API added its tinyint range
 			Assert.IsFalse(range.IsTinyInt);
 			Assert.AreEqual(10200,range.First);
@@ -57,6 +58,7 @@ namespace RegistryTests {
 			Assert.AreEqual("Patient Services Setup",EnumPermType.PatientServicesSetup.GetDescription());
 			Assert.AreEqual("Predetermination Decision",EnumPermType.PredeterminationDecide.GetDescription());
 			Assert.AreEqual("Email Delete",EnumPermType.EmailMessageDelete.GetDescription());
+			Assert.AreEqual("Share Images With Patients",EnumPermType.ImageShare.GetDescription());
 			foreach(EnumPermType permType in _arrayApiPerms) {
 				Assert.IsFalse(GroupPermissions.IsReserved(permType),permType+" is not HQ-only: Set All grants it and the tree shows it.");
 				Assert.IsTrue(GroupPermissions.HasAuditTrail(permType),permType+" is not audit-trail-only and belongs in the audit trail filter.");
@@ -114,6 +116,9 @@ namespace RegistryTests {
 			//Chart module: dictation after the procedure permissions, a child of the module (SCRIBE-1).
 			AssertFollows(listOrder,EnumPermType.ProcCompleteEditMisc,EnumPermType.SpeechDictate);
 			StringAssert.Contains(GetRegion(source,"Chart Module"),"node2=SetNode(EnumPermType.SpeechDictate);");
+			//Imaging module: sharing with the patient, the last of the module's.
+			AssertFollows(listOrder,EnumPermType.ImageAdjustPresets,EnumPermType.ImageShare);
+			StringAssert.Contains(GetRegion(source,"Imaging Module"),"node2=SetNode(EnumPermType.ImageShare);");
 			StringAssert.Contains(source,"node3=SetNode(EnumPermType.PatientServicesSetup);\r\n\t\t\t\t\tnode2.Nodes.Add(node3);".Replace("\r\n",NewLineOf(source)));
 		}
 
@@ -140,6 +145,7 @@ namespace RegistryTests {
 			CollectionAssert.AreEqual(new[] { EnumPermType.UserQuery },
 				ApiPermissionGrants.ArrayRules.Single(x => x.PermType==EnumPermType.AnalyticsDrillDown).ArraySourcePermTypes);
 			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.SpeechDictate),"SCRIBE-1: no upgrade grant; the administrator grants it.");
+			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.ImageShare),"Nobody can show images to patients by the update; the administrator grants it.");
 			Assert.IsFalse(ApiPermissionGrants.ArrayPermTypes.Contains(EnumPermType.CallRecordingListen),
 				"Recordings are not granted by their stand-in: step 2026120520 gives them to the Security Admin groups.");
 			Assert.AreEqual(193,(int)EnumPermType.CommlogCreate);

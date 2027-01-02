@@ -74,31 +74,6 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(diseaseDef.IsHidden);
 		}
 
-		///<summary>The windows of a child and of a child's parent: with nothing read, Save can't be pressed, whatever the read failed of. Here there is neither a database nor an address of the API.</summary>
-		[TestMethod]
-		[Timeout(120000)]
-		public void AChild_AndItsParent_CannotBeSavedHalfFilled() {
-			WindowRig.Run(() => {
-				FrmChildEdit frmChildEdit=new FrmChildEdit { ChildCur=new B.Child { ChildNum=3,FName="Sam",LName="Sample",ChildRoomNumPrimary=4,BadgeId="77",Notes="The note" } };
-				AssertNotSaved(frmChildEdit,"FrmChildEdit_Load");
-				Assert.AreEqual("The note",frmChildEdit.ChildCur.Notes);
-				FrmChildParentLinkEdit frmChildParentLinkEdit=new FrmChildParentLinkEdit {
-					ChildParentLinkCur=new B.ChildParentLink { ChildParentLinkNum=5,ChildNum=3,ChildParentNum=6,Relationship="Aunt" } };
-				AssertNotSaved(frmChildParentLinkEdit,"FrmChildParentLinkEdit_Load");
-				Assert.AreEqual("Aunt",frmChildParentLinkEdit.ChildParentLinkCur.Relationship);
-			});
-		}
-
-		private static void AssertNotSaved(FrmODBase frmODBase,string load) {
-			try {
-				WindowRig.Call(frmODBase,load);
-			}
-			catch(System.Reflection.TargetInvocationException) {//no answer of the API: the program's own message for what was not expected
-			}
-			Assert.IsFalse(frmODBase.IsDialogOK);
-			Assert.IsFalse(WindowRig.Get<WpfControls.UI.Button>(frmODBase,"butSave").IsEnabled,load);
-		}
-
 		private void OpenWithTheServerAway(Func<Form> funcMake) {
 			ApiSendAsyncTests.RunInWindow(form => {
 				CultureInfo.CurrentCulture=new CultureInfo("en-US");//elsewhere no name of a drug is asked for

@@ -58,8 +58,6 @@ namespace OpenPmsDentalBusiness {
 		Cancelled,
 		///<summary>The new password could not be stored: the old one stays, and so does the duty to change it at the next log-on.</summary>
 		NotSaved,
-		///<summary>A user of the Central Manager, whose password is changed there: not signed in here until then.</summary>
-		ChangeInCentralManager,
 		///<summary>A user without a stored password who signed in with a badge alone: nobody has shown who they are, so they choose none. Not signed in.</summary>
 		SignInAnotherWay,
 	}
@@ -223,20 +221,14 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Has the user choose a new password when an administrator asked for it, and stores it. funcAskNewPassword shows the window and returns null
-		///when it was cancelled. message is set when the password could not be stored, or not here. isCentralManager: the Central Manager calls, in whose database
-		///its users' passwords are kept. isAdminWithoutPassword: Userods.GetAdminWithoutPassword gave the user. They must choose a password whether or not somebody asked
+		///when it was cancelled. message is set when the password could not be stored, or not here. isAdminWithoutPassword: Userods.GetAdminWithoutPassword gave the user. They must choose a password whether or not somebody asked
 		///for it, and only Changed logs them on. userod is Security.CurUser then, for the log.</summary>
-		public static PasswordResetStatus ResetPasswordIfRequired(Userod userod,Func<NewPassword?> funcAskNewPassword,out string message,bool isCentralManager=false,
-			bool isAdminWithoutPassword=false)
+		public static PasswordResetStatus ResetPasswordIfRequired(Userod userod,Func<NewPassword?> funcAskNewPassword,out string message,bool isAdminWithoutPassword=false)
 		{
 			Meth.NoCheckMiddleTierRole();
 			message="";
 			if(!userod.IsPasswordResetRequired && !isAdminWithoutPassword) {
 				return PasswordResetStatus.NotRequired;
-			}
-			if(userod.IsFromCentralManager && !isCentralManager) {
-				message=Lans.g("FormLogOn","You must change your password first. Log on to the Central Manager to do it, and log on here once its users have been synced.");
-				return PasswordResetStatus.ChangeInCentralManager;
 			}
 			if(!isAdminWithoutPassword && Authentication.IsNoPassword(userod.Password) && Api.ApiConnection.GetAuthMethod(userod)==Api.ApiAuthMethod.Badge) {
 				message=HasWindowsSignIn(userod)
@@ -254,10 +246,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			try {
 				if(isAdminWithoutPassword) {
-					Userods.SetPasswordOfAdminWithoutPassword(userod,newPassword.Container,newPassword.IsStrong,isCentralManager);
+					Userods.SetPasswordOfAdminWithoutPassword(userod,newPassword.Container,newPassword.IsStrong);
 				}
 				else {
-					Userods.UpdatePassword(userod,newPassword.Container,newPassword.IsStrong,includeCEMT:isCentralManager,isResetDone:true);
+					Userods.UpdatePassword(userod,newPassword.Container,newPassword.IsStrong,isResetDone:true);
 				}
 			}
 			catch(Api.ApiException ex) {//MA-ROUTE-SECURITY: the old password stays, and the user is signed in with it, whatever the reason

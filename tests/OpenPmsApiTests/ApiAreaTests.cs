@@ -101,7 +101,7 @@ namespace OpenPmsApi.Tests {
 			ApiAreaUnavailableException ex=Assert.ThrowsExactly<ApiAreaUnavailableException>(() => ApiRouting.IsRouted(ApiArea.Maintenance,false,
 				() => { isAsked=true; return null; },new ApiFailFast(new ManualTimeProvider()),""));
 			Assert.AreEqual(ApiAreaUnavailableException.CODE_NO_ADDRESS,ex.Code);
-			Assert.AreEqual("Maintenance works through the OpenPMS API, and no OpenPMS API address is set on this computer. Ask the administrator to set it "
+			Assert.AreEqual("Open PMS uses the OpenPMS API for maintenance, and no OpenPMS API address is set on this computer. Ask the administrator to set it "
 				+"in the connection settings tool (OpenPMS API).",ex.Message);
 			Assert.IsFalse(isAsked,"Nothing to ask without an address; never written straight to the database instead.");
 		}

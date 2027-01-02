@@ -666,6 +666,15 @@ namespace OpenPmsDental {
 			else if(_insVerifyGridObjectRowSelected.IsOnlyInsRow()) {
 				_contextMenuRightClick.Items.Add(new ToolStripMenuItem(Lan.g(this,"Verify Insurance Benefits"),null,gridMainRight_click));//Number 3 in gridMainRight_click
 			}
+			_contextMenuRightClick.Items.Add(new ToolStripMenuItem(Lan.g(this,"History"),null,menuItemHistory_Click));//PARITY-WEB: the last one, as the others go by their place
+		}
+
+		private void menuItemHistory_Click(object sender,EventArgs e) {
+			if(_insVerifyGridObjectRowSelected==null) {
+				return;//the list came anew while the menu was open, and the row is no longer in it
+			}
+			using FormInsVerifyHistory formInsVerifyHistory=new FormInsVerifyHistory(_insVerifyGridObjectRowSelected);
+			formInsVerifyHistory.ShowDialog();
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -801,8 +810,26 @@ namespace OpenPmsDental {
 				}
 			}
 			List<InsVerifyGridObject> listInsVerifyGridObjects=GetSelectedInsVerifyList();
+			string note=GetInsVerifyNote();
+			if(string.IsNullOrWhiteSpace(note)) {
+				note=null;//nothing was typed: the lines keep their notes
+			}
+			int countOtherNotes=note==null ? 0 : listInsVerifyGridObjects.Count(x => GetRows(new List<InsVerifyGridObject> { x }).Any(y => y!=null && !string.IsNullOrWhiteSpace(y.Note) && y.Note.Trim()!=note.Trim()));
+			if(countOtherNotes>0) {
+				switch(MessageBox.Show(Lan.g(this,"Selected lines with another note already:")+" "+countOtherNotes+"\r\n\r\n"
+					+Lan.g(this,"Yes replaces those notes with the one you typed. No assigns the user and leaves all notes as they are."),"",MessageBoxButtons.YesNoCancel))
+				{
+					case DialogResult.Yes:
+						break;
+					case DialogResult.No:
+						note=null;
+						break;
+					default:
+						return;
+				}
+			}
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				SaveAndRead(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjects),userNum:_userNumAssign,note:GetInsVerifyNote()));
+				SaveAndRead(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjects),userNum:_userNumAssign,note:note));
 				FillControls();
 				return;
 			}
@@ -810,13 +837,13 @@ namespace OpenPmsDental {
 			for(int i=0;i<listInsVerifyGridObjects.Count;i++) {
 				if(listInsVerifyGridObjects[i].InsVerifyPat!=null) {
 					listInsVerifyGridObjects[i].InsVerifyPat.UserNum=_userNumAssign;
-					listInsVerifyGridObjects[i].InsVerifyPat.Note=GetInsVerifyNote();
+					listInsVerifyGridObjects[i].InsVerifyPat.Note=note??listInsVerifyGridObjects[i].InsVerifyPat.Note;
 					listInsVerifyGridObjects[i].InsVerifyPat.DateLastAssigned=dateTimeAssigned;
 					InsVerifies.Update(listInsVerifyGridObjects[i].InsVerifyPat);
 				}
 				if(listInsVerifyGridObjects[i].InsVerifyPlan!=null) {
 					listInsVerifyGridObjects[i].InsVerifyPlan.UserNum=_userNumAssign;
-					listInsVerifyGridObjects[i].InsVerifyPlan.Note=GetInsVerifyNote();
+					listInsVerifyGridObjects[i].InsVerifyPlan.Note=note??listInsVerifyGridObjects[i].InsVerifyPlan.Note;
 					listInsVerifyGridObjects[i].InsVerifyPlan.DateLastAssigned=dateTimeAssigned;
 					InsVerifies.Update(listInsVerifyGridObjects[i].InsVerifyPlan);
 				}

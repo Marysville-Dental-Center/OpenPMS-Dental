@@ -46,6 +46,7 @@ namespace OpenPmsDental {
 			_medicalHistoryData=medicalHistoryData;
 			SetStored(medicalHistoryData);
 			LoadHistory();
+			ShowHealthWaiting();
 		}
 
 		///<summary>What Save compares with.</summary>
@@ -95,6 +96,9 @@ namespace OpenPmsDental {
 			}
 			if(!medicalHistoryData.IsSame(medicalHistoryDataBefore,nameof(MedicalHistory.Vitalsigns))) {
 				DrawAgain(gridVitalSigns,() => _listVitalSigns,x => x.VitalsignNum,FillVitalSigns);
+			}
+			if(!medicalHistoryData.IsSame(medicalHistoryDataBefore,nameof(MedicalHistory.HealthWaiting))) {
+				ShowHealthWaiting();
 			}
 			if(medicalHistoryData.Tobacco==null) {
 				return;

@@ -55,6 +55,12 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 		///actionEnded is called when the sound ends on its own.</summary>
 		string Play(byte[] bytes,CommAudioKind commAudioKind,Action actionEnded);
 		void Stop();
+		///<summary>PARITY-WEB: the sound waits at its place until Resume. Nothing plays: nothing happens.</summary>
+		void Pause();
+		void Resume();
+		///<summary>Where the sound is now; set, it goes on from there. Zero when nothing plays.</summary>
+		TimeSpan Position { get; set; }
+		TimeSpan Length { get; }
 	}
 
 	///<summary>Plays one sound at a time from memory (11.4). Play replaces what plays; Stop, the natural end and Dispose free its bytes.</summary>
@@ -76,6 +82,42 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 			}
 		}
 
+		public bool IsPaused { get; private set; }
+		public TimeSpan Length => IsPlaying ? _commSoundOutput.Length : TimeSpan.Zero;
+
+		///<summary>Set: never before the beginning or behind the end.</summary>
+		public TimeSpan Position {
+			get {
+				return IsPlaying ? _commSoundOutput.Position : TimeSpan.Zero;
+			}
+			set {
+				if(IsPlaying) {
+					_commSoundOutput.Position=value<TimeSpan.Zero ? TimeSpan.Zero : value>Length ? Length : value;
+				}
+			}
+		}
+
+		///<summary>Pauses what plays, or goes on with it.</summary>
+		public void TogglePause() {
+			if(!IsPlaying) {
+				return;
+			}
+			if(IsPaused) {
+				_commSoundOutput.Resume();
+			}
+			else {
+				_commSoundOutput.Pause();
+			}
+			IsPaused=!IsPaused;
+			PlayingChanged?.Invoke(this,EventArgs.Empty);
+		}
+
+		///<summary>"0:12 / 1:05".</summary>
+		public static string GetPlaceText(TimeSpan position,TimeSpan length) {
+			string Show(TimeSpan timeSpan) => ((int)timeSpan.TotalMinutes).ToString()+":"+timeSpan.Seconds.ToString("00");
+			return Show(position)+" / "+Show(length);
+		}
+
 		///<summary>Plays an answer of the API; returns "" or the problem for the user.</summary>
 		public string Play(ApiMedia apiMedia) {
 			Stop();
@@ -84,6 +126,7 @@ namespace OpenPmsDentalBusiness.Api.Comm {
 				return problem;
 			}
 			_arrayPlaying=apiMedia.Bytes;
+			IsPaused=false;
 			string problemPlay=_commSoundOutput.Play(apiMedia.Bytes,commAudioKind.Value,() => {
 				_arrayPlaying=null;
 				PlayingChanged?.Invoke(this,EventArgs.Empty);

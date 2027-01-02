@@ -55,7 +55,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			DateTime dateLocked=GroupPermissions.GetDateRestrictedForPermission(EnumPermType.NewClaimsProcNotBilled,Security.CurUser.GetGroups(true).Select(x => x.UserGroupNum).ToList());
+			DateTime dateLocked=GroupPermissions.GetDateRestrictedForPermission(EnumPermType.NewClaimsProcNotBilled,Security.CurUser.GetGroups().Select(x => x.UserGroupNum).ToList());
 			List<ProcsNotBilledGroup> listGroups=ProcsNotBilledGroups.Make(listProcs,dateLocked,checkAutoGroupProcs.Checked,isByClinic:PrefC.HasClinicsEnabled,isByPlace:!PrefC.GetBool(PrefName.EasyHidePublicHealth),
 				procsMax:CultureInfo.CurrentCulture.Name.EndsWith("CA",StringComparison.Ordinal) ? PROCS_MAX_CANADA : 0);
 			if(!ConfirmNewClaims(listGroups.Sum(x => x.CountClaims),listProcs.Count(x => x.Date<=dateLocked))) {

@@ -48,7 +48,6 @@ namespace OpenPmsDental {
 			this.butChange = new OpenPmsDental.UI.Button();
 			this.label8 = new System.Windows.Forms.Label();
 			this.textSecurityLockDays = new System.Windows.Forms.TextBox();
-			this.labelGlobalDateLockDisabled = new System.Windows.Forms.Label();
 			this.checkHasClinicsEnabled = new OpenPmsDental.UI.CheckBox();
 			this.groupPatientSelect.SuspendLayout();
 			this.groupBox2.SuspendLayout();
@@ -224,7 +223,6 @@ namespace OpenPmsDental {
 			this.groupBox2.Controls.Add(this.butChange);
 			this.groupBox2.Controls.Add(this.label8);
 			this.groupBox2.Controls.Add(this.textSecurityLockDays);
-			this.groupBox2.Controls.Add(this.labelGlobalDateLockDisabled);
 			this.groupBox2.Location = new System.Drawing.Point(8, 48);
 			this.groupBox2.Name = "groupBox2";
 			this.groupBox2.Size = new System.Drawing.Size(478, 81);
@@ -275,16 +273,6 @@ namespace OpenPmsDental {
 			this.textSecurityLockDays.Size = new System.Drawing.Size(80, 23);
 			this.textSecurityLockDays.TabIndex = 262;
 			this.textSecurityLockDays.TextAlign = System.Windows.Forms.HorizontalAlignment.Right;
-			// 
-			// labelGlobalDateLockDisabled
-			// 
-			this.labelGlobalDateLockDisabled.Location = new System.Drawing.Point(334, 47);
-			this.labelGlobalDateLockDisabled.Name = "labelGlobalDateLockDisabled";
-			this.labelGlobalDateLockDisabled.Size = new System.Drawing.Size(136, 32);
-			this.labelGlobalDateLockDisabled.TabIndex = 266;
-			this.labelGlobalDateLockDisabled.Text = "(Disabled from Central Management Tool)";
-			this.labelGlobalDateLockDisabled.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelGlobalDateLockDisabled.Visible = false;
 			// 
 			// checkHasClinicsEnabled
 			// 
@@ -364,7 +352,6 @@ namespace OpenPmsDental {
 		private UI.Button butChange;
 		private System.Windows.Forms.Label label8;
 		private System.Windows.Forms.TextBox textSecurityLockDays;
-		private System.Windows.Forms.Label labelGlobalDateLockDisabled;
 		private UI.CheckBox checkHasClinicsEnabled;
 		private System.Windows.Forms.Label labelGlobalSecurity;
 		private UI.Button butGlobalSecurity;

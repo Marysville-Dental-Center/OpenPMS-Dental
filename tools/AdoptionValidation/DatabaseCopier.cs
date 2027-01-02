@@ -67,10 +67,10 @@ namespace AdoptionValidation {
 		///<summary>Writes a full logical backup of the database: every table, with routines, triggers and events, binary columns as hex, UTC
 		///timestamps. MyISAM has no transactions, so the tables are locked for the dump (--lock-tables); the office does this with every Open Dental
 		///client and service stopped.</summary>
-		public static void Backup(ServerSettings server,string database,string pathFile,string pathDump) {
+		public static void Backup(ServerSettings server,string database,string pathFile,string pathDump,string argumentsMore="") {
 			LocalOnly.EnsureLocalHost(server.Server);
 			LocalOnly.EnsureSafeIdentifier(database);
-			Run(pathDump,ConnectionArgs(server)+" --lock-tables --routines --triggers --events --hex-blob --default-character-set=utf8mb4 "
+			Run(pathDump,ConnectionArgs(server)+" --lock-tables --routines --triggers --events --hex-blob --default-character-set=utf8mb4"+argumentsMore+" "
 				+"--result-file=\""+pathFile+"\" "+database,null,server);
 		}
 

@@ -76,8 +76,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///Idempotency-Key is kept until an answer came. body: the record as it is to be, every field the window edits, its key null for a new one.
 		///bodyOld: the same of what the window loaded, null for a new one: when the API's record is no longer that, nothing is sent and
 		///ApiPreconditionFailedException is thrown, as for a 412. Nothing is sent either when the two are the same. isDeletedByIt: the save deletes the
-		///record (a built-in HL7 definition disabled), so the answer has no key; 0 is returned.</summary>
-		public static long SaveWhole(ApiWhole apiWhole,object saved,JsonObject body,JsonObject? bodyOld,bool isDeletedByIt=false) {
+		///record (a built-in HL7 definition disabled), so the answer has no key; 0 is returned. actionAnswer: gets the answer, when one was asked for.</summary>
+		public static long SaveWhole(ApiWhole apiWhole,object saved,JsonObject body,JsonObject? bodyOld,bool isDeletedByIt=false,Action<JsonObject>? actionAnswer=null) {
 			long key=(long?)body[apiWhole.Key]??0;
 			bool isInOrder=apiWhole.IsInOrder;
 			if(key!=0 && bodyOld!=null && Holds(body,bodyOld,isInOrder) && Holds(bodyOld,body,isInOrder)) {
@@ -122,6 +122,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				throw ApiRowValues.MakeInvalidAnswer(apiWhole.Save.OperationId,apiWhole.Key);
 			}
 			apiSession.KeptSaves.Forget(saved);
+			actionAnswer?.Invoke(apiResponseSaved.Value);
 			return keySaved;
 		}
 

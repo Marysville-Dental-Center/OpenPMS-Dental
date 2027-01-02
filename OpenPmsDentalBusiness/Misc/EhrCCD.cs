@@ -76,6 +76,8 @@ namespace OpenPmsDentalBusiness {
 		private static List<EhrCarePlan> _listEhrCarePlansFiltered;
 		///<summary>Set each time ValidateAll and ValidateProblem is called.</summary>
 		private static List<Disease> _listProblemsFiltered;
+		///<summary>Of the patient whose document is made.</summary>
+		private static PatientsOwnWords _patientsOwnWords;
 		///<summary>Set each time ValidateAll and ValidateProcedure is called.</summary>
 		private static List<Procedure> _listProcsFiltered;
 		///<summary>Set each time ValidateAll and ValidateLabResult is called.</summary>
@@ -139,6 +141,7 @@ namespace OpenPmsDentalBusiness {
 			DateTime date,out string warnings,bool canValidate=true) 
 		{
 			using IDisposable disposableCodes=Api.SetupLists.CodeSystemReads.Remember();//READS-CLINICAL
+			_patientsOwnWords=new PatientsOwnWords(pat.PatNum);
 			Medications.RefreshCache();
 			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.SummaryOfCare);
 			string strErrors="";
@@ -3202,11 +3205,11 @@ Vital Signs
 			return name;
 		}
 
-		///<summary>Never empty: a problem whose definition is gone goes by its note.</summary>
+		///<summary>Never empty: a problem whose definition is gone goes by its note.  An "Other" has the patient's words, and no note of the staff.</summary>
 		private static string GetProblemName(Disease disease) {
 			string name=DiseaseDefs.GetItem(disease.DiseaseDefNum)?.DiseaseName;
 			if(!string.IsNullOrWhiteSpace(name)) {
-				return name;
+				return _patientsOwnWords==null ? name : _patientsOwnWords.GetProblemName(name,disease.PatNote);
 			}
 			return "Problem without a name"+(string.IsNullOrWhiteSpace(disease.PatNote) ? "" : " ("+disease.PatNote.Trim()+")");
 		}
@@ -3978,8 +3981,8 @@ Vital Signs
 			return countNotTaken;
 		}
 
-		///<summary>Fills listAllergies and listAllergyDefs using the information found in the CCD document xmlDocCcd.  Inserts a medication in the db corresponding to the allergy.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
-		public static int GetListAllergies(XmlDocument xmlDocCcd,List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs) {
+		///<summary>Fills listAllergies and listAllergyDefs using the information found in the CCD document xmlDocCcd.  A medication that the practice's list does not have goes into listMedicationsNew, and nothing is stored: AddMedications does that with the save.  Returns how many entries of the document are in no list because they have neither a code nor a name: the user has to be told.</summary>
+		public static int GetListAllergies(XmlDocument xmlDocCcd,List<Allergy> listAllergies,List<AllergyDef> listAllergyDefs,List<Medication> listMedicationsNew) {
 			//The length of listAllergies and listAllergyDefs will be the same: each allergy has the definition at its own place. The information in listAllergyDefs might have duplicates.
 			//Neither list of objects will be inserted into the db, so there will be no primary or foreign keys.
 			List<XmlNode> listAllergyProblemActTemplate=GetNodesByTagNameAndAttributes(xmlDocCcd,"templateId","root","2.16.840.1.113883.10.20.22.4.30");//Allergy problem act template.
@@ -4002,7 +4005,7 @@ Vital Signs
 					//One allergy for each reaction, and one for an allergy without any. The severity, further down, has a value too.
 					List<XmlNode> listReactions=GetParentNodes(GetNodesByTagNameAndAttributes(xmlNodeScope,"templateId","root","2.16.840.1.113883.10.20.22.4.9"))//Reaction observation template.
 						.Select(x => GetChild(x,"value")).Where(x => x!=null && (GetName(x)!="" || GetCode(x,strCodeSystemSnomed)!="")).ToList();
-					AllergyDef allergyDef=GetAllergyDef(listAllergy[j]);
+					AllergyDef allergyDef=GetAllergyDef(listAllergy[j],listMedicationsNew);
 					XmlNode xmlNodeOnset=GetChild(listAllergy[j],"effectiveTime");//Of the observation itself: when the allergy began. That of the act, further up, is when it was written down.
 					DateTime dateAdverseReaction=xmlNodeOnset==null ? DateTime.MinValue : GetEffectiveTimeLow(xmlNodeOnset);
 					if(allergyDef.Description=="") {
@@ -4034,9 +4037,9 @@ Vital Signs
 			return countNotTaken;
 		}
 
-		///<summary>What an allergy observation says the patient does not tolerate.  Its medication is inserted in the db when the list does not have it.  Something else (a food, or what has neither a code nor a
+		///<summary>What an allergy observation says the patient does not tolerate.  Its medication goes into listMedicationsNew when the practice's list does not have it, and the definition then has a number below zero for it.  Something else (a food, or what has neither a code nor a
 		///name) has no medication.  The description is empty when nothing says what it is.  The UNII is there when it has the form of one, also beside a medication: the allergy is looked up by it.</summary>
-		private static AllergyDef GetAllergyDef(XmlNode xmlNodeObservation) {
+		private static AllergyDef GetAllergyDef(XmlNode xmlNodeObservation,List<Medication> listMedicationsNew) {
 			AllergyDef allergyDef=new AllergyDef();
 			allergyDef.IsNew=true;//Needed for reconcile window to know this record is not in the db yet.
 			allergyDef.IsHidden=false;
@@ -4068,16 +4071,40 @@ Vital Signs
 			}
 			else {
 				allergyDef.Description=GetMedicationName(xmlNodeCode);//Not required in a CCD.
-				Medication medication=Medications.FindOrMakeForRecord(GetRxCui(xmlNodeCode),allergyDef.Description);
+				allergyDef.MedicationNum=GetMedicationNum(GetRxCui(xmlNodeCode),allergyDef.Description.Trim(),listMedicationsNew);
 				XmlNode xmlNodeOriginalText=GetChild(xmlNodeCode,"originalText");
 				if(xmlNodeOriginalText!=null && GetChild(xmlNodeOriginalText,"reference")==null && GetText(xmlNodeOriginalText)!="") {
 					allergyDef.Description=GetText(xmlNodeOriginalText);//As the sender calls the allergy. The medication keeps its own name.
 				}
-				if(medication!=null) {
-					allergyDef.MedicationNum=medication.MedicationNum;
-				}
 			}
 			return allergyDef;
+		}
+
+		///<summary>The number in the practice's list. A medication that is not there yet: below zero, its place in listMedicationsNew, the same for each allergy to it. 0 without a name.</summary>
+		private static long GetMedicationNum(long rxCui,string name,List<Medication> listMedicationsNew) {
+			Medication medication=Medications.FindForRecord(rxCui,name);
+			if(medication!=null) {
+				return medication.MedicationNum;
+			}
+			if(name=="") {
+				return 0;
+			}
+			int idx=listMedicationsNew.FindIndex(x => rxCui>0 ? x.RxCui==rxCui : x.RxCui==0 && string.Equals(x.MedName,name,StringComparison.OrdinalIgnoreCase));
+			if(idx==-1) {
+				listMedicationsNew.Add(new Medication { MedName=name,RxCui=Math.Max(rxCui,0) });
+				idx=listMedicationsNew.Count-1;
+			}
+			return -(idx+1);
+		}
+
+		///<summary>With the save of the allergies: stores the medications that these definitions need and the practice's list does not have, and gives the definitions their numbers. None for a user who may not
+		///change allergies, because the save is refused then. A medication that the user may not add leaves the definition its name alone.</summary>
+		public static void AddMedications(List<AllergyDef> listAllergyDefs,List<Medication> listMedicationsNew) {
+			bool isAllowed=Security.IsAuthorized(EnumPermType.PatAllergyListEdit,true);
+			foreach(AllergyDef allergyDef in listAllergyDefs.Where(x => x.MedicationNum<0)) {
+				Medication medication=listMedicationsNew[(int)-allergyDef.MedicationNum-1];
+				allergyDef.MedicationNum=isAllowed ? Medications.FindOrMakeForRecord(medication.RxCui,medication.MedName)?.MedicationNum??0 : 0;
+			}
 		}
 
 		///<summary>As GetName, else by the practice's RxNorm table, else by the code itself.  "" without a code too.</summary>

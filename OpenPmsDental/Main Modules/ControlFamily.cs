@@ -2045,7 +2045,9 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(MsgBoxButtons.OKCancel,question)) {
 				return;
 			}
-			SetupListsL.TrySave(() => Patients.DisbandSuperFamilyOf(_patient));
+			using(IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfNums(OpenPmsDentalBusiness.Api.ApiOperations.DisbandSuperFamily,_listPatientsSuperFamilyGuarantors?.Select(x => x.PatNum)).Begin()) {
+				SetupListsL.TrySave(() => Patients.DisbandSuperFamilyOf(_patient));
+			}
 			ModuleSelected(_patient.PatNum);
 		}
 
@@ -2917,7 +2919,7 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Break the currently selected clone from the current clone group?")) {
 					return;
 				}
-				SetupListsL.TrySave(() => Patients.BreakClones(_patient));
+				BreakClonesShown();
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
@@ -2927,7 +2929,7 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			SetupListsL.TrySave(() => Patients.BreakClones(_patient));
+			BreakClonesShown();
 			ModuleSelected(_patient.PatNum);
 		}
 

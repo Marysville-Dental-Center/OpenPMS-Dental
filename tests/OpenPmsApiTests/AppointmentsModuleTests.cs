@@ -227,22 +227,26 @@ namespace OpenPmsApi.Tests {
 					moduleRigFirst.ShowDay(_date);
 					moduleRigFirst.Draw(moduleRigFirst.Module).Dispose();
 				}
-				List<Bitmap> listBitmaps=new List<Bitmap>();
-				while(DateTime.Now.Second>=45) {
-					Thread.Sleep(100);//both pictures in one minute: the red line of the time moves with each
-				}
-				foreach(bool isApi in new[] { false,true }) {
-					using ModuleRig moduleRig=new ModuleRig(isApi);
-					moduleRig.ShowDay(_date);
-					CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben" },moduleRig.GetNames());
-					listBitmaps.Add(moduleRig.Draw(moduleRig.Module));
-					SavePicture(moduleRig,isApi ? "schedule-from-the-api" : "schedule-from-the-database");
-					if(isApi) {
-						CollectionAssert.AreEqual(new[] { "GET /appointments/Period" },moduleRig.GetCalls());
+				string difference="";
+				for(int i=0;i<3;i++) {//the red line of the present time moves with the clock, by a row of pixels about twice a minute: between the two pictures too. Any other difference is there each time
+					List<Bitmap> listBitmaps=new List<Bitmap>();
+					foreach(bool isApi in new[] { false,true }) {
+						using ModuleRig moduleRig=new ModuleRig(isApi);
+						moduleRig.ShowDay(_date);
+						CollectionAssert.AreEqual(new[] { "Sampleton, Anna","Sampleton, Ben" },moduleRig.GetNames());
+						listBitmaps.Add(moduleRig.Draw(moduleRig.Module));
+						SavePicture(moduleRig,isApi ? "schedule-from-the-api" : "schedule-from-the-database");
+						if(isApi) {
+							CollectionAssert.AreEqual(new[] { "GET /appointments/Period" },moduleRig.GetCalls());
+						}
+					}
+					difference=Compare(listBitmaps[0],listBitmaps[1]);
+					listBitmaps.ForEach(x => x.Dispose());
+					if(difference=="") {
+						break;
 					}
 				}
-				Assert.AreEqual("",Compare(listBitmaps[0],listBitmaps[1]));
-				listBitmaps.ForEach(x => x.Dispose());
+				Assert.AreEqual("",difference);
 			});
 		}
 

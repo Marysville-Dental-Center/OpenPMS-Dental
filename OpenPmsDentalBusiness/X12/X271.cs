@@ -44,6 +44,9 @@ namespace OpenPmsDentalBusiness
 				}
 				else {//add to existing eb
 					foreach(EB271 eb in listEbsCurrent) {
+						if(Segments[i].SegmentID=="HSD" && Segments[i]!=eb.SegmentHsd) {
+							eb.RefuseSecondHsd();
+						}
 						eb.SupplementalSegments.Add(Segments[i]);
 					}
 					continue;

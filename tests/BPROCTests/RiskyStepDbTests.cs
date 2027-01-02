@@ -234,7 +234,7 @@ namespace BPROCTests {
 			}
 			Assert.IsNotNull(root);
 			List<string> listProblems=new List<string>();
-			foreach(string project in new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness","CodeBase","CentralManager" }) {
+			foreach(string project in new[] { "OpenPmsDental","WpfControlsOD","OpenPmsDentalBusiness","CodeBase" }) {
 				foreach(string file in Directory.GetFiles(Path.Combine(root!,project),"*.cs",SearchOption.AllDirectories).Where(x => !x.Contains(@"\obj\") && !x.Contains(@"\bin\"))) {
 					string name=Path.GetFileName(file);
 					string code=File.ReadAllText(file);

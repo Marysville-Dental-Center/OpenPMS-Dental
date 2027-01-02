@@ -476,7 +476,7 @@ The API writes the log at the save: "Schedule Added for ... on <date>" and "Sche
 
 ### 4.12 Hours and blockouts over ranges
 
-**Clear Week** (FormSchedule:496): **clearSchedules**. Q "Delete schedules for n provider(s) for the selected week?". Deletes the dates' blocks of the providers and employees chosen, the
+**Clear Week** (FormSchedule:496): **clearSchedules**. Q "Delete schedules for n provider(s) for the selected week?"; since PARITY-WEB the program asks with the number of entries ([parity-web.md](parity-web.md), section 2). Deletes the dates' blocks of the providers and employees chosen, the
 practice notes (`ClinicNum` 0) and the clinic notes (the clinic's; clinic 0: every clinic's) when ticked, never a Holiday, never a blockout. In the weekend view Sunday and Saturday only.
 No entry of its own today (only the empty one at closing): the API logs `Schedules` "Schedule cleared for <range>". Request: the dates, `ProvNums`, `EmployeeNums`,
 `IncludePracticeNotes`, `IncludeClinicNotes`, `ClinicNum`, `View`.
@@ -485,7 +485,7 @@ No entry of its own today (only the empty one at closing): the API logs `Schedul
 - Paste not onto the same day or week: "Not allowed to paste back onto the same date as is on the clipboard." Repeat has no such check.
 - Repeat 1 to 1250 days ("Please enter a number of days less than 1250.") or 250 weeks ("... of weeks less than 250."); "Please enter a repeat number greater than 0." Days follow the view:
   work week, from Friday 3 days on; weekend, from Sunday 6 days on.
-- Replace: Q "Replace schedules for n provider(s)?"; when some chosen providers have none on the clipboard, Q "One or more selected providers do not have schedules for the date range copied to
+- Before it the program says how many entries come and go ([parity-web.md](parity-web.md), section 2), and then answers these two itself. Replace: Q "Replace schedules for n provider(s)?"; when some chosen providers have none on the clipboard, Q "One or more selected providers do not have schedules for the date range copied to
   the Clipboard Contents. These providers will have their schedules removed wherever pasted.  Continue?"
 - Overlap warning ticked: the Q of 4.11, over all target dates (providers being replaced are ignored).
 - Holidays: a source day with a holiday is not copied; a target day with one is neither emptied nor filled: "n holidays exist in the destination date range. Holidays will not be replaced and must

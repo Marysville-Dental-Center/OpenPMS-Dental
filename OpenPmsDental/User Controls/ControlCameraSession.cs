@@ -49,12 +49,16 @@ namespace OpenPmsDental {
 		private readonly Func<int,int> _funcScale;
 		private Patient _patient;
 		private Mount _mount;
+		///<summary>Only for drawing: the views that are taken without a mount, beside each other. Null for a mount and for quick photos.</summary>
+		private Mount _mountOfViews;
 		private long _categoryDefNum;
 		private PhotoSessionModel _model;
 		private VideoCaptureSession _videoCaptureSession;
 		private int _isFramePosted;
 		private bool _isPreviewPaused;
 		private bool _isEnded;
+		///<summary>The slots (IdxSlot) whose photo is taken again: once the new one is in its place, a line says where the one before is.</summary>
+		private readonly HashSet<int> _hashSetRetaken=new HashSet<int>();
 		private long _docNumLast;
 		///<summary>A small picture of each photo saved in a slot, by MountItemNum, for the mount panel.</summary>
 		private readonly Dictionary<long,Bitmap> _dictThumbs=new Dictionary<long,Bitmap>();
@@ -128,16 +132,74 @@ namespace OpenPmsDental {
 		private PanelMount panelMount;
 		private Label labelHint;
 		private Label labelCamera;
+		///<summary>The earlier photo of the view that is next, faintly over the live picture (docs/specs/share-images.md, section 7).</summary>
+		private readonly ImageShares.EarlierPhotoOverlay _earlierPhotoOverlay=new ImageShares.EarlierPhotoOverlay();
+		///<summary>Ends with the view: an answer for another one is not wanted any more.</summary>
+		private CancellationTokenSource _cancellationTokenSourceEarlier;
+		///<summary>The slot that was asked for last, 0 for quick photos; null before the first.</summary>
+		private long? _mountItemNumEarlier;
+		private bool _isEarlierShown;
+		private UI.CheckBox checkEarlier;
+		private TrackBar trackEarlier;
+		///<summary>Whether the live picture lies on the earlier photo; null without one.</summary>
+		private ImageShares.LiveMatch _liveMatch;
+		private Size _sizeLiveMatch;
+		private bool _isLooking;
+		private bool _isGoodShown;
+		private DateTime _dateTimeLooked;
+		private int _countMet;
+		///<summary>Once for each view: when the photo did not get into its slot, the person decides.</summary>
+		private bool _isTakenByItself;
+		private string _textHint="";
+		///<summary>The photo that was taken by itself shows so long, with Again and Next.</summary>
+		private const int MILLISECONDS_SHOWN=4000;
+		///<summary>After Again nothing is taken by itself for so long, or the same photo would come back at once.</summary>
+		private static readonly TimeSpan _timeSpanAfterAgain=TimeSpan.FromSeconds(2);
+		private DateTime _dateTimeNotBefore;
+		///<summary>A press that comes so soon after the photo was taken by itself was meant to take it.</summary>
+		private static readonly TimeSpan _timeSpanPressOnItsWay=TimeSpan.FromSeconds(1);
+		private DateTime _dateTimeHeld;
+		///<summary>The photo that is shown with Again and Next; null while the live picture shows.</summary>
+		private HeldPhoto _heldPhoto;
+		///<summary>Where the photo lies meanwhile; null: with the unsaved photos (tests use a folder of their own).</summary>
+		public string FolderHeld;
+		///<summary>The photos on their way into the chart. It goes on when the session has ended.</summary>
+		private readonly PhotoFiling _photoFiling;
+		private long _docNumUntilFiled=DocNumWaiting;
+		///<summary>What a person wants done with a photo that is still on its way: as soon as it is in the chart.</summary>
+		private readonly Dictionary<PhotoShot,Action> _dictAfterFiled=new Dictionary<PhotoShot,Action>();
+		///<summary>A person ended the session, which closes when the last photo is in the chart.</summary>
+		private bool _isEndWaiting;
+		///<summary>A photo is not in the chart, and the notice says so: it stays until somebody has had the time to read it.</summary>
+		private bool _isAlertOfPhoto;
+		private DateTime _dateTimeAlert;
+		private System.Windows.Forms.Timer timerShown;
+		private UI.Button butAgain;
+		private UI.Button butNext;
+		///<summary>Dark, as what is next: the two buttons stand on it, over any picture.</summary>
+		private Panel panelShown;
 		#endregion Fields
+
+		///<summary>A photo that was taken by itself and is shown with Again and Next. It is filed by Next, when its time is over, or by whatever else is done; Again discards it, which needs no right, as nothing
+		///was filed yet. Until then it lies on this computer, so that it is filed when the program stops in between.</summary>
+		private sealed class HeldPhoto {
+			public Bitmap Bitmap;
+			public PhotoShotPlan Plan;
+			public PhotoUnsaved PhotoUnsaved;
+		}
 
 		///<summary>Raised once when the session ends (End, Esc, a patient change, or the module closing it). The camera is released before.
 		///</summary>
 		public event EventHandler<CameraSessionEndedEventArgs> EventEnded;
+		///<summary>A photo of the session that has ended is in the chart now, or could not be saved and is kept on this computer.</summary>
+		public event EventHandler<ImagingCapture.Recovery.WaitingSettled> EventFiledLater;
 		///<summary>F11: the module puts the session on the whole monitor, or back into the module (owner design C1).</summary>
 		public event EventHandler EventFullScreenToggle;
 
 		public ControlCameraSession(IPhotoStore store,Func<int,int> funcScale) {
 			_store=store??throw new ArgumentNullException(nameof(store));
+			_photoFiling=new PhotoFiling(store,WriteUnsaved);
+			_photoFiling.Filed+=photoFiling_Filed;
 			_funcScale=funcScale??(x => x);
 			DoubleBuffered=true;
 			BackColor=UiTheme.Surface;
@@ -160,6 +222,15 @@ namespace OpenPmsDental {
 		///<summary>Shows stored tooth numbers in the office's numbering (Tooth.DisplayRange). Replaceable for pictures made without a database.
 		///</summary>
 		public Func<string,string> FuncDisplayTeeth { get; set; }=x => Tooth.DisplayRange(x);
+		///<summary>Where the earlier photo of a view comes from; null: none is shown.</summary>
+		public ImageShares.IEarlierPhotos EarlierPhotos { get; set; }
+		///<summary>The module's, for the box, which draws itself by it.</summary>
+		public void SetLayoutManager(LayoutManagerForms layoutManager) {
+			checkEarlier.LayoutManager=layoutManager;
+		}
+
+		///<summary>The earlier photo of the view that is next, or null.</summary>
+		public ImageShares.EarlierPhoto EarlierPhotoShown => _earlierPhotoOverlay.EarlierPhoto;
 		#endregion Properties
 
 		#region Methods - Start and End
@@ -189,6 +260,24 @@ namespace OpenPmsDental {
 			StartCamera(patient.PatNum);
 			ODEvent.Fired+=ODEvent_Fired;
 			VideoFiles.RecoverStale();//a recording left by a program that stopped goes to the unsaved photos
+			return "";
+		}
+
+		///<summary>The same views as last time, one after the other, without a mount (docs/specs/share-images.md, section 7). listSlots: EarlierPhotosOfViews.ToSlots.</summary>
+		public string StartViews(Patient patient,IReadOnlyList<PhotoSlot> listSlots,long categoryDefNum) {
+			if(patient==null || patient.PatNum==0) {
+				return Lan.g(this,"Select a patient first.");
+			}
+			_patient=patient;
+			_categoryDefNum=categoryDefNum;
+			_model=PhotoSessionModel.CreateViews(listSlots);
+			_mountOfViews=new Mount { Description=Lan.g(this,"Same views as last time"),Width=listSlots.Max(x => x.Xpos+x.Width),Height=listSlots.Max(x => x.Ypos+x.Height) };
+			labelBanner.Text=GetBannerText();
+			labelTitle.Text=_mountOfViews.Description;
+			RefreshGuide();
+			StartCamera(patient.PatNum);
+			ODEvent.Fired+=ODEvent_Fired;
+			VideoFiles.RecoverStale();
 			return "";
 		}
 
@@ -237,7 +326,30 @@ namespace OpenPmsDental {
 			Focus();
 		}
 
-		///<summary>Ends the session: releases the camera and raises EventEnded once. Everything is saved already.</summary>
+		///<summary>End and Esc: the camera is released at once, and the session closes when its photos are in the chart, which it says. Pressed again it closes now, and they are saved all the same.</summary>
+		private void EndByPerson() {
+			if(_isEnded || _isLearnOpen || _isEndWaiting) {
+				End();
+				return;
+			}
+			EndHeld(isAgain:false);
+			if(_photoFiling.Count==0) {
+				End();
+				return;
+			}
+			_isEndWaiting=true;
+			ReleaseCamera();
+			ShowEndWaiting();
+		}
+
+		private void ShowEndWaiting() {
+			string count=_photoFiling.Count==1 ? Lan.g(this,"1 photo is still being saved.") : _photoFiling.Count+" "+Lan.g(this,"photos are still being saved.");
+			if(!_isAlertOfPhoto) {
+				ShowAlert(count+" "+Lan.g(this,"Then the session closes by itself. End closes it now; they are saved all the same."));
+			}
+		}
+
+		///<summary>Ends the session now: releases the camera and raises EventEnded once. Photos that are still on their way are saved all the same (EventFiledLater).</summary>
 		public void End(bool isPatientChange=false,bool isModuleLeft=false) {
 			if(_isEnded) {
 				return;
@@ -249,6 +361,7 @@ namespace OpenPmsDental {
 				_isEndPendingModuleLeft|=isModuleLeft;
 				return;
 			}
+			EndHeld(isAgain:false);//nobody said Again
 			_isEnded=true;
 			ReleaseCamera();
 			EventEnded?.Invoke(this,new CameraSessionEndedEventArgs {
@@ -295,9 +408,16 @@ namespace OpenPmsDental {
 				_listDocNumsQuick.Clear();
 				_bitmapFrozen?.Dispose();
 				_bitmapFrozen=null;
+				_cancellationTokenSourceEarlier?.Cancel();
+				_cancellationTokenSourceEarlier?.Dispose();
+				_cancellationTokenSourceEarlier=null;
+				_earlierPhotoOverlay.Dispose();
 				timerFlash?.Dispose();
 				timerIdle?.Dispose();
 				timerRec?.Dispose();
+				timerShown?.Dispose();
+				_heldPhoto?.Bitmap.Dispose();//its file stays, and is filed by itself
+				_heldPhoto=null;
 				contextMenuShot?.Dispose();
 			}
 			base.Dispose(disposing);
@@ -339,13 +459,18 @@ namespace OpenPmsDental {
 						Unfreeze();//Esc goes back to live first (design section 2); a button with EndSession does the same (RunCommand)
 						return true;
 					}
-					End();
+					EndByPerson();
 					return true;
 				case Keys.F:
 					RunCommand(LevelAction.Freeze);
 					return true;
 				case Keys.T:
 					RunCommand(LevelAction.PickTeeth);
+					return true;
+				case Keys.E:
+					if(_isEarlierShown) {
+						checkEarlier.Checked=!checkEarlier.Checked;
+					}
 					return true;
 				case Keys.Control|Keys.Z:
 					RunCommand(LevelAction.RetakeLast);
@@ -384,7 +509,7 @@ namespace OpenPmsDental {
 						Unfreeze();//Esc goes back to live first (design section 2)
 						break;
 					}
-					End();
+					EndByPerson();
 					break;
 			}
 		}
@@ -469,6 +594,7 @@ namespace OpenPmsDental {
 			if(idx<0) {
 				return;
 			}
+			EndHeld(isAgain:false);
 			if(!_model.SelectSlot(idx)) {
 				ShowInfo(Lan.g(this,"That slot has a photo already."));
 				return;
@@ -480,14 +606,21 @@ namespace OpenPmsDental {
 		#endregion Methods - Event Handlers
 
 		#region Methods - Capture
-		///<summary>Takes the photo: the slot is planned first, then the camera's frame is saved into it at once. The gate drops requests while a
-		///photo is being saved, while the session ends, without a camera, and while the main window is disabled under another window.</summary>
+		///<summary>Takes the photo: the slot is planned first, then the camera's frame goes on its way into it (PhotoFiling), and the next one can be taken. The gate drops requests while a
+		///photo is being taken, while the session ends, without a camera, and while the main window is disabled under another window.</summary>
 		public void RequestCapture(CaptureRequestSource captureRequestSource,UvcFrame frameStill) {
 			VideoCaptureSession videoCaptureSession=_videoCaptureSession;
 			if(videoCaptureSession==null || _model==null || _isEnded) {
 				return;
 			}
 			_dateTimeActivity=DateTime.Now;
+			if(_heldPhoto!=null && captureRequestSource!=CaptureRequestSource.EarlierPhotoMet) {
+				//The photo that the press meant was just taken by itself: another one would be the same view in the next place. Later the press says Next, as the button does.
+				if(DateTime.Now-_dateTimeHeld>=_timeSpanPressOnItsWay) {
+					EndHeld(isAgain:false);
+				}
+				return;
+			}
 			if(_isAsleep) {
 				RefreshCamera();//one press wakes the camera; the next takes the photo
 				return;
@@ -514,45 +647,156 @@ namespace OpenPmsDental {
 			}
 			try {
 				photoShotPlan.MountNum=_mount?.MountNum??0;
-				PhotoSaveResult photoSaveResult=PhotoSaver.Save(_store,captureStart.Bitmap,photoShotPlan,_patient.PatNum,_categoryDefNum);
-				if(photoSaveResult.Document==null) {
-					if(KeepUnsaved(captureStart.Bitmap,photoShotPlan,photoSaveResult.Error,photoSaveResult.IsWaiting) && photoSaveResult.IsWaiting) {
-						//MA-ROUTE-IMAGES: it is saved by itself, so its slot is done and the session goes on
-						_model.MarkSaved(photoShotPlan,DocNumWaiting);
-						_docNumUndoable=0;
-						AddThumb(photoShotPlan,captureStart.Bitmap,DocNumWaiting);
-						if(isFrozen) {
-							Unfreeze();
-						}
-						RefreshGuide();
-					}
+				photoShotPlan.ViewOfDocNum=_earlierPhotoOverlay.EarlierPhoto?.DocNum??0;
+				if(captureRequestSource==CaptureRequestSource.EarlierPhotoMet && Hold(captureStart.Bitmap,photoShotPlan)) {
 					return;
 				}
-				_docNumLast=photoSaveResult.Document.DocNum;
-				if(!photoSaveResult.IsPlaced) {
-					//Saved, but unmounted: the slot is still empty, so it stays the next one and the photo can be retaken.
-					ShowInfo(photoSaveResult.Error);
-					return;
-				}
-				_model.MarkSaved(photoShotPlan,photoSaveResult.Document.DocNum);
-				_docNumUndoable=photoSaveResult.Document.DocNum;
-				AddThumb(photoShotPlan,captureStart.Bitmap,photoSaveResult.Document.DocNum);
-				if(isFrozen) {
-					Unfreeze();
-				}
-				Flash();
-				string textSaved=photoShotPlan.GuideLabel!="" ? Lan.g(this,"Saved")+": "+photoShotPlan.GuideLabel : Lan.g(this,"Photo saved");
-				ShowInfo(textSaved);
-				ShowAlert(photoSaveResult.Error);//in its slot, but without the teeth or the rotation of the plan; "" otherwise
-				RefreshGuide();
+				SaveShot(captureStart.Bitmap,photoShotPlan,isFrozen);
 			}
 			finally {
 				videoCaptureSession.EndCapture(captureStart);
 			}
 		}
 
+		private string TextRetaken => _mount==null ? Lan.g(this,"The new photo is taken; the one before is kept in the chart.") : Lan.g(this,"The new photo is in the mount; the one before is kept in the chart.");
+
+		///<summary>The photo counts as taken, and goes into the chart behind the screen: the camera is ready for the next one, however long the server takes. photoUnsavedHeld: it lies on this computer already
+		///(Hold).</summary>
+		private void SaveShot(Bitmap bitmap,PhotoShotPlan photoShotPlan,bool isFrozen,PhotoUnsaved photoUnsavedHeld=null) {
+			if(photoShotPlan.CaptureKey==Guid.Empty) {
+				photoShotPlan.CaptureKey=Guid.NewGuid();
+			}
+			if(photoShotPlan.DateTimeTaken.Year<1880) {
+				photoShotPlan.DateTimeTaken=DateTime.Now;//not when its turn has come
+			}
+			_docNumUntilFiled--;
+			_photoFiling.Add(new PhotoToFile { Bitmap=new Bitmap(bitmap),Plan=photoShotPlan,PatNum=_patient.PatNum,CategoryDefNum=_categoryDefNum,DocNumUntilFiled=_docNumUntilFiled,
+				PhotoUnsaved=photoUnsavedHeld??MakeUnsaved(photoShotPlan,"The program stopped while this photo was being saved.",isWaiting:true) });
+			_model.MarkSaved(photoShotPlan,_docNumUntilFiled);
+			_docNumUndoable=_docNumUntilFiled;
+			AddThumb(photoShotPlan,bitmap,_docNumUntilFiled);
+			if(isFrozen) {
+				Unfreeze();
+			}
+			if(photoUnsavedHeld==null) {
+				Flash();//else it did when it was taken
+			}
+			if(_isAlertOfPhoto && DateTime.Now-_dateTimeAlert>_timeSpanAlertRead) {
+				_isAlertOfPhoto=false;
+			}
+			if(!_isAlertOfPhoto) {
+				ShowAlert("");
+			}
+			ShowInfo(Lan.g(this,"Saving")+(photoShotPlan.GuideLabel!="" ? ": "+photoShotPlan.GuideLabel : "..."));
+			RefreshGuide();
+		}
+
+		private static readonly TimeSpan _timeSpanAlertRead=TimeSpan.FromSeconds(5);
+
+		///<summary>A photo is in the chart, or is not: in the order in which they were taken, seconds later when the server is slow.</summary>
+		private void photoFiling_Filed(object sender,PhotoToFile photoToFile) {
+			PhotoSaveResult photoSaveResult=photoToFile.Result;
+			if(_isEnded || IsDisposed) {
+				if(!photoSaveResult.IsWaiting) {
+					EventFiledLater?.Invoke(this,new ImagingCapture.Recovery.WaitingSettled { CaptureKey=photoToFile.Plan.CaptureKey,PatNum=photoToFile.PatNum,MountNum=photoToFile.Plan.MountNum,
+						IsFiled=photoSaveResult.Document!=null,Error=photoSaveResult.Error });
+				}
+				return;
+			}
+			PhotoShot shot=_model.ListShots.FirstOrDefault(x => x.DocNum==photoToFile.DocNumUntilFiled);
+			Action actionAfter=null;
+			if(shot!=null && _dictAfterFiled.TryGetValue(shot,out actionAfter)) {
+				_dictAfterFiled.Remove(shot);
+			}
+			string label=photoToFile.Plan.GuideLabel;
+			bool isInChart=false;
+			if(photoSaveResult.Document!=null) {
+				_docNumLast=photoSaveResult.Document.DocNum;
+				isInChart=photoSaveResult.IsPlaced;
+			}
+			if(isInChart || photoSaveResult.IsWaiting) {//what waits is saved by itself later, so its slot is done
+				SetDocNum(shot,photoToFile.DocNumUntilFiled,isInChart ? photoSaveResult.Document.DocNum : DocNumWaiting);
+			}
+			else if(shot!=null) {//its slot is empty again, and who has gone on stays there
+				RemoveThumb(shot);
+				_model.TakeBack(shot);
+				if(_docNumUndoable==photoToFile.DocNumUntilFiled) {
+					_docNumUndoable=0;
+				}
+			}
+			if(isInChart) {
+				ShowInfo(_hashSetRetaken.Remove(photoToFile.Plan.IdxSlot) ? TextRetaken : (label!="" ? Lan.g(this,"Saved")+": "+label : Lan.g(this,"Photo saved")));
+				if(photoSaveResult.Error!="") {
+					ShowAlertOfPhoto(label,photoSaveResult.Error);//in its slot, but without the teeth or the rotation of the plan
+				}
+			}
+			else if(photoSaveResult.Document!=null) {
+				ShowAlertOfPhoto(label,photoSaveResult.Error);//in the chart, but unmounted: the slot is still empty, and the photo can be taken again
+			}
+			else if(!photoToFile.IsKept) {
+				ShowAlertOfPhoto(label,photoSaveResult.Error+" "+Lan.g(this,"It could not be kept on this computer either")+": "+photoToFile.ErrorKeeping);
+			}
+			else if(photoSaveResult.IsWaiting) {
+				ShowAlertOfPhoto("",TextWaiting);
+			}
+			else {
+				_countKept++;
+				ShowAlertOfPhoto(label,Lan.g(this,"Photo could not be saved. It is kept on this computer; Camera, Unsaved photos files it later.")+"\r\n"+photoSaveResult.Error);
+			}
+			RefreshGuide();
+			if(isInChart && actionAfter!=null && !_isEndWaiting) {
+				actionAfter();
+			}
+			if(!_isEndWaiting) {
+				return;
+			}
+			if(_photoFiling.Count>0) {
+				ShowEndWaiting();
+			}
+			else if(!_isAlertOfPhoto) {
+				End();
+			}//else the notice is read first, and End closes
+		}
+
+		///<summary>The photo that is in the chart now, or waits for the server, wherever the session has it.</summary>
+		private void SetDocNum(PhotoShot shot,long docNumOld,long docNum) {
+			if(shot!=null) {
+				shot.DocNum=docNum;
+			}
+			for(int i=0;i<_listDocNumsQuick.Count;i++) {
+				if(_listDocNumsQuick[i]==docNumOld) {
+					_listDocNumsQuick[i]=docNum;
+				}
+			}
+			if(_docNumUndoable==docNumOld) {
+				_docNumUndoable=docNum>0 ? docNum : 0;
+			}
+		}
+
+		///<summary>About a photo, which may not be the last one any more: so with the name of its view.</summary>
+		private void ShowAlertOfPhoto(string label,string text) {
+			_isAlertOfPhoto=true;
+			_dateTimeAlert=DateTime.Now;
+			ShowAlert((label=="" ? "" : label+": ")+text);
+		}
+
+		///<summary>True for a photo that is still on its way into the chart: action follows as soon as it is there.</summary>
+		private bool IsStillFiling(PhotoShot shot,Action action) {
+			if(shot.DocNum>=DocNumWaiting) {
+				return false;
+			}
+			_dictAfterFiled[shot]=action;
+			ShowInfo(Lan.g(this,"One moment: this photo is still being saved."));
+			return true;
+		}
+
 		private void Skip(bool isForward) {
 			_dateTimeActivity=DateTime.Now;
+			if(_heldPhoto!=null && isForward) {
+				EndHeld(isAgain:false);//Right is Next here: it goes on by one view, not by two
+				return;
+			}
+			EndHeld(isAgain:false);
 			if(_model==null || _model.IsQuickPhotos) {
 				return;
 			}
@@ -581,14 +825,14 @@ namespace OpenPmsDental {
 			if(bitmapThumb==null) {
 				return;
 			}
-			if(photoShotPlan.MountItemNum==0) {
+			if(photoShotPlan.SlotNum==0) {
 				AddQuickThumb(bitmapThumb,docNum);
 				return;
 			}
-			if(_dictThumbs.TryGetValue(photoShotPlan.MountItemNum,out Bitmap bitmapOld)) {
+			if(_dictThumbs.TryGetValue(photoShotPlan.SlotNum,out Bitmap bitmapOld)) {
 				bitmapOld.Dispose();
 			}
-			_dictThumbs[photoShotPlan.MountItemNum]=bitmapThumb;
+			_dictThumbs[photoShotPlan.SlotNum]=bitmapThumb;
 		}
 
 		///<summary>A copy no wider or taller than sizeMax, flipped and rotated. Null when the copy cannot be made.</summary>
@@ -1095,42 +1339,32 @@ namespace OpenPmsDental {
 		}
 		#endregion Methods - Video recording (IMG-P4c)
 
-		#region Methods - Unsaved photos and idle release
-		///<summary>A photo whose save failed is kept on this computer (PhotoQuarantine) for Camera, Unsaved photos; the slot stays empty and next.
-		///</summary>
-		private bool KeepUnsaved(Bitmap bitmap,PhotoShotPlan photoShotPlan,string errorSave,bool isWaiting=false) {
-			PhotoUnsaved photoUnsaved=new PhotoUnsaved {
+		private PhotoUnsaved MakeUnsaved(PhotoShotPlan photoShotPlan,string reason,bool isWaiting) {
+			return new PhotoUnsaved {
 				PatNum=_patient.PatNum,
 				PatientName=_patient.GetNameLF(),
 				MountNum=_mount?.MountNum??0,
 				MountItemNum=photoShotPlan.MountItemNum,
+				ViewOfDocNum=photoShotPlan.ViewOfDocNum,
 				Slot=photoShotPlan.GuideLabel,
 				IsFlipped=photoShotPlan.IsFlipped,
 				DegreesRotated=photoShotPlan.DegreesRotated,
 				ToothNumbers=photoShotPlan.ToothNumbers,
 				CategoryDefNum=_categoryDefNum,
 				DateTimeTaken=DateTime.Now,
-				Reason=errorSave,
+				Reason=reason,
 				CaptureKey=photoShotPlan.CaptureKey,
 				TakenByUserNum=Security.CurUser?.UserNum??0,
 				IsWaiting=isWaiting,
 			};
+		}
+
+		#region Methods - Unsaved photos and idle release
+		///<summary>Onto this computer (PhotoQuarantine): a photo lies there until it is in the chart. One whose save failed stays, for Camera, Unsaved photos.</summary>
+		private (string,string) WriteUnsaved(Bitmap bitmap,PhotoUnsaved photoUnsaved) {
 			string error;
-			string path=PhotoQuarantine.Write(bitmap,photoUnsaved,out error);
-			if(path==null) {
-				ShowAlert(errorSave+" "+Lan.g(this,"It could not be kept on this computer either")+": "+error);
-				ShowInfo("");
-				return false;
-			}
-			if(isWaiting) {
-				ShowAlert(TextWaiting);
-				ShowInfo("");
-				return true;
-			}
-			_countKept++;
-			ShowAlert(Lan.g(this,"Photo could not be saved. It is kept on this computer; Camera, Unsaved photos files it later.")+"\r\n"+errorSave);
-			ShowInfo("");
-			return true;
+			string path=FolderHeld==null ? PhotoQuarantine.Write(bitmap,photoUnsaved,out error) : PhotoQuarantine.WriteToFolder(FolderHeld,bitmap,photoUnsaved,out error);
+			return (path,error);
 		}
 
 		///<summary>MA-ROUTE-IMAGES: stands for a photo of this session that is only on this computer yet.</summary>
@@ -1186,6 +1420,7 @@ namespace OpenPmsDental {
 		///<summary>F: freezes the picture on screen (yellow border); Capture saves it, F or Esc goes back to live. Not while the camera has no
 		///picture.</summary>
 		private void ToggleFreeze(UvcFrame frameStill=null) {
+			EndHeld(isAgain:false);
 			_dateTimeActivity=DateTime.Now;
 			if(IsFrozen) {
 				Unfreeze();
@@ -1233,24 +1468,50 @@ namespace OpenPmsDental {
 			RefreshGuide();
 		}
 
-		///<summary>T: the teeth of the next photo, with the slot's teeth offered (the tooth picker of IMG-P2).</summary>
+		///<summary>Tests: in place of the window. The teeth as they are, and the slot's own; null for canceled.</summary>
+		public Func<string,string,string> FuncPickTeeth;
+
+		private static string PickTeeth(string toothNumbers,string toothNumbersSlot) {
+			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
+			using FormToothPicker formToothPicker=new FormToothPicker(toothNumbers,toothNumbersSlot,toothNumberingNomenclature);
+			return formToothPicker.ShowDialog()==DialogResult.OK ? formToothPicker.ToothNumbers : null;
+		}
+
+		///<summary>T: the teeth of the next photo, or of the one that shows with Again and Next, with the slot's teeth offered (the tooth picker of IMG-P2).</summary>
 		private void PickTeethNext() {
 			_dateTimeActivity=DateTime.Now;
 			if(_model==null || _isEnded || (!_model.IsQuickPhotos && _model.SlotNext==null)) {
 				return;
 			}
-			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
-			using FormToothPicker formToothPicker=new FormToothPicker(_model.GetTeethNext(),_model.SlotNext?.ToothNumbers,toothNumberingNomenclature);
-			if(formToothPicker.ShowDialog()!=DialogResult.OK) {
+			HeldPhoto heldPhoto=_heldPhoto;
+			if(heldPhoto!=null) {//of the photo that shows, which waits for it
+				timerShown.Stop();
+				heldPhoto.PhotoUnsaved.DateTimeHeldUntil=DateTime.Now.AddMinutes(30);
+				PhotoQuarantine.Rewrite(heldPhoto.PhotoUnsaved);
+			}
+			string toothNumbers=(FuncPickTeeth??PickTeeth)(heldPhoto==null ? _model.GetTeethNext() : heldPhoto.Plan.ToothNumbers,_model.SlotNext?.ToothNumbers);
+			if(heldPhoto!=null && _heldPhoto==heldPhoto) {
+				heldPhoto.Plan.ToothNumbers=toothNumbers??heldPhoto.Plan.ToothNumbers;
+				heldPhoto.PhotoUnsaved.ToothNumbers=heldPhoto.Plan.ToothNumbers;
+				heldPhoto.PhotoUnsaved.DateTimeHeldUntil=DateTime.Now.AddMilliseconds(MILLISECONDS_SHOWN*5);
+				PhotoQuarantine.Rewrite(heldPhoto.PhotoUnsaved);
+				timerShown.Start();
 				return;
 			}
-			_model.SetTeethNext(formToothPicker.ToothNumbers);
+			if(toothNumbers==null || heldPhoto!=null) {//canceled, or the session ended meanwhile
+				return;
+			}
+			_model.SetTeethNext(toothNumbers);
 			ShowInfo("");
 			RefreshGuide();
 		}
 
 		///<summary>Ctrl+Z: retakes the last photo of a photo mount.</summary>
 		private void RetakeLast() {
+			if(_heldPhoto!=null) {
+				EndHeld(isAgain:true);//the photo just taken is the one that shows
+				return;
+			}
 			if(_model==null || _model.IsQuickPhotos) {
 				ShowInfo(Lan.g(this,"Right-click a photo to delete it."));
 				return;
@@ -1267,19 +1528,19 @@ namespace OpenPmsDental {
 		///"Retake: slot", nothing is deleted, and the slot is the next one. Needs Image Delete, as the design says for Retake and Delete, and what
 		///Unmount needs (owner, 2026-12-22): Image Edit for the mount's date, and Signed Image Edit for a signed photo.</summary>
 		private void Retake(PhotoShot shot) {
-			if(IsStillWaiting(shot)) {
+			if(IsStillFiling(shot,() => Retake(shot)) || IsStillWaiting(shot)) {
 				return;
 			}
-			if(!Security.IsAuthorized(EnumPermType.ImageDelete,suppressMessage:true)) {
+			if(_mount!=null && !Security.IsAuthorized(EnumPermType.ImageDelete,suppressMessage:true)) {//without a mount nothing happens to the photo before
 				ShowInfo(Lan.g(this,"Retake needs the Image Delete permission."));
 				return;
 			}
 			Document document=_store.GetDocument(shot.DocNum);
 			string slotLabel=shot.IdxSlot>=0 && shot.IdxSlot<_model.ListSlots.Count ? _model.ListSlots[shot.IdxSlot].GetLabel() : shot.GuideLabel;
-			if(document!=null && !ImageSignaturePermissions.IsAuthorizedToEditMount(_mount,new[] { document })) {
+			if(document!=null && _mount!=null && !ImageSignaturePermissions.IsAuthorizedToEditMount(_mount,new[] { document })) {
 				return;//the message was shown; the photo stays in its slot
 			}
-			if(document!=null) {
+			if(document!=null && _mount!=null) {
 				try {
 					_store.MoveToRetake(document,_mount.MountNum,slotLabel,_patient.PatNum);
 				}
@@ -1288,16 +1549,21 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(document!=null) {
+				_hashSetRetaken.Add(shot.IdxSlot);
+			}
 			RemoveThumb(shot);
 			_model.RemoveShot(shot);
 			_docNumUndoable=0;
+			_dateTimeNotBefore=DateTime.Now+_timeSpanAfterAgain;//the camera still lies on the view: the same photo would come back at once
 			UnfreezeIfSlotChanged();
 			ShowInfo(document==null ? Lan.g(this,"Retake")+": "+slotLabel+"."
-				: Lan.g(this,"Retake")+": "+slotLabel+". "+Lan.g(this,"The earlier photo is kept unmounted in this mount."));
+				: Lan.g(this,"Retake")+": "+slotLabel+". "+(_mount==null ? Lan.g(this,"The one before is kept in the chart.") : Lan.g(this,"The earlier photo is kept unmounted in this mount.")));
 			RefreshGuide();
 		}
 
 		private void ShowShotMenu(Point point) {
+			EndHeld(isAgain:false);
 			_dateTimeActivity=DateTime.Now;
 			PhotoShot shot=null;
 			if(_model.IsQuickPhotos) {
@@ -1325,7 +1591,7 @@ namespace OpenPmsDental {
 
 		///<summary>Teeth of a photo taken in this session, as the module's Teeth (ImageEdit, logged).</summary>
 		private void EditTeethShot(PhotoShot shot) {
-			if(IsStillWaiting(shot)) {
+			if(IsStillFiling(shot,() => EditTeethShot(shot)) || IsStillWaiting(shot)) {
 				return;
 			}
 			Document document=_store.GetDocument(shot.DocNum);
@@ -1354,7 +1620,7 @@ namespace OpenPmsDental {
 
 		///<summary>Rotates a photo of this session 90 degrees clockwise (a display setting, as the module's Rotate Right; ImageEdit, logged).</summary>
 		private void RotateShot(PhotoShot shot) {
-			if(IsStillWaiting(shot)) {
+			if(IsStillFiling(shot,() => RotateShot(shot)) || IsStillWaiting(shot)) {
 				return;
 			}
 			Document document=_store.GetDocument(shot.DocNum);
@@ -1379,7 +1645,7 @@ namespace OpenPmsDental {
 
 		///<summary>Deletes a photo of this session after asking (Image Delete; ImageStore.DeleteDocuments). Its slot is empty and next again.</summary>
 		private void DeleteShot(PhotoShot shot) {
-			if(IsStillWaiting(shot)) {
+			if(IsStillFiling(shot,() => DeleteShot(shot)) || IsStillWaiting(shot)) {
 				return;
 			}
 			Document document=_store.GetDocument(shot.DocNum);
@@ -1517,7 +1783,7 @@ namespace OpenPmsDental {
 
 		private void ShowNewFrame() {
 			Interlocked.Exchange(ref _isFramePosted,0);
-			if(IsDisposed || _videoCaptureSession==null || _isPreviewPaused || IsFrozen) {
+			if(IsDisposed || _videoCaptureSession==null || _isPreviewPaused || IsFrozen || _heldPhoto!=null) {
 				return;
 			}
 			UvcFrame frame=_videoCaptureSession.TakePreviewFrame();
@@ -1537,6 +1803,121 @@ namespace OpenPmsDental {
 				bitmap.RotateFlip(RotateFlipType.RotateNoneFlipX);//what you see is what is saved (design section 2, mirror shots)
 			}
 			SetLiveImage(bitmap);
+			LookWhetherMet(bitmap);
+		}
+
+		private bool IsToLook() {
+			//Hidden or made fainter, the earlier photo is compared all the same.
+			return _isEarlierShown && !_isTakenByItself && _heldPhoto==null && !IsFrozen && !_isAsleep && !_isLearnOpen && !_isSetupOnly && !IsRecording && DateTime.Now>=_dateTimeNotBefore;
+		}
+
+		///<summary>Several times a second, beside the live picture, which never waits for it: does it lie on the earlier photo? After LiveMatch.LooksToTake looks that say so the photo is taken, as if Capture was pressed.</summary>
+		private async void LookWhetherMet(Bitmap bitmapLive) {
+			if(_isLooking || !IsToLook() || DateTime.Now-_dateTimeLooked<ImageShares.LiveMatch.Interval) {
+				return;
+			}
+			ImageShares.EarlierPhoto earlierPhoto=EarlierPhotoShown;
+			_isLooking=true;
+			try {
+				if(_liveMatch==null || _sizeLiveMatch!=bitmapLive.Size) {
+					_sizeLiveMatch=bitmapLive.Size;
+					_liveMatch=new ImageShares.LiveMatch(ImageShares.GrayPicture.Make(earlierPhoto.Image,bitmapLive.Size));
+				}
+				ImageShares.LiveMatch liveMatch=_liveMatch;
+				ImageShares.GrayPicture grayPicture=ImageShares.GrayPicture.Make(bitmapLive,bitmapLive.Size);//here: the live picture is gone at the next frame
+				ImageShares.LiveOffset liveOffset=await System.Threading.Tasks.Task.Run(() => liveMatch.Look(grayPicture));
+				if(IsDisposed || _isEnded || EarlierPhotoShown!=earlierPhoto || !IsToLook()) {
+					return;
+				}
+				TakeLook(liveOffset,liveMatch.IsStill);
+			}
+			catch(Exception ex) {
+				Logger.WriteLine("The live picture was not compared with the earlier photo: "+ex.GetType().Name,"Imaging");
+				_isTakenByItself=true;//the button is there; not again at every frame
+				ShowHint("");
+			}
+			finally {
+				_dateTimeLooked=DateTime.Now;//the next look begins so long after this one is done
+				_isLooking=false;
+			}
+		}
+
+		private void TakeLook(ImageShares.LiveOffset liveOffset,bool isStill) {
+			_countMet=liveOffset.IsMet && isStill ? _countMet+1 : 0;
+			if(_countMet<ImageShares.LiveMatch.LooksToTake) {
+				ShowHint(Lan.g(this,liveOffset.GetHint()));
+				return;
+			}
+			_countMet=0;
+			_isTakenByItself=true;
+			ShowHint("");
+			TakeByItself();
+		}
+
+		private void TakeByItself() {
+			RequestCapture(CaptureRequestSource.EarlierPhotoMet,null);
+		}
+
+		///<summary>Shows the photo in place of the live picture, with Again and Next. False when this computer can't keep it meanwhile: then it is filed at once, so that it is never lost.</summary>
+		private bool Hold(Bitmap bitmap,PhotoShotPlan photoShotPlan) {
+			photoShotPlan.DateTimeTaken=DateTime.Now;
+			if(photoShotPlan.CaptureKey==Guid.Empty) {
+				photoShotPlan.CaptureKey=Guid.NewGuid();//the same when it is filed after the program stopped: one photo, never two
+			}
+			PhotoUnsaved photoUnsaved=MakeUnsaved(photoShotPlan,"The program stopped while this photo was shown.",isWaiting:true);
+			photoUnsaved.DateTimeHeldUntil=DateTime.Now.AddMilliseconds(MILLISECONDS_SHOWN*5);
+			(string path,string _)=WriteUnsaved(bitmap,photoUnsaved);
+			if(path==null) {
+				return false;
+			}
+			_dateTimeHeld=DateTime.Now;
+			_heldPhoto=new HeldPhoto { Bitmap=new Bitmap(bitmap),Plan=photoShotPlan,PhotoUnsaved=photoUnsaved };
+			Bitmap bitmapShown=new Bitmap(bitmap);
+			if(photoShotPlan.IsFlipped) {
+				bitmapShown.RotateFlip(RotateFlipType.RotateNoneFlipX);//as the live picture was
+			}
+			SetLiveImage(bitmapShown);
+			panelShown.Visible=true;
+			timerShown.Interval=MILLISECONDS_SHOWN;
+			timerShown.Start();
+			Flash();
+			LayoutControls();
+			return true;
+		}
+
+		///<summary>Again: the photo is gone, and the same view is next. Otherwise it is filed.</summary>
+		private void EndHeld(bool isAgain) {
+			HeldPhoto heldPhoto=_heldPhoto;
+			if(heldPhoto==null) {
+				return;
+			}
+			_heldPhoto=null;
+			timerShown.Stop();
+			panelShown.Visible=false;
+			using Bitmap bitmap=heldPhoto.Bitmap;
+			if(isAgain) {
+				PhotoQuarantine.Discard(heldPhoto.PhotoUnsaved);
+				_dateTimeNotBefore=DateTime.Now+_timeSpanAfterAgain;
+				_isTakenByItself=false;
+				_countMet=0;
+				ShowInfo("");
+			}
+			else {
+				SaveShot(bitmap,heldPhoto.Plan,isFrozen:false,heldPhoto.PhotoUnsaved);
+			}
+			LayoutControls();
+			pictureLive.Invalidate();
+		}
+
+		///<summary>Under what is next, over the live picture; "" for none. The green edge comes and goes with the good looks.</summary>
+		private void ShowHint(string text) {
+			bool isGood=_countMet>0;
+			if(text==_textHint && isGood==_isGoodShown) {
+				return;
+			}
+			_textHint=text;
+			_isGoodShown=isGood;
+			RefreshGuide();
 		}
 
 		private void SetLiveImage(Bitmap bitmap) {
@@ -1658,7 +2039,7 @@ namespace OpenPmsDental {
 				text+="  |  "+Lan.g(this,"DOB")+" "+Patients.GetBirthdateForPrint(_patient);
 			}
 			text+="  |  "+Lan.g(this,"Patient")+" "+_patient.PatNum.ToString();//CHART-PATNUM: the patient number staff use, never the chart number
-			text+="      "+(_mount==null ? Lan.g(this,"Quick photos") : _mount.Description)+"  |  "+DateTime.Today.ToShortDateString();
+			text+="      "+((_mount??_mountOfViews)==null ? Lan.g(this,"Quick photos") : (_mount??_mountOfViews).Description)+"  |  "+DateTime.Today.ToShortDateString();
 			return text;
 		}
 
@@ -1667,17 +2048,78 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Built from slot labels, teeth and counts: not translation keys (Lan.g would add a language row for each).
-			labelGuide.Text=(IsFrozen ? Lan.g(this,"FROZEN")+"  " : "")+_model.GetGuideText(FuncDisplayTeeth);
-			panelLive.BackColor=IsFrozen ? Color.FromArgb(255,210,74) : Color.FromArgb(14,16,18);//the frozen picture has a yellow border
+			labelGuide.Text=(IsFrozen ? Lan.g(this,"FROZEN")+"  " : "")+_model.GetGuideText(FuncDisplayTeeth)+(_textHint=="" || IsFrozen ? "" : "\r\n"+_textHint);
+			panelLive.BackColor=IsFrozen ? Color.FromArgb(255,210,74) : (_isGoodShown ? Color.FromArgb(64,196,99) : Color.FromArgb(14,16,18));//the frozen picture has a yellow border, one that lies on the earlier photo a green one
 			labelProgress.Text=_model.GetProgressText();
 			labelHint.Text=_isSetupOnly ? Lan.g(this,"Change the settings and watch the live picture. Nothing is saved to a patient here.")
 				: _model.IsQuickPhotos ? Lan.g(this,"Each photo is saved unmounted in the photo category. Right-click a photo: Teeth, Rotate, Delete.")
 				: Lan.g(this,"Yellow is next. Click an empty slot to shoot it next. Right-click a photo: Retake, Teeth, Rotate, Delete. Ctrl+Z retakes the last.");
-			panelMount.SetSlots(_model,_mount,_dictThumbs,_listThumbsQuick);
+			if(_mountOfViews!=null && _model.IsComplete) {
+				labelGuide.Text=Lan.g(this,"Done")+". "+_model.ListShots.Count+" "+Lan.g(this,"photos are filed. Nothing else to do: End (Esc).");
+			}
+			panelMount.SetSlots(_model,_mount??_mountOfViews,_dictThumbs,_listThumbsQuick);
+			AskEarlier();
 			if(butFreeze!=null) {
 				butFreeze.Text=IsFrozen ? Lan.g(this,"Live (F)") : Lan.g(this,"Freeze (F)");
 			}
 			LayoutControls();
+		}
+
+		///<summary>The earlier photo of the view that is next, asked for once when the view changes. Without one, or without an answer, there is simply none.</summary>
+		private async void AskEarlier() {
+			if(EarlierPhotos==null || _isEnded) {
+				return;
+			}
+			bool isFull=!_model.IsQuickPhotos && _model.SlotNext==null;
+			long mountItemNum=isFull ? -1 : (_model.SlotNext?.MountItemNum??0);
+			if(mountItemNum==_mountItemNumEarlier) {
+				return;
+			}
+			_mountItemNumEarlier=mountItemNum;
+			_cancellationTokenSourceEarlier?.Cancel();
+			_cancellationTokenSourceEarlier?.Dispose();
+			CancellationTokenSource cancellationTokenSource=new CancellationTokenSource();
+			_cancellationTokenSourceEarlier=cancellationTokenSource;
+			SetEarlier(null);
+			if(isFull) {
+				return;
+			}
+			try {
+				ImageShares.EarlierPhoto earlierPhoto=await EarlierPhotos.GetAsync(_model.SlotNext,cancellationTokenSource.Token);
+				if(IsDisposed || _isEnded || _cancellationTokenSourceEarlier!=cancellationTokenSource) {
+					earlierPhoto?.Image.Dispose();
+					return;
+				}
+				SetEarlier(earlierPhoto);
+			}
+			catch(OperationCanceledException) {
+				return;//another view is next
+			}
+			catch(Exception ex) {
+				Logger.WriteLine("The earlier photo of a view was not shown: "+ex.GetType().Name,"Imaging");
+			}
+		}
+
+		private void SetEarlier(ImageShares.EarlierPhoto earlierPhoto) {
+			_earlierPhotoOverlay.Set(earlierPhoto);
+			_isEarlierShown=earlierPhoto!=null;
+			_liveMatch=null;
+			_countMet=0;
+			_isTakenByItself=false;
+			_textHint="";
+			_isGoodShown=false;
+			checkEarlier.Text=Lan.g(this,"Earlier photo over it (E)")+(earlierPhoto?.DateTaken==null ? "" : ": "+earlierPhoto.DateTaken.Value.ToShortDateString());
+			checkEarlier.Visible=_isEarlierShown;
+			trackEarlier.Visible=_isEarlierShown;
+			LayoutControls();
+			pictureLive.Invalidate();
+		}
+
+		///<summary>Over the live picture, not into it: what is frozen or saved comes from the picture. A frozen picture shows alone, as it will be saved.</summary>
+		private void pictureLive_Paint(object sender,PaintEventArgs e) {
+			if(pictureLive.Image!=null && !IsFrozen && !_isAsleep && _heldPhoto==null) {
+				_earlierPhotoOverlay.Paint(e.Graphics,pictureLive.Image.Size,pictureLive.ClientRectangle);
+			}
 		}
 
 		///<summary>The red notice over the live picture; "" hides it.</summary>
@@ -1706,6 +2148,7 @@ namespace OpenPmsDental {
 				Padding=new Padding(_funcScale(10),0,0,0),Font=UiTheme.FontBody,UseMnemonic=false };
 			panelLive=new Panel { BackColor=Color.FromArgb(14,16,18) };
 			pictureLive=new PictureBox { SizeMode=PictureBoxSizeMode.Zoom,BackColor=Color.FromArgb(14,16,18) };
+			pictureLive.Paint+=pictureLive_Paint;
 			labelGuide=new Label { AutoSize=false,BackColor=Color.FromArgb(40,44,50),ForeColor=Color.White,Font=UiTheme.FontBody,UseMnemonic=false,
 				TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(_funcScale(8),0,_funcScale(8),0) };
 			labelStatus=new Label { AutoSize=false,BackColor=Color.FromArgb(14,16,18),ForeColor=Color.FromArgb(232,236,241),Font=UiTheme.FontBody,
@@ -1718,6 +2161,16 @@ namespace OpenPmsDental {
 			labelAlert=new Label { AutoSize=false,BackColor=UiTheme.DangerSubtle,ForeColor=UiTheme.Danger,Font=UiTheme.FontBody,UseMnemonic=false,
 				TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(_funcScale(8),0,_funcScale(8),0),Visible=false };
 			panelLive.Controls.Add(labelAlert);
+			butAgain=new UI.Button { Text=Lan.g(this,"Again"),TabStop=false };
+			butAgain.Click+=(sender,e) => EndHeld(isAgain:true);
+			butNext=new UI.Button { Text=Lan.g(this,"Next"),TabStop=false };
+			butNext.Click+=(sender,e) => EndHeld(isAgain:false);
+			panelShown=new Panel { BackColor=labelGuide.BackColor,Visible=false };
+			panelShown.Controls.Add(butAgain);
+			panelShown.Controls.Add(butNext);
+			panelLive.Controls.Add(panelShown);
+			timerShown=new System.Windows.Forms.Timer();
+			timerShown.Tick+=(sender,e) => EndHeld(isAgain:false);
 			panelLive.Controls.Add(pictureLive);
 			panelBar=new Panel { BackColor=UiTheme.SurfaceSubtle };
 			butCapture=new UI.Button { Text=Lan.g(this,"Capture (Space)"),TabStop=false };
@@ -1737,7 +2190,7 @@ namespace OpenPmsDental {
 			butSkip=new UI.Button { Text=Lan.g(this,"Skip (Right)"),TabStop=false };
 			butSkip.Click+=(sender,e) => Skip(isForward:true);
 			butEnd=new UI.Button { Text=Lan.g(this,"End (Esc)"),TabStop=false };
-			butEnd.Click+=(sender,e) => End();
+			butEnd.Click+=(sender,e) => EndByPerson();
 			labelInfo=new Label { AutoSize=false,ForeColor=UiTheme.TextSecondary,BackColor=UiTheme.SurfaceSubtle,Font=UiTheme.FontBody,
 				TextAlign=ContentAlignment.MiddleLeft,UseMnemonic=false,AutoEllipsis=true };
 			panelBar.Controls.AddRange(new Control[] { butCapture,butFreeze,butTeeth,butRecord,butBack,butSkip,butEnd,labelInfo });
@@ -1765,7 +2218,19 @@ namespace OpenPmsDental {
 			labelCamera=new Label { AutoSize=false,Font=UiTheme.FontBody,ForeColor=UiTheme.Text,UseMnemonic=false,AutoEllipsis=true };
 			butSettings=new UI.Button { Text=Lan.g(this,"Camera settings..."),TabStop=false };
 			butSettings.Click+=(sender,e) => OpenSettings();
-			panelRight.Controls.AddRange(new Control[] { labelTitle,labelProgress,panelMount,labelHint,labelCamera,butSettings });
+			checkEarlier=new UI.CheckBox { Checked=true,Visible=false,TabStop=false };
+			checkEarlier.CheckedChanged+=(sender,e) => {
+				_earlierPhotoOverlay.IsOn=checkEarlier.Checked;
+				trackEarlier.Enabled=checkEarlier.Checked;
+				pictureLive.Invalidate();
+			};
+			trackEarlier=new TrackBar { AutoSize=false,TickStyle=TickStyle.None,Minimum=ImageShares.EarlierPhotoOverlay.PercentMin,Maximum=ImageShares.EarlierPhotoOverlay.PercentMax,
+				Value=ImageShares.EarlierPhotoOverlay.PercentDefault,Visible=false,TabStop=false,AccessibleName=Lan.g(this,"How strong the earlier photo is") };
+			trackEarlier.ValueChanged+=(sender,e) => {
+				_earlierPhotoOverlay.Percent=trackEarlier.Value;
+				pictureLive.Invalidate();
+			};
+			panelRight.Controls.AddRange(new Control[] { labelTitle,labelProgress,panelMount,checkEarlier,trackEarlier,labelHint,labelCamera,butSettings });
 			Controls.Add(panelLive);
 			Controls.Add(panelBar);
 			Controls.Add(panelRight);
@@ -1789,7 +2254,7 @@ namespace OpenPmsDental {
 			panelBar.Bounds=new Rectangle(0,Height-heightBar,widthLeft,heightBar);
 			panelLive.Bounds=new Rectangle(0,heightBanner,widthLeft,Math.Max(0,Height-heightBanner-heightBar));
 			//live area
-			int inset=IsFrozen ? _funcScale(4) : 0;
+			int inset=IsFrozen || _isGoodShown ? _funcScale(4) : 0;
 			pictureLive.Bounds=new Rectangle(inset,inset,Math.Max(0,panelLive.Width-2*inset),Math.Max(0,panelLive.Height-2*inset));
 			//the guide box fits its text, wrapping when the live area is narrow
 			int widthGuideMax=Math.Max(_funcScale(60),panelLive.Width-2*pad);
@@ -1811,6 +2276,14 @@ namespace OpenPmsDental {
 				labelRec.Bounds=new Rectangle(Math.Max(pad,panelLive.Width-widthRec-pad),pad,widthRec,_funcScale(26));
 				labelRec.BringToFront();
 			}
+			if(_heldPhoto!=null) {
+				int widthShown=_funcScale(110);
+				int heightShown=_funcScale(32);
+				panelShown.Bounds=new Rectangle((panelLive.Width-2*widthShown-3*pad)/2,panelLive.Height-heightShown-3*pad,2*widthShown+3*pad,heightShown+2*pad);
+				butAgain.Bounds=new Rectangle(pad,pad,widthShown,heightShown);
+				butNext.Bounds=new Rectangle(widthShown+2*pad,pad,widthShown,heightShown);
+				panelShown.BringToFront();
+			}
 			if(labelAlert.Visible) {
 				int widthAlert=Math.Max(_funcScale(60),panelLive.Width-2*pad);
 				Size sizeAlert=TextRenderer.MeasureText(labelAlert.Text,labelAlert.Font,new Size(widthAlert-labelAlert.Padding.Horizontal-_funcScale(14),0),
@@ -1830,7 +2303,7 @@ namespace OpenPmsDental {
 				if(!button.Visible) {
 					continue;
 				}
-				int widthButton=TextRenderer.MeasureText(button.Text,UiTheme.FontBody).Width+_funcScale(24);
+				int widthButton=TextRenderer.MeasureText(button.Text,button.Font).Width+_funcScale(24);
 				button.Bounds=new Rectangle(x,y,widthButton,heightButton);
 				x+=widthButton+_funcScale(UiGrid.DIALOG_GAP);
 			}
@@ -1841,9 +2314,15 @@ namespace OpenPmsDental {
 			labelProgress.Bounds=new Rectangle(pad,labelTitle.Bottom+_funcScale(UiGrid.CAPTION_GAP),widthInner,_funcScale(20));
 			int heightMount=Math.Max(_funcScale(80),Math.Min(widthInner*3/4,panelRight.Height/2));
 			panelMount.Bounds=new Rectangle(pad,labelProgress.Bottom+pad,widthInner,heightMount);
-			labelHint.Bounds=new Rectangle(pad,panelMount.Bottom+pad,widthInner,_funcScale(66));
+			int yHint=panelMount.Bottom+pad;
+			if(_isEarlierShown) {
+				checkEarlier.Bounds=new Rectangle(pad,yHint,widthInner,_funcScale(UiGrid.CHECK_HEIGHT));
+				trackEarlier.Bounds=new Rectangle(pad,checkEarlier.Bottom+_funcScale(UiGrid.CAPTION_GAP),widthInner,_funcScale(UiGrid.FIELD_HEIGHT));
+				yHint=trackEarlier.Bottom+pad;
+			}
+			labelHint.Bounds=new Rectangle(pad,yHint,widthInner,_funcScale(66));
 			labelCamera.Bounds=new Rectangle(pad,labelHint.Bottom+pad,widthInner,_funcScale(48));
-			butSettings.Bounds=new Rectangle(pad,labelCamera.Bottom+pad,Math.Min(widthInner,TextRenderer.MeasureText(butSettings.Text,UiTheme.FontBody).Width
+			butSettings.Bounds=new Rectangle(pad,labelCamera.Bottom+pad,Math.Min(widthInner,TextRenderer.MeasureText(butSettings.Text,butSettings.Font).Width
 				+_funcScale(24)),_funcScale(26));
 		}
 		#endregion Methods - Layout

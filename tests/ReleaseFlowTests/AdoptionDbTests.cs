@@ -28,9 +28,11 @@ namespace ReleaseFlowTests {
 			//Synthetic HQ addresses, built from the blocked-host list so no Open Dental host name is written in this file.
 			string hostHq=CodeBase.VendorDirect.HqHosts.BlockedDomains[0];
 			ScratchDb.SetPref(DB_NAME,"UpdateServerAddress","https://"+hostHq+":1943/Service1.asmx");
+			ScratchDb.SetPref(DB_NAME,"SupplementalBackupEnabled","1");
 			ScratchDb.SetPref(DB_NAME,"WebServiceHQServerURL","https://www."+hostHq+"/x.asmx");
 			ScratchDb.SetPref(DB_NAME,"SomeFuturePortalUrl","https://portal."+hostHq+"/office");//Unknown name, HQ host: blanked.
 			ScratchDb.SetPref(DB_NAME,"SomeVendorUrl","https://vendor.example/api");//Not HQ: kept.
+			ScratchDb.SetPref(DB_NAME,Adoption.PREF_UPDATE_SERVER,"SYNTH-OLD-SERVER");
 			ScratchDb.SetPref(DB_NAME,"SomeTemplate","Visit https://"+hostHq+" for help");//Text, not an address: kept.
 			ScratchDb.Exec(DB_NAME,"INSERT INTO documentmisc (DateCreated,FileName,DocMiscType,RawBase64) VALUES "
 				+"('2026-01-01','UpdateFiles.zip',0,'AAAA'),('2026-01-01','0001',1,'BBBB'),('2026-01-01','0002',1,'CCCC'),"
@@ -91,9 +93,14 @@ namespace ReleaseFlowTests {
 			//HQ addresses are blanked; everything else is kept.
 			Assert.AreEqual("",ScratchDb.GetPref(DB_NAME,"UpdateServerAddress"));
 			Assert.AreEqual("",ScratchDb.GetPref(DB_NAME,"WebServiceHQServerURL"));
+			Assert.AreEqual("0",ScratchDb.GetPref(DB_NAME,"SupplementalBackupEnabled"),"No copy of the database goes to Open Dental.");
 			Assert.AreEqual("",ScratchDb.GetPref(DB_NAME,"SomeFuturePortalUrl"));
 			Assert.AreEqual("https://vendor.example/api",ScratchDb.GetPref(DB_NAME,"SomeVendorUrl"));
 			StringAssert.StartsWith(ScratchDb.GetPref(DB_NAME,"SomeTemplate"),"Visit https://");
+			//Open Dental's update server is no longer named, so the first computer with this program may publish its release.
+			Assert.AreEqual("SYNTH-OLD-SERVER",adoptionResult.UpdateServerNameRemoved);
+			Assert.AreEqual("",ScratchDb.GetPref(DB_NAME,Adoption.PREF_UPDATE_SERVER));
+			Assert.AreEqual(UpdateServerRole.AnyWorkstation,ForkReleases.GetUpdateServerRole(ScratchDb.GetPref(DB_NAME,Adoption.PREF_UPDATE_SERVER),x => false));
 			//Sentinel versions and fork markers.
 			Assert.AreEqual("99.0.0.0",ScratchDb.GetPref(DB_NAME,"DataBaseVersion"));
 			Assert.AreEqual("99.0.0.0",ScratchDb.GetPref(DB_NAME,"ProgramVersion"));

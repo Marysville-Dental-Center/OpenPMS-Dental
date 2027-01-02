@@ -235,6 +235,25 @@ namespace OpenPmsDental {
 
 		#region Income Transfers
 
+		///<summary>Before transfers are deleted: staff read how many, and which payments stay. False when nothing is to be run, or the API does not look at the amounts, which was said.</summary>
+		private bool MayDeleteTransfers(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
+			string problem=FamilyBalancerRuns.Check(workflowFamilyBalancerRequest,DateTime.Today);
+			if(problem!="") {
+				MsgBox.Show(this,problem);
+				return false;
+			}
+			if(!BillingChargesL.TryRun(BillingChargeTool.FamilyBalancer,Lan.g(this,"Looking for the income transfers..."),x => x.PreviewFamilyBalancer(workflowFamilyBalancerRequest),
+				out FamilyBalancerPreview familyBalancerPreview))
+			{
+				return false;
+			}
+			if(MessageBox.Show(this,FamilyBalancerRuns.GetDeleteQuestion(familyBalancerPreview),Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
+				return false;
+			}
+			//Purposefully give a warning message that the user has to say No to in order to continue. Make sure they read it and understand.
+			return IsBackupDecided();
+		}
+
 		///<summary>Before transfers are deleted. False when the user goes to make a backup first.</summary>
 		private bool IsBackupDecided() {
 			if(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn()) {//READS-SETUP: the server's backups are looked at
@@ -244,17 +263,14 @@ namespace OpenPmsDental {
 				+"Would you like to go make a manual backup first?");
 		}
 
-		private bool IsValidIncomeTransferUI() {
+		private bool IsValidIncomeTransferUI(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
 			//FormIncomeTransferManage requires PaymentCreate to run.
 			//This form requires SecurityAdmin to open, and although rare, a SecuirtyAdmin doesn't have to have PaymentCreate permission.
 			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,datePickerIncomeTransferDate.Value.Date)) {
 				return false;
 			}
-			if(checkDeleteTransfers.Checked) {
-				//Purposefully give a warning message that the user has to say No to in order to continue. Make sure they read it and understand.
-				if(!IsBackupDecided()) {
-					return false;
-				}
+			if(checkDeleteTransfers.Checked && !MayDeleteTransfers(workflowFamilyBalancerRequest)) {
+				return false;
 			}
 			//Make sure the user wants to run the tool.
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This process can take a long time.\r\n\r\nContinue?")) {
@@ -300,23 +316,21 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			if(!IsValidIncomeTransferUI()) {
+			WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest=FamilyBalancerRuns.MakeIncomeTransfer(isRigorous,PatNum,datePickerIncomeTransferDate.Value,datePickerAsOfDate.Value,
+				checkDeleteTransfers.Checked,checkChangedSinceDate.Checked ? datePickerChangedSinceDate.Value : (DateTime?)null,null);
+			if(!IsValidIncomeTransferUI(workflowFamilyBalancerRequest)) {
 				return;
 			}
-			StartRun(button,FamilyBalancerRuns.MakeIncomeTransfer(isRigorous,PatNum,datePickerIncomeTransferDate.Value,datePickerAsOfDate.Value,
-				checkDeleteTransfers.Checked,checkChangedSinceDate.Checked ? datePickerChangedSinceDate.Value : (DateTime?)null,null));
+			StartRun(button,workflowFamilyBalancerRequest);
 		}
 
 		#endregion
 
 		#region Recreate Splits
 
-		private bool IsValidRecreateSplitsUI() {
-			if(checkDeleteTransfersRecreate.Checked) {
-				//Purposefully give a warning message that the user has to say No to in order to continue. Make sure they read it and understand.
-				if(!IsBackupDecided()) {
-					return false;
-				}
+		private bool IsValidRecreateSplitsUI(WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest) {
+			if(checkDeleteTransfersRecreate.Checked && !MayDeleteTransfers(workflowFamilyBalancerRequest)) {
+				return false;
 			}
 			//Make sure the user wants to run the tool.
 			if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This process can take a long time.\r\n\r\nContinue?")) {
@@ -329,10 +343,11 @@ namespace OpenPmsDental {
 			if(IsHandledWhileRunning(butRecreate,"Cannot make Recreate Splits once another process has started.")) {
 				return;
 			}
-			if(!IsValidRecreateSplitsUI()) {
+			WorkflowFamilyBalancerRequest workflowFamilyBalancerRequest=FamilyBalancerRuns.MakeRecreate(PatNum,datePickerAsOfDateRecreate.Value,checkDeleteTransfersRecreate.Checked,null);
+			if(!IsValidRecreateSplitsUI(workflowFamilyBalancerRequest)) {
 				return;
 			}
-			StartRun(butRecreate,FamilyBalancerRuns.MakeRecreate(PatNum,datePickerAsOfDateRecreate.Value,checkDeleteTransfersRecreate.Checked,null));
+			StartRun(butRecreate,workflowFamilyBalancerRequest);
 		}
 
 		#endregion

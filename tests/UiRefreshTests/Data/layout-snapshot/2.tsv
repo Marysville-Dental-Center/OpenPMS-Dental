@@ -611,6 +611,7 @@ OpenPmsDental/Forms/FormEtrans835s.Designer.cs	gridMain	8,101	1055,551
 OpenPmsDental/Forms/FormEtrans835s.Designer.cs	checkAutomatableCarriersOnly	802,68	167,20	
 OpenPmsDental/Forms/FormEtrans835s.Designer.cs	checkShowFinalizedOnly	802,68	167,20	
 OpenPmsDental/Forms/FormEtrans835s.Designer.cs	butAutoProcessedEras	8,664	149,24	
+OpenPmsDental/Forms/FormEtrans835s.Designer.cs	butDeletedEras	163,664	105,24	
 OpenPmsDental/Forms/FormEtrans835s.Designer.cs	.			1071,696
 OpenPmsDental/Forms/FormFeeScheds.designer.cs	butOK	518,653	75,24	
 OpenPmsDental/Forms/FormFeeScheds.designer.cs	labelCleanUp	380,346	213,32	
@@ -689,7 +690,6 @@ OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	checkDomainLoginForSigBoxes	8
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	checkPasswordForceWeakToStrong	8,190	221,20	
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	checkPasswordsStrongIncludeSpecial	8,166	256,20	
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	checkDisableBackupReminder	8,94	207,20	
-OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	labelGlobalDateLockDisabled	24,77	322,18	
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	checkUserNameManualEntry	8,214	205,20	
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	textLogOffAfterMinutes	185,321	40,23	
 OpenPmsDental/Forms/FormGlobalSecurity.designer.cs	label3	24,317	155,32	

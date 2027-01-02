@@ -15,7 +15,7 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Chart of Accounts") { Covers=new[] { "AccountingReads.GetChart" },Operations=new[] { ApiOperations.ListAccountChoices },Rights=new[] { EnumPermType.Accounting,EnumPermType.AccountingEdit },
-				Cases=x => new[] { x.Now.Date,new DateTime(x.Now.Year-1,12,31),new DateTime(x.Now.Year,1,1) }.SelectMany(date => new[] { false,true }.Select(isInactiveIncluded => new ReadCase(
+				Cases=x => new[] { x.Now.Date,new DateTime(x.Now.Year-1,12,31),new DateTime(x.Now.Year,1,1) }.Distinct().SelectMany(date => new[] { false,true }.Select(isInactiveIncluded => new ReadCase(
 					date.ToString("yyyy-MM-dd")+(isInactiveIncluded ? " with the inactive ones" : ""),() => AccountingReads.GetChart(date,isInactiveIncluded).Table) {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="AccountNum" },OrderColumns={ [ReadResult.NAME]="type,Description" } } })) };
 			yield return new ReadTrial("Accounts to pick") { Covers=new[] { "AccountingReads.GetAccountsToPick" },Operations=new[] { ApiOperations.ListAccountChoices },Rights=new[] { EnumPermType.Accounting,EnumPermType.AccountingEdit },

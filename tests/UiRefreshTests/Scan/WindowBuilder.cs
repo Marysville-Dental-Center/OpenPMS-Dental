@@ -17,6 +17,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using ProjectFileTests;
 using UiRefreshTests.TextFit;
@@ -203,7 +204,6 @@ namespace UiRefreshTests.Scan {
 		///<summary>The plain exes, read from their own build folders: project folder and assembly name. Their UserControls are never under
 		///LayoutManager.</summary>
 		public static readonly string[][] ArrayPlainExes=new string[][] {
-			new string[] { "CentralManager","CentralManager" },
 			new string[] { "DatabaseIntegrityCheck","DatabaseIntegrityCheck" },
 			new string[] { "DocumentationBuilder","DocumentationBuilder" },
 			new string[] { "MySQLManager","MySQLManager" },
@@ -345,17 +345,27 @@ namespace UiRefreshTests.Scan {
 		}
 
 		public static Assembly LoadPlainExe(string folderProject,string nameAssembly) {
+			List<string> listNotBuilt=ArrayPlainExes.Where(x => !File.Exists(GetBuiltPath(x[0],x[1]))).Select(x => x[0]).ToList();
+			if(listNotBuilt.Count>0) {//never skipped: the checks of every window would be left out without a word
+				Assert.Fail("The windows can't all be checked. Build these first: "+string.Join(", ",listNotBuilt)+" (Debug, x64), or the whole solution filter.");
+			}
 			return LoadFromBuildFolder(folderProject,nameAssembly);
 		}
 
-		///<summary>assembly.dll from folderProject\bin\{this configuration}, else any configuration; BuildOutput's rule when it is not built.</summary>
-		public static Assembly LoadFromBuildFolder(string folderProject,string nameAssembly) {
+		///<summary>assembly.dll in folderProject\bin\{this configuration}, else in any configuration; where it would be when it is not built.</summary>
+		private static string GetBuiltPath(string folderProject,string nameAssembly) {
 			string folderBin=Path.Combine(RepoPaths.Root(),folderProject,"bin");
 			string configuration=new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar)).Name;
 			string path=Path.Combine(folderBin,configuration,nameAssembly+".dll");
 			if(!File.Exists(path) && Directory.Exists(folderBin)) {
 				path=Directory.EnumerateFiles(folderBin,nameAssembly+".dll",SearchOption.AllDirectories).FirstOrDefault()??path;
 			}
+			return path;
+		}
+
+		///<summary>The assembly at GetBuiltPath; BuildOutput's rule when it is not built.</summary>
+		public static Assembly LoadFromBuildFolder(string folderProject,string nameAssembly) {
+			string path=GetBuiltPath(folderProject,nameAssembly);
 			if(!File.Exists(path)) {
 				BuildOutput.NotBuilt(nameAssembly+".dll is not built ("+path+"). Build the whole solution filter (x64) first.");
 			}

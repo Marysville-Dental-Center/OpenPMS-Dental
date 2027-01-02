@@ -100,6 +100,7 @@ namespace OpenPmsDentalBusiness {
 			AddDatabase(diagnosticsText,funcServerValue);
 			AddSession(diagnosticsText,patNum);
 			AddPreferences(diagnosticsText);
+			AddRequests(diagnosticsText,Api.ApiConnection.RequestLog);
 			return diagnosticsText.ToString();
 		}
 
@@ -218,6 +219,18 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				diagnosticsText.AddLine(prefName.ToString(),() => Prefs.GetOne(prefName).ValueString);
+			}
+		}
+
+		///<summary>PARITY-WEB: what was asked of the server, by the operations' names alone, the newest first.</summary>
+		public static void AddRequests(DiagnosticsText diagnosticsText,Api.ApiRequestLog apiRequestLog) {
+			diagnosticsText.AddSection("Requests to the OpenPMS API (the last "+Api.ApiRequestLog.COUNT_MAX+", the newest first)");
+			List<Api.ApiRequestNoted> listApiRequestsNoted=apiRequestLog.GetAll();
+			if(listApiRequestsNoted.Count==0) {
+				diagnosticsText.AddLine("Requests",() => "none");
+			}
+			foreach(Api.ApiRequestNoted apiRequestNoted in listApiRequestsNoted) {
+				diagnosticsText.AddLine(apiRequestNoted.DateTimeStart.ToString("yyyy-MM-dd HH:mm:ss.fff",CultureInfo.InvariantCulture)+" "+apiRequestNoted.OperationId,() => apiRequestNoted.GetOutcomeText());
 			}
 		}
 		#endregion Sections

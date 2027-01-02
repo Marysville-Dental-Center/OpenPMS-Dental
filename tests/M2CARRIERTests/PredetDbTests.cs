@@ -168,6 +168,35 @@ namespace M2CARRIERTests {
 			Assert.AreEqual(0,CarrierPreAuths.GetNeedsForProcNums(new List<long> { procedureCrown.ProcNum }).Count,"The [PreAuth] flag clears as with the button.");
 		}
 
+		///<summary>No 837 goes without a claim identifier, and Edit Claim, whose Save fills it in, is not opened: a new preauthorization has it, and one that waits without it gets it before it is
+		///sent. One that somebody typed stays.</summary>
+		[TestMethod]
+		public void Run_ThePreauthorizationHasItsClaimIdentifier_WithoutEditClaim() {
+			string prefixBefore=PrefC.GetString(PrefName.ClaimIdPrefix);
+			try {
+				Prefs.UpdateString(PrefName.ClaimIdPrefix,"[PatNum]/");
+				Cache.Refresh(InvalidType.Prefs);
+				AddClearinghouse();
+				Patient patient=AddInsuredPatient("Z7212",out _,out _);
+				Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
+				long claimNum=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>()).ListClaimNumsCreated.Single();
+				string expected=patient.PatNum+"/"+claimNum;
+				Assert.AreEqual(expected,Claims.GetClaim(claimNum).ClaimIdentifier,"A new one.");
+				//One that an earlier version made, still waiting.
+				DataCore.NonQ("UPDATE claim SET ClaimIdentifier='',ClaimStatus='W' WHERE ClaimNum="+POut.Long(claimNum));
+				PredetCheck predetCheck=PredetPreAuths.Send(claimNum);
+				Assert.AreEqual(expected,Claims.GetClaim(claimNum).ClaimIdentifier,"One that waits without it.");
+				Assert.IsFalse(predetCheck.Text.Contains("Claim identifier"),predetCheck.Text);
+				DataCore.NonQ("UPDATE claim SET ClaimIdentifier='TYPED',ClaimStatus='W' WHERE ClaimNum="+POut.Long(claimNum));
+				PredetPreAuths.Send(claimNum);
+				Assert.AreEqual("TYPED",Claims.GetClaim(claimNum).ClaimIdentifier);
+			}
+			finally {
+				Prefs.UpdateString(PrefName.ClaimIdPrefix,prefixBefore);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
 		///<summary>PREDET-4: a stopped run makes nothing and raises no alert of the program's own; it gives the API's report (the patient, the plan,
 		///the procedure, the reason), again on every attempt.</summary>
 		[TestMethod]
@@ -277,6 +306,22 @@ namespace M2CARRIERTests {
 			PredetRunResult predetRunResultAgain=PredetPreAuths.Run(patient.PatNum,listStates,new List<long>());
 			Assert.AreEqual(0,predetRunResultAgain.ListClaimNumsCreated.Count);
 			Assert.AreEqual(1,GetPreAuths(patient.PatNum).Count);
+		}
+
+		///<summary>Staff may hold a preauthorization back in Edit Claim. The next run neither makes a second one nor sends the one held, which keeps its status.</summary>
+		[TestMethod]
+		public void Run_OneThatAPersonHoldsBack_IsNotMadeAgain() {
+			AddClearinghouse();
+			foreach(string claimStatus in new[] { "U","H","I" }) {
+				Patient patient=AddInsuredPatient("Z7212",out _,out _);
+				Procedure procedure=AddProc(patient.PatNum,_codeNumCrown);
+				long claimNum=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>()).ListClaimNumsCreated.Single();
+				DataCore.NonQ("UPDATE claim SET ClaimStatus='"+claimStatus+"' WHERE ClaimNum="+POut.Long(claimNum));
+				PredetRunResult predetRunResult=PredetPreAuths.Run(patient.PatNum,Waiting(patient,procedure),new List<long>());
+				Assert.IsFalse(predetRunResult.IsChanged,claimStatus);
+				Assert.AreEqual(0,predetRunResult.ListNotSent.Count,claimStatus);
+				Assert.AreEqual(claimStatus,GetPreAuths(patient.PatNum).Single().ClaimStatus);
+			}
 		}
 
 		[TestMethod]

@@ -1,5 +1,5 @@
 // MA-ROUTE-FORMS (docs/port-notes/MA-ROUTE-FORMS.md, "What follows a save"): the answers of a new eForm that import by themselves, when the OpenPMS API didn't answer right after it had saved the form. Only the
-// save that makes a form imports them, so nobody would do it later.
+// save that makes a form imports them, so nobody would do it later. EFORM-SERVER (section "What follows a save"): where the practice's server takes them over by itself, it is only asked what waits.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -18,6 +18,11 @@ namespace OpenPmsDental {
 		private readonly EForm _eForm;
 		private readonly long _userNum;
 		private readonly Func<EForm,List<string>> _funcImport;
+		private readonly Func<EForm,List<string>> _funcImportFromForm;
+		///<summary>What the server says now of who imports. Null (tests): _funcImport does.</summary>
+		private readonly Func<SystemCapabilities?>? _funcAsk;
+		///<summary>The server said at this try that it takes the answers over unasked.</summary>
+		private bool _isImportedByServer;
 		private readonly Func<EForm?>? _funcRead;
 		private readonly Func<long> _funcGetGenerationSignIn;
 		///<summary>The sign-in in which the form was saved. Every call of the import is its, also when somebody else signs in between two of them.</summary>
@@ -30,18 +35,51 @@ namespace OpenPmsDental {
 		private bool _isTrying;
 
 		///<summary>Copies the form as it was saved: its window can go on. funcImport (returns what could not be imported), actionShow, funcRead (the form as it is
-		///stored now, null when it is gone) and funcGetGenerationSignIn are for the tests.</summary>
+		///stored now, null when it is gone), funcGetGenerationSignIn, funcAsk and funcImportFromForm are for the tests.</summary>
 		public EFormImportLater(EForm eForm,long userNum,Func<EForm,List<string>>? funcImport=null,Action<string>? actionShow=null,Func<EForm?>? funcRead=null,
-			Func<long>? funcGetGenerationSignIn=null)
+			Func<long>? funcGetGenerationSignIn=null,Func<SystemCapabilities?>? funcAsk=null,Func<EForm,List<string>>? funcImportFromForm=null)
 		{
 			_eForm=SetupListsL.Copy(eForm);
 			_eForm.ListEFormFields=EFormFields.GetDeepCopy(eForm.ListEFormFields);
 			_userNum=userNum;
 			_funcImport=funcImport??Import;
+			_funcAsk=funcAsk??(funcImport==null ? ApiConnection.AskCapabilities : (Func<SystemCapabilities?>?)null);
+			_funcImportFromForm=funcImportFromForm??EFormImport.ImportFromForm;
 			_actionShow=actionShow??Show;
 			_funcRead=funcRead;
 			_funcGetGenerationSignIn=funcGetGenerationSignIn??ApiConnection.GetGenerationSignIn;
 			_generationSignIn=_funcGetGenerationSignIn();
+		}
+
+		///<summary>What follows the save of a new form with answers that import by themselves: at once, and again by itself when it did not work. Each try asks the server anew who does it (ImportByWhoDoesIt). funcMake: for the
+		///tests.</summary>
+		public static void AfterSave(EForm eForm,long userNum,Func<EFormImportLater>? funcMake=null) {
+			EFormImportLater eFormImportLater=funcMake?.Invoke()??new EFormImportLater(eForm,userNum);
+			if(!eFormImportLater.TryNow()) {
+				eFormImportLater.Start();//goes on when the form's window has closed
+			}
+		}
+
+		///<summary>One import, by the server or by the program, as the server says now: an update or a step back since the sign-in would have both do it, or nobody. Where the server does it unasked
+		///(EFormImport.IsImportedByServer) or for the asking, it is asked, and says what waits. Else the program imports. When the server can't say who does it, nothing is imported. Returns what waits.</summary>
+		private List<string> ImportByWhoDoesIt() {
+			_isImportedByServer=false;
+			if(_funcAsk==null) {
+				return _funcImport(_eForm);
+			}
+			SystemCapabilities? systemCapabilities=_funcAsk();
+			_isImportedByServer=EFormImport.IsImportedByServer(systemCapabilities);
+			return EFormImport.IsImportedFromForm(systemCapabilities) ? _funcImportFromForm(_eForm) : _funcImport(_eForm);
+		}
+
+		///<summary>The server that takes the answers over unasked did not answer what waits. It imports the form all the same, and its alert tells what waits. A refusal is something else: then it may have stopped doing
+		///it, and the next try asks anew.</summary>
+		private bool IsServersConcern(ApiException ex) {
+			if(!_isImportedByServer || !(ex.Status==0 || ex.Status==408 || ex.Status==429 || ex.Status>=500)) {
+				return false;
+			}
+			ApiLog.Write("EFORM-SERVER: the server did not say what waits of eForm "+_eForm.EFormNum+", which it imports by itself: "+ex.ToLogLine());
+			return true;
 		}
 
 		///<summary>Whoever saved the form has signed out. The same user, signed in anew, was told to use Import, too.</summary>
@@ -73,7 +111,10 @@ namespace OpenPmsDental {
 		public bool TryNow() {
 			List<string> listNotImported=new List<string>();
 			try {
-				ApiConnection.RunInSignIn(_generationSignIn,() => listNotImported=_funcImport(_eForm));
+				ApiConnection.RunInSignIn(_generationSignIn,() => listNotImported=ImportByWhoDoesIt());
+			}
+			catch(ApiException ex) when(IsServersConcern(ex)) {
+				return true;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-FORMS: the answers of eForm "+_eForm.EFormNum+" were not imported yet: "+ex.ToLogLine());
@@ -127,9 +168,12 @@ namespace OpenPmsDental {
 				await Task.Run(() => ApiConnection.RunInSignIn(_generationSignIn,() => {
 					textOfChange=GetTextOfChange(_funcRead==null ? EForms.GetEForm(_eForm.EFormNum) : _funcRead());//read here, on this thread: no window waits for it
 					if(textOfChange=="") {
-						listNotImported=_funcImport(_eForm);
+						listNotImported=ImportByWhoDoesIt();
 					}
 				}));
+			}
+			catch(ApiException ex) when(IsServersConcern(ex)) {
+				return true;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-FORMS: the answers of eForm "+_eForm.EFormNum+" were not imported yet: "+ex.ToLogLine());

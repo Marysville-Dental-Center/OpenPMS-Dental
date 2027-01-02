@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Workflow;
 
@@ -27,6 +28,9 @@ namespace OpenPmsDentalBusiness {
 		public bool IsCancelled { get; set; }
 		///<summary>READS-SETUP: the OpenPMS API was told that the provider ticked the procedures, and its line in the Audit Trail says so.</summary>
 		public bool IsTickedToldToApi { get; set; }
+		///<summary>PREDET-SERVER: for the procedures the provider ticked, none was made because another is at them: a record that is just being saved (record_busy), or the server, which by now sends or leaves it to the program
+		///(claims_owned_by_program). Nobody is told, and nothing is reported as not sent.</summary>
+		public bool IsAnotherAtIt { get; set; }
 	}
 
 	public static class PreAuthClaims {
@@ -186,6 +190,7 @@ namespace OpenPmsDentalBusiness {
 			claim.PatRelat=patPlan.Relationship;
 			claim.PlaceService=listProcedures[0].PlaceService;
 			claim=Claims.GetClaim(Claims.Insert(claim));
+			claim.ClaimIdentifier=Claims.ConvertClaimId(claim,patient);//As Edit Claim's Save, which nobody may press; stored with the totals below.
 			List<ClaimProc> listClaimProcsNew=new List<ClaimProc>();
 			List<long> listCodeNumsNoted=new List<long>();//Codes whose default claim note is already on the claim.
 			for(int i=0;i<listProcedures.Count;i++) {
@@ -255,10 +260,38 @@ namespace OpenPmsDentalBusiness {
 					: Lans.g("PreAuthL","The OpenPMS API made no preauthorization.");
 				preAuthClaimResult.ReasonCode=PredetReasons.OTHER;
 				preAuthClaimResult.ListProcNumsLeft.Clear();
+				preAuthClaimResult.IsAnotherAtIt=isTickedByProvider && IsAnotherAtIt(claimsRoutedCreate.Failure);
 				return preAuthClaimResult;
 			}
 			preAuthClaimResult.Claim=claimsRoutedCreate.ListClaims[0];
 			return preAuthClaimResult;
+		}
+
+		///<summary>PREDET-SERVER: why the API made no preauthorization means that another is at it (PreAuthClaimResult.IsAnotherAtIt).</summary>
+		public static bool IsAnotherAtIt(Api.ApiException? apiException) {
+			return apiException?.Status==409 && (apiException.IsRecordBusy || apiException.Code==Api.ApiClaims.CodeClaimsOwnedByProgram);
+		}
+
+		///<summary>The claim identifier that Edit Claim's Save puts on a claim without one, for a preauthorization that is sent without that window: no 837 goes without it. One that the claim has
+		///stays, and so does one that this user may not see. When it cannot be stored, that is logged, and the check before the send says what is missing.</summary>
+		public static void FillClaimIdentifier(Claim claim,Patient? patient=null) {
+			if(Api.Rows.ApiLeftOut.IsNotKnown(claim,nameof(Claim.ClaimIdentifier)) || !string.IsNullOrWhiteSpace(claim.ClaimIdentifier)) {
+				return;
+			}
+			string claimIdentifier=Claims.ConvertClaimId(claim,patient);
+			try {
+				if(Api.ApiClaims.IsClaimsAreaServed()) {
+					//An empty one is filled in by the save. The save needs a column of the claim: its type stays what it is.
+					Api.ApiClaims.SaveClaimEdit(claim.ClaimNum,new JsonObject { ["Claim"]=new JsonObject { ["ClaimType"]=claim.ClaimType },["ClaimIdentifier"]=claimIdentifier },x => null);
+				}
+				else {
+					Claims.UpdateClaimIdentifier(claim.ClaimNum,claimIdentifier);
+				}
+				claim.ClaimIdentifier=claimIdentifier;
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("PREDET: preauthorization "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" has no claim identifier, and none could be stored: "+ex.ToLogLine());
+			}
 		}
 	}
 }

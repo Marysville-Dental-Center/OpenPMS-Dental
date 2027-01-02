@@ -87,26 +87,6 @@ namespace OpenPmsDentalBusiness{
 			return sheet.SheetNum;
 		}
 
-		///<summary>Gets sheets with PatNum=0 and IsDeleted=0. Sheets with no PatNums were most likely transferred from CEMT tool.
-		///Also sets the sheet's SheetFields.</summary>
-		public static List<Sheet> GetTransferSheets() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Sheet>>(MethodBase.GetCurrentMethod());
-			}
-			//Sheets with patnum=0 and the sheet has a sheetfield. 
-			string command="SELECT * FROM sheet "
-				+"INNER JOIN sheetfield ON sheetfield.SheetNum=sheet.SheetNum "
-				+"WHERE PatNum=0 AND IsDeleted=0 "
-				+"AND sheetfield.FieldName='isTransfer' "
-				+$"AND SheetType={POut.Int((int)SheetTypeEnum.PatientForm)}";
-			List<Sheet> listSheets=Crud.SheetCrud.SelectMany(command);
-			//Get the Sheetfields and parameters for each of the CEMT sheets
-			for(int i=0;i<listSheets.Count;i++) {
-				SheetFields.GetFieldsAndParameters(listSheets[i]);
-			}
-			return listSheets;
-		}
-
 		///<Summary>Saves a list of sheets to the Database. Only saves new sheets, ignores sheets that are not new.</Summary>
 		public static void SaveNewSheetList(List<Sheet> listSheets) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -115,15 +95,6 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(ImagesCalls.IsOn()) {//MA-ROUTE-FORMS
 				SheetSaves.CreateMany(listSheets,isToKiosk:false,hasParameters:false);
-				return;
-			}
-			InsertNewSheets(listSheets);
-		}
-
-		///<summary>The Central Manager's transfer into the database of another office's program, which no OpenPMS API of this one writes (docs/specs/api-images-forms.md, 2.1).</summary>
-		public static void SaveNewSheetListOtherOffice(List<Sheet> listSheets) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),listSheets);
 				return;
 			}
 			InsertNewSheets(listSheets);
@@ -212,7 +183,7 @@ namespace OpenPmsDentalBusiness{
 			return Db.GetInt(command);
 		}
 
-		///<summary>Trys to set the out params with sheet fields valus for LName,FName,DOB,PhoneNumbers, and email. Used when importing CEMT patient transfers.</summary>
+		///<summary>Trys to set the out params with sheet fields valus for LName,FName,DOB,PhoneNumbers, and email.</summary>
 		public static void ParseTransferSheet(Sheet sheet,out string lName,out string fName,out DateTime dateBirth,out List<string> listPhoneNumbers,
 			out string email) 
 		{
@@ -914,7 +885,7 @@ namespace OpenPmsDentalBusiness{
 			if(sheet.SheetFields.Count>0) {
 				bottomLastField=sheet.SheetFields.Max(x=>x.Bounds.Bottom);
 			}
-			if(bottomLastField<=sheet.HeightPage && sheet.SheetType!=SheetTypeEnum.MedLabResults) {//MedLabResults always implements footer, needs true multi-page count
+			if(bottomLastField<=sheet.HeightPage && !sheet.IsBottomMarginKept && sheet.SheetType!=SheetTypeEnum.MedLabResults) {//MedLabResults always implements footer, needs true multi-page count
 				return 1;//if all of the fields are less than one page, even if some of the fields fall within the margin of the first page.
 			}
 			if(SheetTypeIsSinglePage(sheet.SheetType)) {

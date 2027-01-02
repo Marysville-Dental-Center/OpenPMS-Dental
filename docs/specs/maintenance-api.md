@@ -117,7 +117,7 @@ describe but left to the first area:
   configuration."): every area this build has is routed on every computer (`ApiRouting.IsRouted`). MAINT-API-1 built a setting per area
   (`ApiAreaRoutedMaintenance`), **Setup > OpenPMS API > Areas** to set it and a start-up check (exit code 144) for a build without an area
   turned on; MAINT-API-2 removed all three before any release carried them.
-- **No API address on this computer:** the area is unavailable with "Maintenance works through the OpenPMS API, and no OpenPMS API address
+- **No API address on this computer:** the area is unavailable with "Open PMS uses the OpenPMS API for maintenance, and no OpenPMS API address
   is set on this computer. Ask the administrator to set it in the connection settings tool (OpenPMS API)." Never written directly.
 - **Earlier releases kept out:** the release that routes an area carries a fork schema step (`ApiRouting.GetStepLevel`; maintenance:
   2026120510, which also removes the switch rows). A computer still on an earlier release finds that level unknown and stops at the version

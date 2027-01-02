@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:OpenPmsDental"
              xmlns:ui="clr-namespace:WpfControls.UI"
              mc:Ignorable="d"
-             Width="611" Height="380" 
+             Width="611" Height="434" 
              Text="Edit Signature Box" MinMaxBoxes="False">
 	<Grid Background="#FFFCFDFE" >
 		<ui:Button x:Name="butDelete" Width="84" VerticalAlignment="Bottom" Height="24" Margin="28,0,0,18" Text="Delete" Icon="DeleteX" Click="butDelete_Click" />
@@ -30,6 +30,9 @@
 		<ui:Label Width="98" Height="18" Margin="88,201,0,0" Text="Space Below" HAlign="Right" VAlign="Center" />
 		<ui:Label x:Name="labelSpaceDefault" Height="18" Margin="245,201,0,0" Text="leave blank to use the default value of" VAlign="Center" Width="265" />
 		<ui:CheckBox x:Name="checkBorder" Height="20" Margin="41,148,0,0" Width="159" Text="Show Border Box" CheckAlign="MiddleRight"/>
+		<ui:Label Width="130" Height="18" Margin="56,319,0,0" Text="Reportable Name" HAlign="Right" VAlign="Center" />
+		<ui:TextBox x:Name="textReportableName" Width="213" Height="20" Margin="187,318,0,0"/>
+		<ui:Label x:Name="labelSigner" Height="18" Margin="28,342,0,0" Text="" VAlign="Center" Width="555" />
 		<ui:GroupBox x:Name="groupLanguage" Height="72" Margin="73,20,0,0" Width="470" Text="Language Translation">
 			<ui:Label Width="76" Height="18" Margin="37,47,0,0" Text="Label" HAlign="Right" VAlign="Center" />
 			<ui:TextBox x:Name="textLabelTranslated" Width="213" Height="20" Margin="114,45,0,0"/>

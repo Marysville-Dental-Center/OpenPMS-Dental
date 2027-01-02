@@ -111,7 +111,7 @@ namespace BCLAIMTests {
 			StringAssert.Contains(body,"bool isTimeOfDayMode=claimReportRetrieveIntervalMS<=0;");
 			StringAssert.Contains(body,"claimReportRetrieveIntervalMS=(int)TimeSpan.FromMinutes(1).TotalMilliseconds;");
 			StringAssert.Contains(body,"if(isTimeOfDayMode && !isFirstRunNow && !Clearinghouses.IsTimeToRetrieveReportsAutomatic()) {");
-			StringAssert.Contains(body,"Clearinghouses.RetrieveReportsAutomatic(false,IsClaimReportSkipped);");
+			StringAssert.Contains(body,"Clearinghouses.RetrieveReportsAutomatic(false);");
 		}
 	}
 }

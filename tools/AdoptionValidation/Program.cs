@@ -33,6 +33,7 @@ Usage:
   AdoptionValidation startup-check --database DB
   AdoptionValidation restore --dump FILE --database NEW_DB
   AdoptionValidation roundtrip --database synth_...
+  AdoptionValidation examples --source 26.2|25.3.48 [--variant usual|rare] --out DIR [--prefix synth_examples_] [--families N] [--keep]
 
 Commands:
   rehearse       Generate a synthetic Open Dental 25.3.48 database (default: medium), record its baseline, copy it the way the
@@ -93,6 +94,10 @@ Commands:
                  (USE, CREATE/DROP/ALTER DATABASE, a table name qualified with a database): a --databases or --all-databases dump
                  would also write to the database it names. Loads with mariadb --one-database. Not used by the runbook.
   roundtrip      Runs only the data-layer round trip on an adopted scratch database (it writes; synth* databases only).
+  examples       Makes a made-up practice of an Open Dental version with a row for each rule of each step, converts it with Adoption.Run, and writes it to
+                 DIR as plain SQL files: before, after the last step that is written in C#, and after every step. Beside them: which step changed
+                 which rows, what each row is there for, and where the run's own times stand as fixed ones. Another conversion can be compared with
+                 them. The same input gives the same files. Exit code 6 when a row did not come out as it should.
 
 Connection: --server (localhost, 127.0.0.1 or ::1 only), --port 3306, --user root; the password, if any, from the
 SYNTH_DB_PASSWORD environment variable. On the office's admin PC the port is the local end of an SSH forward to the
@@ -141,6 +146,7 @@ database server (runbook step 0.0). Exit codes: 0 pass, 1 error, 2 usage or refu
 			string confirm=null;
 			string pathLog=null;
 			string pathDump=null;
+			ConversionExamplesOptions optionsExamples=new ConversionExamplesOptions();
 			for(int i=1;i<args.Length;i++) {
 				string arg=args[i];
 				string Next() {
@@ -158,6 +164,20 @@ database server (runbook step 0.0). Exit codes: 0 pass, 1 error, 2 usage or refu
 					case "--confirm": confirm=Next(); break;
 					case "--log": pathLog=Next(); break;
 					case "--dump": pathDump=Next(); break;
+					case "--source":
+						string source=Next();
+						if(source!="26.2" && source!="25.3.48") {
+							throw new ArgumentException("--source is 26.2 or 25.3.48.");
+						}
+						optionsExamples.Source=source=="26.2" ? ExampleSource.V26_2 : ExampleSource.V25_3_48;
+						break;
+					case "--variant":
+						string variant=Next();
+						if(variant!="usual" && variant!="rare") {
+							throw new ArgumentException("--variant is usual or rare.");
+						}
+						optionsExamples.Variant=variant=="usual" ? ExampleVariant.Usual : ExampleVariant.Rare;
+						break;
 					case "--size": options.Size=GenerationSettings.ParseSize(Next()); break;
 					case "--seed": options.Seed=long.Parse(Next(),CultureInfo.InvariantCulture); break;
 					case "--as-of": options.AsOf=DateTime.ParseExact(Next(),"yyyy-MM-dd",CultureInfo.InvariantCulture); break;
@@ -184,6 +204,7 @@ database server (runbook step 0.0). Exit codes: 0 pass, 1 error, 2 usage or refu
 						break;
 					case "--prefix":
 						options.Prefix=Next();
+						optionsExamples.Prefix=options.Prefix;
 						if(!options.Prefix.EndsWith("_") || !LocalOnly.IsWritableDatabaseName(options.Prefix+"x")) {
 							throw new ArgumentException("--prefix must start with synth, end with an underscore and hold only lower-case letters, digits and "
 								+"underscores, for example synth_m1z_.");
@@ -214,6 +235,17 @@ database server (runbook step 0.0). Exit codes: 0 pass, 1 error, 2 usage or refu
 					}
 					log("Rehearsal: "+(result.Passed ? "PASS" : "FAIL"));
 					return result.Passed ? ExitPass : ExitValidationFailed;
+				case "examples":
+					if(string.IsNullOrEmpty(options.OutDir)) {
+						throw new ArgumentException("--out is required: the folder for the files.");
+					}
+					optionsExamples.Server=options.Server;
+					optionsExamples.OutDir=options.OutDir;
+					optionsExamples.Keep=options.Keep;
+					if(options.Families>0) {
+						optionsExamples.Families=options.Families;
+					}
+					return new ConversionExamples(optionsExamples,log).Run() ? ExitPass : ExitValidationFailed;
 				case "connections":
 					RequireDatabase(database);
 					using(Db db=Db.Open(options.Server)) {

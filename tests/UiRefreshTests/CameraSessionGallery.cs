@@ -61,8 +61,14 @@ namespace UiRefreshTests {
 		}
 
 		///<summary>A store holding one photo mount of a template, its first countFilled slots filled.</summary>
-		private sealed class GalleryStore:IPhotoStore {
+		internal sealed class GalleryStore:IPhotoStore {
 			public PhotoMountState PhotoMountState;
+			public int CountImported;
+			public bool IsImportFailing;
+			public Document DocumentUpdated;
+			///<summary>Before each photo, on the thread that saves it: a slow server waits here. The number of the photo, from 1.</summary>
+			public Action<int> ActionImporting;
+			private int _countImporting;
 
 			public List<MountDef> GetPhotoMountDefs() {
 				return new List<MountDef>();
@@ -77,15 +83,20 @@ namespace UiRefreshTests {
 			}
 
 			public Document ImportPhoto(Bitmap bitmap,long categoryDefNum,long patNum) {
-				throw new NotSupportedException();
+				ActionImporting?.Invoke(System.Threading.Interlocked.Increment(ref _countImporting));
+				if(IsImportFailing) {
+					throw new System.IO.IOException("The folder of the images can't be reached.");
+				}
+				CountImported++;
+				return new Document { DocNum=900+CountImported,PatNum=patNum,DocCategory=categoryDefNum };
 			}
 
 			public void UpdateDocument(Document document,Document documentOld) {
-				throw new NotSupportedException();
+				DocumentUpdated=document;
 			}
 
 			public Document GetDocument(long docNum) {
-				return null;
+				return CountImported>0 && docNum>900 ? new Document { DocNum=docNum } : null;
 			}
 
 			public void MoveToRetake(Document document,long mountNum,string slotLabel,long patNum) {

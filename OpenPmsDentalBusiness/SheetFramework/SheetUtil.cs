@@ -23,6 +23,11 @@ namespace OpenPmsDentalBusiness{
 		{
 			int calcH;
 			FontStyle fontstyle;
+			foreach(SheetField field in sheet.SheetFields.Where(x => x.HeightBefore==-1)) {
+				field.YPosBefore=field.YPos;
+				field.HeightBefore=field.Height;
+				field.FontSizeBefore=field.FontSize;
+			}
 			sheet.SheetFields=sheet.SheetFields.OrderBy(x => x.YPos).ThenBy(x => x.XPos).ToList();
 			try {
 				SheetPictures.Load(sheet);
@@ -114,6 +119,7 @@ namespace OpenPmsDentalBusiness{
 						int yPosNew=(currentPageNum*printableHeight)+topMargin+1;//Set to top of next page, plus 1 for padding.
 						int amountChanged=yPosNew-field.YPos;
 						MoveAllDownBelowThis(sheet,field,amountChanged);
+						field.IsPushedDown=true;
 						field.YPos=yPosNew;//Update signature box y position after moving other fields down
 					}
 				}
@@ -181,6 +187,13 @@ namespace OpenPmsDentalBusiness{
 						using(Font font=new Font(SheetFonts.GetFontNameForText(field.FontName,field.FieldValue),field.FontSize,fontstyle)) {
 							HeightAndChars heightAndChars=GraphicsHelper.MeasureStringH(field.FieldValue,font,field.Width,int.MaxValue,field.TextAlign);
 							calcH=heightAndChars.Height;
+							if(isPrintingOnly && !string.IsNullOrWhiteSpace(field.FieldValue)) {
+								//A printer sometimes needs a line more than the screen's measurement says, and the last one was lost then. DrawString draws into a field that is 4% higher.
+								(float baseline,float descent)=SheetTextDrawing.MeasurePrinted(field.FieldValue.TrimEnd(),font,field.Width,field.TextAlign);
+								if(baseline>calcH*1.04f) {//else the height stays as it always was
+									calcH=(int)Math.Ceiling(descent/1.04f);
+								}
+							}
 						}
 						break;
 				}
@@ -206,6 +219,10 @@ namespace OpenPmsDentalBusiness{
 				//Critically, any shrinking of most fields has been skipped.
 				int heightOld=field.Height;
 				int amountOfGrowth=heightToCalcAmountGrowth-field.Height;
+				if(SheetPrescriptionRoom.IsLimited(sheet,field)) {//what doesn't fit then gets smaller letters (SheetTextFit)
+					field.Height=Math.Min(calcH,heightOld+SheetPrescriptionRoom.MakeRoom(sheet,field,amountOfGrowth));
+					continue;
+				}
 				//Do not multiply the actual height by 1.04 for printing here because that will happen later on in DrawString() in GraphicsHelper.cs
 				field.Height=calcH;
 				if(field.GrowthBehavior==GrowthBehaviorEnum.DownLocal){
@@ -222,12 +239,19 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 			}
+			if(isPrintingOrPDF || isPrintingOnly) {
+				TrimEmptyEnd(sheet);
+			}
 			if(isPrintingOrPDF && !Sheets.SheetTypeIsSinglePage(sheet.SheetType)) {
 				//now break all text fields in between lines, not in the middle of actual text
 				sheet.SheetFields.Sort(SheetFields.SortDrawingOrderLayers);
+				List<SheetField> listBroken=SheetLetterEnd.Find(sheet,isPrintingOnly)?.Place(CalculateHeightsPageBreakForText)??new List<SheetField>();
 				int originalSheetFieldCount=sheet.SheetFields.Count;
 				for(int i=0;i<originalSheetFieldCount;i++) {
 					SheetField fieldCur=sheet.SheetFields[i];
+					if(listBroken.Contains(fieldCur)) {
+						continue;
+					}
 					if(fieldCur.FieldType==SheetFieldType.StaticText
 						|| fieldCur.FieldType==SheetFieldType.OutputText
 						|| fieldCur.FieldType==SheetFieldType.InputField)
@@ -240,6 +264,78 @@ namespace OpenPmsDentalBusiness{
 			//sort the fields again since we may have broken up some of the text fields into multiple fields and added them to sheetfields.
 			sheet.SheetFields.Sort(SheetFields.SortDrawingOrderLayers);
 			//return sheetCopy;
+		}
+
+		///<summary>No paper without anything on it: when only the empty end of a text field, such as the notes of a referral slip that are to be written by hand, would be on the last page, the field ends with the page before. A frame, a line,
+		///a check box or a word on that page is something, and the page stays.</summary>
+		public static void TrimEmptyEnd(Sheet sheet) {
+			if(sheet.SheetFields.Count==0 || sheet.SheetType==SheetTypeEnum.MedLabResults || Sheets.SheetTypeIsSinglePage(sheet.SheetType)) {
+				return;//laboratory results always have a foot, and labels have one page
+			}
+			const int MARGIN_TOP=40;//Sheets.SetPageMargin
+			int heightPrintable=Math.Max(sheet.HeightPage-100,1);
+			int heightFirst=sheet.IsBottomMarginKept ? MARGIN_TOP+heightPrintable : sheet.HeightPage;
+			int GetPageCount(int bottom) {
+				return bottom<=heightFirst ? 1 : Math.Max((int)Math.Ceiling((double)(bottom-MARGIN_TOP)/heightPrintable),1);
+			}
+			int pageCount=GetPageCount(sheet.SheetFields.Max(x => x.Bounds.Bottom));
+			if(pageCount==1) {
+				return;
+			}
+			int pageCountShown=GetPageCount(sheet.SheetFields.Max(x => GetBottomShown(x)));
+			if(pageCountShown==pageCount) {
+				return;
+			}
+			int bottomLast=pageCountShown==1 ? heightFirst : MARGIN_TOP+pageCountShown*heightPrintable;
+			foreach(SheetField field in sheet.SheetFields.Where(x => IsText(x) && x.Bounds.Bottom>bottomLast)) {
+				if(field.HeightUntrimmed==-1) {
+					field.HeightUntrimmed=field.Height;
+					field.YPosUntrimmed=field.YPos;
+				}
+				field.YPos=Math.Min(field.YPos,bottomLast);
+				field.Height=bottomLast-field.YPos;
+			}
+		}
+
+		///<summary>For a sheet that may be saved after it was printed.</summary>
+		public static void UntrimHeights(Sheet sheet) {
+			sheet.IsBottomMarginKept=false;
+			foreach(SheetField field in sheet.SheetFields.Where(x => x.HeightUntrimmed!=-1)) {
+				field.Height=field.HeightUntrimmed;
+				field.YPos=field.YPosUntrimmed;
+				field.HeightUntrimmed=-1;
+			}
+		}
+
+		private static bool IsText(SheetField field) {
+			return field.FieldType.In(SheetFieldType.InputField,SheetFieldType.OutputText,SheetFieldType.StaticText);
+		}
+
+		///<summary>Where the last thing that can be seen of the field ends: a text field has no frame of its own.</summary>
+		internal static int GetBottomShown(SheetField field) {
+			if(field.FieldType.In(SheetFieldType.Parameter,SheetFieldType.MobileHeader)) {
+				return 0;
+			}
+			if(!IsText(field)) {
+				return field.Bounds.Bottom;
+			}
+			if(string.IsNullOrWhiteSpace(field.FieldValue)) {
+				return 0;
+			}
+			using Font font=new Font(SheetFonts.GetFontNameForText(field.FontName,field.FieldValue),field.FontSize,field.FontIsBold ? FontStyle.Bold : FontStyle.Regular);
+			int height=GraphicsHelper.MeasureStringH(field.FieldValue,font,field.Width,int.MaxValue,field.TextAlign).Height;
+			//Paper is measured in another way, which can need a line more (CalculateHeights): the higher one, so that what is left of the field has room for its text on both.
+			(float _,float descent)=SheetTextDrawing.MeasurePrinted(field.FieldValue.TrimEnd(),font,field.Width,field.TextAlign);
+			return field.YPos+Math.Min((int)Math.Ceiling(Math.Max(height*1.04f,descent))+1,field.Height);
+		}
+
+		///<summary>For a sheet of one page that is laid out anew (SheetTextFit.LayOut): each field is where it was before CalculateHeights, and as high.</summary>
+		public static void ResetHeights(Sheet sheet) {
+			foreach(SheetField field in sheet.SheetFields.Where(x => x.HeightBefore!=-1)) {
+				field.YPos=field.YPosBefore;
+				field.Height=field.HeightBefore;
+				field.IsPushedDown=false;
+			}
 		}
 
 		///<summary>Supply a template sheet as well as a list of primary keys.  This method creates a new collection of sheets which each have a parameter of int.  It also fills the sheets with data from the database, so no need to run that separately.</summary>
@@ -276,6 +372,26 @@ namespace OpenPmsDentalBusiness{
 		///<param name="languagePat">The patient's, for a caller that has it. Null: it is read.</param>
 		public static Sheet CreateSheet(SheetDef sheetDef,long patNum=0,bool hidePaymentOptions=false,string languagePat=null) {
 			return Sheets.CreateSheetFromSheetDef(sheetDef,patNum,hidePaymentOptions,languagePat);
+		}
+
+		///<summary>PLAN-RECKON (docs/specs/payment-plans-reckoning.md): in the FieldValue of a payment plan's grid, which no grid uses otherwise: the grid has the columns Paid and Left. A sheet that a practice made itself has
+		///them only where it was chosen (Edit Sheet Grid).</summary>
+		public const string OptionPaidLeft="PaidLeft";
+
+		///<summary>With the columns that the grid of a sheet was given by choice. Those columns need room, so the others are narrower. table: when given, only the columns that it has.</summary>
+		public static List<DisplayField> GetGridColumnsAvailable(string gridType,string option,DataTable table=null) {
+			List<DisplayField> listDisplayFields=GetGridColumnsAvailable(gridType);
+			if(gridType!="PayPlanMain" || option!=OptionPaidLeft || (table!=null && !table.Columns.Contains("Paid"))) {
+				return listDisplayFields;
+			}
+			int[] arrayWidths=new[] { 68,55,116,60,56,60,62,70,62 };//with the two below 729: the page has 730 beside the built-in sheet's left margin
+			for(int i=0;i<arrayWidths.Length;i++) {
+				listDisplayFields[i].ColumnWidth=arrayWidths[i];
+			}
+			foreach(string name in new[] { "Paid","Left" }) {
+				listDisplayFields.Add(new DisplayField { Category=DisplayFieldCategory.None,InternalName=name,Description=name,ColumnWidth=60,ItemOrder=listDisplayFields.Count+1 });
+			}
+			return listDisplayFields;
 		}
 
 		///<summary>Returns the current list of all columns available for the grid in the data table.</summary>
@@ -640,6 +756,7 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<sheet.SheetFields.Count;i++) {
 				if(sheet.SheetFields[i].YPos>sheetField.YPos) {//for all fields that are below this one
 					sheet.SheetFields[i].YPos+=amountOfGrowth;//bump down by amount that this one grew
+					sheet.SheetFields[i].IsPushedDown=true;
 				}
 			}
 		}
@@ -663,7 +780,10 @@ namespace OpenPmsDentalBusiness{
 					&& (field.Bounds.IntersectsWith(boundsCur) || affectedFields.Exists((x) => x.YPos==field.YPos))
 					&& !affectedFields.Contains(field)));
 			}
-			affectedFields.ForEach(field => field.YPos+=amountOfGrowth);
+			foreach(SheetField field in affectedFields) {
+				field.YPos+=amountOfGrowth;
+				field.IsPushedDown=true;
+			}
 		}
 
 		///<summary>When a sheet field shrinks, we need to move all fields below it up to fill the gap that was left. fieldToRemove.Height should be manipulated to the new and desired height before calling this method heightOld needs to be the height of fieldToRemove BEFORE manipulating its Height property due to the shrink.</summary>
@@ -896,7 +1016,7 @@ namespace OpenPmsDentalBusiness{
 			if(table==null) {
 				table=SheetDataTableUtil.GetDataTableForGridType(sheet,dataSet,field.FieldName,stmt,medLab,patGuar: patGuar);
 			}
-			List<DisplayField> columns=GetGridColumnsAvailable(field.FieldName);
+			List<DisplayField> columns=GetGridColumnsAvailable(field.FieldName,field.FieldValue,table);
 			if(sheet.SheetType==SheetTypeEnum.Statement && stmt!=null &&  stmt.SuperFamily==0) {
 				columns.RemoveAll(x => x.InternalName=="AcctTotal" || x.InternalName=="Account");
 				columns.RemoveAll(x => x.InternalName=="PatNum");
@@ -961,7 +1081,9 @@ namespace OpenPmsDentalBusiness{
 			int heightCalculated=GraphicsHelper.MeasureStringH(field.FieldValue,font,field.Width,heightMaxToFit,field.TextAlign).Height;
 			//Adjust the height of the text box if the field has a growth behavior other than None
 			//If "field.Height < calcH" is ever removed then MoveAllUpBelowThis() would need to be considered below.
-			if(field.GrowthBehavior!=GrowthBehaviorEnum.None && field.Height < heightCalculated) {//there is more text than will fit in current field height
+			if(field.GrowthBehavior!=GrowthBehaviorEnum.None && field.Height < heightCalculated //there is more text than will fit in current field height
+				&& !SheetPrescriptionRoom.IsLimited(sheet,field))//it has all the room there is
+			{
 				//make the field bigger
 				int amtGrowth=heightCalculated-field.Height;
 				field.Height+=amtGrowth;

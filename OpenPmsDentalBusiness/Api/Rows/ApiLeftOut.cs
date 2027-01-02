@@ -19,6 +19,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			[typeof(DbClearinghouse)]=new[] { nameof(DbClearinghouse.ISA02),nameof(DbClearinghouse.ISA04),nameof(DbClearinghouse.SenderTIN),nameof(DbClearinghouse.LocationID) },
 			[typeof(Clinic)]=new[] { nameof(Clinic.BankNumber) },
 			[typeof(EhrProvKey)]=new[] { nameof(EhrProvKey.ProvKey) },
+			[typeof(CommlogHist)]=new[] { nameof(CommlogHist.HistSource) },//there is one value only, WrapUp, the enum's 0: a server may leave it out
 			[typeof(Employee)]=new[] { nameof(Employee.PayrollID),nameof(Employee.WirelessPhone),nameof(Employee.EmailPersonal) },
 			[typeof(Patient)]=new[] { nameof(Patient.Birthdate) },
 			[typeof(Pref)]=new[] { nameof(Pref.ValueString) },

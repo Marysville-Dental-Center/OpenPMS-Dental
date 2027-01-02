@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Threading;
 using BPROCTests;
@@ -374,6 +375,31 @@ namespace OpenPmsApi.Tests {
 				typeof(FrmWorkflow).GetMethod("FrmWorkflow_FormClosed",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(frmWorkflow,new object?[] { null,EventArgs.Empty });
 				WaitUntil(() => task.IsCompleted,() => "the end");
 			},x => x.FuncIsInactive=() => isInactive);
+		}
+
+		///<summary>A job with several tasks has a field for the task list of each. The lists were read for every field, and "The task lists could not be read" was said as often.</summary>
+		[TestMethod]
+		[Timeout(120000)]
+		public void TheTaskLists_AreReadOnceForAForm() {
+			const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic;
+			const string TASK=@"{""type"":""object"",""properties"":{""TaskListNum"":{""type"":""integer""},""PriorityDefNum"":{""type"":""integer""}}}";
+			JsonObject schema=WorkflowForm.ParseSchema(@"{""type"":""object"",""properties"":{""First"":"+TASK+@",""Second"":"+TASK+@",""Third"":"+TASK+"}}");
+			List<WorkflowReferenceKind> listRead=new List<WorkflowReferenceKind>();
+			WindowRig.Run(() => {
+				WorkflowForm workflowForm=new WorkflowForm(schema,null,WorkflowTime.Utc);
+				Assert.AreEqual(3,workflowForm.ListFields.Count(x => x.ReferenceKind==WorkflowReferenceKind.TaskList));
+				WorkflowWindowContext workflowWindowContext=new WorkflowWindowContext { FuncChoices=x => {
+					listRead.Add(x);
+					return new List<KeyValuePair<long,string>> { new KeyValuePair<long,string>(4,"Front desk") };
+				} };
+				WorkflowFormPanel workflowFormPanel=new WorkflowFormPanel(workflowForm,workflowWindowContext,new WpfControls.UI.PanelAutoScroll(),500,null,isReadOnly:false);
+				Dictionary<WorkflowField,System.Windows.FrameworkElement> dictControls=(Dictionary<WorkflowField,System.Windows.FrameworkElement>)typeof(WorkflowFormPanel).GetField("_dictControls",FLAGS)!
+					.GetValue(workflowFormPanel)!;
+				foreach(WpfControls.UI.ComboBox comboBox in dictControls.Where(x => x.Key.ReferenceKind==WorkflowReferenceKind.TaskList).Select(x => (WpfControls.UI.ComboBox)x.Value)) {
+					Assert.AreEqual("4",comboBox.Items.GetObjectAt(1),"Each field has them.");
+				}
+			});
+			CollectionAssert.AreEqual(new[] { WorkflowReferenceKind.TaskList,WorkflowReferenceKind.TaskPriority },listRead);
 		}
 
 		[TestMethod]

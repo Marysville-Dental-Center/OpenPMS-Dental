@@ -81,3 +81,10 @@ cannot take the focus.
 - Code review: pass. Three of its minor points fixed (76e0dd52e): no region left when building it fails, no whole-client ValidateRgn without a region, and the square between two scroll bars kept out of Windows' painting.
 - Final Targeted run with the review fixes (x64, after a build of OpenPmsDental and UiRefreshTests): UiRefreshTests 283 passed, 49 skipped, 0 failed; NoHqTests 127 passed. Earlier run of the five suites on the fix: PrintGuardTests 19, WindowChecksTests 30, UnitTests 1728, NoHqTests 127, all 0 failed.
 - Not covered by the test: real 144 DPI (the harness's 150% is LayoutManager's zoom at 96 DPI); the owner's desktop check at 125% and 150% covers it.
+
+## The up-down box's corners (2027-01-01)
+
+Until then the test process drew the up-down box without Windows' visual styles, which the program never does (UI-13.md, section 4). With them
+Windows Forms puts the arrow buttons 1 px into the frame, and their fill (`UiUpDownLook`) took the smoothing out of both right corners: a gap
+that closed at the next focus change, 5 pixels at 100% and at 150%. `UiInputFrame.PaintFrameOverChild` now draws the frame where it lies over
+the buttons, in one copy with them. Both cases of `InputFocusTests` fail without it.

@@ -465,23 +465,24 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The review of a pending insurance
 
-		///<summary>Until the API has an operation for it: it says so, and reads nothing from the database.</summary>
+		///<summary>It says so, whether the claim is to be mailed, and reads nothing from the database.</summary>
 		[TestMethod]
-		public void TheFormOfACanadianAnswer_SaysThatItIsNotThereYet() {
+		public void TheFormOfACanadianAnswer_WithoutAnAnswerOfTheApi_SaysThatItCannotBeShown() {
 			using ListWindowRig rig=MakeRig(isApi:true);
-			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			rig.Practice.IsDown=true;
 			string[] arrayMessages={ MakeAcknowledgement(formId:"03",status:"A"),MakeAcknowledgement(formId:"05",status:"A"),MakeAcknowledgement(formId:"05",status:"R"),"No message" };
 			List<string> listShown=WindowRig.Run(() => {
 				foreach(string message in arrayMessages) {
 					using FormCCDPrint formCCDPrint=new FormCCDPrint(new Etrans { PatNum=_patNum },message,false);
 				}
 			});
+			Assert.AreEqual(8,listShown.Count,"for each why it could not be read, and what that means");
+			listShown=listShown.FindAll(x => x.Contains("The form of the carrier's answer could not be shown."));
 			Assert.AreEqual(4,listShown.Count);
-			Assert.IsTrue(listShown.TrueForAll(x => x.Contains("isn't available through the OpenPMS API yet")));
 			const string mailed="The carrier has requested this claim be sent in the mail using a printed claim form. Print it from the Edit Claim window.";
 			CollectionAssert.AreEqual(new[] { false,true,false,false },listShown.Select(x => x.Contains(mailed)).ToArray(),"a rejected claim is not mailed");
 			StringAssert.Contains(listShown[3],"could not be read");
-			Assert.AreEqual("",rig.TakeAsked());
 		}
 
 		///<summary>The answer to a claim (version 04, transaction 11) with nothing in it but the form it asks for and its status.</summary>

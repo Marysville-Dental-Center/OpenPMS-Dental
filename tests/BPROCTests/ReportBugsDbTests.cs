@@ -1476,6 +1476,30 @@ namespace BPROCTests {
 			Assert.AreEqual(new DateTime(2003,5,11),GraphQuantityOverTime.GetDateAfterLastWeek(new DateTime(2003,5,10)),"a Saturday");
 			Assert.AreEqual(new DateTime(2003,5,18),GraphQuantityOverTime.GetDateAfterLastWeek(new DateTime(2003,5,11)),"a Sunday");
 		}
+
+		///<summary>What patients owe at each month's end: a year shows its last one. It was the sum of all twelve. Production adds up, as before.</summary>
+		[TestMethod]
+		[DataRow(true,"1300,1500")]
+		[DataRow(false,"15000,3000")]
+		public void Graphs_ABalanceByYear_IsTheYearsLast(bool isReceivables,string expected) {
+			WindowRig.Run(() => {
+				using OpenPmsDentalGraph.GraphQuantityOverTimeFilter filter=new OpenPmsDentalGraph.GraphQuantityOverTimeFilter(isReceivables ? DashboardCellType.AccountsReceivableGraph : DashboardCellType.ProductionGraph);
+				GraphQuantityOverTime graph=filter.Graph;
+				Assert.AreEqual(isReceivables,graph.IsBalance);
+				List<GraphQuantityOverTime.GraphPointBase> listPoints=Enumerable.Range(1,12).Select(x => new GraphQuantityOverTime.GraphPointBase { SeriesName="All",Val=x==12 ? 1300 : x==11 ? 2700 : 1100,
+					DateStamp=new DateTime(2002,x,DateTime.DaysInMonth(2002,x)) }).ToList();
+				listPoints.Insert(0,new GraphQuantityOverTime.GraphPointBase { SeriesName="All",Val=1500,DateStamp=new DateTime(2003,2,28) });//in no order
+				listPoints.Insert(1,new GraphQuantityOverTime.GraphPointBase { SeriesName="All",Val=1500,DateStamp=new DateTime(2003,1,31) });
+				graph.GetRawData=() => listPoints;
+				graph.BreakdownPref=BreakdownType.none;
+				graph.QuickRangePref=QuickRange.allTime;
+				graph.GroupByType=System.Windows.Forms.DataVisualization.Charting.IntervalType.Years;
+				graph.IsLoading=false;
+				WindowRig.CallThis(graph,"FilterData",graph,EventArgs.Empty);
+				System.Windows.Forms.DataVisualization.Charting.Chart chart=WindowRig.Get<System.Windows.Forms.DataVisualization.Charting.Chart>(graph,"chart1");
+				Assert.AreEqual(expected,string.Join(",",chart.Series.Single().Points.Select(x => x.YValues[0].ToString(System.Globalization.CultureInfo.InvariantCulture))));
+			});
+		}
 		#endregion
 
 		#region Payment plans, unearned income, labels, relationship

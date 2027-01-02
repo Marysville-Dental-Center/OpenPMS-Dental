@@ -45,8 +45,8 @@ namespace ODOPTSTests {
 		}
 
 		[TestMethod]
-		public void Startup_FromTheCentralManager_TheSameWindowsUser_IsSignedIn() {
-			string signedIn=StartupUser(GUID+"\\JSmith");//as the Central Manager stored it
+		public void Startup_FromTheCommandLine_TheSameWindowsUser_IsSignedIn() {
+			string signedIn=StartupUser(GUID+"\\JSmith");//in the capitals of another program
 			Assert.IsTrue(string.Equals(GUID+"\\jsmith",signedIn,StringComparison.OrdinalIgnoreCase),signedIn);
 			signedIn=StartupUser(GUID+"\\jsmith",domainGuidPref:GUID_OTHER);//the login path was changed since: the domain is the one at the path
 			Assert.AreEqual(GUID+"\\jsmith",signedIn);

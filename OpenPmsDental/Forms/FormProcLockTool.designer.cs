@@ -70,7 +70,7 @@ namespace OpenPmsDental{
 			this.label1.Name = "label1";
 			this.label1.Size = new System.Drawing.Size(326, 32);
 			this.label1.TabIndex = 8;
-			this.label1.Text = "Lock all Complete, EC, and EO procedures between the two dates.";
+			this.label1.Text = "Lock all completed procedures and all group notes between the two dates.";
 			// 
 			// FormProcLockTool
 			// 

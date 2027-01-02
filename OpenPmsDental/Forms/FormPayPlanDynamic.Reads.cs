@@ -148,6 +148,20 @@ namespace OpenPmsDental {
 			_apiDialog?.Ask(PayPlanEditQuestion.For(_dynamicPaymentPlanData.PayPlan),isAnew:true);
 		}
 
+		#region How the plan stands
+		///<summary>As the server worked it out. False where it doesn't.</summary>
+		private bool IsPaidInFull(List<long> listPayPlanChargeNums) {
+			return _apiDialog?.Data?.Standing?.IsPaidInFull(listPayPlanChargeNums)==true;
+		}
+
+		private void butMoveMoney_Click(object sender,System.EventArgs e) {
+			using System.IDisposable? saves=_apiDialog?.Saves();
+			if(PayPlanL.TryMoveMoney(this,_dynamicPaymentPlanData.PayPlan.Guarantor,_dynamicPaymentPlanData.PayPlan.PayPlanNum)) {
+				Reads_AskAnew();
+			}
+		}
+		#endregion How the plan stands
+
 		#region Where the window's facts come from
 		private List<AccountEntry> GetAccountEntriesUnattached() {
 			return _apiDialog==null ? PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan(_dynamicPaymentPlanData)

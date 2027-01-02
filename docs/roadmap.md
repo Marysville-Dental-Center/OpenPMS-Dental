@@ -18,7 +18,7 @@ Status on January 1, 2027.
   [privacy statement](privacy.md); how to report a security problem: the [security policy](../SECURITY.md).
 - **The UI refresh is done** ([plan](specs/ui-refresh-plan.md), 2026-11-24): new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
-What `main` has since 1.0.4 is in [the next version's release notes](release-notes/next.md).
+What comes with 1.1, which is not published yet, is in [its release notes](release-notes/v1.1.md); what `main` has after it, in [the next version's](release-notes/next.md).
 
 ## Planned
 
@@ -31,10 +31,10 @@ Owner, 2026-12-22: "Completely revamp wiki actually. OD's wiki is not very good.
 A site used in a browser, for how-to pages and policies, the practice's files, and licenses and contracts with a reminder before they expire; who reads what is set by folder; no patient documents. It is built beside the
 OpenPMS API, not in this repository. The program has lost its wiki already (owner, 2026-12-30) and links to the site once it is there ([design](specs/wiki-removal.md); [decision](decisions/owner-questions.md#the-wiki-goes-before-its-site-is-ready-2026-12-30)).
 
-### A patient transfer between practices that works
+### Several offices together
 
-Owner, 2026-12-22: "redesign it and make it fully functional". Central Manager's transfer writes sheets into the other practice's database, and nothing there can finish it. The new one goes from one practice's
-OpenPMS API to the other's, as a design of its own.
+The old Central Manager has left the source (owner, 2027-01-01, [what went](specs/central-manager-removal.md)). A new one comes later in the web app and in the Windows program alike, over the offices' own OpenPMS API servers, as a design of its own.
+It has to have **a patient transfer between offices that works** (owner, 2026-12-22: "redesign it and make it fully functional"): from one office's server to the other's. The old one wrote sheets into the other office's database, and nothing there could finish it.
 
 ### Scribing: dictation, structured drafts and ambient notes
 
@@ -183,12 +183,12 @@ obscurity meanwhile.
 
 | # | What | Where | Today | To do | Size |
 |---|---|---|---|---|---|
-| 1 | Stored secrets (`osd1$`): bridge, SFTP and clearinghouse passwords, QuickBooks Online and PDMP tokens, the `*MySqlPassHash` preferences, service and Central Manager configs | `CodeBase/Crypto/SecretBox.cs`, through `Secrets` (65 calls) | AES and HMAC with every key derived from a constant in the source ("public by design", `CodeBase/Crypto/README.md`) | A key in a key store: DPAPI per machine for local files, a key the office keeps for values in the database; re-encrypt on upgrade | L |
+| 1 | Stored secrets (`osd1$`): bridge, SFTP and clearinghouse passwords, QuickBooks Online and PDMP tokens, the `*MySqlPassHash` preferences, service configs | `CodeBase/Crypto/SecretBox.cs`, through `Secrets` (65 calls) | AES and HMAC with every key derived from a constant in the source ("public by design", `CodeBase/Crypto/README.md`) | A key in a key store: DPAPI per machine for local files, a key the office keeps for values in the database; re-encrypt on upgrade | L |
 | 2 | E-mail account and X-Charge passwords, the old e-mail refresh token | `MiscUtils.Encrypt`/`Decrypt` (18 calls) | AES with a literal key and a zero IV | As item 1, re-encrypting the stored values | M |
 | 3 | Three more copies of item 2's key | `ConvertDatabases3.cs`, `FormEhrEncryption.cs`, `FormEcwDiagAdv.cs` | The same literal key | Removed with item 2; the conversion only decrypts | S |
-| 4 | Central Manager's stored database passwords | `CentralConnections.Encrypt`/`Decrypt` | AES with another literal key and a zero IV | DPAPI (`MachineSecret`, already used there) | S |
+| 4 | Central Manager's stored database passwords | `CentralConnections.Encrypt`/`Decrypt` | **Done:** gone with the Central Manager ([central-manager-removal.md](specs/central-manager-removal.md)) | | S |
 | 5 | The eCW diagnostic's database login | `FormEcwDiag.cs`, `FormEcwDiagAdv.cs` | A vendor user and an encrypted password in the source | The office enters it; kept in DPAPI | S |
-| 6 | Central Manager starting the program signed in | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`), `CentralConnectionHelper.cs` | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
+| 6 | Another program starting this one signed in (the Central Manager did, which is gone) | `FormOpenDental.cs` (`OdPassObfuscated`, `MySqlPassObfuscated`) | Passwords on the command line, under item 1's fixed key, visible in the process list | A one-time handoff instead of the passwords | M |
 | 7 | Signatures on treatment plans, payment plans, procedures, notes, eForms, sheets and chart letters (about 15 places) | `SigBox.EncryptSigString` | The signature's points encrypted with an unkeyed MD5 of the signed data; "valid" means it decrypts, so anyone who can change the row can re-sign it | A real signature (a per-user certificate in the Windows store) or a keyed check where the user cannot reach the key | L |
 | 8 | The security log's hash | `SecurityLogHashes` | Unkeyed SHA-256 shown as tamper protection | Done in 0.2 ([SECLOGHASH](port-notes/SECLOGHASH.md)): no hash is written or checked; the protection is that only the program's administration may change or delete entries | M |
 | 9 | Permissions "only used at OD HQ" (`ChanSpy` and 17 more) | `GroupPermissions.cs` | Hidden from the Security window, but granted by Set All and checked; only `EditReadOnlyTasks` guards something (task editing) | **Done** (HQPERMS, [specs/reserved-hq-permissions.md](specs/reserved-hq-permissions.md)): 17 reserved and refused, the enum values and rows kept; `EditReadOnlyTasks` shown under Tasks (owner, 2026-11-29: "Show it under Tasks") | S |
@@ -335,6 +335,14 @@ API keeps the releases and sends the messages; the program is where providers an
 - **SREL-3** (done, [port note](port-notes/SREL-3.md); the owner's answers of 2026-12-09): one set of defaults per provider written into
   every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
   The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
+
+## In 1.1, not published yet
+
+What it changes since 1.0.5 is in [release-notes/v1.1.md](release-notes/v1.1.md). HL7 messages and claims to Canada's networks go through the practice's server. They are off until the practice turns them on, and tested with made-up messages only so far. X-rays, photos, and a before and after can be shared with the patient, where the practice's own website uses the OpenPMS API: Open PMS brings no page for patients yet. A payment plan says what is paid and left of each installment. A prescription is compared with the patient's allergies, whichever way it is written. An ERA stays open while money of it is on no claim. What needs the newer server says so; the rest works with server 1.0.0 too.
+
+## In 1.0.5, which comes with 1.1
+
+What it changes since 1.0.4 is in [release-notes/v1.0.5.md](release-notes/v1.0.5.md): a prescription is never printed with a part of its directions missing, the built-in prescriptions have more room, and before any other sheet or label is printed with text cut off, Open PMS asks. Predeterminations that a provider ticks go out by themselves, and a start or an update that can't go on says why.
 
 ## Released in 1.0.4
 

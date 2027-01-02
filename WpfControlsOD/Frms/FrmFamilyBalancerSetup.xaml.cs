@@ -2,7 +2,9 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PreferencesArea;
+using OpenPmsDentalBusiness.Api.Workflow;
 
 namespace OpenPmsDental {
 	/// <summary>
@@ -29,6 +31,16 @@ namespace OpenPmsDental {
 			textVIntDays.IsEnabled=!useLastRunDate;
 			textVIntDays.Text=PrefC.GetString(PrefName.FamilyBalancerChangedSinceNumDays);
 			checkDeleteAll.Checked=PrefC.GetBool(PrefName.FamilyBalancerDeleteAllTransfers);
+			IsDeleteAllRefused();//also when it was turned on before: nobody is asked when the run starts by itself
+		}
+
+		///<summary>Delete All Transfers is checked, and this API would delete payments with an amount: said.</summary>
+		private bool IsDeleteAllRefused() {
+			string problem=FamilyBalancerRuns.GetProblemOfSetting(checkDeleteAll.Checked==true,ApiConnection.GetCapabilities());
+			if(problem!="") {
+				MsgBox.Show(problem);
+			}
+			return problem!="";
 		}
 
 		private void TextVIntDayToggleEnabled() {
@@ -79,6 +91,9 @@ namespace OpenPmsDental {
 			}
 			catch {
 				MsgBox.Show("Please enter a valid Time To Run.");
+				return;
+			}
+			if(IsDeleteAllRefused()) {
 				return;
 			}
 			bool changed=false;

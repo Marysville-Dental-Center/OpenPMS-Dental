@@ -27,6 +27,8 @@ namespace ToothChartImageTests {
 		///<summary>For a line: its colour. The probe counts only where DirectX shows the line on top there (a later line or mark may cover it in both
 		///pictures, and a 2-pixel line drawn without smoothing may miss the probe's pixel).</summary>
 		public Color? ColorLine;
+		///<summary>PERIO-MGJ: one of the pixels of a tooth's sample lies on a line that only DirectX drew, an MGJ where none was measured (GetLinesOnlyOfDirectX). There is no tooth to compare with there.</summary>
+		public bool IsOnLineOnlyOfDirectX;
 	}
 
 	///<summary>One probe of a perio picture against the DirectX recording.</summary>
@@ -124,7 +126,58 @@ namespace ToothChartImageTests {
 				AddLinePoints(listPoints,scene,tcData,orientation,PerioSequenceType.MGJ,isMaxillary,isLingual,tcData.ColorMGJ,"MGJ "+rowName);
 			}
 			AddLegendPoints(listPoints,scene,tcData,baseY);
+			List<Tuple<PointF,PointF>> listLinesOnlyOfDirectX=GetLinesOnlyOfDirectX(tcData,scene,baseY);
+			foreach(PerioProbePoint probe in listPoints.Where(x => x.Kind=="tooth")) {
+				probe.IsOnLineOnlyOfDirectX=listLinesOnlyOfDirectX.Any(x => IsSampleOnLine(probe,x.Item1,x.Item2,0.2f*tcData.ScaleMmToPix));
+			}
 			return listPoints;
+		}
+
+		///<summary>PERIO-MGJ: the pieces of the MGJ lines, in image coordinates, that DirectX drew through a site without an MGJ: it added the gingival margin to the missing value (-1), and only a sum of -1 was missing.
+		///The sums are given to the chart's own line maker as margins, which it draws as they are; what it makes of them and not of the MGJ itself is DirectX's alone.</summary>
+		private static List<Tuple<PointF,PointF>> GetLinesOnlyOfDirectX(ToothChartData tcData,ToothScene scene,float baseY) {
+			ToothChartData tcDataSums=tcData.Copy();
+			tcDataSums.ListPerioMeasure=new List<PerioMeasure>();
+			foreach(PerioMeasure measureMgj in tcData.ListPerioMeasure.Where(x => x.SequenceType==PerioSequenceType.MGJ)) {
+				PerioMeasure measureMargin=tcData.ListPerioMeasure.Find(x => x.IntTooth==measureMgj.IntTooth && x.SequenceType==PerioSequenceType.GingMargin);
+				int GetSum(Func<PerioMeasure,int> funcGetSite) {
+					int sum=funcGetSite(measureMgj)+(measureMargin==null ? 0 : PerioMeasures.AdjustGMVal(funcGetSite(measureMargin)));
+					return sum<-1 ? 100-sum : sum;//as a margin above the normal line is stored
+				}
+				tcDataSums.ListPerioMeasure.Add(new PerioMeasure { IntTooth=measureMgj.IntTooth,SequenceType=PerioSequenceType.GingMargin,MBvalue=GetSum(x => x.MBvalue),Bvalue=GetSum(x => x.Bvalue),
+					DBvalue=GetSum(x => x.DBvalue),MLvalue=GetSum(x => x.MLvalue),Lvalue=GetSum(x => x.Lvalue),DLvalue=GetSum(x => x.DLvalue) });
+			}
+			List<Tuple<PointF,PointF>> listPieces=new List<Tuple<PointF,PointF>>();
+			foreach(ToothSceneBuilder.PerioRow perioRow in ArrayRows) {
+				ChartMatrix orientation=ToothSceneBuilder.GetPerioRowOrientation(perioRow,baseY);
+				List<Vertex3f> listMeasured=tcData.GetHorizontalLines(PerioSequenceType.MGJ,IsMaxillary(perioRow),!IsLingual(perioRow)).SelectMany(x => x.Vertices).ToList();
+				bool IsMeasured(Vertex3f vertex) => listMeasured.Any(x => x.X==vertex.X && x.Y==vertex.Y);
+				foreach(LineSimple line in tcDataSums.GetHorizontalLines(PerioSequenceType.GingMargin,IsMaxillary(perioRow),!IsLingual(perioRow))) {
+					for(int v=0;v+1<line.Vertices.Count;v++) {
+						if(!IsMeasured(line.Vertices[v]) || !IsMeasured(line.Vertices[v+1])) {
+							listPieces.Add(Tuple.Create(scene.ProjectToImage(orientation,line.Vertices[v].X,line.Vertices[v].Y,0),scene.ProjectToImage(orientation,line.Vertices[v+1].X,line.Vertices[v+1].Y,0)));
+						}
+					}
+				}
+			}
+			return listPieces;
+		}
+
+		///<summary>Whether the line, halfWidth pixels to each side, covers the middle of a pixel of the probe's sample. DirectX drew it unsmoothed: a pixel is the line's when its middle is.</summary>
+		private static bool IsSampleOnLine(PerioProbePoint probe,PointF pointFrom,PointF pointTo,float halfWidth) {
+			for(int y=-probe.SampleRadius;y<=probe.SampleRadius;y++) {
+				for(int x=-probe.SampleRadius;x<=probe.SampleRadius;x++) {
+					double xPixel=Math.Floor(probe.Point.X)+x+0.5;
+					double yPixel=Math.Floor(probe.Point.Y)+y+0.5;
+					double dx=pointTo.X-pointFrom.X;
+					double dy=pointTo.Y-pointFrom.Y;
+					double along=Math.Max(0,Math.Min(1,((xPixel-pointFrom.X)*dx+(yPixel-pointFrom.Y)*dy)/(dx*dx+dy*dy)));
+					if(Math.Sqrt(Math.Pow(pointFrom.X+along*dx-xPixel,2)+Math.Pow(pointFrom.Y+along*dy-yPixel,2))<=halfWidth) {
+						return true;
+					}
+				}
+			}
+			return false;
 		}
 
 		public static string GetRowName(ToothSceneBuilder.PerioRow perioRow) {
@@ -205,9 +258,12 @@ namespace ToothChartImageTests {
 				//PERIO-MARKS: the marks are larger than DirectX's droplets, which lay 0.3 mm left (bleeding) and right (suppuration) of the site, and the
 				//suppuration is a ring: the probe is a place within both, at the height of the droplet's widest part.
 				PointF pointOther=tcData.GetBleedingOrSuppuration(intTooth,perioSurf,!isBleeding);
-				float xSite=pointOther.X==0 && pointOther.Y==0 ? pointDroplet.X : (pointDroplet.X+pointOther.X)/2f;
+				float xSite=tcData.GetFurcationPos(intTooth,perioSurf).X;//the middle of the site
 				bool isBoth=pointOther.X!=0 || pointOther.Y!=0;
 				float xFromSite=isBleeding ? (isBoth?-0.4f:-0.2f) : (isBoth?0.2f:0.45f);
+				if(tcData.IsProbingBarAtPerioMark(intTooth,perioSurf)) {
+					xFromSite=isBleeding ? -0.5f : 0.5f;//beside the bar
+				}
 				Add(listPoints,isBleeding?"bleeding":"suppuration",site,scene.ProjectToImage(world,xSite+xFromSite,pointDroplet.Y,0),0);
 			}
 			int furcationValue=tcData.GetFurcationValue(intTooth,perioSurf);
@@ -314,7 +370,7 @@ namespace ToothChartImageTests {
 		{
 			List<PerioProbeOutcome> listOutcomes=new List<PerioProbeOutcome>();
 			foreach(PerioProbePoint probe in listPoints) {
-				if(probe.Point.X<0 || probe.Point.Y<0 || probe.Point.X>=size.Width || probe.Point.Y>=size.Height) {
+				if(probe.IsOnLineOnlyOfDirectX || probe.Point.X<0 || probe.Point.Y<0 || probe.Point.X>=size.Width || probe.Point.Y>=size.Height) {
 					continue;
 				}
 				PerioProbeOutcome outcome=new PerioProbeOutcome();

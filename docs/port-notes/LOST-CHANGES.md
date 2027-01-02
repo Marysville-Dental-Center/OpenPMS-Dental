@@ -42,8 +42,8 @@ it is stored now. What was not touched here goes as it is stored now.
 
 - A list of values, such as procedure codes, is a set: what was added and taken out here is done to what is stored now, and nothing is ever asked.
 - A list of records is merged record by record. One that both changed is asked about, and so is the order when both changed it. "Yes" replaces what was asked about; what somebody else did beside it stays.
-- A change between that reading and the save is not noticed yet. The API is to take each value as it was read beside the new one (`NoteOld` beside `Note`), and to answer 409 `changed_elsewhere`. `ChangedWhole.WithOld` sends it for the members
-  that the generated client has, and nothing until then. After such an answer the save reads and compares again, up to three times.
+- A change between that reading and the save is noticed by the API where it takes each value as it was read beside the new one (`NoteOld` beside `Note`): it answers 409 `changed_elsewhere`. `ChangedWhole.WithOld` sends it for the members
+  that the generated client has. The API's server 1.0.0 refuses a member that it does not know, so the members of a later server (the medical history's and the note of a pay period) go only to a server whose version is later than 1.0.0. After such an answer the save reads and compares again, up to three times.
 
 In the lab case, the laboratory and the supply, a save whose answer never came goes first, word for word, when something more was changed since: what it stored is the window's own and nobody else's change.
 

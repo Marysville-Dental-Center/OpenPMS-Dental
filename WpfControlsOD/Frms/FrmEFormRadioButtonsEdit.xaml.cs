@@ -448,7 +448,7 @@ To exclude a db option from being visible to the patient, remove that row. Examp
 
 But you also don't need to force them to pick one. Example: For Marital Status, you might only show Married and Child, excluding Divorced and Single from the pick list. The unselected state then represents no change, so an existing patient could leave both radio buttons unchecked and their status would remain unchanged.
 
-You can have a row with no db value. For example, a visible value of Separated might have no corresponding db value entered. In that case, an import would not cause any change to the existing db value.
+You can have a row with no db value. For example, a visible value of Separated might have no corresponding db value entered. In that case, an import would not cause any change to the existing db value, and the import window shows what the patient chose. The answer to an allergy or a problem then waits for staff to decide.
 
 Two radio buttons can represent one db item. Example: Gender Other in db can be expanded to show the patient both Nonbinary and Other. When patient picks either of these, it goes into the db as Other.
 

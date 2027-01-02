@@ -240,7 +240,8 @@ namespace OpenPmsApi.Tests {
 				new ScreeningProcedure("Z0002",B.ProcStat.C),
 				new ScreeningProcedure("Z9999",B.ProcStat.C),//a code the practice does not have
 			};
-			Assert.AreEqual("",ScreeningApi.Enter(5,4,3,listScreeningProcedures,Find,GetCodeNum));
+			Assert.AreEqual("The screening is saved, but these procedures were not entered in the chart. Enter them there:\r\nZ9999\r\nThe practice has no such procedure code.",
+				ScreeningApi.Enter(5,4,3,listScreeningProcedures,Find,GetCodeNum));
 			List<JsonObject> listBodies=_kit.GetBodies();
 			AssertJson("{'PatNum':5,'Entries':[{'CodeNum':31,'ProcStatus':'TP','ClinicNum':3,'ProvNum':4,'ToothNum':'14','Surf':'OL'}],'Source':'Screening'}",listBodies[0]);
 			listBodies[1].Remove("ETags");

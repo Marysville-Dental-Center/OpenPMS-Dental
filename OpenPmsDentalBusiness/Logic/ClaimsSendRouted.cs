@@ -97,6 +97,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>After a refused send: the claims that the OpenPMS API names as received, sent, printed or held meanwhile are kept in the report, for the window to take them out of its list. What is
 		///said besides the API's words: the claims that it names by their number only, and, when more than one was to go, that nothing went and that the others are still selected; else "".</summary>
 		internal static string NoteNotWaiting(ApiException apiException,List<long> listClaimNumsSent,ClaimLaunchReport? claimLaunchReport) {
+			//Of a send by the program itself (LegacySender) the code says as well that nobody knows whether an earlier one went out: that is for staff.
+			if(claimLaunchReport!=null && apiException.Status==409 && apiException.Code==ApiClaims.CodeClaimBeingSent && apiException.OperationId==ApiOperations.SendClaims.OperationId) {
+				claimLaunchReport.IsBeingSent=true;
+				claimLaunchReport.IsSentBefore=true;
+			}
+			if(claimLaunchReport!=null && apiException.Status==409 && apiException.Code==ApiClaims.CodeSentMeanwhile) {
+				claimLaunchReport.IsAlreadySent=true;
+				claimLaunchReport.IsSentBefore=true;
+			}
 			if(apiException.Status!=409 || (apiException.Code!=ApiClaims.CodeClaimReceived && apiException.Code!=ApiClaims.CodeAlreadySent && apiException.Code!=ApiClaims.CodeClaimNotWaiting)) {
 				return "";
 			}
@@ -105,6 +114,7 @@ namespace OpenPmsDentalBusiness {
 			List<long> listClaimNums=listClaimNumsSent.Intersect(listClaimNumsNamed.Concat(listClaimNumsByNumber)).ToList();
 			if(claimLaunchReport!=null) {
 				claimLaunchReport.IsSentBefore|=apiException.Code!=ApiClaims.CodeClaimNotWaiting;
+				claimLaunchReport.IsAlreadySent|=apiException.Code==ApiClaims.CodeAlreadySent;
 				claimLaunchReport.ListClaimNumsNotWaiting.AddRange(listClaimNums);
 			}
 			if(claimLaunchReport?.IsNobodyAsked==true) {

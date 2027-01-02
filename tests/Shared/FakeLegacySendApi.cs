@@ -61,6 +61,15 @@ namespace Shared.Tests {
 		public Action<string>? ActionAfter;
 		public List<long> ListNextInsuranceClaimNums=new List<long>();
 		public int CountCalls;
+		///<summary>It knows Canada's rules (the feature ClaimsCanada): a begin answers the numbers of the message, from SequenceNumberFirst on.</summary>
+		public bool IsCanada;
+		public const int SequenceNumberFirst=2001;
+		///<summary>0: one after the other from SequenceNumberFirst on.</summary>
+		public int SequenceNumberNext;
+		///<summary>Sees a send's result before it is taken. May throw: a refusal.</summary>
+		public Action<FinishLegacyClaimSendRequest>? ActionFinishing;
+		///<summary>What is made of an answer of Canada's network.</summary>
+		public Func<FinishLegacyClaimSendRequest,CanadianOutcome>? FuncMakeOutcome;
 		///<summary>The files that a begin with WithFiles is answered with.</summary>
 		public Func<BeginLegacyClaimSendRequest,List<LegacyClaimFile>?>? FuncMakeFiles;
 
@@ -139,6 +148,14 @@ namespace Shared.Tests {
 					Claims=beginLegacyClaimSendRequest.ClaimNums.Select(x => new LegacyClaimSendClaimsItem { ClaimNum=x,State="Sending" }).ToList(),
 					Files=beginLegacyClaimSendRequest.WithFiles==true ? FuncMakeFiles?.Invoke(beginLegacyClaimSendRequest) : null,
 					SignIn=beginLegacyClaimSendRequest.WithSignIn==true ? SignIn : null,Connection=beginLegacyClaimSendRequest.WithSignIn==true ? Connection : null };
+				if(IsCanada) {
+					send.Answer.BatchNumber=0;
+					LegacyClaimSendClaimsItem item=send.Answer.Claims.Single();
+					item.EtransNum=5000+ListSends.Count;
+					item.OfficeSequenceNumber=SequenceNumberNext!=0 ? SequenceNumberNext : SequenceNumberFirst+ListSends.Count;
+					item.CarrierTransCounter=ListSends.Count+1;
+					item.CarrierTransCounter2=0;
+				}
 				ListSends.Add(send);
 				return send.Answer;
 			});
@@ -147,6 +164,7 @@ namespace Shared.Tests {
 		public LegacyClaimSend Finish(long legacySendNum,FinishLegacyClaimSendRequest finishLegacyClaimSendRequest) {
 			return Do(FINISH,() => {
 				Send send=ListSends.FirstOrDefault(x => x.Answer.LegacySendNum==legacySendNum)??throw Refuse(FINISH,404,"not_found");
+				ActionFinishing?.Invoke(finishLegacyClaimSendRequest);
 				string Want(LegacyClaimSendClaimsItem item) => finishLegacyClaimSendRequest.ClaimResults?.FirstOrDefault(x => x.ClaimNum==item.ClaimNum)?.Result??finishLegacyClaimSendRequest.Result;
 				foreach(LegacyClaimSendClaimsItem item in send.Answer.Claims) {
 					string want=Want(item);
@@ -164,6 +182,10 @@ namespace Shared.Tests {
 					}
 				}
 				SetState(send);
+				if(IsCanada && finishLegacyClaimSendRequest.CanadianAnswer!=null) {
+					send.Answer.Claims.Single().AckEtransNum=6000+ListSends.IndexOf(send);
+					send.Answer.Canada=FuncMakeOutcome?.Invoke(finishLegacyClaimSendRequest)??new CanadianOutcome { ClaimNum=send.Answer.Claims.Single().ClaimNum,Eob="None" };
+				}
 				send.Answer.NextInsuranceClaimNums=send.Answer.State=="Sent" ? ListNextInsuranceClaimNums : null;
 				return send.Answer;
 			});
@@ -227,6 +249,11 @@ namespace Shared.Tests {
 		public Func<ImportLegacyReportRequest,ImportLegacyReportResponse>? FuncReport;
 		///<summary>What a request's finish answers with beside its number and result.</summary>
 		public Action<LegacyRequest>? ActionFinished;
+		///<summary>With IsCanada: what is made of a request's answer; and the number of the message that a reversal is for.</summary>
+		public Func<BeginLegacyRequestRequest,FinishLegacyRequestRequest,CanadianOutcome>? FuncMakeRequestOutcome;
+		public int SequenceNumberReversed;
+		///<summary>May refuse what is told of a request.</summary>
+		public Action<FinishLegacyRequestRequest>? ActionFinishingRequest;
 
 		public ImportLegacyReportResponse ImportReport(ImportLegacyReportRequest importLegacyReportRequest,string idempotencyKey) {
 			return Do("importLegacyReport",() => {
@@ -243,14 +270,19 @@ namespace Shared.Tests {
 				return new LegacyRequest { LegacyRequestNum=ListRequests.Count,Kind=beginLegacyRequestRequest.Kind,State="Waiting",
 					SignIn=beginLegacyRequestRequest.WithSignIn==true ? SignIn : null,Connection=beginLegacyRequestRequest.WithSignIn==true ? Connection : null,
 					Files=text==null ? null : new List<LegacyClaimFile> { new LegacyClaimFile { ClaimNum=beginLegacyRequestRequest.ClaimNum,Text=text } },
-					BatchNumber=beginLegacyRequestRequest.NeedsBatchNumber==false ? (int?)null : ++BatchNumLast };
+					OfficeSequenceNumber=!IsCanada ? (int?)null : beginLegacyRequestRequest.Kind=="ClaimReversal" ? SequenceNumberReversed : SequenceNumberFirst+ListRequests.Count,
+					CarrierTransCounter=IsCanada ? ListRequests.Count : (int?)null,
+					BatchNumber=IsCanada || beginLegacyRequestRequest.NeedsBatchNumber==false ? (int?)null : ++BatchNumLast };
 			});
 		}
 
 		public LegacyRequest FinishRequest(long legacyRequestNum,FinishLegacyRequestRequest finishLegacyRequestRequest) {
 			return Do("finishLegacyRequest",() => {
-				ListRequests[(int)legacyRequestNum-1].Finish=finishLegacyRequestRequest;
-				LegacyRequest legacyRequest=new LegacyRequest { LegacyRequestNum=legacyRequestNum,State=finishLegacyRequestRequest.Result };
+				ActionFinishingRequest?.Invoke(finishLegacyRequestRequest);
+				Request request=ListRequests[(int)legacyRequestNum-1];
+				request.Finish=finishLegacyRequestRequest;
+				LegacyRequest legacyRequest=new LegacyRequest { LegacyRequestNum=legacyRequestNum,State=finishLegacyRequestRequest.Result,
+					Canada=IsCanada && finishLegacyRequestRequest.Result=="Answered" ? FuncMakeRequestOutcome?.Invoke(request.Begin,finishLegacyRequestRequest) : null };
 				ActionFinished?.Invoke(legacyRequest);
 				return legacyRequest;
 			});

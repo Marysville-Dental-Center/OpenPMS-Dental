@@ -496,6 +496,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
+			LockWhatThePaymentDoesNotSend();
 			FillInitialAmounts();
 			if(IsReadThroughApi) {
 				SetAmountsVisible();//READS-RD6: the estimate was asked for with the window (Reads_Open)
@@ -948,6 +949,9 @@ namespace OpenPmsDental {
 
 		private void comboStatus_SelectionChangeCommitted(object sender,EventArgs e) {
 			//new selected index will already be set
+			if(IsStatusRefusedByPayment()) {
+				return;
+			}
 			if(!_claimProcOld.Status.In(ClaimProcStatus.Estimate,ClaimProcStatus.InsHist)//not an estimate or inshist
 				&& comboStatus.SelectedIndex.In(0,8))//and clicked on estimate or insHist
 			{

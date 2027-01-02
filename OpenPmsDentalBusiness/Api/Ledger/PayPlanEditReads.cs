@@ -83,6 +83,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public List<Procedure> ListProcedures { get; }
 		///<summary>The status of each procedure of an older plan's credits. Null: the answer doesn't have them.</summary>
 		public IReadOnlyDictionary<long,ProcStat>? CreditedProcedures { get; }
+		///<summary>What is paid and left of each installment. Null: a new plan, or a server that doesn't work it out yet (PayPlanReckoning).</summary>
+		public PayPlanStandingShown? Standing { get; }
 		private readonly Dictionary<long,ProcStat> _dictStatusesProduction;
 		///<summary>Null: the answer doesn't have them.</summary>
 		private readonly List<DateTime>? _listDatesSkipped;
@@ -110,6 +112,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"a part");//the reason could quote a value
 			}
 			WholeETag=Answer.WholeETag??"";
+			Standing=Answer.Standing==null ? null : PayPlanStandingShown.Of(Answer.Standing);
 			ListProjected=new List<PayPlanCharge>();
 			ListProcedures=new List<Procedure>();
 			//Read from the answer itself: an API of before leaves them out.

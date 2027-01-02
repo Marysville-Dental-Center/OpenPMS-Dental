@@ -194,6 +194,7 @@ namespace SparksToothChart.Wpf3D {
 			string toothId=toothGraphic.ToothID;
 			ChartMatrix toothTrans=ChartMatrix.Translation(tcData.GetTransX(toothId),tcData.GetTransYocclusal(toothId),0);
 			ChartMatrix toothRot=GetOcclusalRotation(toothId);
+			ChartMatrix toothRotSealant=toothRot;//the "S" stands in the middle of the crown, around which the tooth turns
 			if(building.View!=null) {
 				toothRot=building.View.GetRotationOcclusal()*toothRot;
 			}
@@ -217,7 +218,7 @@ namespace SparksToothChart.Wpf3D {
 			}
 			if(toothGraphic.Visible && toothGraphic.IsSealant && !IsRetainedRootShown(toothGraphic)) {//draw sealant (a retained root has no crown)
 				float toMm=1f/tcData.ScaleMmToPix;
-				ChartMatrix worldSealant=GetUserTranslation(toothGraphic)*toothRot*toothTrans;
+				ChartMatrix worldSealant=GetUserTranslation(toothGraphic)*toothRotSealant*toothTrans;
 				ChartFont font=building.FontSealant;
 				if(ToothGraphic.IsMaxillary(toothId)) {
 					AddText(building,"S",worldSealant,tcData.PixelScaleRatio*(-6f*toMm),tcData.PixelScaleRatio*(-100f*toMm),-6f,toothGraphic.colorSealant,font,
@@ -619,7 +620,7 @@ namespace SparksToothChart.Wpf3D {
 			Color colorDroplet=isBleeding?tcData.ColorBleeding:tcData.ColorSuppuration;
 			PointF pointOther=tcData.GetBleedingOrSuppuration(intTooth,perioSurf,!isBleeding);
 			bool isBoth=pointOther.X!=0 || pointOther.Y!=0;
-			AddPerioMark(building,worldDroplet,0,0,tcData.GetPerioMarkWidth(intTooth,isBoth),isBleeding?BleedingFlags.Blood:BleedingFlags.Suppuration,colorDroplet,
+			AddPerioMark(building,worldDroplet,0,0,tcData.GetPerioMarkWidth(intTooth,isBoth,tcData.IsProbingBarAtPerioMark(intTooth,perioSurf)),isBleeding?BleedingFlags.Blood:BleedingFlags.Suppuration,colorDroplet,
 				(isBleeding?SourceBleeding:SourceSuppuration)+toothId+" "+perioSurf);
 		}
 

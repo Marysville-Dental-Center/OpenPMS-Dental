@@ -107,32 +107,11 @@ namespace ReleaseFlowTests {
 			Assert.IsFalse(ProgramNames.ServicePrefix.StartsWith(ProgramNames.LegacyServicePrefix,StringComparison.Ordinal),"The prefixes must not overlap.");
 		}
 
-		///<summary>The program starts only its own services. Open Dental's services left on a computer (OpenDentalService, its HL7 services, the
-		///eConnector, ...) are never started automatically, and neither is a service that runs an Open Dental HQ relay exe, whatever its name.</summary>
-		[TestMethod]
-		public void ServicesToStart_AreOnlyThisProgramsOwn() {
-			string[] arrayInstalled=new[] { ProgramNames.LegacyServicePrefix+"HL7","OpenDentalHL7","OpenDentalService","OpenDentalAPIService","OpenDentalEConnector",
-				"OpenDentalCustListener","OpenDentalReplicationService","MariaDB",ProgramNames.HL7ServiceName,ProgramNames.ServicePrefix+"EConnector",
-				ProgramNames.ServicePrefix+"CustListener",ProgramNames.ServicePrefix+"Relay",ProgramNames.ServicePrefix+"Service",null,"" };
-			//OpenPmsDentalRelay stands for a service found by an HQ relay exe (GetServicesToStart looks them up in the registry).
-			List<string> listToStart=ServicesHelper.GetServiceNamesToStart(arrayInstalled,new[] { ProgramNames.ServicePrefix+"Relay" });
-			CollectionAssert.AreEqual(new[] { ProgramNames.HL7ServiceName,ProgramNames.ServicePrefix+"Service" },listToStart);
-			Assert.AreEqual(0,ServicesHelper.GetServiceNamesToStart(null,null).Count);
-			CollectionAssert.AreEqual(new[] { ProgramNames.HL7ServiceName },ServicesHelper.GetServiceNamesToStart(new[] { ProgramNames.HL7ServiceName },null));
-			CollectionAssert.AreEqual(new string[0],ServicesHelper.GetServiceNamesToStart(new[] { ProgramNames.LegacyServicePrefix+"HL7" },null));
-		}
-
-		///<summary>The service starter takes its services from ServicesHelper.GetServicesToStart. The lookups that also match Open Dental's
+		///<summary>The lookups that also match Open Dental's
 		///prefix (HasServicePrefix, GetAllOpenDentServices) are used only where installed services are looked up or listed: the HL7 service
-		///finding its own name and ServiceManager's list.</summary>
+		///finding its own name and ServiceManager's list. The program itself starts no service.</summary>
 		[TestMethod]
 		public void LegacyServicePrefix_IsOnlyUsedToLookUpOrList() {
-			string starter=Regex.Replace(File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","Main Modules","FormOpenDentalThreads.cs")),
-				@"//.*$","",RegexOptions.Multiline);
-			int indexStart=starter.IndexOf("private void BeginODServiceStarterThread()");
-			Assert.IsTrue(indexStart>=0,"BeginODServiceStarterThread");
-			string method=starter.Substring(indexStart,starter.IndexOf("odThread.Start(",indexStart)-indexStart);
-			StringAssert.Contains(method,"ServicesHelper.StartServices(ServicesHelper.GetServicesToStart())");
 			Dictionary<string,string[]> dictAllowed=new Dictionary<string,string[]> {
 				["HasServicePrefix("]=new[] { @"CodeBase\Utilities\ProgramNames.cs",@"CodeBase\Utilities\ServicesHelper.cs",@"OpenPmsDentalHL7\Program.cs" },
 				["GetAllOpenDentServices("]=new[] { @"CodeBase\Utilities\ServicesHelper.cs",@"ServiceManager\FormMain.cs" },
@@ -203,16 +182,13 @@ namespace ReleaseFlowTests {
 			Assert.AreEqual("System.ServiceProcess.ServiceBase",typeService.BaseType.FullName);
 		}
 
-		///<summary>The HL7 setup windows suggest the installer's service name, ProgramNames.HL7ServiceName, which carries ServicePrefix like every
-		///service ServiceManager installs, and never Open Dental's names (the fallback OpenDentalHL7 or the installer's name before the rename).</summary>
+		///<summary>The OpenPMS API exchanges HL7 messages, so no HL7 window names a computer or a Windows service for it any more (docs/specs/api-hl7.md, section 4.1).</summary>
 		[TestMethod]
-		public void HL7SetupWindows_SuggestTheInstallersServiceName() {
-			foreach(string designer in new[] { "FormHL7DefEdit.designer.cs","FormEClinicalWorks.designer.cs" }) {
-				string code=File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","Forms",designer));
-				Assert.IsTrue(Regex.IsMatch(code,@"\.Text = ""(?:--)?Typically ""\s*\+\s*CodeBase\.ProgramNames\.HL7ServiceName\s*\+\s*""\.""\s*;"),
-					designer+" must suggest ProgramNames.HL7ServiceName.");
-				foreach(string name in new[] { ProgramNames.HL7ServiceFallbackName,ProgramNames.LegacyServicePrefix+"HL7" }) {
-					Assert.IsFalse(code.Contains("Typically "+name),designer+" still suggests "+name+".");
+		public void HL7SetupWindows_NameNoService() {
+			foreach(string file in new[] { "FormHL7DefEdit.designer.cs","FormHL7DefEdit.cs","FormHL7Defs.cs","FormEClinicalWorks.designer.cs","FormEClinicalWorks.cs" }) {
+				string code=File.ReadAllText(Path.Combine(TestPaths.RepoRoot,"OpenPmsDental","Forms",file));
+				foreach(string name in new[] { "HL7ServiceName","HL7Server","Typically OpenDental" }) {
+					Assert.IsFalse(code.Contains(name),file+" still has "+name+".");
 				}
 			}
 			Assert.IsTrue(ProgramNames.IsProgramServiceName(ProgramNames.HL7ServiceName));
@@ -238,7 +214,6 @@ namespace ReleaseFlowTests {
 				[@"CodeBase\Utilities\ServicesHelper.cs"]=new[] { "StartsWith(\"OpenDent\")","StartsWith(\"OpenPmsDental\")" },
 				[@"ServiceManager\FormServiceManage.cs"]=new[] { "!=\"OpenDent\"","!=\"OpenPmsDental\"" },
 				[@"ServiceManager\FormMain.cs"]=new[] { "FormServiceManage(\"OpenDent\"","FormServiceManage(\"OpenPmsDental\"" },
-				[@"CentralManager\Db\CentralConnectionHelper.cs"]=new[] { "Process.Start(\"OpenDental.exe\"","Process.Start(\"OpenPmsDental.exe\"" },
 				[@"OpenPmsDental\Logic\ChartLetterL.cs"]=new[] { "\"OpenDental\",\"ChartLetters\"","\"OpenPMS-Dental\",\"ChartLetters\"" },
 				[@"OpenPmsDentalBusiness\Remoting\DtoProcessor.cs"]=new[] { "\"OpenDentBusiness.\"","\"OpenPmsDentalBusiness.\"" },
 				[@"OpenPmsDentalBusiness\Remoting\DataTransferObject.cs"]=new[] { "\"OpenDentBusiness.\"","\"OpenPmsDentalBusiness.\"" },

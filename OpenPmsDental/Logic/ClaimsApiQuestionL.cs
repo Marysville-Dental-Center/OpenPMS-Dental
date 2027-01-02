@@ -61,6 +61,9 @@ namespace OpenPmsDental {
 			if(apiQuestion.Code==OpenPmsDentalBusiness.Api.Ledger.EnteredAgain.CodeEnteredAgain) {
 				return AskLabels(apiQuestion);
 			}
+			if(apiQuestion.Code==ClaimsPaymentRouted.CodeEraSupplemental && apiQuestion.Choices.Count==3) {//the same payment, an additional one, or Cancel
+				return AskLabels(apiQuestion);
+			}
 			if(ClaimsNextInsurance.IsNextInsuranceQuestion(apiQuestion)) {
 				return AskNextInsurance(apiQuestion);
 			}

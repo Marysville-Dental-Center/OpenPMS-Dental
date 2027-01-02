@@ -34,6 +34,7 @@ Each color button beside Plaque, Calculus, Bleeding and Suppuration shows the ma
 
 - It shows bleeding and suppuration, as Open Dental's does; plaque and calculus are not in it.
 - One mark alone is up to 1.3 mm wide and stands in the middle of its site; two stand beside each other, as wide as the tooth's sites allow. The drop is 2 mm high and points to the root.
+- With hyperplasia the probing bar begins on the crown, at the marks' height. There a mark stands beside the bar, bleeding on its left and suppuration on its right, so that a short bar is not hidden.
 - This is a deliberate difference from Open Dental's chart, at the owner's wish.
 
 ## 5. Tests

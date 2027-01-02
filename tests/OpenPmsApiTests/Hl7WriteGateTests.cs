@@ -54,6 +54,24 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_listLog.Count);
 		}
 
+		///<summary>The API writes the message about a patient or an appointment with the save: the program must not write a second one, nor say in the log that none was written.</summary>
+		[TestMethod]
+		public void WhereTheApiExchangesThem_TheProgramBuildsNone() {
+			try {
+				HL7Defs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.HL7DefCrud.ListToTable(new List<HL7Def> { new HL7Def { HL7DefNum=1,IsEnabled=true,InternalType=HL7InternalType.HL7v2_6 } },"HL7Def"));
+				Field("_connectionString").SetValue(null,"Server=127.0.0.1");//nothing connects here
+				Assert.IsTrue(HL7Msgs.IsToBeSent(5,7));
+				Field("_connectionString").SetValue(null,"");
+				OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=x => x==OpenPmsDentalBusiness.Api.Hl7Exchange.Definition;
+				Assert.IsFalse(HL7Msgs.IsToBeSent(5,7));
+				Assert.AreEqual(0,_listLog.Count);
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.Hl7.Hl7Calls.FuncIsExchangedOverride=null;
+				HL7Defs.ClearCache();
+			}
+		}
+
 		///<summary>Building a message reads the patient, the insurance and the practice's lists: a place that builds one without the question ends a finished save in an error.</summary>
 		[TestMethod]
 		public void EveryPlaceThatBuildsAMessage_AsksFirst() {

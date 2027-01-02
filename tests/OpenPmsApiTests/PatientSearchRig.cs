@@ -182,7 +182,7 @@ namespace OpenPmsApi.Tests {
 			}
 
 			private static B.PtTableSearchParams MakeParams(string lName,bool isAll) {
-				return new B.PtTableSearchParams(!isAll,lName,"","","",false,"","","","","",0,false,false,DateTime.MinValue,0,"","","","","","","",showMerged:true);
+				return new B.PtTableSearchParams(!isAll,lName,"","","",false,"","","","","",0,false,false,DateTime.MinValue,0,"","","","","","",showMerged:true);
 			}
 
 			public void Search(string lName,bool isAll=false) {

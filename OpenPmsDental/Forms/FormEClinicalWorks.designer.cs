@@ -44,8 +44,6 @@ namespace OpenPmsDental {
 			this.labelHL7FolderOut = new System.Windows.Forms.Label();
 			this.groupBox1 = new OpenPmsDental.UI.GroupBox();
 			this.label5 = new System.Windows.Forms.Label();
-			this.labelDefaultUserGroup = new System.Windows.Forms.Label();
-			this.comboDefaultUserGroup = new OpenPmsDental.UI.ComboBox();
 			this.checkShowImages = new OpenPmsDental.UI.CheckBox();
 			this.radioModeTight = new System.Windows.Forms.RadioButton();
 			this.radioModeStandalone = new System.Windows.Forms.RadioButton();
@@ -57,12 +55,6 @@ namespace OpenPmsDental {
 			this.label3 = new System.Windows.Forms.Label();
 			this.textODServer = new System.Windows.Forms.TextBox();
 			this.label6 = new System.Windows.Forms.Label();
-			this.textHL7ServiceName = new System.Windows.Forms.TextBox();
-			this.label4 = new System.Windows.Forms.Label();
-			this.textHL7Server = new System.Windows.Forms.TextBox();
-			this.label7 = new System.Windows.Forms.Label();
-			this.label8 = new System.Windows.Forms.Label();
-			this.label9 = new System.Windows.Forms.Label();
 			this.labelDefEnabledWarning = new System.Windows.Forms.Label();
 			this.label10 = new System.Windows.Forms.Label();
 			this.textMedPanelURL = new System.Windows.Forms.TextBox();
@@ -168,7 +160,7 @@ namespace OpenPmsDental {
 			this.groupBox1.Controls.Add(this.textHL7FolderIn);
 			this.groupBox1.Controls.Add(this.labelHL7FolderOut);
 			this.groupBox1.Controls.Add(this.labelHL7FolderIn);
-			this.groupBox1.Location = new System.Drawing.Point(8, 355);
+			this.groupBox1.Location = new System.Drawing.Point(8, 301);
 			this.groupBox1.Name = "groupBox1";
 			this.groupBox1.Size = new System.Drawing.Size(733, 103);
 			this.groupBox1.TabIndex = 52;
@@ -180,28 +172,12 @@ namespace OpenPmsDental {
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(717, 18);
 			this.label5.TabIndex = 45;
-			this.label5.Text = "Folder locations must be valid on the computer where the HL7 process is running";
-			// 
-			// labelDefaultUserGroup
-			// 
-			this.labelDefaultUserGroup.Location = new System.Drawing.Point(8, 466);
-			this.labelDefaultUserGroup.Name = "labelDefaultUserGroup";
-			this.labelDefaultUserGroup.Size = new System.Drawing.Size(200, 23);
-			this.labelDefaultUserGroup.TabIndex = 53;
-			this.labelDefaultUserGroup.Text = "Default User Group for new users";
-			this.labelDefaultUserGroup.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// comboDefaultUserGroup
-			// 
-			this.comboDefaultUserGroup.Location = new System.Drawing.Point(214, 466);
-			this.comboDefaultUserGroup.Name = "comboDefaultUserGroup";
-			this.comboDefaultUserGroup.Size = new System.Drawing.Size(215, 23);
-			this.comboDefaultUserGroup.TabIndex = 54;
+			this.label5.Text = "The folders must be on a share that the OpenPMS API's server can reach";
 			// 
 			// checkShowImages
 			// 
 			this.checkShowImages.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkShowImages.Location = new System.Drawing.Point(214, 493);
+			this.checkShowImages.Location = new System.Drawing.Point(214, 412);
 			this.checkShowImages.Name = "checkShowImages";
 			this.checkShowImages.Size = new System.Drawing.Size(140, 20);
 			this.checkShowImages.TabIndex = 55;
@@ -237,7 +213,7 @@ namespace OpenPmsDental {
 			// checkFeeSchedules
 			// 
 			this.checkFeeSchedules.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkFeeSchedules.Location = new System.Drawing.Point(214, 517);
+			this.checkFeeSchedules.Location = new System.Drawing.Point(214, 436);
 			this.checkFeeSchedules.Name = "checkFeeSchedules";
 			this.checkFeeSchedules.Size = new System.Drawing.Size(215, 20);
 			this.checkFeeSchedules.TabIndex = 58;
@@ -245,7 +221,7 @@ namespace OpenPmsDental {
 			// 
 			// labelHL7Warning
 			// 
-			this.labelHL7Warning.Location = new System.Drawing.Point(435, 517);
+			this.labelHL7Warning.Location = new System.Drawing.Point(435, 436);
 			this.labelHL7Warning.Name = "labelHL7Warning";
 			this.labelHL7Warning.Size = new System.Drawing.Size(180, 20);
 			this.labelHL7Warning.TabIndex = 59;
@@ -309,60 +285,10 @@ namespace OpenPmsDental {
 			this.label6.Text = "Open PMS - Dental Database Server";
 			this.label6.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			// 
-			// textHL7ServiceName
-			// 
-			this.textHL7ServiceName.Location = new System.Drawing.Point(214, 239);
-			this.textHL7ServiceName.Name = "textHL7ServiceName";
-			this.textHL7ServiceName.Size = new System.Drawing.Size(181, 23);
-			this.textHL7ServiceName.TabIndex = 69;
-			// 
-			// label4
-			// 
-			this.label4.Location = new System.Drawing.Point(8, 239);
-			this.label4.Name = "label4";
-			this.label4.Size = new System.Drawing.Size(200, 23);
-			this.label4.TabIndex = 68;
-			this.label4.Text = "HL7 Service Name";
-			this.label4.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			// 
-			// textHL7Server
-			// 
-			this.textHL7Server.Location = new System.Drawing.Point(214, 212);
-			this.textHL7Server.Name = "textHL7Server";
-			this.textHL7Server.Size = new System.Drawing.Size(181, 23);
-			this.textHL7Server.TabIndex = 67;
-			// 
-			// label7
-			// 
-			this.label7.Location = new System.Drawing.Point(8, 212);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(200, 23);
-			this.label7.TabIndex = 66;
-			this.label7.Text = "Open PMS - Dental HL7 Server";
-			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			//
-			// label8
-			// 
-			this.label8.Location = new System.Drawing.Point(401, 212);
-			this.label8.Name = "label8";
-			this.label8.Size = new System.Drawing.Size(340, 23);
-			this.label8.TabIndex = 70;
-			this.label8.Text = "The computer name (not IP) where the HL7 Service is running.";
-			this.label8.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
-			// label9
-			// 
-			this.label9.Location = new System.Drawing.Point(401, 239);
-			this.label9.Name = "label9";
-			this.label9.Size = new System.Drawing.Size(172, 23);
-			this.label9.TabIndex = 71;
-			this.label9.Text = "Typically " + CodeBase.ProgramNames.HL7ServiceName + ".";
-			this.label9.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			// 
 			// labelDefEnabledWarning
 			// 
 			this.labelDefEnabledWarning.ForeColor = System.Drawing.Color.Red;
-			this.labelDefEnabledWarning.Location = new System.Drawing.Point(8, 317);
+			this.labelDefEnabledWarning.Location = new System.Drawing.Point(8, 263);
 			this.labelDefEnabledWarning.Name = "labelDefEnabledWarning";
 			this.labelDefEnabledWarning.Size = new System.Drawing.Size(733, 34);
 			this.labelDefEnabledWarning.TabIndex = 72;
@@ -372,7 +298,7 @@ namespace OpenPmsDental {
 			// 
 			// label10
 			// 
-			this.label10.Location = new System.Drawing.Point(507, 266);
+			this.label10.Location = new System.Drawing.Point(507, 212);
 			this.label10.Name = "label10";
 			this.label10.Size = new System.Drawing.Size(92, 23);
 			this.label10.TabIndex = 75;
@@ -381,14 +307,14 @@ namespace OpenPmsDental {
 			// 
 			// textMedPanelURL
 			// 
-			this.textMedPanelURL.Location = new System.Drawing.Point(214, 266);
+			this.textMedPanelURL.Location = new System.Drawing.Point(214, 212);
 			this.textMedPanelURL.Name = "textMedPanelURL";
 			this.textMedPanelURL.Size = new System.Drawing.Size(287, 23);
 			this.textMedPanelURL.TabIndex = 74;
 			// 
 			// label11
 			// 
-			this.label11.Location = new System.Drawing.Point(8, 266);
+			this.label11.Location = new System.Drawing.Point(8, 212);
 			this.label11.Name = "label11";
 			this.label11.Size = new System.Drawing.Size(200, 23);
 			this.label11.TabIndex = 73;
@@ -398,7 +324,7 @@ namespace OpenPmsDental {
 			// checkQuadAsToothNum
 			// 
 			this.checkQuadAsToothNum.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkQuadAsToothNum.Location = new System.Drawing.Point(214, 541);
+			this.checkQuadAsToothNum.Location = new System.Drawing.Point(214, 460);
 			this.checkQuadAsToothNum.Name = "checkQuadAsToothNum";
 			this.checkQuadAsToothNum.Size = new System.Drawing.Size(204, 20);
 			this.checkQuadAsToothNum.TabIndex = 76;
@@ -407,7 +333,7 @@ namespace OpenPmsDental {
 			// checkLBSessionId
 			// 
 			this.checkLBSessionId.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkLBSessionId.Location = new System.Drawing.Point(214, 293);
+			this.checkLBSessionId.Location = new System.Drawing.Point(214, 239);
 			this.checkLBSessionId.Name = "checkLBSessionId";
 			this.checkLBSessionId.Size = new System.Drawing.Size(140, 20);
 			this.checkLBSessionId.TabIndex = 77;
@@ -415,7 +341,7 @@ namespace OpenPmsDental {
 			// 
 			// label12
 			// 
-			this.label12.Location = new System.Drawing.Point(360, 293);
+			this.label12.Location = new System.Drawing.Point(360, 239);
 			this.label12.Name = "label12";
 			this.label12.Size = new System.Drawing.Size(276, 20);
 			this.label12.TabIndex = 78;
@@ -425,7 +351,7 @@ namespace OpenPmsDental {
 			// checkHideButChartRx
 			// 
 			this.checkHideButChartRx.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkHideButChartRx.Location = new System.Drawing.Point(214, 565);
+			this.checkHideButChartRx.Location = new System.Drawing.Point(214, 484);
 			this.checkHideButChartRx.Name = "checkHideButChartRx";
 			this.checkHideButChartRx.Size = new System.Drawing.Size(143, 20);
 			this.checkHideButChartRx.TabIndex = 79;
@@ -434,7 +360,7 @@ namespace OpenPmsDental {
 			// checkProcRequireSignature
 			// 
 			this.checkProcRequireSignature.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkProcRequireSignature.Location = new System.Drawing.Point(214, 589);
+			this.checkProcRequireSignature.Location = new System.Drawing.Point(214, 508);
 			this.checkProcRequireSignature.Name = "checkProcRequireSignature";
 			this.checkProcRequireSignature.Size = new System.Drawing.Size(239, 20);
 			this.checkProcRequireSignature.TabIndex = 80;
@@ -443,7 +369,7 @@ namespace OpenPmsDental {
 			// checkProcNotesNoIncomplete
 			// 
 			this.checkProcNotesNoIncomplete.CheckAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.checkProcNotesNoIncomplete.Location = new System.Drawing.Point(214, 613);
+			this.checkProcNotesNoIncomplete.Location = new System.Drawing.Point(214, 532);
 			this.checkProcNotesNoIncomplete.Name = "checkProcNotesNoIncomplete";
 			this.checkProcNotesNoIncomplete.Size = new System.Drawing.Size(245, 20);
 			this.checkProcNotesNoIncomplete.TabIndex = 81;
@@ -460,13 +386,7 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.checkQuadAsToothNum);
 			this.Controls.Add(this.textMedPanelURL);
 			this.Controls.Add(this.label11);
-			this.Controls.Add(this.label8);
 			this.Controls.Add(this.labelDefEnabledWarning);
-			this.Controls.Add(this.label9);
-			this.Controls.Add(this.textHL7ServiceName);
-			this.Controls.Add(this.label4);
-			this.Controls.Add(this.textHL7Server);
-			this.Controls.Add(this.label7);
 			this.Controls.Add(this.textODServer);
 			this.Controls.Add(this.label6);
 			this.Controls.Add(this.textECWServer);
@@ -478,8 +398,6 @@ namespace OpenPmsDental {
 			this.Controls.Add(this.radioModeStandalone);
 			this.Controls.Add(this.radioModeTight);
 			this.Controls.Add(this.checkShowImages);
-			this.Controls.Add(this.comboDefaultUserGroup);
-			this.Controls.Add(this.labelDefaultUserGroup);
 			this.Controls.Add(this.groupBox1);
 			this.Controls.Add(this.textProgDesc);
 			this.Controls.Add(this.textProgName);
@@ -512,8 +430,6 @@ namespace OpenPmsDental {
 		private Label labelHL7FolderOut;
 		private OpenPmsDental.UI.GroupBox groupBox1;
 		private Label label5;
-		private Label labelDefaultUserGroup;
-		private OpenPmsDental.UI.ComboBox comboDefaultUserGroup;
 		private OpenPmsDental.UI.CheckBox checkShowImages;
 		private RadioButton radioModeTight;
 		private RadioButton radioModeStandalone;
@@ -525,12 +441,6 @@ namespace OpenPmsDental {
 		private Label label3;
 		private TextBox textODServer;
 		private Label label6;
-		private TextBox textHL7ServiceName;
-		private Label label4;
-		private TextBox textHL7Server;
-		private Label label7;
-		private Label label8;
-		private Label label9;
 		private Label labelDefEnabledWarning;
 		private Label label10;
 		private TextBox textMedPanelURL;

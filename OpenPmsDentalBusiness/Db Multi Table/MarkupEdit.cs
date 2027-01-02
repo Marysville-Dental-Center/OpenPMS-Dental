@@ -15,8 +15,8 @@ namespace OpenPmsDentalBusiness {
 		private const string _odWikiImage=@"\[\[(img:).+?\]\]";
 		private const string _odWikiColor=@"\[\[(color:).*?\]\]";
 		private const string _odWikiFont=@"\[\[(font:).*?\]\]";
-		private const string _odWikiTable=@"\{\|\n.+?\n\|\}";
-		private const string _htmlTag="(?<!&)<.+?(?<!&)>";
+		private const string _odWikiTable=@"\{\|\r?\n.+?\n\|\}";
+		private const string _htmlTag="(?<!&)<(?="+MarkupCheck.MARK_BEGINS+").+?(?<!&)>";
 		private const string MARK_NBSP="{{nbsp}}";
 		private const char ZERO_WIDTH_SPACE='\u200B';
 
@@ -156,18 +156,19 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			string text=Regex.Replace(value,@"[\[\]{|}]|!(?=!|\z)|&\z",ZERO_WIDTH_SPACE+"$0"+ZERO_WIDTH_SPACE);
 			text=Regex.Replace(text,ZERO_WIDTH_SPACE+"+",ZERO_WIDTH_SPACE.ToString());
-			Match matchTag=Regex.Match(textBefore,@"(?<!&)<(?:[^<>]|&[<>])*\z",RegexOptions.RightToLeft);
+			bool isInMark=MarkupCheck.IsInMark(textBefore,out string attribute,out string quote);
 			bool isInMarkName=Regex.IsMatch(textBefore,@"\[\[(?:img:(?:(?!\]\]).)*|(?:color|font):(?:(?!\]\]|\|).)*)\z",RegexOptions.Singleline);
-			if(!matchTag.Success && !isInMarkName) {
+			if(!isInMark && !isInMarkName) {
 				return IsAtLineStart(textBefore) ? ToPlainMarkup(text) : ToPlainMarkup(" "+text).Substring(1);
 			}
 			text=Regex.Replace(text,@"\r\n|\r|\n"," ");
 			text=ToPlainMarkup(" "+text).Substring(1);
-			Match matchAttribute=Regex.Match(matchTag.Value,@"([\w:-]+)\s*=\s*([""'])(?:(?!\2).)*\z",RegexOptions.Singleline);
-			if(!isInMarkName && matchAttribute.Success && matchAttribute.Groups[1].Value.ToLowerInvariant().In("href","src")) {
+			if(!isInMarkName && attribute.ToLowerInvariant().In("href","src")) {
 				return text.Replace("\"","%22").Replace("'","%27");
 			}
-			string quote=isInMarkName ? "\"" : matchAttribute.Groups[2].Value;//"" outside an attribute's value
+			if(isInMarkName) {
+				quote="\"";
+			}
 			if(quote!="'") {
 				text=text.Replace('"','\u201D');
 			}
@@ -198,68 +199,70 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Surround with try/catch. HTML emails have tables, images, text color, and fonts inserted as markup, which becomes HTML here.
-		///canAggregate: inside the e-mail master template.</summary>
+		///canAggregate: inside the e-mail master template. A text that can't be made into an e-mail: ApplicationException, whose message says where and why in words for whoever wrote it.</summary>
 		public static string TranslateToXhtml(string markupText,bool canAggregate=true) {
 			Meth.NoCheckMiddleTierRole();
-			#region Basic Xml Validation
-			string s=markupText;
-			MatchCollection matches;
+			try {
+				return Translate(markupText,canAggregate,hasPictures:true);
+			}
+			catch(Exception ex) when(ex is XmlException || ex is MarkupException) {
+				throw new ApplicationException(MarkupCheck.GetWords(markupText),ex);
+			}
+		}
+
+		///<summary>Why TranslateToXhtml would refuse the text, "" when it would not. Looks for no picture.</summary>
+		public static string GetProblem(string markupText) {
+			Meth.NoCheckMiddleTierRole();
+			try {
+				Translate(markupText??"",canAggregate:false,hasPictures:false);
+			}
+			catch(Exception ex) when(ex is XmlException || ex is MarkupException) {
+				return MarkupCheck.GetWords(markupText);
+			}
+			return "";
+		}
+
+		///<summary>GetProblem for the text of one cell of a table, without the line: a cell takes marks that a text by itself does not, as a &lt;br/&gt;.</summary>
+		public static string GetProblemOfCell(string cell) {
+			Meth.NoCheckMiddleTierRole();
+			string problem=GetProblem("{|\n!Width=\"100\"|\n|-\n|"+cell+"\n|}");
+			return problem.Substring(problem.IndexOf(": ",StringComparison.Ordinal)+1).TrimStart();
+		}
+
+		///<summary>For the developer only: what the user reads is made from the text itself (MarkupCheck).</summary>
+		private class MarkupException:Exception {
+			public MarkupException(string message):base(message) {
+			}
+		}
+
+		///<summary>The text as XML: its marks are elements, everything else is text. text: as MarkupCheck.Normalize gives it.</summary>
+		internal static string ToXmlText(string text) {
 			//"<",">", and "&"-----------------------------------------------------------------------------------------------------------
-			s=s.Replace("&","&amp;");
+			string s=text.Replace("&","&amp;");
 			s=s.Replace("&amp;<","&lt;");//because "&" was changed to "&amp;" in the line above.
 			s=s.Replace("&amp;>","&gt;");//because "&" was changed to "&amp;" in the line above.
-			s="<body>"+s+"</body>";
+			s=Regex.Replace(s,"<(?!"+MarkupCheck.MARK_BEGINS+")","&lt;");//"3 < 4" has no mark
+			s=s.Replace("]]>","]]&gt;");//the only ">" that XML does not take in a text
+			return "<body>"+s+"</body>";
+		}
+
+		private static string Translate(string markupText,bool canAggregate,bool hasPictures) {
+			markupText=MarkupCheck.Normalize(markupText);
+			#region Basic Xml Validation
+			MatchCollection matches;
+			string s=ToXmlText(markupText);
 			XmlDocument doc=new XmlDocument();
 			using(StringReader reader=new StringReader(s)) {
 				doc.Load(reader);
 			}
 			#endregion
-			#region Validate brackets
-			//Looks for replacement strings within markupText in order to find missing closing brackets. Ex: "[[color:... [[img:...]]", "[[file:...", "...[[".
-			//This handles allowing nested bracketing implementation in the possible future. Ex: [[font-family:...[[color:...]] ...]]".
-			int index=0;
-			//Keep track of the start index for all replacement strings that are not 'closed' correctly. Ex: "abc[[def" will have '3' as the only value in the stack.
-			Stack<int> stackUnclosedIndices=new Stack<int>();
-			while(index+1 < markupText.Length) {
-				string str=markupText[index].ToString()+markupText[index+1].ToString();
-				if(str=="[[") {//If we find double-open brackets, we store the start location in case it is missing closing brackets.
-					stackUnclosedIndices.Push(index);
-					index+=2;//We can skip over the double-open brackets since they are not in concern anymore.
-					continue;
-				}
-				else if(str=="]]") {//If we find double-close brackets, we remove the most recent location stored since they are a pair.
-					if(stackUnclosedIndices.Count > 0) {
-						stackUnclosedIndices.Pop();
-					}
-					index+=2;
-					continue;
-				}
-				index+=1;
+			if(MarkupCheck.GetOpenBrackets(markupText).Count>0) {
+				throw new MarkupException("Brackets without an end.");
 			}
-			int end=markupText.Length;
-			List<string> listInvalidMarkupStrings=new List<string>();
-			while(stackUnclosedIndices.Count > 0) {
-				int start=stackUnclosedIndices.Pop();
-				int length=end-start;
-				string invalidMarkupString=markupText.Substring(start,length);
-				if(invalidMarkupString.Length > 50) {
-					invalidMarkupString=invalidMarkupString.Substring(0,50)+"...";
-				}
-				listInvalidMarkupStrings.Add(invalidMarkupString);
-				end=start;
-			}
-			index=0;
-			string errorMessage="";
-			for(int i=listInvalidMarkupStrings.Count-1;i>=0;i--) {//Display invalid replacement strings found chronologically.
-				index+=1;
-				errorMessage+="\r\n"+index+": \""+listInvalidMarkupStrings[i]+"\"";
-			}
-			if(!String.IsNullOrWhiteSpace(errorMessage)) {
-				throw new ApplicationException(Lans.g("WikiPages","Invalid markup syntax detected. The following have unclosed brackets:")+errorMessage);
-			}
-			#endregion
 			#region regex replacements
-			s=TranslateEmailImages(s);
+			if(hasPictures) {
+				s=TranslateEmailImages(s);
+			}
 			//[[color:red|text]]----------------------------------------------------------------------------------------------------------------
 			matches = Regex.Matches(s,_odWikiColor,RegexOptions.Singleline);//.*? matches as few as possible.
 			foreach(Match match in matches) {
@@ -333,6 +336,9 @@ namespace OpenPmsDentalBusiness {
 						string[] cells=lines[i].Split(new string[] {"!!"},StringSplitOptions.None);
 						colWidths.Clear();
 						for(int c=0;c<cells.Length;c++){
+							if(cells[c].StartsWith("Width=\"\"|",StringComparison.Ordinal)) {//as wide as its content
+								cells[c]=cells[c].Substring("Width=\"\"|".Length);
+							}
 							if(Regex.IsMatch(cells[c],@"(Width="")\d+""\|")){//e.g. Width="90"|
 								strbTable.Append("<th ");
 								string width=cells[c].Substring(7);//90"|Column Heading 1
@@ -343,6 +349,7 @@ namespace OpenPmsDentalBusiness {
 								strbTable.AppendLine("</th>");
 							}
 							else {
+								colWidths.Add("");//no width, and its place, so that the next columns keep theirs
 								strbTable.Append("<th>");
 								strbTable.Append(ProcessParagraph(cells[c],false));//surround with p tags. Allow CR in header.
 								strbTable.AppendLine("</th>");
@@ -358,7 +365,7 @@ namespace OpenPmsDentalBusiness {
 						lines[i]=lines[i].Substring(1);//strips off the leading |
 						string[] cells=lines[i].Split(new string[] {"||"},StringSplitOptions.None);
 						for(int c=0;c<cells.Length;c++) {
-							strbTable.Append("<td Width=\""+colWidths[c]+"\">");
+							strbTable.Append(c<colWidths.Count && colWidths[c]!="" ? "<td Width=\""+colWidths[c]+"\">" : "<td>");//a row can have more cells than there are headings
 							strbTable.Append(ProcessParagraph(cells[c],true,false));
 							strbTable.AppendLine("</td>");
 						}
@@ -392,7 +399,7 @@ namespace OpenPmsDentalBusiness {
 			while(true) {//loop to either construct a paragraph, or to immediately add the next tag to strbSnew.
 				iScanInParagraph=s.IndexOf("<",iScanInParagraph,StringComparison.Ordinal);//Advance the scanner to the start of the next tag
 				if(iScanInParagraph==-1) {//there aren't any more tags, so current paragraph goes to end of string.  This won't happen
-					throw new ApplicationException(Lans.g("WikiPages","No tags found."));
+					throw new MarkupException("No tags found.");
 					//strbSnew.Append(ProcessParagraph(s));
 				}
 				if(s.Substring(iScanInParagraph).StartsWith("</body>",StringComparison.Ordinal)) {
@@ -405,28 +412,19 @@ namespace OpenPmsDentalBusiness {
 				}
 				tagName="";
 				tagCurMatch=Regex.Match(s.Substring(iScanInParagraph),"^<.*?>");//regMatch);//.*? means any char, zero or more, as few as possible
-				if(tagCurMatch==null) {
+				if(!tagCurMatch.Success) {//a line break within the tag
 					//shouldn't happen unless closing bracket is missing
-					throw new ApplicationException(Lans.g("WikiPages","Unexpected tag:")+" "+s.Substring(iScanInParagraph));
+					throw new MarkupException("Unexpected tag:");
 				}
 				if(tagCurMatch.Value.Trim('<','>').EndsWith("/",StringComparison.Ordinal)) {
 					//self terminating tags NOT are allowed
 					//this should catch all non-allowed self-terminating tags i.e. <br />, <inherits />, etc...
-					throw new ApplicationException(Lans.g("WikiPages","All elements must have a beginning and ending tag. Unexpected tag:")+" "+s.Substring(iScanInParagraph));
+					throw new MarkupException("All elements must have a beginning and ending tag. Unexpected tag:");
 				}
-				//Nesting of identical tags causes problems: 
-				//<h1><h1>some text</h1></h1>
-				//The first <h1> will match with the first </h1>.
-				//We don't have time to support this outlier, so we will catch it in the validator when they save.
-				//One possible strategy here might be:
-				//idxNestedDuplicate=s.IndexOf("<"+tagName+">");
-				//if(idxNestedDuplicate<s.IndexOf("</"+tagName+">"){
-				//
-				//}
-				//Another possible strategy might be to use regular expressions.
 				tagName=tagCurMatch.Value.Split(new string[] { "<"," ",">" },StringSplitOptions.RemoveEmptyEntries)[0];//works with tags like <i>, <span ...>, and <img .../>
-				if(s.IndexOf("</"+tagName+">",StringComparison.Ordinal)==-1) {//this will happen if no ending tag.
-					throw new ApplicationException(Lans.g("WikiPages","No ending tag:")+" "+s.Substring(iScanInParagraph));
+				int iScanAfter=GetIndexAfterElement(s,iScanInParagraph,tagName);
+				if(iScanAfter==-1) {//this will happen if no ending tag.
+					throw new MarkupException("No ending tag:");
 				}
 				switch(tagName){
 					case "a":
@@ -434,7 +432,7 @@ namespace OpenPmsDentalBusiness {
 					case "div":
 					case "i": 
 					case "span":
-						iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph,StringComparison.Ordinal)+3+tagName.Length;
+						iScanInParagraph=iScanAfter;
 						continue;//continues scanning this paragraph.
 					case "h1": 
 					case "h2": 
@@ -443,6 +441,7 @@ namespace OpenPmsDentalBusiness {
 					case "ul": 
 					case "table":
 					case "img"://can NOT be self-terminating
+						int iScanBefore=iScanInParagraph;//chopped off below
 						if(iScanInParagraph==0) {//s starts with a non-paragraph tag, so there is no partially assembled paragraph to process.
 							//do nothing
 						}
@@ -453,7 +452,7 @@ namespace OpenPmsDentalBusiness {
 							iScanInParagraph=0;
 						}
 						//scan to the end of this element
-						int iScanSibling=s.IndexOf("</"+tagName+">",StringComparison.Ordinal)+3+tagName.Length;
+						int iScanSibling=iScanAfter-iScanBefore;
 						//tags without a closing tag were caught above.
 						//move the non-paragraph content over to s new.
 						if(tagName=="img") {//wrap in <p> tags so IE prints properly and rotated images do not overlap other content
@@ -466,7 +465,7 @@ namespace OpenPmsDentalBusiness {
 						//scanning will start a totally new paragraph
 						break;
 					default:
-						iScanInParagraph=s.IndexOf("</"+tagName+">",iScanInParagraph,StringComparison.Ordinal)+3+tagName.Length;
+						iScanInParagraph=iScanAfter;
 						continue;//continues scanning this paragraph
 				}
 			}
@@ -474,18 +473,25 @@ namespace OpenPmsDentalBusiness {
 			#endregion
 			#region aggregation
 			doc=new XmlDocument();
+			doc.PreserveWhitespace=true;//a space between two marks is text too: "<b>one</b> <i>two</i>"
 			using(StringReader reader=new StringReader(strbSnew.ToString())) {
 				doc.Load(reader);
 			}
+			RemoveLayoutSpaces(doc.DocumentElement);
 			StringBuilder strbOut=new StringBuilder();
 			XmlWriterSettings settings=new XmlWriterSettings();
-			settings.Indent=true;
-			settings.IndentChars="\t";
+			settings.ConformanceLevel=ConformanceLevel.Fragment;
 			settings.OmitXmlDeclaration=true;
 			settings.NewLineChars="\n";
-			using(XmlWriter writer=XmlWriter.Create(strbOut,settings)) {
-				doc.WriteTo(writer);
+			//Each paragraph, heading, list, table and picture on a line of its own, and nothing added within it: a line break between "<b>one</b><i>two</i>" would show as a space.
+			strbOut.Append("<body>");
+			foreach(XmlNode xmlNode in doc.DocumentElement.ChildNodes) {
+				strbOut.Append("\n\t");
+				using(XmlWriter writer=XmlWriter.Create(strbOut,settings)) {
+					xmlNode.WriteTo(writer);
+				}
 			}
+			strbOut.Append(doc.DocumentElement.HasChildNodes ? "\n</body>" : "</body>");
 			//spaces can't be handled prior to this point because &nbsp; crashes the xml parser.
 			strbOut.Replace("  ","&nbsp;&nbsp;");//handle extra spaces. 
 			strbOut.Replace("<td></td>","<td>&nbsp;</td>");//force blank table cells to show not collapsed
@@ -497,6 +503,31 @@ namespace OpenPmsDentalBusiness {
 			}
 			return strbOut.ToString();
 			#endregion aggregation
+		}
+
+		///<summary>The elements of a table and of a list hold no text of their own. Spaces between them are the layout of whoever typed them, and would show above the table as soon as they are non-breaking.</summary>
+		private static void RemoveLayoutSpaces(XmlElement xmlElement) {
+			bool isLayout=xmlElement.Name.ToLowerInvariant().In("table","thead","tbody","tfoot","tr","colgroup","ul","ol");
+			foreach(XmlNode xmlNode in xmlElement.ChildNodes.Cast<XmlNode>().ToList()) {
+				if(xmlNode is XmlElement xmlElementChild) {
+					RemoveLayoutSpaces(xmlElementChild);
+				}
+				else if(isLayout && (xmlNode is XmlWhitespace || xmlNode is XmlSignificantWhitespace)) {
+					xmlNode.Value="\n";
+				}
+			}
+		}
+
+		///<summary>Where the element that starts at index ends, after its own ending tag: elements of the same name can be within it, as a color within a font. -1 without an ending tag.</summary>
+		private static int GetIndexAfterElement(string s,int index,string tagName) {
+			int countOpen=0;
+			for(Match match=new Regex("<(?<end>/?)"+Regex.Escape(tagName)+@"(?=[\s>])[^>]*>").Match(s,index);match.Success;match=match.NextMatch()) {
+				countOpen+=match.Groups["end"].Value=="/" ? -1 : 1;
+				if(countOpen==0) {
+					return match.Index+match.Length;
+				}
+			}
+			return -1;
 		}
 
 		/// <summary>Uses regex to remove the formatting around OD Markup strings and HTML tags</summary>
@@ -544,7 +575,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				lines[i]=lines[i].Replace("\r","");
 				//Exactly matches the format of a table row that has been processed most of the way at this point. Each set of parenthesis is a different match group that will be used below for processing prefixchars into ul/ol and li tags. Example: <td Width="100"><p>*1<br/>*2</p></td>
-				string patternListsInTable=@"<td Width=""\d+"">(<p>(.+)</p>)</td>";
+				string patternListsInTable=@"<td(?: Width=""\d+"")?>(<p>(.+)</p>)</td>";
 				StringBuilder stringBuilder=new StringBuilder();
 				Match match=Regex.Match(lines[i],patternListsInTable);
 				if(match.Success) {//There are list(s) present in table(s)

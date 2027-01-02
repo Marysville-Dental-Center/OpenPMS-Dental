@@ -4,7 +4,6 @@
 # Set by "insert": the generated insert writes it whatever the object holds: "now", or "database" for a time stamp.
 # Set by a file and its method: the source text that gives the column another value there. An Insert of the business layer is listed for every column; another method, a window's for example, only
 # where it makes the object itself and the class gives the column a value.
-activeinstance	DateTRecorded	OpenPmsDentalBusiness/Data Interface/ActiveInstances.cs Insert	DateTime.Now
 adjustment	AdjNote	OpenPmsDentalBusiness/Data Interface/Adjustments.cs Insert	VendorDirect.CardNote.WithoutCardNumbers(adjustment.AdjNote,null)
 adjustment	DateEntry	insert	now
 adjustment	SecDateTEdit	insert	database
@@ -82,8 +81,8 @@ benefit	Percent	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateAgeLimita
 benefit	Percent	OpenPmsDentalBusiness/Data Interface/Benefits.cs CreateFrequencyBenefit	-1
 benefit	Percent	OpenPmsDentalBusiness/Data Interface/InsPendings.cs AddDefaultBenefits	-1
 benefit	Percent	OpenPmsDentalBusiness/Data Interface/InsPendings.cs AddDefaultBenefits	listCovCats[i].DefaultPercent
-benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	(int)(PIn.Double(Segment.Get(8))*100)
-benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	100-(int)(PIn.Double(Segment.Get(8))*100)
+benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	ToWholePercent(100-PIn.Double(Segment.Get(8))*100)
+benefit	Percent	OpenPmsDentalBusiness/X12/EB271.cs EB271	ToWholePercent(PIn.Double(Segment.Get(8))*100)
 benefit	Percent	WpfControlsOD/Bridges/Trojan.cs ProcessTextToObject	percent
 benefit	Percent	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	-1
 benefit	Percent	WpfControlsOD/Frms/FrmPatientAddAll.xaml.cs butSave_Click	listCovCats[i].DefaultPercent
@@ -442,7 +441,6 @@ sigmessage	MessageDateTime	insert	now
 signalod	FKeyType	OpenPmsDental/Forms/FormPatientMerge.cs MergeThroughApi	KeyType.Task
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs DataValid_BecameInvalid	KeyType.Task
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs DataValid_BecameInvalid	KeyType.UserOd
-signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs PreprocessForTasks	KeyType.Undefined
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDental.cs lightSignalGrid1_ButtonClick	KeyType.SigMessage
 signalod	FKeyType	OpenPmsDental/Main Modules/FormOpenDentalTasks.cs TakeTaskSignals	x.FKeyType
 signalod	FKeyType	OpenPmsDentalBusiness/Api/EventSignals.cs FromEvent	KeyType.PatNum
@@ -500,7 +498,6 @@ treatplan	SecDateTEdit	insert	database
 treatplan	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/TreatPlans.cs Insert	Security.CurUser.UserNum
 tsitranslog	TransDateTime	insert	now
 updatehistory	DateTimeUpdated	insert	now
-userod	UserNumCEMT	OpenPmsDentalBusiness/Data Interface/Userods.cs Insert	userNum
 webforms_log	DateTStamp	insert	database
 webschedrecall	DateTimeEntry	insert	now
 webschedrecall	MessageType	class	-1

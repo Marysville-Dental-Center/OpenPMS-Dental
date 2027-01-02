@@ -48,6 +48,12 @@ namespace OpenPmsDentalBusiness {
 			return ppCharge;
 		}
 
+		///<summary>True for an adjustment of a plan's charges: a debit that takes principal back and nothing else. A charge with interest beside a principal below 0 is none: Recalculate makes such a charge where a
+		///prepayment pays it but for a part of its interest, and that interest is owed like any other.</summary>
+		public static bool IsAdjustment(PayPlanCharge payPlanCharge) {
+			return payPlanCharge.ChargeType==PayPlanChargeType.Debit && payPlanCharge.Principal<0 && CompareDouble.IsZero(payPlanCharge.Interest);
+		}
+
 		/// <summary>Allocate money for payplan adjustments for one or multiple adjustments.</summary>
 		public static List<PayPlanCharge> CreatePayPlanAdjustments(double negAdjAmt,List<PayPlanCharge> listPayPlanCharges,double totalNegFutureAdjs) {
 			double moneyToAllocate=(totalNegFutureAdjs+negAdjAmt)*-1;//the total amount of ALL future adjustments, existing + new. 
@@ -55,10 +61,9 @@ namespace OpenPmsDentalBusiness {
 			List<PayPlanCharge> listRemainingCharges=listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal >= 0)
 				.OrderByDescending(x => x.ChargeDate).ToList();
 			//Get a list of all current adjustments for the payment plan. (Existing before the newly added adjustment).
-			List<PayPlanCharge> listCurAdjs=listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal<0 
-				&& x.ChargeDate > DateTime_.Today);
+			List<PayPlanCharge> listCurAdjs=listPayPlanCharges.FindAll(x => IsAdjustment(x) && x.ChargeDate > DateTime_.Today);
 			//Remove all the adjustments so we can more easily move money around and redistribute if necessary.
-			listPayPlanCharges.RemoveAll(x => x.ChargeType==PayPlanChargeType.Debit && x.Principal<0 && x.ChargeDate > DateTime_.Today);
+			listPayPlanCharges.RemoveAll(x => IsAdjustment(x) && x.ChargeDate > DateTime_.Today);
 			foreach(PayPlanCharge charge in listRemainingCharges) {
 				double chargeAmtRemaining=(charge.Principal);//The amount that can still be adjusted off of this charge, how much is left.
 				#region Re-allocate existing adjustments
@@ -240,16 +245,14 @@ namespace OpenPmsDentalBusiness {
 					retVal["Provider"]=Providers.GetAbbr(payPlanCharge.ProvNum);//1 Prov Abbr
 			}
 			retVal["Description"]=descript;//2 Descript
-			if(payPlanCharge.Principal<0) { //it's a patient payment plan adjustment (non-dynamic)
+			if(!isDynamic && IsAdjustment(payPlanCharge)) { //it's a patient payment plan adjustment (non-dynamic)
 				retVal["Principal"]="";
 				retVal["Interest"]="";//4 Interest
 				retVal["Due"]="";//5 Due
 				retVal["Payment"]="";//6 Payment (filled later)
-				if(!isDynamic) { 
-					retVal["Adjustment"]=payPlanCharge.Principal.ToStringNetFx("f");//7
-				}
+				retVal["Adjustment"]=payPlanCharge.Principal.ToStringNetFx("f");//7
 			}
-			else {
+			else {//of a dynamic plan also a day that takes back what was charged too much (IsOffset): it lowers the balance like any charge raises it
 				retVal["Principal"]=payPlanCharge.Principal.ToStringNetFx("f");//3 Principal
 				retVal["Interest"]=interestAmt;//4 Interest
 				retVal["Due"]=paymentDue;//5 Due
@@ -259,7 +262,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			retVal["Balance"]="";//8 Balance (filled later)
-			if(payPlanCharge.Principal<0) {
+			if(IsAdjustment(payPlanCharge)) {
 				retVal["Type"]=PayPlanEntryType.adjustment.ToString();
 			}
 			else {
@@ -279,10 +282,13 @@ namespace OpenPmsDentalBusiness {
 			if(isDownPayment) {//25.1: payplancharge.IsDownPayment, not the note text, marks the down payment.
 				descript=payPlanList[2].ToString();
 			}
+			else if(note.Contains("recalculated based on")) {//not one of the numbered charges; as in the plan's window
+				descript=payPlanList[2].ToString();
+			}
 			else if(note.Contains("increased interest:")) {//description
 				descript="#"+(payPlanListOrdinal+1)+" Increased Interest:";
 			}
-			else if(PIn.Double(payPlanList[6].ToString())>0) {//payment
+			else if(PIn.Double(payPlanList[6].ToString())!=0) {//payment, or money given back
 				descript=payPlanList[2].ToString();
 			}
 			else if(payPlanList[2].ToString().StartsWith("#-")) {
@@ -623,42 +629,61 @@ namespace OpenPmsDentalBusiness {
 				if(ppCharge.Interest==0) {
 					recalcData.ChargesWithInterestCount--;//Decrement so interest gets divided correctly for remaining charges when not recalculating interest.
 				}
-				HandleLastCharge(recalcData,ppCharge,terms);
+				bool isLastCharge=HandleLastCharge(recalcData,ppCharge,terms);
 				recalcData.OverpaidDecrementingAmt-=overPaidAmtApplied;
 				recalcData.PrincipalDecrementingAmt-=overPaidAmtApplied;
-				if(recalcData.PrincipalDecrementingAmt<0) {//If overpayment is greater than principal, a negative charge must be made to offset this.
-					ppCharge.Principal=(double)(0-recalcData.OverpaidDecrementingAmt+recalcData.PrincipalDecrementingAmt);
-					ppCharge.Interest=0;
+				if(recalcData.PrincipalDecrementingAmt<0) {//More was paid ahead than the principal that is left: no charge takes it back.
+					ppCharge.Principal=0;
+					ppCharge.Interest=recalcData.IsRecalculateInterest || ppCharge.ChargeDate.Date<terms.DateInterestStart.Date ? 0 : (double)recalcData.InterestUnpaidDecrementingAmt;
+					recalcData.InterestUnpaidDecrementingAmt-=(decimal)ppCharge.Interest;
 					recalcData.PrincipalDecrementingAmt=0;
 				}
 				else {
 					recalcData.PrincipalDecrementingAmt-=(decimal)ppCharge.Principal;
 					recalcData.InterestUnpaidDecrementingAmt-=(decimal)ppCharge.Interest;
 				}
+				if(isLastCharge) {
+					recalcData.PrincipalDecrementingAmt=0;//it has all that was left
+				}
 				recalcData.ListChargesToAdd.Add(ppCharge);
 			}
 			HandleIncreasedInterest(recalcData,terms);
+			//All principal is charged, but the interest is kept as it was and some of it is still to come: it stays, as one charge. After HandleIncreasedInterest, which would replace it by the interest on what is overdue.
+			//Not when the next charge comes before the interest begins: a plan that is paid off by then has none, as in HandleLastCharge.
+			if(recalcData.ListChargesToAdd.Count==0 && !recalcData.IsRecalculateInterest && CompareDecimal.IsGreaterThanZero(recalcData.InterestUnpaidDecrementingAmt)
+				&& recalcData.FirstFutureChargeDate.Date>=terms.DateInterestStart.Date)
+			{
+				recalcData.ListChargesToAdd.Add(CreateDebitCharge(recalcData.PayPlan,recalcData.Fam,recalcData.ProvNum,recalcData.ClinicNum,0,(double)recalcData.InterestUnpaidDecrementingAmt,
+					recalcData.FirstFutureChargeDate,""));
+			}
 			//Remove old future charges and add new recalculated ones.
 			recalcData.ListPayPlanCharges.RemoveAll(x => recalcData.ListFutureDebits.Contains(x));
 			recalcData.ListPayPlanCharges.AddRange(recalcData.ListChargesToAdd);
+			if(!recalcData.IsRecalculateInterest && CompareDouble.IsGreaterThan(recalcData.InterestFutureUnpaidAmt,0) && recalcData.FirstFutureChargeDate.Date<terms.DateInterestStart.Date
+				&& recalcData.ListChargesToAdd.All(x => CompareDouble.IsZero(x.Interest) && x.ChargeDate.Date<terms.DateInterestStart.Date))//not what rounding took
+			{
+				recalcData.InterestFallenAway=recalcData.InterestFutureUnpaidAmt;
+			}
 		}
 
 		///<summary>If past payments total is greater than past charges total,
-		///adds a charge to listPayPlanCharges for the overpayment amount and returns this amount.</summary>
+		///adds a charge to listPayPlanCharges for the overpayment amount and returns this amount. The charge is principal, so it is never more than the principal that is left: what was paid beyond it stands as paid ahead on the plan.
+		///Returns the amount of that charge, or what is missing (below 0) when less was paid than charged.</summary>
 		private static double CreateChargeMatchOverpayment(PayPlanRecalculationData recalcData) 
 		{
 			double pastSplitsTotal=recalcData.ListPaySplits.Where(x => x.DatePay<=DateTime_.Today).Sum(x => x.SplitAmt);
 			double pastDebitsTotal=recalcData.ListPastDebits.Sum(x => x.Principal+x.Interest);
-			double overpaidAmount=pastSplitsTotal-pastDebitsTotal;
-			if(CompareDecimal.IsGreaterThanZero(overpaidAmount)) {
+			double overpaidAmount=Math.Round(pastSplitsTotal-pastDebitsTotal,recalcData.Terms.RoundDec);
+			double principalOfCharge=Math.Min(overpaidAmount,Math.Max(recalcData.PrincipalRemaining,0));
+			if(CompareDecimal.IsGreaterThanZero(principalOfCharge)) {
 				string note="Recalculated based on pay on principal";
 				if(recalcData.IsPrepay) {
 					note="Recalculated based on prepayment";
 				}
-				recalcData.ListPayPlanCharges.Add(CreateDebitCharge(recalcData.PayPlan,recalcData.Fam,recalcData.ProvNum,recalcData.ClinicNum,overpaidAmount,
+				recalcData.ListPayPlanCharges.Add(CreateDebitCharge(recalcData.PayPlan,recalcData.Fam,recalcData.ProvNum,recalcData.ClinicNum,principalOfCharge,
 					0,DateTime_.Today,Lans.g("PayPlanEdit",note)));
 			}
-			return overpaidAmount;
+			return principalOfCharge;
 		}
 
 		///<summary>Gets the date of the next future debit or the next period date after the last debit if no future debits exist.</summary>
@@ -707,12 +732,17 @@ namespace OpenPmsDentalBusiness {
 				return Math.Round((double)recalcData.PrincipalDecrementingAmt*recalcData.PeriodRate,roundDec);
 			}
 			//Otherwise, divide the remaining interest amongst all future payments by payment count or period payment amount
+			double interest;
 			if(recalcData.PaymentRemainingCount>0) {
 				//Fully prepaid charges will have no interest
-				return Math.Round(recalcData.InterestFutureUnpaidAmt/recalcData.ChargesWithInterestCount,roundDec);
+				interest=Math.Round(recalcData.InterestFutureUnpaidAmt/recalcData.ChargesWithInterestCount,roundDec);
 			}
-			return Math.Round(recalcData.InterestFutureUnpaidAmt/
-				((recalcData.PrincipalRemaining+recalcData.InterestFutureUnpaidAmt)/(double)recalcData.PeriodPaymentAmt),roundDec);
+			else {
+				interest=Math.Round(recalcData.InterestFutureUnpaidAmt/
+					((recalcData.PrincipalRemaining+recalcData.InterestFutureUnpaidAmt)/(double)recalcData.PeriodPaymentAmt),roundDec);
+			}
+			//Each share is rounded, so the charges before may have taken a few cents more than theirs: never more than what is left, or the last charge has interest below 0.
+			return Math.Min(interest,Math.Max((double)recalcData.InterestUnpaidDecrementingAmt,0));
 		}
 
 		///<summary>Calculates principal for current charge being recalculated.</summary>
@@ -730,7 +760,7 @@ namespace OpenPmsDentalBusiness {
 			decimal retVal=0;
 			if(recalcData.OverpaidDecrementingAmt>0) {
 				//Set to zero if full charge is prepaid
-				if((double)recalcData.OverpaidDecrementingAmt>=ppCharge.Principal+ppCharge.Interest) {//principal+interest always equals period pay amount.
+				if(recalcData.OverpaidDecrementingAmt>=(decimal)ppCharge.Principal+(decimal)ppCharge.Interest) {//as decimals: as doubles the sum can be a hair above the payment it is//principal+interest always equals period pay amount.
 					retVal=(decimal)(ppCharge.Principal+ppCharge.Interest);
 					ppCharge.Principal=0;
 					ppCharge.Interest=0;
@@ -740,7 +770,7 @@ namespace OpenPmsDentalBusiness {
 					ppCharge.Principal-=(double)recalcData.OverpaidDecrementingAmt;
 					if(recalcData.IsRecalculateInterest && ppCharge.ChargeDate.Date>=terms.DateInterestStart.Date) {
 						ppCharge.Interest=
-							Math.Round(((double)(recalcData.PrincipalDecrementingAmt-recalcData.OverpaidDecrementingAmt)*recalcData.PeriodRate),terms.RoundDec);
+							Math.Round(((double)Math.Max(0,recalcData.PrincipalDecrementingAmt-recalcData.OverpaidDecrementingAmt)*recalcData.PeriodRate),terms.RoundDec);
 					}
 					retVal=recalcData.OverpaidDecrementingAmt;
 				}
@@ -749,18 +779,21 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Principal and Interest for last charge may need to be adjusted so that full amount of interest and principal remaining
-		///are used up.</summary>
-		private static void HandleLastCharge(PayPlanRecalculationData recalcData, PayPlanCharge ppCharge,PayPlanTerms terms)
+		///are used up. What is paid ahead and not yet used is principal that the charge for the overpayment has already: it is not charged once more.
+		///Returns whether this is the last charge.</summary>
+		private static bool HandleLastCharge(PayPlanRecalculationData recalcData, PayPlanCharge ppCharge,PayPlanTerms terms)
 		{
 			//check to see if this charge is the last one on the amortization schedule
 			if(recalcData.PaymentRemainingCount>0 && recalcData.ListChargesToAdd.Count()==recalcData.PaymentRemainingCount-1
 				|| recalcData.PrincipalDecrementingAmt+(decimal)ppCharge.Interest<=recalcData.PeriodPaymentAmt)
 			{
-				ppCharge.Principal=(double)recalcData.PrincipalDecrementingAmt;
+				ppCharge.Principal=(double)Math.Max(0,recalcData.PrincipalDecrementingAmt-Math.Max(recalcData.OverpaidDecrementingAmt,0));
 				if(!recalcData.IsRecalculateInterest && ppCharge.ChargeDate.Date>=terms.DateInterestStart.Date) {
 					ppCharge.Interest=(double)recalcData.InterestUnpaidDecrementingAmt;
 				}
+				return true;
 			}
+			return false;
 		}
 
 		///<summary>If interest for next charge was changed, adjust note. If we have reached the end of the schedule, a new charge may need to be added
@@ -2493,6 +2526,8 @@ namespace OpenPmsDentalBusiness {
 			public bool IsPrepay;
 			///<summary>Indicates whether the recalculate interest box was checked on the Payment Plan Recalculate window.</summary>
 			public bool IsRecalculateInterest;
+			///<summary>Set by RecalculateScheduleCharges: the interest that was still to come and was to be kept, when the plan now ends before its interest begins and has none of it. Else 0.</summary>
+			public double InterestFallenAway;
 			///<summary>Principal that is yet to be charged. Equals total principal minus the sum of principal for past debits.</summary>
 			public double PrincipalRemaining;
 			///<summary>Sum of interest for future debits.</summary>
@@ -2546,11 +2581,11 @@ namespace OpenPmsDentalBusiness {
 				recalcData.ListPaySplits=listPaySplits;
 				recalcData.IsPrepay=isPrepay;
 				recalcData.IsRecalculateInterest=isRecalculateInterest;
-				recalcData.InterestFutureUnpaidAmt=recalcData.ListFutureDebits.Sum(x => x.Interest);
+				recalcData.InterestFutureUnpaidAmt=Math.Round(recalcData.ListFutureDebits.Sum(x => x.Interest),terms.RoundDec);
 				recalcData.InterestUnpaidDecrementingAmt=(decimal)recalcData.InterestFutureUnpaidAmt;
 				recalcData.PeriodRate=CalcPeriodRate(terms.APR,terms.Frequency);
 				recalcData.FirstFutureChargeDate=CalcNextChargeDateForRecalc(terms.Frequency,recalcData);
-				recalcData.PrincipalRemaining=terms.PrincipalAmount-recalcData.ListPastDebits.Sum(x => x.Principal);
+				recalcData.PrincipalRemaining=Math.Round(terms.PrincipalAmount-recalcData.ListPastDebits.Sum(x => x.Principal),terms.RoundDec);
 				recalcData.PeriodPaymentAmt=CalcPeriodPaymentForRecalc(terms,recalcData);
 				if(listPayPlanLinks!=null) {
 					recalcData.ListPayPlanLinks=listPayPlanLinks;

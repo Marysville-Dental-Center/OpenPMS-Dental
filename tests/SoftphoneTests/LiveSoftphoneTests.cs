@@ -215,6 +215,43 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			await LiveSoftphone.WaitUntil(() => a.Call?.Status==SoftphoneCallStatus.Connected && a.Call.IsSecure && b.Call?.IsSecure==true,"TLS and SRTP");
 		}
 
+		///<summary>A workstation whose encrypted calls are set to Optional calls out, whatever the transport: encrypted over TLS when the phone
+		///system has SRTP, plain otherwise. PJSIP refuses the call itself when SRTP is asked for over UDP or TCP.</summary>
+		[DataTestMethod]
+		[DataRow(SipTransportKind.Udp,false,false)]
+		[DataRow(SipTransportKind.Tcp,false,false)]
+		[DataRow(SipTransportKind.Udp,true,false)]
+		[DataRow(SipTransportKind.Tcp,true,false)]
+		[DataRow(SipTransportKind.Tls,false,false)]
+		[DataRow(SipTransportKind.Tls,true,true)]
+		public async Task Srtp_Optional_CallsOut(SipTransportKind transport,bool hasPhoneSystemSrtp,bool isEncrypted) {
+			using LiveSoftphone workstation=LiveSoftphone.Create("a");
+			using LiveSoftphone phoneSystem=LiveSoftphone.Create("b");
+			await workstation.StartAsync(WorkstationOptions(transport));
+			await phoneSystem.StartAsync(PhoneSystemOptions(transport,hasPhoneSystemSrtp));
+			await workstation.Engine.CallAsync(DialString.ToUri("5550108","127.0.0.1",phoneSystem.Engine.LocalPort,transport),"5550108");
+			await phoneSystem.Engine.AnswerAsync((await phoneSystem.WaitForIncomingAsync()).CallId);
+			await AssertConnectedAsync(workstation,phoneSystem,isEncrypted);
+		}
+
+		///<summary>And it rings when the phone system calls it.</summary>
+		[DataTestMethod]
+		[DataRow(SipTransportKind.Udp,false,false)]
+		[DataRow(SipTransportKind.Tcp,false,false)]
+		[DataRow(SipTransportKind.Udp,true,false)]
+		[DataRow(SipTransportKind.Tcp,true,false)]
+		[DataRow(SipTransportKind.Tls,false,false)]
+		[DataRow(SipTransportKind.Tls,true,true)]
+		public async Task Srtp_Optional_IsCalled(SipTransportKind transport,bool hasPhoneSystemSrtp,bool isEncrypted) {
+			using LiveSoftphone workstation=LiveSoftphone.Create("a");
+			using LiveSoftphone phoneSystem=LiveSoftphone.Create("b");
+			await workstation.StartAsync(WorkstationOptions(transport));
+			await phoneSystem.StartAsync(PhoneSystemOptions(transport,hasPhoneSystemSrtp));
+			await phoneSystem.Engine.CallAsync(DialString.ToUri("5550109","127.0.0.1",workstation.Engine.LocalPort,transport),"5550109");
+			await workstation.Engine.AnswerAsync((await workstation.WaitForIncomingAsync()).CallId);
+			await AssertConnectedAsync(workstation,phoneSystem,isEncrypted);
+		}
+
 		[TestMethod]
 		public async Task NoDialledNumber_InTheLog() {
 			using LiveSoftphone a=LiveSoftphone.Create("a");
@@ -266,6 +303,33 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 		private static SoftphoneEngineOptions RegisterOptions(int registrarPort,string password) {
 			return new SoftphoneEngineOptions { Server="127.0.0.1",Port=registrarPort,Transport=SipTransportKind.Udp,UserName=User,Password=password,
 				IsRegister=true,BindAddress="127.0.0.1",IsNullAudio=true,SrtpMode=SipSrtpMode.Off };
+		}
+
+		private static async Task AssertConnectedAsync(LiveSoftphone workstation,LiveSoftphone phoneSystem,bool isEncrypted) {
+			await LiveSoftphone.WaitUntil(() => workstation.Call?.Status==SoftphoneCallStatus.Connected
+				&& phoneSystem.Call?.Status==SoftphoneCallStatus.Connected && workstation.Call.IsSecure==isEncrypted
+				&& phoneSystem.Call.IsSecure==isEncrypted,"connected, "+(isEncrypted ? "encrypted" : "not encrypted"));
+		}
+
+		///<summary>What the program gives its softphone for a workstation's settings with SRTP on Optional; on 127.0.0.1, without registration
+		///and sound.</summary>
+		private static SoftphoneEngineOptions WorkstationOptions(SipTransportKind transport) {
+			SoftphoneSettings settings=new SoftphoneSettings { Server="127.0.0.1",Transport=transport,Port=SoftphoneSettings.GetDefaultPort(transport),
+				UserName=User,VerifyServerCertificate=false,SrtpMode=SipSrtpMode.Optional };
+			SoftphoneEngineOptions options=SoftphoneEngineOptions.FromSettings(settings,"");
+			options.IsRegister=false;
+			options.BindAddress="127.0.0.1";
+			options.IsNullAudio=true;
+			return options;
+		}
+
+		///<summary>The other side: plain calls only, or SRTP offered and taken over any transport, as some phone systems do.</summary>
+		private static SoftphoneEngineOptions PhoneSystemOptions(SipTransportKind transport,bool hasSrtp) {
+			SoftphoneEngineOptions options=DirectOptions("pbx");
+			options.Transport=transport;
+			options.IsVerifyServer=false;
+			options.SrtpMode=hasSrtp ? SipSrtpMode.Optional : SipSrtpMode.Off;
+			return options;
 		}
 
 		private static SoftphoneEngineOptions DirectOptions(string user) {

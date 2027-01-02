@@ -239,9 +239,8 @@ namespace OpenPmsDental{
 			List<Sheet> listSheets=new List<Sheet>(); //for saving
 			FormsLeftOut formsLeftOut=new FormsLeftOut();
 			for(int i=0;i<frmSheetPicker.ListSheetDefsSelected.Count;i++) {
-				PdfDocument document=new PdfDocument();
-				PdfPage page=new PdfPage();
 				string filePathAndName="";
+				List<Sheet> listSheetsOfLetter=new List<Sheet>();
 				for(int j=0;j<gridMain.SelectedIndices.Length;j++) {
 					sheetDef=frmSheetPicker.ListSheetDefsSelected[i];
 					sheet=SheetUtil.CreateSheet(sheetDef,PIn.Long(((DataRow)gridMain.SelectedGridRows[j].Tag)["PatNum"].ToString()));
@@ -256,18 +255,16 @@ namespace OpenPmsDental{
 					}
 					sheet.SheetFields.Sort(SheetFields.SortDrawingOrderLayers);
 					SheetUtil.CalculateHeights(sheet);
-					//SheetPrinting.PagesPrinted=0;//Clear out the pages printed variable before printing all pages for this pdf.
-					int pageCount=Sheets.CalculatePageCount(sheet,SheetPrinting.PrintMargin);
-					int yPos=0;
-					for(int k=0;k<pageCount;k++) {
-						page=document.AddPage();
-						yPos=SheetPrinting.CreatePdfPage(sheet,page,null,null,null,yPos,k);
-					}
-					listSheets.Add(sheet);
+					listSheetsOfLetter.Add(sheet);
 				}
-				if(document.PageCount==0) {
+				if(listSheetsOfLetter.Count==0) {
 					continue;//none was filled
 				}
+				PdfDocument document=SheetPrinting.CreatePdfOfSheets(listSheetsOfLetter);
+				if(document==null) {
+					continue;
+				}
+				listSheets.AddRange(listSheetsOfLetter);
 				filePathAndName=PrefC.GetRandomTempFile(".pdf");
 				document.Save(filePathAndName);
 				ODFileUtils.ShellOpen(filePathAndName);
@@ -290,6 +287,7 @@ namespace OpenPmsDental{
 		  int patientsPrinted=0;
 		  string text;
 			FormsLeftOut formsLeftOut=new FormsLeftOut();
+			List<(string text,string name)> listTexts=new List<(string text,string name)>();
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				text="";
 				//print single label
@@ -297,9 +295,10 @@ namespace OpenPmsDental{
 		    text=curRow["FName"].ToString()+" "+curRow["LName"].ToString()+"\r\n";
 		    text+=curRow["address"].ToString()+"\r\n";
 		    text+=curRow["City"].ToString()+", "+curRow["State"].ToString()+" "+curRow["Zip"].ToString()+"\r\n";
-		    LabelSingle.PrintText(0,text,formsLeftOut,curRow["LName"]+", "+curRow["FName"]);
+		    listTexts.Add((text,curRow["LName"]+", "+curRow["FName"]));
 		    patientsPrinted++;
 			}
+			LabelSingle.PrintTexts(listTexts,formsLeftOut);
 			formsLeftOut.Show();
 		}
 

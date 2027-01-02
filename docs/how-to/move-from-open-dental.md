@@ -23,7 +23,7 @@ Your version is in Open Dental under Help > About, and in the `DataBaseVersion` 
 - **The OpenPMS API server:** the program works through the practice's own server. It is set up and tried before the day.
 - **Patients who share an e-mail address:** in Open PMS each patient has a different one, or none. Families often share one: leave it with one member and take it off the others, in Open Dental, before the day
   ([runbook, step 0.2.1](../admin/adoption-runbook.md#0-preparation-the-week-before)).
-- **A practice in Canada** can't move to this version.
+- **A practice in Canada** can't send claims electronically yet: [what works there](claims-in-canada.md).
 - **Messages with other programs (HL7), or eClinicalWorks:** a practice that depends on them can't move to this version. The OpenPMS API will exchange them later ([design](../specs/api-hl7.md)).
 - **User queries and report files of your own** are not in this program. The built-in reports are.
 - **Programs that read the database themselves,** such as reporting tools or portals: list them. They go on when they are pointed at the new database. Ask the vendor whether the program can read through the OpenPMS API.

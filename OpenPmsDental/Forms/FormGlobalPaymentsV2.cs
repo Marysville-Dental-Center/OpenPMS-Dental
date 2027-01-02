@@ -208,7 +208,7 @@ namespace OpenPmsDental {
 			if(FuncStartCard==null && transType==GpV2TransType.Sale && _patient!=null && !CardSameAmountL.Confirm(this,_patient.PatNum,amount,PayNumFrom)) {
 				return;
 			}
-			if(ChargeDoubtOut!=null && MessageBox.Show(this,ChargeDoubtOut.GetAskAgainText(),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+			if(ChargeDoubtOut!=null && MessageBox.Show(this,ChargeDoubtOut.GetAskAgainText(),GlobalPaymentsV2.DisplayName,MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) {
 				return;
 			}
 			if(transType==GpV2TransType.Void

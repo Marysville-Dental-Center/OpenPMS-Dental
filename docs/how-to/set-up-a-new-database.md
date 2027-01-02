@@ -14,7 +14,7 @@ For a practice that begins with Open PMS - Dental: the server with an empty prac
 | **The setup** of the version that the notes of the server's release name | `OpenPmsDental-<version>-Setup.exe`, from this project's releases |
 | **Somewhere else for backups** | the server makes them at night; take a copy out of the building |
 
-Not with this version: a practice in Canada, and messages with other programs by HL7.
+Not with this version: messages with other programs by HL7, and sending claims electronically in Canada ([what works there](claims-in-canada.md)).
 
 ## Steps
 

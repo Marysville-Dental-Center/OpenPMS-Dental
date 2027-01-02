@@ -14,7 +14,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public const string FeatureClinicalArea="ClinicalArea";
 
 		///<summary>The tables whose rows are saved one by one, or as a list, by the one adapter.</summary>
-		private static readonly Type[] _arrayTypesRows=new[] { typeof(Allergy),typeof(AllergyDef),typeof(Disease),typeof(DiseaseDef),typeof(MedicationPat),typeof(Medication),
+		private static readonly Type[] _arrayTypesRows=new[] { typeof(Allergy),typeof(AllergyDef),typeof(Disease),typeof(MedicationPat),typeof(Medication),
 			typeof(FamilyHealth),typeof(RxPat),typeof(ToothInitial),typeof(OrthoHardware),typeof(OrthoHardwareSpec),typeof(OrthoRx),typeof(MedicalOrder),
 			typeof(LabPanel),typeof(LabResult),
 			//The EHR's records
@@ -28,7 +28,9 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			//Health history
 			ApiOperations.SaveMedicalHistory,ApiOperations.ImportHealthHistory,ApiOperations.ReconcilePatientAllergies,ApiOperations.ReconcilePatientProblems,
 			ApiOperations.ReconcilePatientMedications,ApiOperations.ConvertPatientAllergy,ApiOperations.ConvertPatientProblem,ApiOperations.MergeAllergyDefs,
-			ApiOperations.MergeDiseaseDefs,ApiOperations.FillDiseaseDefSnomedCodes,ApiOperations.MergeMedications,ApiOperations.ImportMedications,
+			ApiOperations.MergeDiseaseDefs,ApiOperations.FillDiseaseDefSnomedCodes,
+			ApiRowTables.Get<DiseaseDef>().Get!,ApiRowTables.Get<DiseaseDef>().Create!,ApiRowTables.Get<DiseaseDef>().Update!,ApiRowTables.Get<DiseaseDef>().GetAll!,ApiRowTables.Get<DiseaseDef>().ReplaceAll!,//a problem is deleted with the list
+			ApiOperations.MergeMedications,ApiOperations.ImportMedications,
 			ApiOperations.FindOrCreateMedication,ApiOperations.SaveVitalsign,ApiRowTables.Get<Vitalsign>().Get!,ApiRowTables.Get<Vitalsign>().Delete!,
 			//The EHR's records
 			ApiOperations.GetVaccinePatWhole,ApiOperations.SaveVaccinePat,ApiRowTables.Get<VaccinePat>().Get!,ApiRowTables.Get<VaccinePat>().Delete!,

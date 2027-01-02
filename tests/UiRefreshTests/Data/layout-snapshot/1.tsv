@@ -1806,8 +1806,8 @@ OpenPmsDental/Forms/FormPayPlan.designer.cs	butGoToGuar	294,62	44,23
 OpenPmsDental/Forms/FormPayPlan.designer.cs	textDate	166,209	84,23	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	butChangeGuar	344,62	75,23	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	textGuarantor	166,62	122,23	
-OpenPmsDental/Forms/FormPayPlan.designer.cs	butSave	992,844	75,24	
-OpenPmsDental/Forms/FormPayPlan.designer.cs	label10	427,688	640,17	
+OpenPmsDental/Forms/FormPayPlan.designer.cs	butSave	1096,844	75,24	
+OpenPmsDental/Forms/FormPayPlan.designer.cs	label10	427,688	744,17	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	label13	52,553	108,23	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	label12	92,580	68,23	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	label9	112,35	48,23	
@@ -1850,9 +1850,10 @@ OpenPmsDental/Forms/FormPayPlan.designer.cs	butAdj	367,844	116,24
 OpenPmsDental/Forms/FormPayPlan.designer.cs	textAdjustment	904,519	71,23	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	labelSignature	8,710	362,18	
 OpenPmsDental/Forms/FormPayPlan.designer.cs	signatureBoxWrapper	8,730	362,81	
-OpenPmsDental/Forms/FormPayPlan.designer.cs	gridCharges	427,20	640,495	
-OpenPmsDental/Forms/FormPayPlan.designer.cs	textNote	427,709	640,81	
-OpenPmsDental/Forms/FormPayPlan.designer.cs	.			1075,876
+OpenPmsDental/Forms/FormPayPlan.designer.cs	gridCharges	427,20	744,495	
+OpenPmsDental/Forms/FormPayPlan.designer.cs	textNote	427,709	744,81	
+OpenPmsDental/Forms/FormPayPlan.designer.cs	butMoveMoney	487,844	87,24	
+OpenPmsDental/Forms/FormPayPlan.designer.cs	.			1179,876
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelTotalTx	52,701	100,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textTotalTxAmt	158,701	84,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label1	20,674	132,23	
@@ -1868,7 +1869,7 @@ OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butGoToGuar	273,62	44,23
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textDate	150,23	84,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butChangeGuar	323,62	65,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textGuarantor	158,62	109,23	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butSave	1004,869	75,24	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butSave	1052,869	75,24	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label10	396,537	92,17	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label13	44,593	108,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label12	84,620	68,23	
@@ -1910,18 +1911,18 @@ OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butUnlock	225,89	57,22
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelGuarantor	88,62	64,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textTotalCost	158,566	84,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label15	44,566	108,23	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butPrint	571,869	85,24	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butPrint	619,869	85,24	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butClosePlan	98,869	84,24	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelClosed	461,670	512,15	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butSignPrint	372,869	92,24	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelClosed	509,670	512,15	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butSignPrint	420,869	92,24	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	groupBoxSignature	8,759	380,96	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	signatureBoxWrapper	8,23	351,65	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	comboCategory	158,8	109,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	label2	92,8	60,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	comboSheetDef	158,728	136,23	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelSheetDef	112,728	40,23	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabControl1	396,8	683,521	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabSchedule	2,21	679,498	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabControl1	396,8	731,521	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabSchedule	2,21	727,498	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butAddCharge	426,468	73,22	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	checkUngrouped	213,469	85,20	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textBalanceSum	533,441	138,23	
@@ -1931,20 +1932,21 @@ OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textInterestSum	295,441	68,20
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textPaymentSum	451,441	76,20	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textPrincipalSum	213,441	76,20	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelTotals	115,441	92,23	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	gridCharges	8,8	663,429	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabProduction	2,21	679,489	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	checkShowAttachedPnI	98,460	128,20	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butAddProd	593,459	73,22	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	gridCharges	8,8	711,429	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	tabProduction	2,21	727,489	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	checkShowAttachedPnI	146,460	128,20	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butAddProd	641,459	73,22	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butDeleteProduction	8,459	84,22	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butPrintProduction	232,459	73,22	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	gridLinkedProduction	8,8	663,447	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butPrintProduction	280,459	73,22	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	gridLinkedProduction	8,8	711,447	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	contextMenuLinkedProduction		118,26	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	toolStripMenuItem1		117,22	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	checkProductionLock	158,90	61,20	
 OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelOverchargedWarning	396,654	662,14	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelScheduleNote	396,690	683,36	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textNote	396,556	683,94	
-OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	.			1087,901
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	labelScheduleNote	396,690	731,36	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	textNote	396,556	731,94	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	butMoveMoney	505,468	166,22	
+OpenPmsDental/Forms/FormPayPlanDynamic.Designer.cs	.			1135,901
 OpenPmsDental/Forms/FormPayPlanTemplateEdit.Designer.cs	butSave	420,411	75,24	
 OpenPmsDental/Forms/FormPayPlanTemplateEdit.Designer.cs	label1	82,28	96,23	
 OpenPmsDental/Forms/FormPayPlanTemplateEdit.Designer.cs	textTemplateName	184,28	244,23	
@@ -2257,6 +2259,8 @@ OpenPmsDental/Forms/FormRxEdit.designer.cs	textPatInstructions	138,401	396,82
 OpenPmsDental/Forms/FormRxEdit.designer.cs	label11	16,401	116,23	
 OpenPmsDental/Forms/FormRxEdit.designer.cs	butPrintPatInstructions	232,667	84,24	
 OpenPmsDental/Forms/FormRxEdit.designer.cs	comboClinic	95,595	243,23	
+OpenPmsDental/Forms/FormRxEdit.designer.cs	labelAllergies	402,8	227,23	
+OpenPmsDental/Forms/FormRxEdit.designer.cs	textAllergies	402,35	227,125	
 OpenPmsDental/Forms/FormRxEdit.designer.cs	.			637,699
 OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	butForward	199,12	39,23	
 OpenPmsDental/Forms/FormScheduleDayEdit.designer.cs	butBack	8,12	39,23	

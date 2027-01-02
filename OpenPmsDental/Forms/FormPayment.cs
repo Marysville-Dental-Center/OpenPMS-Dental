@@ -160,7 +160,7 @@ namespace OpenPmsDental {
 			if(Reads_Open()) {//READS-PAYMENTS: the window is filled when its answer has come
 				return;
 			}
-			_loadData=PaymentEdit.GetLoadData(_patient,_payment,IsNew,(IsIncomeTransfer || _payment.PayType==0),ListPaySplitsRefund);
+			_loadData=PaymentEdit.GetLoadData(_patient,_payment,IsNew,(IsIncomeTransfer || Payments.IsIncomeTransfer(_payment)),ListPaySplitsRefund);
 			Fill();
 		}
 
@@ -357,7 +357,8 @@ namespace OpenPmsDental {
 				comboGroupBy.Items.Add("Clinic and Provider");
 			}
 			comboGroupBy.SelectedIndex=0;
-			if(IsIncomeTransfer || _payment.PayType==0) {
+			//A stored payment without a type that has an amount is money whose type is missing: staff select it. As a transfer it could only be saved with its amount taken away.
+			if(IsIncomeTransfer || Payments.IsIncomeTransfer(_payment)) {
 				checkPayTypeNone.Checked=true;
 			}
 			if(_patient.SuperFamily<=0) {
@@ -1212,6 +1213,9 @@ namespace OpenPmsDental {
 					return false;
 				}
 				paySplit.PayPlanNum=formPayPlanSelect.PayPlanNumSelected;
+				if(Plans_IsServed()) {
+					paySplit.PatNum=PayPlanL.GetPayer(_loadData.ListValidPayPlans.Find(x => x.PayPlanNum==paySplit.PayPlanNum),paySplit.PatNum);
+				}
 			}
 			_listPaySplits.Add(paySplit);
 			_payment.PayAmt=PIn.Double(textAmount.Text);
@@ -1238,11 +1242,12 @@ namespace OpenPmsDental {
 
 		///<summary>Executes auto-split logic for the current state of the window and returns the suggested payment splits.</summary>
 		private List<PaySplit> GetSuggestedAutoSplits() {
+			Plans_ReadNow();
 			//Construct and link charges as if this payment window was loaded (but using the current state).
 			List<long> listPatNums=GetFamilyOrSuperFamily().ListPats.Select(x => x.PatNum).ToList();
 			PaymentEdit.ConstructResults constructResults=_loadData.IsServed
 				? PaymentEdit.LinkToAccountCharges(_loadData.ChargeRows,_patient.PatNum,listPatNums,_listPaySplits,_payment,ListAccountEntriesPayFirst,checkPayTypeNone.Checked,_doPreferCurrentPat,
-					doIncludeExplicitCreditsOnly:false)
+					doIncludeExplicitCreditsOnly:false,listPlanStandings:_loadData.ListPlanStandings)
 				: PaymentEdit.ConstructAndLinkChargeCredits(listPatNums,_patient.PatNum,_listPaySplits,_payment
 					,ListAccountEntriesPayFirst,checkPayTypeNone.Checked,_doPreferCurrentPat,_loadData);
 			//Execute auto-split logic and return the suggested splits.
@@ -1418,17 +1423,19 @@ namespace OpenPmsDental {
 			}
 			decimal amount=formAmountEdit.Amount;
 			//Warn the user if they chose to overpay the selected account entries which will put them into the negative.
-			if(amountEndTotal < amount) {
+			List<decimal> listAmounts=PaymentEdit.ShareAmongCharges(accountEntryArray.Select(x => x.AmountEnd).ToList(),amount,out bool isAbove);
+			if(accountEntryArray.Length==1 ? amountEndTotal < amount : isAbove) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"One or more Outstanding Charges will be negative.  Continue?","Overpaid Charge Warning")) {
 					return;
 				}
 			}
-			List<AccountEntry> listAccountEntries=accountEntryArray.ToList();
-			for(int i = 0;i<listAccountEntries.Count;i++) {
-				int splitCountOld=_listPaySplits.Count;
-				CreateSplit(listAccountEntries[i],amount,true);
-				if(_listPaySplits.Count > 0 && splitCountOld!=_listPaySplits.Count) {
-					amount-=(decimal)_listPaySplits.Last().SplitAmt;
+			if(accountEntryArray.Length==1) {
+				CreateSplit(accountEntryArray[0],amount,true);
+				return;
+			}
+			for(int i=0;i<accountEntryArray.Length;i++) {
+				if(listAmounts[i]!=0) {
+					CreateSplit(accountEntryArray[i],listAmounts[i],true);
 				}
 			}
 		}
@@ -2630,6 +2637,7 @@ namespace OpenPmsDental {
 			}
 			UpdateChargeTotalWithSelectedEntries();
 			_isInit=false;
+			Plans_Ask();
 		}
 
 
@@ -3107,6 +3115,10 @@ namespace OpenPmsDental {
 
 		///<summary>Checks if the dynamic payment plan has any charges with overpaid interest or principal. If it does, prompts the user to balance on prepay, principal, or return to payment page. Returns false if the user wants to stay in the Payment window.</summary>
 		private bool CheckDynamicPaymentPlanRebalance() {
+			_dictPlanOverpayments=new Dictionary<long,bool>();
+			if(Plans_IsServed()) {//PLAN-RECKON: another question in its place
+				return Plans_AskAbove(MakePaymentToSave(-1),out _dictPlanOverpayments);
+			}
 			if(Reads_IsCheckedByApi()) {//plan_overpaid
 				return true;
 			}

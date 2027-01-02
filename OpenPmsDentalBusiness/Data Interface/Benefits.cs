@@ -2532,6 +2532,24 @@ namespace OpenPmsDentalBusiness {
 			//Also, we're not really sure if they would even work and function properly as frequency limitations.
 			//But they will show in FormBenefitFrequencies instead of FormInsBenefits.
 			//If they show in FormBenefitFrequencies, we will do additional testing to treat CodeNum and CovCatNum differently.
+			if(!HasFormOfFrequency(benefit) || benefit.CoverageLevel!=BenefitCoverageLevel.None) {
+				return false;
+			}
+			if(isQuantityRequired && benefit.Quantity==0) {
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>A frequency with the level Individual, as Import stored many up to 1.0.5. In an estimate it counts only when no limit without a level matches the procedure (docs/specs/frequency-limits-individual.md). One with a quantity
+		///of 0 would refuse every procedure, and never counts.</summary>
+		public static bool IsFrequencyLimitationIndividual(Benefit benefit) {
+			Meth.NoCheckMiddleTierRole();
+			return HasFormOfFrequency(benefit) && benefit.CoverageLevel==BenefitCoverageLevel.Individual && benefit.Quantity>0;
+		}
+
+		///<summary>Rules 1 to 4 of IsFrequencyLimitation, whatever its level and quantity.</summary>
+		private static bool HasFormOfFrequency(Benefit benefit) {
 			if(benefit==null) {
 				return false;
 			}
@@ -2556,12 +2574,6 @@ namespace OpenPmsDentalBusiness {
 			}
 			else {
 				//All other qualifier and time period combinations are not ones made by the program, but custom ones made by the user.
-				return false;
-			}
-			if(benefit.CoverageLevel!=BenefitCoverageLevel.None) {
-				return false;
-			}
-			if(isQuantityRequired && benefit.Quantity==0) {
 				return false;
 			}
 			return true;

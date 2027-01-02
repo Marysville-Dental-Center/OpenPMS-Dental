@@ -25,8 +25,6 @@ OpenPmsDental/Forms/FormCCDPrint.Designer.cs	OpenPmsDental.FormCCDPrint	butBack	
 OpenPmsDental/Forms/FormCCDPrint.Designer.cs	OpenPmsDental.FormCCDPrint	butForward	Location	472,662	414,658	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormCCDPrint.Designer.cs	OpenPmsDental.FormCCDPrint	butForward	Size	75,26	75,24	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormCCDPrint.Designer.cs	OpenPmsDental.FormCCDPrint	printPreviewControl1	Size	888,657	888,650	by hand (layout script): on the grid
-CentralManager/FormCentralReportSetup.Designer.cs	CentralManager.FormCentralReportSetup	tabControl1	Location	8,8	8,8	by hand (layout script): on the grid
-CentralManager/FormCentralReportSetup.Designer.cs	CentralManager.FormCentralReportSetup	tabControl1	Size	545,646	540,633	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormClaimAttachPasteDXC.designer.cs	OpenPmsDental.FormClaimAttachPasteDXC	labelClaimAttachWarning	Location	1037,340	879,340	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormClaimAttachPasteDXC.designer.cs	OpenPmsDental.FormClaimAttachPasteDXC	labelClaimAttachWarning	Size	135,103	290,48	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormClaimAttachPasteDXC.designer.cs	OpenPmsDental.FormClaimAttachPasteDXC	butSend	Location	1094,447	1094,453	by hand (layout script): on the grid

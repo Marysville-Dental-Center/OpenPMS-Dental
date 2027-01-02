@@ -247,7 +247,7 @@ namespace OpenPmsDental {
 			catch(Exception ex) {
 				textBodyText.Visible=true;
 				webViewEmail.Visible=false;
-				FriendlyException.Show("Error loading HTML.",ex);
+				FriendlyException.Show(Lan.g(this,"This e-mail can't be shown as HTML.")+"\r\n"+ex.Message,ex);
 			}
 		}
 
@@ -347,7 +347,7 @@ namespace OpenPmsDental {
 					_hasMessageTextChanged=false;
 				}
 				catch(Exception ex) {
-					FriendlyException.Show("Error loading HTML.",ex);
+					FriendlyException.Show(Lan.g(this,"This e-mail can't be shown as HTML.")+"\r\n"+ex.Message,ex);
 				}
 			}
 			if(isHtml) {
@@ -532,6 +532,8 @@ namespace OpenPmsDental {
 			menuItemOpen.Enabled=false;
 			menuItemRename.Enabled=false;
 			menuItemRemove.Enabled=false;
+			menuItemSaveToImages.Enabled=gridAttachments.SelectedIndices.Length>0;
+			menuItemSaveToImages.Visible=!_isComposing;//PARITY-WEB: what is attached to a message that is written comes from here
 			if(gridAttachments.SelectedIndices.Length>0) {
 				menuItemOpen.Enabled=true;
 			}
@@ -543,6 +545,15 @@ namespace OpenPmsDental {
 
 		private void menuItemOpen_Click(object sender,EventArgs e) {
 			OpenFile();
+		}
+
+		private async void menuItemSaveToImages_Click(object sender,EventArgs e) {
+			try {
+				await EmailAttachToImagesL.Save(_listEmailAttachDisplayed[gridAttachments.SelectedIndices[0]],_patient);
+			}
+			catch(Exception ex) {//an async void handler lets nothing through
+				FriendlyException.Show(Lan.g(this,"The file was not saved."),ex);
+			}
 		}
 
 		private void menuItemRename_Click(object sender,EventArgs e) {

@@ -408,6 +408,7 @@ namespace OpenPmsDental{
 			string carrierName=listCarriers.FirstOrDefault(x => x.CarrierNum==formCarrierCombine.PickedCarrierNum)?.CarrierName??"";
 			string carrierNames=string.Join(", ",listCarriers.Where(x => x.CarrierNum!=formCarrierCombine.PickedCarrierNum).Select(x => $"'{x.CarrierName}'"));
 			try {
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Carrier>(listCarriers).Begin();
 				Carriers.Combine(pickedCarrierNums,formCarrierCombine.PickedCarrierNum);
 			}
 			catch(ApplicationException ex) {

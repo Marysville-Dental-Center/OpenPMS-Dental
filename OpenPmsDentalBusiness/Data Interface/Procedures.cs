@@ -4404,7 +4404,7 @@ namespace OpenPmsDentalBusiness {
 				if(listBenefits[i].PlanNum!=planCur.PlanNum && listBenefits[i].PatPlanNum!=patPlanNum && patPlanNum!=0) {
 					continue;//Only look at frequency limitation benefits for the current plan, not all plans.
 				}
-				if(!Benefits.IsFrequencyLimitation(listBenefits[i])) {
+				if(!Benefits.IsFrequencyLimitation(listBenefits[i]) && !Benefits.IsFrequencyLimitationIndividual(listBenefits[i])) {
 					continue;
 				}
 				//Figure out what procedure codes this frequency limitation benefit is associated with.
@@ -4430,6 +4430,10 @@ namespace OpenPmsDentalBusiness {
 					continue;
 				}
 				listMatchingFrequencyBenefits.Add(new BenefitProcCodes() { Benefit=listBenefits[i],ListProcCodes=listProcCodes });
+			}
+			//First those with the level Individual give way to any without a level, the plan's or the patient's own; only then does the patient's own replace the plan's (docs/specs/frequency-limits-individual.md).
+			if(listMatchingFrequencyBenefits.Exists(x => x.Benefit.CoverageLevel==BenefitCoverageLevel.None)) {
+				listMatchingFrequencyBenefits.RemoveAll(x => x.Benefit.CoverageLevel!=BenefitCoverageLevel.None);
 			}
 			List<BenefitProcCodes> listPatientOverrides=listMatchingFrequencyBenefits.FindAll(x => x.Benefit.PatPlanNum!=0);
 			if(listPatientOverrides.Count > 0) {

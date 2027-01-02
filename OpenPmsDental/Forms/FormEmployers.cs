@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.PatientsArea;
@@ -128,6 +129,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butCombine_Click(object sender, System.EventArgs e) {
+			if(OpenPmsDentalBusiness.Api.AskedRights.IsClosed(OpenPmsDentalBusiness.Api.ApiOperations.CombineEmployers)) {
+				MessageBox.Show(this,OpenPmsDentalBusiness.Api.AskedRights.GetText(OpenPmsDentalBusiness.Api.ApiOperations.CombineEmployers));
+				return;
+			}
 			if(listEmp.SelectedIndices.Count<2){
 				MessageBox.Show(Lan.g(this,"Please select multiple items first while holding down the control key."));
 				return;
@@ -140,7 +145,9 @@ namespace OpenPmsDental{
 			for(int i=0;i<listEmp.SelectedIndices.Count;i++) {
 				listEmployerNums.Add(_listEmployers[listEmp.SelectedIndices[i]].EmployerNum);
 			}
-			SetupListsL.TrySave(() => Employers.Combine(listEmployerNums));
+			using(IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<Employer>(listEmp.SelectedIndices.Select(x => _listEmployers[x])).Begin()) {
+				SetupListsL.TrySave(() => Employers.Combine(listEmployerNums));
+			}
 			FillGrid();
 		}
 

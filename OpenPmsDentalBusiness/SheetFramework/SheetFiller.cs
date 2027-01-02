@@ -569,11 +569,11 @@ namespace OpenPmsDentalBusiness {
 					Referral tempRef;
 					if(Referrals.TryGetReferral(RefAttachList[i].ReferralNum,out tempRef)) {
 						if(tempRef.IsDoctor) {
-							referredTo+=tempRef.FName+" "+tempRef.LName+" "+tempRef.Title+" : "+Defs.GetName(DefCat.ProviderSpecialties,tempRef.Specialty)+" "
-								+RefAttachList[i].RefDate.ToShortDateString()+"\r\n";
+							referredTo+=tempRef.FName+" "+tempRef.LName+" "+tempRef.Title+" : "+Defs.GetName(DefCat.ProviderSpecialties,tempRef.Specialty)
+								+AfterSpace(GetDate(RefAttachList[i].RefDate))+"\r\n";
 						}
 						else {
-							referredTo+=tempRef.FName+" "+tempRef.LName+" "+RefAttachList[i].RefDate.ToShortDateString()+"\r\n";
+							referredTo+=tempRef.FName+" "+tempRef.LName+AfterSpace(GetDate(RefAttachList[i].RefDate))+"\r\n";
 						}
 					}
 				}
@@ -778,7 +778,7 @@ namespace OpenPmsDentalBusiness {
 				TreatPlan treatPlan=null;
 				if(treatPlanList.Count>0) {
 					treatPlan=treatPlanList[treatPlanList.Count-1].Copy();
-					dateOfLastSavedTP=treatPlan.DateTP.ToShortDateString();
+					dateOfLastSavedTP=GetDate(treatPlan.DateTP);
 					Patient patRespParty=Patients.GetPat(treatPlan.ResponsParty);
 					if(patRespParty!=null) {
 						tpResponsPartyAddress=patRespParty.Address;
@@ -808,33 +808,33 @@ namespace OpenPmsDentalBusiness {
 					}
 					if(listCodeNumsBW.Contains(proc.CodeNum) && proc.ProcDate>dBW){ //newest
 						dBW=proc.ProcDate;
-						dateLastBW=proc.ProcDate.ToShortDateString();
+						dateLastBW=GetDate(proc.ProcDate);
 					}
 					if(listCodeNumsExam.Contains(proc.CodeNum) && proc.ProcDate>dExam) //newest
 					{
 						dExam=proc.ProcDate;
-						dateLastExam=proc.ProcDate.ToShortDateString();
+						dateLastExam=GetDate(proc.ProcDate);
 					}
 					if(listCodeNumsPerio.Contains(proc.CodeNum)//Periodontal Maintenance 
 						&& proc.ProcDate>dPerio)//newest 
 					{
 						dPerio=proc.ProcDate;
-						dateLastPerio=proc.ProcDate.ToShortDateString();
+						dateLastPerio=GetDate(proc.ProcDate);
 					}
 					if((listCodeNumsPano.Contains(proc.CodeNum))//panoramic film
 						&& proc.ProcDate>dPanoFMX) //newest
 					{
 						dPanoFMX=proc.ProcDate;
-						dateLastPanoFMX=proc.ProcDate.ToShortDateString();
+						dateLastPanoFMX=GetDate(proc.ProcDate);
 					}
 					if(listCodeNumsProphy.Contains(proc.CodeNum) && proc.ProcDate>dProphy) //newest
 					{
 						dProphy=proc.ProcDate;
-						dateLastProphy=proc.ProcDate.ToShortDateString();
+						dateLastProphy=GetDate(proc.ProcDate);
 					}
 					if(listCodeNumsSRP.Contains(proc.CodeNum) && proc.ProcDate>dSRP) {
 						dSRP=proc.ProcDate;
-						dateLastSrp=proc.ProcDate.ToShortDateString();
+						dateLastSrp=GetDate(proc.ProcDate);
 					}
 				}
 				#endregion
@@ -877,7 +877,7 @@ namespace OpenPmsDentalBusiness {
 				Recall recall=Recalls.GetRecallProphyOrPerio(patient.PatNum,listRecalls: staticTextData.ListRecallsForFam);
 				if(recall!=null && !recall.IsDisabled) {
 					if(recall.DateDue.Year>1880) {
-						dateRecallDue=recall.DateDue.ToShortDateString();
+						dateRecallDue=GetDate(recall.DateDue);
 					}
 					recallInterval=recall.RecallInterval.ToString();
 					if(recall.DateScheduled>=DateTime.Today) {
@@ -886,13 +886,13 @@ namespace OpenPmsDentalBusiness {
 				}
 				for(int i=0;i<family.ListPats.Length;i++) {
 					recall=Recalls.GetRecallProphyOrPerio(family.ListPats[i].PatNum,true,listRecalls: staticTextData.ListRecallsForFam);
-					if(recall==null || recall.IsDisabled || recall.DateDue==DateTime.MinValue || recall.DateDue>=DateTime.Today) {
+					if(recall==null || recall.IsDisabled || recall.DateDue.Year<1880 || recall.DateDue>=DateTime.Today) {
 						continue;
 					}
 					if(famRecallDue!="") {
 						famRecallDue+="\r\n";
 					}
-					famRecallDue+=family.ListPats[i].FName+", "+recall.DateDue.ToShortDateString()+" "+RecallTypes.GetDescription(recall.RecallTypeNum);
+					famRecallDue+=family.ListPats[i].FName+", "+GetDate(recall.DateDue)+" "+RecallTypes.GetDescription(recall.RecallTypeNum);
 				}
 				#endregion
 				#region Appointments
@@ -904,6 +904,9 @@ namespace OpenPmsDentalBusiness {
 					&& apptList[i].AptStatus != ApptStatus.Complete
 					&& apptList[i].AptStatus != ApptStatus.None) {
 						continue;
+					}
+					if(apptList[i].AptDateTime.Year<1880) {
+						continue;//it has no day yet, so it is neither the last one nor the next
 					}
 					if(apptList[i].AptDateTime < DateTime.Now) {
 						//this will happen repeatedly up until the most recent.
@@ -995,11 +998,12 @@ namespace OpenPmsDentalBusiness {
 				#endregion
 				#region Diseases/Allergies
 				List<Disease> listDiseases=staticTextData.ListDiseases;
+				PatientsOwnWords patientsOwnWords=new PatientsOwnWords(patient.PatNum);//a note of the staff stays in the chart
 				for(int i=0;i<listDiseases.Count;i++) {
 					if(activeProblems!="") {
 						activeProblems+=", ";
 					}
-					activeProblems+=DiseaseDefs.GetName(listDiseases[i].DiseaseDefNum);
+					activeProblems+=patientsOwnWords.GetProblemName(DiseaseDefs.GetName(listDiseases[i].DiseaseDefNum),listDiseases[i].PatNote);
 				}
 				List<Allergy> listAllergies=staticTextData.ListAllergies;
 				List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listAllergies.ConvertAll(x => x.AllergyDefNum));
@@ -1009,7 +1013,8 @@ namespace OpenPmsDentalBusiness {
 					}
 					//An allergy whose name is gone is never left out: whoever reads the sheet would not know of it. A database that fails ends the filling: no sheet with half of the allergies.
 					string allergyName=AllergyDefs.GetDescription(listAllergies[i].AllergyDefNum,listAllergyDefs);
-					activeAllergies+=string.IsNullOrWhiteSpace(allergyName) ? Lans.g("Sheets","(an allergy without a name in the list)") : allergyName;
+					activeAllergies+=string.IsNullOrWhiteSpace(allergyName) ? Lans.g("Sheets","(an allergy without a name in the list)")
+						: OtherEntryConverts.GetNameWithWords(allergyName,listAllergies[i].Reaction);//an "Other" alone tells whoever reads the sheet nothing
 				}
 				#endregion
 				#region Medication
@@ -1249,7 +1254,12 @@ namespace OpenPmsDentalBusiness {
 			if(!patient.IsBirthdateTold && sheetTypeEnum==SheetTypeEnum.PatientDashboardWidget) {
 				return Patients.GetBirthdateMask();
 			}
-			return Patients.GetBirthdateForPrint(patient);
+			return GetBirthdateOnPaper(patient);
+		}
+
+		///<summary>What the user may not see is asked for. "" when there is none.</summary>
+		private static string GetBirthdateOnPaper(Patient patient) {
+			return GetDate(Api.PatientsArea.PatientRows.WithHiddenValues(patient,Api.PatientsArea.HiddenValuesFor.Paper).Birthdate);
 		}
 
 		private static string GetSsnText(Patient patient,SheetTypeEnum sheetTypeEnum) {
@@ -1437,7 +1447,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "birthdate":
 						//only a temporary workaround:
-						field.FieldValue="BD: "+pat.Birthdate.ToShortDateString();
+						field.FieldValue=pat.Birthdate.Year<1880 ? "" : "BD: "+GetDate(pat.Birthdate);
 						break;
 					case "priProvName":
 						field.FieldValue=Providers.GetLongDesc(pat.PriProv);
@@ -1447,7 +1457,7 @@ namespace OpenPmsDentalBusiness {
 						//We will handle this case by manually setting the field value to name and address here.
 						SheetParameter paramCur=GetParamByName(sheet,"text");
 						if(paramCur==null) {
-							field.FieldValue=pat.FName+" "+pat.LName+"\r\n"+pat.Address+"\r\n"+pat.City+", "+pat.State+" "+pat.Zip+"\r\n";
+							field.FieldValue=pat.FName+" "+pat.LName+"\r\n"+pat.Address+"\r\n"+(string.IsNullOrEmpty(pat.Address2) ? "" : pat.Address2+"\r\n")+pat.City+", "+pat.State+" "+pat.Zip+"\r\n";
 						}
 						else {
 							field.FieldValue=paramCur.ParamValue.ToString();
@@ -1596,9 +1606,7 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=pat.GetNameLF();
 						break;
 					case "weekdayDateTime":
-						field.FieldValue=appt.AptDateTime.ToString("ddd")+"   "
-							+appt.AptDateTime.ToShortDateString()+"  "
-							+appt.AptDateTime.ToShortTimeString();//  h:mm tt");
+						field.FieldValue=appt.AptDateTime.Year<1880 ? "" : appt.AptDateTime.ToString("ddd")+"   "+GetDateAndTime(appt.AptDateTime);
 						break;
 					case "length":
 						int minutesTotal=appt.Pattern.Length*5;
@@ -1635,10 +1643,10 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=PhoneHelper(clinic);
 						break;
 					case "RxDate":
-						field.FieldValue=rx.RxDate.ToShortDateString();
+						field.FieldValue=GetDate(rx.RxDate);
 						break;
 					case "RxDateMonthSpelled":
-						field.FieldValue=rx.RxDate.ToString("MMM dd,yyyy");
+						field.FieldValue=GetDate(rx.RxDate,"MMM dd,yyyy");
 						break;
 					case "prov.dEANum":
 						if(rx.IsControlled){
@@ -1657,7 +1665,7 @@ namespace OpenPmsDentalBusiness {
 							field.FieldValue="";
 						}
 						else{
-							field.FieldValue=pat.Birthdate.ToShortDateString();
+							field.FieldValue=GetDate(pat.Birthdate);
 						}
 						break;
 					case "pat.HmPhone":
@@ -1728,7 +1736,7 @@ namespace OpenPmsDentalBusiness {
 			RxPat rx=RxPats.GetRx(rxNum);
 			Provider prov=Providers.GetProv(rx.ProvNum);
 			Patient pat=Patients.GetPat(rx.PatNum);
-			Clinic clinic=Clinics.GetClinic(pat.ClinicNum);
+			Clinic clinic=rx.ClinicNum==0 ? null : Clinics.GetClinic(rx.ClinicNum);//the prescription's, as on the prescription itself; without one the helpers give the practice's
 			ProviderClinic provClinic=ProviderClinics.GetOneOrDefault(prov.ProvNum,(clinic==null ? 0 : clinic.ClinicNum));
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
@@ -1751,10 +1759,10 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=rx.DaysOfSupply.ToStringNetFx();
 						break;
 					case SheetFieldsAvailable.Rx.RxDate:
-						field.FieldValue=rx.RxDate.ToShortDateString();
+						field.FieldValue=GetDate(rx.RxDate);
 						break;
 					case SheetFieldsAvailable.Rx.RxDateMonthSpelled:
-						field.FieldValue=rx.RxDate.ToString("MMM dd,yyyy");
+						field.FieldValue=GetDate(rx.RxDate,"MMM dd,yyyy");
 						break;
 					case SheetFieldsAvailable.Today.DayDate:
 						field.FieldValue=DateTime.Today.ToString("dddd")+", "+DateTime.Today.ToShortDateString();
@@ -1778,7 +1786,7 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=pat.HmPhone;
 						break;
 					case SheetFieldsAvailable.Patient.Birthdate:
-						field.FieldValue=pat.Birthdate.ToShortDateString();
+						field.FieldValue=GetDate(pat.Birthdate);
 						break;
 					case SheetFieldsAvailable.Patient.PriProvNameFL:
 						field.FieldValue=Providers.GetFormalName(pat.PriProv);
@@ -1799,19 +1807,13 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=(provClinic==null ? "" : provClinic.StateLicense);
 						break;
 					case SheetFieldsAvailable.Clinic.Address:
-						if(clinic!=null) {
-							field.FieldValue=AddressHelper(clinic);
-						}
+						field.FieldValue=AddressHelper(clinic);
 						break;
 					case SheetFieldsAvailable.Clinic.CityStateZip:
-						if(clinic!=null) {
-							field.FieldValue=CityStateHelper(clinic);
-						}
+						field.FieldValue=CityStateHelper(clinic);
 						break;
 					case SheetFieldsAvailable.Clinic.Phone:
-						if(clinic!=null) {
-							field.FieldValue=PhoneHelper(clinic);
-						}
+						field.FieldValue=PhoneHelper(clinic);
 						break;
 					case SheetFieldsAvailable.Practice.Title:
 						field.FieldValue=PrefC.GetString(PrefName.PracticeTitle);
@@ -1891,216 +1893,6 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Fills sheet with CEMT patient transfer fields. This sheet is only filled from the CEMT tool.</summary>
-		public static void FillFieldsForPatientTransferCEMT(Sheet sheet,Patient pat) {
-			Family fam=Patients.GetFamily(pat.PatNum);
-			List<PatPlan> patPlanList=PatPlans.Refresh(pat.PatNum);//Ordered by Ordinal
-			if(!PatPlans.IsPatPlanListValid(patPlanList)) {
-				patPlanList=PatPlans.RefreshRepaired(pat.PatNum);
-			}
-			List<InsSub> subList=InsSubs.RefreshForFam(fam);
-			List<InsPlan> planList=InsPlans.RefreshForSubList(subList);
-			InsPlan insplan1=null;
-			InsSub sub1=null;
-			Carrier carrier1=null;
-			if(patPlanList.Count>0) {
-				sub1=InsSubs.GetSub(patPlanList[0].InsSubNum,subList);
-				insplan1=InsPlans.GetPlan(sub1.PlanNum,planList);
-				carrier1=Carriers.GetCarrierDB(insplan1.CarrierNum);
-			}
-			InsPlan insplan2=null;
-			InsSub sub2=null;
-			Carrier carrier2=null;
-			if(patPlanList.Count>1) {
-				sub2=InsSubs.GetSub(patPlanList[1].InsSubNum,subList);
-				insplan2=InsPlans.GetPlan(sub2.PlanNum,planList);
-				carrier2=Carriers.GetCarrierDB(insplan2.CarrierNum);
-			}
-			PatientNote patCurNote=PatientNotes.Refresh(pat.PatNum,pat.Guarantor);
-			foreach(SheetField field in sheet.SheetFields) {
-				switch(field.FieldName) {
-					case "Address":
-						field.FieldValue=pat.Address;
-						break;
-					case "Address2":
-						field.FieldValue=pat.Address2;
-						break;
-					case "Birthdate":
-						field.FieldValue=pat.Birthdate.ToShortDateString();
-						break;
-					case "City":
-						field.FieldValue=pat.City;
-						break;
-					case "Email":
-						field.FieldValue=pat.Email;
-						break;
-					case "FName":
-						field.FieldValue=pat.FName;
-						break;
-					case "Gender":
-						SetGenderForCemtSheet(pat.Gender,field);
-						break;
-					case "HmPhone":
-						field.FieldValue=pat.HmPhone;
-						break;
-					case "ICEName":
-						field.FieldValue=patCurNote.ICEName;
-						break;
-					case "ICEPhone":
-						field.FieldValue=patCurNote.ICEPhone;
-						break;
-					case "ins1CarrierName":
-						if(carrier1!=null) {
-							field.FieldValue=carrier1.CarrierName;
-						}
-						break;
-					case "ins1CarrierPhone":
-						if(carrier1!=null) {
-							field.FieldValue=carrier1.Phone;
-						}
-						break;
-					case "ins1EmployerName":
-						if(insplan1!=null) {
-							field.FieldValue=Employers.GetEmployerNoCache(insplan1.EmployerNum)?.EmpName ?? "";
-						}
-						break;
-					case "ins1GroupName":
-						if(insplan1!=null) {
-							field.FieldValue=insplan1.GroupName;
-						}
-						break;
-					case "ins1GroupNum":
-						if(insplan1!=null) {
-							field.FieldValue=insplan1.GroupNum;
-						}
-						break;
-					case "ins1Relat":
-						if(patPlanList.Count>0) {
-							field.FieldValue=patPlanList[0].Relationship.ToString();
-						}
-						break;
-					case "ins1SubscriberID":
-						if(insplan1!=null) {
-							field.FieldValue=sub1.SubscriberID;
-						}
-						break;
-					case "ins1SubscriberNameF":
-						if(insplan1!=null) {
-							field.FieldValue=fam.GetNameInFamFLnoPref(sub1.Subscriber);
-						}
-						break;
-					case "ins2CarrierName":
-						if(carrier2!=null) {
-							field.FieldValue=carrier2.CarrierName;
-						}
-						break;
-					case "ins2CarrierPhone":
-						if(carrier2!=null) {
-							field.FieldValue=carrier2.Phone;
-						}
-						break;
-					case "ins2EmployerName":
-						if(insplan2!=null) {
-							field.FieldValue=Employers.GetEmployerNoCache(insplan2.EmployerNum)?.EmpName ?? "";
-						}
-						break;
-					case "ins2GroupName":
-						if(insplan2!=null) {
-							field.FieldValue=insplan2.GroupName;
-						}
-						break;
-					case "ins2GroupNum":
-						if(insplan2!=null) {
-							field.FieldValue=insplan2.GroupNum;
-						}
-						break;
-					case "ins2Relat":
-						if(patPlanList.Count>1) {
-							field.FieldValue=patPlanList[1].Relationship.ToString();
-						}
-						break;
-					case "ins2SubscriberID":
-						if(insplan2!=null) {
-							field.FieldValue=sub2.SubscriberID;
-						}
-						break;
-					case "ins2SubscriberNameF":
-						if(insplan2!=null) {
-							field.FieldValue=fam.GetNameInFamFLnoPref(sub2.Subscriber);
-						}
-						break;
-					case "isTransfer":
-						field.FieldValue="true";
-						break;
-					case "LName":
-						field.FieldValue=pat.LName;
-						break;
-					case "MiddleI":
-						field.FieldValue=pat.MiddleI;
-						break;
-					case "PreferConfirmMethod":
-						field.FieldValue=pat.PreferConfirmMethod.ToString();
-						break;
-					case "PreferContactMethod":
-						field.FieldValue=pat.PreferContactMethod.ToString();
-						break;
-					case "PreferRecallMethod":
-						field.FieldValue=pat.PreferRecallMethod.ToString();
-						break;
-					case "Preferred":
-						field.FieldValue=pat.Preferred;
-						break;
-					case "referredFrom":
-						Referral referral=Referrals.GetReferralForPat(pat.PatNum);
-						if(referral!=null) {
-							field.FieldValue=Referrals.GetNameFL(referral.ReferralNum);
-						}
-						break;
-					case "sendClinicCEMT":
-						string strClinic=PrefC.GetStringNoCache(PrefName.PracticeTitle);
-						if(Prefs.HasClinicsEnabledNoCache){
-							Clinic clinic=Clinics.GetClinicNoCache(pat.ClinicNum);
-							if(clinic!=null) {
-								strClinic=clinic.Abbr;
-							}
-						}
-						field.FieldValue=strClinic;
-						break;
-					case "SSN":
-						if(CultureInfo.CurrentCulture.Name=="en-US" && pat.SSN.Length==9) {//and length exactly 9 (no data gets lost in formatting)
-							field.FieldValue=pat.SSN.Substring(0,3)+"-"+pat.SSN.Substring(3,2)+"-"+pat.SSN.Substring(5,4);
-						}
-						else {
-							field.FieldValue=pat.SSN;
-						}
-						break;
-					case "State":
-						field.FieldValue=pat.State;
-						break;
-					case "WirelessPhone":
-						field.FieldValue=pat.WirelessPhone;
-						break;
-					case "WkPhone":
-						field.FieldValue=pat.WkPhone;
-						break;
-					case "Zip":
-						field.FieldValue=pat.Zip;
-						break;
-				}
-			}
-		}
-
-		private static void SetGenderForCemtSheet(PatientGender gender,SheetField field) {
-			if(gender==PatientGender.Male) {
-				field.RadioButtonValue="Male";
-				field.FieldValue="X";
-			}
-			else if(gender==PatientGender.Female) {
-				field.RadioButtonValue="Female";
-				field.FieldValue="X";
-			}
-		}
-		
 		private static void FillFieldsForReferralLetter(Sheet sheet,Patient pat,Referral refer) {
 			List<SheetField> listPatientFields=new List<SheetField>();
 			List<SheetField> listReferralFields=new List<SheetField>();
@@ -2183,7 +1975,7 @@ namespace OpenPmsDentalBusiness {
 							field.FieldValue=pat.GetNameFL();
 							break;
 						case "patient.Birthdate":
-							field.FieldValue=pat.Birthdate.ToShortDateString();
+							field.FieldValue=GetDate(pat.Birthdate);
 							break;
 						case "patient.priProvNameFL":
 							field.FieldValue=Providers.GetFormalName(pat.PriProv);
@@ -2246,7 +2038,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						break;
 					case "Birthdate":
-						field.FieldValue=pat.Birthdate.ToShortDateString();
+						field.FieldValue=GetDate(pat.Birthdate);
 						break;
 					case "City":
 						field.FieldValue=pat.City;
@@ -2433,7 +2225,7 @@ namespace OpenPmsDentalBusiness {
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "appt.timeDate":
-						field.FieldValue=apt.AptDateTime.ToShortTimeString()+"  "+apt.AptDateTime.ToShortDateString();
+						field.FieldValue=apt.AptDateTime.Year<1880 ? "" : apt.AptDateTime.ToShortTimeString()+"  "+apt.AptDateTime.ToShortDateString();
 						break;
 					case "appt.length":
 						field.FieldValue=(apt.Pattern.Length*5).ToString()+" "+Lans.g("SheetRoutingSlip","minutes");
@@ -2508,7 +2300,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "dateLabSent":
 						if(labForApt!=null) {
-							if(labForApt.DateTimeSent==DateTime.MinValue) {
+							if(labForApt.DateTimeSent.Year<1880) {
 								field.FieldValue="Not Sent";
 							}
 							else {
@@ -2518,7 +2310,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "dateLabReceived":
 						if(labForApt!=null) {
-							if(labForApt.DateTimeRecd==DateTime.MinValue) {
+							if(labForApt.DateTimeRecd.Year<1880) {
 								field.FieldValue="Not Received";
 							}
 							else {
@@ -2577,7 +2369,7 @@ namespace OpenPmsDentalBusiness {
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "Birthdate":
-						field.FieldValue=pat.Birthdate.ToShortDateString();
+						field.FieldValue=GetDate(pat.Birthdate);
 						continue;
 					case "FName":
 						field.FieldValue=pat.FName;
@@ -2644,6 +2436,20 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>No day, or one before 1880, writes nothing on a sheet, and neither does the word or the time that belongs to it.</summary>
+		internal static string GetDate(DateTime date,string format="d") {
+			return date.Year<1880 ? "" : date.ToString(format);
+		}
+
+		private static string AfterSpace(string text) {
+			return text=="" ? "" : " "+text;
+		}
+
+		///<summary>"" for a day that is not entered: a lab slip without a due date said 01/01/0001.</summary>
+		private static string GetDateAndTime(DateTime dateTime) {
+			return dateTime.Year<1880 ? "" : dateTime.ToShortDateString()+"  "+dateTime.ToShortTimeString();
+		}
+
 		private static void FillFieldsForLabCase(Sheet sheet,Patient pat,LabCase labcase) {
 			Laboratory lab=Laboratories.GetOne(labcase.LaboratoryNum);//might possibly be null
 			Provider prov=Providers.GetProv(labcase.ProvNum);
@@ -2652,7 +2458,7 @@ namespace OpenPmsDentalBusiness {
 			if(PrefC.HasClinicsEnabled) {//Only get clinic specific information if clinics are turned on.
 				clinicNum=pat.ClinicNum;
 			}
-			ProviderClinic provClinic=ProviderClinics.GetOneOrDefault(prov.ProvNum,clinicNum);
+			ProviderClinic provClinic=prov==null ? null : ProviderClinics.GetOneOrDefault(prov.ProvNum,clinicNum);//a lab case can be without a provider
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "lab.Description":
@@ -2692,20 +2498,20 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "appt.DateTime":
 						if(appt!=null) {
-							field.FieldValue=appt.AptDateTime.ToShortDateString()+"  "+appt.AptDateTime.ToShortTimeString();
+							field.FieldValue=GetDateAndTime(appt.AptDateTime);
 						}
 						break;
 					case "labcase.DateTimeDue":
-						field.FieldValue=labcase.DateTimeDue.ToShortDateString()+"  "+labcase.DateTimeDue.ToShortTimeString();
+						field.FieldValue=GetDateAndTime(labcase.DateTimeDue);
 						break;
 					case "labcase.DateTimeCreated":
-						field.FieldValue=labcase.DateTimeCreated.ToShortDateString()+"  "+labcase.DateTimeCreated.ToShortTimeString();
+						field.FieldValue=GetDateAndTime(labcase.DateTimeCreated);
 						break;
 					case "labcase.Instructions":
 						field.FieldValue=labcase.Instructions;
 						break;
 					case "prov.nameFormal":
-						field.FieldValue=prov.GetFormalName();
+						field.FieldValue=prov==null ? "" : prov.GetFormalName();
 						break;
 					case "prov.stateLicence":
 						field.FieldValue=(provClinic==null ? "" : provClinic.StateLicense);
@@ -2721,7 +2527,7 @@ namespace OpenPmsDentalBusiness {
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "Birthdate":
-						field.FieldValue=pat.Birthdate.ToShortDateString();
+						field.FieldValue=GetDate(pat.Birthdate);
 						break;
 					case "FName":
 						field.FieldValue=pat.FName;
@@ -2789,7 +2595,7 @@ namespace OpenPmsDentalBusiness {
 			decimal cashSumTotal=0;
 			foreach(Payment payCur in PatPayList) { 
 				string[] depositItem=new string[5];
-				string date=payCur.PayDate.ToShortDateString();
+				string date=GetDate(payCur.PayDate);
 				if(date.Length>colSize[0]){
 					date=date.Substring(0,colSize[0]);
 				}
@@ -2819,7 +2625,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			foreach(ClaimPayment claimPayCur in ClaimPayList) {
 				string[] depositItem=new string[5];
-				string date=claimPayCur.CheckDate.ToShortDateString();
+				string date=GetDate(claimPayCur.CheckDate);
 				if(date.Length>colSize[0]){
 					date=date.Substring(0,colSize[0]);
 				}
@@ -2945,7 +2751,7 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=deposit.BankAccountInfo;
 						break;
 					case "deposit.DateDeposit":
-						field.FieldValue=deposit.DateDeposit.ToShortDateString();
+						field.FieldValue=GetDate(deposit.DateDeposit);
 						break;
 					case "depositList":
 						StringBuilder depositListB=new StringBuilder(Lans.g("Deposits","Date").PadRight(12)+Lans.g("Deposits","Name").PadRight(34)
@@ -3323,7 +3129,7 @@ namespace OpenPmsDentalBusiness {
 							+PrefC.GetString(PrefName.PracticeZip);
 						break;
 					case "statement.DateSent":
-						field.FieldValue=Stmt.DateSent.ToShortDateString();
+						field.FieldValue=GetDate(Stmt.DateSent);
 						break;
 					case "patient.salutation":
 						field.FieldValue="Dear "+pat.GetSalutation()+":";
@@ -3396,7 +3202,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						DateTime minDateEntered=DateTime.MaxValue;
 						for(int i=0;i<listMedLabs.Count;i++) {
-							if(listMedLabs[i].DateTimeEntered>DateTime.MinValue && listMedLabs[i].DateTimeEntered<minDateEntered) {
+							if(listMedLabs[i].DateTimeEntered.Year>=1880 && listMedLabs[i].DateTimeEntered<minDateEntered) {
 								minDateEntered=listMedLabs[i].DateTimeEntered;
 							}
 						}
@@ -3412,7 +3218,7 @@ namespace OpenPmsDentalBusiness {
 						}
 						DateTime minDateCollected=DateTime.MaxValue;
 						for(int i=0;i<listMedLabs.Count;i++) {
-							if(listMedLabs[i].DateTimeCollected>DateTime.MinValue && listMedLabs[i].DateTimeCollected<minDateCollected) {
+							if(listMedLabs[i].DateTimeCollected.Year>=1880 && listMedLabs[i].DateTimeCollected<minDateCollected) {
 								minDateCollected=listMedLabs[i].DateTimeCollected;
 							}
 						}
@@ -3431,7 +3237,7 @@ namespace OpenPmsDentalBusiness {
 								maxDateReported=listMedLabs[i].DateTimeReported;
 							}
 						}
-						if(maxDateReported==DateTime.MinValue) {
+						if(maxDateReported.Year<1880) {
 							break;
 						}
 						field.FieldValue=maxDateReported.ToString("MM/dd/yyyy hh:mm tt");
@@ -3475,8 +3281,8 @@ namespace OpenPmsDentalBusiness {
 							if(field.FieldValue!="") {
 								field.FieldValue+="\r\n";
 							}
-							field.FieldValue+=listMedLabs[i].ObsTestID+" - "+listMedLabs[i].ObsTestDescript+"  (Reported: "
-								+listMedLabs[i].DateTimeReported.ToString("MM/dd/yyyy hh:mm tt")+")";
+							field.FieldValue+=listMedLabs[i].ObsTestID+" - "+listMedLabs[i].ObsTestDescript
+								+(listMedLabs[i].DateTimeReported.Year<1880 ? "" : "  (Reported: "+listMedLabs[i].DateTimeReported.ToString("MM/dd/yyyy hh:mm tt")+")");
 						}
 						break;
 					case "medlab.ProvID":
@@ -3673,7 +3479,7 @@ namespace OpenPmsDentalBusiness {
 							field.FieldValue="";
 							break;
 						}
-						field.FieldValue=pat.Birthdate.ToShortDateString();
+						field.FieldValue=GetDate(pat.Birthdate);
 						break;
 					case "patient.FName":
 						if(pat==null) {
@@ -3790,12 +3596,13 @@ namespace OpenPmsDentalBusiness {
 						else {
 							value+="\r\n"+clinic.Phone;
 						}
-						value+="\r\n"+pat.GetNameFLFormal()+", DOB "+Patients.GetBirthdateForPrint(pat);
+						string birthdate=GetBirthdateOnPaper(pat);
+						value+="\r\n"+pat.GetNameFLFormal()+(birthdate=="" ? "" : ", DOB "+birthdate);
 						if(treatPlan.ResponsParty!=0) {
 							value+="\r\n"+Lans.g("ContrTreat","Responsible Party")+": "+Patients.GetLim(treatPlan.ResponsParty).GetNameFL();
 						}
 						if(treatPlan.TPStatus==TreatPlanStatus.Saved) {
-							value+="\r\n"+treatPlan.DateTP.ToShortDateString();
+							value+=treatPlan.DateTP.Year<1880 ? "" : "\r\n"+GetDate(treatPlan.DateTP);
 						}
 						else {//active or inactive TP
 							value+="\r\n"+DateTime.Today.ToShortDateString();
@@ -3826,7 +3633,7 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=screenGroup.Description;
 						break;
 					case "DateScreenGroup":
-						field.FieldValue=screenGroup.SGDate.ToShortDateString();
+						field.FieldValue=GetDate(screenGroup.SGDate);
 						break;
 					case "ProvName":
 						if(prov!=null) {
@@ -3850,7 +3657,7 @@ namespace OpenPmsDentalBusiness {
 				if(pat!=null) {
 					switch(field.FieldName) {
 						case "Birthdate":
-							field.FieldValue=pat.Birthdate.ToShortDateString();
+							field.FieldValue=GetDate(pat.Birthdate);
 							break;
 						case "Age":
 							field.FieldValue=pat.Age.ToString();
@@ -4122,7 +3929,7 @@ namespace OpenPmsDentalBusiness {
 						field.FieldValue=principal.ParamValue.ToString();
 						break;
 					case "DateOfAgreement":
-						field.FieldValue=payPlan.PayPlanDate.ToShortDateString();
+						field.FieldValue=GetDate(payPlan.PayPlanDate);
 						break;
 					case "APR":
 						field.FieldValue=payPlan.APR.ToStringNetFx("f1");
@@ -4138,7 +3945,7 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "ccNumberMaskedWithExp":
 						field.FieldValue=listCreditCard.IsNullOrEmpty() ? "" : 
-							string.Join(", ",listCreditCard.Select(x => $"{CardNumberMask.Mask(x.CCNumberMasked)} Exp {x.CCExpiration.ToString("MM/yy")}"));
+							string.Join(", ",listCreditCard.Select(x => CardNumberMask.Mask(x.CCNumberMasked)+(x.CCExpiration.Year<1880 ? "" : " Exp "+x.CCExpiration.ToString("MM/yy"))));
 						break;
 					case "TermsAndConditions":
 						field.FieldValue=PayPlans.GetTermsAndConditionsString(payPlan,pat,PatGuar);
@@ -4158,9 +3965,9 @@ namespace OpenPmsDentalBusiness {
 				dictRxs.Add(listMultiRxSheet[i],listMultiRx[i].Copy());
 				dictProvs.Add(listMultiRxSheet[i],Providers.GetProv(listMultiRx[i].ProvNum));
 			}
-			Clinic clinic=null;
-			if(pat.ClinicNum!=0) {
-				clinic=Clinics.GetClinic(pat.ClinicNum);
+			//Each prescription has the address and the phone number of its own clinic, as its DEA number and the sheet with one prescription do.
+			Clinic GetClinic(int place) {
+				return dictRxs[place].ClinicNum==0 ? null : Clinics.GetClinic(dictRxs[place].ClinicNum);
 			}
 			List<ProviderClinic> listProvClinics=ProviderClinics.GetByProvNums(dictProvs.Select(x => x.Value).Select(y=>y.ProvNum).Distinct().ToList());
 			foreach(SheetField field in sheet.SheetFields) {
@@ -4197,152 +4004,152 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "clinic.address":
 						if(dictRxs.ContainsKey(1)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(1));
 						}
 						break;
 					case "clinic.address2":
 						if(dictRxs.ContainsKey(2)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(2));
 						}
 						break;
 					case "clinic.address3":
 						if(dictRxs.ContainsKey(3)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(3));
 						}
 						break;
 					case "clinic.address4":
 						if(dictRxs.ContainsKey(4)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(4));
 						}
 						break;
 					case "clinic.address5":
 						if(dictRxs.ContainsKey(5)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(5));
 						}
 						break;
 					case "clinic.address6":
 						if(dictRxs.ContainsKey(6)) {
-							field.FieldValue=AddressHelper(clinic);
+							field.FieldValue=AddressHelper(GetClinic(6));
 						}
 						break;
 					case "clinic.cityStateZip":
 						if(dictRxs.ContainsKey(1)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(1));
 						}
 						break;
 					case "clinic.cityStateZip2":
 						if(dictRxs.ContainsKey(2)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(2));
 						}
 						break;
 					case "clinic.cityStateZip3":
 						if(dictRxs.ContainsKey(3)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(3));
 						}
 						break;
 					case "clinic.cityStateZip4":
 						if(dictRxs.ContainsKey(4)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(4));
 						}
 						break;
 					case "clinic.cityStateZip5":
 						if(dictRxs.ContainsKey(5)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(5));
 						}
 						break;
 					case "clinic.cityStateZip6":
 						if(dictRxs.ContainsKey(6)) {
-							field.FieldValue=CityStateHelper(clinic);
+							field.FieldValue=CityStateHelper(GetClinic(6));
 						}
 						break;
 					case "clinic.phone":
 						if(dictRxs.ContainsKey(1)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(1));
 						}
 						break;
 					case "clinic.phone2":
 						if(dictRxs.ContainsKey(2)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(2));
 						}
 						break;
 					case "clinic.phone3":
 						if(dictRxs.ContainsKey(3)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(3));
 						}
 						break;
 					case "clinic.phone4":
 						if(dictRxs.ContainsKey(4)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(4));
 						}
 						break;
 					case "clinic.phone5":
 						if(dictRxs.ContainsKey(5)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(5));
 						}
 						break;
 					case "clinic.phone6":
 						if(dictRxs.ContainsKey(6)) {
-							field.FieldValue=PhoneHelper(clinic);
+							field.FieldValue=PhoneHelper(GetClinic(6));
 						}
 						break;
 					case "RxDate":
 						if(dictRxs.ContainsKey(1)) {
-							field.FieldValue=dictRxs[1].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[1].RxDate);
 						}
 						break;
 					case "RxDate2":
 						if(dictRxs.ContainsKey(2)) {
-							field.FieldValue=dictRxs[2].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[2].RxDate);
 						}
 						break;
 					case "RxDate3":
 						if(dictRxs.ContainsKey(3)) {
-							field.FieldValue=dictRxs[3].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[3].RxDate);
 						}
 						break;
 					case "RxDate4":
 						if(dictRxs.ContainsKey(4)) {
-							field.FieldValue=dictRxs[4].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[4].RxDate);
 						}
 						break;
 					case "RxDate5":
 						if(dictRxs.ContainsKey(5)) {
-							field.FieldValue=dictRxs[5].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[5].RxDate);
 						}
 						break;
 					case "RxDate6":
 						if(dictRxs.ContainsKey(6)) {
-							field.FieldValue=dictRxs[6].RxDate.ToShortDateString();
+							field.FieldValue=GetDate(dictRxs[6].RxDate);
 						}
 						break;
 					case "RxDateMonthSpelled":
 						if(dictRxs.ContainsKey(1)) {
-							field.FieldValue=dictRxs[1].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[1].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "RxDateMonthSpelled2":
 						if(dictRxs.ContainsKey(2)) {
-							field.FieldValue=dictRxs[2].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[2].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "RxDateMonthSpelled3":
 						if(dictRxs.ContainsKey(3)) {
-							field.FieldValue=dictRxs[3].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[3].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "RxDateMonthSpelled4":
 						if(dictRxs.ContainsKey(4)) {
-							field.FieldValue=dictRxs[4].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[4].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "RxDateMonthSpelled5":
 						if(dictRxs.ContainsKey(5)) {
-							field.FieldValue=dictRxs[5].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[5].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "RxDateMonthSpelled6":
 						if(dictRxs.ContainsKey(6)) {
-							field.FieldValue=dictRxs[6].RxDate.ToString("MMM dd,yyyy");
+							field.FieldValue=GetDate(dictRxs[6].RxDate,"MMM dd,yyyy");
 						}
 						break;
 					case "prov.dEANum":
@@ -4448,7 +4255,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -4458,7 +4265,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -4468,7 +4275,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -4478,7 +4285,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -4488,7 +4295,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -4498,7 +4305,7 @@ namespace OpenPmsDentalBusiness {
 								field.FieldValue="";
 							}
 							else {
-								field.FieldValue=pat.Birthdate.ToShortDateString();
+								field.FieldValue=GetDate(pat.Birthdate);
 							}
 						}
 						break;
@@ -5012,8 +4819,8 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case "DatePayerReceived":
 						string value="";
-						if(eraClaimPaid.DatePayerReceived!=DateTime.MinValue) {
-							value=eraClaimPaid.DatePayerReceived.ToShortDateString();
+						if(eraClaimPaid.DatePayerReceived.Year>=1880) {
+							value=GetDate(eraClaimPaid.DatePayerReceived);
 						}
 						field.FieldValue=value;
 						break;

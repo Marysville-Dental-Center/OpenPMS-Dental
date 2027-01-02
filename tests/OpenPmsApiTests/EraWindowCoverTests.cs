@@ -67,6 +67,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>getEraEdit and getEraAutoProcessedReport.</summary>
 		private sealed class EraPractice:ScreenPractice {
 			private const string REPORT="/api/v1/etrans835s/AutoProcessed";
+			private const string LIST="/api/v1/etrans835s/List";
 			private readonly EraRig.B835 _b835=EraRig.Read(EraRig.MESSAGE);
 			///<summary>While set, the answers for one ERA wait for it.</summary>
 			public volatile ManualResetEventSlim? HoldEra;
@@ -75,8 +76,12 @@ namespace OpenPmsApi.Tests {
 			///<summary>The answers for one ERA cannot be used.</summary>
 			public volatile bool IsEraRefused;
 			public volatile bool IsFirstEntered;
+			///<summary>The answer for the ERA, before it is sent.</summary>
+			public volatile Action<JsonObject>? ActionChange;
 			///<summary>For the match of one claim of the ERA, by its place: "Attached" (as all are without it), or "Found" while it has only been found by its number.</summary>
 			public volatile Func<int,string>? FuncGetMatchKind;
+			///<summary>The answer for the list of ERAs, for these parameters.</summary>
+			public volatile Func<Dictionary<string,string>,JsonObject>? FuncList;
 			///<summary>The claim that the payer has answered in parts: with FuncGetMatchKind each part is matched with it, as in a practice.</summary>
 			private const long CLAIM_IN_PARTS=81;
 
@@ -84,12 +89,15 @@ namespace OpenPmsApi.Tests {
 			}
 
 			protected override bool IsOfScreen(string path) {
-				return path==REPORT || path.EndsWith("/Era",StringComparison.Ordinal);
+				return path==REPORT || path==LIST || path.EndsWith("/Era",StringComparison.Ordinal);
 			}
 
 			protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
 				if(path==REPORT) {
 					return new JsonObject { ["Items"]=new JsonArray(MakeItem(ETRANS),MakeItem(ETRANS_OTHER)),["ItemsNext"]=null };
+				}
+				if(path==LIST || (path=="" && dictQuery.ContainsKey("DateFrom"))) {
+					return FuncList!(dictQuery);
 				}
 				HoldEra?.Wait(TimeSpan.FromSeconds(20));
 				JsonObject jsonObject;
@@ -115,6 +123,7 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				jsonObject["Message"]!["Claims"]![0]!["IsEntered"]=IsFirstEntered;
+				ActionChange?.Invoke(jsonObject);
 				return jsonObject;
 			}
 
@@ -127,7 +136,7 @@ namespace OpenPmsApi.Tests {
 					["UnknownAmounts"]=new JsonArray() };
 			}
 
-			private static JsonObject MakeItem(long etransNum) {
+			public static JsonObject MakeItem(long etransNum) {
 				return new JsonObject { ["EtransNum"]=etransNum,["Etrans835Num"]=etransNum+100,["DateTimeTrans"]="2026-11-20T18:00:00Z",["Note"]="",["PatientName"]="Exampleton, Pat",["PayerName"]="Sample Dental Plan",
 					["Status"]="Unprocessed",["InsPaid"]=12.5,["PaymentMethodCode"]="CHK",["ControlId"]="0001",["TransRefNum"]="T"+etransNum,["AutoProcessed"]="FullAutoComplete",["IsApproved"]=false,
 					["ClinicNums"]=new JsonArray(),["UnknownAmounts"]=new JsonArray(),["Unreadable"]=null,["Sums"]=MakeSums() };
@@ -149,6 +158,10 @@ namespace OpenPmsApi.Tests {
 
 			public void OpenEra() {
 				ShowAway(new FormEtrans835Edit { EtransCur=new Etrans { EtransNum=ETRANS },TranSetId835="" });
+			}
+
+			public void ShowList() {
+				ShowAway(new FormEtrans835s());
 			}
 
 			///<summary>With its two ERAs, and none selected.</summary>
@@ -514,6 +527,66 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>An OpenPMS API that tells what stood on a claim before (feature TypedPayments): its words are under the claim and above the claims, Finalize Payment is closed by its refusal, and staff may call the ERA finished.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(100)]
+		[DataRow(150)]
+		public void MoneyOnNoClaim_IsSaid_AndTheEraIsCalledFinished(int percent) {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				using IDisposable? zoom=EraPictures.UseZoom(percent);
+				void Answer(double notEntered,double paidBefore,bool mayBeFinished,bool isFinished,string batchRefusal) {
+					rig.Practice.ActionChange=x => {
+						x["MayBeFinished"]=mayBeFinished;
+						x["Finished"]=isFinished ? new JsonObject { ["UserNum"]=Security.CurUser.UserNum,["DateTime"]="2026-12-30T18:00:00Z",["NotEnteredPaid"]=33.6 } : null;
+						x["BatchRefusal"]=batchRefusal;
+						JsonNode jsonNodeClaim=x["Message"]!["Claims"]![0]!;
+						jsonNodeClaim["NotEnteredPaid"]=notEntered;
+						jsonNodeClaim["PaymentBefore"]=paidBefore==0 ? null : new JsonObject { ["Paid"]=paidBefore,["PaidWithoutEra"]=paidBefore,["PaidFromEras"]=0,["EraPays"]=113.6,["PaidAfter"]=paidBefore+113.6,
+							["Missing"]=113.6-paidBefore,["WhyNotTheSame"]=null,["TypedMore"]=new JsonArray() };
+					};
+				}
+				Answer(33.6,0,mayBeFinished:true,isFinished:false,"AllOnPayments");
+				rig.OpenEra();
+				rig.AssertFree("gridClaimDetails","the ERA");
+				Form form=rig.WindowShown!;
+				GridOD gridOD=WindowRig.Get<GridOD>(form,"gridClaimDetails");
+				Assert.AreEqual("33.60 not on this claim.",gridOD.ListGridRows[0].Note);
+				EraPictures.Save(form,"era-window-money-on-no-claim");
+				Control GetStrip() => form.Controls.Find("labelFinished",true).Single();
+				Assert.AreEqual("33.60 of this ERA is on no claim. It stays open until that is entered, or until somebody clicks Mark as Finished.",GetStrip().Text);
+				Assert.IsTrue(GetStrip().Bottom<=gridOD.Top);
+				int top=gridOD.Top;
+				Control butFinished=form.Controls.Find("butFinished",true).Single();
+				Assert.AreEqual("Mark as Finished",butFinished.Text);
+				Assert.AreEqual(WindowRig.Get<Control>(form,"butDelete").Font.Size,butFinished.Font.Size,"The button follows the zoom.");
+				Assert.AreEqual(WindowRig.Get<Control>(form,"butDelete").Font.Size,form.Controls.Find("labelNothingToFinalize",true).Single().Font.Size,"The reason follows the zoom.");
+				Assert.IsFalse(butFinished.Parent!.Controls.Cast<Control>().Any(x => x!=butFinished && x.Visible && x.Bounds.IntersectsWith(butFinished.Bounds)),"Something is where the button stands.");
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butBatch").Enabled);
+				WindowRig.CallWith(form,"butFinished_Click",EventArgs.Empty);//closed, which is No: nothing is sent
+				void ShowNext(Func<bool> funcIsThere,string what) {
+					rig.Practice.Change();
+					WindowRig.Call(form,"Reads_AskAnew");
+					rig.WaitUntil(funcIsThere,what);
+				}
+				Answer(0,0,mayBeFinished:false,isFinished:true,"AllOnPayments");
+				ShowNext(() => butFinished.Text=="Not Finished","who called it finished");
+				EraPictures.Save(form,"era-window-finished");
+				StringAssert.Contains(GetStrip().Text,Security.CurUser.UserName+" marked this ERA as finished on 12/30/2026, with 33.60 on no claim.");
+				Assert.AreEqual(top,gridOD.Top);
+				Assert.AreEqual("",gridOD.ListGridRows[0].Note??"");
+				Answer(0,80,mayBeFinished:false,isFinished:false,"ClaimsNotReceived");
+				ShowNext(() => !butFinished.Visible,"nothing is on no claim");
+				EraPictures.Save(form,"era-window-paid-before");
+				Assert.AreEqual(0,form.Controls.Find("labelFinished",true).Length);
+				Assert.IsTrue(gridOD.Top<top,"The claims are where they were without the strip.");
+				Assert.AreEqual("80.00 was entered on this claim already, this payment isn't.",gridOD.ListGridRows[0].Note);
+				Assert.IsTrue(WindowRig.Get<Control>(form,"butBatch").Enabled,"Batch says itself what it refuses.");
+			});
+			StringAssert.Contains(listMessages.Single(),"33.60 of this ERA is on no claim. Mark the ERA as finished without it?");
+		}
+
 		///<summary>Batch: the payment is made, and none of the ERA's claims is known here to open it with. Nothing was said, and a second Batch was tried.</summary>
 		[TestMethod]
 		[Timeout(180000)]
@@ -522,6 +595,7 @@ namespace OpenPmsApi.Tests {
 				using Rig rig=new Rig("_readsNotice");
 				long claimPaymentNum=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=1234.5,CheckDate=DateTime.Today,CarrierName="Sample Dental Plan",IsPartial=true });
 				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerJson("listClaimProcs",new JsonObject { ["Items"]=new JsonArray(),["Count"]=0,["Offset"]=0,["Next"]=null });//whether something is left for the payment
 				fakeClaimsApi.AnswerJson("finalizeEraPayment",new OpenPmsDentalBusiness.Api.FinalizeEraPaymentResponse { ClaimPaymentNum=claimPaymentNum });
 				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
 				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
@@ -554,7 +628,7 @@ namespace OpenPmsApi.Tests {
 				rig.WaitUntil(() => WindowRig.Get<Control>(rig.WindowShown!,"textNote").Text=="Sample note","the payment that was chosen");
 				rig.AssertFree("gridClaimDetails","the ERA");
 				Assert.AreEqual("0002",((FormEtrans835Edit)rig.WindowShown!).TranSetId835);
-				CollectionAssert.AreEqual(new[] { "GET /etranss/31/Era","GET /etranss/31/Era?TransactionSet=0002" },rig.TakeCalls());
+				CollectionAssert.AreEqual(new[] { "GET /etranss/31/Era","GET /etranss/31/Era?TransactionSet=0002" },rig.TakeCalls().Where(x => x.Contains("/Era")).ToArray());//the rows of its claims are read beside it
 			},ChooseSecond);
 			Assert.AreEqual(1,listMessages.Count,"Asked once: "+string.Join(" | ",listMessages));
 		}
@@ -570,6 +644,119 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 		#endregion The ERA
+
+		#region The list
+		///<summary>An OpenPMS API that lists the finalized ERAs with money on no claim: a choice of its own, a row for each claim, and staff may call one right as it is. Without the feature nothing of it is there.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(100)]
+		[DataRow(150)]
+		public void FinalizedWithMoneyOnNoClaim_IsAChoiceOfItsOwn(int percent) {
+			bool isYes=false;
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig("_readsNotice");
+				using IDisposable? zoom=EraPictures.UseZoom(percent);
+				bool isSettled=false;
+				rig.Practice.FuncList=x => {
+					JsonObject jsonObjectItem=EraPractice.MakeItem(ETRANS);
+					jsonObjectItem["NotEnteredPaid"]=33.6;
+					JsonObject jsonObject=new JsonObject { ["Items"]=new JsonArray(jsonObjectItem),["ItemsNext"]=null };
+					if(x.ContainsKey("EnteredShortOnly")) {
+						jsonObjectItem["EnteredShort"]=new JsonArray(new JsonObject { ["ClaimNum"]=81,["ClaimNums"]=new JsonArray(81),["PatNum"]=7,["PatName"]="Exampleton, Pat",["DateService"]="2026-11-01",["ErasPay"]=113.6,
+							["Entered"]=80,["Missing"]=33.6,["Kind"]="NotLinked",["EtransNums"]=new JsonArray(ETRANS),
+							["Settled"]=isSettled ? new JsonObject { ["UserNum"]=Security.CurUser.UserNum,["DateTime"]="2026-12-30T18:00:00Z",["Missing"]=33.6 } : null });
+						jsonObject["EnteredShort"]=new JsonObject { ["Claims"]=isSettled ? 0 : 1,["Missing"]=isSettled ? 0 : 33.6,["SettledClaims"]=isSettled ? 1 : 0,["TakenBackClaims"]=0,["UnreadableClaims"]=0 };
+					}
+					return jsonObject;
+				};
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.Answer("updateEtransNote",x => {
+					isSettled=true;
+					rig.Practice.Change();
+					return FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS });
+				});
+				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				try {
+					rig.ShowList();
+					Assert.AreEqual(0,rig.WindowShown!.Controls.Find("checkShort",true).Length,"An API without the feature.");
+					int topBefore=WindowRig.Get<GridOD>(rig.WindowShown!,"gridMain").Top;
+					WindowRig.Call(rig.WindowShown!,"FilterAndFillGrid");
+					GridOD gridBefore=WindowRig.Get<GridOD>(rig.WindowShown!,"gridMain");
+					rig.WaitUntil(() => gridBefore.ListGridRows.Count==1,"the ERAs of an API without the feature");
+					Assert.IsFalse(gridBefore.Columns.Select(x => x.Heading).Contains("On No Claim"));
+					EraPictures.Save(rig.WindowShown!,"eras-before");
+					rig.WindowShown!.Close();
+					OpenPmsDentalBusiness.Api.ClaimsArea.EnteredShort.FuncIsServedOverride=() => true;
+					OpenPmsDentalBusiness.Api.ClaimsArea.TypedPayments.FuncIsServedOverride=() => true;
+					rig.ShowList();
+					Form form=rig.WindowShown!;
+					GridOD gridOD=WindowRig.Get<GridOD>(form,"gridMain");
+					OpenPmsDental.UI.CheckBox checkShort=(OpenPmsDental.UI.CheckBox)form.Controls.Find("checkShort",true).Single();
+					Assert.IsFalse(checkShort.Parent!.Controls.Cast<Control>().Any(x => x!=checkShort && x.Visible && x.Bounds.IntersectsWith(checkShort.Bounds)),"Something is where the choice stands.");
+					Control butSettle=form.Controls.Find("butShortSettle",true).Single();
+					Assert.IsFalse(butSettle.Visible);
+					Assert.AreEqual(WindowRig.Get<Control>(form,"butDeletedEras").Font.Size,butSettle.Font.Size,"The button follows the zoom.");
+					Assert.AreEqual(WindowRig.Get<Control>(form,"checkAutomatableCarriersOnly").Font.Size,checkShort.Font.Size,"The choice follows the zoom.");
+					int top=gridOD.Top;
+					Assert.IsTrue(top>topBefore);
+					WindowRig.Call(form,"FilterAndFillGrid");
+					rig.WaitUntil(() => gridOD.ListGridRows.Count==1,"the ERAs");
+					string[] arrayHeadings=gridOD.Columns.Select(x => x.Heading).ToArray();
+					Assert.AreEqual("33.60",gridOD.ListGridRows[0].Cells[Array.IndexOf(arrayHeadings,"On No Claim")].Text);
+					Assert.AreEqual("11/20/2026",gridOD.ListGridRows[0].Cells[Array.IndexOf(arrayHeadings,"Date")].Text);
+					EraPictures.Save(form,"eras");
+					rig.TakeCalls();
+					checkShort.Checked=true;
+					Control? GetStrip() => form.Controls.Find("labelShort",true).SingleOrDefault();
+					rig.WaitUntil(() => GetStrip()!=null,"the claims");
+					string asked=rig.TakeCalls().Single(x => x.Contains("/List"));
+					StringAssert.Contains(asked,"DateFrom="+DateTime.Today.AddMonths(-24).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+					StringAssert.Contains(asked,"EnteredShortOnly=true");
+					Assert.IsFalse(asked.Contains("Status="),asked);
+					EraPictures.Save(form,"eras-finalized-with-money-on-no-claim");
+					StringAssert.StartsWith(GetStrip()!.Text,"1 claim has 33.60 less than its ERAs pay. Money that the payer took back on paper");
+					Assert.IsTrue(GetStrip()!.Bottom<=gridOD.Top);
+					CollectionAssert.AreEqual(new[] { "113.60","80.00","33.60","Typed by hand, not entered from the ERA" },gridOD.ListGridRows[0].Cells.Skip(4).Select(x => x.Text).ToArray());
+					Assert.IsTrue(butSettle.Visible && butSettle.Text=="Right as It Is");
+					Assert.IsFalse(butSettle.Parent!.Controls.Cast<Control>().Any(x => x!=butSettle && x.Visible && x.Bounds.IntersectsWith(butSettle.Bounds)),"Something is where the button stands.");
+					gridOD.SetSelected(0);
+					WindowRig.Call(form,"Short_Settle");//No: nothing is sent
+					Assert.AreEqual(0,fakeClaimsApi.Calls.Count);
+					isYes=true;
+					WindowRig.Call(form,"Short_Settle");
+					Assert.AreEqual("{\"ClaimsSettled\":[{\"ClaimNum\":81,\"Missing\":33.6}]}",fakeClaimsApi.Calls.Single().Body);
+					rig.WaitUntil(() => gridOD.ListGridRows.Count==1 && gridOD.ListGridRows[0].Cells.Last().Text.StartsWith("Right as it is: "+Security.CurUser.UserName),"who called it right");
+					StringAssert.StartsWith(GetStrip()!.Text,"No claim is left to look at. Not counted: 1 ");
+					gridOD.SetAll(false);
+					gridOD.SetSelected(0);
+					WindowRig.Call(form,"Short_ShowButtons");
+					Assert.AreEqual("Count Again",butSettle.Text);
+					EraPictures.Save(form,"eras-right-as-it-is");
+					checkShort.Checked=false;
+					rig.WaitUntil(() => GetStrip()==null,"the other ERAs again");
+					CollectionAssert.AreEqual(arrayHeadings,gridOD.Columns.Select(x => x.Heading).ToArray());
+					Assert.AreEqual(top,gridOD.Top);
+					Assert.IsFalse(butSettle.Visible);
+					StringAssert.Contains(rig.TakeCalls().Last(x => x.Contains("/List")),"DateFrom="+DateTime.Today.AddDays(-7).ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+				}
+				finally {
+					OpenPmsDentalBusiness.Api.ClaimsArea.EnteredShort.FuncIsServedOverride=null;
+					OpenPmsDentalBusiness.Api.ClaimsArea.TypedPayments.FuncIsServedOverride=null;
+					OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=null;
+				}
+			},form => {
+				IEnumerable<Control> GetAll(Control control) => control.Controls.Cast<Control>().SelectMany(x => GetAll(x).Prepend(x));
+				System.Windows.Forms.Button? butYes=isYes ? GetAll(form).OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text=="&Yes") : null;
+				if(butYes==null) {
+					return false;
+				}
+				form.BeginInvoke(new Action(butYes.PerformClick));
+				return true;
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Exampleton, Pat has 33.60 less on this claim than its ERAs pay. Is that right, and nothing more to be entered?");
+		}
+		#endregion The list
 
 		#region The report
 		[TestMethod]

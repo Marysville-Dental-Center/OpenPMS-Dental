@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness
 		public List<X12Segment> SupplementalSegments;
 		///<summary>ELIG-HSD: why a limitation line's HSD segment was not imported as a frequency, or "".</summary>
 		public string HsdRefusal="";
+		///<summary>The HSD segment after this line; null for none.</summary>
+		public X12Segment SegmentHsd;
 
 		public EB271(X12Segment segment,bool isInNetwork,bool isCoinsuranceInverted,X12Segment segHsd=null) {
 			//If we don't already have an EB01, we fill in each list of EBs with every possible one.
@@ -32,6 +34,7 @@ namespace OpenPmsDentalBusiness
 				return;
 			}
 			Segment=segment;
+			SegmentHsd=segHsd;
 			SupplementalSegments=new List<X12Segment>();
 			//start pattern matching to generate closest Benefit
 			//We search through the lists we created to find the closest matching value if it exists for each element in the segment.
@@ -117,6 +120,9 @@ namespace OpenPmsDentalBusiness
 			//This is handled above for the EB section, but the HSD section needs it's own quantity validation too.
 			//Example 999 days
 			if(segHsd!=null && (PIn.Double(segHsd.Get(2)) > (double)byte.MaxValue)){
+				if(eb01val.BenefitType==InsBenefitType.Limitations) {
+					X12HsdFrequency.Read(segHsd,out HsdRefusal);
+				}
 				Benefitt=null;
 				return;
 			}
@@ -145,12 +151,12 @@ namespace OpenPmsDentalBusiness
 			//8-Percent
 			if(Segment.Get(8)!="") {
 				if(isCoinsuranceInverted && Benefitt.BenefitType==InsBenefitType.CoInsurance) {//Some carriers incorrectly send insurance percentage.
-					Benefitt.Percent=(int)(PIn.Double(Segment.Get(8))*100);//Came to us inverted, do Not Invert.
+					Benefitt.Percent=ToWholePercent(PIn.Double(Segment.Get(8))*100);//Came to us inverted, do Not Invert.
 				}
 				else {
 					//OD shows the percentage paid by Insurance by default.
 					//Some carriers submit 271s to us showing percentage paid by Patient, so we need to invert this case to match OD expectations.
-					Benefitt.Percent=100-(int)(PIn.Double(Segment.Get(8))*100);//Percent. Invert.	
+					Benefitt.Percent=ToWholePercent(100-PIn.Double(Segment.Get(8))*100);//Percent. Invert.
 				}
 				Benefitt.CoverageLevel=BenefitCoverageLevel.None;
 			}
@@ -167,6 +173,7 @@ namespace OpenPmsDentalBusiness
 			//13-Completed medical procedure ID (Procedure)
 			if(proccode!=null) {
 				Benefitt.CodeNum=proccode.CodeNum;//element 13,2
+				Benefitt.CovCatNum=0;//With a procedure there is no category (Benefit.CodeNum): Edit Benefit takes only one of them, and named the category in place of the procedure.
 			}
 			//If they have a HSD segment and a valid ADA code
 			if(Benefitt.BenefitType==InsBenefitType.Limitations
@@ -181,11 +188,55 @@ namespace OpenPmsDentalBusiness
 					Benefitt=null;
 					return;
 				}
+				if(Benefitt.CoverageLevel==BenefitCoverageLevel.Family) {
+					HsdRefusal="The frequency is for the whole family, and the program keeps one for each person only.";
+					Benefitt=null;
+					return;
+				}
+				Benefitt.CoverageLevel=BenefitCoverageLevel.None;//Many payers say Individual. Estimates use a frequency without a level only (Benefits.IsFrequencyLimitation).
 				Benefitt.QuantityQualifier=hsdFrequency.QuantityQualifier;
 				Benefitt.TimePeriod=hsdFrequency.TimePeriod;
 				Benefitt.Quantity=hsdFrequency.Quantity;
 			}
+			//A limit on a category of services, or on all, has no frequency in the program but the quantity and the time period of the line itself. What the HSD says beyond that isn't left out without a word: the line is not imported.
+			else if(Benefitt.BenefitType==InsBenefitType.Limitations && segHsd!=null) {
+				HsdFrequency hsdFrequency=X12HsdFrequency.Read(segHsd,out HsdRefusal);
+				if(hsdFrequency!=null && (hsdFrequency.Quantity!=Benefitt.Quantity || hsdFrequency.QuantityQualifier!=Benefitt.QuantityQualifier || hsdFrequency.TimePeriod!=Benefitt.TimePeriod)) {
+					HsdRefusal="The line names no procedure, and the program keeps a frequency for procedures only.";
+				}
+				if(HsdRefusal!="") {
+					Benefitt=null;
+					return;
+				}
+			}
 			//14-Comp Diag Code Point. Ignored.
+		}
+
+		///<summary>A limit with two frequencies, such as 2 a year and 1 in 6 months: a benefit holds one.</summary>
+		public void RefuseSecondHsd() {
+			if(Benefitt?.BenefitType==InsBenefitType.Limitations) {
+				HsdRefusal="The payer states a second frequency for the same limit.";
+				Benefitt=null;
+			}
+		}
+
+		///<summary>For the column of what is imported, when a limit is not because its frequency can't be read or stored: what the payer said, and why. "" for every other line.</summary>
+		public string GetNotReadText() {
+			return Benefitt!=null || HsdRefusal=="" || SegmentHsd==null ? "" : Lans.g("FormEtrans270Edit","Not read:")+" "+X12HsdFrequency.GetText(SegmentHsd)+". "+HsdRefusal;
+		}
+
+		///<summary>What tells this line from another one about the same thing, in the payer's words: the network (EB12), the plan's description (EB05) and the message (MSG).</summary>
+		public string GetPayersWords() {
+			List<string> listWords=new List<string> { Segment.Get(12)=="Y" ? Lans.g("FormEtrans270Edit","In network") : Segment.Get(12)=="N" ? Lans.g("FormEtrans270Edit","Out of network")
+				: Segment.Get(12)=="W" ? Lans.g("FormEtrans270Edit","in and out of network") : Lans.g("FormEtrans270Edit","network not stated") };
+			listWords.Add(Segment.Get(5));
+			listWords.AddRange(SupplementalSegments.Where(x => x.SegmentID=="MSG").Select(x => x.Get(1)));
+			return string.Join(", ",listWords.Where(x => x!=""));
+		}
+
+		///<summary>The nearest whole percent. 0.29 times 100 is a hair less than 29, so a cast alone made 28 of it.</summary>
+		private static int ToWholePercent(double percent) {
+			return (int)Math.Round(Math.Round(percent,6),MidpointRounding.AwayFromZero);
 		}
 
 		///<summary>The most human-readable description possible.  This is only used in one place, the 270/271 window.</summary>

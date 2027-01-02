@@ -303,6 +303,16 @@ def pascal(name):
     return "".join(p[:1].upper() + p[1:] for p in parts if p)
 
 
+# The specification's words for a member that came later than its schema.
+LEFT_OUT_BEFORE = re.compile(r"Left\s+out\s+by\s+a\s+server\s+from\s+before\s+it\b|An\s+earlier\s+version\s+leaves\s+it\s+out\b")
+# Operations whose body came later, and is optional: server 1.0.0 takes none (ApiOperation.IsBodyOptional; ShownRecords sends it where AsReadCompared is served).
+LATER_BODY = {"breakPatientClones", "disbandSuperFamily"}
+# Operations that take an If-Match only since a later server, and without which they work as before: never demanded; ShownRecords sends it where AsReadCompared is served.
+LATER_IF_MATCH = {"deleteMedLabReport", "deleteRecallTypeRecalls", "dropDiscountPlanSub", "saveProcedureInsuranceHistory"}
+# Which success answer the program asks for, where an operation has two of different types: 200 is a preview (PreviewOnly), which a caller reads as a JsonObject.
+ANSWERS = {"runFinanceCharges": "202", "runLateCharges": "202", "runFamilyBalancer": "202"}
+
+
 class Generator:
     def __init__(self, bundle):
         self.bundle = bundle
@@ -450,7 +460,8 @@ class Generator:
             if not RX_NAME.match(cs_name) or cs_name == name:
                 sys.exit("Property " + json_name + " of " + name + " cannot be a C# member.")
             cs_type, nullable = self.type_of(props[json_name], name, json_name)
-            is_required = json_name in required
+            # What an older server does not send is not required of an answer: the program works with the server from before it too.
+            is_required = json_name in required and not LEFT_OUT_BEFORE.search(str(props[json_name].get("description") or ""))
             members.append((json_name, cs_name, cs_type, is_required, nullable))
         self.classes[name] = members
         self.order.append(name)
@@ -467,7 +478,7 @@ class Generator:
         security = op.get("security", self.bundle.get("security", []))
         return {
             "id": op["operationId"], "method": method.upper(), "path": path, "since": str(op.get("x-since", "")),
-            "idempotency": "Idempotency-Key" in headers, "signers": len(headers & {"Openpms-Signer", "Openpms-Signer2"}), "ifmatch": "If-Match" in headers, "token": any("bearerToken" in s for s in security),
+            "idempotency": "Idempotency-Key" in headers, "signers": len(headers & {"Openpms-Signer", "Openpms-Signer2"}), "ifmatch": "If-Match" in headers and op["operationId"] not in LATER_IF_MATCH, "token": any("bearerToken" in s for s in security),
             "permission": ",".join(str(x) for x in (op.get("x-permission") or [])), "request": None, "response": None,
             "reads": self.reads_only(method, op, headers), "asof": (method == "get" or op.get("x-reads-only") is True) and ("x-changed-by" in op or "x-lists" in op),
             "secret": any(self.holds_secret(x) for status, x in (op.get("responses") or {}).items() if str(status).startswith("2")),
@@ -555,7 +566,7 @@ class Generator:
         """The JSON schema of the operation's first success answer that has one, or None. A save that answers 204, and with a screen alone when the call asks for one
         (Openpms-Screen), has none: its callers wait for no body, and the transport refuses another type."""
         for status in sorted(op.get("responses", {})):
-            if str(status).startswith("2"):
+            if str(status).startswith("2") and str(status) == ANSWERS.get(op.get("operationId"), str(status)):
                 schema = self.json_body(self.resolve(op["responses"][status]))
                 if schema is not None and not ("204" in op["responses"] and set(schema.get("properties") or {}) == {"Screen"}):
                     return schema
@@ -582,7 +593,7 @@ class Generator:
                 if schema is not None:
                     response = self.ref_name(schema) or pascal(op_id) + "Response"
                     self.add_class(response, schema)
-                found[op_id] = dict(self.describe(path, item, method, op), request=request, response=response)
+                found[op_id] = dict(self.describe(path, item, method, op), request=request, response=response, later_body=op_id in LATER_BODY)
         missing = [x for x in wanted if x not in found]
         if missing:
             sys.exit("Not in the specification: " + ", ".join(missing))
@@ -1030,7 +1041,7 @@ def cs_operation(op):
         "typeResponse:" + ("typeof(" + op["response"] + ")" if op["response"] else "null"),
     ] + (["signers:" + str(op["signers"])] if op["signers"] else [])
       + (["isReadsOnly:true"] if op["reads"] else []) + (["isAsOfAlways:true"] if op["asof"] else [])
-      + (["isAnswerSecret:true"] if op["secret"] else []) + (["isNeverRepeated:true"] if op["once"] else [])
+      + (["isAnswerSecret:true"] if op["secret"] else []) + (["isNeverRepeated:true"] if op["once"] else []) + (["isBodyOptional:true"] if op.get("later_body") else [])
       + (["screens:new[] { " + ",".join(cs_string(x) for x in op["screens"]) + " }"] if op["screens"] else [])
       + (["changedBy:" + cs_changed_by(*op["changed"])] if op["changed"] else [])
       + (["personal:" + cs_strings(op["personal"])] if op["personal"] is not None else [])) + ")"

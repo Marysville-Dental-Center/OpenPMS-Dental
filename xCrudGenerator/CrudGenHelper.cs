@@ -60,19 +60,6 @@ namespace xCrudGenerator {
 		public static string GetTableName(Type typeClass) {
 			return CrudTableAttribute.GetTableName(typeClass);
 		}
-
-		public static FieldInfo GetCemtSyncKey(FieldInfo[] fields,string tableName) {
-			for(int i = 0;i<fields.Length;i++) {
-				object[] attributes = fields[i].GetCustomAttributes(typeof(CrudColumnAttribute),true);
-				if(attributes.Length!=1) {
-					continue;
-				}
-				if(((CrudColumnAttribute)attributes[0]).IsCemtSyncKey) {
-					return fields[i];
-				}
-			}
-			throw new ApplicationException($"The TableType {tableName} does not contain a field with the {nameof(CrudColumnAttribute.IsCemtSyncKey)} attribute");
-		}
 		///<summary></summary>
 		public static bool IsDeleteForbidden(Type typeClass) {
 			object[] attributes = typeClass.GetCustomAttributes(typeof(CrudTableAttribute),true);
@@ -204,12 +191,6 @@ namespace xCrudGenerator {
 			return typeClass.GetCustomAttributes(typeof(CrudTableAttribute),true).OfType<CrudTableAttribute>().Any(x => x.IsTableHist);
 		}
 
-		///<summary>True if the table contains any IsNotCemtColumn attributes set to true.</summary>
-		public static bool IsTableSkipCemt(Type typeClass) {
-			FieldInfo[] tableFields = TableColumns.GetFields(typeClass);
-			return ContainsFieldsNotCemtColumn(tableFields);
-		}
-
 		///<summary>True if table has the IsTableHist attribute set to true and the field is inherited from the other table</summary>
 		public static bool IsFieldInherited(Type typeClass,FieldInfo field) {
 			return IsTableHist(typeClass) && field.DeclaringType.Name!=typeClass.Name;
@@ -252,28 +233,6 @@ namespace xCrudGenerator {
 				retVal.Add(fields[i]);
 			}
 			return retVal;
-		}
-
-		///<summary>Returns all fields that should be included with CEMT related CRUD methods.</summary>
-		public static List<FieldInfo> GetFieldsExceptNotCemt(FieldInfo[] fields) {
-			List<FieldInfo> retVal=new List<FieldInfo>();
-			for(int i = 0;i<fields.Length;i++) {
-				if(IsNotCemtSkipColumn(fields[i])) {
-					continue;
-				}
-				retVal.Add(fields[i]);
-			}
-			return retVal;
-		}
-
-		///<summary>This only excludes fields that do not sync to CEMT remote databases.</summary>
-		public static bool ContainsFieldsNotCemtColumn(FieldInfo[] fields) {
-			for(int i = 0;i<fields.Length;i++) {
-				if(IsNotCemtSkipColumn(fields[i])) {
-					return true;
-				}
-			}
-			return false;
 		}
 		///<summary>This gets all new fields which are found in the table definition but not in the database.  Result will be empty if the table itself is not in the database.</summary>
 		public static List<FieldInfo> GetNewFields(FieldInfo[] fields,Type typeClass,string dbName) {
@@ -334,15 +293,6 @@ namespace xCrudGenerator {
 				return false;
 			}
 			return ((CrudColumnAttribute)attributes[0]).IsNotDbColumn;
-		}
-
-		///<summary>Normally false.</summary>
-		public static bool IsNotCemtSkipColumn(FieldInfo field) {
-			object[] attributes = field.GetCustomAttributes(typeof(CrudColumnAttribute),true);
-			if(attributes.Length==0) {
-				return false;
-			}
-			return ((CrudColumnAttribute)attributes[0]).IsNotCemtColumn;
 		}
 
 		public static void ConnectToDatabase(string dbName,string server="localhost",string user= "root",string password=""){

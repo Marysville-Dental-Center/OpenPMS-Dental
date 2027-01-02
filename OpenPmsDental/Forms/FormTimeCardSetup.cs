@@ -333,6 +333,7 @@ namespace OpenPmsDental{
 			}
 			//Actual deletion logic below.
 			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT: all or none
+				using IDisposable shown=OpenPmsDentalBusiness.Api.Rows.ShownRecords.Of<PayPeriod>(listPayPeriodsSelected).Begin();
 				if(!SetupListsL.TrySave(() => TimeClockSaves.DeletePayPeriods(listPayPeriodsSelected.ConvertAll(x => x.PayPeriodNum)))) {
 					return;
 				}

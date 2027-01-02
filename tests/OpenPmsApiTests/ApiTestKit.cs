@@ -62,6 +62,7 @@ namespace OpenPmsApi.Tests {
 		public static void AssemblyInitialize(TestContext testContext) {
 			OpenPmsDentalTests.TestCodePages.Register();
 			MakeCertificates();
+			ReleasedServer.WatchRequests();
 			StartMore();
 		}
 
@@ -81,6 +82,7 @@ namespace OpenPmsApi.Tests {
 			ListAtEnd.Clear();
 			_testPki?.Dispose();
 			_testPki=null;
+			ReleasedServer.AssertNothingFound();
 		}
 
 		public static FakeApiServer StartServer(X509Certificate2? x509Certificate2Server=null) {

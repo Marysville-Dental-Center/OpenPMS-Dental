@@ -117,6 +117,10 @@ namespace UiRefreshTests {
 						new FormApptEdit(docSampleData.AptNumSelected) { FuncDocumentWindows=() => visitStage.Windows,FuncDictationHost=() => visitStage.Host },scale));
 					FB3Gallery.Save(folder,Name("medical"),listSaved,listFailed,() => FB3Gallery.DrawDialogAt(
 						new FormMedical(PatientNotes.Refresh(patNum,patient.Guarantor),patient) { FuncDictationHost=() => visitStage.Host },scale,form => ShowAnswer(form)));
+					Prefs.UpdateBool(PrefName.ShowFeatureEhr,true);//with Decision Support beside Save (PARITY-WEB)
+					FB3Gallery.Save(folder,Name("medical-ehr"),listSaved,listFailed,() => FB3Gallery.DrawDialogAt(
+						new FormMedical(PatientNotes.Refresh(patNum,patient.Guarantor),patient) { FuncDictationHost=() => visitStage.Host },scale,form => ShowAnswer(form)));
+					Prefs.UpdateBool(PrefName.ShowFeatureEhr,false);
 					FB3Gallery.Save(folder,Name("chart-print-menu"),listSaved,listFailed,() => DrawChart(patNum,scale,visitStage,isAfter));
 				}
 			}

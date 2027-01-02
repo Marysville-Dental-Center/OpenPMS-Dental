@@ -36,11 +36,8 @@ Since [READS-G4](READS-G4.md) the stream is followed by number where the API has
   `streamEvents`, kept beside the session in the connection's holder (the existing static holder of the sign-in's session, not new static
   state), and ended by `EndSession` (never waited for).
 - **The main window** (`FormOpenDentalEvents`): at sign-in, with an API address, the session is opened off the UI thread and the stream
-  started when served. **Workflow alerts (n)** is read again at once on `workflow.alert.*` (the interval stays). On the computer named to
-  retrieve claim reports (and not when the service retrieves them), `clearinghouse.report.available` starts Get Reports for the OpenPMS API
-  clearinghouse (`OpenPmsApiClearinghouseEvents`: the default dental clearinghouse when it is the API's, else the first API one), one at a
-  time with one more queued, with a catch-up on every connect and `reset`; the claim report timer skips that clearinghouse while the stream
-  is connected or its retrieval runs (`Clearinghouses.RetrieveReportsAutomatic`'s `funcIsSkipped`), and runs it as before otherwise. The
+  started when served. **Workflow alerts (n)** is read again at once on `workflow.alert.*` (the interval stays). The report retrieval that `clearinghouse.report.available` started on the computer that
+  retrieves claim reports is gone since 2027-01-01: the API imports the reports of its clearinghouse itself. The
   subscriptions end at log off and exit, before the session.
 - **Claims to Send** reads what it shows again on `clearinghouse.delivery.*` (Held, Failed) and `clearinghouse.mailing.*` (To mail) while
   open, quietly (no progress window, no message) and with the selection kept; **Clearinghouse Payers** on `clearinghouse.payer.updated`.
@@ -55,7 +52,6 @@ Since [READS-G4](READS-G4.md) the stream is followed by number where the API has
 - **The stream opens the API session at sign-in** whenever the computer has an API address (the alert poll opened it at its first poll
   before); the session's idle rule is unchanged. The owner agreed on 2026-12-10: "Yes, at sign-in (Recommended)"
   ([owner-questions.md](../decisions/owner-questions.md#clearinghouse-follow-ups-2026-12-10)).
-- **The report retrieval uses the clinic shown at sign-in**, as the timer does.
 - **A reconnect without input is background** (2026-12-10, from the API service's answer: an open stream counts as activity only when it is
   opened): the first open and the reopen at the user's input count as the session's activity; every other open (after a drop, the API
   closing the stream, a subscriber's new pattern) sends `Openpms-Background: true` (`ApiCall.IsBackground`), so a reconnect never keeps an

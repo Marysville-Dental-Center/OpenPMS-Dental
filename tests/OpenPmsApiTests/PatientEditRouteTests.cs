@@ -30,6 +30,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			PatientsManySaves.FuncIsWholeNumbersOnlyOverride=null;
 			_kit.Dispose();
 		}
 
@@ -64,6 +65,33 @@ namespace OpenPmsApi.Tests {
 			return new PatientEditRequest { Patient=patient,PatientOld=patient.Copy(),EmployerName="Example Works",EmployerNameOld="Example Works",PatientNote=patientNote,PatientNoteOld=patientNote.Copy(),
 				EhrPatient=ehrPatient,EhrPatientOld=ehrPatient.Clone(),ListRaces=new List<string> { "2106-3" },ListRacesOld=new List<string> { "2106-3" },
 				ListGuardians=listGuardians.Select(x => x.Clone()).ToList(),ListGuardiansOld=listGuardians };
+		}
+
+		///<summary>PARITY-WEB: who kept an address of their own when "Same for family" was ticked. A server that doesn't say it, as 1.0.0, leaves nobody.</summary>
+		[TestMethod]
+		[DataRow(null,"")]
+		[DataRow("[]","")]
+		[DataRow("[12,13]","12,13")]
+		[DataRow("[{\"PatNum\":12,\"Why\":\"Own\"}]","12")]
+		[DataRow("\"none\"","")]
+		public void EditPatient_WhoKeptTheirAddress_IsToldByTheAnswer(string? membersNotChanged,string expected) {
+			PatientEditRequest patientEditRequest=Open();
+			patientEditRequest.SameForFamily.Address=true;
+			_kit.Lists.Serve(ApiOperations.SavePatientEdit,call => {
+				JsonObject jsonObject=Stored.DeepClone().AsObject();
+				if(membersNotChanged!=null) {
+					jsonObject["MembersNotChanged"]=JsonNode.Parse(membersNotChanged);
+				}
+				return jsonObject;
+			},call => EDIT);
+			Save(patientEditRequest);
+			Assert.AreEqual(expected,string.Join(",",patientEditRequest.ListPatNumsNotChanged));
+			if(expected=="") {
+				Assert.AreEqual("",patientEditRequest.TextNotChanged);
+			}
+			else {
+				StringAssert.Contains(patientEditRequest.TextNotChanged,"kept their own address");
+			}
 		}
 
 		private List<long> Save(PatientEditRequest patientEditRequest,params string[] arrayYes) {
@@ -214,6 +242,23 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(Patients.DisbandSuperFamilyOf(patient));
 			Assert.IsTrue(Patients.BreakClones(patient));
 			_kit.AssertRequests("POST /patients/10/RemoveFromSuperFamily","POST /patients/10/DisbandSuperFamily","POST /patients/10/BreakClones");
+			//The group as the module showed it, where the server compares: server 1.0.0 takes no body there.
+			try {
+				foreach(bool isCompared in new[] { false,true }) {
+					OpenPmsDentalBusiness.Api.Rows.ChangedWhole.FuncIsAsReadComparedOverride=() => isCompared;
+					using(OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfNums(ApiOperations.BreakPatientClones,new long[] { 10,11,12 }).Begin()) {
+						Assert.IsTrue(Patients.BreakClones(patient));
+					}
+					Assert.AreEqual(isCompared ? "{\"PatNumsOld\":[10,11,12]}" : "",_kit.Server.GetRequests().Last().Body);
+					using(OpenPmsDentalBusiness.Api.Rows.ShownRecords.OfNums(ApiOperations.DisbandSuperFamily,new long[] { 30,10 }).Begin()) {
+						Assert.IsTrue(Patients.DisbandSuperFamilyOf(patient));
+					}
+					Assert.AreEqual(isCompared ? "{\"PatNumsOld\":[30,10]}" : "",_kit.Server.GetRequests().Last().Body);
+				}
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.Rows.ChangedWhole.FuncIsAsReadComparedOverride=null;
+			}
 		}
 
 		[TestMethod]
@@ -315,11 +360,30 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("{\"From\":[5],\"To\":6}",_kit.GetBody().ToJsonString());
 			Patients.SetFamilyExcluded(10,40,isExcluded:false);
 			Assert.AreEqual("{\"BillingType\":40,\"Reason\":\"MarkedNotExcluded\"}",_kit.GetBody().ToJsonString());
+			PatientsManySaves.FuncIsWholeNumbersOnlyOverride=() => true;
 			Patients.ReformatAllPhoneNumbers();
 			PhoneNumbers.SyncAllPats();
 			_kit.AssertRequests("POST /patients/MoveToProvider","POST /patients/MoveToProvider","POST /patients/ReassignPrimaryProviders","POST /patients/ReassignPrimaryProviders",
 				"POST /patients/MoveToClinic",
 				"POST /patients/10/SetFamilyBillingType","POST /patients/ReformatPhoneNumbers","POST /patients/RebuildPhoneIndex");
+		}
+
+		///<summary>Server 1.0.0 also changes a number from abroad, and one with words after it: it is asked for nothing.</summary>
+		[TestMethod]
+		public void PhoneNumbers_OnlyByAServerThatLeavesTheOthersAlone() {
+			SystemCapabilities systemCapabilities=new SystemCapabilities();
+			SystemPart systemPart=new SystemPart { Name="patients",Enabled=true };
+			systemCapabilities.Parts.Add(systemPart);
+			SystemPartResourcesItem systemPartResourcesItem=new SystemPartResourcesItem { Path="/patients/ReformatPhoneNumbers",Operations=new List<string>(),Features=new List<string>() };
+			systemPart.Resources.Add(systemPartResourcesItem);
+			StringAssert.StartsWith(PatientsManySaves.GetProblemOfReformat(null),"This version of the OpenPMS API also changes numbers from abroad and numbers with a note.");
+			Assert.AreNotEqual("",PatientsManySaves.GetProblemOfReformat(systemCapabilities));
+			systemPartResourcesItem.Features.Add("WholeNumbersOnly");
+			Assert.AreEqual("",PatientsManySaves.GetProblemOfReformat(systemCapabilities));
+			_kit.Serve(ApiOperations.ReformatPhoneNumbers,JsonNode.Parse("{\"Patients\":1,\"EmergencyContacts\":0,\"Carriers\":2}"));
+			PatientsManySaves.FuncIsWholeNumbersOnlyOverride=() => false;
+			StringAssert.Contains(Assert.ThrowsExactly<ApiException>(() => Patients.ReformatAllPhoneNumbers()).Message,"Nothing was changed.");
+			_kit.AssertRequests();
 		}
 
 		///<summary>Provider Setup's Reassign: the patients staff were shown, one after the other, and Cancel keeps what was done until then, as the program's own loop.</summary>

@@ -16,7 +16,6 @@ namespace OpenPmsDental {
 
 		#region Fields - Private
 		private List<string> _listTrackLastClinicBys;
-		private readonly NotShownBox _notShownBoxSyncCode;
 		#endregion Fields - Private
 
 		#region Fields - Public
@@ -29,7 +28,6 @@ namespace OpenPmsDental {
 		#region Constructors
 		public UserControlMainWindowMisc() {
 			InitializeComponent();
-			_notShownBoxSyncCode=new NotShownBox(textSyncCode);
 			Font=LayoutManagerForms.FontInitial;
 		}
 		#endregion Constructors
@@ -61,10 +59,6 @@ namespace OpenPmsDental {
 		private void butDecimal_Click(object sender,EventArgs e) {
 			FrmDecimalSettings frmDecimalSettings=new FrmDecimalSettings();
 			frmDecimalSettings.ShowDialog();
-		}
-
-		private void butClearCode_Click(object sender,EventArgs e) {
-			_notShownBoxSyncCode.Clear();
 		}
 		#endregion Methods - Event Handlers
 
@@ -128,7 +122,6 @@ namespace OpenPmsDental {
 				textLanguageAndRegion.Text=Lan.g(this,"None");
 			}
 			checkImeCompositionCompatibility.Checked=PrefC.GetBool(PrefName.ImeCompositionCompatibility);
-			_notShownBoxSyncCode.Fill(Prefs.GetIfKnown(PrefName.CentralManagerSyncCode));
 			textNumDecimals.Text=CultureInfo.CurrentCulture.NumberFormat.CurrencyDecimalDigits.ToString();
 			textWebServiceServerName.Text=PrefC.GetString(PrefName.WebServiceServerName);
 			_listTrackLastClinicBys=new List<string> { "None","Workstation","User" };//must be in english because these values are stored in DB.
@@ -200,12 +193,6 @@ namespace OpenPmsDental {
 			hasChanged|=EditedPrefs.UpdateLong(PrefName.AlertCheckFrequencySeconds,PIn.Long(textAlertInterval.Text,false),label11.Text);//blank is 0
 			hasChanged|=EditedPrefs.UpdateLong(PrefName.AlertInactiveMinutes,PIn.Long(textInactiveAlert.Text,false),label10.Text);
 			hasChanged |=EditedPrefs.UpdateBool(PrefName.ImeCompositionCompatibility,checkImeCompositionCompatibility.Checked,checkImeCompositionCompatibility.Text);
-			if(!_notShownBoxSyncCode.IsNotShown) {
-				hasChanged |=EditedPrefs.UpdateString(PrefName.CentralManagerSyncCode,textSyncCode.Text,label8.Text);
-			}
-			else if(EditedPrefs.IsRecording || _notShownBoxSyncCode.IsTakenAway) {//READS-SETUP: Clear is all that can be done with it here
-				hasChanged |=EditedPrefs.Save(nameof(PrefName.CentralManagerSyncCode),_notShownBoxSyncCode.IsTakenAway ? "cleared" : "",() => "",() => Prefs.ClearNotKnown(PrefName.CentralManagerSyncCode),label8.Text);
-			}
 			hasChanged |=EditedPrefs.UpdateString(PrefName.WebServiceServerName,textWebServiceServerName.Text,label2.Text);
 			hasChanged |=EditedPrefs.UpdateString(PrefName.ClinicTrackLast,_listTrackLastClinicBys[comboTrackClinic.SelectedIndex],labelTrackClinic.Text);
 			hasChanged |=EditedPrefs.UpdateString(PrefName.AuditTrailEntriesDisplayed,textAuditEntries.Text,label9.Text);

@@ -21,6 +21,16 @@ namespace OpenPmsDentalBusiness {
 			return string.Equals((name??"").Trim(),OTHER_NAME,StringComparison.OrdinalIgnoreCase);
 		}
 
+		///<summary>"Other (Walked kiwi)": an entry of the catch-all with the patient's words, which are all that says what it is.  Any other name stays as it
+		///is, without the words, which are then a reaction or a note of the staff.</summary>
+		public static string GetNameWithWords(string name,string textEntered) {
+			Meth.NoCheckMiddleTierRole();
+			if(!IsOtherName(name) || string.IsNullOrWhiteSpace(textEntered)) {
+				return name;
+			}
+			return name.Trim()+" ("+string.Join(" ",textEntered.Split((char[])null,StringSplitOptions.RemoveEmptyEntries))+")";
+		}
+
 		///<summary>The text shown above the Convert button, like "Patient entered: peanuts".</summary>
 		public static string GetPatientEnteredText(string textEntered) {
 			Meth.NoCheckMiddleTierRole();

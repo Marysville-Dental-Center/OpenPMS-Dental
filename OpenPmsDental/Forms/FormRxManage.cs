@@ -16,6 +16,7 @@ namespace OpenPmsDental {
 		private OpenPmsDental.UI.Button butPrintSelected;
 		private UI.Button butNewRx;
 		private Label labelECWerror;
+		private Label labelMonitoring;
 		private Patient _patient;
 		private List<RxPat> _listRxPats;
 
@@ -50,7 +51,10 @@ namespace OpenPmsDental {
 			col=new GridColumn(Lan.g("TableRxManage","Missing Info"),70){ IsWidthDynamic=true };
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
-			_listRxPats=RxPats.GetAllForPat(_patient.PatNum);
+			List<RxPat> listRxPatsAllTypes=RxPats.GetAllTypesForPat(_patient.PatNum);
+			labelMonitoring.Visible=Programs.IsEnabled(ProgramName.PDMP) || Programs.IsEnabled(ProgramName.Bamboo);//PARITY-WEB
+			labelMonitoring.Text=RxPats.GetLastLookText(listRxPatsAllTypes);
+			_listRxPats=listRxPatsAllTypes.FindAll(x => x.RxType==RxTypes.Rx);
 			_listRxPats.Sort(SortByRxDate);
 			GridRow row;
 			for(int i = 0;i<_listRxPats.Count;i++) {
@@ -113,6 +117,13 @@ namespace OpenPmsDental {
 				messageSkipped="The following prescription(s) were not printed because they do not have a provider: \r\n" + messageSkipped;
 				MessageBox.Show(messageSkipped);
 			}
+			RxAllergiesL rxAllergiesL=new RxAllergiesL(this,null,_patient.PatNum);
+			RxAllergyAsk rxAllergyAsk=rxAllergiesL.GetAsk("");//no rule has named one here
+			bool isToPrint=rxAllergyAsk!=null ? ClinicalL.TrySave(() => PrescriptionSaves.AskBeforePrint(listRxPats,rxAllergyAsk))
+				: listRxPats.TrueForAll(x => rxAllergiesL.IsToPrescribe(x.Drug,x.RxCui));
+			if(!isToPrint) {//No to one: nothing is printed, and staff choose again
+				return;
+			}
 			if(listRxPats.Count==1) {//old way of printing one rx
 				//This logic is an exact copy of FormRxEdit.butPrint_Click()'s logic.  If this is updated, that method needs to be updated as well.
 				sheetDef=SheetDefs.GetSheetsDefault(SheetTypeEnum.Rx,Clinics.ClinicNum);
@@ -126,7 +137,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the lines in the security log
-					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
+					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats,rxAllergyAsk));
 					return;
 				}
 				if(listRxPats[0].SendStatus!=RxSendStatus.InElectQueue && listRxPats[0].SendStatus!=RxSendStatus.SentElect) {
@@ -144,7 +155,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
-					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
+					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats,rxAllergyAsk));
 					return;
 				}
 				for(int i=0;i<listRxPats.Count;i++) {

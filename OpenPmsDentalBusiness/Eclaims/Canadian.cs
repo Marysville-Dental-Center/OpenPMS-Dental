@@ -24,11 +24,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static int testNumber=-1;
 #endif
 
-		///<summary>Field A06. The third character is for version of OD. Code OD1 corresponds to all versions 11.x.x.x, code OD2 corresponds to all versions 12.x.x.x, etc...</summary>
-		public static string SoftwareSystemId() {
-			//Version appVersion=new Version(Application.ProductVersion);
-			//return "OD"+(appVersion.Major%10);
-			return "OD1";
+		///<summary>What Edit Clearinghouse says of the folder. The one place for it.</summary>
+		public const string TextServiceFolder="The folder of the CDA's service. Open PMS puts each message there and waits for the answer.";
+
+		///<summary>The connections to Canada's claim networks: each message and its answer go through the folder Claim Export Path, always.</summary>
+		public static bool IsConnection(EclaimsCommBridge eclaimsCommBridge) {
+			return eclaimsCommBridge.In(EclaimsCommBridge.Claimstream,EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2);
 		}
 
 		///<summary>Throws exceptions.</summary>
@@ -48,38 +49,282 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			FormCCDPrintDelegate formCCDPrint,ShowProviderTransferWindowDelegate showProviderTransferWindow,
 			PrintCdaClaimFormDelegate printCdaClaimFormDelegate) 
 		{
-			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			ValidateExportPath(clearinghouseClin);
-			Etrans etrans;
-			Claim claim;
-			Clinic clinic;
-			Provider billProv;
-			Provider treatProv;
-			InsPlan insPlan;
-			InsSub insSub;
-			Carrier carrier;
-			InsPlan insPlan2=null;
-			InsSub insSub2=null;
-			Carrier carrier2=null;
-			List <PatPlan> patPlansForPatient;
-			Patient patient;
-			Patient subscriber;
-			List<ClaimProc> claimProcList;//all claimProcs for a patient.
-			List<ClaimProc> claimProcsClaim;
-			List<Procedure> procListAll;
-			List<Procedure> extracted;
-			List<Procedure> procListLabForOne;//Lab fees for one procedure
-			Patient subscriber2=null;
+			CanadianClaimData canadianClaimData=LoadClaimData(queueItem,clearinghouseClin);
+			Etrans etrans=CreateEtransForSendClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,canadianClaimData.Etype);//Can throw exception. After the checks: bug 22
+			Claim claim=canadianClaimData.Claim_;
+			InsSub insSub=canadianClaimData.Sub;
+			InsPlan insPlan2=canadianClaimData.Plan2;
+			InsSub insSub2=canadianClaimData.Sub2;
+			Relat patRelat2=canadianClaimData.PatRelat2;
+			long planNum2=canadianClaimData.PlanNum2;
+			Carrier carrier=canadianClaimData.Carrier_;
+			Carrier carrier2=canadianClaimData.Carrier2;
+			CanadianNetwork network=canadianClaimData.Network;
+			List<PatPlan> patPlansForPatient=canadianClaimData.ListPatPlans;
+			Patient patient=canadianClaimData.Patient_;
+			List<ClaimProc> claimProcList=canadianClaimData.ListClaimProcsPat;//all claimProcs for a patient.
+			List<ClaimProc> claimProcsClaim=canadianClaimData.ListClaimProcsClaim;
+			List<Procedure> procListAll=canadianClaimData.ListProceduresPat;
 			Procedure proc;
-			ProcedureCode procCode;
-			StringBuilder strb;
+			string messageText=MakeClaimMessage(canadianClaimData,etrans.OfficeSequenceNumber,etrans.CarrierTransCounter,etrans.CarrierTransCounter2);
+			string errorMsg="";
+			//Bug 36 (docs/specs/legacy-claims-sending.md): until the answer is there nobody knows whether the claim went, also when the program stops while it waits.
+			string noteBefore=etrans.Note;
+			etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
+			Etranss.Update(etrans);
+			string result=PassToIca(messageText,clearinghouseClin,network,isAutomatic,out errorMsg,out bool isUnconfirmed);
+			//Attach an ack to the etrans
+			Etrans etransAck=new Etrans();
+			string embeddedMsg="";//Will be set later on and checked to see if a second claim needs to be created
+			etransAck.PatNum=etrans.PatNum;
+			etransAck.PlanNum=etrans.PlanNum;
+			etransAck.InsSubNum=etrans.InsSubNum;
+			etransAck.CarrierNum=etrans.CarrierNum;
+			etransAck.ClaimNum=etrans.ClaimNum;
+			etransAck.DateTimeTrans=DateTime.Now;
+			etransAck.UserNum=Security.CurUser.UserNum;
+			CCDFieldInputter fieldInputter=null;
+			if(errorMsg!=""){
+				etransAck.Etype=EtransType.AckError;
+				etransAck.Note=errorMsg;
+				etrans.Note="failed";
+				if(isUnconfirmed) {//LEGACY-SEND: the claim is not marked sent, and a person is asked before it goes again (UnconfirmedSends).
+					etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
+					errorMsg=GetUnconfirmedMessage(errorMsg);
+				}
+			}
+			else{
+				fieldInputter=new CCDFieldInputter(result);
+				CCDField fieldG05=fieldInputter.GetFieldById("G05");
+				if(fieldG05!=null) {
+					etransAck.AckCode=fieldG05.valuestr;
+					if(etransAck.AckCode=="M") { //Manually print the claim form.
+						printCdaClaimFormDelegate(claim);
+					}
+				}
+				etransAck.Etype=fieldInputter.GetEtransType();
+				etrans.Note=noteBefore;
+				//Called after new CCDFieldInputter(...) so that we know the response is valid response format, would throw exception otherwise (try/catch?).
+				Claims.SetClaimSent(queueItem.ClaimNum);//No error, safe to set sent.
+				claim.DateSent=MiscData.GetNowDateTime();
+				claim.DateSentOrig=claim.DateSent;
+				claim.ClaimStatus="S";//Reflect changes in cached object.
+			}
+			Family fam=null;
+			List<InsSub> subList=null;
+			List<InsPlan> planList=null;
+			List<Benefit> benefitList=null;
+			bool assignBenInsSub=Claims.GetAssignmentOfBenefits(claim,insSub);
+			CCDFieldInputter fieldInputter2=null;
+			bool canCreateSecClaim=(claim.ClaimType!="PreAuth" && claim.ClaimType!="S" && etransAck.Etype==EtransType.ClaimEOB_CA && planNum2>0);
+			bool hasImportedPrimaryEmbeddedEOB=false;
+			if(fieldInputter!=null && fieldInputter.GetValue("G39")!="" && fieldInputter.GetValue("G39")!="0000") {//There exists an embedded message within the response.
+				embeddedMsg=fieldInputter.GetValue("G40");
+				fieldInputter2=new CCDFieldInputter(embeddedMsg);
+				if(canCreateSecClaim && fieldInputter2.GetFieldById("A05").valuestr==carrier2.ElectID) {//Is the embedded message for the secondary carrier?
+					//Remove the embedded response from primary eTrans. Embedded message will be attached to secondary claim below.
+					StringBuilder sbPrimaryOnly=new StringBuilder();
+					foreach(CCDField field in fieldInputter.GetLoadedFields()) {
+						if(field.fieldId=="G39") {
+							sbPrimaryOnly.Append("0000");
+						}
+						else if(field.fieldId!="G40") {
+							sbPrimaryOnly.Append(field.valuestr);
+						}
+					}
+					result=sbPrimaryOnly.ToString();
+				}
+				else {
+					if(assignBenInsSub && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && (fieldInputter2.MsgType.In("21","23"))
+						&& fieldInputter2.GetFieldById("A05").valuestr==carrier.ElectID)//Both the response and the embedded response are for the primary carrier (ex Alberta Blue Cross).
+					{
+						fam=Patients.GetFamily(claim.PatNum);
+						subList=InsSubs.RefreshForFam(fam);
+						planList=InsPlans.RefreshForSubList(subList);
+						benefitList=Benefits.Refresh(patPlansForPatient,subList);
+						EOBImportHelper(fieldInputter2,claimProcsClaim,procListAll,claimProcList,claim,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
+							,planList,benefitList,subList,patient);
+						hasImportedPrimaryEmbeddedEOB=true;
+					}
+					canCreateSecClaim=false;
+				}
+			}
+			Etranss.Insert(etransAck);
+			Etranss.SetMessage(etransAck.EtransNum,result);//Save incomming history.
+			etrans.AckEtransNum=etransAck.EtransNum;
+			Etranss.Update(etrans);
+			Etranss.SetMessage(etrans.EtransNum,messageText);//Save outgoing history.
+			if(errorMsg!="") {
+				throw new ApplicationException(errorMsg);
+			}
+			else if(assignBenInsSub && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && (fieldInputter.MsgType.In("21","23"))) {
+				//EOB and Predetermination EOB
+				if(fam==null) {//Could have been loaded already above.  If fam is null, then so is subList, planList, and benefitList.
+					fam=Patients.GetFamily(claim.PatNum);
+					subList=InsSubs.RefreshForFam(fam);
+					planList=InsPlans.RefreshForSubList(subList);
+					benefitList=Benefits.Refresh(patPlansForPatient,subList);
+				}
+				EOBImportHelper(fieldInputter,claimProcsClaim,procListAll,claimProcList,claim,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
+					,planList,benefitList,subList,patient,isAdditive:hasImportedPrimaryEmbeddedEOB);
+				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,claim.PatNum
+					,"Claim for service date "+POut.Date(claim.DateService)+" amounts overwritten using received EOB amounts."
+					,LogSources.CanadaEobAutoImport);
+			}
+			CCDField fieldTransRefNum=fieldInputter.GetFieldById("G01");
+			if(fieldTransRefNum!=null && fieldTransRefNum.valuestr!=null) {
+				if(etransAck.AckCode!="R") {
+					if(fieldTransRefNum.valuestr.Trim()=="") {
+						//Sometimes the transaction reference number is not set in the response.  Will come back as all spaces.
+						//In this case we have to leave the reference number on the claim empty so that the Reverse button in the Claim Edit window is disabled.
+						claim.CanadaTransRefNum="";
+					}
+					else {
+						//The transaction reference number is left justified and padded with spaces on the right.
+						//We have to save this number exactly as reported to us (including spaces) so the insurance company can recognize claim reversals.
+						claim.CanadaTransRefNum=fieldTransRefNum.valuestr;
+					}
+					Claims.Update(claim);
+				}
+			}
+			if(doPrint && formCCDPrint!=null) {
+				formCCDPrint(etrans,result,true);//Physically print the form.
+			}
+			if(canCreateSecClaim) {//The below logic mimics EOBImportHelper().
+				//G15 Benefit Amount for the Procedure, G58 Benefit Amount for Lab Procedure #1, G61 Benefit Amount for Lab Procedure Code #2. G23 Benefit Amount for Additional Procedure (carrier issued).
+				List<CCDField> listFieldsForBenefit=fieldInputter.GetFieldsByIds("G15","G58","G61","G23");
+				int totalBenefitAmount=0;
+				for(int i=0;i<listFieldsForBenefit.Count;i++) {
+					totalBenefitAmount+=int.Parse(listFieldsForBenefit[i].valuestr);
+				}
+				int totalAmtOfService=int.Parse(fieldInputter.GetFieldById("G04").valuestr);//G04 Total Amount of Service
+				if(totalAmtOfService==totalBenefitAmount) {
+					canCreateSecClaim=false;
+				}
+			}
+			ClaimSendQueueItem queueItem2=null;
+			if(canCreateSecClaim) {
+				//If an eob was returned and patient has secondary insurance, we'll create secondary claim and then check of we need to consider an embedded response.
+				Claim claim2=new Claim();
+				claim2.DateSent=DateTime.Today;
+				claim2.DateSentOrig=DateTime.MinValue;
+				claim2.ClaimStatus="W";
+				claim2.AccidentDate=claim.AccidentDate;
+				claim2.IsOrtho=claim.IsOrtho;
+				claim2.CanadianDateInitialLower=claim.CanadianDateInitialLower;
+				claim2.CanadianDateInitialUpper=claim.CanadianDateInitialUpper;
+				claim2.CanadianIsInitialLower=claim.CanadianIsInitialLower;
+				claim2.CanadianIsInitialUpper=claim.CanadianIsInitialUpper;
+				claim2.CanadianMandProsthMaterial=claim.CanadianMandProsthMaterial;
+				claim2.CanadianMaterialsForwarded=claim.CanadianMaterialsForwarded;
+				claim2.CanadianMaxProsthMaterial=claim.CanadianMaxProsthMaterial;
+				claim2.CanadianReferralProviderNum=claim.CanadianReferralProviderNum;
+				claim2.CanadianReferralReason=claim.CanadianReferralReason;
+				List<Procedure> listSelectedProcs=new List<Procedure>();
+				for(int i=0;i<claimProcsClaim.Count;i++) {//loop through the procs from claim1
+					proc=Procedures.GetProcFromList(procListAll,claimProcsClaim[i].ProcNum);
+					if(proc.ProcNum==0) { 
+						//If a carrier inserts its own claimprocs, indicated by field G10 in the response, those claimprocs will be on the list of claimprocs attached to this specific claim
+						//but wouldn't be in the list of all procedures for the patient that we're comparing to. 
+						//See Carrier Issued Procedures region in EOBImportHelper(...) for more detailed explaination of how these carrier issued procedures might occur
+						continue;
+					}
+					listSelectedProcs.Add(proc);
+				}
+				if(fam==null) {//Could have been loaded already above.  If fam is null, then so is subList, planList, and benefitList.
+					fam=Patients.GetFamily(claim.PatNum);
+					subList=InsSubs.RefreshForFam(fam);
+					planList=InsPlans.RefreshForSubList(subList);
+				}
+				PatientNote patNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
+				claim2=TryCreateSecondaryClaim(claim2,claim.ClaimNum,isAutomatic,hasAnswer:!embeddedMsg.IsNullOrEmpty(),claimNew => AccountModules.CreateClaim(claimNew,"S",patPlansForPatient,planList,
+					claimProcList,procListAll,subList,patient,patNote,listSelectedProcs,"",insPlan2,insSub2,patRelat2));
+				if(claim2!=null && claim2.ClaimNum > 0) {//ClaimNum will be set if the secondary claim was created successfully.
+					if(claim.ProvBill!=claim2.ProvBill || claim.ProvTreat!=claim2.ProvTreat) {
+						//The billing and treating providers need to be the same on the secondary claim as they were on the primary claim.
+						//This is particularly necessary when the primary claim has a secondary provider set as the Treating Provider.
+						claim2.ProvBill=claim.ProvBill;
+						claim2.ProvTreat=claim.ProvTreat;
+						Claims.Update(claim2);
+					}
+					queueItem2=Claims.GetQueueList(claim2.ClaimNum,claim2.ClinicNum,0)[0];
+					if(embeddedMsg.IsNullOrEmpty()) {//No embedded secondary response
+						string responseMessageVersion=result.Substring(18,2);//Field A03 always exists on all messages and is always in the same location.
+						//We can only send an electronic secondary claim when the EOB received from the primary insurance is a version 04 message and when
+						//the secondary carrier accepts secondary claims electronically (COBs). Otherwise, the user must send the claim by paper.
+						if(responseMessageVersion!="02" && carrier2.IsCDA && carrier2.NoSendElect==NoSendElectType.SendElect
+							&& carrier2.CanadianSupportedTypes.HasFlag(CanSupTransTypes.CobClaimTransaction_07))
+						{
+							SendClaim(clearinghouseClin,queueItem2,doPrint,isAutomatic,formCCDPrint,showProviderTransferWindow,
+								printCdaClaimFormDelegate);//recursive
+							return queueItem2.ClaimNum;
+						}
+						//The secondary carrier does not support COB claim transactions. We must print a manual claim form so the user can send manually.
+						if(doPrint) {
+							printCdaClaimFormDelegate(claim2);
+						}
+					}
+					else {//Embedded secondary response
+						Etrans etrans2=CreateEtransForSendClaim(queueItem2.ClaimNum,queueItem2.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.ClaimCOB_CA);//Can throw exception
+						Etrans etransAck2=new Etrans();
+						etransAck2.PatNum=etrans2.PatNum;
+						etransAck2.PlanNum=etrans2.PlanNum;
+						etransAck2.InsSubNum=etrans2.InsSubNum;
+						etransAck2.CarrierNum=etrans2.CarrierNum;
+						etransAck2.ClaimNum=etrans2.ClaimNum;
+						etransAck2.DateTimeTrans=DateTime.Now;
+						etransAck2.UserNum=Security.CurUser.UserNum;
+						//embedded response occurs when patient has the same carrier for primary and secondary so an embedded response is a COB by default
+						etransAck2.Etype=EtransType.ClaimCOB_CA;
+						Claims.SetClaimSent(queueItem2.ClaimNum);//No error, safe to set sent.
+						claim2.DateSent=MiscData.GetNowDateTime();
+						claim2.DateSentOrig=claim2.DateSent;
+						claim2.ClaimStatus="S";//Reflect changes in cached object.
+						CCDField embeddedFieldG05=fieldInputter2.GetFieldById("G05");
+						if(embeddedFieldG05!=null) {
+							etransAck.AckCode=embeddedFieldG05.valuestr;
+							if(etransAck.AckCode=="M") { //Manually print the claim form.
+								printCdaClaimFormDelegate(claim2);
+							}
+						}
+						Etranss.Insert(etransAck2);
+						Etranss.SetMessage(etransAck2.EtransNum,embeddedMsg);//Save incomming history.
+						etrans2.AckEtransNum=etransAck2.EtransNum;
+						Etranss.Update(etrans2);
+						Etranss.SetMessage(etrans2.EtransNum,messageText);//Save outgoing history.  Same as sent primary eclaim.
+						//This mimics logic earlier in SendClaim(...) to make sure we're handling the embedded response appropriately
+						bool assignBenInsSub2=Claims.GetAssignmentOfBenefits(claim,insSub2);
+						if(assignBenInsSub2 && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && fieldInputter2.MsgType.In("21","23")) {
+							benefitList=Benefits.Refresh(patPlansForPatient,subList);
+							claimProcList=ClaimProcs.Refresh(queueItem2.PatNum);
+							List<ClaimProc> claimProcsClaim2=ClaimProcs.GetForSendClaim(claimProcList,claim2.ClaimNum);
+							EOBImportHelper(fieldInputter2,claimProcsClaim2,procListAll,claimProcList,claim2,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
+								,planList,benefitList,subList,patient);
+							SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,claim2.PatNum
+								,"Claim for service date "+POut.Date(claim2.DateService)+" amounts overwritten using received EOB amounts."
+								,LogSources.CanadaEobAutoImport);
+						}
+						if(doPrint && formCCDPrint!=null) {
+							formCCDPrint(etrans2,embeddedMsg,true);//Physically print the form.
+						}
+					}
+				}
+			}
+			return (queueItem2?.ClaimNum)??0;
+		}
+
+		///<summary>LEGACY-SEND (docs/specs/canada-claims-program.md): reads what the claim's message is made of, and checks what the network would refuse. Throws exceptions: then the claim cannot be sent. Saves
+		///nothing.</summary>
+		public static CanadianClaimData LoadClaimData(ClaimSendQueueItem queueItem,Clearinghouse clearinghouseClin) {
+			CanadianClaimData canadianClaimData=new CanadianClaimData { SoftwareNumber=CdaCertification.GetSoftwareNumber(clearinghouseClin?.ISA08) };
 			string primaryEOBResponse="";
 			string primaryClaimRequestMessage="";
-			claimProcList=ClaimProcs.Refresh(queueItem.PatNum);
+			List<ClaimProc> claimProcList=ClaimProcs.Refresh(queueItem.PatNum);
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(claimProcList.Select(x => x.ClaimNum)
 				.Union(new List<long> { queueItem.ClaimNum }).Distinct().ToList());
-			claim=listClaims.FirstOrDefault(x => x.ClaimNum==queueItem.ClaimNum);
-			claimProcsClaim=ClaimProcs.GetForSendClaim(claimProcList,claim.ClaimNum);
+			Claim claim=listClaims.FirstOrDefault(x => x.ClaimNum==queueItem.ClaimNum);
+			List<ClaimProc> claimProcsClaim=ClaimProcs.GetForSendClaim(claimProcList,claim.ClaimNum);
 			long planNum=claim.PlanNum;
 			long insSubNum=claim.InsSubNum;
 			Relat patRelat=claim.PatRelat;
@@ -87,11 +332,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			long insSubNum2=claim.InsSubNum2;
 			Relat patRelat2=claim.PatRelat2;
 			if(claim.ClaimType=="PreAuth") {
-				etrans=CreateEtransForSendClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.Predeterm_CA);//Can throw exception
+				canadianClaimData.Etype=EtransType.Predeterm_CA;
 			}
 			else if(claim.ClaimType=="S") {//Secondary
 				//We first need to verify that the claimprocs on the secondary/cob claim are the same as the claimprocs on the primary claim.
-				etrans=CreateEtransForSendClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.ClaimCOB_CA);//Can throw exception
+				canadianClaimData.Etype=EtransType.ClaimCOB_CA;
 				long claimNumPrimary=0;
 				for(int i=0;i<claimProcsClaim.Count;i++) {
 					List<ClaimProc> claimProcsForProc=ClaimProcs.GetForProc(claimProcList,claimProcsClaim[i].ProcNum);
@@ -121,6 +366,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				List <Etrans> etransPrimary=Etranss.GetHistoryOneClaim(claimNumPrimary);
 				for(int i=0;i<etransPrimary.Count;i++) {
 					primaryClaimRequestMessage=EtransMessageTexts.GetMessageText(etransPrimary[i].EtransMessageTextNum);
+					canadianClaimData.PrimaryClaimTextNum=etransPrimary[i].EtransMessageTextNum;
 					Etrans etransPrimaryAck=Etranss.GetEtrans(etransPrimary[i].AckEtransNum);
 					if(etransPrimaryAck==null) {
 						continue;
@@ -128,7 +374,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					if(etransPrimaryAck.AckCode.ToUpper()=="R") {
 						continue;
 					}
-					primaryEOBResponse=EtransMessageTexts.GetMessageText(etransPrimaryAck.EtransMessageTextNum);
+					primaryEOBResponse=CanadianAnswerReader.WithoutEmbedded(EtransMessageTexts.GetMessageText(etransPrimaryAck.EtransMessageTextNum));
+					canadianClaimData.PrimaryEobTextNum=etransPrimaryAck.EtransMessageTextNum;
 					break;
 				}
 				if(primaryEOBResponse=="") {
@@ -156,22 +403,25 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				patRelat2=claimPrimary.PatRelat2;
 			}
 			else { //primary claim
-				etrans=CreateEtransForSendClaim(queueItem.ClaimNum,queueItem.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.Claim_CA);//Can throw exception
+				canadianClaimData.Etype=EtransType.Claim_CA;
 			}
 			claim=Claims.GetClaim(claim.ClaimNum);
-			clinic=Clinics.GetClinic(claim.ClinicNum);
 			Provider providerFirst=Providers.GetFirst();//Used in order to preserve old behavior...  If this fails, then old code would have failed.
-			billProv=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvBill)??providerFirst;
-			treatProv=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvTreat)??providerFirst;
-			insPlan=InsPlans.GetPlan(planNum,new List <InsPlan> ());
-			insSub=InsSubs.GetSub(insSubNum,new List<InsSub>());
+			Provider billProv=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvBill)??providerFirst;
+			Provider treatProv=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvTreat)??providerFirst;
+			InsPlan insPlan=InsPlans.GetPlan(planNum,new List <InsPlan> ());
+			InsSub insSub=InsSubs.GetSub(insSubNum,new List<InsSub>());
+			InsPlan insPlan2=null;
+			InsSub insSub2=null;
+			Carrier carrier2=null;
+			Patient subscriber2=null;
 			if(planNum2>0) {
 				insPlan2=InsPlans.GetPlan(planNum2,new List<InsPlan>());
 				insSub2=InsSubs.GetSub(insSubNum2,new List<InsSub>());
 				carrier2=Carriers.GetCarrier(insPlan2.CarrierNum);
 				subscriber2=Patients.GetPat(insSub2.Subscriber);
 			}
-			carrier=Carriers.GetCarrier(insPlan.CarrierNum);
+			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
 			Carrier carrierReceiver=carrier;//This is the value used for primary eclaims and preauths.
 			if(carrierReceiver==null) {
 				throw new ODException("Invalid carrier associated to insurance plan.  Please run Database Maintenance to fix this.");
@@ -200,17 +450,76 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			}
 			CanadianNetwork network=CanadianNetworks.GetNetwork(carrierReceiver.CanadianNetworkNum,clearinghouseClin,claim);
-			patPlansForPatient=PatPlans.Refresh(claim.PatNum);
-			patient=Patients.GetPat(claim.PatNum);
-			subscriber=Patients.GetPat(insSub.Subscriber);
-			procListAll=Procedures.Refresh(claim.PatNum);
-			extracted=Procedures.GetCanadianExtractedTeeth(procListAll);
-			strb=new StringBuilder();
+			if(claim.ClaimType=="S") {
+				CCDFieldInputter primaryClaimData=new CCDFieldInputter(primaryClaimRequestMessage);
+				if(primaryClaimData.GetFieldById("E04")==null) {
+					throw new ApplicationException(Lans.g("Canadian",
+						"Cannot send secondary claim because primary claim was sent without specifying secondary insurance information.  "
+						+"Reverse and resend primary claim with secondary insurance information before sending secondary claim."));
+				}
+				canadianClaimData.PrimaryClaim=primaryClaimData;
+			}
+			canadianClaimData.Claim_=claim;
+			canadianClaimData.ListClaimProcsPat=claimProcList;
+			canadianClaimData.ListClaimProcsClaim=claimProcsClaim;
+			canadianClaimData.ListPatPlans=PatPlans.Refresh(claim.PatNum);
+			canadianClaimData.Patient_=Patients.GetPat(claim.PatNum);
+			canadianClaimData.Subscriber=Patients.GetPat(insSub.Subscriber);
+			canadianClaimData.ListProceduresPat=Procedures.Refresh(claim.PatNum);
+			canadianClaimData.ListExtracted=Procedures.GetCanadianExtractedTeeth(canadianClaimData.ListProceduresPat);
+			canadianClaimData.ProviderTreat=treatProv;
+			canadianClaimData.ProviderBill=billProv;
+			canadianClaimData.Network=network;
+			canadianClaimData.Plan=insPlan;
+			canadianClaimData.Sub=insSub;
+			canadianClaimData.Carrier_=carrier;
+			canadianClaimData.PatRelat=patRelat;
+			canadianClaimData.Plan2=insPlan2;
+			canadianClaimData.Sub2=insSub2;
+			canadianClaimData.Carrier2=carrier2;
+			canadianClaimData.Subscriber2=subscriber2;
+			canadianClaimData.PatRelat2=patRelat2;
+			canadianClaimData.CarrierReceiver=carrierReceiver;
+			canadianClaimData.PrimaryEob=primaryEOBResponse;
+			return canadianClaimData;
+		}
+
+		///<summary>LEGACY-SEND: the text of the claim's message with these numbers. Saves nothing.</summary>
+		public static string MakeClaimMessage(CanadianClaimData canadianClaimData,int officeSequenceNumber,int carrierTransCounter,int carrierTransCounter2) {
+			Claim claim=canadianClaimData.Claim_;
+			List<ClaimProc> claimProcsClaim=canadianClaimData.ListClaimProcsClaim;
+			List<Procedure> procListAll=canadianClaimData.ListProceduresPat;
+			List<Procedure> extracted=canadianClaimData.ListExtracted;
+			Patient patient=canadianClaimData.Patient_;
+			List<PatPlan> patPlansForPatient=canadianClaimData.ListPatPlans;
+			Provider treatProv=canadianClaimData.ProviderTreat;
+			Provider billProv=canadianClaimData.ProviderBill;
+			CanadianNetwork network=canadianClaimData.Network;
+			InsPlan insPlan=canadianClaimData.Plan;
+			InsSub insSub=canadianClaimData.Sub;
+			long insSubNum=insSub.InsSubNum;
+			Patient subscriber=canadianClaimData.Subscriber;
+			Carrier carrier=canadianClaimData.Carrier_;
+			Relat patRelat=canadianClaimData.PatRelat;
+			InsPlan insPlan2=canadianClaimData.Plan2;
+			long planNum2=canadianClaimData.PlanNum2;
+			InsSub insSub2=canadianClaimData.Sub2;
+			long insSubNum2=insSub2?.InsSubNum??0;
+			Patient subscriber2=canadianClaimData.Subscriber2;
+			Carrier carrier2=canadianClaimData.Carrier2;
+			Relat patRelat2=canadianClaimData.PatRelat2;
+			Carrier carrierReceiver=canadianClaimData.CarrierReceiver;
+			CCDFieldInputter primaryClaimData=canadianClaimData.PrimaryClaim;
+			string primaryEOBResponse=canadianClaimData.PrimaryEob;
+			Procedure proc;
+			ProcedureCode procCode;
+			List<Procedure> procListLabForOne;//Lab fees for one procedure
+			StringBuilder strb=new StringBuilder();
 			#region Construct outoing message
 			//A01 transaction prefix 12 AN
 			strb.Append(TidyAN(network.CanadianTransactionPrefix,12));
 			//A02 office sequence number 6 N
-			strb.Append(TidyN(etrans.OfficeSequenceNumber,6));
+			strb.Append(TidyN(officeSequenceNumber,6));
 			//A03 format version number 2 N
 			if(carrierReceiver.CDAnetVersion=="") {
 				strb.Append("04");
@@ -233,7 +542,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//A05 carrier id number 6 N
 			strb.Append(carrier.ElectID);//already validated as 6 digit number.  Must always be the primary carrier, even for secondary (COB) eclaims.
 			//A06 software system id 3 AN
-			strb.Append(SoftwareSystemId());
+			strb.Append(canadianClaimData.SoftwareNumber);
 			if(carrierReceiver.CDAnetVersion!="02") { //version 04
 				//A10 encryption method 1 N
 				strb.Append(carrierReceiver.CanadianEncryptionMethod);//validated in UI
@@ -268,7 +577,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append("00001");
 				}
 				else {		
-					strb.Append(TidyN(etrans.CarrierTransCounter,5));
+					strb.Append(TidyN(carrierTransCounter,5));
 				}
 			}
 			//B01 CDA provider number 9 AN
@@ -382,15 +691,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					strb.Append("0");
 				}
 			}
-			CCDFieldInputter primaryClaimData=null;
-			if(claim.ClaimType=="S") {
-				primaryClaimData=new CCDFieldInputter(primaryClaimRequestMessage);
-				if(primaryClaimData.GetFieldById("E04")==null) {
-					throw new ApplicationException(Lans.g("Canadian",
-						"Cannot send secondary claim because primary claim was sent without specifying secondary insurance information.  "
-						+"Reverse and resend primary claim with secondary insurance information before sending secondary claim."));
-				}
-			}
 			//D01 subscriber birthday 8 N
 			strb.Append(claim.ClaimType=="S"?primaryClaimData.GetFieldById("D01").valuestr:subscriber.Birthdate.ToString("yyyyMMdd"));//validated
 			if(carrierReceiver.CDAnetVersion=="02") {
@@ -496,7 +796,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(planNum2!=0) {
 				if(carrierReceiver.CDAnetVersion!="02") { //version 04
 					//E19 secondary carrier transaction number 6 N
-					strb.Append(TidyN(etrans.CarrierTransCounter2,6));
+					strb.Append(TidyN(carrierTransCounter2,6));
 				}
 				//E01 sec carrier id number 6 N
 				if(carrier2.IsCDA) {
@@ -875,8 +1175,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			else { //version 04
 				strb.Replace("00000",Canadian.TidyN(strb.Length,5),32,5);
 			}
-			//end of creating the message
-			//this is where we attempt the actual sending:
 			#if DEBUG
 				if(claim.ClaimType=="PreAuth") { //Predeterminations
 					if(testNumber==3) { //Predetermination test #3
@@ -886,250 +1184,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				}
 			#endif
 			#endregion Construct Outgoing Message
-			string errorMsg="";
-			//Bug 36 (docs/specs/legacy-claims-sending.md): until the answer is there nobody knows whether the claim went, also when the program stops while it waits.
-			string noteBefore=etrans.Note;
-			etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
-			Etranss.Update(etrans);
-			string result=PassToIca(strb.ToString(),clearinghouseClin,network,isAutomatic,out errorMsg,out bool isUnconfirmed);
-			//Attach an ack to the etrans
-			Etrans etransAck=new Etrans();
-			string embeddedMsg="";//Will be set later on and checked to see if a second claim needs to be created
-			etransAck.PatNum=etrans.PatNum;
-			etransAck.PlanNum=etrans.PlanNum;
-			etransAck.InsSubNum=etrans.InsSubNum;
-			etransAck.CarrierNum=etrans.CarrierNum;
-			etransAck.ClaimNum=etrans.ClaimNum;
-			etransAck.DateTimeTrans=DateTime.Now;
-			etransAck.UserNum=Security.CurUser.UserNum;
-			CCDFieldInputter fieldInputter=null;
-			if(errorMsg!=""){
-				etransAck.Etype=EtransType.AckError;
-				etransAck.Note=errorMsg;
-				etrans.Note="failed";
-				if(isUnconfirmed) {//LEGACY-SEND: the claim is not marked sent, and a person is asked before it goes again (UnconfirmedSends).
-					etrans.Note=UnconfirmedSends.GetNote("Ask the carrier or the network before sending again.");
-					errorMsg=GetUnconfirmedMessage(errorMsg);
-				}
-			}
-			else{
-				fieldInputter=new CCDFieldInputter(result);
-				CCDField fieldG05=fieldInputter.GetFieldById("G05");
-				if(fieldG05!=null) {
-					etransAck.AckCode=fieldG05.valuestr;
-					if(etransAck.AckCode=="M") { //Manually print the claim form.
-						printCdaClaimFormDelegate(claim);
-					}
-				}
-				etransAck.Etype=fieldInputter.GetEtransType();
-				etrans.Note=noteBefore;
-				//Called after new CCDFieldInputter(...) so that we know the response is valid response format, would throw exception otherwise (try/catch?).
-				Claims.SetClaimSent(queueItem.ClaimNum);//No error, safe to set sent.
-				claim.DateSent=MiscData.GetNowDateTime();
-				claim.DateSentOrig=claim.DateSent;
-				claim.ClaimStatus="S";//Reflect changes in cached object.
-			}
-			Family fam=null;
-			List<InsSub> subList=null;
-			List<InsPlan> planList=null;
-			List<Benefit> benefitList=null;
-			bool assignBenInsSub=Claims.GetAssignmentOfBenefits(claim,insSub);
-			CCDFieldInputter fieldInputter2=null;
-			bool canCreateSecClaim=(claim.ClaimType!="PreAuth" && claim.ClaimType!="S" && etransAck.Etype==EtransType.ClaimEOB_CA && planNum2>0);
-			bool hasImportedPrimaryEmbeddedEOB=false;
-			if(fieldInputter!=null && fieldInputter.GetValue("G39")!="" && fieldInputter.GetValue("G39")!="0000") {//There exists an embedded message within the response.
-				embeddedMsg=fieldInputter.GetValue("G40");
-				fieldInputter2=new CCDFieldInputter(embeddedMsg);
-				if(canCreateSecClaim && fieldInputter2.GetFieldById("A05").valuestr==carrier2.ElectID) {//Is the embedded message for the secondary carrier?
-					//Remove the embedded response from primary eTrans. Embedded message will be attached to secondary claim below.
-					StringBuilder sbPrimaryOnly=new StringBuilder();
-					foreach(CCDField field in fieldInputter.GetLoadedFields()) {
-						if(field.fieldId=="G39") {
-							sbPrimaryOnly.Append("0000");
-						}
-						else if(field.fieldId!="G40") {
-							sbPrimaryOnly.Append(field.valuestr);
-						}
-					}
-					result=sbPrimaryOnly.ToString();
-				}
-				else {
-					if(assignBenInsSub && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && (fieldInputter2.MsgType.In("21","23"))
-						&& fieldInputter2.GetFieldById("A05").valuestr==carrier.ElectID)//Both the response and the embedded response are for the primary carrier (ex Alberta Blue Cross).
-					{
-						fam=Patients.GetFamily(claim.PatNum);
-						subList=InsSubs.RefreshForFam(fam);
-						planList=InsPlans.RefreshForSubList(subList);
-						benefitList=Benefits.Refresh(patPlansForPatient,subList);
-						EOBImportHelper(fieldInputter2,claimProcsClaim,procListAll,claimProcList,claim,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
-							,planList,benefitList,subList,patient);
-						hasImportedPrimaryEmbeddedEOB=true;
-					}
-					canCreateSecClaim=false;
-				}
-			}
-			Etranss.Insert(etransAck);
-			Etranss.SetMessage(etransAck.EtransNum,result);//Save incomming history.
-			etrans.AckEtransNum=etransAck.EtransNum;
-			Etranss.Update(etrans);
-			Etranss.SetMessage(etrans.EtransNum,strb.ToString());//Save outgoing history.
-			if(errorMsg!="") {
-				throw new ApplicationException(errorMsg);
-			}
-			else if(assignBenInsSub && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && (fieldInputter.MsgType.In("21","23"))) {
-				//EOB and Predetermination EOB
-				if(fam==null) {//Could have been loaded already above.  If fam is null, then so is subList, planList, and benefitList.
-					fam=Patients.GetFamily(claim.PatNum);
-					subList=InsSubs.RefreshForFam(fam);
-					planList=InsPlans.RefreshForSubList(subList);
-					benefitList=Benefits.Refresh(patPlansForPatient,subList);
-				}
-				EOBImportHelper(fieldInputter,claimProcsClaim,procListAll,claimProcList,claim,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
-					,planList,benefitList,subList,patient,isAdditive:hasImportedPrimaryEmbeddedEOB);
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,claim.PatNum
-					,"Claim for service date "+POut.Date(claim.DateService)+" amounts overwritten using received EOB amounts."
-					,LogSources.CanadaEobAutoImport);
-			}
-			CCDField fieldTransRefNum=fieldInputter.GetFieldById("G01");
-			if(fieldTransRefNum!=null && fieldTransRefNum.valuestr!=null) {
-				if(etransAck.AckCode!="R") {
-					if(fieldTransRefNum.valuestr.Trim()=="") {
-						//Sometimes the transaction reference number is not set in the response.  Will come back as all spaces.
-						//In this case we have to leave the reference number on the claim empty so that the Reverse button in the Claim Edit window is disabled.
-						claim.CanadaTransRefNum="";
-					}
-					else {
-						//The transaction reference number is left justified and padded with spaces on the right.
-						//We have to save this number exactly as reported to us (including spaces) so the insurance company can recognize claim reversals.
-						claim.CanadaTransRefNum=fieldTransRefNum.valuestr;
-					}
-					Claims.Update(claim);
-				}
-			}
-			if(doPrint && formCCDPrint!=null) {
-				formCCDPrint(etrans,result,true);//Physically print the form.
-			}
-			if(canCreateSecClaim) {//The below logic mimics EOBImportHelper().
-				//G15 Benefit Amount for the Procedure, G58 Benefit Amount for Lab Procedure #1, G61 Benefit Amount for Lab Procedure Code #2. G23 Benefit Amount for Additional Procedure (carrier issued).
-				List<CCDField> listFieldsForBenefit=fieldInputter.GetFieldsByIds("G15","G58","G61","G23");
-				int totalBenefitAmount=0;
-				for(int i=0;i<listFieldsForBenefit.Count;i++) {
-					totalBenefitAmount+=int.Parse(listFieldsForBenefit[i].valuestr);
-				}
-				int totalAmtOfService=int.Parse(fieldInputter.GetFieldById("G04").valuestr);//G04 Total Amount of Service
-				if(totalAmtOfService==totalBenefitAmount) {
-					canCreateSecClaim=false;
-				}
-			}
-			ClaimSendQueueItem queueItem2=null;
-			if(canCreateSecClaim) {
-				//If an eob was returned and patient has secondary insurance, we'll create secondary claim and then check of we need to consider an embedded response.
-				Claim claim2=new Claim();
-				claim2.DateSent=DateTime.Today;
-				claim2.DateSentOrig=DateTime.MinValue;
-				claim2.ClaimStatus="W";
-				claim2.AccidentDate=claim.AccidentDate;
-				claim2.IsOrtho=claim.IsOrtho;
-				claim2.CanadianDateInitialLower=claim.CanadianDateInitialLower;
-				claim2.CanadianDateInitialUpper=claim.CanadianDateInitialUpper;
-				claim2.CanadianIsInitialLower=claim.CanadianIsInitialLower;
-				claim2.CanadianIsInitialUpper=claim.CanadianIsInitialUpper;
-				claim2.CanadianMandProsthMaterial=claim.CanadianMandProsthMaterial;
-				claim2.CanadianMaterialsForwarded=claim.CanadianMaterialsForwarded;
-				claim2.CanadianMaxProsthMaterial=claim.CanadianMaxProsthMaterial;
-				claim2.CanadianReferralProviderNum=claim.CanadianReferralProviderNum;
-				claim2.CanadianReferralReason=claim.CanadianReferralReason;
-				List<Procedure> listSelectedProcs=new List<Procedure>();
-				for(int i=0;i<claimProcsClaim.Count;i++) {//loop through the procs from claim1
-					proc=Procedures.GetProcFromList(procListAll,claimProcsClaim[i].ProcNum);
-					if(proc.ProcNum==0) { 
-						//If a carrier inserts its own claimprocs, indicated by field G10 in the response, those claimprocs will be on the list of claimprocs attached to this specific claim
-						//but wouldn't be in the list of all procedures for the patient that we're comparing to. 
-						//See Carrier Issued Procedures region in EOBImportHelper(...) for more detailed explaination of how these carrier issued procedures might occur
-						continue;
-					}
-					listSelectedProcs.Add(proc);
-				}
-				if(fam==null) {//Could have been loaded already above.  If fam is null, then so is subList, planList, and benefitList.
-					fam=Patients.GetFamily(claim.PatNum);
-					subList=InsSubs.RefreshForFam(fam);
-					planList=InsPlans.RefreshForSubList(subList);
-				}
-				PatientNote patNote=PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
-				claim2=TryCreateSecondaryClaim(claim2,claim.ClaimNum,isAutomatic,hasAnswer:!embeddedMsg.IsNullOrEmpty(),claimNew => AccountModules.CreateClaim(claimNew,"S",patPlansForPatient,planList,
-					claimProcList,procListAll,subList,patient,patNote,listSelectedProcs,"",insPlan2,insSub2,patRelat2));
-				if(claim2!=null && claim2.ClaimNum > 0) {//ClaimNum will be set if the secondary claim was created successfully.
-					if(claim.ProvBill!=claim2.ProvBill || claim.ProvTreat!=claim2.ProvTreat) {
-						//The billing and treating providers need to be the same on the secondary claim as they were on the primary claim.
-						//This is particularly necessary when the primary claim has a secondary provider set as the Treating Provider.
-						claim2.ProvBill=claim.ProvBill;
-						claim2.ProvTreat=claim.ProvTreat;
-						Claims.Update(claim2);
-					}
-					queueItem2=Claims.GetQueueList(claim2.ClaimNum,claim2.ClinicNum,0)[0];
-					if(embeddedMsg.IsNullOrEmpty()) {//No embedded secondary response
-						string responseMessageVersion=result.Substring(18,2);//Field A03 always exists on all messages and is always in the same location.
-						//We can only send an electronic secondary claim when the EOB received from the primary insurance is a version 04 message and when
-						//the secondary carrier accepts secondary claims electronically (COBs). Otherwise, the user must send the claim by paper.
-						if(responseMessageVersion!="02" && carrier2.IsCDA && carrier2.NoSendElect==NoSendElectType.SendElect
-							&& carrier2.CanadianSupportedTypes.HasFlag(CanSupTransTypes.CobClaimTransaction_07))
-						{
-							SendClaim(clearinghouseClin,queueItem2,doPrint,isAutomatic,formCCDPrint,showProviderTransferWindow,
-								printCdaClaimFormDelegate);//recursive
-							return queueItem2.ClaimNum;
-						}
-						//The secondary carrier does not support COB claim transactions. We must print a manual claim form so the user can send manually.
-						if(doPrint) {
-							printCdaClaimFormDelegate(claim2);
-						}
-					}
-					else {//Embedded secondary response
-						Etrans etrans2=CreateEtransForSendClaim(queueItem2.ClaimNum,queueItem2.PatNum,clearinghouseClin.HqClearinghouseNum,EtransType.ClaimCOB_CA);//Can throw exception
-						Etrans etransAck2=new Etrans();
-						etransAck2.PatNum=etrans2.PatNum;
-						etransAck2.PlanNum=etrans2.PlanNum;
-						etransAck2.InsSubNum=etrans2.InsSubNum;
-						etransAck2.CarrierNum=etrans2.CarrierNum;
-						etransAck2.ClaimNum=etrans2.ClaimNum;
-						etransAck2.DateTimeTrans=DateTime.Now;
-						etransAck2.UserNum=Security.CurUser.UserNum;
-						//embedded response occurs when patient has the same carrier for primary and secondary so an embedded response is a COB by default
-						etransAck2.Etype=EtransType.ClaimCOB_CA;
-						Claims.SetClaimSent(queueItem2.ClaimNum);//No error, safe to set sent.
-						claim2.DateSent=MiscData.GetNowDateTime();
-						claim2.DateSentOrig=claim2.DateSent;
-						claim2.ClaimStatus="S";//Reflect changes in cached object.
-						CCDField embeddedFieldG05=fieldInputter2.GetFieldById("G05");
-						if(embeddedFieldG05!=null) {
-							etransAck.AckCode=embeddedFieldG05.valuestr;
-							if(etransAck.AckCode=="M") { //Manually print the claim form.
-								printCdaClaimFormDelegate(claim2);
-							}
-						}
-						Etranss.Insert(etransAck2);
-						Etranss.SetMessage(etransAck2.EtransNum,embeddedMsg);//Save incomming history.
-						etrans2.AckEtransNum=etransAck2.EtransNum;
-						Etranss.Update(etrans2);
-						Etranss.SetMessage(etrans2.EtransNum,strb.ToString());//Save outgoing history.  Same as sent primary eclaim.
-						//This mimics logic earlier in SendClaim(...) to make sure we're handling the embedded response appropriately
-						bool assignBenInsSub2=Claims.GetAssignmentOfBenefits(claim,insSub2);
-						if(assignBenInsSub2 && clearinghouseClin.IsEraDownloadAllowed!=EraBehaviors.None && fieldInputter2.MsgType.In("21","23")) {
-							benefitList=Benefits.Refresh(patPlansForPatient,subList);
-							claimProcList=ClaimProcs.Refresh(queueItem2.PatNum);
-							List<ClaimProc> claimProcsClaim2=ClaimProcs.GetForSendClaim(claimProcList,claim2.ClaimNum);
-							EOBImportHelper(fieldInputter2,claimProcsClaim2,procListAll,claimProcList,claim2,false,showProviderTransferWindow,clearinghouseClin.IsEraDownloadAllowed
-								,planList,benefitList,subList,patient);
-							SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,claim2.PatNum
-								,"Claim for service date "+POut.Date(claim2.DateService)+" amounts overwritten using received EOB amounts."
-								,LogSources.CanadaEobAutoImport);
-						}
-						if(doPrint && formCCDPrint!=null) {
-							formCCDPrint(etrans2,embeddedMsg,true);//Physically print the form.
-						}
-					}
-				}
-			}
-			return (queueItem2?.ClaimNum)??0;
+			return strb.ToString();
 		}
 
 		///<summary>The secondary claim of a claim that was just sent, or null when it could not be made. Nothing is thrown: the primary claim is sent and keeps its answer. It is logged, and staff are told unless nobody
@@ -1609,16 +1664,41 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		///<summary>PassToIca. LEGACY-SEND: isUnconfirmed when there is an error and the message may have been sent all the same: no answer came in time, or
-		///one that could not be read. The service renames a file only once it has processed it, so a file still there may be in its hands; it is removed,
-		///so that it is not sent later, when the claim may have been sent again.</summary>
+		///one that could not be read (CdaExchange). What the program does where it keeps the claims itself; the OpenPMS API's claims go with a note (slice LS-7).</summary>
 		public static string PassToIca(string msgText,Clearinghouse clearinghouseClin,CanadianNetwork network,bool isAutomatic,out string errorMsg,
 			out bool isUnconfirmed)
 		{
 			isUnconfirmed=false;
+			string folder=GetServiceFolder(clearinghouseClin,network,out errorMsg);
+			if(errorMsg!="") {
+				return "";//Return empty response, since we never received one.
+			}
+			CdaExchange cdaExchange=new CdaExchange(folder,null,TimeSpanWaitForAnswer,x => ReadAnswer(x,clearinghouseClin),GetTextNoAnswer(clearinghouseClin));
+			CdaAnswer cdaAnswer=cdaExchange.Run(msgText,Application.DoEvents);
+			cdaExchange.Stored();
+			errorMsg=cdaAnswer.Error;
+			isUnconfirmed=cdaAnswer.IsUnconfirmed;
+			//We check the mailbox indicator here, only when the response is returned the first time instead of showing it in FormCCDPrint, because 
+			//we do not want the mailbox indicator to be examined multiple times, which could happen if a transaction is viewed again using FormCCDPrint.
+			if(cdaAnswer.IsMailboxWaiting && !isAutomatic) {//bug 46: a notice opened in the automatic fetch too
+				MessageBox.Show(Lans.g("Canadian",TextMailboxWaiting));
+			}
+			return cdaAnswer.Text;
+		}
+
+		public const string TextMailboxWaiting="NOTIFICATION: Items are waiting in the mailbox. Retrieve these items by going to the Manage module, click the Send Claims button, "
+			+"then click the Outstanding button. This box will continue to show each time a claim is sent until the mailbox is cleared.";
+
+		///<summary>LEGACY-SEND: where the CDA service takes the messages for this network from. "" with errorMsg when nothing may be sent, or the folder or CCDWS is not set up. Every message passes here.</summary>
+		public static string GetServiceFolder(Clearinghouse clearinghouseClin,CanadianNetwork network,out string errorMsg) {
 			errorMsg="";
 			if(clearinghouseClin==null){
 				errorMsg=Lans.g("Canadian","A CDAnet compatible clearinghouse could not be found.");
 				return "";//Return empty response, since we never received one.
+			}
+			errorMsg=CdaCertification.GetRefusal(clearinghouseClin);
+			if(errorMsg!="") {
+				return "";
 			}
 			if(!Directory.Exists(clearinghouseClin.ExportPath)) {
 				errorMsg=clearinghouseClin.ExportPath+" "+Lans.g("Canadian","not found. Go To Setup > Family / Insurance > Clearinghouses > and double click desired clearinghouse to update path.");
@@ -1626,7 +1706,6 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//CommBridge can be None in testing when trying to write to local file (example CanadaFakeClearinghouse), and is
 			//also helpful in production if you want to see live payload output to file without worrying about software certificates.
-			bool isItrans=clearinghouseClin.CommBridge.In(EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2);
 			bool isClaimstream=(clearinghouseClin.CommBridge==EclaimsCommBridge.Claimstream);
 			bool isCertificateNeeded=(network!=null && isClaimstream);
 			string saveFolder=clearinghouseClin.ExportPath;
@@ -1667,79 +1746,26 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					return "";//Return empty response, since we never received one. Nothing has been written to the claim folder.
 				}
 			}
-			string officeSequenceNumber=msgText.Substring(12,6);//Field A02. Office Sequence Number is always part of every message type and is always in the same place.
-			int fileNum=PIn.Int(officeSequenceNumber)%1000;
-			//first, delete the result file from previous communication so that no such files can affect the loop logic below.
-			string outputFile=ODFileUtils.CombinePaths(saveFolder,"output."+fileNum.ToString().PadLeft(3,'0'));
-			if(File.Exists(outputFile)) {
-				try {
-					File.Delete(outputFile);//no exception thrown if file does not exist.
-				}
-				catch(Exception ex) {//Will throw if the file does exist but cannot be deleted.
-					errorMsg=Lans.g("Canadian","Failed to remove old output file to make room for new output file.  Please try again.  File: ")+" '"+outputFile+"'\r\n"+ex.Message;
-					return "";//Return empty response, since we never received one.
-				}
+			return saveFolder;
+		}
+
+		///<summary>LEGACY-SEND: what staff read when no answer came in time.</summary>
+		public static string GetTextNoAnswer(Clearinghouse clearinghouseClin) {
+			if(clearinghouseClin.CommBridge.In(EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2)) {
+				return Lans.g("Canadian","No response from iCAService (ITRANS) or ICDService (ITRANS 2.0). Ensure that the correct service for your version of ITRANS is started and the corresponding folder has the necessary permissions.");
 			}
-			string inputFile=ODFileUtils.CombinePaths(saveFolder,"input."+fileNum.ToString().PadLeft(3,'0'));
-			try {
-				//create the input file with data:
-				string tempInputFile=ODFileUtils.CombinePaths(saveFolder,"tempinput."+fileNum.ToString().PadLeft(3,'0'));
-				//First, write to a temp file so that the clearinghouse software does not try to send the file while it is still being written.
-				File.WriteAllText(tempInputFile,msgText,Encoding.GetEncoding(850));
-				//Now that the file is completely written, rename it to the input format that the clearinghouse will recognize and process.
-				File.Move(tempInputFile,inputFile);//The input file should not exist, because the clearinghouse software should process input files promptly, unless the clearinghouse service is off for 1000 transactions in a row. We want an exception to be thrown if this file already exists.
+			if(clearinghouseClin.CommBridge==EclaimsCommBridge.Claimstream) {
+				return Lans.g("Canadian","No response from the CCDWS service. Ensure that the CCDWS service is started and the ccd folder has the necessary permissions.");
 			}
-			catch(Exception ex) {
-				errorMsg=Lans.g("Canadian","Failed to save outgoing message to file.")+"  "+ex.Message;
-				return "";//Return empty response, since we never received one.
-			}
-			DateTime start=DateTime.Now;
-			while(DateTime.Now<start.Add(TimeSpanWaitForAnswer)){//We wait for up to 120 seconds. Responses can take up to 95 seconds and we need some extra time to be sure.
-				if(File.Exists(outputFile)){
-					break;
-				}
-				Thread.Sleep(200);//2/10 second
-				Application.DoEvents();
-			}
-			//The _nput.### file is just the input.### renamed after it is processed. The clearinghouse service renames the file so that it is not processed more than once.
-			string nputFile=ODFileUtils.CombinePaths(saveFolder,"_nput."+fileNum.ToString().PadLeft(3,'0'));
-			//We delete the intermediate file so that claim data is not just lying around.
-			if(File.Exists(nputFile)) {//The file would not appear to exist if there was a permission issue.
-				ODException.SwallowAnyException(() => {//Will throw if the file exists but cannot be deleted (ex if ITRANS is still using it).
-					File.Delete(nputFile);//no exception thrown if file does not exist.
-				});
-			}
-			if(!File.Exists(outputFile)) {
-				if(isItrans) {
-					errorMsg=Lans.g("Canadian","No response from iCAService (ITRANS) or ICDService (ITRANS 2.0). Ensure that the correct service for your version of ITRANS is started and the corresponding folder has the necessary permissions.");
-				}
-				else if(isClaimstream) {
-					errorMsg=Lans.g("Canadian","No response from the CCDWS service. Ensure that the CCDWS service is started and the ccd folder has the necessary permissions.");
-				}
-				else {//Other clearinghouses, if we ever support them.
-					errorMsg=Lans.g("Canadian","No response from clearinghouse service. Ensure that the clearinghouse service is started and the export folder has the necessary permissions.");
-				}
-				isUnconfirmed=true;
-				if(File.Exists(inputFile)) {
-					if(ClaimExportFolder.TryDelete(inputFile)) {
-						errorMsg+="\r\n"+Lans.g("Canadian","The service had not finished with the message, which is usual when it is not running. The message was removed, so it is not sent later.");
-					}
-					else {
-						errorMsg+="\r\n"+Lans.g("Canadian","This file could not be removed. Delete it, so it is not sent later:")+" "+inputFile;
-					}
-				}
-				return "";//Return empty response, since we never received one.
-			}
-			byte[] resultBytes=null;
-			try {
-				resultBytes=File.ReadAllBytes(outputFile);
-			}
-			catch(Exception ex) {
-				errorMsg=Lans.g("Canadian","Failed to read response from file.")+"  "+ex.Message;
-				isUnconfirmed=true;
-				return "";//Return empty response, since we never received one.
-			}
-			string result=Encoding.GetEncoding(850).GetString(resultBytes);
+			//Other clearinghouses, if we ever support them.
+			return Lans.g("Canadian","No response from clearinghouse service. Ensure that the clearinghouse service is started and the export folder has the necessary permissions.");
+		}
+
+		///<summary>LEGACY-SEND: what the service wrote for a message: the carrier's answer, or the service's own error with its words and its log.</summary>
+		public static CdaAnswer ReadAnswer(byte[] arrayBytes,Clearinghouse clearinghouseClin) {
+			bool isItrans=clearinghouseClin.CommBridge.In(EclaimsCommBridge.ITRANS,EclaimsCommBridge.ITRANS2);
+			bool isClaimstream=(clearinghouseClin.CommBridge==EclaimsCommBridge.Claimstream);
+			string result=CdaMessage.GetText(arrayBytes);
 			//strip the prefix.  Example prefix: 123456,0,000,
 			string resultPrefix="";
 			//Find position of third comma
@@ -1751,16 +1777,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				resultPrefix=result.Substring(0,match.Length);
 				result=result.Substring(resultPrefix.Length);
 			}
-			//We delete the output file so that claim data is not just lying around.
-			if(File.Exists(outputFile)) {//The file would not appear to exist if there was a permission issue.
-				ODException.SwallowAnyException(() => {//Will throw if the file exists but cannot be deleted (ex if ITRANS is still using it).
-					File.Delete(outputFile);//no exception thrown if file does not exist.
-				});
-			}
 			if(result.Length>=25 && result.Substring(12).StartsWith("NO MORE ITEMS")) {
 				//Since the message does not have a well defined format, we skip the code below for parsing the result to check for a mailbox indicator.
 				//Additionally, there is no need to check for a mailbox indicator because this message from ITRANS tells us that the mailbox is empty anyway.
-				return result;
+				return new CdaAnswer(result);
 			}
 			if(result.Length<42) {//The shortest message is a version 02 Request for Pended Claims with length 42. Any message shorter is considered to be an error message.
 				//The only valid message less than 42 characters in length is an Outstanding Transactions Acknowledgement indicating that the mailbox is empty. 
@@ -1769,8 +1789,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				if(responses.Length >= 2) {
 					errorCode=responses[1];
 				}
-				isUnconfirmed=IsAnswerLost(errorCode);
-				errorMsg=Lans.g("Canadian","Error")+" "+errorCode+"\r\n\r\n"+Lans.g("Canadian","Raw Response")+":\r\n"+resultPrefix+result+"\r\n\r\n";
+				bool isUnconfirmed=IsAnswerLost(errorCode);
+				string errorMsg=Lans.g("Canadian","Error")+" "+errorCode+"\r\n\r\n"+Lans.g("Canadian","Raw Response")+":\r\n"+resultPrefix+result+"\r\n\r\n";
 				if(isItrans) {
 					if(errorCode=="1013") {
 						errorMsg+=Lans.g("Canadian","The CDA digital certificate for the provider is either missing, not exportable, expired, or invalid.")+"\r\n";
@@ -1804,7 +1824,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					errorMsg+=Lans.g("Canadian","Error Description")+": "+Lans.g("Canadian",errorDescription)+"\r\n\r\n";
 					errorMsg+=Lans.g("Canadian","For further error details, read the log file ccdws.log.");
 				}
-				return result;
+				return new CdaAnswer(result,errorMsg,isUnconfirmed);
 			}
 			else {//Message is long enough to possibly be a valid response.  Try parsing it so we can check the mailbox indicator.
 				try {
@@ -1812,20 +1832,13 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					//We check the mailbox indicator here, only when the response is returned the first time instead of showing it in FormCCDPrint, because 
 					//we do not want the mailbox indicator to be examined multiple times, which could happen if a transaction is viewed again using FormCCDPrint.
 					CCDField mailboxIndicator=messageData.GetFieldById("A11");
-					if(mailboxIndicator!=null) { //Field A11 should exist in all response types, but just in case.
-						if(mailboxIndicator.valuestr.ToUpper()=="Y" || mailboxIndicator.valuestr.ToUpper()=="O"
-							&& !isAutomatic) {
-							MessageBox.Show(Lans.g("Canadian","NOTIFICATION: Items are waiting in the mailbox. Retrieve these items by going to the Manage module, click the Send Claims button, "
-								+"then click the Outstanding button. This box will continue to show each time a claim is sent until the mailbox is cleared."));
-						}
-					}
+					string mailbox=(mailboxIndicator?.valuestr??"").ToUpper();//Field A11 should exist in all response types, but just in case.
+					return new CdaAnswer(result,isMailboxWaiting:mailbox=="Y" || mailbox=="O");
 				}
 				catch(Exception ex) {
-					errorMsg+=Lans.g("Canadian","Response is not formatted according to message standards.")+"\r\n"+ex.Message;
-					isUnconfirmed=true;
+					return new CdaAnswer(result,Lans.g("Canadian","Response is not formatted according to message standards.")+"\r\n"+ex.Message,isUnconfirmed:true);
 				}
 			}
-			return result;
 		}
 
 		///<summary>LEGACY-SEND: whether the service's code says that it lost the answer (a time out, a connection dropped, an answer it could not read, a
@@ -2559,7 +2572,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					retVal+=", ";
 				retVal+="Claim Relationship";
 			}
-			if(patient.Birthdate.Year<1880 || patient.Birthdate>DateTime.Today) {
+			if(patient.IsBirthdateTold && (patient.Birthdate.Year<1880 || patient.Birthdate>DateTime.Today)) {//LEGACY-SEND: one that is hidden is read, and checked, once the message is begun (CanadianBirthdates)
 				if(retVal!="")
 					retVal+=", ";
 				retVal+="Patient birthdate";
@@ -2581,7 +2594,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					retVal+="Patient school name";
 				}
 			}
-			if(subscriber.Birthdate.Year<1880 || subscriber.Birthdate>DateTime.Today) {
+			if(subscriber.IsBirthdateTold && (subscriber.Birthdate.Year<1880 || subscriber.Birthdate>DateTime.Today)) {//LEGACY-SEND: one that is hidden is read, and checked, once the message is begun (CanadianBirthdates)
 				if(retVal!="")
 					retVal+=", ";
 				retVal+="Subscriber birthdate";
@@ -2668,7 +2681,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 						retVal+=", ";
 					retVal+="Sec Relationship";
 				}
-				if(subscriber2.Birthdate.Year<1880 || subscriber2.Birthdate>DateTime.Today) {
+				if(subscriber2.IsBirthdateTold && (subscriber2.Birthdate.Year<1880 || subscriber2.Birthdate>DateTime.Today)) {//LEGACY-SEND: one that is hidden is read, and checked, once the message is begun (CanadianBirthdates)
 					if(retVal!="")
 						retVal+=", ";
 					retVal+="Sec Subscriber birthdate";

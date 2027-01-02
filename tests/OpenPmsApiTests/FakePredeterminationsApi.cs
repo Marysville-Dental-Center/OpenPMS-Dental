@@ -27,6 +27,10 @@ namespace OpenPmsApi.Tests {
 		public bool IsServed { get; set; }=true;
 		///<summary>PREDET-4: whether reportWorkflowPredeterminationNotSent is served (listed in the capabilities and answered).</summary>
 		public bool IsReportServed { get; set; }=true;
+		///<summary>PREDET-SERVER: the feature SentByServer: the server makes and sends what is ticked. A test changes it while a session is open.</summary>
+		public bool IsSentByServer { get; set; }
+		///<summary>What the lists say beside their items while IsSentByServer.</summary>
+		public string ServerSending { get; set; }=PredetServerSending.On;
 		///<summary>F7: procedures only treatment options the patient declined hold (DeclinedOption): a decision is kept and answered DeclinedOption; a
 		///report naming one is 409 declined_option.</summary>
 		public HashSet<long> ProcNumsDeclinedOnly { get; }=new HashSet<long>();
@@ -71,7 +75,8 @@ namespace OpenPmsApi.Tests {
 			if(IsDueServed) {
 				listOperationIds.Add(ApiOperations.ListDueWorkflowPredeterminations.OperationId);
 			}
-			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/predeterminations",Since="1.0",Operations=listOperationIds });
+			systemPart.Resources.Add(new SystemPartResourcesItem { Path="/workflow/predeterminations",Since="1.0",Operations=listOperationIds,
+				Features=IsSentByServer ? new List<string> { "SentByServer" } : null });
 			systemCapabilities.Parts.Add(systemPart);
 		}
 
@@ -184,8 +189,12 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		private static (int,string,string,string,bool,bool) Json(WorkflowPredeterminationList workflowPredeterminationList) {
-			return (200,JsonSerializer.Serialize(workflowPredeterminationList,_jsonSerializerOptions),"","application/json; charset=utf-8",false,false);
+		private (int,string,string,string,bool,bool) Json(WorkflowPredeterminationList workflowPredeterminationList) {
+			System.Text.Json.Nodes.JsonObject jsonObject=(System.Text.Json.Nodes.JsonObject)JsonSerializer.SerializeToNode(workflowPredeterminationList,_jsonSerializerOptions)!;
+			if(IsSentByServer) {
+				jsonObject["ServerSending"]=ServerSending;
+			}
+			return (200,jsonObject.ToJsonString(),"","application/json; charset=utf-8",false,false);
 		}
 
 		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path,long userNum) {

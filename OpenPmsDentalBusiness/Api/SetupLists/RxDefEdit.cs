@@ -100,7 +100,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>mergeRxDefs: every other template's alerts move to the one kept, and the others are deleted; the API logs each.</summary>
 		internal static void Merge(IEnumerable<long> enumerableRxDefNums,long rxDefNumInto) {
 			SetupListsApi.GetSession().Send<ApiRxDef>(new ApiCall(ApiOperations.MergeRxDefs) {
-				Body=new MergeRxDefsRequest { RxDefNumInto=rxDefNumInto,RxDefNumsFrom=enumerableRxDefNums.Where(x => x!=rxDefNumInto).Distinct().ToList() } });
+				Body=new MergeRxDefsRequest { RxDefNumInto=rxDefNumInto,RxDefNumsFrom=enumerableRxDefNums.Where(x => x!=rxDefNumInto).Distinct().ToList(),
+					ETags=Rows.ShownRecords.GetETags<OpenPmsDentalBusiness.RxDef>(ApiOperations.MergeRxDefs,"prescription",enumerableRxDefNums.Append(rxDefNumInto)) } });
 		}
 	}
 }

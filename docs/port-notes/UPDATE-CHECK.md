@@ -20,8 +20,8 @@ No schema change: the interval is a row of the program's settings table (`forkse
   name, which ended every Open PMS process on the computer (other users' sessions too), is gone.
 - **The pull asks nothing** (owner, 2026-12-12): `PrefL.PullRelease` is public, returns whether the copier started, and its progress
   window names the version. `PrefL.PullPublishedRelease` reads the published release and decides as startup does.
-- **Re-activation updates:** `FormOpenDental.IsDbConnectionSafe` says when the restart is for a newly published build
-  (`isNewBuildPublished`); the timer then runs `PullPublishedRelease` before the old message and exit.
+- **Re-activation updates:** `ProgramGate` (`RunningProgramCheck`) says when the restart is for a newly published build
+  (`isNewBuildPublished`); the program then runs `PullPublishedRelease` before the old message and exit.
 - **The check while someone works** (`FormOpenDentalUpdateCheck.cs`): a thread of the sign-in (`FormODThreadNames.UpdateCheck`) wakes
   every minute and reads the version rows when `UpdateCheckMinutes` have passed (default 30, 0 = never, read each time); the manifest is read
   only when another build is named. `UpdateCheck.GetNotice` gives the notice when the startup rules would pull it; never in a Debug build.

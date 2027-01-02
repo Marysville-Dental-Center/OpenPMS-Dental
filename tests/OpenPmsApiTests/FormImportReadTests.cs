@@ -419,7 +419,7 @@ namespace OpenPmsApi.Tests {
 			//The allergies never answer: the patient's part is over when they are asked for.
 			patientsKit.Server.FuncRaw=x => x.PathAndQuery.Contains("/allergies",StringComparison.Ordinal) ? notNow
 				: isAway && x.PathAndQuery.Contains("/ImportForm",StringComparison.Ordinal) ? noImport : funcRaw?.Invoke(x);
-			List<EFormField> listEFormFields=new List<EFormField> { Field("WirelessPhone","(555)555-0177"),Field("WkPhone","(555)555-0178"),Field("allergiesOther","Sample dust") };
+			List<EFormField> listEFormFields=new List<EFormField> { Field("WirelessPhone","(555)555-0177"),Field("Preferred","Lex"),Field("allergiesOther","Sample dust") };
 			listEFormFields.ForEach(x => x.AutoImport=true);
 			EForm eForm=new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=listEFormFields };
 			ApiRouting.FuncIsRoutedOverride=x => true;
@@ -430,12 +430,12 @@ namespace OpenPmsApi.Tests {
 				Assert.Throws<ApiException>(() => EFormImport.ImportAutoFields(eForm,progress,out List<string> _));
 				Assert.AreEqual(isAnswerLost ? 1 : 0,countStored);
 				Assert.IsFalse(WindowRig.Get<bool>(progress,"IsPatientDone"),"No refusal: it is tried again.");
-				string? phoneWorkBefore=(string?)jsonObjectChart["WkPhone"];
+				string? preferredBefore=(string?)jsonObjectChart["Preferred"];
 				patientsKit.Lists.CountAnswersToLose=0;
 				isAway=false;
 				jsonObjectChart["WirelessPhone"]="(555)555-0199";
 				Assert.Throws<ApiException>(() => EFormImport.ImportAutoFields(eForm,progress,out List<string> _));
-				Assert.AreEqual(("(555)555-0199",isCutOff ? phoneWorkBefore : "(555)555-0178"),((string?)jsonObjectChart["WirelessPhone"],(string?)jsonObjectChart["WkPhone"]));
+				Assert.AreEqual(("(555)555-0199",isCutOff ? preferredBefore : "Lex"),((string?)jsonObjectChart["WirelessPhone"],(string?)jsonObjectChart["Preferred"]));
 				Assert.AreEqual(1,countStored);
 				string notImported=string.Join("\n",WindowRig.Get<List<string>>(progress,"ListNotImported"));
 				if(isCutOff) {

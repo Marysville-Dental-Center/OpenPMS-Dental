@@ -43,6 +43,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 	public static class ScheduleSaves {
 		///<summary>The questions of hours and blockouts, by the API's codes. A No to any of them saves nothing.</summary>
 		public const string AnswerOverlap="ScheduleOverlap";
+		///<summary>Whether the hours of the providers are replaced, and whether those go who have nothing in what is copied. The window tells both with its numbers, before the save.</summary>
+		public const string AnswerReplace="ScheduleReplace";
+		public const string AnswerReplaceMissing="ScheduleReplaceMissing";
 		public const string AnswerBlockoutReplace="BlockoutReplace";
 		public const string AnswerBlockoutAppointments="BlockoutAppointments";
 		private static readonly string[] _arrayItemColumns=new[] { nameof(Schedule.SchedType),nameof(Schedule.ProvNum),nameof(Schedule.EmployeeNum),nameof(Schedule.StartTime),

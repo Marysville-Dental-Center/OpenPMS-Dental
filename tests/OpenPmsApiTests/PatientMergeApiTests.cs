@@ -89,6 +89,16 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>PARITY-WEB: what is asked when both had insurance. Never a number; without the names it is said all the same. A server that doesn't tell the coverages, as 1.0.0, asks nothing.</summary>
+		[TestMethod]
+		public void OrderQuestion_NamesThePatientAndTheCarriers() {
+			Assert.AreEqual(0,ApiPatientMerge.GetCarriersToOrder(7654321,null).Count);
+			Assert.AreEqual(0,ApiPatientMerge.GetCarriersToOrder(7654321,new List<long>()).Count);
+			StringAssert.Contains(ApiPatientMerge.GetOrderQuestion("Sample, Jane",new[] { "Example Dental","Sample Mutual" }),
+				"Look at the order of the insurances of Sample, Jane: Example Dental, Sample Mutual came with the merged chart.");
+			StringAssert.Contains(ApiPatientMerge.GetOrderQuestion("Sample, Jane",new string[0]),"Sample, Jane: insurance came with the merged chart.");
+		}
+
 		[TestMethod]
 		public void Merge_TooManyFields_RefusedBeforeAsking() {
 			List<string> listFields=Enumerable.Range(0,ApiPatientMerge.MaxPatFieldsFromMerged+1).Select(x => "Field "+x).ToList();

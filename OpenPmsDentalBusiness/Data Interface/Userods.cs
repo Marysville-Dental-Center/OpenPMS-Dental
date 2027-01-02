@@ -81,27 +81,12 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetScalar(command);
 		}
 
-		///<summary>Returns a list of non-hidden, non-CEMT user names.  Set hasOnlyCEMT to true if you only want non-hidden CEMT users.
-		///Always returns all non-hidden users if PrefName.UserNameManualEntry is true.</summary>
-		public static List<string> GetUserNamesNoCache(bool hasOnlyCEMT) {
+		///<summary>Returns a list of the names of the users who are not hidden.</summary>
+		public static List<string> GetUserNamesNoCache() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),hasOnlyCEMT);
+				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
 			}
-			string command=$@"SELECT userod.UserName FROM userod 
-				WHERE userod.IsHidden=0 
-				{ (PrefC.GetBool(PrefName.UserNameManualEntry) ? " " : " AND userod.UserNumCEMT"+(hasOnlyCEMT ? "!=" : "=")+@"0 ") }
-				ORDER BY userod.UserName";
-			return Db.GetListString(command);
-		}
-
-		///<summary>Returns a list all user names from the database.</summary>
-		public static List<string> GetUserNamesAllNoCache(bool isHidden=false) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),isHidden);
-			}
-			string command=$@"SELECT userod.UserName FROM userod 
-				WHERE userod.IsHidden={POut.Bool(isHidden)} ORDER BY userod.UserName";
-			return Db.GetListString(command);
+			return Db.GetListString("SELECT userod.UserName FROM userod WHERE userod.IsHidden=0 ORDER BY userod.UserName");
 		}
 
 		///<summary>Returns all non-hidden UserNums (key) and UserNames (value) associated with the domain user name passed in.
@@ -118,21 +103,6 @@ namespace OpenPmsDentalBusiness {
 				.Where(x => PIn.String(x["DomainUser"].ToString()).Equals(domainUser,StringComparison.InvariantCultureIgnoreCase))
 				.ToSerializableDictionary(x => PIn.Long(x["UserNum"].ToString()),x => PIn.String(x["UserName"].ToString()));
 			return dictNonHiddenUsers;
-		}
-
-		/// <summary>Gets Domain Users. For the Central Manager's start: none when domain login is off.</summary>
-		public static SerializableDictionary<long,string> GetDomainUsers() { //return dict of matched users
-			Meth.NoCheckMiddleTierRole();
-			if(!DomainLogin.IsEnabled()) {
-				return new SerializableDictionary<long,string>();
-			}
-			try {
-				return DomainLogin.GetStartupUsers("",Environment.UserName);//as program start
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-				return new SerializableDictionary<long,string>();
-			}
 		}
 
 		public static List<Userod> GetListByJobTeams(List<JobTeam> listJobTeams) {
@@ -174,19 +144,6 @@ namespace OpenPmsDentalBusiness {
 				return null;
 			}
 			return Api.Rows.ApiRows.List<Userod>().Where(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Userod.PasswordIsStrong))).ToDictionary(x => x.UserNum,x => x.PasswordIsStrong);
-		}
-
-		///<summary>Returns true if there are any users (including hidden) with a UserNumCEMT set.  Otherwise; false.</summary>
-		public static bool HasUsersForCEMTNoCache() {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod());
-			}
-			if(Api.ApiLists.IsOn()) {//READS-SETUP
-				return _userodCache.GetRowsNow().Exists(x => x.IsFromCentralManager);
-			}
-			string command=@"SELECT COUNT(*) FROM userod
-				WHERE userod.UserNumCEMT > 0";
-			return (Db.GetCount(command)!="0");
 		}
 
 		///<summary>Returns true if the user can sign notes. Uses the NotesProviderSignatureOnly preference to validate.</summary>
@@ -314,8 +271,8 @@ namespace OpenPmsDentalBusiness {
 			return GetWhere(x => listUserNums.Contains(x.UserNum));
 		}
 
-		///<summary>Returns a list of all non-hidden users.  Set includeCEMT to true if you want CEMT users included.</summary>
-		public static List<Userod> GetUsers(bool includeCEMT=false) {
+		///<summary>Returns a list of all non-hidden users.</summary>
+		public static List<Userod> GetUsers() {
 			Meth.NoCheckMiddleTierRole();
 			List<Userod> listUserodsNonHidden=new List<Userod>();
 			List<Userod> listUserodsLong=Userods.GetDeepCopy();
@@ -323,39 +280,25 @@ namespace OpenPmsDentalBusiness {
 				if(listUserodsLong[i].IsHidden) {
 					continue;
 				}
-				if(!includeCEMT && listUserodsLong[i].IsFromCentralManager) {
-					continue;
-				}
 				listUserodsNonHidden.Add(listUserodsLong[i]);
 			}
 			return listUserodsNonHidden;
 		}
 
-		///<summary>Returns a list of all non-hidden users.  Does not include CEMT users.</summary>
+		///<summary>Returns a list of all non-hidden users who may see the clinic.</summary>
 		public static List<Userod> GetUsersByClinic(long clinicNum) {
 			Meth.NoCheckMiddleTierRole();
 			List<Userod> listUserRods=Userods.GetWhere(x => !x.IsHidden)//all non-hidden users
 				.FindAll(x => !x.ClinicIsRestricted || x.ClinicNum==clinicNum); //for the given clinic or unassigned to clinic
-				//CEMT user filter not required. CEMT users SHOULD be unrestricted to a clinic.
 			return listUserRods;
 		}
 		
-		///<summary>Returns a list of all users without using the local cache.  Useful for multithreaded connections.</summary>
-		public static List<Userod> GetUsersNoCache() {
+		///<summary>Gets the user by usernum. Skips the cache.</summary>
+		public static Userod GetUserByUserNumNoCache(long userNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Userod>>(MethodBase.GetCurrentMethod());
+				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),userNum);
 			}
-			List<Userod> listUserods=new List<Userod>();
-			string command="SELECT * FROM userod";
-			DataTable tableUsers=Db.GetTable(command);
-			listUserods=Crud.UserodCrud.TableToList(tableUsers);
-			return listUserods;
-		}
-
-		///<summary>Returns a list of all CEMT users.</summary>
-		public static List<Userod> GetUsersForCEMT() {
-			Meth.NoCheckMiddleTierRole();
-			return GetWhere(x => x.IsFromCentralManager);
+			return Crud.UserodCrud.SelectOne(userNum);
 		}
 
 		///<summary>Returns null if not found.  Is not case sensitive.  isEcwTight isn't even used.</summary>
@@ -373,14 +316,6 @@ namespace OpenPmsDentalBusiness {
 			string command="SELECT * FROM userod WHERE UserName='"+POut.String(userName)+"'";
 			List<Userod> listUserods=Crud.UserodCrud.TableToList(Db.GetTable(command));
 			return listUserods.FirstOrDefault(x => !x.IsHidden && x.UserName.ToLower()==userName.ToLower());
-		}
-
-		///<summary>Gets the user by usernum. Skips the cache.</summary>
-		public static Userod GetUserByUserNumNoCache(long userNum) {
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),userNum);
-			}
-			return Crud.UserodCrud.SelectOne(userNum);
 		}
 
 		///<summary>Returns null if not found.</summary>
@@ -595,13 +530,13 @@ namespace OpenPmsDentalBusiness {
 			return RemotingClient.MiddleTierRole!=MiddleTierRole.ServerMT && GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum;
 		}
 
-		///<summary>The shown users with Security Admin, straight from the database; in a practice's database without the Central Manager's users.</summary>
-		private static List<Userod> GetSecurityAdminsNoCache(bool isCentralManager) {
-			return Crud.UserodCrud.SelectMany("SELECT * FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager));
+		///<summary>The shown users with Security Admin, straight from the database.</summary>
+		private static List<Userod> GetSecurityAdminsNoCache() {
+			return Crud.UserodCrud.SelectMany("SELECT * FROM userod WHERE "+GetWhereSecurityAdmin());
 		}
 
-		private static string GetWhereSecurityAdmin(bool isCentralManager) {
-			return "userod.IsHidden=0 "+(isCentralManager ? "" : "AND userod.UserNumCEMT=0 ")
+		private static string GetWhereSecurityAdmin() {
+			return "userod.IsHidden=0 "
 				+"AND userod.UserNum IN(SELECT usergroupattach.UserNum FROM usergroupattach "
 				+"INNER JOIN grouppermission ON grouppermission.UserGroupNum=usergroupattach.UserGroupNum "
 				+"WHERE grouppermission.PermType="+POut.Int((int)EnumPermType.SecurityAdmin)+")";
@@ -610,15 +545,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The administrator with this name when they have no password and no administrator has a way to log on: a stored password this program can read, or a
 		///Windows account while domain login is on. Null otherwise, also while the user is locked. An administrator who is locked still has their way in: a lock is over
 		///after minutes. Read from the database at each call. Only on a direct connection. The caller has the user choose a password before they are logged on
-		///(UserLogOn.ResetPasswordIfRequired). isCentralManager: this is the Central Manager's own database.</summary>
-		public static Userod GetAdminWithoutPassword(string userName,bool isCentralManager=false) {
+		///(UserLogOn.ResetPasswordIfRequired).</summary>
+		public static Userod GetAdminWithoutPassword(string userName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),userName,isCentralManager);
+				return Meth.GetObject<Userod>(MethodBase.GetCurrentMethod(),userName);
 			}
 			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {
 				return null;//the Middle Tier's server never lets anyone in without a password
 			}
-			List<Userod> listUserodAdmins=GetSecurityAdminsNoCache(isCentralManager);
+			List<Userod> listUserodAdmins=GetSecurityAdminsNoCache();
 			bool isDomainLoginOn=DomainLogin.IsEnabled();
 			if(listUserodAdmins.Exists(x => x.GetPasswordContainer().HashType!=HashTypes.None || (isDomainLoginOn && DomainLogin.IsLinked(x.DomainUser)))) {
 				return null;
@@ -627,7 +562,7 @@ namespace OpenPmsDentalBusiness {
 			if(userod==null || IsLockedOut(userod,MiscData.GetNowDateTime())) {
 				return null;
 			}
-			if(!isCentralManager && GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum) {
+			if(GetFirstSecurityAdminUserNumNoPasswordNoCache()==userod.UserNum) {
 				return null;//a new database: they log on as they are. The Central Manager's own database never has patients, so it always asks.
 			}
 			return userod;
@@ -635,9 +570,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Stores the password of GetAdminWithoutPassword's user, if they are still that. Throws an ApplicationException when another administrator has a
 		///password by now, or for a blank one.</summary>
-		public static void SetPasswordOfAdminWithoutPassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,bool isCentralManager=false) {
+		public static void SetPasswordOfAdminWithoutPassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//which the server refuses: GetAdminWithoutPassword finds nobody there
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,isCentralManager);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong);
 				return;
 			}
 			string password=passwordContainer.ToString();
@@ -647,12 +582,12 @@ namespace OpenPmsDentalBusiness {
 			long countChanged=0;
 			//MA-ROUTE-SECURITY: stays the program's own, whatever is routed: it is the way back in, so it depends on nothing else.
 			SecurityCalls.WriteDirect(SecurityDirect.AdminWithoutPassword);
-			if(GetAdminWithoutPassword(userod.UserName,isCentralManager)?.UserNum==userod.UserNum) {
+			if(GetAdminWithoutPassword(userod.UserName)?.UserNum==userod.UserNum) {
 				//One statement, which locks the table: of two administrators who save at the same moment, the second finds the first one's password. The kinds are
 				//those this program stores.
 				countChanged=Db.NonQ("UPDATE userod SET Password="+DbHelper.ParamChar+"paramPassword,PasswordIsStrong="+POut.Bool(isPasswordStrong)+",IsPasswordResetRequired=0 "
 					+"WHERE UserNum="+POut.Long(userod.UserNum)+" AND COALESCE(Password,'') IN('','None$$') AND NOT EXISTS(SELECT * FROM ("
-					+"SELECT userod.UserNum FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager)
+					+"SELECT userod.UserNum FROM userod WHERE "+GetWhereSecurityAdmin()
 					+" AND (userod.Password LIKE 'SHA3\\\\_512$%$_%' OR userod.Password LIKE 'MD5\\\\_ECW$%$_%')) adminwithpassword)",
 					new OdSqlParameter("paramPassword",OdDbType.Text,password));
 			}
@@ -856,11 +791,8 @@ namespace OpenPmsDentalBusiness {
 			if(listUserods.Count==0) {
 				return;
 			}
-			if(listUserods.Exists(x => x.IsFromCentralManager)) {
-				throw new ApplicationException(Lans.g("Userods","One of them is a user of the Central Manager, where their user groups are changed."));
-			}
 			//Before the first is moved: somebody who can manage the users has to be left.
-			if(Db.GetCount("SELECT COUNT(*) FROM userod WHERE "+GetWhereSecurityAdmin(isCentralManager:true)
+			if(Db.GetCount("SELECT COUNT(*) FROM userod WHERE "+GetWhereSecurityAdmin()
 				+" AND userod.UserNum NOT IN("+string.Join(",",listUserods.Select(x => POut.Long(x.UserNum)))+")")=="0")
 			{
 				throw new ApplicationException(isInstructor
@@ -880,7 +812,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The group in place of every group the user has, with the lines of Edit User.</summary>
 		private static void MoveToUserGroup(Userod userod,UserGroup userGroup) {
-			List<string> listRemoved=UserGroups.GetForUser(userod.UserNum,includeCEMT:true).Where(x => x.UserGroupNum!=userGroup.UserGroupNum).Select(x => x.Description).ToList();
+			List<string> listRemoved=UserGroups.GetForUser(userod.UserNum).Where(x => x.UserGroupNum!=userGroup.UserGroupNum).Select(x => x.Description).ToList();
 			bool isAdded=!userod.IsInUserGroup(userGroup.UserGroupNum);
 			UserGroupAttaches.SyncForUser(userod,new List<long> { userGroup.UserGroupNum });//adds first
 			if(listRemoved.Count>0) {
@@ -1025,47 +957,6 @@ namespace OpenPmsDentalBusiness {
 			return isPasswordChanged;
 		}
 
-		///<summary>Update for CEMT only.  Used when updating Remote databases with information from the CEMT.  Because of potentially different primary keys we have to update based on UserNumCEMT.
-		///Only what the tool's Edit User sets; badge, pin, clinics, inbox, popups and last log-on are the practice's own.  isDomainUserSet: the tool's domain login is on, so that window sets the
-		///domain user too.</summary>
-		public static void UpdateCEMT(Userod userod,bool isDomainUserSet=false) {
-			//This should never happen, but is a failsafe to prevent the overwriting of all non-CEMT users in the remote database.
-			if(userod.UserNumCEMT == 0) {
-				return;
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,isDomainUserSet);
-				return;
-			}
-			//IsPasswordResetRequired goes with the password: who must change it in the Central Manager cannot log on here with the old one meanwhile (UserLogOn.ResetPasswordIfRequired).
-			string command="UPDATE userod SET UserName="+DbHelper.ParamChar+"paramUserName,Password="+DbHelper.ParamChar+"paramPassword,IsHidden="+POut.Bool(userod.IsHidden)
-				+",PasswordIsStrong="+POut.Bool(userod.PasswordIsStrong)+",IsPasswordResetRequired="+POut.Bool(userod.IsPasswordResetRequired);
-			List<OdSqlParameter> listOdSqlParameters=new List<OdSqlParameter> {
-				new OdSqlParameter("paramUserName",OdDbType.Text,POut.StringParam(userod.UserName??"")),
-				new OdSqlParameter("paramPassword",OdDbType.Text,POut.StringParam(userod.Password??"")),
-			};
-			if(isDomainUserSet) {
-				command+=",DomainUser="+DbHelper.ParamChar+"paramDomainUser";
-				listOdSqlParameters.Add(new OdSqlParameter("paramDomainUser",OdDbType.Text,POut.StringParam(userod.DomainUser??"")));
-			}
-			Db.NonQ(command+" WHERE UserNumCEMT="+POut.Long(userod.UserNumCEMT),listOdSqlParameters.ToArray());
-		}
-
-		///<summary>For the Central Manager, once it has deleted user groups: the names of those of these users who are in no user group that is still there.  Read from the database.</summary>
-		public static List<string> GetNamesInNoGroupNoCache(List<long> listUserNums) {
-			if(listUserNums.IsNullOrEmpty()) {
-				return new List<string>();
-			}
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),listUserNums);
-			}
-			string command="SELECT userod.UserName FROM userod "
-				+"WHERE userod.UserNum IN ("+string.Join(",",listUserNums.Select(x => POut.Long(x)))+") "
-				+"AND NOT EXISTS (SELECT 1 FROM usergroupattach INNER JOIN usergroup ON usergroup.UserGroupNum=usergroupattach.UserGroupNum WHERE usergroupattach.UserNum=userod.UserNum) "
-				+"ORDER BY userod.UserName";
-			return Db.GetListString(command);
-		}
-
 		///<summary>DEPRICATED DO NOT USE. Use OpenPmsDentalBusiness.Authentication class instead.  For middle tier backward-compatability only.</summary>
 		public static void UpdatePassword(Userod userod,string newPassHashed,bool isPasswordStrong) {
 			//Before 18.3, we only used MD5
@@ -1075,15 +966,15 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Surround with try/catch because it can throw exceptions.
 		///Stores the password and whether it is strong, and nothing else of the user; with isResetDone, in the same save, that the user has done the change an
 		///administrator asked for.  The Validate call skips checking duplicate names for hidden users.</summary>
-		public static void UpdatePassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong, bool includeCEMT = false,bool isResetDone=false) {
+		public static void UpdatePassword(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,bool isResetDone=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,includeCEMT,isResetDone);
+				Meth.GetVoid(MethodBase.GetCurrentMethod(),userod,passwordContainer,isPasswordStrong,isResetDone);
 				return;
 			}
 			if(Authentication.IsNoPassword(passwordContainer.ToString())) {
 				throw new ApplicationException(Lans.g("Userods","Password may not be blank."));
 			}
-			List<UserGroup> listUserGroups=userod.GetGroups(includeCEMT);
+			List<UserGroup> listUserGroups=userod.GetGroups();
 			if(listUserGroups.Count < 1) {
 				throw new Exception(Lans.g("Userods","The current user must be in at least one user group."));
 			}
@@ -1119,9 +1010,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>A user must always have at least one associated userGroupAttach. Pass in the usergroup(s) that should be attached.
 		///Surround with try/catch because it can throw exceptions.</summary>
-		public static long Insert(Userod userod,List<long> listUserGroupNums,bool isForCEMT = false){
+		public static long Insert(Userod userod,List<long> listUserGroupNums){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				userod.UserNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userod,listUserGroupNums,isForCEMT);
+				userod.UserNum=Meth.GetLong(MethodBase.GetCurrentMethod(),userod,listUserGroupNums);
 				return userod.UserNum;
 			}
 			SecurityCalls.CheckDirect("Userods.Insert");//MA-ROUTE-SECURITY: UserEdit
@@ -1135,18 +1026,7 @@ namespace OpenPmsDentalBusiness {
 			Validate(true,userod,false,listUserGroupNums);
 			long userNum = Crud.UserodCrud.Insert(userod);
 			UserGroupAttaches.SyncForUser(userod,listUserGroupNums);
-			if(isForCEMT) {
-				userod.UserNumCEMT=userNum;
-				Crud.UserodCrud.Update(userod);
-			}
 			return userNum;
-		}
-
-		public static long InsertNoCache(Userod userod){
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
-				return Meth.GetLong(MethodBase.GetCurrentMethod(),userod);
-			}
-			return Crud.UserodCrud.InsertNoCache(userod);
 		}
 
 		///<summary>Surround with try/catch because it can throw exceptions.  
@@ -1169,13 +1049,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//It doesn't matter if the UserName is already in use if the user being updated is going to be hidden.  This check will block them from unhiding duplicate users.
 			if(!userod.IsHidden) {//if the user is now not hidden
-				//CEMT users will not be visible from within Open Dental.  Therefore, make a different check so that we can know if the name
-				//the user typed in is a duplicate of a CEMT user.  In doing this, we are able to give a better message.
-				if(!IsUserNameUnique(userod.UserName,excludeUserNum,excludeHiddenUsers,true)) {
-					throw new ApplicationException(Lans.g("Userods","UserName already in use by CEMT member."));
-				}
 				if(!IsUserNameUnique(userod.UserName,excludeUserNum,excludeHiddenUsers)) {
-					//IsUserNameUnique doesn't care if it's a CEMT user or not.. It just gets a count based on username.
 					throw new ApplicationException(Lans.g("Userods","UserName already in use."));
 				}
 			}
@@ -1196,7 +1070,6 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(Lans.g("Users","At least one user must have Security Admin permission."));
 			}
 			if(userod.IsHidden//hidden 
-				&& !userod.IsFromCentralManager//and non-CEMT
 				&& Db.GetCount(command)!="0")//if this user is admin
 			{
 				throw new ApplicationException(Lans.g("Userods","Admins cannot be hidden."));
@@ -1220,21 +1093,16 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
-		public static bool IsUserNameUnique(string userName,long excludeUserNum,bool excludeHiddenUsers) {
-			return IsUserNameUnique(userName,excludeUserNum,excludeHiddenUsers,false);
-		}
-
 		///<summary>Supply 0 or -1 for the excludeUserNum to not exclude any.</summary>
-		public static bool IsUserNameUnique(string userName,long excludeUserNum,bool excludeHiddenUsers,bool searchCEMTUsers) {
+		public static bool IsUserNameUnique(string userName,long excludeUserNum,bool excludeHiddenUsers) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),userName,excludeUserNum,excludeHiddenUsers,searchCEMTUsers);
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),userName,excludeUserNum,excludeHiddenUsers);
 			}
 			if(userName==""){
 				return false;
 			}
 			if(Api.ApiLists.IsOn()) {//READS-SETUP: the save looks again, and refuses a name that somebody else has just taken
-				return !_userodCache.GetRowsNow().Exists(x => DatabaseText.IsSame(x.UserName,userName) && x.UserNum!=excludeUserNum && (!excludeHiddenUsers || !x.IsHidden)
-					&& (!searchCEMTUsers || x.IsFromCentralManager));
+				return !_userodCache.GetRowsNow().Exists(x => DatabaseText.IsSame(x.UserName,userName) && x.UserNum!=excludeUserNum && (!excludeHiddenUsers || !x.IsHidden));
 			}
 			string command="SELECT COUNT(*) FROM userod WHERE ";
 			//if(Programs.UsingEcwTight()){
@@ -1245,9 +1113,6 @@ namespace OpenPmsDentalBusiness {
 				+"AND UserNum !="+POut.Long(excludeUserNum)+" ";
 			if(excludeHiddenUsers) {
 				command+="AND IsHidden=0 ";//not hidden
-			}
-			if(searchCEMTUsers) {
-				command+="AND UserNumCEMT!=0";
 			}
 			DataTable table=Db.GetTable(command);
 			if(table.Rows[0][0].ToString()=="0") {
@@ -1263,13 +1128,12 @@ namespace OpenPmsDentalBusiness {
 		/// <param name="userName">The username you are copying</param>
 		/// <param name="excludeUserNum">The UserNum that is excluded when checking if a username is in use.</param>
 		/// <param name="excludeHiddenUsers">Set to true to exclude hidden patients when checking if a username is in use, otherwise false</param>
-		/// <param name="searchCEMTUsers">Set to true to include checking usernames that are associated to CEMT users.</param>
 		/// <param name="uniqueUserName">When returning true this is set to a unique username, otherwise null.</parm>
 		/// <returns></returns>
-		public static bool TryGetUniqueUsername(string userName,long excludeUserNum,bool excludeHiddenUsers,bool searchCEMTUsers,out string uniqueUserName) {
+		public static bool TryGetUniqueUsername(string userName,long excludeUserNum,bool excludeHiddenUsers,out string uniqueUserName) {
 			int attempt=1;
 			uniqueUserName=userName;//Default to given username, will change if not unique.
-			while(!IsUserNameUnique(uniqueUserName,excludeUserNum,excludeHiddenUsers,searchCEMTUsers)) {
+			while(!IsUserNameUnique(uniqueUserName,excludeUserNum,excludeHiddenUsers)) {
 				if(attempt>100) {
 					uniqueUserName=null;
 					return false;
@@ -1286,15 +1150,13 @@ namespace OpenPmsDentalBusiness {
 		/// <param name="passwordContainer"></param>
 		/// <param name="isPasswordStrong"></param>
 		/// <param name="userName"></param>
-		/// <param name="isForCemt">When true newly inserted user.UserNumCEMT will be set to the user.UserNum</param>
 		/// <returns></returns>
-		public static Userod CopyUser(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName=null,bool isForCemt=false,
-			bool isPasswordResetRequired=false)
+		public static Userod CopyUser(Userod userod,PasswordContainer passwordContainer,bool isPasswordStrong,string userName=null,bool isPasswordResetRequired=false)
 		{
-			if(!TryGetUniqueUsername(userName??(userod.UserName+"(Copy)"),0,false,isForCemt,out string uniqueUserName)) {
+			if(!TryGetUniqueUsername(userName??(userod.UserName+"(Copy)"),0,false,out string uniqueUserName)) {
 					return null;
 			}
-			if(!isForCemt && SecurityCalls.IsOnForPasswords()) {//MA-ROUTE-SECURITY: with the clinics and alert subscriptions
+			if(SecurityCalls.IsOnForPasswords()) {//MA-ROUTE-SECURITY: with the clinics and alert subscriptions
 				return UserSaves.Copy(userod,passwordContainer,isPasswordStrong,uniqueUserName,isPasswordResetRequired);
 			}
 			using IDisposable keptDirect=SecurityCalls.IsOn() ? SecurityCalls.KeepDirect(SecurityDirect.EClinicalWorks) : null;
@@ -1307,7 +1169,7 @@ namespace OpenPmsDentalBusiness {
 			userodCopy.ClinicIsRestricted=userod.ClinicIsRestricted;
 			userodCopy.ClinicNum=userod.ClinicNum;
 			//Insert also validates the user.
-			userodCopy.UserNum=Insert(userodCopy,UserGroups.GetForUser(userod.UserNum,isForCemt).Select(x => x.UserGroupNum).ToList(),isForCemt);
+			userodCopy.UserNum=Insert(userodCopy,UserGroups.GetForUser(userod.UserNum).Select(x => x.UserGroupNum).ToList());
 			#region UserClinics
 			List<UserClinic> listUserClinics=new List<UserClinic>(UserClinics.GetForUser(userod.UserNum));
 			listUserClinics.ForEach(x => x.UserNum=userodCopy.UserNum);
@@ -1316,7 +1178,7 @@ namespace OpenPmsDentalBusiness {
 			#region Alerts
 			List<AlertSub> listAlertSubsUsers=AlertSubs.GetAllForUser(userod.UserNum);
 			listAlertSubsUsers.ForEach(x => x.UserNum=userodCopy.UserNum);
-			if(Api.TasksArea.TaskCalls.IsOn() && !isForCemt) {//MA-ROUTE-TASKS: after the user's own rows
+			if(Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS: after the user's own rows
 				Api.TasksArea.AlertSaves.CopySubs(userodCopy.UserNum,listAlertSubsUsers);
 			}
 			else {

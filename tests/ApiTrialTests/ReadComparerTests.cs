@@ -507,6 +507,7 @@ namespace ApiTrialTests {
 				string rights=string.Join(",",readTrial.Rights.Select(x => x.ToString()).OrderBy(x => x,StringComparer.Ordinal));
 				//An operation asks for one of its rights. A read that needs several operations is for whoever has a right that each of them takes.
 				List<string>? listRightsOfAll=null;
+				List<string>? listRightsInWords=null;
 				bool isOpenAsked=false;
 				List<string> listAsked=new List<string>();
 				foreach(ApiOperation apiOperation in readTrial.Operations) {
@@ -522,6 +523,7 @@ namespace ApiTrialTests {
 					if((apiOperation==ApiOperations.GetDocumentView || apiOperation==ApiOperations.GetMountView || apiOperation==ApiOperations.GetImagesToChoose || apiOperation==ApiOperations.GetSheetWhole
 						|| apiOperation==ApiOperations.GetEtransEdit)
 						&& readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
+						listRightsInWords=(listRightsInWords??apiOperation.Permission.Split(',').ToList()).Intersect(apiOperation.Permission.Split(',')).ToList();
 						continue;//some of them by what the image is opened or chosen for, or by the kind of the sheet or the transaction, in words too
 					}
 					if(apiOperation==ApiOperations.ListRecordUses && (rights==nameof(EnumPermType.FeeSchedEdit) || rights==nameof(EnumPermType.Setup))) {
@@ -534,6 +536,9 @@ namespace ApiTrialTests {
 						continue;
 					}
 					listRightsOfAll=(listRightsOfAll??arrayRights.ToList()).Intersect(arrayRights).ToList();
+				}
+				if(listRightsOfAll!=null && listRightsInWords!=null) {
+					listRightsOfAll=listRightsOfAll.Intersect(listRightsInWords).ToList();//never one that the operation in words doesn't name at all
 				}
 				if(listRightsOfAll==null && isOpenAsked) {
 					listRightsOfAll=new List<string>();

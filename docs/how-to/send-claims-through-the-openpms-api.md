@@ -35,7 +35,7 @@ The OpenPMS API makes and keeps the practice's claims. One setting, for the whol
 
 1. **Setup** > **Family / Insurance** > **Clearinghouses**: the **Claims** group under the list.
 2. **Legacy Open Dental claims** off: the API sends the claims and gets the reports. On: Open PMS sends them through [the practice's own clearinghouse connection](send-claims-through-your-own-clearinghouse.md) and gets the reports. A practice that has
-   a contract with another clearinghouse turns it on. A practice in Canada can't use this version.
+   a contract with another clearinghouse turns it on. In Canada claims don't go out electronically yet: [claims in a Canadian practice](claims-in-canada.md).
 3. **Make each day's claims at**: the time the API makes the day's claims for the procedures completed that day (7:00 PM unless changed).
 4. **Save**. The API changes the setting, and refuses while claims work is under way there (claims queued or held, deliveries not
    finished, a report import): the window says what is under way and keeps the old value. After a change, restart Open PMS on every

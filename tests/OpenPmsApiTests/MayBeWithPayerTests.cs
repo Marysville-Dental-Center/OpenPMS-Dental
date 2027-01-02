@@ -255,6 +255,9 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void QuestionsOfTheApi_TheirDefaultButton() {
 			ApiQuestion Question(string code) => new ApiQuestion(code,"Synthetic?",new List<(string,string)> { ("Yes","Yes"),("No","No") });
+			foreach(string code in QuestionDefaults.CodesNo) {
+				Assert.IsTrue(ApiClaims.IsQuestionDefaultNo(Question(code)),code+": No in every program.");
+			}
 			foreach(string code in new[] { ApiClaims.CodeMayBeWithPayer,"something_new","","Zero_fee_procedures" }) {
 				Assert.IsTrue(ApiClaims.IsQuestionDefaultNo(Question(code)),code);
 			}

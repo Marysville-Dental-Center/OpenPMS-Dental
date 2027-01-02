@@ -28,8 +28,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public static ApiAreaUnavailableException MakeNoAddress(ApiArea apiArea) {
 			string areaText=ApiRouting.GetAreaText(apiArea);
-			return new ApiAreaUnavailableException(apiArea,CODE_NO_ADDRESS,char.ToUpperInvariant(areaText[0])+areaText.Substring(1)
-				+" works through the OpenPMS API, and no OpenPMS API address is set on this computer. Ask the administrator to set it in the connection"
+			return new ApiAreaUnavailableException(apiArea,CODE_NO_ADDRESS,"Open PMS uses the OpenPMS API for "+areaText
+				+", and no OpenPMS API address is set on this computer. Ask the administrator to set it in the connection"
 				+" settings tool (OpenPMS API).",null);
 		}
 

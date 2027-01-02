@@ -704,6 +704,7 @@ namespace OpenPmsDental{
 				_listSectionLabelOffsets.Add(_labelsSection[i].Top+_labelsSection[i].Height/2-contrPerio.Top);
 			}
 			contrPerio.Resize+=contrPerio_ResizeFit;
+			contrPerio.UndoChanged+=(sender2,e2) => butUndo.Enabled=contrPerio.CanUndo;//PARITY-WEB
 			contrPerio.FitToSize=true;
 			contrPerio_ResizeFit(this,EventArgs.Empty);
 			WindowState=FormWindowState.Maximized;
@@ -1518,6 +1519,12 @@ namespace OpenPmsDental{
 				return;
 			}
 			contrPerio.ToggleSkip(_perioExam.PerioExamNum);
+		}
+
+		private void butUndo_Click(object sender,EventArgs e) {
+			contrPerio.Undo();
+			FormPerio_ChangeTitle();
+			textInputBox.Focus();
 		}
 
 		private void but0_Click(object sender, System.EventArgs e) {

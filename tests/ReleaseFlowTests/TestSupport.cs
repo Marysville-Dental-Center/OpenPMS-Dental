@@ -81,6 +81,12 @@ namespace ReleaseFlowTests {
 		///the database another run was still testing ("database exists", "Unknown database").</summary>
 		private static readonly string _runId=DateTime.UtcNow.ToString("yyMMddHHmmss")+"_"+System.Diagnostics.Process.GetCurrentProcess().Id+"_"
 			+new Random().Next(1000,10000);
+
+		///<summary>The tests' releases are signed by nobody. A computer whose Open PMS trusts a release key installs only what that key signed (SignedReleasesOnly), so their download was refused on every computer that
+		///a practice uses. What a key allows is tested in UpdaterServiceTests and FORKROWSTests, with keys of their own.</summary>
+		static ScratchDb() {
+			OpenPmsDentalBusiness.SignedReleasesOnly.FuncIsOnOverride=() => false;
+		}
 		///<summary>The per-run naming scheme of RunName; group 1 is the start time.</summary>
 		private static readonly Regex _regexRunName=new Regex("^"+PREFIX+@"(\d{12})_\d+_\d+_[a-z0-9_]+$");
 		private static bool _isStaleDropDone;

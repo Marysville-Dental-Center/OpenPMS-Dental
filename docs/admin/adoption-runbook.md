@@ -37,7 +37,8 @@ connection to the database any more, so it can't adopt one):
    the schema check allows the column and key only with the expected definitions (the earlier, active patients only, definition only
    before the step)
 3. deletes Open Dental's update files (`documentmisc` rows of types `UpdateFiles` and `UpdateFilesSegment`) without reading them
-4. blanks the preferences that point at Open Dental's servers
+4. blanks the preferences that point at Open Dental's servers, and turns off Open Dental's supplemental backups (`SupplementalBackupEnabled`), with which
+   its eConnector service uploads a copy of the database to Open Dental
 5. sets `DataBaseVersion` and `ProgramVersion` to `99.0.0.0`, so Open Dental programs can no longer use the database
 6. writes the fork's version markers and runs the fork migration steps. For a 25.3.48 database the 24.4 to 25.3 schema and seed steps find
    nothing to change. One step may rename report rows: Open Dental 24.4 and 25.2 added three reports (Production by Procedure, Procedures
@@ -277,7 +278,7 @@ pair only when the schema equals the 25.3.48 reference exactly, the patient port
 says so in its first line ("Versions: adoptable. ... Its schema equals the Open Dental 25.3.48 reference").
 Any other version or pair, or a "NOT adoptable" line naming schema differences: stop; do not update Open Dental before adoption.
 `migration-preview` also prints "patient._portal_active_email and its unique key portal_active_email_uniq: adoption keeps them as they are
-... They have the expected definitions"; if it says they differ: stop and ask.
+... They have the expected definitions", or, where the practice has no patient portal, "not present; fork step 2026120501 adds it"; if it says they differ: stop and ask.
 
 Then, outside office hours (it reads every table that has FLOAT or DOUBLE columns, and MyISAM makes writers wait while a table is read),
 [admin PC] `& $av float-check --database opendental @db > C:\Adoption\float-check.txt`. Exit code 0 ("no value that a logical backup
@@ -760,6 +761,7 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
 - "Deleted N Open Dental update file row(s)." and "Blanked N preference(s) that pointed at Open Dental's servers: ..." Check the names: they
   are preferences that held an address of Open Dental's servers (such as `UpdateServerAddress`, `WebServiceHQServerURL`, `UpdateWebsitePath`).
   The second person initials the list on the checklist.
+- "Turned off Open Dental's supplemental backups (SupplementalBackupEnabled)." (only when they were on)
 - "DataBaseVersion and ProgramVersion set to 99.0.0.0." and the fork markers
 - every Open Dental 24.4 to 25.3 fork migration step (2026101901 to 2026101951) "found nothing to change", and step 2026101971 ("Report rows
   for Procedures, Production by Procedure and Insurance Pending Supplementals") too unless step 0.2 listed renames: then it "changed the
@@ -812,7 +814,7 @@ prints each step with its time; `adoption-log.txt` keeps everything. Expect, in 
   and Podium rows step 0.2 listed, `PropertyDesc` only, to this program's text; no other row or column changed, none added or removed),
   `preference` (the markers added, "N of the N 25.4 and 26.1
   preference(s) migration-preview lists added with their defaults", `DataBaseVersion` and `ProgramVersion` set to 99.0.0.0, the preferences of
-  the "Blanked" line blanked, on a database where Open Dental's one-time task routine never ran "the one-time task routine of Open Dental 5.5
+  the "Blanked" line and the name of Open Dental's update server blanked, on a database where Open Dental's one-time task routine never ran "the one-time task routine of Open Dental 5.5
   marked done" (step 2026122210), on one with Public Health on and patients with a site "Show Site in the title bar ticked, since sites are used"
   (step 2026122410), "no other row changed or removed"), `documentmisc` (the update-file rows deleted, "0 other row(s) deleted; 0
   added; 0 changed"), `clinicpref` ("identical row by row", or "the N setting(s) stored without a clinic deleted, as
@@ -978,7 +980,7 @@ release client line says `Exits` with `database writes no`, and the last line is
 2. Link `<first-admin>` to `<first-admin-account>`.
 3. Its health check answers from a workstation: `OpenPmsDentalDbSettings.exe`, **Test API** ([how-to](../how-to/set-up-the-openpms-api.md)).
 
-6.3. **[workstation] First start and smoke test.** On the update server (the workstation named in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`),
+6.3. **[workstation] First start and smoke test.** On the workstation that is to be the update server (adoption takes out the name that Open Dental had; name this one in Setup > Preferences > Main Window - General > Miscellaneous, Update Server, `WebServiceServerName`),
 install this program's release build with its setup, which installs into `C:\Program Files\Open PMS - Dental\` (64-bit; [installing.md](installing.md)), never over the Open Dental
 folder. The setup asks for the API's address, `<api-server>`, and for the office CA and the workstations' client certificate ([how-to](../how-to/set-up-the-openpms-api.md)); it asks for no database. Start it (`OpenPmsDental.exe`) and sign in as `<first-admin>`, with the Windows account (if it offers to publish this build, see step 8.1). Which database it
 works on is the API server's setting (step 6.2): when the patients are not the practice's, stop and look there.

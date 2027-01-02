@@ -35,8 +35,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		public static Func<ApiCall,object?>? FuncAnswerOverride { get; set; }
 
 		#region Whether the area is routed
-		///<summary>Whether the area is saved through the API in this build, answered without the API: for a window that opens, for signing in, and for what is not a save. False in the
-		///Central Manager, which writes its own database and the practices', and on a Middle Tier client, whose server saves.</summary>
+		///<summary>Whether the area is saved through the API in this build, answered without the API: for a window that opens, for signing in, and for what is not a save. False on a Middle Tier client, whose server saves.</summary>
 		public static bool IsOn() {
 			return IsAreaOn() && _asyncLocalKeptDirect.Value==0;
 		}
@@ -48,7 +47,7 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		}
 
 		private static bool IsAreaOn() {
-			return !PreferenceSave.IsOtherProgram && RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && _areaCalls.IsOn();
+			return RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && _areaCalls.IsOn();
 		}
 
 		///<summary>First in a writer that no routed save calls: were it called, it would write beside the API, so it stops and names itself, but inside KeepDirect.</summary>

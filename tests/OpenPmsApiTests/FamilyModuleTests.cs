@@ -594,7 +594,7 @@ namespace OpenPmsApi.Tests {
 						using FormPatientMerge formPatientMerge=new FormPatientMerge();
 						typeof(FormPatientMerge).GetField("_patientTo",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formPatientMerge,PatientForMerge.GetShown(_familyDb.Anna.PatNum));
 						typeof(FormPatientMerge).GetField("_patientFrom",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(formPatientMerge,PatientForMerge.GetShown(_familyDb.Dora.PatNum));
-						typeof(FormPatientMerge).GetMethod("MergeThroughApi",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPatientMerge,new object[] { new List<string>() });
+						typeof(FormPatientMerge).GetMethod("MergeThroughApi",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formPatientMerge,new object[] { new List<string>(),OpenPmsDentalBusiness.Api.Rows.ShownRecords.ReadNow<Patient>() });
 					}
 				}
 				finally {

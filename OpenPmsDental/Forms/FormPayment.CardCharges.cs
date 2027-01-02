@@ -370,7 +370,7 @@ namespace OpenPmsDental {
 
 		///<summary>False when an earlier transaction of this window has no known result and the user does not want to run another.</summary>
 		private bool AskCardAgain() {
-			return _cardChargeDoubt==null || MessageBox.Show(this,_cardChargeDoubt.GetAskAgainText(),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+			return _cardChargeDoubt==null || MessageBox.Show(this,_cardChargeDoubt.GetAskAgainText(),"",MessageBoxButtons.YesNo,MessageBoxIcon.None,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
 		///<summary>A transaction without a known result: not a decline, so the amount stays; the Audit Trail and the payment's note say it, and staff are told what to do. isShown and

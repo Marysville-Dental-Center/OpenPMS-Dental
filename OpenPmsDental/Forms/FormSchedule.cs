@@ -546,7 +546,13 @@ namespace OpenPmsDental{
 			List<long> listProvNums;
 			List<long> listEmployeeNums;
 			GetSelectedProvidersEmployeesAndClinic(out listProvNums,out listEmployeeNums);
-			if(listProvNums.Count>0) {
+			if(Reads_HasRows()) {//PARITY-WEB: with the numbers, and also when only employees or notes are chosen
+				ScheduleCounts scheduleCounts=ScheduleCounts.OfClear(_listSchedulePeriodRows,dateSelectedStart,dateSelectedEnd,Routed_GetView(),Routed_GetScope(listProvNums,listEmployeeNums));
+				if(!Counts_Ask(scheduleCounts,scheduleCounts.GetClearText())) {
+					return;
+				}
+			}
+			else if(listProvNums.Count>0) {
 				if(MessageBox.Show(Lan.g(this,"Delete schedules for")+" "+listProvNums.Distinct().Count()+" "
 					+Lan.g(this,"provider(s) for the selected week?"),"",MessageBoxButtons.YesNo)!=DialogResult.Yes) 
 				{
@@ -1051,12 +1057,20 @@ namespace OpenPmsDental{
 		private void Routed_Copy(DateTime dateTo,int? repeat) {
 			GetSelectedProvidersEmployeesAndClinic(out List<long> listProvNums,out List<long> listEmployeeNums);
 			ScheduleCopied scheduleCopied=null;
+			Func<OpenPmsDentalBusiness.Api.ApiQuestion,string> funcAsk=AppointmentL.Ask;
+			if(Reads_HasRows()) {
+				ScheduleCounts scheduleCounts=Counts_ReadCopy(dateTo,repeat,Routed_GetScope(listProvNums,listEmployeeNums));
+				if(scheduleCounts==null || !Counts_Ask(scheduleCounts,scheduleCounts.GetCopyText(textClipboard.Text,dateTo,repeat))) {
+					return;
+				}
+				funcAsk=x => x.Code==ScheduleSaves.AnswerReplace || x.Code==ScheduleSaves.AnswerReplaceMissing ? AppointmentAnswer.Yes : AppointmentL.Ask(x);//said already
+			}
 			using IDisposable saves=_apiList?.Saves();
 			Cursor=Cursors.WaitCursor;
 			bool isSaved=AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				scheduleCopied=ScheduleSaves.Copy(_dateCopyStart,_dateCopyEnd,dateTo,repeat,Routed_GetView(),Routed_GetScope(listProvNums,listEmployeeNums),checkReplace.Checked,
-					checkWarnProvOverlap.Checked,AppointmentL.Ask);
+					checkWarnProvOverlap.Checked,funcAsk);
 			});
 			Cursor=Cursors.Default;
 			if(!isSaved) {

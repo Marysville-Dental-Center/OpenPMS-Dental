@@ -52,7 +52,7 @@
       <YPos>49</YPos>
       <Width>150</Width>
       <Height>19</Height>
-      <GrowthBehavior>None</GrowthBehavior>
+      <GrowthBehavior>DownLocal</GrowthBehavior>
       <RadioButtonValue />
       <RadioButtonGroup />
       <IsRequired>false</IsRequired>
@@ -78,7 +78,7 @@
       <YPos>30</YPos>
       <Width>150</Width>
       <Height>19</Height>
-      <GrowthBehavior>None</GrowthBehavior>
+      <GrowthBehavior>DownLocal</GrowthBehavior>
       <RadioButtonValue />
       <RadioButtonGroup />
       <IsRequired>false</IsRequired>

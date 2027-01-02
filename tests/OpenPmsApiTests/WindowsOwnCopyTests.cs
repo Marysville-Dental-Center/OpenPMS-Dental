@@ -200,6 +200,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));//the question, and why not
 		}
 
+		///<summary>A later server asks for a permission to delete a whole group, unless the one who made it deletes it on that day. The button stays as it is, and the refusal says why.</summary>
+		[TestMethod]
+		public void ScreeningGroup_ADeletionThatIsRefused_SaysWhichPermission_AndTheWindowStays() {
+			List<string> listRequests=new List<string>();
+			List<string> listMessages=InWindow(ApiArea.Images,areaKit => {
+				areaKit.Server.FuncRaw=x => {
+					listRequests.Add(x.Method);
+					FakeRawAnswer fakeRawAnswer=x.Method=="GET" ? new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes("{\"ScreenGroup\":{\"ScreenGroupNum\":81},\"Patients\":[]}") }
+						: new FakeRawAnswer { Status=403,ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes(new JsonObject { ["type"]="about:blank",["title"]="Forbidden",["status"]=403,
+							["code"]="forbidden",["Permissions"]=new JsonArray("Setup") }.ToJsonString()) };
+					fakeRawAnswer.DictHeaders["ETag"]="\"g1\"";
+					return fakeRawAnswer;
+				};
+				using FormScreenGroupEdit formScreenGroupEdit=new FormScreenGroupEdit(new ScreenGroup { ScreenGroupNum=81 });
+				Assert.AreNotEqual(IntPtr.Zero,formScreenGroupEdit.Handle);
+				WindowRig.Call(formScreenGroupEdit,"butDelete_Click");
+				Assert.AreEqual(DialogResult.None,formScreenGroupEdit.DialogResult);
+			});
+			Assert.AreEqual("GET DELETE",string.Join(" ",listRequests),"Nothing else was tried.");
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));//the question, and why not
+			StringAssert.Contains(listMessages[1],"Not authorized for Setup");
+		}
+
 		[TestMethod]
 		public void PayorType_ARefusal_LeavesTheListAsItIsStored() {
 			InWindow(ApiArea.Patients,areaKit => {
