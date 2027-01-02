@@ -25,6 +25,7 @@ All its parts are drawn in [How Open PMS runs in a practice](how-it-runs.md).
 - **In the practice, on its own.** The server runs on a Linux computer of the practice, with the database and the images. It asks outside parties only where the practice turned that on, and without the internet the practice goes on.
 - **The API is the foundation, not an addition.** The Windows program and the web app are built on it, and a program of a practice's own can use the same operations. No key from this project and no fee is needed: the practice registers the program and chooses what it may do.
   Open Dental has an API too, for other developers' programs: as its public pages said on January 2, 2027, with keys from Open Dental and fees for more than reading ([specification](https://www.opendental.com/site/apispecification.html), [fees](https://www.opendental.com/site/apipermissions.html)).
+  Its [Middle Tier](https://www.opendental.com/site/middletier.html) is something else: an optional SOAP service on a Windows server with IIS, through which Open Dental's own program can reach the database. It isn't for other programs, and images still come from a shared folder.
   Its version in a browser, [Open Dental Cloud](https://www.opendental.com/site/opendentalcloud.html), is hosted by Open Dental.
 - **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. In beta. You can try it now, at your own risk (January 2, 2027).
 
