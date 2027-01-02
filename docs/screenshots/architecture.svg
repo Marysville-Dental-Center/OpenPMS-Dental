@@ -104,5 +104,6 @@
 <path class="link" d="M840 400 H880" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
 <path class="link" d="M310 670 H480" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
 <text class="l" x="395" y="660" text-anchor="middle">HTTPS</text>
-<path class="link" d="M649 612 V572" marker-end="url(#arch-a)"/>
+<path class="link" d="M560 606 V572" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<text class="l" x="572" y="595" text-anchor="start">TLS 1.3, with a certificate on both sides</text>
 </svg>
