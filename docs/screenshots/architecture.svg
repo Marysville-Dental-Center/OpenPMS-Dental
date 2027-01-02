@@ -6,10 +6,10 @@
 @media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
 .arch .zone{fill:var(--a-bg);stroke:var(--a-line);stroke-width:1.5}.arch .out{fill:var(--a-out);stroke:var(--a-outl);stroke-width:1.5}
 .arch .group{fill:var(--a-group);stroke:var(--a-line)}.arch .card,.arch .ext{fill:var(--a-card);stroke:var(--a-line)}.arch .ext{stroke:var(--a-outl)}
-.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}.arch .soon{fill:var(--a-card);stroke:var(--a-mut);stroke-dasharray:6 5}
+.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}
 .arch text{fill:var(--a-mut);font-size:14px}.arch .h{fill:var(--a-fg);font-size:16px;font-weight:650}.arch .g{fill:var(--a-fg);font-size:14px;font-weight:600}
 .arch .z{fill:var(--a-brand);font-size:16px;font-weight:650}.arch .l{fill:var(--a-fg);font-size:13px}.arch .tag{fill:var(--a-brand);font-size:12.5px;font-weight:600}
-.arch .link,.arch .dash{fill:none;stroke:var(--a-link);stroke-width:2}.arch .dash{stroke:var(--a-mut);stroke-dasharray:6 5}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
+.arch .link{fill:none;stroke:var(--a-link);stroke-width:2}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
 </style>
 <defs><marker id="arch-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="arch-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="arch-ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="headd" d="M0 0 10 5 0 10z"/></marker></defs>
 <rect class="zone" x="12" y="12" width="836" height="736" rx="18"/>
@@ -57,15 +57,15 @@
 <text class="h" x="502" y="485" text-anchor="start">Backups</text>
 <text class="p" x="502" y="507" text-anchor="start">Every night: both databases and the files,</text>
 <text class="p" x="502" y="526" text-anchor="start">on a disk of their own</text>
-<rect class="soon" x="32" y="612" width="278" height="116" rx="12"/>
+<rect class="card" x="32" y="612" width="278" height="116" rx="12"/>
 <text class="h" x="48" y="639" text-anchor="start">Browsers and tablets</text>
 <text class="p" x="48" y="661" text-anchor="start">Open PMS for the web: the same</text>
 <text class="p" x="48" y="680" text-anchor="start">work in a browser</text>
 <text class="tag" x="48" y="709" text-anchor="start">in beta</text>
-<rect class="soon" x="486" y="612" width="326" height="116" rx="12"/>
+<rect class="card" x="486" y="612" width="326" height="116" rx="12"/>
 <text class="h" x="502" y="639" text-anchor="start">Web server</text>
 <text class="p" x="502" y="661" text-anchor="start">Shows the web app's pages. Runs on</text>
-<text class="p" x="502" y="680" text-anchor="start">the same Linux server and ask the API</text>
+<text class="p" x="502" y="680" text-anchor="start">the same Linux server and asks the API</text>
 <text class="p" x="502" y="699" text-anchor="start">like every other program</text>
 <text class="tag" x="798" y="639" text-anchor="end">in beta</text>
 <rect class="ext" x="888" y="64" width="204" height="128" rx="12"/>
@@ -110,7 +110,7 @@
 <text class="l" x="392" y="520" text-anchor="middle">only where a practice</text>
 <text class="l" x="392" y="537" text-anchor="middle">uses shared folders</text>
 <path class="link" d="M840 400 H880" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
-<path class="dash" d="M310 670 H480" marker-end="url(#arch-ad)" marker-start="url(#arch-b)"/>
+<path class="link" d="M310 670 H480" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
 <text class="l" x="395" y="660" text-anchor="middle">HTTPS</text>
-<path class="dash" d="M649 612 V572" marker-end="url(#arch-ad)"/>
+<path class="link" d="M649 612 V572" marker-end="url(#arch-a)"/>
 </svg>

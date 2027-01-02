@@ -6,10 +6,10 @@
 @media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
 .arch .zone{fill:var(--a-bg);stroke:var(--a-line);stroke-width:1.5}.arch .out{fill:var(--a-out);stroke:var(--a-outl);stroke-width:1.5}
 .arch .group{fill:var(--a-group);stroke:var(--a-line)}.arch .card,.arch .ext{fill:var(--a-card);stroke:var(--a-line)}.arch .ext{stroke:var(--a-outl)}
-.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}.arch .soon{fill:var(--a-card);stroke:var(--a-mut);stroke-dasharray:6 5}
+.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}
 .arch text{fill:var(--a-mut);font-size:14px}.arch .h{fill:var(--a-fg);font-size:16px;font-weight:650}.arch .g{fill:var(--a-fg);font-size:14px;font-weight:600}
 .arch .z{fill:var(--a-brand);font-size:16px;font-weight:650}.arch .l{fill:var(--a-fg);font-size:13px}.arch .tag{fill:var(--a-brand);font-size:12.5px;font-weight:600}
-.arch .link,.arch .dash{fill:none;stroke:var(--a-link);stroke-width:2}.arch .dash{stroke:var(--a-mut);stroke-dasharray:6 5}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
+.arch .link{fill:none;stroke:var(--a-link);stroke-width:2}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
 </style>
 <defs><marker id="archp-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="headd" d="M0 0 10 5 0 10z"/></marker></defs>
 <rect class="zone" x="6" y="6" width="378" height="1012" rx="16"/>
@@ -57,7 +57,7 @@
 <text class="p" x="36" y="795" text-anchor="start">Shared folders on a Windows server: recordings</text>
 <text class="p" x="36" y="814" text-anchor="start">to transcribe, files to import, exports. The</text>
 <text class="p" x="36" y="833" text-anchor="start">computers use them too</text>
-<rect class="soon" x="20" y="866" width="350" height="140" rx="12"/>
+<rect class="card" x="20" y="866" width="350" height="140" rx="12"/>
 <text class="h" x="36" y="893" text-anchor="start">Web app</text>
 <text class="p" x="36" y="915" text-anchor="start">Browsers and tablets, over HTTPS, and a web</text>
 <text class="p" x="36" y="934" text-anchor="start">server on the same Linux server. It asks the API</text>
