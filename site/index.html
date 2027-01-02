@@ -225,12 +225,17 @@ h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.
 .beta, .st em { font-style: normal; font-size: 13px; font-weight: 650; padding: 2px 9px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: #062B28; vertical-align: middle; }
 
 /* The working day */
-.day { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 28px; }
-.day article { display: flex; flex-direction: column; gap: 16px; }
-.day img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
-.day h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 21px; }
+.day { display: grid; gap: 64px; }
+.day .what { max-width: 760px; margin: 0 0 18px; }
+.day h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 24px; letter-spacing: -0.01em; }
 .day h3 .icon { color: var(--accent); }
-.day p { margin: 0; color: var(--fg-muted); }
+.day p { margin: 0; color: var(--fg-muted); font-size: 17px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.pair figure, .more-pics figure { margin: 0; }
+.pair img, .more-pics img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); background: var(--bg-soft); }
+.pair figcaption, .more-pics figcaption { margin-top: 10px; font-size: 15px; color: var(--fg-muted); }
+.more-pics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.more-pics figcaption b { color: var(--fg); margin-right: 4px; }
 .also { margin: 40px auto 0; max-width: 760px; text-align: center; color: var(--fg-muted); }
 .also b { color: var(--fg); }
 
@@ -406,7 +411,8 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
 }
 @media (max-width: 760px) {
   .stack { gap: 14px; }
-  .stack-row.three, .day, .ways { grid-template-columns: minmax(0, 1fr); }
+  .stack-row.three, .ways, .pair { grid-template-columns: minmax(0, 1fr); }
+  .more-pics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .stack-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stack-row .st::after, .stack-row .st::before { display: none; }
   .stack-api { flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -543,7 +549,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
             <li><b>The practice decides.</b> It registers your program and chooses what it may do. Nobody has to ask us</li>
             <li><b>Safe by the same rules.</b> Permissions and the audit trail hold for your program as for ours</li>
           </ul>
-          <p class="go"><a class="btn primary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/guide.md">Read the guide</a> <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">The whole specification</a></p>
+          <p class="go"><a class="btn primary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/guide.md">Read the guide</a> <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">The whole specification</a> <a href="#apis">Compared with Open Dental's API</a></p>
         </div>
         <figure class="code">
           <figcaption>Ask for the next open times</figcaption>
@@ -601,21 +607,42 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       <div class="head">
         <span class="eyebrow">The working day</span>
         <h2>From the first call to the insurance payment</h2>
-        <p>Real pages of both programs, with invented patients. Select a picture to see it full size.</p>
+        <p>Each part of the day in both programs, with invented patients. Select a picture to see it full size.</p>
       </div>
       <div class="day">
-        <article><a href="screenshots/web-schedule.png"><img src="screenshots/web-schedule.png" width="2560" height="1600" loading="lazy" alt="The web app's schedule of one day: six operatories with their visits, the waiting room, the pinboard, and the day in figures"></a>
-          <div><h3><svg class="icon"><use href="#i-calendar"/></svg>Front desk</h3><p>The day by chair and provider, recall, who hasn't confirmed, and the next free time. Forms that patients fill in go into the chart.</p></div></article>
-        <article><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" loading="lazy" alt="The Windows program's 3D tooth chart with fillings, crowns and a root canal"></a>
-          <div><h3><svg class="icon"><use href="#i-tooth"/></svg>At the chair</h3><p>A 3D tooth chart, perio exams, progress notes and treatment plans. A prescription is compared with the patient's allergies.</p></div></article>
-        <article><a href="screenshots/web-xray.png"><img src="screenshots/web-xray.png" width="2560" height="1600" loading="lazy" alt="The web app with one invented X-ray, large, and the sliders for brightness and contrast beside it"></a>
-          <div><h3><svg class="icon"><use href="#i-image"/></svg>X-rays and photos</h3><p>Sensors, intraoral cameras and TWAIN scanners, mounts and DICOM. Each picture can be seen on any computer.</p></div></article>
-        <article><a href="screenshots/web-era.png"><img src="screenshots/web-era.png" width="2560" height="1600" loading="lazy" alt="The web app with an insurer's electronic payment of eight claims, two of which are marked as not fitting"></a>
-          <div><h3><svg class="icon"><use href="#i-shield"/></svg>Insurance</h3><p>Estimates and frequency limits before the visit, claims on paper or through your own <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">clearinghouse account</a>, and electronic payments (ERA).</p></div></article>
-        <article><a href="screenshots/web-payment.png"><img src="screenshots/web-payment.png" width="2560" height="1600" loading="lazy" alt="A new payment of 85 dollars in the web app, and which charges it pays"></a>
-          <div><h3><svg class="icon"><use href="#i-wallet"/></svg>Accounts</h3><p>What a family owes and since when, payments, payment plans and statements.</p></div></article>
-        <article><a href="screenshots/web-communication.png"><img src="screenshots/web-communication.png" width="2560" height="1600" loading="lazy" alt="The calls, texts, e-mails and notes of one invented patient in the web app, and a text to write"></a>
-          <div><h3><svg class="icon"><use href="#i-phone"/></svg>Calls and texts</h3><p>A CRM for everybody who called or wrote, a softphone at each Windows computer, and the caller's chart when it rings.</p></div></article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-calendar"/></svg>Front desk</h3><p>The day by chair and provider, recall, who hasn't confirmed, and the next free time. Forms that patients fill in go into the chart.</p></div>
+          <div class="pair"><figure><a href="screenshots/appointments.png"><img src="screenshots/appointments.png" width="1440" height="865" loading="lazy" alt="The Windows program's appointment book: a day of appointments in three operatories"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-schedule.png"><img src="screenshots/web-schedule.png" width="2560" height="1600" loading="lazy" alt="The web app's schedule of one day: six operatories with their visits, the waiting room, the pinboard, and the day in figures"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-tooth"/></svg>At the chair</h3><p>A 3D tooth chart, perio exams, progress notes and treatment plans. A prescription is compared with the patient's allergies.</p></div>
+          <div class="pair"><figure><a href="screenshots/chart.png"><img src="screenshots/chart.png" width="1440" height="865" loading="lazy" alt="The Windows program's Chart: the 3D tooth chart, entering treatment, and the progress notes"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-chart.png"><img src="screenshots/web-chart.png" width="2560" height="1600" loading="lazy" alt="The web app's chart of an invented patient: the tooth chart, entering treatment, and the progress notes"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-image"/></svg>X-rays and photos</h3><p>Sensors, intraoral cameras and TWAIN scanners, mounts and DICOM. Each picture can be seen on any computer.</p></div>
+          <div class="pair"><figure><a href="screenshots/camera-capture.png"><img src="screenshots/camera-capture.png" width="1100" height="640" loading="lazy" alt="The Windows program taking intraoral photos into a template"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-xray.png"><img src="screenshots/web-xray.png" width="2560" height="1600" loading="lazy" alt="The web app with one invented X-ray, large, and the sliders for brightness and contrast beside it"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-shield"/></svg>Insurance</h3><p>Estimates and frequency limits before the visit, claims on paper or through your own <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">clearinghouse account</a>, and electronic payments (ERA).</p></div>
+          <div class="pair"><figure><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Windows program's treatment plan with what insurance pays and what the patient pays"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-era.png"><img src="screenshots/web-era.png" width="2560" height="1600" loading="lazy" alt="The web app with an insurer's electronic payment of eight claims, two of which are marked as not fitting"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-wallet"/></svg>Accounts</h3><p>What a family owes and since when, payments, payment plans and statements.</p></div>
+          <div class="pair"><figure><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Windows program's account of an invented family: charges, payments and balances"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-account.png"><img src="screenshots/web-account.png" width="2560" height="1600" loading="lazy" alt="The web app's account of an invented family: the balances with their aging, and the entries of one patient"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+        <article>
+          <div class="what"><h3><svg class="icon"><use href="#i-phone"/></svg>Calls and texts</h3><p>A CRM for everybody who called or wrote, a softphone at each Windows computer, and the caller's chart when it rings.</p></div>
+          <div class="pair"><figure><a href="screenshots/crm-contact-text.png"><img src="screenshots/crm-contact-text.png" width="1040" height="660" loading="lazy" alt="The Windows program's CRM contact of an invented caller, with texts"></a><figcaption>Windows program</figcaption></figure><figure><a href="screenshots/web-communication.png"><img src="screenshots/web-communication.png" width="2560" height="1600" loading="lazy" alt="The calls, texts, e-mails and notes of one invented patient in the web app, and a text to write"></a><figcaption>Web app <em class="beta">beta</em></figcaption></figure></div>
+        </article>
+      </div>
+      <h3 class="sub">A few more</h3>
+      <div class="more-pics">
+        <figure><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The Windows program's 3D tooth chart with fillings, crowns and a root canal"></a><figcaption><b>The 3D tooth chart</b> Windows program</figcaption></figure>
+        <figure><a href="screenshots/perio-chart.png"><img src="screenshots/perio-chart.png" width="649" height="696" loading="lazy" alt="The Windows program's perio chart of a full exam"></a><figcaption><b>The perio chart</b> Windows program</figcaption></figure>
+        <figure><a href="screenshots/family.png"><img src="screenshots/family.png" width="1440" height="865" loading="lazy" alt="The Windows program's Family module: members, recall and insurance"></a><figcaption><b>A family</b> Windows program</figcaption></figure>
+        <figure><a href="screenshots/web-prescriptions.png"><img src="screenshots/web-prescriptions.png" width="2560" height="1600" loading="lazy" alt="A new prescription in the web app, with the warning that the patient is allergic to the drug"></a><figcaption><b>An allergy warning</b> Web app <em class="beta">beta</em></figcaption></figure>
+        <figure><a href="screenshots/web-confirmations.png"><img src="screenshots/web-confirmations.png" width="2560" height="1600" loading="lazy" alt="The web app's list of who has a visit in the next days and hasn't confirmed"></a><figcaption><b>Who hasn't confirmed</b> Web app <em class="beta">beta</em></figcaption></figure>
+        <figure><a href="screenshots/web-tasks.png"><img src="screenshots/web-tasks.png" width="2560" height="1600" loading="lazy" alt="An inbox of tasks in the web app, the urgent ones marked"></a><figcaption><b>Tasks</b> Web app <em class="beta">beta</em></figcaption></figure>
       </div>
       <p class="also"><b>And</b> clinics, users and permissions, reports and dashboards, tasks, one list of alerts, time clock, supplies and maintenance.</p>
     </div>
@@ -635,10 +662,26 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
           <tr class="same"><th scope="row">The database</th><td colspan="2" data-of="Both"><b>The same schema, kept on purpose.</b> Open PMS stores its data in Open Dental's tables, as of version 26.2, with the same names. A database of Open Dental 24.3.63, 25.3.48 or 26.2 fits, and what somebody knows about the tables still holds. The tool that moves a practice over isn't finished yet.</td></tr>
           <tr><th scope="row">The API</th><td data-of="Open Dental">A REST API of its own beside the program, for other developers, with keys from Open Dental and fees for more than reading.</td><td class="ours" data-of="Open PMS - Dental">One REST API for all: our own programs are built on it, so yours can do what they do. An open specification, no keys from us, no fees.</td></tr>
           <tr><th scope="row">In a browser</th><td data-of="Open Dental">Open Dental Cloud: hosted by Open Dental, for a fee.</td><td class="ours" data-of="Open PMS - Dental">A web app on the practice's own server, free and with open source. In beta.</td></tr>
-          <tr><th scope="row">To extend it</th><td data-of="Open Dental">The API has the operations that Open Dental lists for other developers.</td><td class="ours" data-of="Open PMS - Dental">The API that runs the Windows program and the web app is yours to build on, and the source of all of it is open.</td></tr>
         </tbody>
       </table>
-      <p class="versus-note">Open Dental's side as its public pages said on January 2, 2027 (<a href="https://www.opendental.com/site/middletier.html">Middle Tier</a>, <a href="https://www.opendental.com/site/apispecification.html">API</a>, <a href="https://www.opendental.com/site/apipermissions.html">its fees</a>, <a href="https://www.opendental.com/site/opendentalcloud.html">Cloud</a>), and its public source, version 24.3.63.</p>
+      <p class="versus-note">Open Dental's side as its public pages said on January 2, 2027 (<a href="https://www.opendental.com/site/middletier.html">Middle Tier</a> and <a href="https://www.opendental.com/site/middletierinstallation.html">its installation</a>, <a href="https://www.opendental.com/site/apispecification.html">API</a>, <a href="https://www.opendental.com/site/apipermissions.html">its fees</a>, <a href="https://www.opendental.com/site/opendentalcloud.html">Cloud</a>), and its public source, version 24.3.63.</p>
+      <h3 class="sub" id="apis">The two APIs side by side</h3>
+      <table class="versus">
+        <thead><tr><th scope="col"></th><th scope="col">Open Dental API</th><th scope="col" class="ours">OpenPMS API</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Made for</th><td data-of="Open Dental API">Programs of other developers.</td><td class="ours" data-of="OpenPMS API">The Windows program, the web app, and your own program: all use the same one.</td></tr>
+          <tr><th scope="row">How much it covers</th><td data-of="Open Dental API">107 resources in its list.</td><td class="ours" data-of="OpenPMS API">2,561 operations at 1,909 paths; server 1.1.0 has 2,441 of them.</td></tr>
+          <tr><th scope="row">To begin</th><td data-of="Open Dental API">The developer asks Open Dental for a key: one to three business days.</td><td class="ours" data-of="OpenPMS API">The practice registers the program itself. Nobody has to ask us.</td></tr>
+          <tr><th scope="row">Price</th><td data-of="Open Dental API">Free for reading. Otherwise $15 to $35 a month for each location, paid by the developer.</td><td class="ours" data-of="OpenPMS API">Free.</td></tr>
+          <tr><th scope="row">Who may do what</th><td data-of="Open Dental API">Permissions belong to the developer's key, and the practice can't change them. The user permissions in the program don't restrict the API.</td><td class="ours" data-of="OpenPMS API">The practice chooses for each program, and the server checks the same permissions as for staff, at every request.</td></tr>
+          <tr><th scope="row">Hearing of changes</th><td data-of="Open Dental API">Webhooks: the database is looked through every few seconds for 18 kinds of change, and one kind comes from the screen.</td><td class="ours" data-of="OpenPMS API">One stream of about 1,000 kinds of events, sent as they happen; what was missed can be fetched for 7 days.</td></tr>
+          <tr><th scope="row">Two people, one record</th><td data-of="Open Dental API">Not mentioned on the pages we read.</td><td class="ours" data-of="OpenPMS API">A save on an outdated record is refused, so nobody's change is lost without a word.</td></tr>
+          <tr><th scope="row">The same save sent twice</th><td data-of="Open Dental API">Not mentioned on the pages we read.</td><td class="ours" data-of="OpenPMS API">Each save has a key of its own: sent again, it is stored once.</td></tr>
+          <tr><th scope="row">For code generators</th><td data-of="Open Dental API">Web pages; we found no file for tools there.</td><td class="ours" data-of="OpenPMS API">OpenAPI 3.1, one file.</td></tr>
+          <tr><th scope="row">Needs its maker's servers</th><td data-of="Open Dental API">Yes: the key is checked there and is then good for six hours.</td><td class="ours" data-of="OpenPMS API">Never.</td></tr>
+        </tbody>
+      </table>
+      <p class="versus-note">Open Dental's side as its public pages said on January 2, 2027: <a href="https://www.opendental.com/site/apispecification.html">specification</a>, <a href="https://www.opendental.com/site/apisetup.html">setup</a>, <a href="https://www.opendental.com/site/apipermissions.html">permissions and fees</a>, <a href="https://www.opendental.com/site/apievents.html">events</a>, <a href="https://www.opendental.com/site/apiimplementation.html">implementation</a>. Its API also works inside the office, without a limit on the number of requests; through Open Dental's servers it is one request a second. Something out of date? <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/issues">Tell us</a>.</p>
       <div class="share" role="img" aria-label="Of 3.5 million lines, 2.7 million are new or rewritten and 0.8 million are unchanged from Open Dental.">
         <div class="bar"><span style="width:77.3%">2.7 million lines new or rewritten</span><span class="od" style="width:22.7%">Open Dental: 23%</span></div>
         <p>The whole system: Windows program, server and web app, with their tests, 3.5 million lines. Of the Windows program by itself, about 53% is unchanged from Open Dental.</p>
