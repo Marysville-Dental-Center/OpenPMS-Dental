@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The web app: Open PMS - Dental in a browser</title>
-<meta name="description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. Built, and being tested now. Not released yet.">
+<meta name="description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. In beta. You can try it now, at your own risk.">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <!-- The site's address and the analytics tag are filled in at deploy (.github/workflows/pages.yml). -->
 <link rel="canonical" href="__BASE_URL__/web-app.html">
@@ -14,7 +14,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="__BASE_URL__/web-app.html">
 <meta property="og:title" content="The web app: Open PMS - Dental in a browser">
-<meta property="og:description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. Built, and being tested now. Not released yet.">
+<meta property="og:description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. In beta. You can try it now, at your own risk.">
 <meta property="og:image" content="__BASE_URL__/social-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="Open PMS - Dental: free, open-source dental practice management software">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The web app: Open PMS - Dental in a browser">
-<meta name="twitter:description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. Built, and being tested now. Not released yet.">
+<meta name="twitter:description" content="The web app of Open PMS - Dental: the schedule, chart, accounts, claims and messages of a dental office in a browser, on the practice's own server. In beta. You can try it now, at your own risk.">
 <meta name="twitter:image" content="__BASE_URL__/social-card.png">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -257,12 +257,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   <div class="hero">
     <div class="wrap">
       <div class="hero-text">
-        <span class="pill"><b>Testing</b> Built, and being tested now. Not released yet.</span>
+        <span class="pill"><b>Beta</b> You can try it now, at your own risk</span>
         <h1>Open PMS - Dental <span>in a browser</span></h1>
         <p class="lead">The web app does the daily work of a dental office in Chrome or Edge: schedule, chart, accounts, claims and messages. It runs on the practice's own server, beside the Windows program and on the same data.</p>
         <div class="actions">
-          <a class="btn light" href="#what-it-does">See what it does</a>
-          <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web#documents">Documentation</a>
+          <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">Try the beta</a>
+          <a class="btn ghost" href="#what-it-does">See what it does</a>
         </div>
       </div>
       <div class="hero-visual">
@@ -371,7 +371,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       <div class="head">
         <span class="eyebrow">Beside the Windows program</span>
         <h2>Two ways to the same data</h2>
-        <p>A practice won't have to choose. One person can work in the Windows program, and the next one in the browser.</p>
+        <p>A practice doesn't have to choose. One person can work in the Windows program, and the next one in the browser.</p>
       </div>
       <div class="diffs three">
         <div class="diff"><h3>Both at the same time</h3><p>Both use the same server and the same records. What is saved in one shows in the other.</p><p>When two people change the same record, the second one is told.</p></div>
@@ -397,12 +397,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       </ol>
       <div class="diffs three">
         <div class="diff"><h3>On the computers</h3><p>Nothing is installed. People open an address in the browser.</p><p>One exception: a computer with an X-ray sensor needs a small helper program for Windows. Scanners in the network need nothing. Taking X-rays this way still has to be tried with real sensors.</p></div>
-        <div class="diff"><h3>For whoever sets it up</h3><p>A 64-bit Intel or AMD computer with Ubuntu 24.04 or 26.04, or Debian 13, the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">OpenPMS server</a> 1.1.0 or later, and a Windows domain. Also a name in the practice's DNS, and two certificates.</p><p>The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">setup guide</a> goes through it step by step. It is being tested too.</p></div>
+        <div class="diff"><h3>For whoever sets it up</h3><p>A 64-bit Intel or AMD computer with Ubuntu 24.04 or 26.04, or Debian 13, the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">OpenPMS server</a> 1.1.0 or later, and a Windows domain. Also a name in the practice's DNS, and two certificates.</p><p>The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">setup guide</a> goes through it step by step, from the package to the first browser.</p></div>
         <div class="diff"><h3>When the server is away</h3><p>The web app needs the server. Without it, nothing can be entered.</p><p>If only the database or the OpenPMS server is away, the web app can show a copy of today's and the next day's schedule, for reading.</p></div>
       </div>
       <div class="callout">
         <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
-        <p><strong>A practice can't use it yet.</strong> There is nothing to download. It is being tested with invented patients, and corrected wherever the tests find something.</p>
+        <p><strong>You can try it now, at your own risk.</strong> It is a beta: begin with invented patients, and keep a backup of the practice's database. The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">setup guide</a> says how.</p>
       </div>
     </div>
   </section>
@@ -433,11 +433,11 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       </div>
       <div class="diffs two">
         <div class="diff"><h3>What does it cost?</h3><p>Nothing. It is free software under the GNU AGPL, version 3 or later. Outside services that a practice uses, such as a clearinghouse, have their own prices.</p></div>
-        <div class="diff"><h3>When does it come?</h3><p>There is no date yet: first the tests have to be passed. The documentation and the source are open to everybody already.</p></div>
+        <div class="diff"><h3>When is it finished?</h3><p>There is no date for version 1.0 yet: first the tests have to be passed. Until then, every version is a beta.</p></div>
         <div class="diff"><h3>Does it work on tablets and phones?</h3><p>It has a layout for both, as the pictures above show. It still has to be tested on real devices. They have to be on the office network or its VPN.</p></div>
         <div class="diff"><h3>Do we have to give up the Windows program?</h3><p>No. Both work on the same data, and some things are only in the Windows program.</p></div>
         <div class="diff"><h3>Do we need the internet for it?</h3><p>Not to work in the office: the server stands there. Services outside, such as texts or electronic claims, need it.</p></div>
-        <div class="diff"><h3>Can we see it now?</h3><p>In pictures, here and in the documentation. Somebody technical can also <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web#build-and-try">build it from the source</a> and look at it with invented patients.</p></div>
+        <div class="diff"><h3>Can we try it now?</h3><p>Yes, at your own risk. Somebody technical <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">sets it up</a>. It can be set to looking only at first: then nothing can be saved.</p></div>
       </div>
     </div>
   </section>

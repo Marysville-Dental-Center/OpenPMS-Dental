@@ -4,7 +4,7 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on January 1, 2027.
+Status on January 2, 2027.
 
 ## Where it stands
 
@@ -12,7 +12,7 @@ Status on January 1, 2027.
 - **Open Dental features through 26.2** (of 26.2 a choice of the changes) on Open Dental's 26.2.0 schema. A database of Open Dental 24.3.63, 25.3.48 or 26.2 fits; the tool that moves one to the new server isn't finished yet.
 - **Version 1.1 is the current release** (January 2, 2027; [download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1), [release notes](release-notes/v1.1.md)): the program works through the practice's own OpenPMS API server, you sign in with your Windows account, and what a colleague saved meanwhile is not replaced without a word.
   **It is for new practices, and needs that server, on Linux, and a Windows domain** ([set up a new practice](how-to/set-up-a-new-database.md)).
-- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), for a browser on any computer or tablet of the practice, through the same server. Built, and being tested now. Not released yet: a practice can't use it yet (January 1, 2027).
+- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), for a browser on any computer or tablet of the practice, through the same server. In beta. You can try it now, at your own risk (January 2, 2027).
 - **Not code-signed yet:** releases are unsigned, so Windows SmartScreen may warn about them and Smart App Control may block them. How to
   check a download: the [code signing policy](code-signing-policy.md); what the program sends and when: the
   [privacy statement](privacy.md); how to report a security problem: the [security policy](../SECURITY.md).

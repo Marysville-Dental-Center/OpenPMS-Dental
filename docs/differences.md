@@ -23,7 +23,7 @@ All its parts are drawn in [How Open PMS runs in a practice](how-it-runs.md).
 - **An open specification.** The [OpenPMS API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) is published as OpenAPI 3.1: 2,561 operations at 1,909 paths, and about 1,000 kinds of events (version 1.1.0). Anybody can build on it. A running server lists
   what it serves; 119 operations it doesn't serve by itself, each with its reason in the server's repository.
 - **In the practice, on its own.** The server runs on a Linux computer of the practice, with the database and the images. It asks outside parties only where the practice turned that on, and without the internet the practice goes on.
-- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. Built, and being tested now. Not released yet: a practice can't use it yet (January 1, 2027).
+- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. In beta. You can try it now, at your own risk (January 2, 2027).
 
 What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-database.md), and the server's own [installation guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md).
 

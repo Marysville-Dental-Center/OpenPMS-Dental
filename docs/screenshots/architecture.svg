@@ -1,6 +1,6 @@
 <svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" role="img" aria-labelledby="arch-t arch-d">
 <title id="arch-t">How Open PMS - Dental runs in a practice</title>
-<desc id="arch-d">In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is built, and being tested now; it isn't released yet. It asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.</desc>
+<desc id="arch-d">In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is in beta. It asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.</desc>
 <style>
 .arch{--a-bg:#F5F7FB;--a-line:#C9D2E3;--a-card:#FFFFFF;--a-fg:#151A23;--a-mut:#4D5566;--a-brand:#3C5A96;--a-api:#E6EDFB;--a-out:#FBF7EF;--a-outl:#DCCFB2;--a-link:#3C5A96;--a-group:#ECF1F9;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
 @media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
@@ -61,13 +61,13 @@
 <text class="h" x="48" y="639" text-anchor="start">Browsers and tablets</text>
 <text class="p" x="48" y="661" text-anchor="start">Open PMS for the web: the same</text>
 <text class="p" x="48" y="680" text-anchor="start">work in a browser</text>
-<text class="tag" x="48" y="709" text-anchor="start">being tested</text>
+<text class="tag" x="48" y="709" text-anchor="start">in beta</text>
 <rect class="soon" x="486" y="612" width="326" height="116" rx="12"/>
 <text class="h" x="502" y="639" text-anchor="start">Web server</text>
-<text class="p" x="502" y="661" text-anchor="start">Shows the web app's pages. Will run on</text>
+<text class="p" x="502" y="661" text-anchor="start">Shows the web app's pages. Runs on</text>
 <text class="p" x="502" y="680" text-anchor="start">the same Linux server and ask the API</text>
 <text class="p" x="502" y="699" text-anchor="start">like every other program</text>
-<text class="tag" x="798" y="639" text-anchor="end">being tested</text>
+<text class="tag" x="798" y="639" text-anchor="end">in beta</text>
 <rect class="ext" x="888" y="64" width="204" height="128" rx="12"/>
 <text class="h" x="904" y="91" text-anchor="start">Claims</text>
 <text class="p" x="904" y="113" text-anchor="start">The practice's own</text>

@@ -16,14 +16,14 @@
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/screenshots/architecture-phone.svg">
-  <img src="docs/screenshots/architecture.svg" alt="In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is built, and being tested now; it isn't released yet. It asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.">
+  <img src="docs/screenshots/architecture.svg" alt="In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is in beta. It asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.">
 </picture>
 
 Each computer reads and saves everything through one server in the practice. No computer has the address of the database, or a password for it, and without the internet the practice goes on; what needs somebody outside waits. [What each part does, and what a practice does to run it](docs/how-it-runs.md).
 
-## The web app, being tested
+## The web app, in beta
 
-The same work in a browser, on any computer or tablet of the practice, beside the Windows program and on the same data. **It is built, and being tested now. It isn't released yet, so a practice can't use it yet.** These are its real pages, with invented patients:
+The same work in a browser, on any computer or tablet of the practice, beside the Windows program and on the same data. **It is in beta: you can try it now, at your own risk.** The [setup guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md) says how. These are its real pages, with invented patients:
 
 | | |
 |---|---|
@@ -39,7 +39,7 @@ Its source is open: [OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Ce
 | [OpenPMS-Dental](https://github.com/Marysville-Dental-Center/OpenPMS-Dental) | The program for Windows, and the database's tables. You are here |
 | [OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service) | The practice's server: the one way to the database |
 | [OpenPMS-Dental-API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) | The specification that both follow, and anybody can build on |
-| [OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web) | The web app. Built, and being tested now. Not released yet: a practice can't use it yet |
+| [OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web) | The web app. In beta. You can try it now, at your own risk |
 
 ## For developers
 
