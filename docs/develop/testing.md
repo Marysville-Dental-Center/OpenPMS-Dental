@@ -4,7 +4,7 @@ Open PMS - Dental is tested far more than the code it started from. At the fork 
 had about 2,000 test methods, nearly all in `UnitTests`. Today there are 139 more test projects under `tests/`, plus `NoHqTests`: about 639,000 lines, and about 23,500 test methods together with Open Dental's own `UnitTests`, which are kept
 and run with them.
 
-The last complete run was on January 1, 2027, on the code that follows 1.0.4: 141 suites, 25,131 tests passed, none failed, 407 skipped.
+On January 1, 2027, every suite was run on version 1.1, those that its last changes touch once more: 139 suites, 25,921 tests passed, none failed, 421 skipped.
 
 Counts of test methods are `[TestMethod]`/`[DataTestMethod]` attributes in the repository at version 1.1; data-driven tests run more cases than that.
 
@@ -125,7 +125,7 @@ tables that a filler wrote to.
 
 ## Documentation links
 
-`python -I tools/check_doc_links.py` checks every link of the Markdown files and of the project site (`site/index.html`): a relative link
+`python -I tools/check_doc_links.py` checks every link of the Markdown files and of the project site (`site/index.html`, `site/web-app.html`): a relative link
 must name a file of the repository and a `#fragment` a heading of the file it points to. The Docs workflow (`.github/workflows/docs.yml`)
 runs it on every push to `main` and every pull request. `--external` also fetches the web addresses (slow; not part of the routine check).
 

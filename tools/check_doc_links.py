@@ -1,4 +1,4 @@
-"""Checks the links of the repository's documents: every tracked Markdown file and the project site (site/index.html).
+"""Checks the links of the repository's documents: every tracked Markdown file and the project site (site/index.html and site/web-app.html).
 
 The same script runs in each of the office's repositories. A relative link must name a file or folder of the repository (tracked, or new and not ignored), and a #fragment must name a heading of the Markdown file it points to (GitHub's
 heading anchors). Links to the project's own GitHub pages (blob/tree/main of this repository) are checked the same way. Other web
@@ -31,6 +31,8 @@ def repo_urls():
 
 
 REPO_URLS = repo_urls()
+# The pages of the project site that lead to other pages and to documents.
+SITE_PAGES = ("site/index.html", "site/web-app.html")
 # Folders that hold copies of third-party documents, whose links point into their own projects.
 SKIP_PREFIXES = ("third-party/", "third_party/", "Required dlls/", "UnitTests/Resources/")
 
@@ -112,7 +114,7 @@ def main():
         parts = p.split("/")
         for i in range(1, len(parts)):
             folders.add("/".join(parts[:i]))
-    docs = [p for p in files if (p.lower().endswith(".md") or p == "site/index.html") and not p.startswith(SKIP_PREFIXES)]
+    docs = [p for p in files if (p.lower().endswith(".md") or p in SITE_PAGES) and not p.startswith(SKIP_PREFIXES)]
     broken = []
     for doc in docs:
         with open(os.path.join(ROOT, doc), encoding="utf-8-sig", errors="replace") as f:
@@ -143,7 +145,7 @@ def main():
                 resolved = doc
             elif path.startswith("/"):
                 resolved = os.path.normpath(path.lstrip("/")).replace("\\", "/")
-            elif doc == "site/index.html":
+            elif doc in SITE_PAGES:
                 # The site serves site/ as its root, with the logo copied in by the workflow.
                 resolved = os.path.normpath(os.path.join("site", path)).replace("\\", "/")
                 if path in ("logo.svg", "logo-256.png", "sitemap.xml", "robots.txt"):

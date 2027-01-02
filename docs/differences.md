@@ -23,7 +23,7 @@ All its parts are drawn in [How Open PMS runs in a practice](how-it-runs.md).
 - **An open specification.** The [OpenPMS API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) is published as OpenAPI 3.1: 2,561 operations at 1,909 paths, and about 1,000 kinds of events (version 1.1.0). Anybody can build on it. A running server lists
   what it serves; 119 operations it doesn't serve by itself, each with its reason in the server's repository.
 - **In the practice, on its own.** The server runs on a Linux computer of the practice, with the database and the images. It asks outside parties only where the practice turned that on, and without the internet the practice goes on.
-- **A web app is being built** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. It can't be used in a practice yet (January 1, 2027).
+- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. Built, and being tested now. Not released yet: a practice can't use it yet (January 1, 2027).
 
 What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-database.md), and the server's own [installation guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md).
 
@@ -102,7 +102,7 @@ What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-data
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
 - **Tests.** 139 test projects under `tests/`, about 639,000 lines, all new, run on scratch databases with synthetic data; next to Open
   Dental's own `UnitTests` and `UnitTestsCore` (about 2,000 test methods at the fork point), which are kept and run on every full check.
-  Together about 23,500 test methods (all counted at version 1.1). The last complete run, on January 1, 2027, on the code that follows 1.0.4: 141 suites, 25,131 tests passed, none failed; 407 were skipped
+  Together about 23,500 test methods (all counted at version 1.1). On January 1, 2027, every suite was run on version 1.1, those that its last changes touch once more: 139 suites, 25,921 tests passed, none failed, 421 skipped
   ([testing.md](develop/testing.md)).
 
 ## What stayed
@@ -160,8 +160,8 @@ Measured at version 1.1 against the fork point `d804c1954` (Open Dental 24.3.63.
 
 **The server and the specification** are in repositories of their own and not in this table (the server measured on January 1, 2027):
 
-- **[The server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)**, version 1.0.0, in Rust: 1,876 files with about 953,000 lines, generated files and tests included, about 270,000 of them in the test folders; the database driver that it brings along is not counted. It has 7,113 everyday tests,
-  and 258 that cut a save off at each of its statements and look whether the same request finishes it. It was made for Open PMS; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them.
+- **[The server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)**, version 1.0.0, in Rust: 1,876 files with about 953,000 lines, generated files and tests included, about 270,000 of them in the test folders; the database driver that it brings along is not counted. It had 7,113 everyday tests,
+  and 258 that cut a save off at each of its statements and look whether the same request finishes it. Of version 1.1.0, 8,007 tests passed on January 1, 2027, and none failed. It was made for Open PMS; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them.
 - **[The specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)**, version 1.1.0: 2,561 operations at 1,909 paths, 3,251 schemas. Server 1.1.0 has 2,441 of the operations.
 
 **How it is measured.** Code files only (`.cs .xaml .sql .ps1 .psm1 .py .js .cpp .h .vb .cshtml .css .html`). A line counts when it has a

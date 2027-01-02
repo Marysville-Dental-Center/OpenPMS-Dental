@@ -10,15 +10,15 @@ Status on January 1, 2027.
 
 - **Independent of Open Dental Software, Inc.:** no eServices, registration keys, update servers or help browser; `NoHqTests` checks on every run that nothing calls Open Dental's servers.
 - **Open Dental features through 26.2** (of 26.2 a choice of the changes) on Open Dental's 26.2.0 schema. A database of Open Dental 24.3.63, 25.3.48 or 26.2 fits; the tool that moves one to the new server isn't finished yet.
-- **Version 1.0.4 is the current release** (January 1, 2027; [download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.0.4), [release notes](release-notes/v1.0.4.md)): the program works through the practice's own OpenPMS API server, you sign in with your Windows account, and what a colleague saved meanwhile is not replaced without a word.
+- **Version 1.1 is the current release** (January 2, 2027; [download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1), [release notes](release-notes/v1.1.md)): the program works through the practice's own OpenPMS API server, you sign in with your Windows account, and what a colleague saved meanwhile is not replaced without a word.
   **It is for new practices, and needs that server, on Linux, and a Windows domain** ([set up a new practice](how-to/set-up-a-new-database.md)).
-- **A web app is being built** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), for a browser on any computer or tablet of the practice, through the same server. It can't be used in a practice yet (January 1, 2027).
+- **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), for a browser on any computer or tablet of the practice, through the same server. Built, and being tested now. Not released yet: a practice can't use it yet (January 1, 2027).
 - **Not code-signed yet:** releases are unsigned, so Windows SmartScreen may warn about them and Smart App Control may block them. How to
   check a download: the [code signing policy](code-signing-policy.md); what the program sends and when: the
   [privacy statement](privacy.md); how to report a security problem: the [security policy](../SECURITY.md).
 - **The UI refresh is done** ([plan](specs/ui-refresh-plan.md), 2026-11-24): new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
 
-What comes with 1.1, which is not published yet, is in [its release notes](release-notes/v1.1.md); what `main` has after it, in [the next version's](release-notes/next.md).
+What `main` has after 1.1 is in [the next version's release notes](release-notes/next.md).
 
 ## Planned
 
@@ -336,9 +336,9 @@ API keeps the releases and sends the messages; the program is where providers an
   every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
   The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
 
-## In 1.1, not published yet
+## Released in 1.1
 
-What it changes since 1.0.5 is in [release-notes/v1.1.md](release-notes/v1.1.md). HL7 messages and claims to Canada's networks go through the practice's server. They are off until the practice turns them on, and tested with made-up messages only so far. X-rays, photos, and a before and after can be shared with the patient, where the practice's own website uses the OpenPMS API: Open PMS brings no page for patients yet. A payment plan says what is paid and left of each installment. A prescription is compared with the patient's allergies, whichever way it is written. An ERA stays open while money of it is on no claim. What needs the newer server says so; the rest works with server 1.0.0 too.
+Released on January 2, 2027. What it changes since 1.0.5 is in [release-notes/v1.1.md](release-notes/v1.1.md). HL7 messages and claims to Canada's networks go through the practice's server. They are off until the practice turns them on, and tested with made-up messages only so far. X-rays, photos, and a before and after can be shared with the patient, where the practice's own website uses the OpenPMS API: Open PMS brings no page for patients yet. A payment plan says what is paid and left of each installment. A prescription is compared with the patient's allergies, whichever way it is written. An ERA stays open while money of it is on no claim. What needs the newer server says so; the rest works with server 1.0.0 too.
 
 ## In 1.0.5, which comes with 1.1
 
