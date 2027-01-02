@@ -2,7 +2,7 @@
 
 # Open PMS - Dental
 
-**Free, open-source practice management software for dental offices:** scheduling, charting, billing, insurance, imaging and reports, for Windows, working through a server of the practice's own. It started from the [Open Dental](https://www.opendental.com) source code (v24.3.63) and is heavily extended; it has no licence fees, and nothing phones home.
+**Free, open-source practice management software for dental offices:** scheduling, charting, billing, insurance, imaging and reports. A Windows program and a [web app](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web) (in beta) work through one server of the practice's own, and both are built on an [open API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) that a program of your own can use too. It grew from the [Open Dental](https://www.opendental.com) source code (v24.3.63) and keeps its database schema and its way of working, on a new architecture; it has no licence fees, and nothing phones home.
 
 **Version 1.1 is the current release** (January 2, 2027): [download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1), [release notes](docs/release-notes/v1.1.md). The project site is the website link in this repository's About panel. Licensed under the GNU AGPL v3 or later ([LICENSE](LICENSE)); copyright and attribution are in [NOTICE](NOTICE).
 

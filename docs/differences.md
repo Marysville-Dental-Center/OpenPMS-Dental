@@ -1,8 +1,8 @@
 # How Open PMS - Dental differs from Open Dental
 
-Open PMS - Dental is **derived from Open Dental, heavily extended**. It started from Open Dental's public source code at version
+Open PMS - Dental is **grown from Open Dental, on a new foundation**. It started from Open Dental's public source code at version
 24.3.63 (commit `d804c1954`, the last commit of that source) and keeps its database schema, its modules and the way staff work in them.
-More than half of the program's code is still Open Dental's; what this project adds is a large body of new and rewritten code around it: a
+More than half of the Windows program's code is still Open Dental's, and about 23% of the whole system: program, server and web app. The architecture is another one: every program asks one server of the practice, through an open API, and none works on the database itself. What this project adds is a large body of new and rewritten code around it: a
 server of the practice's own that every computer works through, the features of later Open Dental versions written again from public documents, a new platform, a new look, new imaging and new tools, and the
 tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Open Dental Software, Inc.
 
@@ -23,6 +23,9 @@ All its parts are drawn in [How Open PMS runs in a practice](how-it-runs.md).
 - **An open specification.** The [OpenPMS API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) is published as OpenAPI 3.1: 2,561 operations at 1,909 paths, and about 1,000 kinds of events (version 1.1.0). Anybody can build on it. A running server lists
   what it serves; 119 operations it doesn't serve by itself, each with its reason in the server's repository.
 - **In the practice, on its own.** The server runs on a Linux computer of the practice, with the database and the images. It asks outside parties only where the practice turned that on, and without the internet the practice goes on.
+- **The API is the foundation, not an addition.** The Windows program and the web app are built on it, and a program of a practice's own can use the same operations. No key from this project and no fee is needed: the practice registers the program and chooses what it may do.
+  Open Dental has an API too, for other developers' programs: as its public pages said on January 2, 2027, with keys from Open Dental and fees for more than reading ([specification](https://www.opendental.com/site/apispecification.html), [fees](https://www.opendental.com/site/apipermissions.html)).
+  Its version in a browser, [Open Dental Cloud](https://www.opendental.com/site/opendentalcloud.html), is hosted by Open Dental.
 - **A web app,** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. In beta. You can try it now, at your own risk (January 2, 2027).
 
 What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-database.md), and the server's own [installation guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md).
@@ -158,10 +161,18 @@ Measured at version 1.1 against the fork point `d804c1954` (Open Dental 24.3.63.
 - **Over time:** on November 24, 2026 (commit `1616a3683`, before 0.1) the program was 80.8% Open Dental's, with about 158,000 lines new
   or rewritten; on December 20, 2026 (commit `980c33f9f`) 72.7%, with about 246,000. Since then it has moved to the practice's own server.
 
-**The server and the specification** are in repositories of their own and not in this table (the server measured on January 1, 2027):
+**The server, the web app and the specification** are in repositories of their own and not in the table above. The first two are counted by the same rule with
+[tools/ForkMeasure/count_others.py](../tools/ForkMeasure/count_others.py) (January 2, 2027):
 
-- **[The server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)**, version 1.0.0, in Rust: 1,876 files with about 953,000 lines, generated files and tests included, about 270,000 of them in the test folders; the database driver that it brings along is not counted. It had 7,113 everyday tests,
-  and 258 that cut a save off at each of its statements and look whether the same request finishes it. Of version 1.1.0, 8,007 tests passed on January 1, 2027, and none failed. It was made for Open PMS; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them.
+| Part | Lines | Of them tests | Generated |
+|---|---:|---:|---:|
+| The server, version 1.1.0, 2,285 code files | 858,224 | 251,819 | 32,006 |
+| The web app, v0.1.0, 3,712 code files | 537,811 | 113,959 | 166 |
+
+- **The whole system:** 3,474,996 hand-written lines, of which 788,362 (about 23%) are unchanged from Open Dental, all of them in the Windows program's repository, and 2,686,634 are new or rewritten.
+- **[The server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)**, in Rust, was made for Open PMS; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them. The database driver that it brings along is not counted. Of version 1.1.0,
+  8,007 tests passed on January 1, 2027, and none failed.
+- **[The web app](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)**, in Rust and TypeScript, was made for Open PMS. It is in beta.
 - **[The specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)**, version 1.1.0: 2,561 operations at 1,909 paths, 3,251 schemas. Server 1.1.0 has 2,441 of the operations.
 
 **How it is measured.** Code files only (`.cs .xaml .sql .ps1 .psm1 .py .js .cpp .h .vb .cshtml .css .html`). A line counts when it has a
@@ -176,6 +187,7 @@ reported apart. The measure is line based: a moved line counts as unchanged, a l
 ```
 python tools/ForkMeasure/measure_fork.py d804c1954 v1.1
 python tools/ForkMeasure/measure_fork.py d804c1954 HEAD
+python tools/ForkMeasure/count_others.py ../OpenPMS-Dental-API-Service v1.1.0 ../OpenPMS-Dental-Web v0.1.0
 ```
 
 ## Screenshots

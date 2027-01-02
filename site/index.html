@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open PMS - Dental: free, open-source dental practice management software</title>
-<meta name="description" content="Open PMS - Dental is free, open-source practice management software for dental offices on Windows: scheduling, charting, billing, insurance claims, imaging and reports. An AGPL fork of Open Dental on .NET 10, 64-bit, that never phones home.">
+<meta name="description" content="Open PMS - Dental is an open platform for dental offices: a Windows program and a web app on the practice's own server, with an open API under both. Scheduling, charting, billing, insurance, imaging and reports. Free, and nothing phones home.">
 <meta name="keywords" content="OpenPMS, Open PMS Dental, dental practice management software, open source dental software, free dental software, dental PMS, Open Dental fork, dental charting, dental billing, dental insurance claims, AGPL, GPL">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <!-- The site's address, the verification line and the analytics tag below are filled in at deploy (.github/workflows/pages.yml). -->
@@ -16,7 +16,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="__BASE_URL__/">
 <meta property="og:title" content="Open PMS - Dental: free, open-source dental practice management software">
-<meta property="og:description" content="Free, open-source dental practice management software for Windows. Scheduling, charting, billing, insurance, imaging and reports, with nothing phoning home.">
+<meta property="og:description" content="A Windows program and a web app for the whole dental office, on the practice's own server, with an open API under both. Free and open source.">
 <meta property="og:image" content="__BASE_URL__/social-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
 <meta property="og:image:alt" content="Open PMS - Dental: free, open-source dental practice management software">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Open PMS - Dental">
-<meta name="twitter:description" content="Free, open-source dental practice management software for Windows, with nothing phoning home.">
+<meta name="twitter:description" content="A Windows program and a web app for the whole dental office, on the practice's own server, with an open API under both. Free and open source.">
 <meta name="twitter:image" content="__BASE_URL__/social-card.png">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -51,7 +51,7 @@
       "applicationCategory": "BusinessApplication",
       "applicationSubCategory": "Dental practice management software",
       "operatingSystem": "Windows 11 (64-bit)",
-      "description": "Free, open-source practice management software for dental offices: scheduling, charting, billing, insurance claims, imaging and reports. An AGPL fork of Open Dental.",
+      "description": "Free, open-source practice management for dental offices: a Windows program and a web app on the practice's own server, with an open API under both. Scheduling, charting, billing, insurance claims, imaging and reports. An AGPL fork of Open Dental.",
       "featureList": ["Appointment scheduling and recall", "Patient records and medical history", "3D tooth chart and perio chart", "Treatment plans and prescriptions", "TWAIN scanning, sensor capture and DICOM imaging", "Billing, payments and statements", "Insurance estimates and electronic claims (X12)", "Standard reports for any period", "Multiple clinics, users, permissions and audit trail", "CRM for leads and callers with texts", "Softphone with click to call"],
       "isAccessibleForFree": true,
       "license": "https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/LICENSE",
@@ -182,6 +182,81 @@ section.soft { background: var(--bg-soft); border-block: 1px solid var(--line); 
 .eyebrow { display: inline-block; font-size: 13px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
 h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; text-wrap: balance; }
 .head p { margin: 0; font-size: 18px; color: var(--fg-muted); }
+
+/* The platform */
+.stack { display: grid; gap: 30px; margin: 0 0 56px; }
+.stack-row { display: grid; gap: 16px; }
+.stack-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stack-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.st { position: relative; padding: 20px 22px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.st .icon { color: var(--brand); margin-bottom: 8px; }
+.st b { display: block; font-size: 18px; }
+.st span { display: block; color: var(--fg-muted); font-size: 15px; line-height: 1.45; }
+.st.own { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.st.own .icon { color: var(--accent); }
+.st.low { text-align: center; padding: 14px 12px; box-shadow: none; }
+.st.low b { font-size: 15px; font-weight: 600; }
+.stack-row.three .st::after, .stack-row.four .st::before { content: ""; position: absolute; left: 50%; width: 3px; height: 30px; margin-left: -1px; background: var(--brand-bright); }
+.stack-row.three .st::after { top: 100%; }
+.stack-row.four .st::before { bottom: 100%; }
+.stack-row.three .st.own::after { background: var(--accent); }
+.stack-api { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 24px 30px; border-radius: var(--radius); color: #FFFFFF; background: linear-gradient(100deg, var(--hero-1), var(--hero-2)); box-shadow: var(--shadow-lg); }
+.stack-api b { font-size: 24px; letter-spacing: -0.01em; margin-right: auto; }
+.stack-api span { font-size: 15px; color: rgba(255, 255, 255, 0.88); }
+.build { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+.build h3 { margin: 0 0 18px; font-size: 26px; line-height: 1.2; letter-spacing: -0.015em; }
+.build .ticks li { font-size: 16px; }
+.go { margin: 24px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.code { margin: 0; padding: 22px 24px; border-radius: var(--radius); background: #111A30; color: #DCE6FA; box-shadow: var(--shadow-lg); }
+.code figcaption { font-size: 14px; color: #9FB3DA; margin: 0 0 8px; }
+.code pre { margin: 0 0 22px; overflow-x: auto; font: 14px/1.6 "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace; }
+.code pre:last-child { margin-bottom: 0; }
+.code pre code { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+.code pre b { color: #6EE7DA; font-weight: 600; }
+
+/* Two programs */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.prog { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.prog img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9.6; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); }
+.prog > div { display: flex; flex-direction: column; flex: 1; padding: 26px 28px 28px; }
+.prog h3 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.01em; }
+.prog p { margin: 0 0 16px; color: var(--fg-muted); }
+.prog .go { margin: auto 0 0; padding-top: 22px; }
+.beta, .st em { font-style: normal; font-size: 13px; font-weight: 650; padding: 2px 9px; margin-left: 4px; border-radius: 999px; background: var(--accent); color: #062B28; vertical-align: middle; }
+
+/* The working day */
+.day { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 28px; }
+.day article { display: flex; flex-direction: column; gap: 16px; }
+.day img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.day h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-size: 21px; }
+.day h3 .icon { color: var(--accent); }
+.day p { margin: 0; color: var(--fg-muted); }
+.also { margin: 40px auto 0; max-width: 760px; text-align: center; color: var(--fg-muted); }
+.also b { color: var(--fg); }
+
+/* How much is new */
+.share { margin: 0 0 32px; }
+.share .bar { display: flex; height: 64px; border-radius: var(--radius); overflow: hidden; font-weight: 650; }
+.share .bar span { display: flex; align-items: center; padding: 0 20px; color: #FFFFFF; background: linear-gradient(90deg, var(--hero-2), #14817A); font-size: 19px; }
+.share .bar .od { background: #5B6579; font-size: 15px; justify-content: center; padding: 0 8px; text-align: center; line-height: 1.25; }
+.share p { margin: 12px 0 0; font-size: 15px; color: var(--fg-muted); }
+
+/* Ways in */
+.ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 28px; }
+.way-card { padding: 26px 28px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.way-card h3 { margin: 0 0 8px; font-size: 20px; }
+.way-card p { margin: 0 0 8px; color: var(--fg-muted); }
+.way-card p:last-child { margin: 0; }
+
+/* Side by side with Open Dental */
+.versus { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; text-align: left; }
+.versus th, .versus td { padding: 18px 22px; vertical-align: top; font-size: 15px; line-height: 1.55; border-top: 1px solid var(--line); }
+.versus thead th { border-top: 0; font-size: 16px; }
+.versus tbody th { width: 19%; font-weight: 650; }
+.versus td { width: 40.5%; color: var(--fg-muted); }
+.versus .ours { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--fg); }
+.versus .same td { width: auto; color: var(--fg); background: color-mix(in srgb, var(--brand) 9%, transparent); }
+.versus-note { margin: 0 0 40px; font-size: 14px; color: var(--fg-muted); }
 
 /* Feature cards */
 .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -326,6 +401,24 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   .row.flip .text { order: 0; }
   .tour { gap: 64px; }
 }
+@media (max-width: 860px) {
+  .build, .two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .stack { gap: 14px; }
+  .stack-row.three, .day, .ways { grid-template-columns: minmax(0, 1fr); }
+  .stack-row.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stack-row .st::after, .stack-row .st::before { display: none; }
+  .stack-api { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .share .bar { height: auto; min-height: 64px; }
+  .share .bar span { font-size: 15px; padding: 10px 12px; }
+  .share .bar .od { font-size: 13px; }
+  .versus, .versus tbody, .versus tr, .versus th, .versus td { display: block; width: auto; }
+  .versus thead { display: none; }
+  .versus tbody th { width: auto; padding-bottom: 0; }
+  .versus td { width: auto; border-top: 0; padding-block: 8px 14px; }
+  .versus td::before { content: attr(data-of); display: block; font-size: 13px; font-weight: 650; color: var(--fg); }
+}
 @media (max-width: 600px) {
   nav.top a.always { display: none; }
   section { padding-block: 64px; }
@@ -373,13 +466,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   <div class="wrap">
     <a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30">Open PMS - Dental</a>
     <nav class="top" aria-label="Sections">
-      <a href="#how-it-runs">How it runs</a>
-      <a href="#repositories">Repositories</a>
+      <a href="#api">The API</a>
+      <a href="#programs">Programs</a>
       <a href="#features">Features</a>
-      <a href="#tour">Tour</a>
       <a class="always" href="web-app.html">Web app</a>
-      <a href="#whats-new">What's new</a>
-      <a href="#differences">Why Open PMS</a>
+      <a href="#differences">Compared</a>
+      <a href="#how-it-runs">How it runs</a>
       <a href="#get-started">Get started</a>
       <a class="btn primary small" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1">Download</a>
     </nav>
@@ -392,20 +484,18 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       <div class="hero-text">
         <div class="pills"><a class="pill" href="#whats-new"><b>New</b> Version 1.1 is out: January 2, 2027</a>
         <a class="pill" href="web-app.html"><b>Beta</b> The web app: try it now</a></div>
-        <h1>Dental practice management that is <span>free, open and yours</span></h1>
-        <p class="lead">Open PMS - Dental runs a dental practice on Windows, <a href="web-app.html">and now in a browser too</a>: scheduling, charting, billing, insurance, imaging and reports. Grown from Open Dental's source code, rebuilt on 64-bit .NET 10, developed in the open, and it never phones home.</p>
+        <h1>The open platform for your dental office</h1>
+        <p class="lead">A Windows program and a web app for the whole working day, on one server that the practice owns. Under both lies an open API, ready for what you want to add.</p>
         <div class="actions">
           <a class="btn light" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1"><svg class="icon"><use href="#i-download"/></svg>Download 1.1</a>
           <a class="btn ghost" href="web-app.html">See the web app</a>
-          <a class="btn ghost" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental"><svg class="icon"><use href="#i-github"/></svg>View the source</a>
+          <a class="btn ghost" href="#api"><svg class="icon"><use href="#i-code"/></svg>The API</a>
         </div>
-        <p class="lead" style="margin:20px 0 28px"><strong>For new practices today,</strong> with a Linux server of their own and a Windows domain. Open Dental's database fits too, but the tool that moves one over isn't finished yet.</p>
         <ul class="chips">
-          <li>GNU AGPL v3 or later</li>
-          <li>Windows 11, 64-bit</li>
-          <li>Chrome or Edge, in beta</li>
-          <li>.NET 10, self-contained</li>
+          <li>Free, with open source (AGPL)</li>
+          <li>Windows 11, Chrome or Edge</li>
           <li>Your own Linux server</li>
+          <li>For new practices today</li>
         </ul>
       </div>
       <div class="hero-visual">
@@ -418,19 +508,172 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
 
   <div class="values">
     <div class="wrap">
-      <div class="value"><span class="ico"><svg class="icon"><use href="#i-code"/></svg></span><div><h3>Free and open source</h3><p>GNU AGPL v3 or later; every file the setup installs has published source.</p></div></div>
-      <div class="value"><span class="ico"><svg class="icon"><use href="#i-lock"/></svg></span><div><h3>Nothing phones home</h3><p>No vendor servers, no registration keys. Patient data stays on the office network.</p></div></div>
-      <div class="value"><span class="ico"><svg class="icon"><use href="#i-infinity"/></svg></span><div><h3>No limits, no fees</h3><p>No cap on providers, users, clinics or workstations, and nothing to pay per provider.</p></div></div>
-      <div class="value"><span class="ico"><svg class="icon"><use href="#i-heart"/></svg></span><div><h3>Familiar to staff</h3><p>Open Dental's modules and workflows, where staff expect them.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-code"/></svg></span><div><h3>Open to build on</h3><p>The API that runs our own programs is yours to use. No key from us, no fee.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-building"/></svg></span><div><h3>One server, yours</h3><p>Database, images and nightly backups stand in the practice.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-lock"/></svg></span><div><h3>Nothing phones home</h3><p>No registration, and each outside service is off until you turn it on.</p></div></div>
+      <div class="value"><span class="ico"><svg class="icon"><use href="#i-infinity"/></svg></span><div><h3>No limits, no fees</h3><p>Any number of providers, users, clinics and computers.</p></div></div>
     </div>
   </div>
+
+  <section id="api">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">The platform</span>
+        <h2>Everything goes through one open API</h2>
+        <p>Our own programs have no other way to the practice's database. So whatever they are built on, your program can be built on too.</p>
+      </div>
+      <div class="stack" role="img" aria-label="Three kinds of programs, the Windows program, the web app and a program of your own, ask the OpenPMS API. Behind it are the database, the images, the work by the clock and the services outside.">
+        <div class="stack-row three">
+          <div class="st"><svg class="icon"><use href="#i-building"/></svg><b>Windows program</b><span>Front desk, chairs, X-ray sensors</span></div>
+          <div class="st"><svg class="icon"><use href="#i-image"/></svg><b>Web app <em>beta</em></b><span>Any computer or tablet in the office</span></div>
+          <div class="st own"><svg class="icon"><use href="#i-bolt"/></svg><b>Your own program</b><span>A report, a check-in screen, a phone app, a link to another system</span></div>
+        </div>
+        <div class="stack-api"><b>OpenPMS API</b><span>Checks who may do it</span><span>Keeps the audit trail</span><span>Counts a payment once</span><span>Tells every program what changed</span></div>
+        <div class="stack-row four">
+          <div class="st low"><b>Database</b><span>Open Dental's schema</span></div><div class="st low"><b>Images</b><span>X-rays, photos, documents</span></div><div class="st low"><b>Work by the clock</b><span>Statements, recalls, backups</span></div><div class="st low"><b>Services outside</b><span>Claims, texts, e-mail</span></div>
+        </div>
+      </div>
+      <div class="build">
+        <div>
+          <h3>Add what your office is missing</h3>
+          <ul class="ticks">
+            <li><b>2,561 operations</b> in the specification, for patients, visits, charts, claims, payments and messages. Server 1.1.0 has 2,441 of them</li>
+            <li><b>Changes come to you.</b> A phone rings, a visit is confirmed: your program hears it at once and doesn't have to keep asking</li>
+            <li><b>Any programming language.</b> The specification is OpenAPI 3.1, in one file that code can be made from</li>
+            <li><b>The practice decides.</b> It registers your program and chooses what it may do. Nobody has to ask us</li>
+            <li><b>Safe by the same rules.</b> Permissions and the audit trail hold for your program as for ours</li>
+          </ul>
+          <p class="go"><a class="btn primary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API/blob/main/docs/guide.md">Read the guide</a> <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">The whole specification</a></p>
+        </div>
+        <figure class="code">
+          <figcaption>Ask for the next open times</figcaption>
+<pre><code><b>GET</b> /api/v1/scheduling/slots
+    ?AppointmentTypeNum=3&amp;From=2027-01-04
+
+{
+  "Items": [
+    {
+      "DateTimeStart": "2027-01-05T09:00:00-08:00",
+      "DateTimeEnd": "2027-01-05T10:00:00-08:00",
+      "Minutes": 60,
+      "OperatoryNum": 2,
+      "ProvNum": 1
+    }
+  ], ...
+}</code></pre>
+          <figcaption>Hear of a change</figcaption>
+<pre><code><b>event:</b> appointment.updated
+<b>data:</b> {"Resource": "/appointments/4417", ...}</code></pre>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="programs" class="soft">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Two programs</span>
+        <h2>Work at the desk, or in a browser</h2>
+        <p>Both have the modules and words that somebody knows from Open Dental, and both show the same data at the same moment.</p>
+      </div>
+      <div class="two">
+        <article class="prog">
+          <a href="screenshots/appointments.png"><img src="screenshots/appointments.png" width="1440" height="865" loading="lazy" alt="The Windows program's appointment book: a day of appointments in three operatories"></a>
+          <div><h3>Open PMS for Windows</h3>
+          <p>The complete program, for computers with X-ray sensors, cameras, scanners and the softphone.</p>
+          <ul class="ticks"><li>3D tooth chart, perio chart, 16-bit X-ray capture</li><li>Two modules side by side, or in windows of their own</li><li>Updates from the practice's own server, when you say so</li></ul>
+          <p class="go"><a class="btn primary" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.1">Download 1.1</a></p></div>
+        </article>
+        <article class="prog">
+          <a href="screenshots/web-patient.png"><img src="screenshots/web-patient.png" width="2560" height="1600" loading="lazy" alt="The web app's page of an invented patient: the next visit, the balance, insurance, recent activity and things to do"></a>
+          <div><h3>Open PMS for the web <em class="beta">beta</em></h3>
+          <p>The same work in Chrome or Edge, from the practice's own server.</p>
+          <ul class="ticks"><li>Nothing to install on most computers</li><li>Made for tablets at the chair too</li><li>Keeps nothing about patients in the browser</li></ul>
+          <p class="go"><a class="btn primary" href="web-app.html">See the web app</a></p></div>
+        </article>
+      </div>
+      <p class="links">The web app is a beta: you can try it now, at your own risk. Begin with invented patients, and keep a backup.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">The working day</span>
+        <h2>From the first call to the insurance payment</h2>
+        <p>Real pages of both programs, with invented patients. Select a picture to see it full size.</p>
+      </div>
+      <div class="day">
+        <article><a href="screenshots/web-schedule.png"><img src="screenshots/web-schedule.png" width="2560" height="1600" loading="lazy" alt="The web app's schedule of one day: six operatories with their visits, the waiting room, the pinboard, and the day in figures"></a>
+          <div><h3><svg class="icon"><use href="#i-calendar"/></svg>Front desk</h3><p>The day by chair and provider, recall, who hasn't confirmed, and the next free time. Forms that patients fill in go into the chart.</p></div></article>
+        <article><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" loading="lazy" alt="The Windows program's 3D tooth chart with fillings, crowns and a root canal"></a>
+          <div><h3><svg class="icon"><use href="#i-tooth"/></svg>At the chair</h3><p>A 3D tooth chart, perio exams, progress notes and treatment plans. A prescription is compared with the patient's allergies.</p></div></article>
+        <article><a href="screenshots/web-xray.png"><img src="screenshots/web-xray.png" width="2560" height="1600" loading="lazy" alt="The web app with one invented X-ray, large, and the sliders for brightness and contrast beside it"></a>
+          <div><h3><svg class="icon"><use href="#i-image"/></svg>X-rays and photos</h3><p>Sensors, intraoral cameras and TWAIN scanners, mounts and DICOM. Each picture can be seen on any computer.</p></div></article>
+        <article><a href="screenshots/web-era.png"><img src="screenshots/web-era.png" width="2560" height="1600" loading="lazy" alt="The web app with an insurer's electronic payment of eight claims, two of which are marked as not fitting"></a>
+          <div><h3><svg class="icon"><use href="#i-shield"/></svg>Insurance</h3><p>Estimates and frequency limits before the visit, claims on paper or through your own <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">clearinghouse account</a>, and electronic payments (ERA).</p></div></article>
+        <article><a href="screenshots/web-payment.png"><img src="screenshots/web-payment.png" width="2560" height="1600" loading="lazy" alt="A new payment of 85 dollars in the web app, and which charges it pays"></a>
+          <div><h3><svg class="icon"><use href="#i-wallet"/></svg>Accounts</h3><p>What a family owes and since when, payments, payment plans and statements.</p></div></article>
+        <article><a href="screenshots/web-communication.png"><img src="screenshots/web-communication.png" width="2560" height="1600" loading="lazy" alt="The calls, texts, e-mails and notes of one invented patient in the web app, and a text to write"></a>
+          <div><h3><svg class="icon"><use href="#i-phone"/></svg>Calls and texts</h3><p>A CRM for everybody who called or wrote, a softphone at each Windows computer, and the caller's chart when it rings.</p></div></article>
+      </div>
+      <p class="also"><b>And</b> clinics, users and permissions, reports and dashboards, tasks, one list of alerts, time clock, supplies and maintenance.</p>
+    </div>
+  </section>
+
+  <section id="differences" class="soft">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">Compared with Open Dental</span>
+        <h2>Familiar to staff, new underneath</h2>
+        <p>Open PMS grew from Open Dental's public source. The modules, the way of working and the database schema are still there. The architecture is another one.</p>
+      </div>
+      <table class="versus">
+        <thead><tr><th scope="col"></th><th scope="col">Open Dental</th><th scope="col" class="ours">Open PMS - Dental</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">The foundation</th><td data-of="Open Dental">The program on each workstation normally works on the database itself.</td><td class="ours" data-of="Open PMS - Dental">One server of the practice stands in between and checks every request. No workstation has a password for the database.</td></tr>
+          <tr class="same"><th scope="row">The database</th><td colspan="2" data-of="Both"><b>The same schema, kept on purpose.</b> Open PMS stores its data in Open Dental's tables, as of version 26.2, with the same names. A database of Open Dental 24.3.63, 25.3.48 or 26.2 fits, and what somebody knows about the tables still holds. The tool that moves a practice over isn't finished yet.</td></tr>
+          <tr><th scope="row">The API</th><td data-of="Open Dental">An addition for other developers' programs, with keys from Open Dental, and fees for more than reading.</td><td class="ours" data-of="Open PMS - Dental">What everything is built on: our own programs use it too. An open specification, no keys from us, no fees.</td></tr>
+          <tr><th scope="row">In a browser</th><td data-of="Open Dental">Open Dental Cloud: hosted by Open Dental, for a fee.</td><td class="ours" data-of="Open PMS - Dental">A web app on the practice's own server, free and with open source. In beta.</td></tr>
+          <tr><th scope="row">To extend it</th><td data-of="Open Dental">The API has the operations that Open Dental lists for other developers.</td><td class="ours" data-of="Open PMS - Dental">The API that runs the Windows program and the web app is yours to build on, and the source of all of it is open.</td></tr>
+        </tbody>
+      </table>
+      <p class="versus-note">Open Dental's side as its public pages said on January 2, 2027 (<a href="https://www.opendental.com/site/apispecification.html">API</a>, <a href="https://www.opendental.com/site/apipermissions.html">its fees</a>, <a href="https://www.opendental.com/site/opendentalcloud.html">Cloud</a>), and its public source, version 24.3.63.</p>
+      <div class="share" role="img" aria-label="Of 3.5 million lines, 2.7 million are new or rewritten and 0.8 million are unchanged from Open Dental.">
+        <div class="bar"><span style="width:77.3%">2.7 million lines new or rewritten</span><span class="od" style="width:22.7%">Open Dental: 23%</span></div>
+        <p>The whole system: Windows program, server and web app, with their tests, 3.5 million lines. Of the Windows program by itself, about 53% is unchanged from Open Dental.</p>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="num">858,000</span><span class="what">lines of the server behind the API, in Rust, written for Open PMS</span></div>
+        <div class="stat"><span class="num">538,000</span><span class="what">lines of the web app, in Rust and TypeScript, written for Open PMS</span></div>
+        <div class="stat"><span class="num">25,921</span><span class="what">tests of the Windows program passed, none failed: version 1.1, January 1, 2027</span></div>
+        <div class="stat"><span class="num">8,007</span><span class="what">tests of the server passed, none failed: version 1.1.0, January 1, 2027</span></div>
+      </div>
+      <h3 class="sub">What else changed</h3>
+      <div class="diffs">
+        <div class="diff"><h3>Two people, one record</h3><p>When two people changed the same thing, the second one is told and asked. Only for a single choice, such as a color, does the last one count.</p></div>
+        <div class="diff"><h3>Looks are written down</h3><p>Who looked at a health history, a signed form or a call recording is written down by the server.</p></div>
+        <div class="diff"><h3>Work runs on the server</h3><p>Statements, recalls, billing charges and e-mail. No workstation has to be on for it.</p></div>
+        <div class="diff"><h3>Open code for closed parts</h3><p>The EHR, encryption, vendor links, chart engine and imaging manager are rebuilt in the open, or removed. Nothing was decompiled.</p></div>
+        <div class="diff"><h3>Features through 26.2</h3><p>Open Dental's later features are written again from its public documents, from 24.4 to 26.2.</p></div>
+        <div class="diff"><h3>.NET 10, 64-bit</h3><p>Moved from .NET Framework 4.8, 32-bit, with a new look for every window.</p></div>
+        <div class="diff"><h3>Know before the visit</h3><p>Frequency limits are looked at before a visit, and the appointment is marked where the patient will owe.</p></div>
+        <div class="diff"><h3>No Open Dental HQ</h3><p>No eServices, registration keys or update servers. A test checks on every run that nothing calls them.</p></div>
+      </div>
+      <p class="links"><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">All differences</a>, and what this version doesn't have</p>
+      <details class="method">
+        <summary>What stayed, and how the lines were measured</summary>
+        <p>What stayed: the database schema (Open Dental's, of its version 26.2), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured at version 1.1 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 2,111,133 hand-written lines in all, 37.3% of them unchanged. About 53% of the program's lines are unchanged (49% counting only lines of 25 characters or more), and 1,531 Open Dental files were removed or rewritten past recognition, many of them its services and internal tools. The server (version 1.1.0) and the web app (v0.1.0) are counted by the same rule, without what they bring along from others: 826,218 and 537,645 hand-written lines. With the 2,111,133 of the Windows program's repository that makes 3,474,996, of which 788,362 are unchanged from Open Dental. Both are written for Open PMS, in other languages; parts of the server's rules are ported from Open Dental's GPL source, and its NOTICE names them. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
+      </details>
+    </div>
+  </section>
 
   <section id="how-it-runs">
     <div class="wrap">
       <div class="head">
-        <span class="eyebrow">How it runs</span>
+        <span class="eyebrow">In the practice</span>
         <h2>One server, and it is yours</h2>
-        <p>The program on each computer reads and saves everything through one server in the practice, the OpenPMS API. The database and the images are there too.</p>
+        <p>It holds the database and the images, and works without the internet. Nothing from outside has to reach it.</p>
       </div>
       <figure class="runs">
 <div class="wide"><svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" role="img" aria-labelledby="arch-t arch-d">
@@ -616,158 +859,29 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
 </svg></div>
       </figure>
       <div class="diffs">
-        <div class="diff"><h3>Your Windows account</h3><p>Everybody signs in with their own Windows account. No computer has the address of the database, or a password for it.</p></div>
-        <div class="diff"><h3>Known computers only</h3><p>The connection is encrypted (TLS 1.3). The server shows a certificate of the practice's own authority, and so does each computer. A computer without one gets no answer.</p></div>
-        <div class="diff"><h3>Work by the clock</h3><p>Statements, recalls, billing charges and e-mail are the server's work. No workstation has to be on for that.</p></div>
-        <div class="diff"><h3>Without the internet</h3><p>The practice goes on; what needs somebody outside waits. Nothing from the internet has to reach the server, and it asks outside only what the practice turned on.</p></div>
-      </div>
-      <h3 class="sub">What a practice does to run it</h3>
-      <div class="diffs">
-        <div class="diff"><h3>One package, one command</h3><p>For Ubuntu 26.04 or Debian 13, with MariaDB. <code>openpms-api-setup new</code> asks for the practice's name, address and network, and makes an empty practice.</p></div>
-        <div class="diff"><h3>One folder for the computers</h3><p>The server writes it. Its <code>connect.cmd</code> installs the program on a Windows computer and connects it.</p></div>
+        <div class="diff"><h3>Your Windows account</h3><p>Everybody signs in with their own. No computer has the address of the database, or a password for it.</p></div>
+        <div class="diff"><h3>Known computers only</h3><p>The server shows a certificate of the practice's own authority, and so does each Windows computer. One without gets no answer.</p></div>
         <div class="diff"><h3>A backup every night</h3><p>The database, the images and the settings. The program shows when the last good one was. Take a copy out of the building.</p></div>
         <div class="diff"><h3>Updates that are checked</h3><p>The server checks that this project built the package, makes a backup, and changes over. If the new version doesn't start, the one before comes back.</p></div>
       </div>
-      <p class="links"><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a> &middot; <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">About the server</a> &middot; <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md">Its installation guide</a></p>
+      <p class="links"><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-it-runs.md">What each part does</a> · <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md">The server's installation guide</a></p>
     </div>
   </section>
 
-  <section id="repositories" class="soft">
+  <section id="get-started" class="soft">
     <div class="wrap">
       <div class="head">
-        <span class="eyebrow">In the open</span>
-        <h2>Four repositories, one system</h2>
-        <p>Open PMS is developed in public, on GitHub, in four parts. Each has one job.</p>
+        <span class="eyebrow">Get started</span>
+        <h2>What would you like to do?</h2>
+        <p>Open PMS is developed in public, in four repositories. Each has one job.</p>
       </div>
-      <div class="diffs">
-        <div class="diff repo"><span class="job">The program</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">OpenPMS-Dental</a></h3><p>The program for Windows that staff work with: appointments, charts, billing, insurance, imaging. It also has the steps that build the database's tables.</p><p><b>For</b> practices, to download it, and developers in C#.</p></div>
-        <div class="diff repo"><span class="job">The server</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">OpenPMS-Dental-API-Service</a></h3><p>The server in the practice. It alone reaches the database, checks every request and does the work by the clock.</p><p><b>For</b> whoever looks after the practice's server, and developers in Rust.</p></div>
-        <div class="diff repo"><span class="job">The specification</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">OpenPMS-Dental-API</a></h3><p>What can be asked and what is answered: every operation, field and rule of the API, as OpenAPI 3.1. No program, only the description.</p><p><b>For</b> whoever wants to connect a program of their own.</p></div>
-        <div class="diff repo"><span class="job">The web app, in beta</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">OpenPMS-Dental-Web</a></h3><p>The same work in a browser: <a href="web-app.html">more about it</a>. In beta. You can try it now, at your own risk.</p><p><b>For</b> whoever wants to try it, follow or help.</p></div>
+      <div class="ways">
+        <div class="way-card"><h3>Run a practice with it</h3><p>For a practice that begins with Open PMS: a Linux server, a Windows domain, and Windows 11 computers. The database has Open Dental's schema, but the tool that moves an existing one over isn't finished yet.</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice, step by step</a></p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">More than seventy how-to guides</a></p></div>
+        <div class="way-card"><h3>Try the web app</h3><p>It needs the server, version 1.1.0 or later. Begin with invented patients, or set it to looking only.</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/releases">Download the beta</a></p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">Its setup guide</a></p></div>
+        <div class="way-card"><h3>Build on the API</h3><p>Read the specification, and try your program against a server of your own with made-up patients.</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">OpenPMS-Dental-API</a>, the specification</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">OpenPMS-Dental-API-Service</a>, the server, in Rust</p></div>
+        <div class="way-card"><h3>Help, or change something</h3><p>A new kind of question begins in the specification, then comes the server, then the programs. Never attach patient data to an issue.</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">OpenPMS-Dental</a>, the Windows program, in C#</p><p><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">OpenPMS-Dental-Web</a>, the web app</p></div>
       </div>
-      <p class="together">The <b>specification</b> says what can be asked. The <b>server</b> answers it, from the practice's database. The <b>Windows program</b> and the <b>web app</b> ask it, and so can a program of your own.</p>
-      <h3 class="sub">What do I need?</h3>
-      <div class="diffs three">
-        <div class="diff"><h3>I run a practice</h3><p>Two of the four, for a practice that begins with Open PMS: the server's package and the Windows program. Begin with <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a>.</p></div>
-        <div class="diff"><h3>I want to connect something</h3><p>The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">specification</a>, and the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">server</a> to try it against, with made-up patients.</p></div>
-        <div class="diff"><h3>I want to change something</h3><p>The repository whose part it is. A new kind of question begins in the specification; then comes the server, then the programs.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="features">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Features</span>
-        <h2>Everything a dental office runs on</h2>
-        <p>The full working day of a dental office, from the first call to the insurance payment.</p>
-      </div>
-      <div class="features">
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-calendar"/></svg></span><h3>Scheduling</h3><p>The appointment book by operatory and provider, recall, the ASAP and unscheduled lists, confirmations.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-users"/></svg></span><h3>Patients</h3><p>Families and guarantors, demographics, medical history, sheets and patient forms.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-tooth"/></svg></span><h3>Clinical</h3><p>A 3D tooth chart, the perio chart, procedures and progress notes, treatment plans, prescriptions.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-image"/></svg></span><h3>Imaging</h3><p>Open-source TWAIN scanning, native sensor and intraoral camera capture, an in-house DICOM reader.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-wallet"/></svg></span><h3>Billing</h3><p>Accounts, payments, payment plans, adjustments and statements.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-shield"/></svg></span><h3>Insurance</h3><p>Plans and benefits, estimates, frequency limits. Claims on paper, or electronically (X12) through your own <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">clearinghouse account</a>, and remittances.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Calls and texts</h3><p>A CRM for leads and callers, a softphone at each workstation, click to call and who is calling.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-chart"/></svg></span><h3>Reports</h3><p>Standard reports for any period, and dashboards.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-building"/></svg></span><h3>Running the practice</h3><p>Clinics, users and permissions with an audit trail, task lists, one list of alerts, inventory and maintenance tracking.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="tour" class="soft">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">A look inside</span>
-        <h2>Built for the people at the front desk and the chair</h2>
-        <p>The program's own windows, with fictional patients and data only. Select a picture to see it full size.</p>
-      </div>
-      <div class="tour">
-        <div class="row">
-          <div class="text">
-            <span class="eyebrow">Clinical</span>
-            <h3>A new 3D tooth chart</h3>
-            <p>Drawn in WPF in place of the DirectX and OpenGL engines, with free text and orthodontic hardware.</p>
-            <ul class="ticks">
-              <li>Crowns, fillings, sealants, extractions and root canals at a glance, and the teeth tilted and turned with the mouse</li>
-              <li>The perio chart of a full exam: depths, bleeding, suppuration, furcations</li>
-              <li>Progress notes typed in place, with auto notes that list the visit's completed procedures, and the visit's note started with its auto notes when the patient arrives</li>
-            </ul>
-          </div>
-          <figure class="shot tall"><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The 3D tooth chart with crowns, a filling, a sealant, a root canal, a tooth to be extracted, and lingual Class V restorations (L5) on an upper and a lower molar"></a></figure>
-        </div>
-        <div class="row flip">
-          <div class="text">
-            <span class="eyebrow">Calls and texts</span>
-            <h3>Every caller, followed up</h3>
-            <p>A CRM for leads and callers with a follow-up inbox and texts, through the practice's own server.</p>
-            <ul class="ticks">
-              <li>A softphone that places and answers calls at each workstation</li>
-              <li>Click to call from every window that shows a phone number</li>
-              <li>The caller's chart or CRM contact on every incoming call</li>
-            </ul>
-          </div>
-          <figure class="shot"><a href="screenshots/crm-contact-text.png"><img src="screenshots/crm-contact-text.png" width="1040" height="660" loading="lazy" alt="A CRM contact: the Send a text band above History, which lists the contact's texts as conversations with calls and notes, and the contact's details on the right"></a></figure>
-        </div>
-        <div class="row">
-          <div class="text">
-            <span class="eyebrow">Imaging</span>
-            <h3>Capture built in, 64-bit</h3>
-            <p>TWAIN scanning, sensor capture with 16-bit X-rays, intraoral camera and video capture, and an in-house DICOM reader.</p>
-            <ul class="ticks">
-              <li>Intraoral photos taken straight into a template</li>
-              <li>Images out of and into mounts</li>
-              <li>Images on a second monitor</li>
-            </ul>
-          </div>
-          <figure class="shot"><a href="screenshots/camera-capture.png"><img src="screenshots/camera-capture.png" width="1100" height="640" loading="lazy" alt="Intraoral camera capture: five photos taken into a template, shown with a synthetic camera picture"></a></figure>
-        </div>
-        <div class="row flip">
-          <div class="text">
-            <span class="eyebrow">Treatment and insurance</span>
-            <h3>Plans patients understand</h3>
-            <p>Treatment plans with insurance estimates and the patient's portion, and claims on paper or through your own clearinghouse account.</p>
-            <ul class="ticks">
-              <li>Printed and electronic claims (X12) and remittances</li>
-              <li>Predeterminations decided by the provider</li>
-              <li>Declined treatment options kept with the plan</li>
-            </ul>
-          </div>
-          <figure class="shot"><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Treatment Plan module: four planned procedures with insurance estimates and the patient's portion, and a predetermination that was sent"></a></figure>
-        </div>
-      </div>
-      <div class="gallery">
-        <figure class="tile"><a href="screenshots/family.png"><img src="screenshots/family.png" width="1440" height="865" loading="lazy" alt="The Family module: a family of three with their recall and dental plan"></a><figcaption><b>Family</b>Members, recall and insurance.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/chart.png"><img src="screenshots/chart.png" width="1440" height="865" loading="lazy" alt="The Chart module: the 3D tooth chart with fillings in blue and planned work in red, the buttons that enter treatment, and the progress notes with a visit's group note"></a><figcaption><b>Chart</b>The teeth, and what was done and planned.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Account module: a patient's charges, portions and payments with their running balance, and the family's balances"></a><figcaption><b>Account</b>Charges, payments and balances.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/crm.png"><img src="screenshots/crm.png" width="1440" height="865" loading="lazy" alt="The CRM module's Inbox with five made-up contacts that wait for a call, a text or a note, the overdue ones in red"></a><figcaption><b>CRM</b>Who waits for a call, a text or a note.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/perio-chart.png"><img src="screenshots/perio-chart.png" width="649" height="696" loading="lazy" alt="The perio chart of a full exam: probing depths, gingival margin, bleeding, suppuration and furcations"></a><figcaption><b>Perio chart</b>A full exam, charted.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/tooth-chart-turned.png"><img src="screenshots/tooth-chart-turned.png" width="926" height="858" loading="lazy" alt="The same tooth chart, tilted and turned with the right mouse button: the chewing surfaces show in the front rows"></a><figcaption><b>The tooth chart, turned</b>Seen from another side.</figcaption></figure>
-      </div>
-    </div>
-  </section>
-
-  <section id="web-app">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">In beta</span>
-        <h2>The web app: try it now</h2>
-        <p>The same work in a browser, on any computer or tablet of the practice, beside the Windows program and on the same data. It has the modules and words that somebody knows from Open Dental, and runs on the practice's own server.</p>
-      </div>
-      <div class="gallery" style="margin-top:0">
-        <figure class="tile"><a href="screenshots/web-schedule.png"><img src="screenshots/web-schedule.png" width="2560" height="1600" loading="lazy" alt="The web app's schedule of one day: six operatories with their visits, the waiting room, the pinboard, and the day in figures"></a><figcaption><b>The day at a glance</b>Every chair with its visits, and beside them the waiting room, the pinboard and the day in figures</figcaption></figure>
-        <figure class="tile"><a href="screenshots/web-patient.png"><img src="screenshots/web-patient.png" width="2560" height="1600" loading="lazy" alt="The web app's page of an invented patient: the next visit, the balance, insurance, recent activity and things to do"></a><figcaption><b>Each patient on one page</b>The next visit, the balance, insurance, what happened last, and what is still to do</figcaption></figure>
-        <figure class="tile"><a href="screenshots/web-chart.png"><img src="screenshots/web-chart.png" width="2560" height="1600" loading="lazy" alt="The web app's chart of an invented patient: the tooth chart, entering treatment, and the progress notes"></a><figcaption><b>The chart</b>The tooth chart, entering treatment by typing or by button, and the progress notes</figcaption></figure>
-        <figure class="tile"><a href="screenshots/web-xray.png"><img src="screenshots/web-xray.png" width="2560" height="1600" loading="lazy" alt="The web app with one invented X-ray, large, and the sliders for brightness and contrast beside it"></a><figcaption><b>X-rays</b>Brightness, contrast and measuring, on any computer without installing anything</figcaption></figure>
-        <figure class="tile"><a href="screenshots/web-account.png"><img src="screenshots/web-account.png" width="2560" height="1600" loading="lazy" alt="The web app's account of an invented family: the balances with their aging, and the entries of one patient"></a><figcaption><b>Accounts and payments</b>Charges, payments and claims of the whole family, with what is owed and since when</figcaption></figure>
-        <figure class="tile"><a href="screenshots/web-era.png"><img src="screenshots/web-era.png" width="2560" height="1600" loading="lazy" alt="The web app with an insurer's electronic payment of eight claims, two of which are marked as not fitting"></a><figcaption><b>Insurance payments</b>What an insurer paid for each claim; what doesn't fit is marked</figcaption></figure>
-      </div>
-      <p class="links"><a class="btn primary" href="web-app.html">More about the web app</a></p>
-      <div class="callout">
-        <svg class="icon"><use href="#i-alert"/></svg>
-        <p><strong>You can try it now, at your own risk.</strong> It is a beta: begin with invented patients, and keep a backup. The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/blob/main/packaging/INSTALL.md">setup guide</a> says how. These are its real pages, filled with invented patients and invented X-rays. The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">source is open</a>, for whoever wants to try it, follow or help.</p>
-      </div>
+      <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Not code-signed yet.</strong> Windows SmartScreen may warn about the setup and Smart App Control may block it. Compare its SHA-256 with the release's <code>SHA256SUMS.txt</code> and, from 0.4, check its GitHub build attestation; see the <a href="code-signing-policy.html">code signing policy</a>.</p></div>
     </div>
   </section>
 
@@ -776,7 +890,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       <div class="head">
         <span class="eyebrow">Releases</span>
         <h2>What's new</h2>
-        <p>Each release comes with its notes, its source archive and its checksums.</p>
+        <p>Each release comes with its notes, its source and its checksums.</p>
       </div>
       <div class="release">
         <div class="release-card">
@@ -796,104 +910,14 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
         </div>
         <ol class="timeline">
           <li class="next"><span class="when">Next</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">After 1.1</a><p>What comes next is in the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">roadmap</a>.</p></li>
+          <li><span class="when">January 2, 2027</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web/releases/tag/v0.1.0">Web app v0.1.0, beta</a><p>The first version of the web app that anybody can download.</p></li>
+          <li><span class="when">January 2, 2027</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/releases/tag/v1.1.0">Server 1.1.0</a><p>The server that version 1.1 and the web app work through.</p></li>
           <li><span class="when">January 1, 2027</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v1.0.4.md">1.0.4</a><p>For new practices: everything through the practice's own server, the sign-in with the Windows account, and a tooth chart that turns with the mouse.</p></li>
           <li><span class="when">December 20, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.2.md">0.5.2</a><p>What the payer allows before a visit; crown, bridge and denture claims dated on the seat; records named in tasks and messages.</p></li>
           <li><span class="when">December 19, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.1.md">0.5.1</a><p>Records named the way staff know them; alerts that open the setting or record to fix; a secondary claim's primary EOB; pictures and narrative per tooth.</p></li>
-          <li><span class="when">December 19, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.md">0.5</a><p>Claims through the OpenPMS API, with the setting Legacy Open Dental claims; every message box in the program's theme; X-rays in their slots; any period on every report.</p></li>
-          <li><span class="when">December 13, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.4.md">0.4</a><p>The scheduled work moved to the OpenPMS API; updates that install themselves; the first build attestation.</p></li>
-          <li><span class="when">December 6, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.1.md">0.3.1</a><p>The office CA from Group Policy; frequency limits from an eligibility import.</p></li>
-          <li><span class="when">December 5, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.3.md">0.3</a><p>Notes typed in Progress Notes, mounts, two modules at once; the program's code under the AGPL.</p></li>
-          <li><span class="when">December 2, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.1.md">0.2.1</a><p>One place for each of the program's additions; the sensor's display image as the working X-ray.</p></li>
-          <li><span class="when">November 30, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.2.md">0.2</a><p>The program as a client of the OpenPMS API: the CRM, the softphone and the front desk devices.</p></li>
-          <li><span class="when">November 26, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.1.md">0.1.1</a><p>Open Dental 26.2 databases adopted; every camera picture setting.</p></li>
-          <li><span class="when">November 25, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.1.md">0.1</a><p>The first on .NET 10, 64-bit: the new look, the 3D tooth chart and the EHR rebuilt.</p></li>
         </ol>
       </div>
-    </div>
-  </section>
-
-  <section id="differences" class="soft">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Why Open PMS</span>
-        <h2>Derived from Open Dental, heavily extended</h2>
-        <p>More than half of the program is still Open Dental's code. The server it works through, its open specification and most of the tests were made for Open PMS.</p>
-      </div>
-      <div class="stats">
-        <div class="stat"><span class="num">~53%</span><span class="what">of the program's lines unchanged from Open Dental</span></div>
-        <div class="stat"><span class="num">526,000</span><span class="what">lines of the program new or rewritten</span></div>
-        <div class="stat"><span class="num">752,000</span><span class="what">lines of tests, tools and native imaging, almost all new</span></div>
-        <div class="stat"><span class="num">23,500</span><span class="what">test methods, where Open Dental's public source had about 2,000</span></div>
-      </div>
-      <div class="stats">
-        <div class="stat"><span class="num">25,921</span><span class="what">tests passed, none failed: every suite, on version 1.1, January 1, 2027</span></div>
-        <div class="stat"><span class="num">8,007</span><span class="what">tests of the server, version 1.1.0, passed, none failed: January 1, 2027</span></div>
-        <div class="stat"><span class="num">2,561</span><span class="what">operations in the open specification of the API; server 1.1.0 has 2,441 of them</span></div>
-        <div class="stat"><span class="num">953,000</span><span class="what">lines of the server, version 1.0.0, with its tests and generated files</span></div>
-      </div>
-      <h3 class="sub">How it works, since 1.0</h3>
-      <div class="diffs three">
-        <div class="diff"><h3>Checked on the server</h3><p>Permissions are checked on the server, not only in the window.</p></div>
-        <div class="diff"><h3>A payment counts once</h3><p>When the answer gets lost on the way, press the same button in the same window again: the server knows the payment, and nothing is stored twice.</p></div>
-        <div class="diff"><h3>Two people, one record</h3><p>When two people changed the same thing, the second one is told and asked, or the save is refused. Only for a single choice, such as a status or a color, does the last one count.</p></div>
-        <div class="diff"><h3>Other programs at the same door</h3><p>They ask the server, not the database, with a certificate that the administrator registered and only the permissions they were given.</p></div>
-        <div class="diff"><h3>Looks are written down</h3><p>Who looked at a patient's health history, a signed form or a call recording is written down by the server.</p></div>
-        <div class="diff"><h3>An open specification</h3><p>Anybody can build on the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">OpenPMS API</a> (OpenAPI 3.1). A <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">web app</a> on it is in beta: you can try it now, at your own risk.</p></div>
-      </div>
-      <h3 class="sub">Also different</h3>
-      <div class="diffs">
-        <div class="diff"><h3>No Open Dental HQ</h3><p>No eServices, registration keys, update servers or help browser; a test checks on every run that nothing calls Open Dental's servers.</p></div>
-        <div class="diff"><h3>Open code for the closed parts</h3><p>The EHR, encryption, vendor links, 3D chart engine and imaging device manager rebuilt in the open, or removed. Nothing decompiled.</p></div>
-        <div class="diff"><h3>Features through 26.2</h3><p>Open Dental's later features written again from its public documents, on the Open Dental 26.2 database schema.</p></div>
-        <div class="diff"><h3>.NET 10, 64-bit</h3><p>Moved from .NET Framework 4.8 (32-bit) to .NET 10 x64, self-contained.</p></div>
-        <div class="diff"><h3>A new look</h3><p>Segoe UI, Fluent icons, the program's own window frame, every window on one spacing grid, every message box in the same theme.</p></div>
-        <div class="diff"><h3>Updates you control</h3><p>The computers take a new version from the practice's own update server, signed with the practice's own key where it has one. Nothing updates itself from outside.</p></div>
-        <div class="diff"><h3>Work runs on the practice's server</h3><p>Billing charges, statements, recalls and e-mail run on the practice's own server, not on a workstation; the Alerts window is one work list.</p></div>
-        <div class="diff"><h3>Know before the visit</h3><p>Frequency limits looked at before a visit, with the payer's history where the server can ask for it, and the appointment marked where the patient will owe.</p></div>
-        <div class="diff"><h3>Two modules at once</h3><p>A second module beside the first, or a module in a window of its own beside the program.</p></div>
-        <div class="diff"><h3>Inventory and maintenance</h3><p>Supplies used and counted, and the practice's routine maintenance with its records and failures, built in.</p></div>
-        <div class="diff"><h3>Calls and texts</h3><p>A CRM for leads and callers with texts, and a softphone at each workstation with click to call and the caller's chart.</p></div>
-        <div class="diff"><h3>Tested in full</h3><p>The suites cover features, EHR, imaging, vendor links, security and every window's layout, on fictional data. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/testing.md">What they cover</a></p></div>
-      </div>
-      <details class="method">
-        <summary>What stayed, and how the lines were measured</summary>
-        <p>What stayed: the database schema (Open Dental's, of its version 26.2), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured at version 1.1 against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 2,111,133 hand-written lines in all, 37.3% of them unchanged. About 53% of the program's lines are unchanged (49% counting only lines of 25 characters or more), and 1,531 Open Dental files were removed or rewritten past recognition, many of them its services and internal tools. The server (its version 1.0.0) is counted by itself: every line of its files, without the database driver that it brings along; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
-      </details>
-    </div>
-  </section>
-
-  <section id="philosophy">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Philosophy</span>
-        <h2>Open, private and dependable</h2>
-        <p>A practice's software should be all three. Everything here follows from that.</p>
-      </div>
-      <div class="principles">
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-code"/></svg></span><div><h3>Open, all the way down</h3><p>Every file the setup installs has published source. Closed libraries are rebuilt in the open or removed.</p></div></div>
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-lock"/></svg></span><div><h3>Nothing phones home</h3><p>Integrations stay off until the office turns them on, with no advertising.</p></div></div>
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-box"/></svg></span><div><h3>Nothing is cut</h3><p>Features are kept and ported, also ones a given office does not use. What a version doesn't have, its notes say.</p></div></div>
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-heart"/></svg></span><div><h3>Familiar to staff</h3><p>The workflows stay where staff expect them, on Open Dental's database schema.</p></div></div>
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-bolt"/></svg></span><div><h3>Current and native</h3><p>.NET 10, 64-bit, the newest stable libraries, and each vendor's native 64-bit interface first.</p></div></div>
-        <div class="principle"><span class="ico"><svg class="icon"><use href="#i-check"/></svg></span><div><h3>Reviewed and tested</h3><p>Every change is a small package with a plan and its own tests, merged only after a full build and the suites pass.</p></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="get-started" class="soft">
-    <div class="wrap">
-      <div class="head">
-        <span class="eyebrow">Get started</span>
-        <h2>From download to a working office</h2>
-        <p>For a practice that begins with Open PMS. Everything is documented, from the server to the last workstation.</p>
-      </div>
-      <div class="steps">
-        <div class="step"><h3>Set up a new practice</h3><p>First the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">server</a> on Linux, which brings its database along, then the first administrator of the Windows domain, then each Windows 11 computer.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">The steps, one by one</a></div>
-        <div class="step"><h3>Learn the workflows</h3><p>More than seventy short how-to guides with screenshots, from a new practice's first day to X-rays, the CRM, claims and reports.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></div>
-        <div class="step"><h3>Build from source</h3><p>Build Tools for Visual Studio 2026 and the pinned .NET SDK; clone with <code>--recurse-submodules</code>.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Building</a></div>
-        <div class="step"><h3>Report a problem</h3><p>Open an issue with the version (Help &gt; About), what you did and what happened. Never attach patient data.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/issues">Issues</a></div>
-      </div>
-      <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Not code-signed yet.</strong> Windows SmartScreen may warn about the setup and Smart App Control may block it. Compare its SHA-256 with the release's <code>SHA256SUMS.txt</code> and, from 0.4, check its GitHub build attestation; see the <a href="code-signing-policy.html">code signing policy</a>.</p></div>
+      <p class="links"><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases">All releases of the Windows program</a></p>
     </div>
   </section>
 

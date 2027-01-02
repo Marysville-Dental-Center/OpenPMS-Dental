@@ -11,6 +11,8 @@ python tools/ForkMeasure/measure_fork.py d804c1954 HEAD --json
 Run it from the repository root with Python 3 and git on the path (about a minute). It reads the two commits only, never
 the working tree. `d804c1954` is `version 24.3.63.0`, the last Open Dental commit; Open Dental's public source stops there.
 
+`count_others.py REPOSITORY COMMIT ...` counts the lines of the server and the web app, which have no Open Dental file to compare with, by the same rule.
+
 ## Method
 
 - Code files only: `.cs .xaml .sql .ps1 .psm1 .py .js .cpp .h .vb .cshtml .css .html`.
